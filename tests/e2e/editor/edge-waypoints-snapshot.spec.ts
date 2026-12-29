@@ -69,8 +69,10 @@ test.describe('Снимок листа: связь с изломами', () => {
         const p = el as unknown as SVGPathElement;
         const m = p.getScreenCTM()!;
         const q = p.getPointAtLength(p.getTotalLength() * 0.5);
+
         return { x: q.x * m.a + q.y * m.c + m.e, y: q.x * m.b + q.y * m.d + m.f };
       });
+
     await page.mouse.click(at.x, at.y);
     await expect(edges(page).first()).toHaveAttribute('data-selected', 'true');
     await expect(tid(page, 'canvas-waypoint')).toHaveCount(3);

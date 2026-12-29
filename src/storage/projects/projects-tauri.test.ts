@@ -26,19 +26,27 @@ async function setup(): Promise<{ storage: StorageAdapter; project: Project; sch
   const { project, schema } = unwrap(await createSchema(storage, created, 'Main'));
   const dir = project.dir;
   const schemasDir = storage.join(dir, 'schemas');
-  for (const name of LEFTOVERS) await storage.writeText(storage.join(dir, name), 'partial');
-  for (const name of SCHEMA_LEFTOVERS)
+
+  for (const name of LEFTOVERS) {
+    await storage.writeText(storage.join(dir, name), 'partial');
+  }
+
+  for (const name of SCHEMA_LEFTOVERS) {
     await storage.writeText(storage.join(schemasDir, name), 'partial');
+  }
+
   for (const folder of [dir, schemasDir]) {
     await storage.writeText(storage.join(folder, 'notes.tmp'), 'mine');
     await storage.writeText(storage.join(folder, '.DS_Store'), 'mac');
     await storage.writeText(storage.join(folder, '.gitignore'), 'x');
     await storage.writeText(storage.join(folder, '.hidden.tmp'), 'two dots only');
   }
+
   await storage.mkdir(storage.join(dir, 'nested'));
   await storage.writeText(storage.join(dir, 'nested', '.deep.json.k3.tmp'), 'not recursed');
   await storage.mkdir(storage.join(schemasDir, '.dirnamed.k4.tmp'));
   const entry = project.manifest.schemas.find((s) => s.id === schema.id);
+
   return { storage, project, schemaFile: entry?.file ?? '' };
 }
 
@@ -67,6 +75,7 @@ describe('isTempFileName', () => {
     expect(isTempFileName('.a.txt.x1.tmp')).toBe(true);
     // As the Rust command names it: pid, nanoseconds and counter in hex, apart by `g`.
     expect(isTempFileName('.a.txt.14ebbg18eef51dbdacf8c8g4.tmp')).toBe(true);
+
     for (const name of [
       'notes.tmp',
       '.hidden.tmp',
@@ -87,6 +96,7 @@ describe('openProject with the Tauri adapter: leftover temporary files', () => {
 
   it('removes our leftovers from the project folder and schemas/, keeps everything else, returns the same project', async () => {
     const { storage, project, schemaFile } = await setup();
+
     expect(fake.names(project.dir)).toEqual([...FOREIGN_ROOT, ...LEFTOVERS].sort());
     ipc.invoke.mockClear();
 
@@ -103,6 +113,7 @@ describe('openProject with the Tauri adapter: leftover temporary files', () => {
     expect(fsModule.remove).not.toHaveBeenCalled();
     expect(fake.names(project.dir)).toEqual(FOREIGN_ROOT);
     const schemaName = schemaFile.split('/').pop() ?? '';
+
     expect(fake.names(storage.join(project.dir, 'schemas'))).toEqual(
       [...FOREIGN_SCHEMAS, schemaName].sort(),
     );
@@ -112,6 +123,7 @@ describe('openProject with the Tauri adapter: leftover temporary files', () => {
 
   it('a project without schemas/ opens as before', async () => {
     const { storage, project } = await setup();
+
     await storage.remove(storage.join(project.dir, 'schemas'));
 
     expect(unwrap(await openProject(storage, project.dir))).toEqual(project);
@@ -120,6 +132,7 @@ describe('openProject with the Tauri adapter: leftover temporary files', () => {
 
   it('a failed removal does not fail openProject or change its result; the other leftovers still go', async () => {
     const { storage, project } = await setup();
+
     fake.failOn('remove_entry', (path) => path.endsWith('/.project.json.k1a.tmp'));
     ipc.invoke.mockClear();
 
@@ -134,6 +147,7 @@ describe('openProject with the Tauri adapter: leftover temporary files', () => {
 
   it('a failed listing does not fail openProject or change its result', async () => {
     const { storage, project } = await setup();
+
     fake.failOn('readDir', (path) => path.endsWith('/schemas'));
 
     expect(unwrap(await openProject(storage, project.dir))).toEqual(project);
@@ -143,6 +157,7 @@ describe('openProject with the Tauri adapter: leftover temporary files', () => {
 
   it('a project that cannot be read is not cleaned', async () => {
     const { storage, project } = await setup();
+
     await storage.writeText(storage.join(project.dir, 'project.json'), '{ not json');
 
     const opened = await openProject(storage, project.dir);
@@ -154,6 +169,7 @@ describe('openProject with the Tauri adapter: leftover temporary files', () => {
   it('listProjects removes nothing', async () => {
     const { storage, project } = await setup();
     const before = [fake.names(project.dir), fake.names(storage.join(project.dir, 'schemas'))];
+
     ipc.invoke.mockClear();
 
     const listed = unwrap(await listProjects(storage, ROOT));
@@ -173,6 +189,7 @@ describe('createSchema with the Tauri adapter: the project folder is gone', () =
   it('returns not_found after the folder was deleted, and creates nothing', async () => {
     const storage = createTauriStorage();
     const project = unwrap(await createProject(storage, ROOT, 'Chat App'));
+
     await storage.remove(project.dir);
     expect(removedPaths()).toContain(project.dir);
     fsModule.mkdir.mockClear();
@@ -194,6 +211,7 @@ describe('createSchema with the Tauri adapter: the project folder is gone', () =
   it('returns not_found after the folder was renamed, and leaves the renamed folder as it was', async () => {
     const storage = createTauriStorage();
     const project = unwrap(await createProject(storage, ROOT, 'Chat App'));
+
     await fsModule.rename(project.dir, `${project.dir}-old`);
     const renamed = [fake.names(`${project.dir}-old`), fake.names(`${project.dir}-old/schemas`)];
 
@@ -220,6 +238,7 @@ describe('createSchema with the Tauri adapter: the project folder is gone', () =
   it('works when project.json exists but schemas/ does not', async () => {
     const storage = createTauriStorage();
     const project = unwrap(await createProject(storage, ROOT, 'Chat App'));
+
     await storage.remove(`${project.dir}/schemas`);
 
     const { schema } = unwrap(await createSchema(storage, project, 'Second'));

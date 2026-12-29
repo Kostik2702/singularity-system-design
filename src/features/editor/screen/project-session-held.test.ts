@@ -11,13 +11,23 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 async function setup({ autosave = true } = {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
   const created = await createProject(storage, '/p', 'Chat');
-  if (!created.ok) throw new Error('setup');
+
+  if (!created.ok) {
+    throw new Error('setup');
+  }
+
   let project: Project = created.value;
+
   for (const name of ['Xray', 'Alpha', 'Beta']) {
     const next = await createSchema(storage, project, name);
-    if (!next.ok) throw new Error('setup');
+
+    if (!next.ok) {
+      throw new Error('setup');
+    }
+
     project = next.value.project;
   }
+
   const onLeave = vi.fn();
   const session = createProjectSession({
     storage,
@@ -25,10 +35,12 @@ async function setup({ autosave = true } = {}) {
     getAutosave: () => autosave,
     onLeave,
   });
+
   session.start();
   await settle();
   const first = session.getSnapshot().session!;
   const [, a, b] = project.manifest.schemas.map((entry) => entry.id) as [string, string, string];
+
   return { storage, session, first, onLeave, a, b };
 }
 
@@ -47,6 +59,7 @@ describe('what is begun over the open schema keeps it after a creation (SSD-905)
     const { storage, session, first } = await setup();
     const write = holdManifest(storage);
     const creating = session.create('Zulu');
+
     session.holdOpen!();
     write.release();
 
@@ -59,6 +72,7 @@ describe('what is begun over the open schema keeps it after a creation (SSD-905)
     const { storage, session } = await setup();
     const write = holdManifest(storage);
     const creating = session.create('Zulu');
+
     session.holdOpen!()();
     write.release();
     await creating;
@@ -68,11 +82,14 @@ describe('what is begun over the open schema keeps it after a creation (SSD-905)
 
   it('no question was asked for it: it stays, unsaved, also once let go', async () => {
     const { storage, session, first } = await setup({ autosave: false });
+
     first.store.getState().dispatch({ type: 'renameSchema', name: 'edited' });
     const write = holdManifest(storage);
+
     document.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, buttons: 1 }));
     const creating = session.create('Zulu');
     const letGo = session.holdOpen!();
+
     document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, buttons: 0 }));
     await write.reached;
     letGo();
@@ -87,6 +104,7 @@ describe('what is begun over the open schema keeps it after a creation (SSD-905)
   it('the sheet is closed from the release to the end all the same (G-17)', async () => {
     const { storage, session } = await setup();
     const write = holdManifest(storage);
+
     document.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, buttons: 1 }));
     void session.create('Zulu');
     session.holdOpen!();
@@ -102,6 +120,7 @@ describe('what is begun over the open schema keeps it after a creation (SSD-905)
     const { storage, session, first } = await setup();
     const write = holdManifest(storage);
     const creating = session.create('Zulu');
+
     session.holdOpen!();
     expect(session.addLater!({ type: 'queue' })).toBe(true);
     write.release();
@@ -114,6 +133,7 @@ describe('what is begun over the open schema keeps it after a creation (SSD-905)
     const { storage, session } = await setup();
     const newer = vi.fn();
     const write = holdManifest(storage);
+
     void session.create('Zulu');
     session.holdOpen!(newer);
     expect(newer).not.toHaveBeenCalled();
@@ -133,6 +153,7 @@ describe('what is confirmed during a creation runs after it (SSD-905)', () => {
     const creating = session.create('Zulu');
     const renaming = session.rename(a, 'New');
     const removing = session.remove(b);
+
     session.leave();
     write.release();
 
@@ -152,11 +173,13 @@ describe('what is confirmed during a creation runs after it (SSD-905)', () => {
     const creating = session.create('Zulu');
     const removing = session.remove(b);
     const second = holdManifest(storage);
+
     write.release();
     await creating;
     await second.reached;
 
     const renaming = session.rename(a, 'New');
+
     session.leave();
     expect(await session.create('Yankee')).toEqual({ ok: false, error: null });
     second.release();
@@ -173,15 +196,20 @@ describe('what is confirmed during a creation runs after it (SSD-905)', () => {
     const write = holdManifest(storage);
     const creating = session.create('Zulu');
     const removing = session.remove(b);
+
     // a kept type makes the tick in which the screen is free
     session.addLater!({ type: 'queue' });
     const asked: Promise<unknown>[] = [];
     const stop = session.subscribe(() => {
-      if (state(session).busy) return;
+      if (state(session).busy) {
+        return;
+      }
+
       stop();
       asked.push(session.rename(a, 'New'), session.create('Yankee'));
       session.leave();
     });
+
     write.release();
     await creating;
 
@@ -195,10 +223,12 @@ describe('what is confirmed during a creation runs after it (SSD-905)', () => {
 
   it('a failed creation: they still run, its message stays, the way out does not', async () => {
     const { storage, session, onLeave, a } = await setup();
+
     storage.failOn('writeText', (path) => path.includes('/schemas/'), 1, new Error('full'));
     const read = storage.hold('readText', (path) => path.endsWith('/project.json'));
     const creating = session.create('Zulu');
     const renaming = session.rename(a, 'New');
+
     session.leave();
     read.release();
 
@@ -216,6 +246,7 @@ describe('what is confirmed during a creation runs after it (SSD-905)', () => {
     const creating = session.create('Zulu');
     const renaming = session.rename(a, 'New');
     const removing = session.remove(b);
+
     session.leave();
     await write.reached;
     storage.failOn('writeText', (path) => path.endsWith('/project.json'), 1, new Error('full'));
@@ -235,6 +266,7 @@ describe('what is confirmed during a creation runs after it (SSD-905)', () => {
     const creating = session.create('Zulu');
     const once = session.remove(b);
     const twice = session.remove(b);
+
     write.release();
     await creating;
 
@@ -251,6 +283,7 @@ describe('what is confirmed during a creation runs after it (SSD-905)', () => {
     const creating = session.create('Zulu');
     const renaming = session.rename(a, 'New');
     const removing = session.remove(b);
+
     session.dispose();
     write.release();
     await creating;
@@ -264,10 +297,12 @@ describe('what is confirmed during a creation runs after it (SSD-905)', () => {
   it('the close of the window waits for all of them', async () => {
     const { storage, session, a, b } = await setup();
     const write = holdManifest(storage);
+
     void session.create('Zulu');
     void session.rename(a, 'New');
     void session.remove(b);
     const flushed = session.unsavedWork.flush().then(() => names(session));
+
     write.release();
 
     expect(await flushed).toEqual(['Xray', 'New', 'Zulu']);

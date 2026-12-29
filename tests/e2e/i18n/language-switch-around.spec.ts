@@ -32,12 +32,14 @@ async function openView(page: Page): Promise<void> {
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
 }
+
 const title = (page: Page) => page.getByRole('textbox', { name: /^(Title|Назва)$/ });
 
 test('ушли из вида и открыли другую схему, пока файл стоит: язык сменился один раз', async ({
   page,
 }) => {
   const uk = await gate(page, 'contracts', 'uk');
+
   await openView(page);
   await openSettings(page, 'en');
   await watch(page);
@@ -68,6 +70,7 @@ test('uk, пока файл стоит, и сразу обратно en: фай�
   page,
 }) => {
   const uk = await gate(page, 'contracts', 'uk');
+
   await openView(page);
   await openSettings(page, 'en');
   await watch(page);
@@ -75,6 +78,7 @@ test('uk, пока файл стоит, и сразу обратно en: фай�
   await expect.poll(uk.reads).toBe(1);
   await pick(page, 'en');
   const came = page.waitForResponse(/\/locales\/contracts\/uk\.json/);
+
   uk.release();
   await (await came).finished();
   await settle(page);
@@ -99,6 +103,7 @@ test('«Отменить» на экране: язык убирает объяв
   await expectLang(page, 'uk');
   await settle(page);
   const { frames, focused } = await watched(page);
+
   expect(frames[0]!.said).toBe('Contract deletedUndo'); // контроль: срок объявления ещё не вышел
   expect(frames.filter((f) => f.lang === 'uk' && (f.said ?? '') !== '')).toEqual([]);
   expect(focused.filter((place) => place.startsWith('view'))).toEqual([]);
@@ -113,6 +118,7 @@ test('язык сменился, пока печатают в поле: набр
   page,
 }) => {
   const uk = await gate(page, 'contracts', 'uk');
+
   await openView(page);
   await page.locator('[data-row-key="e_web_auth/c1"]').click();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
@@ -135,9 +141,11 @@ test('язык сменился, пока печатают в поле: набр
 test('файл отказывает дважды: на каждый выбор одно чтение и одна запись', async ({ page }) => {
   const heard = complaints(page, 'uk');
   const uk = await gate(page, 'contracts', 'uk');
+
   uk.set('abort');
   await openView(page);
   await openSettings(page, 'en');
+
   for (const times of [1, 2]) {
     await pick(page, 'uk');
     await expectLang(page, 'uk');
@@ -146,11 +154,13 @@ test('файл отказывает дважды: на каждый выбор �
     await pick(page, 'en');
     await expectLang(page, 'en');
   }
+
   expect(heard.unhandled).toEqual([]);
 });
 
 test('выгрузка, пока смена языка ждёт файл: весь файл на языке экрана', async ({ page }) => {
   const uk = await gate(page, 'contracts', 'uk');
+
   await openView(page);
   await openSettings(page, 'en');
   await pick(page, 'uk');
@@ -159,6 +169,7 @@ test('выгрузка, пока смена языка ждёт файл: вес
   expect((await exportVia(page, 'currentDiagram', 'markdown', 'en')).error).toBeNull();
   const text = asText((await writtenFiles(page, '.md'))[0]!);
   const headings = text.match(/^#+ .+$/gm)!.map((line) => line.replace(/^#+ /, ''));
+
   expect(headings).toContain(mainText('en', 'export.markdown.edges'));
   expect(headings).toContain(contractsText('en', 'export.section'));
   expect(text).not.toMatch(/[а-яіїє]/i);
@@ -174,6 +185,7 @@ test.describe('экран на русском', () => {
   }) => {
     const heard = complaints(page, 'ru');
     const files = [await gate(page, 'contracts', 'ru'), await gate(page, 'contracts', 'en')];
+
     files.forEach((file) => file.set('abort'));
     await openWorld(page, AUTH_WORLD);
     await selectEdge(page, 'Web App', 'Auth Service');

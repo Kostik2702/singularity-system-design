@@ -49,8 +49,13 @@ const set = (path: ContractPath, value: unknown, where = at) =>
 /** `ok` or the code of the refusal. */
 function answer(store: EditorStore, command: EditorCommand): string {
   const result = store.getState().dispatch(command);
-  if (result.ok) return 'ok';
+
+  if (result.ok) {
+    return 'ok';
+  }
+
   expect(result.error).toBeInstanceOf(ModelError);
+
   return (result.error as ModelError).code;
 }
 
@@ -58,6 +63,7 @@ function answer(store: EditorStore, command: EditorCommand): string {
 function expectRefused(store: EditorStore, command: EditorCommand, code: string) {
   const state = store.getState();
   const before = structuredClone(readyDoc(store));
+
   expect(answer(store, command)).toBe(code);
   expect(store.getState()).toBe(state);
   expect(readyDoc(store)).toEqual(before);
@@ -70,6 +76,7 @@ const FIELD = { id: 'n1', name: 'n', type: 'string' };
 
 describe('S-1 a part the form does not read is refused', () => {
   const inR1 = { responses: [r1] };
+
   it.each<[FormName, Raw, ContractPath, Raw]>([
     ['http', {}, ['query'], { id: 'n1' }],
     ['http', {}, ['query'], { id: 'n1', name: 'n' }],
@@ -92,6 +99,7 @@ describe('S-1 a part the form does not read is refused', () => {
     ['http', {}, ['responses', { id: 'zz' }, 'headers'], { id: 'n1' }],
   ])('%s %j %j takes no %j', (form, extra, path, part) => {
     const store = storeOf(rawOf(form, extra));
+
     expect(readContract(contractOf(store)).known).toBe(true);
     expectRefused(store, add(path, part), 'invalid_path');
     expect(readContract(contractOf(store)).known).toBe(true);
@@ -133,6 +141,7 @@ const VALUES: Record<Kind, readonly unknown[]> = {
   fields: [[], [FIELD], [{ ...FIELD, 'x-note': 1 }]],
 };
 const HOLE: unknown[] = [];
+
 HOLE.length = 1;
 const ALIEN: Record<Kind, readonly unknown[]> = {
   text: [5, true, null, [], {}],
@@ -145,15 +154,22 @@ const ALIEN: Record<Kind, readonly unknown[]> = {
 /** The part, and each of its keys left out, set to a right value and to a wrong one; and a key no form names. */
 function variants(least: Raw, keys: Keys): Raw[] {
   const all: Raw[] = [least, { ...least, 'x-note': { a: 1 } }];
+
   for (const [key, [kind, need]] of Object.entries(keys)) {
     if (need === 'must') {
       const rest = { ...least };
+
       delete rest[key];
       all.push(rest);
     }
+
     all.push({ ...least, [key]: undefined });
-    for (const value of [...VALUES[kind], ...ALIEN[kind]]) all.push({ ...least, [key]: value });
+
+    for (const value of [...VALUES[kind], ...ALIEN[kind]]) {
+      all.push({ ...least, [key]: value });
+    }
   }
+
   return all;
 }
 
@@ -161,12 +177,17 @@ function variants(least: Raw, keys: Keys): Raw[] {
 function withList(raw: Raw, path: ContractPath, list: unknown[]): Raw {
   const copy = structuredClone(raw);
   let cur: unknown = copy;
+
   for (const step of path.slice(0, -1)) {
-    if (typeof step === 'object')
+    if (typeof step === 'object') {
       cur = (cur as Raw[]).find((item) => item['id'] === step.id) as Raw;
-    else cur = (cur as Raw)[step as string] ??= {};
+    } else {
+      cur = (cur as Raw)[step as string] ??= {};
+    }
   }
+
   (cur as Raw)[path[path.length - 1] as string] = list;
+
   return copy;
 }
 
@@ -182,6 +203,7 @@ const LISTS: [FormName, Raw, ContractPath, Raw, Keys][] = [
   ...['condition', 'data', 'result'].map((key) => ['data', {}, [key]]),
   ...['input', 'output'].map((key) => ['generic', {}, [key]]),
 ].map((row) => [...row, FIELD, FIELD_KEYS] as unknown as [FormName, Raw, ContractPath, Raw, Keys]);
+
 LISTS.push(
   ['http', {}, ['responses'], { id: 'n1' }, RESPONSE_KEYS],
   ['grpc', {}, ['errors'], { id: 'n1', status: 'UNKNOWN' }, GRPC_ERROR_KEYS],
@@ -206,18 +228,21 @@ describe('S-2 both commands answer as the strict schema of the form reads', () =
   it.each(LISTS)('%s %j: the list at %j', (form, extra, path, least, keys) => {
     const raw = rawOf(form, extra);
     const count = { ok: 0, refused: 0 };
+
     for (const part of variants(least, keys)) {
       const reads = readContract(withList(raw, path, [part])).known;
       const expected = reads ? 'ok' : 'invalid_path';
       const byPart = storeOf(raw);
       const byValue = storeOf(raw);
       const what = JSON.stringify(part);
+
       expect(answer(byPart, add(path, part)), `add ${what}`).toBe(expected);
       expect(answer(byValue, set(path, [part])), `set ${what}`).toBe(expected);
       expect(contractOf(byPart), what).toEqual(contractOf(byValue));
       expect(readContract(contractOf(byPart)).known, what).toBe(true);
       count[reads ? 'ok' : 'refused'] += 1;
     }
+
     // the control: the set holds parts of both kinds
     expect(count.ok).toBeGreaterThan(3);
     expect(count.refused).toBeGreaterThan(3);
@@ -226,6 +251,7 @@ describe('S-2 both commands answer as the strict schema of the form reads', () =
 
 describe('S-3 the history, the mark of unsaved changes and the file', () => {
   const where = { edgeId: 'e1', contractId: 'c1' };
+
   it.each<[string, unknown]>([
     ['a field without a name', { id: 'n1' }],
     ['no object', null],
@@ -235,12 +261,14 @@ describe('S-3 the history, the mark of unsaved changes and the file', () => {
       c: ({ alpha }) => docOf(alpha, { e1: [httpOf('c1', { title: 'A' })] }),
     });
     const { store } = w.open();
+
     await w.open().contracts.enter();
     expect(editTitle(w, 'B')).toEqual({ ok: true });
     store.getState().undo();
     expect(store.getState()).toMatchObject({ canRedo: true, isDirty: false });
     const disk = await w.onDisk();
     const state = store.getState();
+
     expect(answer(store, add(['query'], part, where))).toBe('invalid_path');
     expect(store.getState()).toBe(state);
     await w.open().persistence.save();
@@ -276,6 +304,7 @@ describe('S-4 the id of the part itself', () => {
   it('is written as it was given, also when it is the word "part"', () => {
     const store = storeOf(rawOf('http'));
     const part = Object.freeze({ ...FIELD, id: 'part' });
+
     expect(answer(store, add(['query'], part))).toBe('ok');
     expect(answer(store, add(['query'], FIELD))).toBe('ok');
     expect(contractOf(store)['query']).toEqual([part, FIELD]);
@@ -316,8 +345,10 @@ describe('S-7 a key no form names outlives the writing', () => {
       index: { e1: 1 },
       c: ({ alpha }) => docOf(alpha, { e1: [httpOf('c1')] }),
     });
+
     await w.open().contracts.enter();
     const where = { edgeId: 'e1', contractId: 'c1' };
+
     expect(answer(w.open().store, add([list], part, where))).toBe('ok');
     await w.open().persistence.save();
     expect(w.writesOfC()).toHaveLength(1);
@@ -328,9 +359,11 @@ describe('S-7 a key no form names outlives the writing', () => {
       getAutosave: () => false,
       onLeave: () => undefined,
     });
+
     again.start();
     await settleAll();
     const opened = again.getSnapshot().session!;
+
     expect(opened.store).not.toBe(w.open().store);
     await opened.contracts.enter();
     expect(contractOf(opened.store, 'e1')[list]).toEqual([part]);
@@ -345,6 +378,7 @@ describe('S-8 a list outside the table', () => {
     [['responses.headers'], 'responses.headers', [{ id: 'n1', name: 5 }]],
   ])('%j takes a part of any contents', (path, key, expected) => {
     const store = storeOf(rawOf('http'));
+
     expect(answer(store, add(path, { id: 'n1', name: 5 }))).toBe('ok');
     expect(contractOf(store)[key]).toEqual(expected);
     expect(readContract(contractOf(store)).known).toBe(true);
@@ -362,6 +396,7 @@ describe('S-9 a contract or an edge that is not there keeps its own code', () =>
 
   it('a record whose edge is removed', () => {
     const store = storeOf(rawOf('http'));
+
     expect(answer(store, { type: 'removeEdges', ids: ['web'] })).toBe('ok');
     expect(contractOf(store)['id']).toBe('c1');
     expectRefused(store, add(['query'], { id: 'n1' }), 'not_found');
@@ -378,6 +413,7 @@ describe('S-10 only errors depend on the form', () => {
     ['x-future', false],
   ])('errors of %s take an id alone', (form, known) => {
     const store = storeOf(rawOf(form));
+
     expect(answer(store, add(['errors'], { id: 'n1' }))).toBe('ok');
     expect(contractOf(store)['errors']).toEqual([{ id: 'n1' }]);
     expect(readContract(contractOf(store)).known).toBe(known);
@@ -399,6 +435,7 @@ describe('S-11 a message of a queue', () => {
         ?.copies.map((c) => c.contractId)
         .toSorted();
     const where = { edgeId: 'out', contractId: 'a' };
+
     expect(copies()).toEqual(['a', 'b']);
     expectRefused(store, add(['payload'], { id: 'n1' }, where), 'invalid_path');
     expect(copies()).toEqual(['a', 'b']);
@@ -414,8 +451,10 @@ describe('S-11 a message of a queue', () => {
 
 describe('S-12 a list broken before the fix', () => {
   const broken = rawOf('http', { query: [{ id: 'q1' }] });
+
   it('takes a right part at its end', () => {
     const store = storeOf(broken);
+
     expect(readContract(contractOf(store)).known).toBe(false);
     expect(answer(store, add(['query'], FIELD))).toBe('ok');
     expect(contractOf(store)['query']).toEqual([{ id: 'q1' }, FIELD]);
@@ -431,6 +470,7 @@ describe('unusual objects: both commands answer and write the same', () => {
     id: 'n1',
     body: Object.freeze([Object.freeze({ ...FIELD, id: 'b1' })]),
   });
+
   it.each<[string, ContractPath, () => unknown, string, unknown]>([
     [
       'a getter',
@@ -474,21 +514,27 @@ describe('unusual objects: both commands answer and write the same', () => {
   ])('%s', (_name, path, make, expected, written) => {
     const byPart = storeOf(rawOf('http'));
     const byValue = storeOf(rawOf('http'));
+
     expect(answer(byPart, add(path, make()))).toBe(expected);
     expect(answer(byValue, set(path, [make()]))).toBe(expected);
     const key = path[0] as string;
+
     expect(contractOf(byPart)[key]).toEqual(written === null ? undefined : [written]);
     expect(contractOf(byPart)).toEqual(contractOf(byValue));
-    if (written !== null)
+
+    if (written !== null) {
       expect(Object.getOwnPropertySymbols((contractOf(byPart)[key] as object[])[0]!)).toEqual([]);
+    }
   });
 
   it('names of Object.prototype inside a part are plain keys no form names', () => {
     const part = JSON.parse('{"id":"n1","name":"n","type":"string","toString":1}') as Raw;
     const store = storeOf(rawOf('http'));
+
     expect(answer(store, add(['query'], part))).toBe('ok');
     expect(Object.hasOwn((contractOf(store)['query'] as Raw[])[0]!, 'toString')).toBe(true);
     const inherited = JSON.parse('{"id":"n1","__proto__":{"name":"n","type":"string"}}') as Raw;
+
     expectRefused(storeOf(rawOf('http')), add(['query'], inherited), 'invalid_path');
     expectRefused(storeOf(rawOf('http')), set(['query'], [inherited]), 'invalid_path');
   });

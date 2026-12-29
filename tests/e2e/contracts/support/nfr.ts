@@ -34,7 +34,9 @@ export const SAMPLES = 5;
 /** CDP-сессия страницы с включённым `Performance` (нужно `busyMs`, `heapBytes`). */
 export async function openCdp(page: Page): Promise<CDPSession> {
   const cdp = await page.context().newCDPSession(page);
+
   await cdp.send('Performance.enable');
+
   return cdp;
 }
 
@@ -62,11 +64,13 @@ export async function measure(
   await startLongTasks(page);
   const b0 = await busyMs(cdp);
   const t0 = Date.now();
+
   await act();
   await settle(page);
   const ms = Date.now() - t0;
   const busy = (await busyMs(cdp)) - b0;
   const longs = await stopLongTasks(page, 'keep');
+
   return { ms, busy, longs, longest: longs.length === 0 ? 0 : Math.max(...longs) };
 }
 
@@ -79,7 +83,11 @@ export async function runSeries<T>(
   samples: number = SAMPLES,
 ): Promise<{ warm: T[]; values: T[] }> {
   const all: T[] = [];
-  for (let k = 0; k < WARMUP + samples; k++) all.push(await one(k));
+
+  for (let k = 0; k < WARMUP + samples; k++) {
+    all.push(await one(k));
+  }
+
   return { warm: all.slice(0, WARMUP), values: all.slice(WARMUP) };
 }
 
@@ -102,27 +110,40 @@ async function typingReference(page: Page, cdp: CDPSession): Promise<number[]> {
   await page.evaluate(
     ([rows, cells]) => {
       const table = document.createElement('table');
+
       // без переносов: иначе объём работы скачет в разы, как только таблица перестаёт помещаться в окно
       table.style.whiteSpace = 'nowrap';
       const labels: HTMLElement[] = [];
+
       for (let r = 0; r < rows!; r++) {
         const row = table.insertRow();
         const label = document.createElement('label');
+
         label.htmlFor = `reference-${r}`;
         label.textContent = `Field ${r}`;
         labels.push(label);
         row.insertCell().appendChild(label);
         const input = document.createElement('input');
+
         input.id = `reference-${r}`;
         row.insertCell().appendChild(input);
-        for (let c = 0; c < cells!; c++) row.insertCell().textContent = `value ${r}.${c}`;
+
+        for (let c = 0; c < cells!; c++) {
+          row.insertCell().textContent = `value ${r}.${c}`;
+        }
       }
+
       let height = 0;
+
       table.addEventListener('input', (e) => {
         // текст постоянной длины: иначе подписи растут и работа на нажатие дрейфует внутри серии
         const { value } = e.target as HTMLInputElement;
         const text = `${value.slice(-5)} ${value.length}`;
-        for (let i = 0; i < 12; i++) labels[i * 4]!.textContent = text;
+
+        for (let i = 0; i < 12; i++) {
+          labels[i * 4]!.textContent = text;
+        }
+
         height = table.getBoundingClientRect().height;
         table.dataset.height = String(height);
       });
@@ -132,16 +153,23 @@ async function typingReference(page: Page, cdp: CDPSession): Promise<number[]> {
   );
   await page.locator('input').first().click();
   await page.keyboard.press('End');
-  for (let i = 0; i < REFERENCE_WARM; i++) await page.keyboard.type('w');
+
+  for (let i = 0; i < REFERENCE_WARM; i++) {
+    await page.keyboard.type('w');
+  }
+
   await settle(page);
   const busy: number[] = [];
+
   for (let i = 0; i < REFERENCE_PRESSES; i++) {
     await settle(page);
     const b0 = await busyMs(cdp);
+
     await page.keyboard.type('w');
     await settle(page);
     busy.push((await busyMs(cdp)) - b0);
   }
+
   return busy;
 }
 
@@ -154,9 +182,14 @@ async function printReference(page: Page, cdp: CDPSession, label: string): Promi
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: simSlowdown() });
   await page.evaluate(speedProbeParts);
   const parts: { js: number; dom: number }[] = [];
-  for (let i = 0; i < 5; i++) parts.push(await page.evaluate(speedProbeParts));
+
+  for (let i = 0; i < 5; i++) {
+    parts.push(await page.evaluate(speedProbeParts));
+  }
+
   const runs = await typingReference(page, cdp);
   const ms = (x: number): number => Math.round(x * 10) / 10;
+
   console.log(
     `NFR reference label=${label} js=${ms(median(parts.map((p) => p.js)))} dom=${ms(median(parts.map((p) => p.dom)))} typing=${ms(median(runs))} typing-runs=${JSON.stringify(runs.map(ms))}`,
   );
@@ -175,18 +208,23 @@ export async function calibrateClean(
   options: { label?: string } = {},
 ): Promise<Machine> {
   const clean = await page.context().newPage();
+
   try {
     await clean.goto('about:blank');
     const cleanCdp = await clean.context().newCDPSession(clean);
     const machine = await calibrate(clean, cleanCdp, options);
+
     // до замедления основной страницы: у страниц одного браузера может быть общий процесс отрисовки
-    if (test.info().project.name === 'nfr-prod')
+    if (test.info().project.name === 'nfr-prod') {
       await printReference(clean, cleanCdp, options.label ?? 'NFR');
+    }
+
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: machine.applied });
     // отдельная строка: по журналу видно, что калибровка шла на чистой странице (SSD-609, находка SSD-629)
     console.log(
       `calibration clean label=${options.label ?? 'NFR'} ref=${Math.round(machine.referenceMs)} chosen=${machine.chosen.toFixed(2)} applied=${machine.applied}`,
     );
+
     return machine;
   } finally {
     await clean.close();
@@ -218,13 +256,16 @@ export async function verdict(options: {
   const t0 = Date.now();
   const first = await series(1);
   const stretch1 = options.machine.stretch;
+
   if (median(first) <= limit * stretch1) {
     console.log(
       `${label} ${name} verdict series=1 median=${median(first)} limit=${Math.round(limit * stretch1)}`,
     );
     expect(median(first), what).toBeLessThanOrEqual(limit * stretch1);
+
     return { machine: options.machine, first, second: null, value: median(first) };
   }
+
   test.info().setTimeout(test.info().timeout + 2 * (Date.now() - t0) + 30_000);
   const machine = await calibrateClean(page, cdp, { label });
   const second = await series(2);
@@ -232,6 +273,7 @@ export async function verdict(options: {
   const comparable = Math.abs(machine.chosen / options.machine.chosen - 1) <= POOL_TOLERANCE;
   const stretch = comparable ? Math.max(stretch1, machine.stretch) : machine.stretch;
   const value = comparable ? pooledMedian(all) : median(second);
+
   console.log(
     `${label} ${name} verdict series=2 median1=${median(first)} median2=${median(second)} pooled=${pooledMedian(all)} limit=${Math.round(limit * stretch)}`,
   );
@@ -241,6 +283,7 @@ export async function verdict(options: {
   expect(value, comparable ? `${what}, две серии` : `${what}, вторая серия`).toBeLessThanOrEqual(
     limit * stretch,
   );
+
   return { machine, first, second, value };
 }
 
@@ -255,12 +298,19 @@ export async function waitQuiet(
   const windowMs = options.windowMs ?? 500;
   const epsilon = options.epsilonMs ?? 10;
   const deadline = Date.now() + (options.timeoutMs ?? 30_000);
+
   for (;;) {
     const b0 = await busyMs(cdp);
+
     await new Promise((done) => setTimeout(done, windowMs));
-    if ((await busyMs(cdp)) - b0 <= epsilon) return;
-    if (Date.now() > deadline)
+
+    if ((await busyMs(cdp)) - b0 <= epsilon) {
+      return;
+    }
+
+    if (Date.now() > deadline) {
       throw new Error(`страница не установилась за ${options.timeoutMs ?? 30_000} мс`);
+    }
   }
 }
 
@@ -273,7 +323,11 @@ export async function heapBytes(cdp: CDPSession): Promise<number> {
   await cdp.send('HeapProfiler.collectGarbage');
   const { metrics } = await cdp.send('Performance.getMetrics');
   const used = metrics.find((m) => m.name === 'JSHeapUsedSize');
-  if (used === undefined) throw new Error('нет JSHeapUsedSize: Performance.enable не вызван?');
+
+  if (used === undefined) {
+    throw new Error('нет JSHeapUsedSize: Performance.enable не вызван?');
+  }
+
   return used.value;
 }
 
@@ -287,10 +341,15 @@ export async function minHeap(
   between?: (k: number) => Promise<void>,
 ): Promise<{ min: number; all: number[] }> {
   const all: number[] = [];
+
   for (let k = 0; k < n; k++) {
-    if (between !== undefined) await between(k);
+    if (between !== undefined) {
+      await between(k);
+    }
+
     all.push(await heapBytes(cdp));
   }
+
   return { min: Math.min(...all), all };
 }
 
@@ -301,6 +360,7 @@ export async function domCounters(
   await cdp.send('HeapProfiler.collectGarbage');
   await cdp.send('HeapProfiler.collectGarbage');
   const { documents, nodes, jsEventListeners } = await cdp.send('Memory.getDOMCounters');
+
   return { documents, nodes, jsEventListeners };
 }
 
@@ -336,6 +396,7 @@ export async function putPair(
   options: { project?: string; viewport?: { width: number; height: number } } = {},
 ): Promise<Placed> {
   const project = options.project ?? 'Big';
+
   await page.setViewportSize(options.viewport ?? { width: 1440, height: 900 });
   await page.goto('/');
   // ручка появляется, когда платформа веба создана (асинхронно после загрузки)
@@ -348,21 +409,33 @@ export async function putPair(
   await tid(page, 'create-first-schema').click();
   await expect(tid(page, 'title-block')).toBeVisible();
   const schemaId = await tid(page, 'schema-item').first().getAttribute('data-schema-id');
-  if (schemaId === null) throw new Error('нет data-schema-id у схемы');
+
+  if (schemaId === null) {
+    throw new Error('нет data-schema-id у схемы');
+  }
+
   const written = (await takeLog(page)).filter(
     (e) =>
       e.op === 'writeText' &&
       /\/schemas\/[^/]+\.json$/.test(e.path) &&
       !e.path.endsWith('.contracts.json'),
   );
-  if (written.length !== 1) throw new Error(`запись файла схемы: ${JSON.stringify(written)}`);
+
+  if (written.length !== 1) {
+    throw new Error(`запись файла схемы: ${JSON.stringify(written)}`);
+  }
+
   const schemaPath = written[0]!.path;
   const contractsPath = schemaPath.replace(/\.json$/, '.contracts.json');
   const pair = buildFixture(fixture, schemaId);
+
   await page.evaluate(
     async ([s, sText, c, cText]) => {
       await window.__SSD_TEST__!.putFile(s!, sText!);
-      if (cText !== null) await window.__SSD_TEST__!.putFile(c!, cText);
+
+      if (cText !== null) {
+        await window.__SSD_TEST__!.putFile(c!, cText);
+      }
     },
     [schemaPath, pair.schema, contractsPath, pair.contracts] as const,
   );
@@ -370,8 +443,10 @@ export async function putPair(
   await tid(page, 'project-row').filter({ hasText: project }).click();
   await expect(tid(page, 'title-block')).toBeVisible();
   const sheet = JSON.parse(pair.schema) as { nodes: unknown[]; edges: unknown[] };
+
   await expect(nodes(page)).toHaveCount(sheet.nodes.length, { timeout: 30_000 });
   await expect(edges(page)).toHaveCount(sheet.edges.length, { timeout: 30_000 });
   const openLog = await takeLog(page);
+
   return { pair, schemaId, schemaPath, contractsPath, openLog };
 }

@@ -41,8 +41,12 @@ const code = (heading: string, value: string | undefined): Blocks =>
   value === undefined || isBlank(value) ? [] : [[`**${heading}:** ${codeSpan(value)}`]];
 
 function table(ctx: PartsContext, fields: readonly ContractField[] | undefined): Blocks {
-  if (fields === undefined || fields.length === 0) return [];
+  if (fields === undefined || fields.length === 0) {
+    return [];
+  }
+
   const l = ctx.labels;
+
   return [
     [
       `| ${l.fieldName} | ${l.fieldType} | ${l.fieldRequired} | ${l.fieldDescription} |`,
@@ -64,6 +68,7 @@ const fields = (
 
 const example = (heading: string, value: string | undefined): Blocks => {
   const block = value === undefined ? null : codeBlock(value);
+
   return block === null ? [] : [caption(heading), block];
 };
 
@@ -77,8 +82,13 @@ function errors(
   key: 'code' | 'status',
 ): Blocks {
   const rows = (items ?? []).filter((e) => isFilledError(e, key));
-  if (rows.length === 0) return [];
+
+  if (rows.length === 0) {
+    return [];
+  }
+
   const l = ctx.labels;
+
   return [
     caption(l.errors),
     [
@@ -96,6 +106,7 @@ function http(ctx: PartsContext, c: HttpContract): Blocks {
   const l = ctx.labels;
   const response = (r: HttpResponse): Blocks => {
     const status = r.status === undefined ? '' : ` ${r.status}`;
+
     return [
       caption(`${l.response}${status}`),
       ...(r.description === undefined ? [] : paragraphs(r.description)),
@@ -104,9 +115,11 @@ function http(ctx: PartsContext, c: HttpContract): Blocks {
       ...example(l.example, r.example),
     ];
   };
+
   const shown = byStatus(c.responses ?? []).filter(isFilledResponse);
   const part = (heading: string, list: readonly HttpResponse[]): Blocks =>
     list.length === 0 ? [] : [caption(heading), ...list.flatMap(response)];
+
   return [
     ...fields(ctx, l.pathParams, c.pathParams),
     ...fields(ctx, l.query, c.query),
@@ -123,19 +136,25 @@ function http(ctx: PartsContext, c: HttpContract): Blocks {
 }
 
 function grpcPart(ctx: PartsContext, heading: string, part: GrpcPart | undefined): Blocks {
-  if (part === undefined) return [];
+  if (part === undefined) {
+    return [];
+  }
+
   const message = isBlank(part.message) ? [] : [[codeSpan(part.message!)]];
   const body = [...message, ...table(ctx, part.fields), ...exampleOnly(part.example)];
+
   return body.length === 0 ? [] : [caption(heading), ...body];
 }
 
 const exampleOnly = (value: string | undefined): Blocks => {
   const block = value === undefined ? null : codeBlock(value);
+
   return block === null ? [] : [block];
 };
 
 function grpc(ctx: PartsContext, c: GrpcContract): Blocks {
   const l = ctx.labels;
+
   return [
     ...fields(ctx, l.metadata, c.metadata),
     ...grpcPart(ctx, l.request, c.request),
@@ -154,6 +173,7 @@ function wsMessage(ctx: PartsContext, heading: string, m: WsMessage, when?: stri
   const name = codeSpan(m.name);
   const head =
     name === '' ? direction(ctx, m.direction) : `${name} — ${direction(ctx, m.direction)}`;
+
   return [
     caption(heading),
     [head],
@@ -165,6 +185,7 @@ function wsMessage(ctx: PartsContext, heading: string, m: WsMessage, when?: stri
 
 function websocket(ctx: PartsContext, c: WebSocketContract): Blocks {
   const l = ctx.labels;
+
   return [
     ...code(l.path, c.path),
     ...wsMessage(ctx, l.message, c.message),
@@ -175,6 +196,7 @@ function websocket(ctx: PartsContext, c: WebSocketContract): Blocks {
 
 function asyncForm(ctx: PartsContext, c: AsyncContract): Blocks {
   const l = ctx.labels;
+
   return [
     ...fields(ctx, l.headers, c.headers),
     ...fields(ctx, l.payload, c.payload),
@@ -185,6 +207,7 @@ function asyncForm(ctx: PartsContext, c: AsyncContract): Blocks {
 
 function data(ctx: PartsContext, c: DataContract): Blocks {
   const l = ctx.labels;
+
   return [
     ...fields(ctx, l.condition, c.condition),
     ...text(l.conditionText, c.conditionText),
@@ -198,6 +221,7 @@ function data(ctx: PartsContext, c: DataContract): Blocks {
 
 function generic(ctx: PartsContext, c: GenericContract): Blocks {
   const l = ctx.labels;
+
   return [
     ...fields(ctx, l.input, c.input),
     ...example(l.inputExample, c.inputExample),

@@ -35,6 +35,7 @@ function mountSession(w: World, selection: ContractSelection = E1) {
   const onExit = vi.fn();
   const onSelectionChange = vi.fn();
   const names = new Map(w.project.manifest.schemas.map((s) => [s.id, s.name]));
+
   render(
     <ContractsScreen
       store={w.open().store}
@@ -47,11 +48,13 @@ function mountSession(w: World, selection: ContractSelection = E1) {
       renderFrame={frame}
     />,
   );
+
   return { onExit, onSelectionChange };
 }
 
 function mountStore(store: EditorStore, selection: ContractSelection = E1) {
   const onSelectionChange = vi.fn();
+
   render(
     <ContractsScreen
       store={store}
@@ -63,6 +66,7 @@ function mountStore(store: EditorStore, selection: ContractSelection = E1) {
       renderFrame={frame}
     />,
   );
+
   return { onSelectionChange };
 }
 
@@ -81,10 +85,12 @@ function readyStore(
     layout: { nodes: {}, edges: {} },
   });
   const token = store.getState().beginContractsLoad();
+
   store.getState().settleContractsLoad(token, {
     kind: 'doc',
     doc: { formatVersion: 1, schemaId: 'sch_r', edges: contracts },
   } as never);
+
   return store;
 }
 
@@ -99,13 +105,17 @@ const e = (id: string, type: string, from: string, to: string): SchemaEdge => ({
 /** The panel of the block: the nearest ancestor of the heading that holds the text and the buttons. */
 const panelOf = (heading: HTMLElement): HTMLElement => {
   let el: HTMLElement | null = heading;
+
   while (
     el &&
     !(el.querySelector('[data-testid="contracts-block-text"]') && el.querySelector('button'))
-  )
+  ) {
     el = el.parentElement;
+  }
+
   return el!;
 };
+
 /**
  * The row's own target button (`[data-row-key]`). Since CT-11 a list row also holds its action buttons
  * (duplicate, delete, move: ux.md §2.1, §1.4), so the row is no longer a single button; the target is still
@@ -113,11 +123,15 @@ const panelOf = (heading: HTMLElement): HTMLElement => {
  */
 const rowTarget = (row: HTMLElement): HTMLElement => {
   const targets = row.querySelectorAll<HTMLElement>('[data-row-key]');
+
   expect(targets).toHaveLength(1);
   const target = targets[0]!;
+
   expect(within(row).getAllByRole('button')).toContain(target);
+
   return target;
 };
+
 const buttonNames = (root: HTMLElement) =>
   within(root)
     .queryAllByRole('button')
@@ -176,7 +190,9 @@ const CASES: Record<string, BlockCase> = {
     row: 'С-17',
     arrange: async () => {
       const w = await world();
+
       w.storage.failOn('readText', (p) => p === w.cPath, Infinity);
+
       return w;
     },
     title: 'Не удалось прочитать контракты',
@@ -201,16 +217,22 @@ describe('blocked panels of the six reasons (ux.md §2.5) through a real session
     '%s: title, text with the path, buttons, focus on the title',
     async (code, c) => {
       const w = await c.arrange();
+
       mountSession(w);
       await act(async () => {
         await w.open().contracts.enter();
       });
       const heading = await screen.findByRole('heading', { level: 2, name: c.title });
+
       expect(heading.getAttribute('tabindex')).toBe('-1');
       await waitFor(() => expect(document.activeElement).toBe(heading));
       const panel = panelOf(heading);
       const text = (panel.textContent ?? '').replace(/\s+/g, ' ');
-      for (const part of c.text(w)) expect(text).toContain(part);
+
+      for (const part of c.text(w)) {
+        expect(text).toContain(part);
+      }
+
       expect(text.includes(UNCHANGED)).toBe(code !== 'newer_version');
       expect(buttonNames(panel).sort()).toEqual([...c.buttons].sort());
       expect(screen.queryByRole('alert')).toBeNull();
@@ -222,6 +244,7 @@ describe('blocked panels of the six reasons (ux.md §2.5) through a real session
   it('С-17 retry with the same reason: the panel stays, focus on «Повторить», status says it is still not read', async () => {
     const w = await CASES['io']!.arrange();
     const user = userEvent.setup();
+
     mountSession(w);
     await act(async () => {
       await w.open().contracts.enter();
@@ -243,6 +266,7 @@ describe('blocked panels of the six reasons (ux.md §2.5) through a real session
   it('С-17 retry that reads: the list with focus on the first row (FR-119)', async () => {
     const w = await CASES['io']!.arrange();
     const user = userEvent.setup();
+
     mountSession(w);
     await act(async () => {
       await w.open().contracts.enter();
@@ -251,6 +275,7 @@ describe('blocked panels of the six reasons (ux.md §2.5) through a real session
     await user.click(await screen.findByRole('button', { name: 'Повторить' }));
     const list = await screen.findByRole('list');
     const rows = within(list).getAllByRole('listitem');
+
     expect(rows).toHaveLength(1);
     await waitFor(() => expect(document.activeElement).toBe(rowTarget(rows[0]!)));
   });
@@ -258,18 +283,21 @@ describe('blocked panels of the six reasons (ux.md §2.5) through a real session
   it('С-08 start over through the session: confirm, copy on disk, empty C, status names the copy', async () => {
     const w = await CASES['corrupt']!.arrange();
     const user = userEvent.setup();
+
     mountSession(w);
     await act(async () => {
       await w.open().contracts.enter();
     });
     await user.click(await screen.findByRole('button', { name: 'Начать заново' }));
     const dialog = await screen.findByRole('dialog');
+
     await waitFor(() =>
       expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Отмена' })),
     );
     await user.click(within(dialog).getByRole('button', { name: 'Начать заново' }));
     await waitFor(() => expect(w.phase().kind).toBe('ready'));
     const copies = (await w.names()).filter((x) => x.endsWith('.bak.json'));
+
     expect(copies).toHaveLength(1);
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toContain('Контракты начаты заново'),
@@ -282,15 +310,18 @@ describe('loading (ux.md §2.5): placeholder only after 150 ms, aria-busy, then 
   it('С-06 / С-22 loading: 149 ms nothing, 151 ms the line; aria-busy until ready; one announcement', async () => {
     const w = await world();
     const held = w.storage.hold('readText', (p) => p === w.cPath);
+
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     mountSession(w);
     // the screen draws after its namespace promise; one microtask round, no timer
     await act(async () => {});
     let entering!: Promise<void>;
+
     act(() => {
       entering = w.open().contracts.enter();
     });
     const busy = () => document.querySelector('[aria-busy="true"]');
+
     expect(busy()).not.toBeNull();
     act(() => {
       vi.advanceTimersByTime(149);
@@ -382,23 +413,31 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
     '$form: a list with one row whose accessible name carries the signature',
     async ({ form, contract, parts }) => {
       const store = readyStore(TWO_SIDES, [e('e1', form, 'a', 'b')], { e1: [contract] });
+
       mountStore(store);
       const list = await screen.findByRole('list');
       const rows = within(list).getAllByRole('listitem');
+
       expect(rows).toHaveLength(1);
       const button = rowTarget(rows[0]!);
       const name = button.getAttribute('aria-label') ?? '';
-      for (const part of parts) expect(name).toContain(part);
+
+      for (const part of parts) {
+        expect(name).toContain(part);
+      }
+
       await waitFor(() => expect(document.activeElement).toBe(button));
     },
   );
 
   it('FR-121: the http row name is the visible text in a row (title, signature, status tags), then the full responses and errors (typed by hand)', async () => {
     const store = readyStore(TWO_SIDES, [e('e1', 'http', 'a', 'b')], { e1: [FORMS[0]!.contract] });
+
     mountStore(store);
     const row = await screen.findByRole('button', {
       name: /^Выдача токена, POST \/oauth\/token, 200, 400, 401, ответы 200, ошибки 400, 401$/,
     });
+
     expect(row).toBeTruthy();
     // control: the same query with another status finds nothing
     expect(
@@ -418,6 +457,7 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
         } as Contract,
       ],
     });
+
     mountStore(store);
     await screen.findByRole('button', {
       name: /^Выдача токена, POST \/oauth\/token, 200, 201, 202, 203, 204, 205, \+2, ответы 200, 201, 202, 203, 204, 205, ошибки 400, 401$/,
@@ -435,10 +475,13 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
     const store = readyStore(TWO_SIDES, [e('e1', 'http', 'a', 'b')], {
       e1: [FORMS[0]!.contract, { ...http('c2'), title: 'Обновление токена' } as Contract],
     });
+
     mountStore(store);
     const first = await screen.findByRole('button', { name: /^Выдача токена/ });
+
     await user.click(first);
     const heading = await screen.findByRole('heading', { level: 2, name: 'Выдача токена' });
+
     await waitFor(() => expect(document.activeElement).toBe(heading));
     expect(screen.getByRole('article')).toBeTruthy();
     await waitFor(() =>
@@ -446,6 +489,7 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
     );
     await user.keyboard('{Escape}');
     const back = await screen.findByRole('button', { name: /^Выдача токена/ });
+
     await waitFor(() => expect(document.activeElement).toBe(back));
   });
 
@@ -470,6 +514,7 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
       edges: ['e1', 'e2'],
     });
     const rows = within(await screen.findByRole('list')).getAllByRole('listitem');
+
     expect(rows.length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: /Добавить/ })).toBeNull();
     await user.click(within(rows[0]!).getByRole('button'));
@@ -484,11 +529,13 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
       index: { e1: 4, e2: 1 },
       c: ({ alpha }) => docOf(alpha, { e1: [http('c1'), http('c2'), http('c3')] }),
     });
+
     mountSession(w);
     await act(async () => {
       await w.open().contracts.enter();
     });
     const rows = within(await screen.findByRole('list')).getAllByRole('listitem');
+
     expect(rows).toHaveLength(3);
   });
 });

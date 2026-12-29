@@ -34,12 +34,14 @@ interface Doc {
 const docOf = async (page: Page, path: string) => JSON.parse((await fileText(page, path))!) as Doc;
 const middle = async (page: Page, testId: string) => {
   const box = (await tid(page, testId).first().boundingBox())!;
+
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 };
 
 /** Alpha с правкой узла (шаг для отмены) записана, Beta и Gamma есть, на листе Alpha выделена связь с контрактами. */
 async function start(page: Page): Promise<string> {
   const { cPath } = await openWorld(page, AUTH_WORLD);
+
   await setAutosave(page, true);
   await createSchema(page, 'Beta');
   await createSchema(page, 'Gamma');
@@ -50,6 +52,7 @@ async function start(page: Page): Promise<string> {
   await expectState(page, 'saved');
   await selectEdge(page, 'Web App', 'Auth Service');
   await expect(edge(page)).toHaveAttribute('aria-label', FORWARD);
+
   return cPath.replace(/\.contracts\.json$/, '.json');
 }
 
@@ -57,8 +60,10 @@ test('R1: S-16, пока уход ждёт чтения, клавиши и мы�
   page,
 }) => {
   const errors: string[] = [];
+
   page.on('pageerror', (e) => errors.push(e.message));
   const sPath = await start(page);
+
   await expect.poll(async () => JSON.stringify(await docOf(page, sPath))).toContain('"Pay"');
   await expectState(page, 'saved');
   const before = await docOf(page, sPath);
@@ -77,24 +82,33 @@ test('R1: S-16, пока уход ждёт чтения, клавиши и мы�
     .evaluateAll((all) =>
       all.map((el) => {
         const r = el.getBoundingClientRect();
+
         return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
       }),
     );
+
   expect(buttons.length).toBeGreaterThan(4);
 
   await setDelay(page, 8000);
   await reverse(page).click();
   await expect(reverse(page)).toHaveAttribute('aria-busy', 'true');
   await schemaItem(page, 'Beta').click();
-  for (const key of ['Delete', 'Backspace', 'ArrowRight', 'ArrowDown', 'Shift+ArrowRight'])
+
+  for (const key of ['Delete', 'Backspace', 'ArrowRight', 'ArrowDown', 'Shift+ArrowRight']) {
     await page.keyboard.press(key);
+  }
+
   await page.keyboard.press('ControlOrMeta+z');
   await page.keyboard.press('ControlOrMeta+Shift+z');
   await page.mouse.move(at.node.x + 20, at.node.y + 20);
   await page.mouse.down();
   await page.mouse.move(at.node.x + 140, at.node.y + 120, { steps: 5 });
   await page.mouse.up();
-  for (const p of [at.from, at.reverse, ...buttons]) await page.mouse.click(p.x, p.y);
+
+  for (const p of [at.from, at.reverse, ...buttons]) {
+    await page.mouse.click(p.x, p.y);
+  }
+
   await page.keyboard.type('xyz');
   await schemaItem(page, 'Gamma').click();
 
@@ -116,6 +130,7 @@ test('R1: S-16, пока уход ждёт чтения, клавиши и мы�
   const turned = before.edges.map((e) =>
     e.id === 'e_web_auth' ? { ...e, from: e.to, to: e.from } : e,
   );
+
   expect({ ...after, updatedAt: null }).toEqual({ ...before, updatedAt: null, edges: turned });
   await page.waitForLoadState('networkidle');
   await expect(schemaItem(page, 'Gamma')).toHaveAttribute('data-active', 'true');
@@ -135,9 +150,11 @@ for (const { id, how, delay } of [
   test(`${id}: название набрано, нажатие с поля на «⇄ Развернуть»: ${how}`, async ({ page }) => {
     const sPath = await start(page);
     const before = await docOf(page, sPath);
+
     // каждое нажатие, дошедшее до кнопки, и каждое начало ожидания разворота
     await reverse(page).evaluate((el) => {
       const seen = ((window as unknown as { __seen: string[] }).__seen = []) as string[];
+
       el.addEventListener('click', () => seen.push('click'), true);
       new MutationObserver(() => seen.push('busy')).observe(el, { attributeFilter: ['aria-busy'] });
     });
@@ -145,6 +162,7 @@ for (const { id, how, delay } of [
     await expect(field(page)).toBeFocused();
     await field(page).fill('Delta');
     const p = await middle(page, 'inspector-reverse');
+
     // R2: запись держится, пока идут проверки после отпускания, потом задержка снимается
     await setDelay(page, delay);
     await page.mouse.move(p.x, p.y);
@@ -155,20 +173,30 @@ for (const { id, how, delay } of [
     // то же нажатие увело фокус из поля и начало создание, но панель открыта: начатое действует в прежней схеме
     // (SSD-878, FR-6; раньше щелчок пропадал, и открывалась новая)
     expect(await reverse(page).evaluate((el) => el.closest('[inert]') !== null)).toBe(false);
-    if (delay === 0) await expect(schemaItem(page, 'Delta')).toHaveCount(1);
+
+    if (delay === 0) {
+      await expect(schemaItem(page, 'Delta')).toHaveCount(1);
+    }
+
     await expect(schemaItem(page, ALPHA)).toHaveAttribute('data-active', 'true');
     await page.mouse.up();
-    if (delay > 0) await setDelay(page, 0);
+
+    if (delay > 0) {
+      await setDelay(page, 0);
+    }
+
     await expect(edge(page)).not.toHaveAttribute('aria-label', FORWARD, { timeout: 20_000 });
     await expect(schemaItem(page, 'Delta')).toHaveCount(1, { timeout: 20_000 });
     await expect(field(page)).toHaveCount(0);
     const turned = before.edges.map((e) =>
       e.id === 'e_web_auth' ? { ...e, from: e.to, to: e.from } : e,
     );
+
     await expect
       .poll(async () => ({ ...(await docOf(page, sPath)), updatedAt: null }), { timeout: 20_000 })
       .toEqual({ ...before, updatedAt: null, edges: turned });
     const seen = await page.evaluate(() => (window as unknown as { __seen: string[] }).__seen);
+
     expect(seen.filter((what) => what === 'click')).toEqual(['click']);
     await expect(schemaItem(page, ALPHA)).toHaveAttribute('data-active', 'true');
   });

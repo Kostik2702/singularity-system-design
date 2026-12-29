@@ -34,8 +34,10 @@ function rowCells(start: Point, typeKey: string, view: SheetRect) {
   const span = (from: number, to: number, at: number, step: number) => {
     const first = Math.ceil((from - at) / step);
     const last = Math.floor((to - at) / step);
+
     return Array.from({ length: Math.max(last - first + 1, 0) }, (_, i) => at + (first + i) * step);
   };
+
   const xs = span(
     Math.max(view.left + SNAP_STEP, -SHEET_LAST),
     Math.min(view.right - SNAP_STEP - NODE_WIDTH, SHEET_LAST),
@@ -49,6 +51,7 @@ function rowCells(start: Point, typeKey: string, view: SheetRect) {
     rowStep,
   );
   const first = ys.indexOf(start.y) * xs.length + xs.indexOf(start.x);
+
   return xs.length === 0 || ys.length === 0 || first < 0 ? null : { xs, ys, first };
 }
 
@@ -83,16 +86,22 @@ export function addNodeCommand(
   cornerAt: CornerAt = nodeCornerAt,
   view?: SheetRect,
 ): EditorCommand | null {
-  if (!isNodeTypeKey(typeKey)) return null;
+  if (!isNodeTypeKey(typeKey)) {
+    return null;
+  }
+
   const asked = nodeCornerAt(center, typeKey);
   const clear = clearCorner(typeKey, cornerAt);
   const nodes = placedNodes(schema);
+
   if (view !== undefined) {
     // the rows are walked from where the first node goes
     const start = clampPoint(clear(asked));
     const cells = rowCells(start, typeKey, view);
+
     if (cells !== null) {
       const { xs, ys, first } = cells;
+
       for (let step = 0; step <= ROW_TRIES; step++) {
         const index = (first + step) % (xs.length * ys.length);
         const cell = {
@@ -100,11 +109,15 @@ export function addNodeCommand(
           y: ys[Math.floor(index / xs.length)] ?? start.y,
         };
         const corner = step === 0 ? start : clampPoint(clear(cell));
-        if (!covers(corner, typeKey, nodes))
+
+        if (!covers(corner, typeKey, nodes)) {
           return newNodeCommand(newId(ID_PREFIX.node), typeKey, corner);
+        }
       }
     }
   }
+
   const corner = freeCorner(asked, typeKey, nodes, clear);
+
   return newNodeCommand(newId(ID_PREFIX.node), typeKey, corner);
 }

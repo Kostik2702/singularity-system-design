@@ -18,20 +18,36 @@ class Counting extends NodeFsAdapter {
   reads: string[] = [];
   override readText(p: string): Promise<string> {
     this.reads.push(p);
+
     return super.readText(p);
   }
 }
+
 it('reads of project.json per write of C', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ssd684r-'));
+
   try {
     const a = new Counting();
     const p0 = await createProject(a, root, 'P');
-    if (!p0.ok) throw new Error('create');
+
+    if (!p0.ok) {
+      throw new Error('create');
+    }
+
     const s = await createSchema(a, p0.value, 'Orders');
-    if (!s.ok) throw new Error('schema');
+
+    if (!s.ok) {
+      throw new Error('schema');
+    }
+
     const p = await openProject(a, p0.value.dir);
-    if (!p.ok) throw new Error('open');
+
+    if (!p.ok) {
+      throw new Error('open');
+    }
+
     const out: Record<string, number> = {};
+
     for (const kind of ['absent', 'ours'] as const) {
       a.reads = [];
       const r = await saveContracts(
@@ -41,9 +57,11 @@ it('reads of project.json per write of C', async () => {
         emptyContractsFile(s.value.schema.id),
         { kind },
       );
+
       expect(r.ok).toBe(true);
       out[kind] = a.reads.filter((x) => path.basename(x) === 'project.json').length;
     }
+
     expect(out).toEqual({ absent: 2, ours: 2 });
   } finally {
     await fs.rm(root, { recursive: true, force: true });

@@ -15,8 +15,10 @@ const chunk = vi.hoisted(() => ({ failures: 0 }));
 vi.mock('./session-contracts', () => {
   if (chunk.failures > 0) {
     chunk.failures -= 1;
+
     throw new Error('chunk failed');
   }
+
   return {};
 });
 vi.mock('./contracts-branch', () => ({
@@ -25,6 +27,7 @@ vi.mock('./contracts-branch', () => ({
 vi.mock('../../contracts', () => ({}));
 vi.mock('../../../canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../canvas')>();
+
   return { ...original, Canvas: () => <div data-testid="canvas" className="react-flow" /> };
 });
 
@@ -54,6 +57,7 @@ function setup() {
     entered,
     enter: () => {
       entered.count += 1;
+
       return chunk.failures > 0 ? Promise.reject(new Error('chunk failed')) : Promise.resolve();
     },
     leave: vi.fn(),
@@ -81,12 +85,14 @@ function setup() {
     notice: null,
     report,
   } as unknown as EditorSession;
+
   render(
     <AppContextProvider value={fakeAppContext()}>
       <SessionView model={model} session={session} autosave onToggleAutosave={() => {}} />
     </AppContextProvider>,
   );
   act(() => store.getState().select({ nodes: [], edges: ['e'] }));
+
   return { contracts, report };
 }
 
@@ -94,13 +100,16 @@ function setup() {
 async function unhandledDuring(run: () => Promise<void>): Promise<unknown[]> {
   const seen: unknown[] = [];
   const listener = (reason: unknown) => seen.push(reason);
+
   process.on('unhandledRejection', listener);
+
   try {
     await run();
     await new Promise((resolve) => setTimeout(resolve, 20));
   } finally {
     process.off('unhandledRejection', listener);
   }
+
   return seen;
 }
 
@@ -112,6 +121,7 @@ describe('SessionView: the chunk of the session part of the contracts does not l
       fireEvent.click(screen.getByTestId('contracts-entry'));
       await waitFor(() => expect(report).toHaveBeenCalledWith({ kind: 'viewFailed' }));
     });
+
     expect(seen).toEqual([]);
     expect(report).toHaveBeenCalledTimes(1);
     expect(contracts.entered.count).toBe(1);
@@ -123,6 +133,7 @@ describe('SessionView: the chunk of the session part of the contracts does not l
   it('the sheet is whole and the entry works again once the chunk comes', async () => {
     chunk.failures = 1;
     const { contracts, report } = setup();
+
     fireEvent.click(screen.getByTestId('contracts-entry'));
     await waitFor(() => expect(report).toHaveBeenCalledTimes(1));
     expect(screen.queryByTestId('contracts-view')).toBeNull();
@@ -137,6 +148,7 @@ describe('SessionView: the chunk of the session part of the contracts does not l
 
   it('control: with the chunk in place the view opens and nothing is reported', async () => {
     const { contracts, report } = setup();
+
     fireEvent.click(screen.getByTestId('contracts-entry'));
     await waitFor(() => expect(screen.getByTestId('contracts-view')).toBeTruthy());
     expect(report).not.toHaveBeenCalled();

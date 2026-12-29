@@ -45,6 +45,7 @@ export interface PlacedNode {
 export function placedNodes(schema: SchemaFile): PlacedNode[] {
   return schema.nodes.flatMap((node) => {
     const position = nodePosition(schema, node.id);
+
     return position === undefined ? [] : [{ typeKey: node.type, position }];
   });
 }
@@ -89,27 +90,41 @@ export function freeCorner(
   let atLimit = false;
   const onward = (shift: number) => {
     const corner = shift === 0 ? first : place({ x: wanted.x + shift, y: wanted.y + shift });
+
     atLimit ||= Math.abs(corner.x) === SHEET_LAST || Math.abs(corner.y) === SHEET_LAST;
+
     return corner;
   };
+
   const find = (refused: (c: Point) => boolean, way: (shift: number) => Point) => {
     for (let step = 0; step <= MAX_STEPS; step++) {
       const corner = way(2 * SNAP_STEP * step);
-      if (!refused(corner)) return corner;
+
+      if (!refused(corner)) {
+        return corner;
+      }
     }
+
     return null;
   };
+
   const free = find(covers, onward);
-  if (free !== null) return free;
+
+  if (free !== null) {
+    return free;
+  }
 
   // per axis, the side where places reach further from the first one; even: towards the sheet's origin
   const side = (axis: 'x' | 'y') => {
     const reach = (sign: number) => {
       const far = first[axis] + sign * 2 * SNAP_STEP * MAX_STEPS;
+
       return Math.abs(place({ ...first, [axis]: far })[axis] - first[axis]);
     };
+
     return Math.sign(reach(1) - reach(-1)) || (first[axis] > 0 ? -1 : 1);
   };
+
   const toX = side('x');
   const toY = side('y');
   const inward = (shift: number) => place({ x: first.x + toX * shift, y: first.y + toY * shift });
@@ -119,14 +134,20 @@ export function freeCorner(
       for (let i = ring; i >= -ring; i--) {
         // a column inside the square has only its two ends on the border
         const gap = Math.abs(i) === ring ? 1 : 2 * ring;
+
         for (let j = ring; j >= -ring; j -= gap) {
           const corner = to({ x: first.x + toX * i * step, y: first.y + toY * j * step });
-          if (!taken(corner)) return corner;
+
+          if (!taken(corner)) {
+            return corner;
+          }
         }
       }
     }
+
     return null;
   };
+
   return (
     (atLimit ? find(covers, inward) : null) ??
     find(taken, onward) ??
@@ -157,7 +178,11 @@ export interface DropDeps extends CommandDeps {
 export function handleDrop(event: DragEventLike, deps: DropDeps): void {
   event.preventDefault();
   const key = event.dataTransfer?.getData(NODE_TYPE_MIME) ?? '';
-  if (!isNodeTypeKey(key)) return;
+
+  if (!isNodeTypeKey(key)) {
+    return;
+  }
+
   const point = deps.toFlowPosition({ x: event.clientX, y: event.clientY });
   const cornerAt = deps.cornerAt ?? nodeCornerAt;
   const corner = freeCorner(
@@ -171,5 +196,8 @@ export function handleDrop(event: DragEventLike, deps: DropDeps): void {
     deps.dispatch,
     deps.onRejected,
   )(newNodeCommand(id, key, corner));
-  if (added) deps.select({ nodes: [id], edges: [] });
+
+  if (added) {
+    deps.select({ nodes: [id], edges: [] });
+  }
 }

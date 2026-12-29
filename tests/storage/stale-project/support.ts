@@ -25,7 +25,10 @@ export const T9 = '2026-12-25T10:00:00.000Z';
 export const at = { now: () => new Date(T9) };
 
 export function ok<T>(r: { ok: true; value: T } | { ok: false; error: unknown }): T {
-  if (!r.ok) return expect.fail(`expected ok, got ${JSON.stringify(r.error)}`);
+  if (!r.ok) {
+    return expect.fail(`expected ok, got ${JSON.stringify(r.error)}`);
+  }
+
   return r.value;
 }
 
@@ -48,7 +51,9 @@ export class Tap implements StorageAdapter {
   private broken: { op: Op; ends: string }[] = [];
 
   constructor(readonly inner: StorageAdapter) {
-    if (inner.fileId !== undefined) this.fileId = (path) => inner.fileId!(path);
+    if (inner.fileId !== undefined) {
+      this.fileId = (path) => inner.fileId!(path);
+    }
   }
 
   /** Runs `run` right before the `nth` call (from now on) of `op` on a path that ends with `ends`. */
@@ -72,17 +77,25 @@ export class Tap implements StorageAdapter {
 
   private async go<T>(op: Op, path: string, call: () => Promise<T>): Promise<T> {
     this.log.push({ op, path });
+
     for (const script of [...this.scripts]) {
-      if (script.op !== op || !path.endsWith(script.ends)) continue;
+      if (script.op !== op || !path.endsWith(script.ends)) {
+        continue;
+      }
+
       if (script.skip > 0) {
         script.skip -= 1;
         continue;
       }
+
       this.scripts.splice(this.scripts.indexOf(script), 1);
       await script.run();
     }
-    if (this.broken.some((b) => b.op === op && path.endsWith(b.ends)))
+
+    if (this.broken.some((b) => b.op === op && path.endsWith(b.ends))) {
       throw new StorageError('io', `broken ${op}: ${path}`, { path });
+    }
+
     return call();
   }
 
@@ -198,6 +211,7 @@ export class Folder {
   }
   async swap(one: string, two: string): Promise<void> {
     const [a, b] = [await this.get(one), await this.get(two)];
+
     await this.put(one, b);
     await this.put(two, a);
   }
@@ -207,14 +221,19 @@ export class Folder {
     const walk = async (dir: string, prefix: string): Promise<void> => {
       for (const e of await this.inner.list(dir)) {
         const full = this.inner.join(dir, e.name);
-        if (e.kind === 'dir') await walk(full, `${prefix}${e.name}/`);
-        else
+
+        if (e.kind === 'dir') {
+          await walk(full, `${prefix}${e.name}/`);
+        } else {
           out[`${prefix}${e.name}`] = Buffer.from(await this.inner.readBytes(full)).toString(
             'latin1',
           );
+        }
       }
     };
+
     await walk(from, '');
+
     return out;
   }
   async names(): Promise<string[]> {
@@ -238,21 +257,28 @@ export class Folder {
   }
   async edit(change: (entries: RawEntry[]) => RawEntry[]): Promise<void> {
     const raw = await this.raw();
+
     await this.put('project.json', text({ ...raw, schemas: change(raw.schemas) }));
   }
   /** The node an edit left in the file of the schema as the project reopened now shows it. */
   async markIn(id: string): Promise<string | undefined> {
     const tap = new Tap(this.inner);
     const project = ok(await openProject(tap, this.dir));
+
     return markOf(ok(await loadSchema(tap, project, id)) as never);
   }
   /** The project opens again, no two entries name one file, every schema loads. Returns the reopened project. */
   async healthy(): Promise<Project> {
     const places = (await this.places()).map(([, file]) => file);
+
     expect(new Set(places).size, `one entry per file: ${places.join()}`).toBe(places.length);
     const tap = new Tap(this.inner);
     const project = ok(await openProject(tap, this.dir));
-    for (const entry of project.manifest.schemas) ok(await loadSchema(tap, project, entry.id));
+
+    for (const entry of project.manifest.schemas) {
+      ok(await loadSchema(tap, project, entry.id));
+    }
+
     return project;
   }
 }
@@ -270,23 +296,30 @@ export class Window {
     return this.project.manifest.schemas.find((e) => e.id === id)?.file;
   }
   private keep<R extends { ok: boolean }>(r: R, project: (r: R & { ok: true }) => Project): R {
-    if (r.ok) this.project = project(r as R & { ok: true });
+    if (r.ok) {
+      this.project = project(r as R & { ok: true });
+    }
+
     return r;
   }
   async save(id: string, mark: string) {
     const r = await saveSchema(this.st, this.project, schemaOf(id, this.name(id), mark), at);
+
     return this.keep(r, (done) => (done as unknown as { value: Project }).value);
   }
   async rename(id: string, name: string) {
     const r = await renameSchema(this.st, this.project, id, name, at);
+
     return this.keep(r, (done) => (done as unknown as { value: Project }).value);
   }
   async drop(id: string) {
     const r = await deleteSchema(this.st, this.project, id, at);
+
     return this.keep(r, (done) => (done as unknown as { value: Project }).value);
   }
   async create(name: string) {
     const r = await createSchema(this.st, this.project, name, at);
+
     return this.keep(
       r,
       (done) => (done as unknown as { value: { project: Project } }).value.project,
@@ -298,6 +331,7 @@ export class Window {
   }
   async contracts(id: string, path: string, base = this.ours(id)) {
     const r = await saveContracts(this.st, this.project, id, contractsOf(id, path), base, at);
+
     return this.keep(
       r,
       (done) => (done as unknown as { value: { project: Project } }).value.project,
@@ -309,6 +343,7 @@ export class Window {
       ...at,
       ...(file === undefined ? {} : { file }),
     });
+
     return this.keep(
       r,
       (done) => (done as unknown as { value: { project: Project } }).value.project,
@@ -341,7 +376,9 @@ export class World extends Folder {
   async open(): Promise<Window> {
     const tap = new Tap(this.inner);
     const project = ok(await openProject(tap, this.dir));
+
     tap.log = [];
+
     return new Window(tap, project);
   }
 }
@@ -353,13 +390,18 @@ export async function makeWorld(
   seeds: readonly Seed[],
 ): Promise<World> {
   const w = new World(inner, root);
+
   await inner.mkdir(w.path('schemas'));
+
   for (const seed of seeds) {
     await inner.mkdir(w.path(seed.file.split('/').slice(0, -1).join('/')));
     await w.put(seed.file, text(schemaOf(seed.id, seed.name)));
-    if (seed.contracts !== false)
+
+    if (seed.contracts !== false) {
       await w.put(contractsFileOf(seed.file), text(contractsOf(seed.id)));
+    }
   }
+
   await w.put(
     'project.json',
     text({
@@ -371,12 +413,15 @@ export async function makeWorld(
       schemas: seeds.map(({ id, file, name, more }) => ({ id, file, name, ...more })),
     }),
   );
+
   return w;
 }
 
 export async function memoryWorld(seeds: readonly Seed[] = [X, Z], ids = false): Promise<World> {
   const inner = ids ? new MemoryWithIds() : new MemoryStorage();
+
   await inner.mkdir('/work');
+
   return makeWorld(inner, '/work', seeds);
 }
 
@@ -386,12 +431,15 @@ export async function memoryWorld(seeds: readonly Seed[] = [X, Z], ids = false):
  */
 export async function namesake(w: World): Promise<{ y: string; two: Window }> {
   const two = await w.open();
+
   ok(await two.drop(X.id));
   const made = ok(await two.create('x'));
   const y = made.schema.id;
+
   ok(await two.save(y, 'of Y'));
   ok(await two.contracts(y, '/y'));
   expect(await w.fileOf(y)).toBe('schemas/x.json');
+
   return { y, two };
 }
 

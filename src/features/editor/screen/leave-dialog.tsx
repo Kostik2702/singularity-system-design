@@ -21,12 +21,15 @@ export function LeaveDialog({ question, onAnswer }: LeaveDialogProps) {
   const failed = t(
     question?.contractsRefused && !halfSaved ? 'closing.failedContracts' : 'closing.failed',
   );
+
   return (
     <Dialog
       open={question !== null}
       // Esc and a click outside: "Cancel"
       onOpenChange={(next) => {
-        if (!next) onAnswer('cancel');
+        if (!next) {
+          onAnswer('cancel');
+        }
       }}
       title={t('closing.leaveTitle')}
       description={

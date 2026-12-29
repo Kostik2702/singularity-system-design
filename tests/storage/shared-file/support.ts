@@ -46,22 +46,36 @@ export interface Shop {
   inside?: Pick<Seed, 'id'> | string | null;
 }
 export const put = async (w: World, inside: Shop['inside'], rel = SHARED): Promise<void> => {
-  if (inside === null || inside === undefined) await w.remove(rel);
-  else await w.put(rel, typeof inside === 'string' ? inside : sheet(inside));
+  if (inside === null || inside === undefined) {
+    await w.remove(rel);
+  } else {
+    await w.put(rel, typeof inside === 'string' ? inside : sheet(inside));
+  }
 };
+
 /** «Shop» as the ticket describes it: broken from the start, no contracts. */
 export async function broken({ kind = 'memory', entries = [X, Z, Y], inside = Y }: Shop = {}) {
   const w = await shop(kind, entries);
-  for (const one of entries) if (one.file !== SHARED) await w.put(one.file, sheet(one));
+
+  for (const one of entries) {
+    if (one.file !== SHARED) {
+      await w.put(one.file, sheet(one));
+    }
+  }
+
   await put(w, inside);
+
   return w;
 }
+
 /** The window was open while project.json had one entry of the file, that of `held`; the other came afterwards. */
 export async function openedBefore(held: Seed, inside: Seed): Promise<{ w: World; one: Window }> {
   const w = await broken({ entries: held === X ? [X, Z] : [Z, Y], inside: held });
   const one = await w.open();
+
   await setEntries(w, [X, Z, Y]);
   await put(w, inside);
+
   return { w, one };
 }
 
@@ -76,9 +90,12 @@ export const namesIn = (one: Window): string[] => one.project.manifest.schemas.m
 /** `changed`: the files that are not as they were, new and removed ones too; every other one is whole. */
 export function changedOf(before: Record<string, string>, after: Record<string, string>): string[] {
   const all = new Set([...Object.keys(before), ...Object.keys(after)]);
+
   return [...all].filter((name) => before[name] !== after[name]).sort();
 }
+
 export async function onePathEach(w: World): Promise<void> {
   const files = (await w.entries()).map((e) => e.file);
+
   expect(new Set(files).size, files.join()).toBe(files.length);
 }

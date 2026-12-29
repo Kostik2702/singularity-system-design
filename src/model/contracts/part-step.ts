@@ -9,9 +9,14 @@ export type PartAddress = string | number;
 /** The address of every part, by the ids of the list in its order. */
 export function partAddresses(ids: readonly string[]): PartAddress[] {
   const seen = new Set<string>();
+
   return ids.map((id, place) => {
-    if (seen.has(id)) return place;
+    if (seen.has(id)) {
+      return place;
+    }
+
     seen.add(id);
+
     return id;
   });
 }
@@ -27,9 +32,12 @@ export const partStep = (address: PartAddress): number | { id: string } =>
  */
 export function partKeys(ids: readonly string[]): string[] {
   const seen = new Map<string, number>();
+
   return ids.map((id) => {
     const repeat = seen.get(id) ?? 0;
+
     seen.set(id, repeat + 1);
+
     return `${repeat}:${id}`;
   });
 }

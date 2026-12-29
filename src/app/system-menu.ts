@@ -8,21 +8,31 @@ const TEXT_INPUT_TYPES = new Set(['text', 'search', 'email', 'url', 'tel', 'pass
  * The one rule for the system menu and for dropped text (SSD-845).
  */
 export function textFieldAt(target: EventTarget | null): 'editable' | 'locked' | null {
-  if (!(target instanceof Element)) return null;
+  if (!(target instanceof Element)) {
+    return null;
+  }
+
   // The field goes first: a selection inside a field is not seen as page text.
   const field = target.closest('input, textarea');
+
   if (field instanceof HTMLTextAreaElement || isTextInput(field)) {
     return field.readOnly || field.matches(':disabled') ? 'locked' : 'editable';
   }
+
   const editable = target.closest('[contenteditable]');
+
   return editable && editable.getAttribute('contenteditable') !== 'false' ? 'editable' : null;
 }
 
 /** Whether the right click (or the menu key) at `x`, `y` on `target` may open the system menu. In doubt: no. */
 export function allowsSystemMenu(target: EventTarget | null, x: number, y: number): boolean {
   const field = textFieldAt(target);
+
   // A read-only or disabled field never has the menu, selected text in it or not.
-  if (field) return field === 'editable';
+  if (field) {
+    return field === 'editable';
+  }
+
   return isOnSelectedText(x, y);
 }
 
@@ -33,15 +43,26 @@ function isTextInput(field: Element | null): field is HTMLInputElement {
 /** The top element at the point holds selected text itself, and the point is on that text. */
 function isOnSelectedText(x: number, y: number): boolean {
   const selection = document.getSelection();
-  if (!selection || selection.isCollapsed) return false;
+
+  if (!selection || selection.isCollapsed) {
+    return false;
+  }
+
   const top = document.elementFromPoint(x, y);
+
   // Button captions and text that cannot be selected do not count, though a range may span them.
-  if (!top || top.closest('button, [role="button"]')) return false;
+  if (!top || top.closest('button, [role="button"]')) {
+    return false;
+  }
+
   const style = getComputedStyle(top);
+
   if (style.userSelect === 'none' || style.getPropertyValue('-webkit-user-select') === 'none') {
     return false;
   }
+
   const ranges = Array.from({ length: selection.rangeCount }, (_, i) => selection.getRangeAt(i));
+
   return Array.from(top.childNodes).some(
     (node) => node instanceof Text && ranges.some((range) => isOnRange(node, range, x, y)),
   );
@@ -49,18 +70,28 @@ function isOnSelectedText(x: number, y: number): boolean {
 
 /** Whether the point is on the part of `node` that `range` covers. */
 function isOnRange(node: Text, range: Range, x: number, y: number): boolean {
-  if (!range.intersectsNode(node)) return false;
+  if (!range.intersectsNode(node)) {
+    return false;
+  }
+
   const part = document.createRange();
+
   part.setStart(node, node === range.startContainer ? range.startOffset : 0);
   part.setEnd(node, node === range.endContainer ? range.endOffset : node.length);
-  if (part.collapsed) return false;
+
+  if (part.collapsed) {
+    return false;
+  }
+
   return Array.from(part.getClientRects()).some(
     (rect) => x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom,
   );
 }
 
 function blockSystemMenu(event: MouseEvent): void {
-  if (!allowsSystemMenu(event.target, event.clientX, event.clientY)) event.preventDefault();
+  if (!allowsSystemMenu(event.target, event.clientX, event.clientY)) {
+    event.preventDefault();
+  }
 }
 
 /**

@@ -70,7 +70,10 @@ export class ExportError extends Error {
     this.name = 'ExportError';
     this.kind = kind;
     this.path = path;
-    if (contracts !== undefined) this.contracts = contracts;
+
+    if (contracts !== undefined) {
+      this.contracts = contracts;
+    }
   }
 }
 
@@ -115,12 +118,18 @@ function freeName(
   asked = given,
 ) {
   let name = exportFileName(entry, format);
-  if (!given.has(pathKey(name))) return name;
+
+  if (!given.has(pathKey(name))) {
+    return name;
+  }
+
   let n = 1;
+
   do {
     n += 1;
     name = `${schemaFileStem(entry)}-${n}.${EXTENSION[format]}`;
   } while (asked.has(pathKey(name)) || given.has(pathKey(name)));
+
   return name;
 }
 
@@ -133,11 +142,14 @@ function projectFileNames(entries: readonly ProjectSchemaEntry[], format: Export
   const asked = new Set(entries.map((entry) => pathKey(exportFileName(entry, format))));
   const given = new Set(format === 'markdown' ? [pathKey(INDEX_NAME)] : []);
   const names = new Map<ProjectSchemaEntry, string>();
+
   for (const entry of entries) {
     const name = freeName(entry, format, given, asked);
+
     given.add(pathKey(name));
     names.set(entry, name);
   }
+
   return { names, given };
 }
 
@@ -147,6 +159,7 @@ function projectFileNames(entries: readonly ProjectSchemaEntry[], format: Export
  */
 function exportNames({ project, format }: ExportRequest) {
   const { names, given } = projectFileNames(project.manifest.schemas, format);
+
   return (entry: ProjectSchemaEntry): string => names.get(entry) ?? freeName(entry, format, given);
 }
 
@@ -169,24 +182,35 @@ function entryOf(request: ExportRequest): { entry: ProjectSchemaEntry; index: nu
     file: `schemas/${schema.id}.json`,
     updatedAt: project.manifest.updatedAt,
   };
+
   return { entry, index: Math.max(index, 0) };
 }
 
 async function collectItems(request: ExportRequest): Promise<Item[]> {
   const { storage, project, schema, scope } = request;
   const entries = project.manifest.schemas;
-  if (scope === 'currentDiagram') return [{ ...entryOf(request), schema }];
+
+  if (scope === 'currentDiagram') {
+    return [{ ...entryOf(request), schema }];
+  }
+
   const items: Item[] = [];
+
   for (const [index, entry] of entries.entries()) {
     if (entry.id === schema.id) {
       items.push({ entry, schema, index });
       continue;
     }
+
     const loaded = await loadSchema(storage, project, entry.id);
-    if (!loaded.ok)
+
+    if (!loaded.ok) {
       throw new ExportError('read', loaded.error.path, new ProjectOpError(loaded.error));
+    }
+
     items.push({ entry, schema: loaded.value, index });
   }
+
   return items;
 }
 
@@ -218,13 +242,24 @@ async function readContractsOf(
   path: string,
 ): Promise<ProjectResult<ContractsFile | null>> {
   const loaded = await loadContracts(storage, project, schema.id);
-  if (!loaded.ok) return loaded;
+
+  if (!loaded.ok) {
+    return loaded;
+  }
+
   const found = loaded.value;
-  if (found.kind === 'ours') return { ok: true, value: found.doc };
-  if (found.kind === 'foreign')
+
+  if (found.kind === 'ours') {
+    return { ok: true, value: found.doc };
+  }
+
+  if (found.kind === 'foreign') {
     return { ok: false, error: { code: 'schema_mismatch', path, schemaId: found.ownerId } };
+  }
+
   // absent, or the file of a deleted schema: no contracts, unless the schema says there should be some
   const promised = schema.edges.some((edge) => contractCount(edge) > 0);
+
   return promised ? { ok: false, error: { code: 'not_found', path } } : { ok: true, value: null };
 }
 
@@ -246,17 +281,25 @@ async function contractsOrFail(
   schemaName: string,
 ): Promise<ContractsFile | null> {
   let result: ProjectResult<ContractsFile | null>;
+
   try {
     result = await read();
   } catch (cause) {
     // a chunk of the storage that does not come is an error of the read, like any other
     const path = storage.join(project.dir, contractsFileOf(entry.file));
+
     await contractsNamespaceOrFail(path);
+
     throw new ExportError('read', path, cause, { reason: 'io', schemaName });
   }
-  if (result.ok) return result.value;
+
+  if (result.ok) {
+    return result.value;
+  }
+
   // the dialog words a failed read in the `contracts` namespace, which the export no longer loads up front
   await contractsNamespaceOrFail(result.error.path);
+
   throw new ExportError('read', result.error.path, undefined, {
     reason: readFailureOf(result.error.code),
     schemaName,
@@ -274,21 +317,27 @@ function folderWriter(storage: StorageAdapter, folder: string) {
       throw new ExportError('write', failingAt(), cause);
     }
   };
+
   const ensure = () =>
     guarded(
       () => folder,
       async () => {
-        if (made) return;
+        if (made) {
+          return;
+        }
+
         await storage.mkdir(folder);
         made = true;
       },
     );
+
   return {
     written,
     ensure,
     async write(name: string, put: (path: string) => Promise<void>): Promise<void> {
       await ensure();
       const path = storage.join(folder, name);
+
       await guarded(
         () => path,
         async () => {
@@ -320,6 +369,7 @@ async function exportMarkdown(request: ExportRequest): Promise<string[]> {
   const rendererOnce = async (): Promise<ContractsMarkdownRenderer> => {
     if (renderer === undefined) {
       let loaded;
+
       try {
         loaded = await Promise.all([
           import('../../export/contracts'),
@@ -330,8 +380,10 @@ async function exportMarkdown(request: ExportRequest): Promise<string[]> {
         // nothing is cached on a failure, so the next export tries the chunks again
         throw new ExportError('load', folder, cause);
       }
+
       renderer = loaded[0].createContractsMarkdown(loaded[1].contractsMarkdownLabels(language));
     }
+
     return renderer;
   };
 
@@ -340,17 +392,20 @@ async function exportMarkdown(request: ExportRequest): Promise<string[]> {
     // outside the `try`: a chunk that does not load is not a failure of this schema's text
     const contracts =
       doc !== null && hasContracts(doc) ? { doc, renderer: await rendererOnce() } : undefined;
+
     try {
       texts.push({ name, text: exportSchemaMarkdown(from, labels, contracts) });
     } catch (cause) {
       throw new ExportError('render', storage.join(folder, name), cause);
     }
   };
+
   const renderCurrent = async (entry: ProjectSchemaEntry) => {
     const doc =
       readContracts === undefined
         ? null
         : await contractsOrFail(readContracts, storage, project, entry, schema.name);
+
     await render(entry, schema, doc);
   };
 
@@ -362,9 +417,13 @@ async function exportMarkdown(request: ExportRequest): Promise<string[]> {
         await renderCurrent(entry);
         continue;
       }
+
       const loaded = await loadSchema(storage, project, entry.id);
-      if (!loaded.ok)
+
+      if (!loaded.ok) {
         throw new ExportError('read', loaded.error.path, new ProjectOpError(loaded.error));
+      }
+
       const path = storage.join(project.dir, contractsFileOf(entry.file));
       const doc = await contractsOrFail(
         () => readContractsOf(storage, project, loaded.value, path),
@@ -373,28 +432,37 @@ async function exportMarkdown(request: ExportRequest): Promise<string[]> {
         entry,
         entry.name.trim() || schemaFileStem(entry),
       );
+
       await render(entry, loaded.value, doc);
     }
+
     const index = exportProjectIndexMarkdown(project.manifest, labels, nameOf);
+
     texts.push({ name: INDEX_NAME, text: index });
   }
 
   const out = folderWriter(storage, folder);
+
   for (const { name, text } of texts) {
     await out.write(name, (path) => storage.writeText(path, text));
   }
+
   return out.written;
 }
 
 /** Writes the files into `folder` (created if missing) and returns their full paths in writing order. */
 export async function runExport(request: ExportRequest): Promise<string[]> {
-  if (request.format === 'markdown') return exportMarkdown(request);
+  if (request.format === 'markdown') {
+    return exportMarkdown(request);
+  }
+
   const { storage, project, format, folder, language, renderer } = request;
   const items = await collectItems(request);
   const total = project.manifest.schemas.length;
   const nameOf = exportNames(request);
 
   const files: { name: string; write(path: string): Promise<void> }[] = [];
+
   for (const { entry, schema, index } of items) {
     const name = nameOf(entry);
     const job: SheetJob = {
@@ -407,13 +475,16 @@ export async function runExport(request: ExportRequest): Promise<string[]> {
         modified: entry.updatedAt ?? project.manifest.updatedAt,
       },
     };
+
     // Pictures are drawn one at a time before anything is written: a drawing failure leaves the folder alone.
     try {
       if (format === 'png') {
         const bytes = await renderer.png(job);
+
         files.push({ name, write: (path) => storage.writeBytes(path, bytes) });
       } else {
         const text = await renderer.svg(job);
+
         files.push({ name, write: (path) => storage.writeText(path, text) });
       }
     } catch (cause) {
@@ -422,7 +493,12 @@ export async function runExport(request: ExportRequest): Promise<string[]> {
   }
 
   const out = folderWriter(storage, folder);
+
   await out.ensure();
-  for (const file of files) await out.write(file.name, file.write);
+
+  for (const file of files) {
+    await out.write(file.name, file.write);
+  }
+
   return out.written;
 }

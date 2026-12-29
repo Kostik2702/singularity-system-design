@@ -20,11 +20,13 @@ function mockFiles(delayed: readonly Lang[]): void {
   for (const lng of LANGS) {
     vi.doMock(`./locales/contracts/${lng}.json`, async () => {
       reads.push(lng);
+
       if (delayed.includes(lng)) {
         await new Promise<void>((resolve, reject) => {
           held[lng] = { resolve, reject: () => reject(new Error('refused')) };
         });
       }
+
       return { default: { view: { title: TITLE[lng] } } };
     });
   }
@@ -37,7 +39,11 @@ async function open(delayed: readonly Lang[], viewOpen = true): Promise<void> {
   await mod.setLanguage('ru');
   await mod.setLanguage('uk');
   await mod.setLanguage('en');
-  if (viewOpen) await mod.ensureContractsNamespace();
+
+  if (viewOpen) {
+    await mod.ensureContractsNamespace();
+  }
+
   seen = [];
   i18next.on('languageChanged', (lng) => seen.push(lng));
 }
@@ -64,6 +70,7 @@ describe('смена языка и файл контрактов (SSD-900)', () 
   it('основной файл загружен, контрактов нет: язык прежний, пока файл не пришёл', async () => {
     await open(['uk']);
     const done = mod.setLanguage('uk');
+
     await asked('uk');
     expect(mod.i18n.language).toBe('en');
     expect(document.documentElement.lang).toBe('en');
@@ -85,8 +92,13 @@ describe('смена языка и файл контрактов (SSD-900)', () 
     await open(['ru', 'uk']);
     const first = mod.setLanguage('ru');
     const last = mod.setLanguage(second);
+
     await asked('ru');
-    if (second === 'uk') await asked('uk');
+
+    if (second === 'uk') {
+      await asked('uk');
+    }
+
     held.uk?.resolve();
     await flush();
     held.ru!.resolve();
@@ -101,6 +113,7 @@ describe('смена языка и файл контрактов (SSD-900)', () 
     await open(['uk']);
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const done = mod.setLanguage('uk');
+
     await asked('uk');
     held.uk!.reject();
     await done;
@@ -115,6 +128,7 @@ describe('смена языка и файл контрактов (SSD-900)', () 
   it('отказ после changeLanguage в обход setLanguage принят: одна запись', async () => {
     await open(['uk']);
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
     await mod.i18n.changeLanguage('uk');
     await asked('uk');
     held.uk!.reject();
@@ -126,6 +140,7 @@ describe('смена языка и файл контрактов (SSD-900)', () 
     await open(['en', 'uk'], false);
     await mod.setLanguage('uk');
     let outcome = 'pending';
+
     mod.ensureContractsNamespace().catch(() => {
       outcome = `rejected, en=${String(mod.i18n.hasResourceBundle('en', 'contracts'))}`;
     });

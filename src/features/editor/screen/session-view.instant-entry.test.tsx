@@ -17,6 +17,7 @@ vi.mock('./contracts-branch', () => ({
 vi.mock('../../contracts', () => ({}));
 vi.mock('../../../canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../canvas')>();
+
   return { ...original, Canvas: () => <div data-testid="canvas" className="react-flow" /> };
 });
 
@@ -30,8 +31,10 @@ async function setup() {
   vi.doMock('./session-contracts', () => {
     if (chunk.failures > 0) {
       chunk.failures -= 1;
+
       throw new Error('chunk failed');
     }
+
     return {};
   });
   const { createEditorStore } = await import('../../../editor');
@@ -40,6 +43,7 @@ async function setup() {
   const { AppContextProvider } = await import('../../app-context');
   const { fakeAppContext } = await import('../../app-context/test-support');
   const { SessionView } = await import('./session-view');
+
   await initI18n('en');
 
   const store = createEditorStore(
@@ -81,6 +85,7 @@ async function setup() {
     notice: null,
     report,
   } as unknown as EditorSession;
+
   render(
     <StrictMode>
       <AppContextProvider value={fakeAppContext()}>
@@ -89,6 +94,7 @@ async function setup() {
     </StrictMode>,
   );
   act(() => store.getState().select({ nodes: [], edges: ['e'] }));
+
   return { contracts, report };
 }
 
@@ -98,6 +104,7 @@ const view = () => screen.queryByTestId('contracts-view');
 describe('SessionView: entry into the contracts with the code already loaded', () => {
   it('the first entry waits for the code', async () => {
     const { contracts } = await setup();
+
     enter();
     expect(view()).toBeNull();
     expect(contracts.enter).toHaveBeenCalledTimes(1);
@@ -106,6 +113,7 @@ describe('SessionView: entry into the contracts with the code already loaded', (
 
   it('the next entry changes the view before the handler of the press returns', async () => {
     const { contracts } = await setup();
+
     enter();
     await waitFor(() => expect(view()).not.toBeNull());
     fireEvent.click(screen.getByTestId('contracts-view'));
@@ -120,6 +128,7 @@ describe('SessionView: entry into the contracts with the code already loaded', (
   it('a failed load is not taken for loaded: said once, the document let go, the next entry loads again', async () => {
     chunk.failures = 1;
     const { contracts, report } = await setup();
+
     enter();
     await waitFor(() => expect(report).toHaveBeenCalledWith({ kind: 'viewFailed' }));
     expect(contracts.leave).toHaveBeenCalledTimes(1);

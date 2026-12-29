@@ -42,12 +42,15 @@ for (const { kind, name, chars, reads } of CASES) {
                 return soap(`"${'\\n\\"'.repeat(2_097_152 * k)}"`);
               case 'contracts': {
                 const list: string[] = [];
+
                 for (let i = 0, size = 0; size < 12_000_000 * k; i++) {
                   list.push(contract(i));
                   size += list[i]!.length + 1;
                 }
+
                 return file(list.join(','));
               }
+
               case 'numbers':
                 return soap(
                   `[${Array<string>(100_000 * k)
@@ -58,33 +61,47 @@ for (const { kind, name, chars, reads } of CASES) {
                 return soap(`1.${'0'.repeat(200_000 * k - 2)}1`);
             }
           };
+
           const texts = [make(1), make(2)];
           const times: [number[], number[]] = [[], []];
           let ok = true;
+
           for (let i = 0; i <= 5; i++) {
             for (const j of [0, 1] as const) {
               const t0 = performance.now();
-              for (let r = 0; r < count; r++) ok = parseContractsFile(texts[j]!).ok && ok;
-              if (i > 0) times[j].push(performance.now() - t0);
+
+              for (let r = 0; r < count; r++) {
+                ok = parseContractsFile(texts[j]!).ok && ok;
+              }
+
+              if (i > 0) {
+                times[j].push(performance.now() - t0);
+              }
+
               await new Promise((resolve) => setTimeout(resolve, 0));
             }
           }
+
           return { ok, sizes: texts.map((t) => t.length), times };
         },
         [MODULE, kind, reads] as const,
       );
     const first = await series();
+
     // preconditions: both were read, the first is as big as the scenario says, the second is twice that
     expect(first.ok).toBe(true);
     expect(first.sizes[0]).toBeGreaterThan(chars);
     expect(first.sizes[1]! / first.sizes[0]!).toBeCloseTo(2, 1);
     const times = first.times;
     const ratio = () => median(times[1]) / median(times[0]);
+
     if (ratio() > LIMIT) {
       const second = await series();
+
       times[0].push(...second.times[0]);
       times[1].push(...second.times[1]);
     }
+
     console.log(
       `S-16 ${kind} x${reads}: ${median(times[0]).toFixed(1)} -> ${median(times[1]).toFixed(1)} ms, ratio ${ratio().toFixed(2)}`,
     );

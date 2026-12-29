@@ -10,6 +10,7 @@ const flow = vi.hoisted(() => ({ props: null as unknown }));
 
 vi.mock('@xyflow/react', async (importOriginal) => {
   const { withCapturedReactFlow } = await import('./fixtures-dom');
+
   return withCapturedReactFlow(await importOriginal<typeof import('@xyflow/react')>(), flow);
 });
 

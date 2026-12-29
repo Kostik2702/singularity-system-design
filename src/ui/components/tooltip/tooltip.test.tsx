@@ -29,6 +29,7 @@ describe('Tooltip', () => {
     await userEvent.tab();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Undo' }));
     const tip = await screen.findByRole('tooltip');
+
     expect(tip.textContent).toBe('Undo last change');
     expect(screen.getByRole('button', { name: 'Undo' }).getAttribute('aria-describedby')).toBe(
       tip.id,

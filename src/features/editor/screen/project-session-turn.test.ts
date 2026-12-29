@@ -16,13 +16,23 @@ afterEach(() => vi.useRealTimers());
 async function setup({ autosave = true } = {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
   const created = await createProject(storage, '/p', 'Chat');
-  if (!created.ok) throw new Error('setup');
+
+  if (!created.ok) {
+    throw new Error('setup');
+  }
+
   let project: Project = created.value;
+
   for (const name of ['Main', 'Alpha', 'Beta', 'Gamma']) {
     const next = await createSchema(storage, project, name);
-    if (!next.ok) throw new Error('setup');
+
+    if (!next.ok) {
+      throw new Error('setup');
+    }
+
     project = next.value.project;
   }
+
   const onLeave = vi.fn();
   const session = createProjectSession({
     storage,
@@ -30,6 +40,7 @@ async function setup({ autosave = true } = {}) {
     getAutosave: () => autosave,
     onLeave,
   });
+
   session.start();
   await settle();
   const [main, alpha, beta, gamma] = project.manifest.schemas.map((entry) => entry.id);
@@ -41,6 +52,7 @@ async function setup({ autosave = true } = {}) {
   const holdSheet = () => storage.hold('writeText', (path) => path.includes('/schemas/'));
   const failSheet = () =>
     storage.failOn('writeText', (path) => path.includes('/schemas/'), 1, new Error('full'));
+
   return {
     storage,
     session,
@@ -74,7 +86,9 @@ describe('what is confirmed during an operation (FR-3)', () => {
       'the opening of another schema',
       (s) => {
         const held = s.holdRead();
+
         s.session.select(s.alpha);
+
         return held;
       },
       ['Main', 'Beta2', 'Alpha'],
@@ -83,7 +97,9 @@ describe('what is confirmed during an operation (FR-3)', () => {
       'the deletion of the open schema',
       (s) => {
         const held = s.holdList();
+
         void s.session.remove(s.main);
+
         return held;
       },
       ['Alpha', 'Beta2'],
@@ -92,7 +108,9 @@ describe('what is confirmed during an operation (FR-3)', () => {
       'the deletion of another schema',
       (s) => {
         const held = s.holdList();
+
         void s.session.remove(s.alpha);
+
         return held;
       },
       ['Main', 'Beta2'],
@@ -101,7 +119,9 @@ describe('what is confirmed during an operation (FR-3)', () => {
       'a renaming',
       (s) => {
         const held = s.holdList();
+
         void s.session.rename(s.alpha, 'Alpha2');
+
         return held;
       },
       ['Main', 'Alpha2', 'Beta2'],
@@ -111,10 +131,12 @@ describe('what is confirmed during an operation (FR-3)', () => {
   it.each(running)('during %s: each is done once, in order', async (_, start, left) => {
     const s = await setup();
     const held = start(s);
+
     await settle();
     const renamed = s.session.rename(s.beta, 'Beta2');
     const removed = s.session.remove(s.gamma);
     const again = s.session.remove(s.gamma);
+
     held.release();
     await settle();
     await expect(renamed).resolves.toEqual({ ok: true });
@@ -126,9 +148,11 @@ describe('what is confirmed during an operation (FR-3)', () => {
   it('after the first one failed: still done, and its notice stays (G-11)', async () => {
     const s = await setup();
     const held = s.holdList();
+
     void s.session.remove(s.alpha);
     await settle();
     const renamed = s.session.rename(s.beta, 'Beta2');
+
     held.fail(new Error('full'));
     await settle();
     await expect(renamed).resolves.toEqual({ ok: true });
@@ -141,6 +165,7 @@ describe('the way out goes last (FR-4)', () => {
   it('the latest choice made during an opening, after what was confirmed', async () => {
     const s = await setup();
     const held = s.holdRead();
+
     s.session.select(s.alpha);
     void s.session.rename(s.beta, 'Beta2');
     s.session.select(s.gamma);
@@ -156,6 +181,7 @@ describe('the way out goes last (FR-4)', () => {
   it('back to the open one while another is being read', async () => {
     const s = await setup();
     const held = s.holdRead();
+
     s.session.select(s.alpha);
     s.session.select(s.main);
     held.release();
@@ -168,6 +194,7 @@ describe('the way out goes last (FR-4)', () => {
     const before = state(s.session).session;
     const read = s.reads('main');
     const held = s.holdList();
+
     void s.session.remove(s.alpha);
     await settle();
     s.session.select(s.main);
@@ -181,6 +208,7 @@ describe('the way out goes last (FR-4)', () => {
   it('"to the projects" during a deletion: after it and after the confirmed name', async () => {
     const s = await setup();
     const held = s.holdList();
+
     void s.session.remove(s.alpha);
     await settle();
     s.session.leave();
@@ -196,6 +224,7 @@ describe('the way out goes last (FR-4)', () => {
   it('a failed deletion cancels it, the confirmed name is written', async () => {
     const s = await setup();
     const held = s.holdList();
+
     void s.session.remove(s.main);
     await settle();
     void s.session.rename(s.beta, 'Beta2');
@@ -211,10 +240,12 @@ describe('the way out goes last (FR-4)', () => {
   it('one chosen after the failure is carried out, while a name is still written', async () => {
     const s = await setup();
     const held = s.holdList();
+
     void s.session.remove(s.alpha);
     await settle();
     void s.session.rename(s.beta, 'Beta2');
     const list = s.holdList();
+
     held.fail(new Error('full'));
     await settle();
     expect(state(s.session).notice?.kind).toBe('delete');
@@ -226,8 +257,10 @@ describe('the way out goes last (FR-4)', () => {
 
   it('"to the projects" pressed twice leaves once', async () => {
     const s = await setup();
+
     edit(s.session);
     const sheet = s.holdSheet();
+
     s.session.leave();
     s.session.leave();
     sheet.release();
@@ -238,6 +271,7 @@ describe('the way out goes last (FR-4)', () => {
   it('a schema that did not open does not cancel it, and its notice goes (G-7)', async () => {
     const s = await setup();
     const held = s.holdRead();
+
     s.session.select(s.alpha);
     void s.session.rename(s.beta, 'Beta2');
     s.session.select(s.gamma);
@@ -254,6 +288,7 @@ describe('the way out goes last (FR-4)', () => {
     const s = await setup();
     const id = s[which];
     const held = s.holdList();
+
     void s.session.remove(id);
     await settle();
     s.session.select(id);
@@ -269,6 +304,7 @@ describe('the way out goes last (FR-4)', () => {
   it('the schema being opened, chosen again, is read once (G-32)', async () => {
     const s = await setup();
     const held = s.holdRead();
+
     s.session.select(s.alpha);
     s.session.select(s.alpha);
     held.fail(new Error('broken'));
@@ -279,9 +315,11 @@ describe('the way out goes last (FR-4)', () => {
   it('a schema that did not open may be chosen again while a name is still written', async () => {
     const s = await setup();
     const read = s.holdRead();
+
     s.session.select(s.alpha);
     void s.session.rename(s.beta, 'Beta2');
     const list = s.holdList();
+
     read.fail(new Error('broken'));
     await settle();
     s.session.select(s.alpha);
@@ -294,11 +332,16 @@ describe('the way out goes last (FR-4)', () => {
   it('the sign of a choice that waits holds through the confirmed ones (G-31)', async () => {
     const s = await setup();
     const seen: boolean[] = [];
+
     s.session.subscribe(() => {
       const now = state(s.session).switching === true;
-      if (now !== (seen.at(-1) ?? false)) seen.push(now);
+
+      if (now !== (seen.at(-1) ?? false)) {
+        seen.push(now);
+      }
     });
     const held = s.holdRead();
+
     s.session.select(s.alpha);
     void s.session.rename(s.beta, 'Beta2');
     s.session.select(s.gamma);
@@ -310,6 +353,7 @@ describe('the way out goes last (FR-4)', () => {
   it('the screen goes: nothing that waits starts', async () => {
     const s = await setup();
     const held = s.holdList();
+
     void s.session.remove(s.alpha);
     await settle();
     s.session.select(s.gamma);
@@ -324,23 +368,28 @@ describe('the question that came up in the middle of the queue (G-24, G-25)', ()
   /** An edit that cannot be written, `alpha` chosen, a name confirmed while that write runs. */
   async function asked(then?: (s: Setup) => void) {
     const s = await setup();
+
     edit(s.session);
     const sheet = s.holdSheet();
+
     s.session.select(s.alpha);
     await settle();
     const list = s.holdList();
     const renamed = s.session.rename(s.beta, 'Beta2');
+
     then?.(s);
     s.storage.failOn('writeText', (path) => path.endsWith('/main.json'), Infinity);
     sheet.fail(new Error('full'));
     await settle();
     expect(state(s.session).leaveQuestion).not.toBeNull();
     expect(state(s.session).busy).toBe(true);
+
     return { s, list, renamed };
   }
 
   it.each(['discard', 'save'] as const)('"%s" waits for the name and is carried out', async (a) => {
     const { s, list, renamed } = await asked();
+
     s.storage.clearFailures();
     s.session.answerLeave(a);
     expect(openId(s.session)).toBe(s.main);
@@ -352,6 +401,7 @@ describe('the question that came up in the middle of the queue (G-24, G-25)', ()
 
   it('"cancel" drops both ways out', async () => {
     const { s, list } = await asked((s) => s.session.select(s.gamma));
+
     s.session.answerLeave('cancel');
     list.release();
     await settle();
@@ -362,6 +412,7 @@ describe('the question that came up in the middle of the queue (G-24, G-25)', ()
 
   it('the answer goes to the latest choice, not through the first one', async () => {
     const { s, list } = await asked((s) => s.session.select(s.gamma));
+
     list.release();
     await settle();
     s.session.answerLeave('discard');
@@ -372,6 +423,7 @@ describe('the question that came up in the middle of the queue (G-24, G-25)', ()
 
   it('the answer goes out of the project when that was the latest', async () => {
     const { s, list } = await asked((s) => s.session.leave());
+
     s.session.answerLeave('discard');
     list.release();
     await settle();
@@ -381,6 +433,7 @@ describe('the question that came up in the middle of the queue (G-24, G-25)', ()
 
   it('a name that failed: nothing is given up and nobody leaves', async () => {
     const { s, list, renamed } = await asked();
+
     s.session.answerLeave('discard');
     list.fail(new Error('full'));
     await settle();
@@ -392,6 +445,7 @@ describe('the question that came up in the middle of the queue (G-24, G-25)', ()
 
   it('a name that failed: "save" still saves, the failure stays said', async () => {
     const { s, list } = await asked();
+
     list.fail(new Error('full'));
     await settle();
     s.storage.clearFailures();
@@ -404,6 +458,7 @@ describe('the question that came up in the middle of the queue (G-24, G-25)', ()
 
   it('a creation is still created, and the way out follows it', async () => {
     const s = await setup({ autosave: false });
+
     edit(s.session);
     void s.session.create('Delta');
     s.session.answerLeave('discard');
@@ -417,8 +472,10 @@ describe('the question that came up in the middle of the queue (G-24, G-25)', ()
 describe('something begun after "to the projects" (FR-10)', () => {
   it('keeps the user in the project; the next press leaves once', async () => {
     const s = await setup();
+
     edit(s.session);
     const sheet = s.holdSheet();
+
     s.session.leave();
     await settle();
     somethingBegun();
@@ -432,8 +489,10 @@ describe('something begun after "to the projects" (FR-10)', () => {
 
   it('pressed again while the first still writes: one way out', async () => {
     const s = await setup();
+
     edit(s.session);
     const sheet = s.holdSheet();
+
     s.session.leave();
     await settle();
     somethingBegun();
@@ -445,8 +504,10 @@ describe('something begun after "to the projects" (FR-10)', () => {
 
   it('asks nothing when the write failed (G-30)', async () => {
     const s = await setup();
+
     edit(s.session);
     const sheet = s.holdSheet();
+
     s.session.leave();
     await settle();
     somethingBegun();
@@ -459,6 +520,7 @@ describe('something begun after "to the projects" (FR-10)', () => {
   it('a way out that waits its turn is called off too', async () => {
     const s = await setup();
     const held = s.holdList();
+
     void s.session.rename(s.alpha, 'Alpha2');
     await settle();
     s.session.leave();
@@ -470,11 +532,14 @@ describe('something begun after "to the projects" (FR-10)', () => {
 
   it('an answer that waits: "discard" gives nothing up once called off', async () => {
     const s = await setup();
+
     edit(s.session);
     const sheet = s.holdSheet();
+
     s.session.leave();
     await settle();
     const list = s.holdList();
+
     void s.session.rename(s.beta, 'Beta2');
     s.storage.failOn('writeText', (path) => path.endsWith('/main.json'), Infinity);
     sheet.fail(new Error('full'));
@@ -492,8 +557,10 @@ describe('something begun after "to the projects" (FR-10)', () => {
     'a row pressed while the way out writes: the user stays, "%s" is open',
     async (which) => {
       const s = await setup();
+
       edit(s.session);
       const sheet = s.holdSheet();
+
       s.session.leave();
       await settle();
       s.session.select(s[which]);
@@ -510,6 +577,7 @@ describe('something begun after "to the projects" (FR-10)', () => {
   it('a chosen schema is not called off', async () => {
     const s = await setup();
     const held = s.holdRead();
+
     s.session.select(s.alpha);
     s.session.select(s.gamma);
     somethingBegun();
@@ -522,6 +590,7 @@ describe('something begun after "to the projects" (FR-10)', () => {
 describe('a failed write of the sheet on the quiet way out', () => {
   it('asks as before with nothing confirmed', async () => {
     const s = await setup();
+
     edit(s.session);
     s.failSheet();
     s.session.select(s.alpha);

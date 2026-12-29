@@ -7,7 +7,10 @@ import { countBeyondLimit } from './sheet-limit';
 const settled = new WeakMap<EditorStore, number>();
 
 function settledCount(store: EditorStore): number {
-  if (!bendDragged()) settled.set(store, countBeyondLimit(store.getState().schema));
+  if (!bendDragged()) {
+    settled.set(store, countBeyondLimit(store.getState().schema));
+  }
+
   return settled.get(store) ?? 0;
 }
 
@@ -20,6 +23,7 @@ export function useBeyondLimit(store: EditorStore): number {
     (listener: () => void) => {
       const offStore = store.subscribe(listener);
       const offDrag = subscribeBendDrag(listener);
+
       return () => {
         offStore();
         offDrag();
@@ -27,5 +31,6 @@ export function useBeyondLimit(store: EditorStore): number {
     },
     [store],
   );
+
   return useSyncExternalStore(subscribe, () => settledCount(store));
 }

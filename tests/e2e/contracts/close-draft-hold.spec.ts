@@ -16,20 +16,25 @@ const nameField = (page: Page) =>
 
 async function namesOnDisk(page: Page, cPath: string, edgeIds: string[]): Promise<string[]> {
   const text = await fileText(page, cPath);
+
   expect(text).not.toBeNull();
   const c = JSON.parse(text!) as CFile;
+
   return edgeIds.map((id) => c.edges[id]![0]!.name);
 }
 
 /** Автосохранение выключено; правка схемы (имя узла), затем деталь первого сообщения на `edgeId`, «X» в Имя. */
 async function typed(page: Page, edgeId: string, dirtySchema: boolean): Promise<string> {
   const { cPath } = await openWorld(page, QUEUE_WORLD);
+
   await setAutosave(page, false);
+
   if (dirtySchema) {
     await selectNode(page, nodeByName(page, 'Analytics'));
     await setName(page, 'Analytics 2');
     await expect(tid(page, 'save-status')).toHaveAttribute('data-state', 'dirty');
   }
+
   await clickEdge(page, edgeId);
   await enterContracts(page);
   await tid(page, 'contract-row').nth(0).locator('[data-row-key]').click();
@@ -38,22 +43,26 @@ async function typed(page: Page, edgeId: string, dirtySchema: boolean): Promise<
   await page.keyboard.press('End');
   await page.keyboard.type('X');
   await expect(nameField(page)).toBeFocused();
+
   return cPath;
 }
 
 /** Закрытие страницы с ответом на вопрос beforeunload; возвращает типы показанных диалогов. */
 async function closeAnswering(page: Page, answer: 'stay' | 'leave'): Promise<string[]> {
   const seen: string[] = [];
+
   page.once('dialog', (d) => {
     seen.push(d.type());
     void (answer === 'stay' ? d.dismiss() : d.accept());
   });
+
   if (answer === 'stay') {
     await page.close({ runBeforeUnload: true });
     await expect.poll(() => seen.length).toBe(1);
   } else {
     await page.reload();
   }
+
   return seen;
 }
 
@@ -63,6 +72,7 @@ test.describe('FR-98, веб: черновик группы > 1 и вопрос 
   }) => {
     const cPath = await typed(page, 'e_oq', true);
     const dialogs = await closeAnswering(page, 'stay');
+
     expect(dialogs).toEqual(['beforeunload']);
     expect(page.isClosed()).toBe(false);
     await expect(nameField(page)).toHaveValue('OrderCreatedX');
@@ -81,6 +91,7 @@ test.describe('FR-98, веб: черновик группы > 1 и вопрос 
   test('W2 группа 2, «Покинуть» (перезагрузка): черновик в файл C не попал', async ({ page }) => {
     const cPath = await typed(page, 'e_oq', true);
     const dialogs = await closeAnswering(page, 'leave');
+
     expect(dialogs).toEqual(['beforeunload']);
     await expect(tid(page, 'project-row').filter({ hasText: 'Chat' })).toHaveCount(1);
     expect(await namesOnDisk(page, cPath, ['e_oq', 'e_qb'])).toEqual([
@@ -94,6 +105,7 @@ test.describe('FR-98, веб: черновик группы > 1 и вопрос 
   }) => {
     const cPath = await typed(page, 'e_iq', false);
     const dialogs = await closeAnswering(page, 'stay');
+
     // вопрос показан только потому, что черновик группы 1 внесён до него: других правок нет
     expect(dialogs).toEqual(['beforeunload']);
     await expect(nameField(page)).toHaveValue('StockReservedX');

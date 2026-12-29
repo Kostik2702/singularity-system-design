@@ -37,13 +37,18 @@ const tauri = vi.hoisted(() => ({
   listener: null as null | ((event: CloseEvent) => Promise<void>),
   destroy: vi.fn<() => Promise<void>>(),
 }));
+
 vi.mock('@tauri-apps/api/window', () => ({
   getCurrentWindow: () => ({
     onCloseRequested: async (handler: (event: CloseEvent) => Promise<void>) => {
       tauri.listener = async (event) => {
         await handler(event);
-        if (!event.isPreventDefault()) await tauri.destroy();
+
+        if (!event.isPreventDefault()) {
+          await tauri.destroy();
+        }
       };
+
       return () => {};
     },
     destroy: () => tauri.destroy(),
@@ -56,13 +61,16 @@ vi.mock('@tauri-apps/api/path', () => ({
 vi.mock('../../../src/storage/adapters/tauri', async () => {
   const { MemoryStorage: Memory } =
     await import('../../../src/storage/adapters/memory/memory-storage');
+
   return { createTauriStorage: () => new Memory() };
 });
 vi.mock('../../../src/canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../src/canvas')>();
+
   function Canvas() {
     const select = useEditor((state) => state.select);
     const dispatch = useEditor((state) => state.dispatch);
+
     return (
       <>
         <button data-testid="pick-e2" onClick={() => select({ nodes: [], edges: ['e2'] })}>
@@ -77,6 +85,7 @@ vi.mock('../../../src/canvas', async (importOriginal) => {
       </>
     );
   }
+
   return { ...original, Canvas };
 });
 
@@ -96,10 +105,16 @@ beforeEach(() => {
 // later test then renders with its effects never flushed (the cascade at :153). Answer an open question
 // with "Cancel", then await every request made by the test before unmounting.
 const pendingCloses: Promise<void>[] = [];
+
 afterEach(async () => {
   const cancel = screen.queryByTestId('close-guard-cancel');
-  if (cancel !== null) fireEvent.click(cancel);
+
+  if (cancel !== null) {
+    fireEvent.click(cancel);
+  }
+
   const pending = pendingCloses.splice(0);
+
   await Promise.race([Promise.allSettled(pending), new Promise((ok) => setTimeout(ok, 2000))]);
   cleanup();
   vi.restoreAllMocks();
@@ -115,6 +130,7 @@ function Harness(props: {
   const settings = useSettingsStore(props.platform, initial);
   const registry = useUnsavedWorkRegistry();
   const guard = useCloseGuard(props.platform, registry, settings);
+
   return (
     <>
       <AppContextProvider
@@ -149,6 +165,7 @@ async function setup(autosave: boolean, peer: string) {
   const storage = new ScriptedStorage(new MemoryStorage());
   let project = unwrap(await createProject(storage, '/p', 'Chat'));
   const added = unwrap(await createSchema(storage, project, 'Alpha'));
+
   project = added.project;
   const schema = blankSchema({
     id: added.schema.id,
@@ -179,8 +196,10 @@ async function setup(autosave: boolean, peer: string) {
       edges: { e2: { waypoints: [] }, e3: { waypoints: [] } },
     },
   });
+
   project = unwrap(await saveSchema(storage, project, schema));
   const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
+
   await storage.writeText(
     cPath,
     serializeContracts({
@@ -194,11 +213,14 @@ async function setup(autosave: boolean, peer: string) {
   );
   const writes: string[] = [];
   const write = storage.writeText.bind(storage);
+
   vi.spyOn(storage, 'writeText').mockImplementation(async (path: string, text: string) => {
     writes.push(path);
+
     return write(path, text);
   });
   const platform = await loadPlatform();
+
   expect(platform.kind).toBe('tauri');
   render(<Harness platform={platform} storage={storage} dir={project.dir} autosave={autosave} />);
   await vi.waitFor(() => expect(tauri.listener).not.toBeNull());
@@ -207,31 +229,41 @@ async function setup(autosave: boolean, peer: string) {
     const file = JSON.parse(await storage.readText(cPath)) as {
       edges: Record<string, { name: string }[]>;
     };
+
     return [file.edges['e2']![0]!.name, file.edges['e3']![0]!.name];
   };
+
   const enter = async () => {
     await user.click(await screen.findByTestId('pick-e2'));
     await user.click(await screen.findByTestId('contracts-entry'));
     const row = await screen.findByTestId('contract-row');
+
     await user.click(row.querySelector<HTMLElement>('[data-row-key]')!);
     await user.click(await screen.findByRole('button', { name: 'Edit' }));
   };
+
   const typeX = async () => {
     const name = screen.getByLabelText('Message name') as HTMLInputElement;
+
     await user.type(name, 'X');
     expect(name.value).toBe('OrderCreatedX');
+
     return name;
   };
+
   const typeMore = async (more: string, expected: string) => {
     const name = screen.getByLabelText('Message name') as HTMLInputElement;
+
     await user.type(name, more);
     expect(name.value).toBe(expected);
   };
+
   const cWrites = () => writes.filter((p) => p === cPath).length;
   /** A second unsaved change (schema), so that the close asks; made on the sheet before the contracts view. */
   const dirtySchema = async () => {
     await user.click(await screen.findByTestId('dirty-schema'));
   };
+
   return {
     user,
     namesOnDisk,
@@ -257,7 +289,9 @@ function requestClose() {
   const settled = act(async () => {
     await tauri.listener!(event);
   });
+
   pendingCloses.push(settled);
+
   return { settled, prevented: () => prevented };
 }
 
@@ -267,11 +301,14 @@ const nameField = () => screen.getByLabelText('Message name') as HTMLInputElemen
 /** Group of two, autosave off, a schema change unsaved, 'X' typed into the Name; the field keeps the focus. */
 async function typedWithQuestion() {
   const rig = await setup(false, 'OrderCreated');
+
   await rig.dirtySchema();
   await rig.enter();
   const field = await rig.typeX();
+
   expect(document.activeElement).toBe(field);
   expect(screen.queryByText(RENAME_Q)).toBeNull();
+
   return rig;
 }
 
@@ -279,6 +316,7 @@ describe('SSD-590: group > 1, the close question is asked (crit. 1, 2, R2-4)', (
   it('H1 crit.1 "Cancel" (mouse): window open, the typed text in the field, focus back in the field, disk unchanged; Tab then asks "Rename?"', async () => {
     const rig = await typedWithQuestion();
     const close = requestClose();
+
     await screen.findByTestId('close-guard-dialog');
     // the guard question took the focus away from the field
     expect(document.activeElement).not.toBe(nameField());
@@ -301,6 +339,7 @@ describe('SSD-590: group > 1, the close question is asked (crit. 1, 2, R2-4)', (
   it('H2 crit.1 "Cancel" by Escape (keyboard): the typed text stays in the field', async () => {
     const rig = await typedWithQuestion();
     const close = requestClose();
+
     await screen.findByTestId('close-guard-dialog');
     await rig.user.keyboard('{Escape}');
     await close.settled;
@@ -312,9 +351,11 @@ describe('SSD-590: group > 1, the close question is asked (crit. 1, 2, R2-4)', (
 
   it('H3 crit.1 the "Rename?" question was already open: close -> "Cancel" keeps the text AND the question', async () => {
     const rig = await typedWithQuestion();
+
     await rig.user.tab();
     expect(await screen.findByText(RENAME_Q)).toBeTruthy();
     const close = requestClose();
+
     await screen.findByTestId('close-guard-dialog');
     await rig.user.click(screen.getByTestId('close-guard-cancel'));
     await close.settled;
@@ -327,6 +368,7 @@ describe('SSD-590: group > 1, the close question is asked (crit. 1, 2, R2-4)', (
   it('H4 crit.2 "Don\'t save": window destroyed, no file written, the draft is not in the document either', async () => {
     const rig = await typedWithQuestion();
     const close = requestClose();
+
     await screen.findByTestId('close-guard-dialog');
     await rig.user.click(screen.getByTestId('close-guard-discard'));
     await close.settled;
@@ -343,6 +385,7 @@ describe('SSD-590: group > 1, the close question is asked (crit. 1, 2, R2-4)', (
   it('H5 crit.2 "Save and close": the schema is saved, the window destroyed, the draft is NOT in file C', async () => {
     const rig = await typedWithQuestion();
     const close = requestClose();
+
     await screen.findByTestId('close-guard-dialog');
     await rig.user.click(screen.getByTestId('close-guard-save'));
     await close.settled;
@@ -353,9 +396,11 @@ describe('SSD-590: group > 1, the close question is asked (crit. 1, 2, R2-4)', (
 
   it('H6 the save of "Save and close" fails: the question again, "Cancel" -> the text in the field, Tab asks "Rename?"', async () => {
     const rig = await typedWithQuestion();
+
     vi.spyOn(console, 'error').mockImplementation(() => {});
     rig.storage.failOn('writeText', () => true, 1);
     const close = requestClose();
+
     await screen.findByTestId('close-guard-dialog');
     await rig.user.click(screen.getByTestId('close-guard-save'));
     await waitFor(() => expect(screen.getByTestId('close-guard-cancel')).toBeTruthy());
@@ -376,9 +421,11 @@ describe('SSD-590: group > 1, the close question is asked (crit. 1, 2, R2-4)', (
   it('H7 a second close request while the question is open: refused at once; "Cancel" on the first keeps the text and lets the hold go', async () => {
     const rig = await typedWithQuestion();
     const first = requestClose();
+
     await screen.findByTestId('close-guard-dialog');
     // not inside act(): a nested act() scope would leak into the next tests
     let secondPrevented = false;
+
     await tauri.listener!({
       preventDefault: () => {
         secondPrevented = true;
@@ -399,9 +446,11 @@ describe('SSD-590: group > 1, the close question is asked (crit. 1, 2, R2-4)', (
 
   it('H8 destroy() refused after "Don\'t save" (onCloseFailed): the window stays; the hold is let go, Tab asks "Rename?"', async () => {
     const rig = await typedWithQuestion();
+
     tauri.destroy.mockRejectedValueOnce(new Error('refused'));
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const close = requestClose();
+
     await screen.findByTestId('close-guard-dialog');
     await rig.user.click(screen.getByTestId('close-guard-discard'));
     await close.settled;
@@ -417,12 +466,15 @@ describe('SSD-590: group > 1, the close question is asked (crit. 1, 2, R2-4)', (
 describe('SSD-590: the Channel field of the same group (crit. 1)', () => {
   it('H12 crit.1 Channel, group 2: "Cancel" keeps the typed channel in the field, disk unchanged', async () => {
     const rig = await setup(false, 'OrderCreated');
+
     await rig.dirtySchema();
     await rig.enter();
     const channel = screen.getByLabelText('Channel') as HTMLInputElement;
+
     await rig.user.type(channel, 'Z');
     expect(channel.value).toBe('ordersZ');
     const close = requestClose();
+
     await screen.findByTestId('close-guard-dialog');
     await rig.user.click(screen.getByTestId('close-guard-cancel'));
     await close.settled;
@@ -436,9 +488,11 @@ describe('SSD-590: the Channel field of the same group (crit. 1)', () => {
 describe('SSD-590: no question / group 1 (crit. 3, 5)', () => {
   it('H9 crit.3 group > 1, nothing else unsaved: no question, destroyed, nothing written', async () => {
     const rig = await setup(false, 'OrderCreated');
+
     await rig.enter();
     await rig.typeX();
     const close = requestClose();
+
     await close.settled;
     expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
     expect(tauri.destroy).toHaveBeenCalledTimes(1);
@@ -448,10 +502,12 @@ describe('SSD-590: no question / group 1 (crit. 3, 5)', () => {
 
   it('H10 crit.5 group 1 with a schema change: question; "Cancel" -> the name stays put in the document, one Ctrl+Z takes it back', async () => {
     const rig = await setup(false, 'Other');
+
     await rig.dirtySchema();
     await rig.enter();
     await rig.typeX();
     const close = requestClose();
+
     await screen.findByTestId('close-guard-dialog');
     await rig.user.click(screen.getByTestId('close-guard-cancel'));
     await close.settled;
@@ -465,10 +521,12 @@ describe('SSD-590: no question / group 1 (crit. 3, 5)', () => {
 
   it('H11 crit.5 group 1 with a schema change: "Save and close" writes the typed name to C', async () => {
     const rig = await setup(false, 'Other');
+
     await rig.dirtySchema();
     await rig.enter();
     await rig.typeX();
     const close = requestClose();
+
     await screen.findByTestId('close-guard-dialog');
     await rig.user.click(screen.getByTestId('close-guard-save'));
     await close.settled;
@@ -482,15 +540,18 @@ describe('SSD-590 exploratory: keyboard, overlay, repeated close, autosave on', 
     const rig = await typedWithQuestion();
     const close = requestClose();
     const dialog = await screen.findByTestId('close-guard-dialog');
+
     // body has pointer-events: none under the modal question: a raw pointer press outside its content
     await act(async () => {
       fireEvent.pointerDown(document.body);
       fireEvent.pointerUp(document.body);
       fireEvent.click(document.body);
     });
+
     if (screen.queryByTestId('close-guard-dialog') !== null) {
       await rig.user.click(screen.getByTestId('close-guard-cancel'));
     }
+
     await close.settled;
     expect(dialog).toBeTruthy();
     expect(tauri.destroy).not.toHaveBeenCalled();
@@ -500,9 +561,14 @@ describe('SSD-590 exploratory: keyboard, overlay, repeated close, autosave on', 
   it('X2 keyboard only: Tab to "Cancel" in the question, Enter: the typed text stays', async () => {
     const rig = await typedWithQuestion();
     const close = requestClose();
+
     await screen.findByTestId('close-guard-dialog');
     const cancel = screen.getByTestId('close-guard-cancel');
-    for (let i = 0; i < 4 && document.activeElement !== cancel; i++) await rig.user.tab();
+
+    for (let i = 0; i < 4 && document.activeElement !== cancel; i++) {
+      await rig.user.tab();
+    }
+
     expect(document.activeElement).toBe(cancel);
     await rig.user.keyboard('{Enter}');
     await close.settled;
@@ -513,17 +579,20 @@ describe('SSD-590 exploratory: keyboard, overlay, repeated close, autosave on', 
   it('X3 close -> "Cancel" -> type more -> close -> "Cancel" -> close -> "Don\'t save": text kept each time, never on disk', async () => {
     const rig = await typedWithQuestion();
     const first = requestClose();
+
     await screen.findByTestId('close-guard-dialog');
     await rig.user.click(screen.getByTestId('close-guard-cancel'));
     await first.settled;
     await waitFor(() => expect(document.activeElement).toBe(nameField()));
     await rig.typeMore('Y', 'OrderCreatedXY');
     const second = requestClose();
+
     await screen.findByTestId('close-guard-dialog');
     await rig.user.click(screen.getByTestId('close-guard-cancel'));
     await second.settled;
     expect(nameField().value).toBe('OrderCreatedXY');
     const third = requestClose();
+
     await screen.findByTestId('close-guard-dialog');
     await rig.user.click(screen.getByTestId('close-guard-discard'));
     await third.settled;
@@ -533,10 +602,12 @@ describe('SSD-590 exploratory: keyboard, overlay, repeated close, autosave on', 
 
   it('X4 autosave on, schema change, group 2: the schema is written, no question, destroyed, the draft not in C', async () => {
     const rig = await setup(true, 'OrderCreated');
+
     await rig.dirtySchema();
     await rig.enter();
     await rig.typeX();
     const close = requestClose();
+
     await close.settled;
     expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
     expect(tauri.destroy).toHaveBeenCalledTimes(1);

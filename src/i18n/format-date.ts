@@ -11,6 +11,10 @@ export function formatDate(
   fallback: string,
 ): string {
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return fallback;
+
+  if (Number.isNaN(date.getTime())) {
+    return fallback;
+  }
+
   return new Intl.DateTimeFormat(language, { dateStyle }).format(date);
 }

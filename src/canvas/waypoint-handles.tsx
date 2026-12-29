@@ -65,47 +65,78 @@ function watchSheet(
   let changed = 0;
   let over = false;
   const removeWhenFree = () => {
-    if (!over || (held & ~1) !== 0) return;
+    if (!over || (held & ~1) !== 0) {
+      return;
+    }
+
     // the menu of a release of the secondary button comes after its events, in the same task
-    if (changed === 2) setTimeout(remove);
-    else remove();
+    if (changed === 2) {
+      setTimeout(remove);
+    } else {
+      remove();
+    }
   };
+
   const onPointer = (event: Event) => {
     const pointer = event as globalThis.PointerEvent;
     const own = pointer.pointerId === pointerId;
+
     if (pointer.type === 'pointerdown') {
       // a finger (a palm by the pen) that comes down during the drag changes nothing
-      if (!own && !over && pointer.pointerType === 'touch') return;
+      if (!own && !over && pointer.pointerType === 'touch') {
+        return;
+      }
+
       remove();
       stray(pointer);
+
       return;
     }
-    if (!own) return;
+
+    if (!own) {
+      return;
+    }
+
     held = pointer.buttons;
     changed = pointer.button;
-    if (!handle.contains(pointer.target as Node)) stray(pointer);
+
+    if (!handle.contains(pointer.target as Node)) {
+      stray(pointer);
+    }
+
     removeWhenFree();
   };
-  for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'])
+
+  for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) {
     sheet.addEventListener(type, onPointer, options);
+  }
+
   sheet.addEventListener(
     'mousedown',
     (event) => {
-      if ((event as globalThis.MouseEvent).button === 0) return;
+      if ((event as globalThis.MouseEvent).button === 0) {
+        return;
+      }
+
       event.preventDefault();
       event.stopPropagation();
     },
     options,
   );
   sheet.addEventListener('contextmenu', (event) => event.preventDefault(), options);
+
   return {
     remove,
     /** The drag is over: the buttons that are still down stay held until they are up. */
     end() {
       over = true;
+
       // a sheet that is gone has nothing left to be kept from
-      if (sheet.isConnected) removeWhenFree();
-      else remove();
+      if (sheet.isConnected) {
+        removeWhenFree();
+      } else {
+        remove();
+      }
     },
   };
 }
@@ -146,8 +177,12 @@ export function WaypointHandles({ edgeId, waypoints, send, onMoving }: WaypointH
   // handles that go away in the middle of a drag (the edge is no longer selected) end it
   useEffect(() => {
     const current = drag;
+
     return () => {
-      if (!current.current?.moving) return;
+      if (!current.current?.moving) {
+        return;
+      }
+
       holdBendDrag(false);
       onMoving(false);
     };
@@ -155,6 +190,7 @@ export function WaypointHandles({ edgeId, waypoints, send, onMoving }: WaypointH
   useEffect(() => {
     const current = drag;
     const watch = sheetWatch;
+
     return () => {
       current.current = null;
       watch.current?.end();
@@ -166,22 +202,36 @@ export function WaypointHandles({ edgeId, waypoints, send, onMoving }: WaypointH
       holdBendDrag(false);
       onMoving(false);
     }
+
     drag.current = null;
     sheetWatch.current?.end();
   };
 
   // Compared as the bends arrive, not at the next move: a change can be taken back before that.
   const shown = useRef(waypoints);
+
   useLayoutEffect(() => {
     const before = shown.current;
+
     shown.current = waypoints;
     const current = drag.current;
-    if (current === null || samePoints(before, waypoints)) return;
+
+    if (current === null || samePoints(before, waypoints)) {
+      return;
+    }
+
     // From the end: a command is in the store at once, so what is shown is the last of the equal sends.
     let own = current.sent.length - 1;
-    while (own >= 0 && !samePoints(current.sent[own]!, waypoints)) own--;
-    if (own < 0) endDrag();
-    else current.sent.splice(0, own + 1);
+
+    while (own >= 0 && !samePoints(current.sent[own]!, waypoints)) {
+      own--;
+    }
+
+    if (own < 0) {
+      endDrag();
+    } else {
+      current.sent.splice(0, own + 1);
+    }
   });
 
   // no further than the sheet's limit, and clamped before it is sent: `sent` holds what will be shown
@@ -200,7 +250,10 @@ export function WaypointHandles({ edgeId, waypoints, send, onMoving }: WaypointH
   };
 
   const onPointerDown = (event: PointerEvent<SVGGElement>, index: number) => {
-    if (event.button !== 0) return;
+    if (event.button !== 0) {
+      return;
+    }
+
     // a second pointer on a handle: the drag that is on ends first
     endDrag();
     drag.current = {
@@ -215,17 +268,24 @@ export function WaypointHandles({ edgeId, waypoints, send, onMoving }: WaypointH
     };
     const handle = event.currentTarget;
     const sheet = handle.closest('.react-flow');
+
     sheetWatch.current?.remove();
     // a finger has no other buttons, and its long press stays what it is
     sheetWatch.current =
       sheet === null || event.pointerType === 'touch'
         ? null
         : watchSheet(sheet, handle, event, (stray) => {
-            if (stray.type === 'pointermove') onPointerMove(stray);
+            if (stray.type === 'pointermove') {
+              onPointerMove(stray);
+            }
             // the press can be of another pointer than the drag's
-            else if (stray.type === 'pointerdown') endDrag();
-            else onPointerEnd(stray);
+            else if (stray.type === 'pointerdown') {
+              endDrag();
+            } else {
+              onPointerEnd(stray);
+            }
           });
+
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
     } catch {
@@ -240,61 +300,100 @@ export function WaypointHandles({ edgeId, waypoints, send, onMoving }: WaypointH
     clientY: number;
   }) => {
     const current = drag.current;
-    if (current === null || current.pointerId !== event.pointerId) return;
+
+    if (current === null || current.pointerId !== event.pointerId) {
+      return;
+    }
+
     // The left button is up: released while another one is held (that is a move, not a pointerup), or
     // the release was lost (outside the window, over a dialog that came up in the middle of the drag).
     if ((event.buttons & 1) === 0) {
       endDrag();
+
       return;
     }
+
     // another button going down or up is a move too, with the pointer where it was
-    if (event.clientX === current.x && event.clientY === current.y) return;
+    if (event.clientX === current.x && event.clientY === current.y) {
+      return;
+    }
+
     current.x = event.clientX;
     current.y = event.clientY;
+
     if (!current.moving) {
       current.moving = true;
       holdBendDrag(true);
       onMoving(true);
     }
+
     const next = movedWaypoint(current.start, current.index, at(event));
+
     // back at what is shown: there may be no redraw at all, and what was sent before will never be shown
-    if (samePoints(next, shown.current)) current.sent.length = 0;
-    else current.sent.push(next);
+    if (samePoints(next, shown.current)) {
+      current.sent.length = 0;
+    } else {
+      current.sent.push(next);
+    }
+
     set(next, { gesture: current.gesture });
   };
 
   const onPointerEnd = (event: { pointerId: number }) => {
-    if (drag.current?.pointerId === event.pointerId) endDrag();
+    if (drag.current?.pointerId === event.pointerId) {
+      endDrag();
+    }
   };
 
   // Chromium drops the capture when another button is released, with the left one still down
   const onLostPointerCapture = (event: PointerEvent<SVGGElement>) => {
-    if (drag.current?.pointerId !== event.pointerId) return;
+    if (drag.current?.pointerId !== event.pointerId) {
+      return;
+    }
+
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
+
       // with no button down it is not taken, and nothing is thrown
-      if (event.currentTarget.hasPointerCapture(event.pointerId)) return;
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+        return;
+      }
     } catch {
       // the pointer is gone
     }
+
     endDrag();
   };
 
   const onKeyDown = (event: KeyboardEvent<SVGGElement>, index: number) => {
     const point = waypoints[index];
-    if (point === undefined) return;
+
+    if (point === undefined) {
+      return;
+    }
+
     if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault();
       event.stopPropagation();
       remove(index, event.currentTarget);
+
       return;
     }
+
     const moved = nudgedWaypoint(point, event.key, event.shiftKey);
-    if (moved === null) return;
+
+    if (moved === null) {
+      return;
+    }
+
     event.preventDefault();
     event.stopPropagation();
+
     // at the limit the key moves nothing, and nothing is sent
-    if (moved.x === point.x && moved.y === point.y) return;
+    if (moved.x === point.x && moved.y === point.y) {
+      return;
+    }
+
     set(movedWaypoint(waypoints, index, moved), { arrowBend: index });
   };
 

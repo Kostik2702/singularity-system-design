@@ -27,13 +27,23 @@ afterEach(async () => {
 async function setup(names = ['Alpha', 'Beta']) {
   const storage = new ScriptedStorage(new MemoryStorage());
   const created = await createProject(storage, '/p', 'Chat');
-  if (!created.ok) throw new Error('setup');
+
+  if (!created.ok) {
+    throw new Error('setup');
+  }
+
   let project: Project = created.value;
+
   for (const name of names) {
     const next = await createSchema(storage, project, name);
-    if (!next.ok) throw new Error('setup');
+
+    if (!next.ok) {
+      throw new Error('setup');
+    }
+
     project = next.value.project;
   }
+
   const onLeave = vi.fn();
   const session = createProjectSession({
     storage,
@@ -41,19 +51,25 @@ async function setup(names = ['Alpha', 'Beta']) {
     getAutosave: () => true,
     onLeave,
   });
+
   session.start();
   await settle();
   const [first, alpha, beta] = project.manifest.schemas.map((entry) => entry.id);
   /** Every value `switching` takes from now on, one per change. */
   const seen: boolean[] = [];
+
   session.subscribe(() => {
     const now = session.getSnapshot().switching === true;
-    if (now !== (seen.at(-1) ?? false)) seen.push(now);
+
+    if (now !== (seen.at(-1) ?? false)) {
+      seen.push(now);
+    }
   });
   const read = () => storage.hold('readText', (path) => path.includes('/schemas/'));
   const write = () => storage.hold('writeText', (path) => path.endsWith('/project.json'));
   const failWrite = () =>
     storage.failOn('writeText', (path) => path.endsWith('/project.json'), 1, new Error('full'));
+
   return {
     storage,
     session,
@@ -75,6 +91,7 @@ describe('another schema is on its way (SSD-924)', () => {
   it('from the choice to the opening', async () => {
     const { session, alpha, seen, read } = await setup();
     const held = read();
+
     session.select(alpha);
     expect(state(session).switching).toBe(true);
     held.release();
@@ -87,6 +104,7 @@ describe('another schema is on its way (SSD-924)', () => {
   it('a choice that waits for a creation keeps the sign, with no gap between the two (G-31)', async () => {
     const { session, alpha, seen, write } = await setup();
     const held = write();
+
     void session.create('Gamma');
     await settle();
     expect(state(session).switching).toBeFalsy();
@@ -101,8 +119,10 @@ describe('another schema is on its way (SSD-924)', () => {
 
   it('a failed creation drops the choice: missed (G-4, G-31)', async () => {
     const { storage, session, first, alpha } = await setup();
+
     storage.failOn('writeText', (path) => path.includes('/schemas/'), 1, new Error('full'));
     const held = storage.hold('readText', (path) => path.endsWith('/project.json'));
+
     void session.create('Gamma');
     await settle();
     session.select(alpha);
@@ -114,6 +134,7 @@ describe('another schema is on its way (SSD-924)', () => {
 
   it('a schema that cannot be read: missed (G-4)', async () => {
     const { storage, session, first, alpha } = await setup();
+
     storage.failOn('readText', (path) => path.includes('/schemas/'), 1, new Error('broken'));
     session.select(alpha);
     await settle();
@@ -124,6 +145,7 @@ describe('another schema is on its way (SSD-924)', () => {
   it('the deletion of the open one, until the neighbour is open', async () => {
     const { session, first, alpha, seen, read } = await setup();
     const held = read();
+
     void session.remove(first);
     expect(state(session).switching).toBe(true);
     await settle();
@@ -137,6 +159,7 @@ describe('another schema is on its way (SSD-924)', () => {
 
   it('a deletion that fails: missed (G-4)', async () => {
     const { session, first, failWrite } = await setup();
+
     failWrite();
     void session.remove(first);
     await settle();
@@ -146,6 +169,7 @@ describe('another schema is on its way (SSD-924)', () => {
 
   it('the deletion of another schema changes nothing', async () => {
     const { session, beta, seen } = await setup();
+
     void session.remove(beta);
     await settle();
     expect(seen).toEqual([]);
@@ -154,6 +178,7 @@ describe('another schema is on its way (SSD-924)', () => {
   it('a deletion of the open one confirmed during a creation is on its way at once', async () => {
     const { session, first, alpha, seen, write } = await setup();
     const held = write();
+
     void session.create('Gamma');
     await settle();
     void session.remove(first);
@@ -168,6 +193,7 @@ describe('another schema is on its way (SSD-924)', () => {
   it('"To projects" chosen after it puts an end to it', async () => {
     const { session, onLeave, alpha, write } = await setup();
     const held = write();
+
     void session.create('Gamma');
     await settle();
     session.select(alpha);
@@ -182,16 +208,23 @@ describe('another schema is on its way (SSD-924)', () => {
 describe('a button pressed in the header while the schema changes (SSD-924, G-27)', () => {
   const button = (inHeader: boolean) => {
     const slot = document.createElement('div');
-    if (inHeader) slot.setAttribute('data-top-bar', '');
+
+    if (inHeader) {
+      slot.setAttribute('data-top-bar', '');
+    }
+
     const pressed = document.createElement('button');
+
     slot.append(pressed);
     document.body.append(slot);
+
     return pressed;
   };
 
   it('the next schema waits for its release', async () => {
     const { session, first, alpha, read } = await setup();
     const held = read();
+
     session.select(alpha);
     mouse('mousedown', 1, button(true));
     held.release();
@@ -207,6 +240,7 @@ describe('a button pressed in the header while the schema changes (SSD-924, G-27
 
   it('but no longer than a second', async () => {
     const { session, first, alpha } = await setup();
+
     mouse('mousedown', 1, button(true));
     session.select(alpha);
     await vi.advanceTimersByTimeAsync(999);
@@ -217,6 +251,7 @@ describe('a button pressed in the header while the schema changes (SSD-924, G-27
 
   it('the neighbour of a deleted schema waits for it too', async () => {
     const { session, first, alpha } = await setup();
+
     mouse('mousedown', 1, button(true));
     void session.remove(first);
     await settle();
@@ -228,6 +263,7 @@ describe('a button pressed in the header while the schema changes (SSD-924, G-27
 
   it('a press anywhere else holds nothing', async () => {
     const { session, alpha } = await setup();
+
     mouse('mousedown', 1, button(false));
     session.select(alpha);
     await settle();
@@ -243,12 +279,18 @@ describe('the chosen schema is deleted before the answer is given (SSD-949, G-26
     { answer: 'discard', gone: ['alpha', 'first'], open: 'beta' },
   ] as const)('$answer after deleting $gone: passed over', async ({ answer, gone, open }) => {
     const s = await setup(['Alpha', 'Beta', 'Gamma']);
+
     state(s.session).session!.store.getState().dispatch({ type: 'renameSchema', name: 'Edited' });
     const sheet = (path: string) => path.includes('/schemas/');
     const held = s.storage.hold('writeText', sheet);
+
     s.session.select(s.alpha);
     await settle();
-    for (const name of gone) void s.session.remove(s[name]);
+
+    for (const name of gone) {
+      void s.session.remove(s[name]);
+    }
+
     s.storage.failOn('writeText', sheet, Infinity);
     held.fail(new Error('full'));
     await settle();
@@ -271,28 +313,36 @@ describe('a button pressed while a creation waits for the save of the open one (
     /** A save of the open schema under way from now until the returned call. */
     const save = () => {
       let end = () => {};
+
       under = new Promise<void>((resolve) => {
         end = () => {
           under = null;
           resolve();
         };
       });
+
       return () => end();
     };
+
     const held = s.write();
+
     void s.session.create('Gamma');
     await settle();
     vi.spyOn(open.persistence, 'underWay').mockImplementation(() => under);
     const written = save();
+
     held.release();
     await settle();
     const button = document.body.appendChild(document.createElement('button'));
+
     mouse('mousedown', 1, button);
+
     return { ...s, save, written, button };
   }
 
   it('the new schema waits for its release', async () => {
     const { session, first, written } = await pressed();
+
     written();
     await vi.advanceTimersByTimeAsync(500);
     expect(openId(session)).toBe(first);
@@ -304,6 +354,7 @@ describe('a button pressed while a creation waits for the save of the open one (
   it('and for a save that its click asks for', async () => {
     const { session, first, save, written, button } = await pressed();
     let again = () => {};
+
     button.addEventListener('click', () => (again = save()));
     written();
     await settle();
@@ -322,17 +373,20 @@ describe('the same schema chosen again after its way out was called off (SSD-949
   async function four() {
     const s = await setup(['X', 'Y', 'V', 'W']);
     const w = state(s.session).project.manifest.schemas[3]!.id;
+
     return { ...s, x: s.first, y: s.alpha, v: s.beta, w };
   }
 
   it('after a refused deletion', async () => {
     const s = await four();
     const deletion = s.write();
+
     void s.session.remove(s.v);
     await settle();
     s.session.select(s.y);
     void s.session.rename(s.w, 'W2');
     const name = s.write();
+
     deletion.fail(new Error('full'));
     await settle();
     s.session.select(s.y);
@@ -344,10 +398,12 @@ describe('the same schema chosen again after its way out was called off (SSD-949
   it('after the press that chose it came before the failure', async () => {
     const s = await four();
     const first = s.write();
+
     mouse('mousedown', 1);
     void s.session.rename(s.w, 'W2');
     void s.session.rename(s.w, 'W3');
     const second = s.write();
+
     first.fail(new Error('full'));
     await settle();
     s.session.select(s.y);
@@ -364,10 +420,12 @@ describe('the same schema chosen again after its way out was called off (SSD-949
   it('after a refused reversal', async () => {
     const s = await four();
     let end: (value: ReversalEnd) => void = () => {};
+
     state(s.session).session!.trackReversal!(new Promise((resolve) => (end = resolve)));
     s.session.select(s.y);
     await settle();
     const name = s.write();
+
     void s.session.rename(s.w, 'W2');
     end({ notice: null, refused: true, untold: false });
     await settle();
@@ -380,24 +438,29 @@ describe('the same schema chosen again after its way out was called off (SSD-949
   /** The write of X on the way to Y fails and the question stands; the name of W is being written. */
   async function asked(then?: (s: Awaited<ReturnType<typeof four>>) => void) {
     const s = await four();
+
     state(s.session).session!.store.getState().dispatch({ type: 'renameSchema', name: 'Edited' });
     const file = state(s.session).project.manifest.schemas[0]!.file;
     const sheet = (path: string) => path.endsWith(file);
     const held = s.storage.hold('writeText', sheet);
+
     s.session.select(s.y);
     await settle();
     then?.(s);
     const name = s.write();
+
     void s.session.rename(s.w, 'W2');
     s.storage.failOn('writeText', sheet, Infinity);
     held.fail(new Error('full'));
     await settle();
     expect(state(s.session).leaveQuestion).not.toBeNull();
+
     return { ...s, name };
   }
 
   it('after "Cancel"', async () => {
     const s = await asked();
+
     s.session.answerLeave('cancel');
     s.storage.clearFailures();
     s.session.select(s.y);
@@ -411,6 +474,7 @@ describe('the same schema chosen again after its way out was called off (SSD-949
       session.leave();
       somethingBegun();
     });
+
     s.session.answerLeave('discard');
     s.name.release();
     await settle();
@@ -424,18 +488,22 @@ describe('the sign goes when the choice is called off, not at the end of the que
   async function four() {
     const s = await setup(['X', 'Y', 'V', 'W']);
     const w = state(s.session).project.manifest.schemas[3]!.id;
+
     return { ...s, x: s.first, y: s.alpha, v: s.beta, w };
   }
 
   /** The write of the deletion fails while the name of W is being written. */
   async function refused(s: Awaited<ReturnType<typeof four>>, act: () => void) {
     const deletion = s.write();
+
     act();
     void s.session.rename(s.w, 'W2');
     const name = s.write();
+
     deletion.fail(new Error('full'));
     await settle();
     expect(state(s.session).busy).toBe(true);
+
     return name;
   }
 
@@ -445,6 +513,7 @@ describe('the sign goes when the choice is called off, not at the end of the que
       void s.session.remove(s.v);
       s.session.select(s.y);
     });
+
     expect(state(s.session)).toMatchObject({ switching: false, missed: true });
     name.release();
     await settle();
@@ -455,6 +524,7 @@ describe('the sign goes when the choice is called off, not at the end of the que
   it('a refused deletion of the open one', async () => {
     const s = await four();
     const name = await refused(s, () => void s.session.remove(s.x));
+
     expect(state(s.session)).toMatchObject({ switching: false, missed: true });
     name.release();
     await settle();
@@ -466,10 +536,18 @@ describe('the sign goes when the choice is called off, not at the end of the que
       const s = await four();
       const name = await refused(s, () => {
         void s.session.remove(s.v);
-        if (order === 'before') void s.session.remove(s.x);
+
+        if (order === 'before') {
+          void s.session.remove(s.x);
+        }
+
         s.session.select(s.y);
-        if (order === 'after') void s.session.remove(s.x);
+
+        if (order === 'after') {
+          void s.session.remove(s.x);
+        }
       });
+
       expect(state(s.session).switching).toBe(true);
       name.release();
       await settle();
@@ -484,14 +562,20 @@ describe('the sign goes when the choice is called off, not at the end of the que
     async (ending) => {
       const s = await four();
       const deletion = s.write();
+
       void s.session.remove(s.v);
       void s.session.remove(s.x);
       s.session.leave();
       expect(state(s.session).switching).toBe(true);
       void s.session.rename(s.w, 'W2');
       const name = s.write();
-      if (ending === 'refused') deletion.fail(new Error('full'));
-      else deletion.release();
+
+      if (ending === 'refused') {
+        deletion.fail(new Error('full'));
+      } else {
+        deletion.release();
+      }
+
       await settle();
       expect(state(s.session)).toMatchObject({ busy: true, switching: true });
       name.release();
@@ -502,13 +586,16 @@ describe('the sign goes when the choice is called off, not at the end of the que
 
   it('"Cancel" of the question', async () => {
     const s = await four();
+
     state(s.session).session!.store.getState().dispatch({ type: 'renameSchema', name: 'Edited' });
     const file = state(s.session).project.manifest.schemas[0]!.file;
     const sheet = (path: string) => path.endsWith(file);
     const held = s.storage.hold('writeText', sheet);
+
     s.session.select(s.y);
     await settle();
     const name = s.write();
+
     void s.session.rename(s.w, 'W2');
     s.storage.failOn('writeText', sheet, Infinity);
     held.fail(new Error('full'));
@@ -524,12 +611,21 @@ describe('the sign goes when the choice is called off, not at the end of the que
   it.each(['chosen before', 'postponed'] as const)('a refused reversal, Y %s', async (when) => {
     const s = await four();
     let end: (value: ReversalEnd) => void = () => {};
+
     state(s.session).session!.trackReversal!(new Promise((resolve) => (end = resolve)));
     const name = s.write();
-    if (when === 'chosen before') s.session.select(s.y);
+
+    if (when === 'chosen before') {
+      s.session.select(s.y);
+    }
+
     void s.session.rename(s.w, 'W2');
     await settle();
-    if (when === 'postponed') s.session.select(s.y);
+
+    if (when === 'postponed') {
+      s.session.select(s.y);
+    }
+
     end({ notice: null, refused: true, untold: false });
     await settle();
     expect(state(s.session)).toMatchObject({ busy: true, switching: false, missed: true });
@@ -544,11 +640,17 @@ describe('the sign goes when the choice is called off, not at the end of the que
   ])('a schema that cannot be read, $then', async ({ then, switching }) => {
     const s = await four();
     const read = s.read();
+
     s.session.select(s.y);
     await settle();
     const name = s.write();
+
     void s.session.rename(s.w, 'W2');
-    if (then === 'V chosen') s.session.select(s.v);
+
+    if (then === 'V chosen') {
+      s.session.select(s.v);
+    }
+
     read.fail(new Error('broken'));
     await settle();
     expect(state(s.session)).toMatchObject({ busy: true, switching });
@@ -561,13 +663,16 @@ describe('the sign goes when the choice is called off, not at the end of the que
   async function reading() {
     const s = await four();
     const read = s.read();
+
     s.session.select(s.y);
     await settle();
+
     return { ...s, read };
   }
 
   it('"To the projects" leaves the schema being read on its way', async () => {
     const s = await reading();
+
     s.session.leave();
     somethingBegun();
     expect(state(s.session).switching).toBe(true);
@@ -580,9 +685,11 @@ describe('the sign goes when the choice is called off, not at the end of the que
 
   it('and over it while its deletion waits behind a name', async () => {
     const s = await reading();
+
     s.session.leave();
     somethingBegun();
     const name = s.write();
+
     void s.session.rename(s.w, 'W2');
     void s.session.remove(s.y);
     s.read.release();
@@ -597,6 +704,7 @@ describe('the sign goes when the choice is called off, not at the end of the que
 
   it('"To the projects" calls off the third one, not the one being read', async () => {
     const s = await reading();
+
     s.session.select(s.v);
     s.session.leave();
     somethingBegun();
@@ -612,12 +720,18 @@ describe('the sign goes when the choice is called off, not at the end of the que
     async (then) => {
       const s = await reading();
       const name = s.write();
+
       void s.session.rename(s.w, 'W2');
       s.session.leave();
-      if (then === 'V chosen') s.session.select(s.v);
+
+      if (then === 'V chosen') {
+        s.session.select(s.v);
+      }
+
       s.read.fail(new Error('broken'));
       await settle();
       const still = then === 'V chosen';
+
       expect(state(s.session)).toMatchObject({ busy: true, switching: still, missed: !still });
       expect(openId(s.session)).toBe(s.x);
       name.release();
@@ -629,15 +743,18 @@ describe('the sign goes when the choice is called off, not at the end of the que
 
   it('"Cancel" after "To the projects", the write of X on the way to Y refused', async () => {
     const s = await four();
+
     state(s.session).session!.store.getState().dispatch({ type: 'renameSchema', name: 'Edited' });
     const file = state(s.session).project.manifest.schemas[0]!.file;
     const sheet = (path: string) => path.endsWith(file);
     const held = s.storage.hold('writeText', sheet);
+
     s.session.select(s.y);
     await settle();
     s.session.leave();
     expect(state(s.session).switching).toBe(true);
     const name = s.write();
+
     void s.session.rename(s.w, 'W2');
     s.storage.failOn('writeText', sheet, Infinity);
     held.fail(new Error('full'));

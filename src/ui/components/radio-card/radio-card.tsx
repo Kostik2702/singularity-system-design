@@ -32,6 +32,7 @@ function Card({ option }: { option: RadioCardOption }) {
   const id = useId();
   const titleId = `${id}-title`;
   const descriptionId = `${id}-description`;
+
   return (
     <RadixRadioGroup.Item
       value={option.value}
@@ -77,7 +78,10 @@ export function RadioCard<V extends string = string>({
       onValueChange={(value) => {
         // Radix gives a plain string; the option with that value carries the narrowed type
         const chosen = options.find((option) => option.value === value);
-        if (chosen) onValueChange?.(chosen.value);
+
+        if (chosen) {
+          onValueChange?.(chosen.value);
+        }
       }}
       className={cx(
         'flex flex-col gap-2 data-preview-hover:*:border-edge data-preview-focus:*:outline-2',

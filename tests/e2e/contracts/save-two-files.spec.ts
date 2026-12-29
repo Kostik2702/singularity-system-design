@@ -25,7 +25,11 @@ const SAVE = 'ControlOrMeta+s';
 
 async function setAutosave(page: Page, on: boolean): Promise<void> {
   const sw = visible(page, 'autosave-switch');
-  if ((await sw.getAttribute('aria-checked')) !== String(on)) await sw.click();
+
+  if ((await sw.getAttribute('aria-checked')) !== String(on)) {
+    await sw.click();
+  }
+
   await expect(sw).toHaveAttribute('aria-checked', String(on));
 }
 
@@ -35,6 +39,7 @@ async function tokenDetail(
   autosave: boolean,
 ): Promise<{ cPath: string; c0: string | null }> {
   const { cPath } = await openWorld(page, tokenWorld());
+
   await setAutosave(page, autosave);
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
@@ -43,9 +48,11 @@ async function tokenDetail(
   await expect(editor(page)).toBeVisible();
   // «до»: C из предыстории (снимок хранилища обновляется при следующей записи приложения)
   const c0 = await fileText(page, cPath);
+
   expect(
     c0 === null || (JSON.parse(c0) as CFile).edges.e_web_auth?.[0]?.description === 'abc',
   ).toBe(true);
+
   return { cPath, c0 };
 }
 
@@ -65,6 +72,7 @@ test('S-16.1 автосохранение правки контракта пер
 }) => {
   // по схеме контрактов нет и файла C нет — его создаёт первая правка (FR-96)
   const { cPath } = await openWorld(page, { ...tokenWorld(), contracts: null });
+
   await setAutosave(page, true);
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
@@ -90,6 +98,7 @@ test('S-16.2 явное сохранение Ctrl+S из детали: «Не с
   page,
 }) => {
   const { cPath, c0 } = await tokenDetail(page, false);
+
   await behavior(page).fill('Новое');
   await expect(saveStatus(page)).toHaveAttribute('data-state', 'dirty');
   await expect(saveStatus(page)).toHaveText(/^Unsaved/);
@@ -98,6 +107,7 @@ test('S-16.2 явное сохранение Ctrl+S из детали: «Не с
   await page.keyboard.press(SAVE);
   await saved(page);
   const c = await diskC(page, cPath, (f) => f.edges.e_web_auth?.[0]?.description === 'Новое');
+
   expect(c.edges.e_web_auth).toHaveLength(1);
   // FR-101: уровень вида, режим правки и фокус не меняются
   await expect(editor(page)).toBeVisible();
@@ -128,16 +138,19 @@ test('S-16.3 «К списку» и «К схеме» с несохранённ�
 test.describe('S-16.4 выход к проектам из детали с несохранёнными правками', () => {
   async function leaveWithEdit(page: Page): Promise<{ cPath: string; c0: string | null }> {
     const opened = await tokenDetail(page, false);
+
     await behavior(page).fill('Новое');
     await expect(saveStatus(page)).toHaveAttribute('data-state', 'dirty');
     await visible(page, 'btn-back').click();
     await expect(dialog(page)).toBeVisible();
     await expect(dialog(page)).toContainText('Save changes?');
+
     return opened;
   }
 
   test('S-16.4 «Сохранить»: список проектов, после открытия описание «Новое»', async ({ page }) => {
     const { cPath } = await leaveWithEdit(page);
+
     await tid(page, 'leave-save').click();
     await expect(tid(page, 'project-row').filter({ hasText: 'Chat' })).toBeVisible();
     await diskC(page, cPath, (c) => c.edges.e_web_auth?.[0]?.description === 'Новое');
@@ -149,6 +162,7 @@ test.describe('S-16.4 выход к проектам из детали с нес
     page,
   }) => {
     const { cPath, c0 } = await leaveWithEdit(page);
+
     await tid(page, 'leave-discard').click();
     await expect(tid(page, 'project-row').filter({ hasText: 'Chat' })).toBeVisible();
     await reopenToken(page);
@@ -160,6 +174,7 @@ test.describe('S-16.4 выход к проектам из детали с нес
 
   test('S-16.4 «Отмена»: та же деталь в режиме правки, описание «Новое»', async ({ page }) => {
     const { cPath, c0 } = await leaveWithEdit(page);
+
     await tid(page, 'leave-cancel').click();
     await expect(dialog(page)).toHaveCount(0);
     await expect(editor(page)).toBeVisible();
@@ -174,6 +189,7 @@ test('С-15 при автосохранении уход к проектам и�
   page,
 }) => {
   const { cPath } = await tokenDetail(page, true);
+
   await behavior(page).fill('Новое');
   await visible(page, 'btn-back').click(); // сразу, раньше таймера автосохранения
   await expect(tid(page, 'project-row').filter({ hasText: 'Chat' })).toBeVisible();
@@ -187,6 +203,7 @@ test('S-16.6 / С-04 ошибка записи из вида контракто�
   page,
 }) => {
   const { cPath, c0 } = await tokenDetail(page, false);
+
   await behavior(page).fill('Новое');
   await page.evaluate(() => window.__SSD_TEST__!.failNextWrite());
   await page.keyboard.press(SAVE);

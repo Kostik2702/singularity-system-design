@@ -18,7 +18,11 @@ type W = Window & { __PROBE__?: Probe; __TAURI_INTERNALS__: Internals };
 export async function installProbe(page: Page, manifest = ''): Promise<void> {
   await page.evaluate((watched) => {
     const w = window as unknown as W;
-    if (w.__PROBE__) return;
+
+    if (w.__PROBE__) {
+      return;
+    }
+
     const probe: Probe = {
       pick: null,
       picks: 0,
@@ -27,23 +31,38 @@ export async function installProbe(page: Page, manifest = ''): Promise<void> {
       holdNext: false,
       release: null,
     };
+
     w.__PROBE__ = probe;
     const real = w.__TAURI_INTERNALS__.invoke;
+
     w.__TAURI_INTERNALS__.invoke = (cmd, args, init) => {
       if (cmd === 'plugin:dialog|open') {
         probe.picks += 1;
+
         return Promise.resolve(probe.pick);
       }
+
       if (cmd === 'write_file_atomic') {
         const headers = (init as { headers: Record<string, string> }).headers;
+
         probe.writes.push(decodeURIComponent(headers['path']!));
       }
+
       const answer = real(cmd, args, init);
       const path = (args as { path?: unknown } | undefined)?.path;
-      if (cmd !== 'plugin:fs|read_text_file' || path !== watched) return answer;
+
+      if (cmd !== 'plugin:fs|read_text_file' || path !== watched) {
+        return answer;
+      }
+
       probe.reads += 1;
-      if (!probe.holdNext) return answer;
+
+      if (!probe.holdNext) {
+        return answer;
+      }
+
       probe.holdNext = false;
+
       return new Promise<void>((go) => (probe.release = go)).then(() => answer);
     };
   }, manifest);
@@ -59,6 +78,7 @@ export async function answerPicker(page: Page, folder: string | null): Promise<v
 export const probe = (page: Page) =>
   page.evaluate(() => {
     const p = (window as unknown as W).__PROBE__!;
+
     return { picks: p.picks, reads: p.reads, writes: [...p.writes], held: p.release !== null };
   });
 export const holdNextRead = (page: Page) =>
@@ -68,6 +88,7 @@ export const holdNextRead = (page: Page) =>
 export const releaseRead = (page: Page) =>
   page.evaluate(() => {
     const p = (window as unknown as W).__PROBE__!;
+
     p.release?.();
     p.release = null;
   });

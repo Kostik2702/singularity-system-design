@@ -36,13 +36,18 @@ const tauri = vi.hoisted(() => ({
   listener: null as null | ((event: CloseEvent) => Promise<void>),
   destroy: vi.fn<() => Promise<void>>(),
 }));
+
 vi.mock('@tauri-apps/api/window', () => ({
   getCurrentWindow: () => ({
     onCloseRequested: async (handler: (event: CloseEvent) => Promise<void>) => {
       tauri.listener = async (event) => {
         await handler(event);
-        if (!event.isPreventDefault()) await tauri.destroy();
+
+        if (!event.isPreventDefault()) {
+          await tauri.destroy();
+        }
       };
+
       return () => {};
     },
     destroy: () => tauri.destroy(),
@@ -55,18 +60,22 @@ vi.mock('@tauri-apps/api/path', () => ({
 vi.mock('../../../src/storage/adapters/tauri', async () => {
   const { MemoryStorage: Memory } =
     await import('../../../src/storage/adapters/memory/memory-storage');
+
   return { createTauriStorage: () => new Memory() };
 });
 vi.mock('../../../src/canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../src/canvas')>();
+
   function Canvas() {
     const select = useEditor((state) => state.select);
+
     return (
       <button data-testid="pick-e2" onClick={() => select({ nodes: [], edges: ['e2'] })}>
         e2
       </button>
     );
   }
+
   return { ...original, Canvas };
 });
 
@@ -86,10 +95,16 @@ beforeEach(() => {
 // later test then renders with its effects never flushed (the cascade at :153). Answer an open question
 // with "Cancel", then await every request made by the test before unmounting.
 const pendingCloses: Promise<void>[] = [];
+
 afterEach(async () => {
   const cancel = screen.queryByTestId('close-guard-cancel');
-  if (cancel !== null) fireEvent.click(cancel);
+
+  if (cancel !== null) {
+    fireEvent.click(cancel);
+  }
+
   const pending = pendingCloses.splice(0);
+
   await Promise.race([Promise.allSettled(pending), new Promise((ok) => setTimeout(ok, 2000))]);
   cleanup();
   vi.restoreAllMocks();
@@ -105,6 +120,7 @@ function Harness(props: {
   const settings = useSettingsStore(props.platform, initial);
   const registry = useUnsavedWorkRegistry();
   const guard = useCloseGuard(props.platform, registry, settings);
+
   return (
     <>
       <AppContextProvider
@@ -139,6 +155,7 @@ async function setup(autosave: boolean, peer: string) {
   const storage = new ScriptedStorage(new MemoryStorage());
   let project = unwrap(await createProject(storage, '/p', 'Chat'));
   const added = unwrap(await createSchema(storage, project, 'Alpha'));
+
   project = added.project;
   const schema = blankSchema({
     id: added.schema.id,
@@ -169,8 +186,10 @@ async function setup(autosave: boolean, peer: string) {
       edges: { e2: { waypoints: [] }, e3: { waypoints: [] } },
     },
   });
+
   project = unwrap(await saveSchema(storage, project, schema));
   const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
+
   await storage.writeText(
     cPath,
     serializeContracts({
@@ -184,11 +203,14 @@ async function setup(autosave: boolean, peer: string) {
   );
   const writes: string[] = [];
   const write = storage.writeText.bind(storage);
+
   vi.spyOn(storage, 'writeText').mockImplementation(async (path: string, text: string) => {
     writes.push(path);
+
     return write(path, text);
   });
   const platform = await loadPlatform();
+
   expect(platform.kind).toBe('tauri');
   render(<Harness platform={platform} storage={storage} dir={project.dir} autosave={autosave} />);
   await vi.waitFor(() => expect(tauri.listener).not.toBeNull());
@@ -197,27 +219,37 @@ async function setup(autosave: boolean, peer: string) {
     const file = JSON.parse(await storage.readText(cPath)) as {
       edges: Record<string, { name: string }[]>;
     };
+
     return [file.edges['e2']![0]!.name, file.edges['e3']![0]!.name];
   };
+
   const enter = async () => {
     await user.click(await screen.findByTestId('pick-e2'));
     await user.click(await screen.findByTestId('contracts-entry'));
     const row = await screen.findByTestId('contract-row');
+
     await user.click(row.querySelector<HTMLElement>('[data-row-key]')!);
     await user.click(await screen.findByRole('button', { name: 'Edit' }));
   };
+
   const typeX = async () => {
     const name = screen.getByLabelText('Message name') as HTMLInputElement;
+
     await user.type(name, 'X');
     expect(name.value).toBe('OrderCreatedX');
+
     return name;
   };
+
   const typeMore = async (more: string, expected: string) => {
     const name = screen.getByLabelText('Message name') as HTMLInputElement;
+
     await user.type(name, more);
     expect(name.value).toBe(expected);
   };
+
   const cWrites = () => writes.filter((p) => p === cPath).length;
+
   return { user, namesOnDisk, enter, typeX, typeMore, cWrites, storage, cPath };
 }
 
@@ -232,16 +264,20 @@ function requestClose() {
   const settled = act(async () => {
     await tauri.listener!(event);
   });
+
   pendingCloses.push(settled);
+
   return { settled, prevented: () => prevented };
 }
 
 describe('SSD-568: Tauri close request with a typed queue message name (real guard)', () => {
   it('T1 group 1, autosave on: no question, window destroyed, name in file C', async () => {
     const rig = await setup(true, 'Other');
+
     await rig.enter();
     await rig.typeX();
     const close = requestClose();
+
     await close.settled;
     expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
     expect(tauri.destroy).toHaveBeenCalledTimes(1);
@@ -250,9 +286,11 @@ describe('SSD-568: Tauri close request with a typed queue message name (real gua
 
   it('T2 group 1, autosave off: the question is asked; "Save" writes the name to C and closes', async () => {
     const rig = await setup(false, 'Other');
+
     await rig.enter();
     await rig.typeX();
     const close = requestClose();
+
     await screen.findByTestId('close-guard-dialog');
     await rig.user.click(screen.getByTestId('close-guard-save'));
     await close.settled;
@@ -262,10 +300,12 @@ describe('SSD-568: Tauri close request with a typed queue message name (real gua
 
   it('T3 group 1, autosave off: "Discard" closes and C is untouched', async () => {
     const rig = await setup(false, 'Other');
+
     await rig.enter();
     await rig.typeX();
     const before = rig.cWrites();
     const close = requestClose();
+
     await screen.findByTestId('close-guard-dialog');
     await rig.user.click(screen.getByTestId('close-guard-discard'));
     await close.settled;
@@ -276,15 +316,18 @@ describe('SSD-568: Tauri close request with a typed queue message name (real gua
 
   it('T4 group 1, autosave off: "Cancel" keeps the window, C untouched, the field keeps the typed name; Ctrl+Z restores', async () => {
     const rig = await setup(false, 'Other');
+
     await rig.enter();
     await rig.typeX();
     const close = requestClose();
+
     await screen.findByTestId('close-guard-dialog');
     await rig.user.click(screen.getByTestId('close-guard-cancel'));
     await close.settled;
     expect(tauri.destroy).not.toHaveBeenCalled();
     expect(await rig.namesOnDisk()).toEqual(['OrderCreated', 'Other']);
     const field = screen.getByLabelText('Message name') as HTMLInputElement;
+
     expect(field.value).toBe('OrderCreatedX');
     // the draft was committed by the close request: one undo takes it back
     await rig.user.click(document.body);
@@ -296,6 +339,7 @@ describe('SSD-568: Tauri close request with a typed queue message name (real gua
     );
     // and a second close asks nothing (nothing unsaved after undo)
     const again = requestClose();
+
     await again.settled;
     expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
     expect(tauri.destroy).toHaveBeenCalledTimes(1);
@@ -303,9 +347,11 @@ describe('SSD-568: Tauri close request with a typed queue message name (real gua
 
   it('T5 group > 1, autosave off: no question, window destroyed, both names unchanged, no rename question', async () => {
     const rig = await setup(false, 'OrderCreated');
+
     await rig.enter();
     await rig.typeX();
     const close = requestClose();
+
     await close.settled;
     await act(async () => {});
     expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
@@ -316,6 +362,7 @@ describe('SSD-568: Tauri close request with a typed queue message name (real gua
 
   it('T5c control: group > 1, Ctrl+S with the same draft DOES show the rename question (the absence query can find it)', async () => {
     const rig = await setup(false, 'OrderCreated');
+
     await rig.enter();
     await rig.typeX();
     await rig.user.keyboard('{Control>}s{/Control}');
@@ -324,9 +371,11 @@ describe('SSD-568: Tauri close request with a typed queue message name (real gua
 
   it('T6 group > 1, autosave on: no question, window destroyed, C not rewritten with a rename', async () => {
     const rig = await setup(true, 'OrderCreated');
+
     await rig.enter();
     await rig.typeX();
     const close = requestClose();
+
     await close.settled;
     expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
     expect(tauri.destroy).toHaveBeenCalledTimes(1);
@@ -335,12 +384,14 @@ describe('SSD-568: Tauri close request with a typed queue message name (real gua
 
   it('T7 exit the contracts view and enter again, type, close (autosave on): the name reaches C exactly once', async () => {
     const rig = await setup(true, 'Other');
+
     await rig.enter();
     await rig.user.click(screen.getByRole('button', { name: 'Alpha' }));
     await waitFor(() => expect(screen.queryByTestId('contracts-view')).toBeNull());
     await rig.enter();
     await rig.typeX();
     const close = requestClose();
+
     await close.settled;
     expect(tauri.destroy).toHaveBeenCalledTimes(1);
     expect(await rig.namesOnDisk()).toEqual(['OrderCreatedX', 'Other']);
@@ -348,9 +399,11 @@ describe('SSD-568: Tauri close request with a typed queue message name (real gua
 
   it('T8 no draft, contracts view open, autosave off: no question (the hook adds nothing unsaved)', async () => {
     const rig = await setup(false, 'Other');
+
     await rig.enter();
     const before = rig.cWrites();
     const close = requestClose();
+
     await close.settled;
     expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
     expect(tauri.destroy).toHaveBeenCalledTimes(1);
@@ -359,11 +412,13 @@ describe('SSD-568: Tauri close request with a typed queue message name (real gua
 
   it('T9 typed in contracts, left the view (field unmount commits), autosave off: the question is asked (control of the unmount path)', async () => {
     const rig = await setup(false, 'Other');
+
     await rig.enter();
     await rig.typeX();
     await rig.user.click(screen.getByRole('button', { name: 'Alpha' }));
     await waitFor(() => expect(screen.queryByTestId('contracts-view')).toBeNull());
     const close = requestClose();
+
     await screen.findByTestId('close-guard-dialog');
     await rig.user.click(screen.getByTestId('close-guard-save'));
     await close.settled;
@@ -374,9 +429,11 @@ describe('SSD-568: Tauri close request with a typed queue message name (real gua
 describe('SSD-568 return: a second close request after the first one kept the window (group 1)', () => {
   it('T10 autosave off: close -> "Cancel" -> type again -> close -> "Save": C holds the SECOND draft', async () => {
     const rig = await setup(false, 'Other');
+
     await rig.enter();
     await rig.typeX();
     const first = requestClose();
+
     await screen.findByTestId('close-guard-dialog');
     await rig.user.click(screen.getByTestId('close-guard-cancel'));
     await first.settled;
@@ -384,6 +441,7 @@ describe('SSD-568 return: a second close request after the first one kept the wi
     expect(tauri.destroy).not.toHaveBeenCalled();
     await rig.typeMore('Y', 'OrderCreatedXY');
     const second = requestClose();
+
     await screen.findByTestId('close-guard-dialog');
     await rig.user.click(screen.getByTestId('close-guard-save'));
     await second.settled;
@@ -393,9 +451,11 @@ describe('SSD-568 return: a second close request after the first one kept the wi
 
   it('T10b autosave off: close -> "Cancel" -> Ctrl+S (C = first draft) -> type again -> close: the question IS asked, "Save" -> C holds the SECOND draft', async () => {
     const rig = await setup(false, 'Other');
+
     await rig.enter();
     await rig.typeX();
     const first = requestClose();
+
     await screen.findByTestId('close-guard-dialog');
     await rig.user.click(screen.getByTestId('close-guard-cancel'));
     await first.settled;
@@ -405,6 +465,7 @@ describe('SSD-568 return: a second close request after the first one kept the wi
     await waitFor(async () => expect(await rig.namesOnDisk()).toEqual(['OrderCreatedX', 'Other']));
     await rig.typeMore('Y', 'OrderCreatedXY');
     const second = requestClose();
+
     await screen.findByTestId('close-guard-dialog');
     await rig.user.click(screen.getByTestId('close-guard-save'));
     await second.settled;
@@ -414,10 +475,12 @@ describe('SSD-568 return: a second close request after the first one kept the wi
 
   it('T11 autosave on, the first write of C fails: question -> "Cancel" -> type again -> close: no question, C holds the SECOND draft', async () => {
     const rig = await setup(true, 'Other');
+
     await rig.enter();
     await rig.typeX();
     rig.storage.failOn('writeText', (p) => p === rig.cPath, 1);
     const first = requestClose();
+
     await screen.findByTestId('close-guard-dialog');
     await rig.user.click(screen.getByTestId('close-guard-cancel'));
     await first.settled;
@@ -425,6 +488,7 @@ describe('SSD-568 return: a second close request after the first one kept the wi
     expect(tauri.destroy).not.toHaveBeenCalled();
     await rig.typeMore('Y', 'OrderCreatedXY');
     const second = requestClose();
+
     await second.settled;
     expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
     expect(tauri.destroy).toHaveBeenCalledTimes(1);
@@ -433,16 +497,19 @@ describe('SSD-568 return: a second close request after the first one kept the wi
 
   it('T12 autosave on, destroy() refused: the window stays -> type again -> close: C holds the SECOND draft', async () => {
     const rig = await setup(true, 'Other');
+
     await rig.enter();
     await rig.typeX();
     tauri.destroy.mockRejectedValueOnce(new Error('refused'));
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const first = requestClose();
+
     await first.settled;
     expect(tauri.destroy).toHaveBeenCalledTimes(1);
     expect(await rig.namesOnDisk()).toEqual(['OrderCreatedX', 'Other']);
     await rig.typeMore('Y', 'OrderCreatedXY');
     const second = requestClose();
+
     await second.settled;
     expect(tauri.destroy).toHaveBeenCalledTimes(2);
     expect(await rig.namesOnDisk()).toEqual(['OrderCreatedXY', 'Other']);

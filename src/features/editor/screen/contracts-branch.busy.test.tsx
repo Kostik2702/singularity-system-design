@@ -26,6 +26,7 @@ const probe: { keys: { undo?: Step; redo?: Step }; bar: { onUndo?: Step; onRedo?
   keys: {},
   bar: {},
 };
+
 vi.mock('./shortcuts', () => ({
   useEditorShortcuts: (keys: (typeof probe)['keys']) => {
     probe.keys = keys;
@@ -34,6 +35,7 @@ vi.mock('./shortcuts', () => ({
 vi.mock('../top-bar', () => ({
   TopBar: (props: (typeof probe)['bar']) => {
     probe.bar = props;
+
     return null;
   },
 }));
@@ -64,6 +66,7 @@ describe('the contracts view while its chunk is loading (SSD-539)', () => {
       onSelectionChange: vi.fn(),
       onExit: vi.fn(),
     } as unknown as ContractsBranchProps;
+
     render(
       <AppContextProvider value={fakeAppContext()}>
         <EditorProvider store={store}>
@@ -73,6 +76,7 @@ describe('the contracts view while its chunk is loading (SSD-539)', () => {
     );
     const center = screen.getByTestId('center');
     const pending = screen.getByTestId('contracts-pending');
+
     expect(center.contains(pending)).toBe(true);
     expect(pending.getAttribute('aria-busy')).toBe('true');
     expect(pending.textContent).toBe('');
@@ -97,6 +101,7 @@ function storeWithContract() {
     }),
   );
   const token = store.getState().beginContractsLoad();
+
   store.getState().settleContractsLoad(token, {
     kind: 'doc',
     doc: {
@@ -105,17 +110,20 @@ function storeWithContract() {
       edges: { e1: [{ id: 'c1', form: 'http', method: 'GET', path: '/x' }] },
     } as ContractsFile,
   });
+
   return store;
 }
 
 const contractsIn = (store: ReturnType<typeof createEditorStore>) => {
   const phase = store.getState().contracts;
+
   return phase.kind === 'ready' ? (phase.doc.edges['e1'] ?? []).length : null;
 };
 
 describe('the contracts view while a reversal waits for the contracts (SSD-753)', () => {
   it('keys and buttons of undo and redo are asked at the call and do nothing', () => {
     const store = storeWithContract();
+
     store.getState().dispatch({ type: 'removeContract', edgeId: 'e1', contractId: 'c1' });
     let held = true;
     const props = {
@@ -138,6 +146,7 @@ describe('the contracts view while a reversal waits for the contracts (SSD-753)'
       onExit: vi.fn(),
       reversalHeld: () => held,
     } as unknown as ContractsBranchProps;
+
     render(
       <AppContextProvider value={fakeAppContext()}>
         <EditorProvider store={store}>
@@ -170,6 +179,7 @@ describe('the contracts view while a reversal waits for the contracts (SSD-753)'
     const { ContractsScreen } = await import('../../contracts');
     const store = storeWithContract();
     let held = true;
+
     render(
       <ContractsScreen
         store={store}

@@ -58,14 +58,18 @@ export async function world(options: WorldOptions = {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
   let project: Project = unwrap(await createProject(storage, '/p', 'Chat', { now: NOW }));
   const first = unwrap(await createSchema(storage, project, 'Alpha', { now: NOW }));
+
   project = first.project;
   const alphaId = first.schema.id;
   let betaId = '';
+
   if (options.beta || conflict) {
     const next = unwrap(await createSchema(storage, project, 'Beta', { now: NOW }));
+
     project = next.project;
     betaId = next.schema.id;
   }
+
   const schema: SchemaFile = blankSchema({
     id: alphaId,
     name: 'Alpha',
@@ -84,19 +88,23 @@ export async function world(options: WorldOptions = {}) {
       edges: { e1: { waypoints: [] }, e2: { waypoints: [] }, e3: { waypoints: [] } },
     },
   });
+
   project = unwrap(await saveSchema(storage, project, schema, { now: NOW }));
   const sRel = project.manifest.schemas[0]!.file;
   const cRel = contractsFileOf(sRel);
   const sPath = storage.join(project.dir, sRel);
   const cPath = storage.join(project.dir, cRel);
+
   if (conflict) {
     // Beta's schema file is moved onto the C path of Alpha (by hand or by an agent, К-01)
     const betaEntry = project.manifest.schemas.find((e) => e.id === betaId)!;
     const betaText = await storage.readText(storage.join(project.dir, betaEntry.file));
+
     await storage.writeText(cPath, betaText);
     const schemas = project.manifest.schemas.map((e) =>
       e.id === betaId ? { ...e, file: cRel } : e,
     );
+
     project = { ...project, manifest: { ...project.manifest, schemas } };
     await storage.writeText(
       storage.join(project.dir, 'project.json'),
@@ -115,10 +123,14 @@ export async function world(options: WorldOptions = {}) {
 
     return docOf(alphaId);
   };
+
   const given = givenC();
 
   const c = typeof given === 'function' ? given({ alpha: alphaId, beta: betaId }) : given;
-  if (c !== null) await storage.writeText(cPath, typeof c === 'string' ? c : serializeContracts(c));
+
+  if (c !== null) {
+    await storage.writeText(cPath, typeof c === 'string' ? c : serializeContracts(c));
+  }
 
   const onLeave = vi.fn();
   const session = createProjectSession({
@@ -127,6 +139,7 @@ export async function world(options: WorldOptions = {}) {
     getAutosave: () => autosave,
     onLeave,
   });
+
   session.start();
   await settleAll();
   const mark = storage.log.length;
@@ -139,6 +152,7 @@ export async function world(options: WorldOptions = {}) {
         (call) => (op === undefined || call.op === op) && (match === undefined || match(call.path)),
       );
   const isC = (p: string) => p === cPath;
+
   return {
     storage,
     session,

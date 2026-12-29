@@ -130,18 +130,28 @@ export function createPersistence(options: PersistenceOptions): Persistence {
 
   const idle = async () => {
     for (;;) {
-      if (writer.inFlight !== null) await writer.inFlight;
-      else if (settling.size > 0) await Promise.allSettled(settling);
-      else return;
+      if (writer.inFlight !== null) {
+        await writer.inFlight;
+      } else if (settling.size > 0) {
+        await Promise.allSettled(settling);
+      } else {
+        return;
+      }
     }
   };
 
   const watchEnd = () => {
-    if (watchingEnd || writer.inFlight === null || endListeners.size === 0) return;
+    if (watchingEnd || writer.inFlight === null || endListeners.size === 0) {
+      return;
+    }
+
     watchingEnd = true;
     void idle().then(() => {
       watchingEnd = false;
-      for (const listener of [...endListeners]) listener();
+
+      for (const listener of [...endListeners]) {
+        listener();
+      }
     });
   };
 
@@ -150,15 +160,26 @@ export function createPersistence(options: PersistenceOptions): Persistence {
   const refresh = () => {
     // before the early return below: a repeated write does not change the status
     watchEnd();
-    if (writer.inFlight === null && !isDirty()) writer.clearError();
+
+    if (writer.inFlight === null && !isDirty()) {
+      writer.clearError();
+    }
+
     const next = deriveStatus({
       writing: writer.inFlight !== null,
       dirty: isDirty(),
       failed: writer.lastError !== null,
     });
-    if (next === status) return;
+
+    if (next === status) {
+      return;
+    }
+
     status = next;
-    for (const listener of [...listeners]) listener();
+
+    for (const listener of [...listeners]) {
+      listener();
+    }
   };
 
   const scheduler = createScheduler({
@@ -171,21 +192,36 @@ export function createPersistence(options: PersistenceOptions): Persistence {
 
   const settle = (mayStart: () => boolean, afterDetach?: boolean) => {
     const run = scheduler.settle(mayStart, afterDetach);
+
     settling.add(run);
     const done = () => void settling.delete(run);
+
     void run.then(done, done);
+
     return run;
   };
 
   const unsubscribe = store.subscribe((state, prev) => {
-    if (scheduler.disposed) return;
+    if (scheduler.disposed) {
+      return;
+    }
+
     // the only change of the epoch is a replaced schema
-    if (state.schemaEpoch !== prev.schemaEpoch) writer.forgetStale('schema');
+    if (state.schemaEpoch !== prev.schemaEpoch) {
+      writer.forgetStale('schema');
+    }
+
     // a contracts document that is not loaded has no disk state to compare with
-    if (state.contracts.kind !== 'ready') writer.forgetStale('contracts');
+    if (state.contracts.kind !== 'ready') {
+      writer.forgetStale('contracts');
+    }
+
     // a new reference with the same revision (a reconciliation, a sweep) restarts the quiet period too,
     // but it writes nothing: the timer writes only when `isDirty`
-    if (changed(state, prev)) scheduler.schemaChanged();
+    if (changed(state, prev)) {
+      scheduler.schemaChanged();
+    }
+
     refresh();
   });
 
@@ -219,8 +255,12 @@ export function createPersistence(options: PersistenceOptions): Persistence {
     save: () => {
       if (holds === 0 && options.gone?.() && writer.inFlight === null) {
         const { schemaDirty, contractsDirty } = store.getState();
-        if (!schemaDirty && !contractsDirty) writer.demand();
+
+        if (!schemaDirty && !contractsDirty) {
+          writer.demand();
+        }
       }
+
       return saveNow();
     },
     flush,
@@ -228,6 +268,7 @@ export function createPersistence(options: PersistenceOptions): Persistence {
     onSaveEnd: (listener) => {
       endListeners.add(listener);
       watchEnd();
+
       return () => {
         endListeners.delete(listener);
       };
@@ -235,36 +276,58 @@ export function createPersistence(options: PersistenceOptions): Persistence {
     hold: () => {
       holds += 1;
       let released = false;
+
       return () => {
-        if (!released) holds -= 1;
+        if (!released) {
+          holds -= 1;
+        }
+
         released = true;
       };
     },
     saveAll: async () => {
       await flush();
-      if (isDirty()) await saveNow();
+
+      if (isDirty()) {
+        await saveNow();
+      }
+
       return !isDirty();
     },
     hasUnsavedChanges: isDirty,
     contractsSettled: () => writer.contractsSettled,
     bringContracts: async () => {
-      while (writer.inFlight !== null) await writer.inFlight;
+      while (writer.inFlight !== null) {
+        await writer.inFlight;
+      }
+
       const loaded = store.getState().contracts.kind === 'ready';
-      if (scheduler.disposed || !loaded) return true;
-      if (!writer.contractsSettled) {
-        writer.holdContracts();
+
+      if (scheduler.disposed || !loaded) {
         return true;
       }
+
+      if (!writer.contractsSettled) {
+        writer.holdContracts();
+
+        return true;
+      }
+
       scheduler.writeContracts();
       // with the cycle the autosave may have asked for meanwhile
       await idle();
+
       // something is left and it is no edit of the sheet: the save repeats it and puts the schema back (FR-2). Asked
       // before every write: a sheet edited meanwhile is not written unasked
-      if (holds === 0) await settle(() => !store.getState().schemaDirty);
+      if (holds === 0) {
+        await settle(() => !store.getState().schemaDirty);
+      }
+
       return writer.contractsSettled && !writer.diskStale;
     },
     subscribe: (listener) => {
       listeners.add(listener);
+
       return () => {
         listeners.delete(listener);
       };
@@ -278,12 +341,15 @@ export function createPersistence(options: PersistenceOptions): Persistence {
       closing ??= (async () => {
         // already disposed: the session is closed, there is nothing to write any more
         const mayWrite = !scheduler.disposed && holds === 0;
+
         detach();
         await settle(getAutosave, mayWrite);
         listeners.clear();
         endListeners.clear();
+
         return writer.lastError === null ? { ok: true } : { ok: false, error: writer.lastError };
       })();
+
       return closing;
     },
   };

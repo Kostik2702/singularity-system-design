@@ -28,6 +28,7 @@ import {
 } from './support';
 
 const opened: Backend[] = [];
+
 afterEach(async () => {
   await Promise.all(opened.splice(0).map((b) => b.cleanup()));
 });
@@ -50,8 +51,13 @@ interface Setup {
 async function setup(name: 'memory' | 'disk'): Promise<Setup> {
   let faulty: ScriptedStorage | undefined;
   const b = await createBackend(name, (inner) => (faulty = new ScriptedStorage(inner)));
+
   opened.push(b);
-  if (faulty === undefined) throw new Error('wrapper was not installed');
+
+  if (faulty === undefined) {
+    throw new Error('wrapper was not installed');
+  }
+
   const root = b.adapter.join(b.root, 'projects');
   let project = unwrap(await createProject(b.adapter, root, 'Chat', CLOCK_1));
   const a = unwrap(await createSchema(b.adapter, project, 'Alpha', CLOCK_1));
@@ -60,9 +66,12 @@ async function setup(name: 'memory' | 'disk'): Promise<Setup> {
     nodes: [{ id: 'n_ui', type: 'client', name: 'Chat UI' }],
     layout: { nodes: { n_ui: { x: 72, y: 268 } }, edges: {} },
   };
+
   project = unwrap(await saveSchema(b.adapter, a.project, withNode, CLOCK_1));
   const c = unwrap(await createSchema(b.adapter, project, 'Beta', CLOCK_1));
+
   project = c.project;
+
   return {
     b,
     faulty,
@@ -80,10 +89,13 @@ async function expectConsistent(s: Setup): Promise<void> {
   const manifestText = await s.b.readRaw(s.b.adapter.join(s.project.dir, 'project.json'));
   const manifest = json(manifestText);
   const entries = manifest['schemas'] as { id: string; file: string; name: string }[];
+
   expect(new Set(entries.map((e) => e.id)).size).toBe(entries.length);
+
   for (const entry of entries) {
     const text = await s.b.readRaw(s.b.adapter.join(s.project.dir, entry.file));
     const schema = json(text);
+
     expect(schema['id']).toBe(entry.id);
     expect(Array.isArray(schema['nodes'])).toBe(true);
   }
@@ -96,8 +108,10 @@ describe.each(BACKENDS)('атомарность операций проекто�
     it('отказ 1-й записи (файл схемы): ничего не изменилось, ошибка io', async () => {
       const s = await setup(name);
       const before = await s.b.tree(s.root);
+
       failWriteAt(s.faulty, 1);
       const result = await createSchema(s.faulty, s.project, 'Gamma', CLOCK_2);
+
       expect(result.ok).toBe(false);
       expect(!result.ok && result.error.code).toBe('io');
       expect(!result.ok && result.error.storageCode).toBe('io');
@@ -109,12 +123,19 @@ describe.each(BACKENDS)('атомарность операций проекто�
       const s = await setup(name);
       const before = await s.b.tree(s.root);
       const manifestPath = 'chat/project.json';
+
       failWriteAt(s.faulty, 2);
       const result = await createSchema(s.faulty, s.project, 'Gamma', CLOCK_2);
+
       expect(!result.ok && result.error.code).toBe('io');
       const after = await s.b.tree(s.root);
+
       expect(after.get(manifestPath)).toBe(before.get(manifestPath));
-      for (const [file, text] of before) expect(after.get(file)).toBe(text);
+
+      for (const [file, text] of before) {
+        expect(after.get(file)).toBe(text);
+      }
+
       // Допустим не больше одного файла-сироты, на который манифест не ссылается.
       expect(sizeOf(after) - sizeOf(before)).toBeLessThanOrEqual(1);
       await expectConsistent(s);
@@ -122,9 +143,11 @@ describe.each(BACKENDS)('атомарность операций проекто�
 
     it('после отказа повтор проходит, и в проекте ровно одна новая схема', async () => {
       const s = await setup(name);
+
       failWriteAt(s.faulty, 2);
       expect((await createSchema(s.faulty, s.project, 'Gamma', CLOCK_2)).ok).toBe(false);
       const again = unwrap(await createSchema(s.faulty, s.project, 'Gamma', CLOCK_2));
+
       expect(again.project.manifest.schemas.map((e) => e.name)).toEqual(['Alpha', 'Beta', 'Gamma']);
       await expectConsistent(s);
     });
@@ -134,8 +157,10 @@ describe.each(BACKENDS)('атомарность операций проекто�
     it('отказ 1-й записи: файл схемы и project.json байт в байт прежние', async () => {
       const s = await setup(name);
       const before = await s.b.tree(s.root);
+
       failWriteAt(s.faulty, 1);
       const result = await renameSchema(s.faulty, s.project, s.schemaA, 'Renamed', CLOCK_2);
+
       expect(!result.ok && result.error.code).toBe('io');
       expect(await s.b.tree(s.root)).toEqual(before);
     });
@@ -143,19 +168,24 @@ describe.each(BACKENDS)('атомарность операций проекто�
     it('отказ 2-й записи: project.json прежний, файл схемы читается целым, file не менялся', async () => {
       const s = await setup(name);
       const before = await s.b.tree(s.root);
+
       failWriteAt(s.faulty, 2);
       const result = await renameSchema(s.faulty, s.project, s.schemaA, 'Renamed', CLOCK_2);
+
       expect(!result.ok && result.error.code).toBe('io');
       const after = await s.b.tree(s.root);
+
       expect(after.get('chat/project.json')).toBe(before.get('chat/project.json'));
       expect([...after.keys()].sort()).toEqual([...before.keys()].sort());
       const schema = json(after.get(`chat/${s.fileA}`) ?? '');
+
       expect(schema['nodes']).toEqual([{ id: 'n_ui', type: 'client', name: 'Chat UI' }]);
       await expectConsistent(s);
     });
 
     it('отказ 2-й записи: имя схемы в её файле и в project.json не расходятся', async () => {
       const s = await setup(name);
+
       failWriteAt(s.faulty, 2);
       expect((await renameSchema(s.faulty, s.project, s.schemaA, 'Renamed', CLOCK_2)).ok).toBe(
         false,
@@ -165,6 +195,7 @@ describe.each(BACKENDS)('атомарность операций проекто�
         (e) => e.id === s.schemaA,
       );
       const file = json(await s.b.readRaw(s.b.adapter.join(s.project.dir, s.fileA)));
+
       expect(file['name']).toBe(entry?.name);
     });
   });
@@ -186,8 +217,10 @@ describe.each(BACKENDS)('атомарность операций проекто�
     it('отказ записи файла схемы: прежний файл схемы и project.json байт в байт', async () => {
       const s = await setup(name);
       const before = await s.b.tree(s.root);
+
       failWriteAt(s.faulty, 1);
       const result = await saveSchema(s.faulty, s.project, edited(s, true), CLOCK_2);
+
       expect(!result.ok && result.error.code).toBe('io');
       expect(await s.b.tree(s.root)).toEqual(before);
       expect(unwrap(await loadSchema(s.b.adapter, s.project, s.schemaA)).nodes).toHaveLength(1);
@@ -196,12 +229,16 @@ describe.each(BACKENDS)('атомарность операций проекто�
     it('отказ записи project.json: манифест прежний, файл схемы либо прежний, либо новый целиком', async () => {
       const s = await setup(name);
       const before = await s.b.tree(s.root);
+
       failWriteAt(s.faulty, 2);
       const result = await saveSchema(s.faulty, s.project, edited(s, false), CLOCK_2);
+
       expect(!result.ok && result.error.code).toBe('io');
       const after = await s.b.tree(s.root);
+
       expect(after.get('chat/project.json')).toBe(before.get('chat/project.json'));
       const nodes = json(after.get(`chat/${s.fileA}`) ?? '')['nodes'] as unknown[];
+
       expect([1, 2]).toContain(nodes.length);
       await expectConsistent(s);
     });
@@ -209,11 +246,14 @@ describe.each(BACKENDS)('атомарность операций проекто�
     it('отказ записи project.json при смене имени: данные схемы сохранены, манифест прежний, следующее сохранение выравнивает имя', async () => {
       const s = await setup(name);
       const manifestBefore = await s.b.readRaw(s.b.adapter.join(s.project.dir, 'project.json'));
+
       failWriteAt(s.faulty, 2);
       const result = await saveSchema(s.faulty, s.project, edited(s, true), CLOCK_2);
+
       expect(!result.ok && result.error.code).toBe('io');
 
       const file = json(await s.b.readRaw(s.b.adapter.join(s.project.dir, s.fileA)));
+
       expect(file['name']).toBe('Alpha v2');
       expect((file['nodes'] as { id: string }[]).map((n) => n.id)).toEqual(['n_ui', 'n_srv']);
       expect(file['layout']).toEqual({
@@ -222,21 +262,26 @@ describe.each(BACKENDS)('атомарность операций проекто�
       });
 
       const manifestText = await s.b.readRaw(s.b.adapter.join(s.project.dir, 'project.json'));
+
       expect(manifestText).toBe(manifestBefore);
       const manifest = json(manifestText);
       const entry = (manifest['schemas'] as { id: string; name: string }[]).find(
         (e) => e.id === s.schemaA,
       );
+
       expect(entry?.name).toBe('Alpha');
       expect(manifest['updatedAt']).toBe(s.project.manifest.updatedAt);
       await expectConsistent(s);
 
       const reopened = unwrap(await openProject(s.b.adapter, s.project.dir));
+
       expect(unwrap(await loadSchema(s.b.adapter, reopened, s.schemaA)).name).toBe('Alpha v2');
 
       const healed = unwrap(await saveSchema(s.b.adapter, reopened, edited(s, true), CLOCK_2));
+
       expect(healed.manifest.schemas.find((e) => e.id === s.schemaA)?.name).toBe('Alpha v2');
       const after = json(await s.b.readRaw(s.b.adapter.join(s.project.dir, 'project.json')));
+
       expect(
         (after['schemas'] as { id: string; name: string }[]).find((e) => e.id === s.schemaA)?.name,
       ).toBe('Alpha v2');
@@ -247,18 +292,22 @@ describe.each(BACKENDS)('атомарность операций проекто�
     it('отказ записи project.json: запись и файл схемы остались, всё прежнее', async () => {
       const s = await setup(name);
       const before = await s.b.tree(s.root);
+
       failWriteAt(s.faulty, 1);
       const result = await deleteSchema(s.faulty, s.project, s.schemaA, CLOCK_2);
+
       expect(!result.ok && result.error.code).toBe('io');
       expect(await s.b.tree(s.root)).toEqual(before);
     });
 
     it('отказ удаления файла после записи манифеста: записи в манифесте нет, остальное цело', async () => {
       const s = await setup(name);
+
       s.faulty.failOn('remove', undefined, Infinity);
       const result = await deleteSchema(s.faulty, s.project, s.schemaA, CLOCK_2);
       const after = await s.b.tree(s.root);
       const manifest = json(after.get('chat/project.json') ?? '');
+
       expect((manifest['schemas'] as { id: string }[]).map((e) => e.id)).toEqual([s.schemaB]);
       expect(after.has(`chat/${s.fileB}`)).toBe(true);
       expect(result.ok).toBe(true);
@@ -270,14 +319,18 @@ describe.each(BACKENDS)('атомарность операций проекто�
     it('отказ записи project.json: проекта в списке нет, ошибки не видно, повтор создаёт проект', async () => {
       const s = await setup(name);
       const root2 = s.b.adapter.join(s.b.root, 'second-root');
+
       failWriteAt(s.faulty, 1);
       const failed = await createProject(s.faulty, root2, 'Fresh', CLOCK_2);
+
       expect(!failed.ok && failed.error.code).toBe('io');
       const listing = unwrap(await listProjects(s.b.adapter, root2));
+
       expect(listing).toEqual([]);
 
       const retry = unwrap(await createProject(s.faulty, root2, 'Fresh', CLOCK_2));
       const after = unwrap(await listProjects(s.b.adapter, root2));
+
       expect(after).toHaveLength(1);
       expect(after[0]).toEqual({ dir: retry.dir, manifest: retry.manifest });
       expect(retry.manifest.name).toBe('Fresh');

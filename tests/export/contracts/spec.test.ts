@@ -37,7 +37,9 @@ const docOf = (s: SchemaFile, edges: Record<string, unknown[]>) =>
 /** The text without contracts with `section` put right before «## Заметки» (FR-102: after «Связи», before «Заметки»). */
 function spliced(base: string, section: string): string {
   const at = base.indexOf('## Заметки');
+
   expect(at, 'control: the schema has notes').toBeGreaterThan(0);
+
   return `${base.slice(0, at)}${section}\n\n${base.slice(at)}`;
 }
 
@@ -65,6 +67,7 @@ function loginSchema(): SchemaFile {
     layout: { nodes: at(['web', 'auth', 'n1']), edges: {} },
   });
 }
+
 const tokenContract = {
   id: 'c1',
   form: 'http',
@@ -145,6 +148,7 @@ describe('XC1 reference: one HTTP contract (S-17.1, S-17.3, S-17.4, S-17.9, FR-1
   it('XC1.1 the whole text equals the hand-written reference placed between «Связи» and «Заметки»', () => {
     const s = loginSchema();
     const base = exportSchemaMarkdown(s, labels);
+
     expect(withC(s, docOf(s, { e1: [tokenContract] }))).toBe(spliced(base, LOGIN_SECTION));
   });
 
@@ -154,6 +158,7 @@ describe('XC1 reference: one HTTP contract (S-17.1, S-17.3, S-17.4, S-17.9, FR-1
     const cols = (line: string) => line.replace(/\\\|/g, '').split('|').length;
     const header = md.split('\n').find((l) => l.startsWith('| Поле'))!;
     const row = md.split('\n').find((l) => l.startsWith('| login'))!;
+
     expect(cols(row)).toBe(cols(header));
   });
 
@@ -166,6 +171,7 @@ describe('XC1 reference: one HTTP contract (S-17.1, S-17.3, S-17.4, S-17.9, FR-1
       signature: 'Signature',
     });
     const md = withC(s, docOf(s, { e1: [tokenContract] }), en);
+
     expect(md).toContain('\n## Contracts\n');
     expect(md).not.toContain('Контракты');
     expect(md).toContain('**Signature:** `POST /oauth/token`');
@@ -174,10 +180,12 @@ describe('XC1 reference: one HTTP contract (S-17.1, S-17.3, S-17.4, S-17.9, FR-1
 
   it('XC1.4 FR-110: the same model gives the same bytes, also with the edges of C in another key order', () => {
     const s = loginSchema();
+
     s.edges.push(edge('e2', 'http', 'auth', 'web'));
     const other = { id: 'c2', form: 'http', method: 'GET', path: '/back', title: 'Назад' };
     const a = withC(s, docOf(s, { e1: [tokenContract], e2: [other] }));
     const b = withC(s, docOf(s, { e2: [other], e1: [tokenContract] }));
+
     expect(b).toBe(a);
     // FR-103: the subsections follow the order of the edges of the schema
     expect(a.indexOf('### Web App → Auth Service')).toBeLessThan(
@@ -209,6 +217,7 @@ function queueSchema(): SchemaFile {
     layout: { nodes: at(['ord', 'inv', 'q', 'bill', 'an', 'n1']), edges: {} },
   });
 }
+
 const message = (id: string) => ({
   id,
   form: 'async',
@@ -271,6 +280,7 @@ describe('XC2 reference: a queue message and the marks (S-17.5, FR-106, S-15.4, 
     const md = withC(s, contracts(s));
     const start = md.indexOf('## Контракты');
     const end = md.indexOf('### Очередь');
+
     expect(start).toBeGreaterThan(0);
     expect(end).toBeGreaterThan(start);
     expect(md.slice(start, end)).toBe(`${QUEUE_SECTION}\n\n`);
@@ -280,6 +290,7 @@ describe('XC2 reference: a queue message and the marks (S-17.5, FR-106, S-15.4, 
     const s = queueSchema();
     const md = withC(s, contracts(s));
     const queue = md.slice(md.indexOf('### Очередь Orders Queue'), md.indexOf('## Заметки'));
+
     expect(queue.match(/^#### /gm)).toHaveLength(1);
     expect(queue).toContain('#### <a id="msg-q-m1"></a>OrderCreated @ orders\n');
     expect(queue).toContain('**Публикуют:** Order Service, Inventory\n');
@@ -291,6 +302,7 @@ describe('XC2 reference: a queue message and the marks (S-17.5, FR-106, S-15.4, 
   it('XC2.3 S-17.8: a gRPC contract with an empty method is «(не заполнен)»; the marks are not warnings (FR-107)', () => {
     const s = queueSchema();
     const d = contracts(s);
+
     (d.edges as Record<string, unknown[]>).g1!.push({
       id: 'g',
       form: 'grpc',
@@ -300,6 +312,7 @@ describe('XC2 reference: a queue message and the marks (S-17.5, FR-106, S-15.4, 
       call: 'unary',
     });
     const md = withC(s, d);
+
     expect(md).toContain('\n#### Пинг (не заполнен)\n');
     expect(md).toContain('\n#### Старый вход (форма HTTP)\n');
     expect(md).not.toMatch(/#### Пинг \(форма/);
@@ -340,9 +353,12 @@ describe('XC4 SSD-533: stable and unique anchors of queue messages', () => {
     const base = [edge('p1', 'async', 'a', 'q'), edge('p2', 'async', 'b', 'q')];
     const run = (edges: ReturnType<typeof edge>[], recs: Record<string, unknown[]>) => {
       const s = qSchema(edges);
+
       return withC(s, docOf(s, recs));
     };
+
     const alone = run(base, { p1: [asyncMsg('mA', 'Alpha')], p2: [asyncMsg('mB', 'Beta')] });
+
     expect(anchorOfGroup(alone, 'Alpha @ orders')).toBe('msg-q-mA');
     expect(anchorOfGroup(alone, 'Beta @ orders')).toBe('msg-q-mB');
     // another group appears BEFORE Alpha in the order of the edges: Alpha keeps its anchor
@@ -351,6 +367,7 @@ describe('XC4 SSD-533: stable and unique anchors of queue messages', () => {
       p1: [asyncMsg('mA', 'Alpha')],
       p2: [asyncMsg('mB', 'Beta')],
     });
+
     expect(anchorOfGroup(added, 'Alpha @ orders')).toBe('msg-q-mA');
     expect(anchorOfGroup(added, 'Gamma @ orders')).toBe('msg-q-mNew');
     // Beta merges into Gamma (the same name and channel): Alpha is untouched, the merged group keeps the first copy
@@ -359,6 +376,7 @@ describe('XC4 SSD-533: stable and unique anchors of queue messages', () => {
       p1: [asyncMsg('mA', 'Alpha')],
       p2: [asyncMsg('mB', 'Gamma')],
     });
+
     expect(anchorOfGroup(merged, 'Alpha @ orders')).toBe('msg-q-mA');
     expect(anchorsOf(merged).sort()).toEqual(['msg-q-mA', 'msg-q-mNew']);
     // the merged group splits again (control for the merge above: the anchors are back)
@@ -373,6 +391,7 @@ describe('XC4 SSD-533: stable and unique anchors of queue messages', () => {
       s,
       docOf(s, { p2: [asyncMsg('second', 'Same')], p1: [asyncMsg('first', 'Same')] }),
     );
+
     expect(anchorsOf(md)).toEqual(['msg-q-first']);
   });
 
@@ -405,6 +424,7 @@ describe('XC4 SSD-533: stable and unique anchors of queue messages', () => {
         e5: [asyncMsg('dup', 'Five')],
       }),
     );
+
     expect(anchorOfGroup(md, 'One @ orders')).toBe('msg-a-b-c');
     expect(anchorOfGroup(md, 'Three @ orders')).toBe('msg-a-b-c-2');
     expect(anchorOfGroup(md, 'Two @ orders')).toBe('msg-a-dup');
@@ -414,9 +434,11 @@ describe('XC4 SSD-533: stable and unique anchors of queue messages', () => {
     const five = anchorOfGroup(md, 'Five @ orders')!;
     const [first, next] =
       md.indexOf(`id="${four}"`) < md.indexOf(`id="${five}"`) ? [four, five] : [five, four];
+
     expect(first).toBe('msg-a-b-dup');
     expect(next).toBe('msg-a-b-dup-2');
     const ids = anchorsOf(md);
+
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids).toHaveLength(5);
     // each link points at an anchor of the document and the five links are the five different anchors
@@ -427,6 +449,7 @@ describe('XC4 SSD-533: stable and unique anchors of queue messages', () => {
         md.indexOf(`### ${edgeTitle}`),
         md.indexOf('### ', md.indexOf(`### ${edgeTitle}`) + 4),
       );
+
     expect(sect('S → Queue ab, Async.')).toContain('(#msg-a-b-c-2)');
   });
 
@@ -438,19 +461,24 @@ describe('XC4 SSD-533: stable and unique anchors of queue messages', () => {
         docOf(s, { p1: [asyncMsg('m1', name, 'orders')], r1: [asyncMsg('m2', name, 'orders')] }),
       );
       const titles = [...md.matchAll(/#### <a id="([^"]+)"><\/a>(.*)\n/g)];
+
       expect(titles.length, `control: groups exist (name ${JSON.stringify(name)})`).toBeGreaterThan(
         0,
       );
       const links = [...md.matchAll(/\[([^\]]*)\]\(#([^)]+)\)/g)];
+
       expect(links.length).toBe(2);
+
       for (const t of titles) {
         // the title = the label + the mark (S-17.8: an empty name is «не заполнен»)
         expect(t[2]).toBe('Сообщение без имени (не заполнен)');
       }
+
       for (const l of links) {
         expect(l[1]).toBe('Сообщение без имени');
         expect(titles.some((t) => t[1] === l[2] && t[2]!.startsWith(l[1]!))).toBe(true);
       }
+
       expect(md).toContain('**Подпись:** `@ orders`');
     }
   });
@@ -468,6 +496,7 @@ describe('XC3 S-17.2: no contracts -> the 0.1.0 text byte for byte', () => {
 
   it('XC3.2 with an empty contracts document', () => {
     const s = chat();
+
     expect(withC(s, docOf(s, {}))).toBe(expected());
   });
 
@@ -476,16 +505,19 @@ describe('XC3 S-17.2: no contracts -> the 0.1.0 text byte for byte', () => {
     const orphan = docOf(s, {
       gone: [{ id: 'c', form: 'http', method: 'GET', path: '/x', title: 'Сирота' }],
     });
+
     expect(withC(s, orphan)).toBe(expected());
     // control: the same record on an edge of the schema does make a section
     const real = docOf(s, {
       [s.edges[1]!.id]: [{ id: 'c', form: 'http', method: 'GET', path: '/x', title: 'Сирота' }],
     });
+
     expect(withC(s, real)).toContain('## Контракты');
   });
 
   it('XC3.4 a document without a renderer is a programmer error, never a silent 0.1.0 text', () => {
     const s = chat();
+
     expect(() => exportSchemaMarkdown(s, labels, { doc: docOf(s, {}) } as never)).toThrow();
   });
 });

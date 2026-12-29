@@ -21,7 +21,10 @@ function emptySchema(taken: Record<string, { x: number; y: number }> = {}): Sche
 }
 
 function addedAt(command: ReturnType<typeof addNodeCommand>) {
-  if (command?.type !== 'addNode') throw new Error('not an addNode command');
+  if (command?.type !== 'addNode') {
+    throw new Error('not an addNode command');
+  }
+
   return command.args;
 }
 
@@ -32,6 +35,7 @@ describe('addNodeCommand', () => {
   it('centres an ordinary node by its height 64, named by its type', () => {
     // x: 500 - 92 = 408 = 34 * 12; y: 500 - 32 = 468 = 39 * 12
     const args = addedAt(addNodeCommand(emptySchema(), center, 'service'));
+
     expect(args).toMatchObject({ type: 'service', name: 'Service', position: { x: 408, y: 468 } });
     expect(args.id).toMatch(/^n_[a-z0-9]{8}$/);
   });
@@ -47,23 +51,27 @@ describe('addNodeCommand', () => {
   it('moves diagonally by two grid steps off a node it would cover, until it covers none', () => {
     // the node is 64 high: the first shift of 24 that clears it in y is 3 steps (72)
     const schema = emptySchema({ n1: { x: 408, y: 456 } });
+
     expect(addedAt(addNodeCommand(schema, center, 'note')).position).toEqual({ x: 480, y: 528 });
   });
 
   it('moves off a node that is only partly under the new one, not just off the same corner', () => {
     const schema = emptySchema({ n1: { x: 420, y: 470 } });
     const position = addedAt(addNodeCommand(schema, center, 'service')).position;
+
     expect(position).toEqual({ x: 408 + 72, y: 468 + 72 });
   });
 
   it('keeps moving while the next place is covered too', () => {
     const schema = emptySchema({ n1: { x: 408, y: 456 }, n2: { x: 432, y: 480 } });
+
     expect(addedAt(addNodeCommand(schema, center, 'note')).position).toEqual({ x: 504, y: 552 });
   });
 
   it('puts the node at the corner `cornerAt` gives for the centre and the type', () => {
     const cornerAt = vi.fn(() => ({ x: 60, y: 24 }));
     const args = addedAt(addNodeCommand(emptySchema(), center, 'note', cornerAt));
+
     expect(cornerAt).toHaveBeenCalledExactlyOnceWith(center, 'note');
     expect(args.position).toEqual({ x: 60, y: 24 });
   });
@@ -72,6 +80,7 @@ describe('addNodeCommand', () => {
     const cornerAt = vi.fn((c: { x: number; y: number }) => ({ x: c.x, y: c.y }));
     const schema = emptySchema({ n1: { x: 500, y: 500 } });
     const args = addedAt(addNodeCommand(schema, center, 'service', cornerAt));
+
     expect(cornerAt.mock.calls.map(([c]) => c)).toEqual([
       { x: 500, y: 500 },
       { x: 524, y: 524 },
@@ -85,6 +94,7 @@ describe('addNodeCommand', () => {
     const schema = emptySchema({ n1: { x: 60, y: 24 } });
     const cornerAt = vi.fn(() => ({ x: 60, y: 24 }));
     const args = addedAt(addNodeCommand(schema, center, 'service', cornerAt));
+
     // one step of 24 towards the origin, past the only node: never on its very corner
     expect(args.position).toEqual({ x: 36, y: 0 });
   });
@@ -98,18 +108,22 @@ describe('addNodeCommand', () => {
     });
     const schema = emptySchema();
     const seen = new Set<string>();
+
     for (let i = 0; i < 6; i++) {
       const args = addedAt(addNodeCommand(schema, { x: 0, y: 0 }, 'service', cornerAt));
+
       schema.nodes.push({ id: `n${i}`, type: 'service', name: 'x' });
       schema.layout.nodes[`n${i}`] = args.position;
       seen.add(`${args.position.x},${args.position.y}`);
     }
+
     expect(seen.size).toBe(6);
   });
 
   it('gives every node its own id', () => {
     const first = addedAt(addNodeCommand(emptySchema(), center, 'service'));
     const second = addedAt(addNodeCommand(emptySchema(), center, 'service'));
+
     expect(first.id).not.toBe(second.id);
   });
 
@@ -141,8 +155,10 @@ describe('addNodeCommand', () => {
       const mid = { x: view.right / 2, y: view.bottom / 2 };
       const cornerAt = (c: { x: number; y: number }, typeKey: string) =>
         keepClear(c, typeKey, view, stamp);
+
       return { view, stamp, mid, cornerAt };
     };
+
     const enter = (
       times: number,
       env: ReturnType<typeof setup>,
@@ -150,23 +166,28 @@ describe('addNodeCommand', () => {
       schema = emptySchema(),
     ) => {
       const corners: { x: number; y: number }[] = [];
+
       for (let i = 0; i < times; i++) {
         const { position } = addedAt(
           addNodeCommand(schema, env.mid, typeKey, env.cornerAt, env.view),
         );
         const id = `r${schema.nodes.length}`;
+
         schema.nodes.push({ id, type: typeKey, name: id });
         schema.layout.nodes[id] = position;
         corners.push(position);
       }
+
       return corners;
     };
 
     it.each(windows)('Enter x 20 at $name: 20 places, inside the view, off the stamp', (w) => {
       const env = setup(w.width, w.height);
       const corners = enter(20, env);
+
       expect(new Set(corners.map((c) => `${c.x},${c.y}`)).size).toBe(20);
       const h = nodeHeight('service');
+
       for (const c of corners) {
         expect(c.x).toBeGreaterThanOrEqual(env.view.left);
         expect(c.y).toBeGreaterThanOrEqual(env.view.top);
@@ -177,12 +198,14 @@ describe('addNodeCommand', () => {
           c.x + NODE_WIDTH > env.stamp.left &&
           c.y < env.stamp.bottom &&
           c.y + h > env.stamp.top;
+
         expect(onStamp).toBe(false);
       }
     });
 
     it.each(windows)('at $name the first node is where the centre puts it', (w) => {
       const env = setup(w.width, w.height);
+
       expect(enter(1, env)).toEqual([env.cornerAt(env.mid, 'service')]);
     });
 
@@ -193,14 +216,24 @@ describe('addNodeCommand', () => {
         const corners = enter(20, env);
         const at = (i: number) => {
           const corner = corners[i];
-          if (corner === undefined) throw new Error(`no corner ${i}`);
+
+          if (corner === undefined) {
+            throw new Error(`no corner ${i}`);
+          }
+
           return corner;
         };
+
         expect(at(1)).toEqual({ x: at(0).x + 204, y: at(0).y });
         const rowBreak = corners.findIndex((c, i) => i > 0 && c.y !== at(i - 1).y);
+
         expect(rowBreak).toBeGreaterThan(1);
+
         // within a row x grows; the new row is lower and starts left of where the old one ended
-        for (let i = 1; i < rowBreak; i++) expect(at(i).x).toBeGreaterThan(at(i - 1).x);
+        for (let i = 1; i < rowBreak; i++) {
+          expect(at(i).x).toBeGreaterThan(at(i - 1).x);
+        }
+
         expect(at(rowBreak).y).toBeGreaterThan(at(rowBreak - 1).y);
         expect(at(rowBreak).x).toBeLessThan(at(rowBreak - 1).x);
       },
@@ -215,7 +248,9 @@ describe('addNodeCommand', () => {
     it('at 200 % (a small view) six Enter give six different places, inside the view and off the stamp', () => {
       const env = setup(1280, 720, 2);
       const corners = enter(6, env);
+
       expect(new Set(corners.map((c) => `${c.x},${c.y}`)).size).toBe(6);
+
       for (const c of corners) {
         expect(c.x).toBeGreaterThanOrEqual(env.view.left);
         expect(c.y).toBeGreaterThanOrEqual(env.view.top);
@@ -226,6 +261,7 @@ describe('addNodeCommand', () => {
           c.x + NODE_WIDTH > env.stamp.left &&
           c.y < env.stamp.bottom &&
           c.y + nodeHeight('service') > env.stamp.top;
+
         expect(onStamp).toBe(false);
       }
     });
@@ -233,7 +269,11 @@ describe('addNodeCommand', () => {
     it('at 1280x720 and 100 % the 20th node covers none of the 19 before it', () => {
       const corners = enter(20, setup(1280, 720));
       const last = corners[19];
-      if (last === undefined) throw new Error('no 20th corner');
+
+      if (last === undefined) {
+        throw new Error('no 20th corner');
+      }
+
       expect(corners.slice(0, 19).some((c) => overlap(last, c))).toBe(false);
     });
 
@@ -241,7 +281,9 @@ describe('addNodeCommand', () => {
       const env = setup(1280, 720);
       const corners = enter(80, env);
       const places = new Set(corners.map((c) => `${c.x},${c.y}`));
+
       expect(places.size).toBeGreaterThan(30);
+
       for (const c of corners) {
         expect(c.x).toBeGreaterThanOrEqual(env.view.left);
         expect(c.x + NODE_WIDTH).toBeLessThanOrEqual(env.view.right);
@@ -253,6 +295,7 @@ describe('addNodeCommand', () => {
       const view: SheetRect = { left: 0, top: 0, right: 100, bottom: 50 };
       const cornerAt = vi.fn(() => ({ x: 60, y: 24 }));
       const args = addedAt(addNodeCommand(emptySchema(), center, 'service', cornerAt, view));
+
       expect(args.position).toEqual({ x: 60, y: 24 });
     });
   });
@@ -277,10 +320,12 @@ describe('addNodeCommand at the limit of the sheet', () => {
     const second = addedAt(
       addNodeCommand(emptySchema({ n1: first.position }), centre(v), 'service', undefined, v),
     );
+
     for (const { x, y } of [first.position, second.position]) {
       expect(Math.abs(x)).toBeLessThanOrEqual(7992);
       expect(Math.abs(y)).toBeLessThanOrEqual(7992);
     }
+
     expect(second.position).not.toEqual(first.position);
   });
 });
@@ -312,19 +357,25 @@ describe('sixty Enter in a row at the limit of the sheet, with the stamp', () =>
     };
     const mid = { x: (view.left + view.right) / 2, y: (view.top + view.bottom) / 2 };
     const schema = emptySchema();
+
     for (let i = 0; i < 60; i++) {
       const { position } = addedAt(
         addNodeCommand(schema, mid, 'service', (c, key) => keepClear(c, key, view, stamp), view),
       );
+
       schema.nodes.push({ id: `n${i}`, type: 'service', name: 'x' });
       schema.layout.nodes[`n${i}`] = position;
     }
+
     const places = placedNodes(schema).map((n) => n.position);
+
     expect(new Set(places.map((p) => `${p.x},${p.y}`)).size).toBe(60);
+
     for (const { x, y } of places) {
       expect(Math.abs(x)).toBeLessThanOrEqual(7992);
       expect(Math.abs(y)).toBeLessThanOrEqual(7992);
     }
+
     for (const p of places.slice(0, seen)) {
       expect(p.x >= view.left && p.x + NODE_WIDTH <= view.right).toBe(true);
       expect(p.y >= view.top && p.y + height <= view.bottom).toBe(true);
@@ -333,6 +384,7 @@ describe('sixty Enter in a row at the limit of the sheet, with the stamp', () =>
         p.x + NODE_WIDTH > stamp.left &&
         p.y < stamp.bottom &&
         p.y + height > stamp.top;
+
       expect(onStamp).toBe(false);
     }
   });
@@ -360,6 +412,7 @@ describe('a click on the palette', () => {
           createElement(EditorProvider, { store, children }),
       },
     );
+
     expect(measureCorner).not.toHaveBeenCalled();
     result.current.addNode('service');
     expect(store.getState().schema.nodes).toHaveLength(2);

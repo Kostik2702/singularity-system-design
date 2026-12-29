@@ -70,6 +70,7 @@ export class TempDisk implements StorageAdapter {
       path,
     ) => {
       const bytes = await inner.readBytes(temp);
+
       await inner.remove(temp);
       await inner.writeBytes(path, bytes);
     },
@@ -84,6 +85,7 @@ export class TempDisk implements StorageAdapter {
       release = resolve;
       reject = no;
     });
+
     gate.catch(() => undefined);
     this.holds.push({
       op,
@@ -92,6 +94,7 @@ export class TempDisk implements StorageAdapter {
       hit: () => (hit = true),
       gate,
     });
+
     return {
       reached: () => hit,
       release,
@@ -101,6 +104,7 @@ export class TempDisk implements StorageAdapter {
 
   failOn(op: Op, match: Match | string, times = Infinity): void {
     const accepts = typeof match === 'string' ? (path: string) => path.endsWith(match) : match;
+
     this.failures.push({ op, match: accepts, times });
   }
   mend(): void {
@@ -116,37 +120,49 @@ export class TempDisk implements StorageAdapter {
 
   private async pass(op: Op, path: string, stage: Stage): Promise<void> {
     const at = this.holds.findIndex((h) => h.op === op && h.stage === stage && h.match(path));
+
     if (at >= 0) {
       const [held] = this.holds.splice(at, 1);
+
       held!.hit();
       await held!.gate;
     }
+
     await this.before?.(op, path, stage);
   }
   private async go<T>(op: Op, path: string, call: () => Promise<T>): Promise<T> {
     this.log.push({ op, path });
     await this.pass(op, path, 'call');
     const failure = this.failures.find((f) => f.times > 0 && f.op === op && f.match(path));
+
     if (failure !== undefined) {
       failure.times -= 1;
+
       throw new StorageError('io', `refused ${op}: ${path}`, { path });
     }
+
     return call();
   }
   private write(op: 'writeText' | 'writeBytes', path: string, put: (p: string) => Promise<void>) {
     return this.go(op, path, async () => {
       this.nonce += 1;
       const temp = `${path.slice(0, nameAt(path))}.${path.slice(nameAt(path))}.w${this.nonce}.tmp`;
+
       this.live.add(temp);
+
       try {
         await put(temp);
         await this.pass(op, path, 'temp');
-        if (!(await this.inner.exists(temp)))
+
+        if (!(await this.inner.exists(temp))) {
           throw new StorageError('io', `the temporary file is gone: ${temp}`, { path });
+        }
+
         await this.replace(temp, path);
         this.events.push(`written ${path.slice(nameAt(path))}`);
       } catch (error) {
         await this.inner.remove(temp).catch(() => undefined);
+
         throw error;
       } finally {
         this.live.delete(temp);
@@ -179,7 +195,10 @@ export class TempDisk implements StorageAdapter {
     return this.go('mkdir', dir, () => this.inner.mkdir(dir));
   }
   remove(path: string): Promise<void> {
-    if (this.live.has(path)) this.stolen.push(path.slice(nameAt(path)));
+    if (this.live.has(path)) {
+      this.stolen.push(path.slice(nameAt(path)));
+    }
+
     return this.go('remove', path, () => this.inner.remove(path));
   }
   removeEmptyDir(path: string): Promise<void> {
@@ -190,10 +209,15 @@ export class TempDisk implements StorageAdapter {
 // kept from before any fake clock: neither depends on the clock of the test
 const realTimeout = globalThis.setTimeout;
 const turn = (): Promise<void> => new Promise((done) => setImmediate(done));
+
 export const wait = (ms: number): Promise<void> => new Promise((done) => realTimeout(done, ms));
+
 async function spin(turns: number): Promise<void> {
-  for (let i = 0; i < turns; i += 1) await turn();
+  for (let i = 0; i < turns; i += 1) {
+    await turn();
+  }
 }
+
 /**
  * Everything that is not held has run: the disk is in memory, so a few turns of the event loop are enough. The turns
  * take less than 1 ms, and the application notices a release by `setTimeout(…, 0)`: a real timer of that length, set
@@ -202,14 +226,24 @@ async function spin(turns: number): Promise<void> {
  */
 export async function calm(turns?: number): Promise<void> {
   await spin(turns ?? 60);
-  if (turns !== undefined) return;
+
+  if (turns !== undefined) {
+    return;
+  }
+
   await wait(1);
   await spin(60);
 }
+
 /** Turns first, then real time (for the files of the real disk). */
 async function until(done: () => boolean): Promise<void> {
-  for (let i = 0; i < 300 && !done(); i += 1) await turn();
-  for (let i = 0; i < 500 && !done(); i += 1) await wait(5);
+  for (let i = 0; i < 300 && !done(); i += 1) {
+    await turn();
+  }
+
+  for (let i = 0; i < 500 && !done(); i += 1) {
+    await wait(5);
+  }
 }
 
 /** A promise that is watched; `end` fails the test by an assertion, not by a timeout, when it never settles. */
@@ -219,12 +253,15 @@ export function watch<T>(promise: Promise<T>, what: string, disk?: TempDisk) {
     settled = true;
     disk?.events.push(what);
   };
+
   promise.then(mark, mark);
+
   return {
     settled: () => settled,
     end: async (): Promise<T> => {
       await until(() => settled);
       expect(settled, `${what}: has ended`).toBe(true);
+
       return promise;
     },
   };
@@ -253,15 +290,19 @@ const T0 = '2026-01-01T00:00:00.000Z';
 /** Puts the project P with the schemas X and Y, one contract in each, past the application. */
 export async function putProject(inner: StorageAdapter, dir: string, id = 'p_p'): Promise<void> {
   await inner.mkdir(inner.join(dir, 'schemas'));
+
   for (const seed of [X, Y]) {
     const schema = schemaOf(seed.id, seed.name) as unknown as { edges: object[] };
+
     schema.edges = schema.edges.map((e) => ({ ...e, contractCount: 1 }));
     // the responsibility is turned round by a reversal, so a reversal changes both files
     const doc = contractsOf(seed.id) as unknown as { edges: Record<string, object[]> };
+
     doc.edges.e_1 = doc.edges.e_1!.map((c) => ({ ...c, responsibility: { from: 'A' } }));
     await inner.writeText(inner.join(dir, seed.file), text(schema));
     await inner.writeText(inner.join(dir, seed.contracts), text(doc));
   }
+
   const entries = [X, Y].map(({ id: schemaId, name, file }) => ({
     id: schemaId,
     file,
@@ -269,6 +310,7 @@ export async function putProject(inner: StorageAdapter, dir: string, id = 'p_p')
     updatedAt: T0,
   }));
   const root = { formatVersion: 1, id, name: 'P', createdAt: T0, updatedAt: T0 };
+
   await inner.writeText(inner.join(dir, 'project.json'), text({ ...root, schemas: entries }));
 }
 
@@ -281,6 +323,7 @@ export function folder(inner: StorageAdapter, dir: string) {
   const at = (rel: string) => inner.join(dir, rel);
   const json = async (rel: string) => JSON.parse(await inner.readText(at(rel))) as unknown;
   const names = async (rel: string) => (await inner.list(at(rel))).map((e) => e.name);
+
   return {
     json,
     manifest: async () => (await json('project.json')) as Project['manifest'],
@@ -293,11 +336,17 @@ export function folder(inner: StorageAdapter, dir: string) {
     all: async () => {
       const out: Record<string, string> = {};
       const walk = async (path: string, prefix: string): Promise<void> => {
-        for (const e of await inner.list(path))
-          if (e.kind === 'dir') await walk(inner.join(path, e.name), `${prefix}${e.name}/`);
-          else out[prefix + e.name] = await inner.readText(inner.join(path, e.name));
+        for (const e of await inner.list(path)) {
+          if (e.kind === 'dir') {
+            await walk(inner.join(path, e.name), `${prefix}${e.name}/`);
+          } else {
+            out[prefix + e.name] = await inner.readText(inner.join(path, e.name));
+          }
+        }
       };
+
       await walk(dir, '');
+
       return out;
     },
   };
@@ -320,8 +369,10 @@ export async function openScreen({
   dir = DIR,
   enter = true,
 }: ScreenOptions) {
-  if (!(await disk.inner.exists(disk.inner.join(dir, 'project.json'))))
+  if (!(await disk.inner.exists(disk.inner.join(dir, 'project.json')))) {
     await putProject(disk.inner, dir);
+  }
+
   const project = ok(await openProject(disk, dir));
   const settings = { autosave };
   const onLeave = vi.fn();
@@ -331,22 +382,28 @@ export async function openScreen({
     getAutosave: () => settings.autosave,
     onLeave,
   });
+
   session.start();
   await until(() => session.getSnapshot().session !== null);
   const open = () => session.getSnapshot().session!;
+
   expect(open().schemaId).toBe(project.manifest.schemas[0]!.id);
+
   if (enter) {
     await open().contracts.enter();
     expect(open().store.getState().contracts.kind).toBe('ready');
   }
+
   const dispatch = (command: unknown) =>
     expect(
       open()
         .store.getState()
         .dispatch(command as EditorCommand),
     ).toMatchObject({ ok: true });
+
   disk.log.length = 0;
   disk.events.length = 0;
+
   return {
     disk,
     dir,
@@ -370,17 +427,20 @@ export async function openScreen({
     /** The screen has closed and P is opened in the same task. */
     closeAndOpen: () => {
       session.dispose();
+
       return watch(openProject(disk, dir), 'opened', disk);
     },
     reopen: () => watch(openProject(disk, dir), 'opened again', disk),
   };
 }
+
 export type Screen = Awaited<ReturnType<typeof openScreen>>;
 
 /** X and its contracts as they are read out of the project that was opened. */
 export async function readBack(disk: TempDisk, project: Project) {
   const schema = ok(await loadSchema(disk, project, X.id));
   const loaded = ok(await loadContracts(disk, project, X.id));
+
   return {
     nodes: schema.nodes.map((n) => n.name),
     from: schema.edges[0]!.from.node,

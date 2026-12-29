@@ -38,12 +38,14 @@ const drawn = (page: Page) =>
     () =>
       new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
   );
+
 async function repeats(page: Page, key: string, count: number): Promise<void> {
   for (let i = 0; i < count; i++) {
     await page.keyboard.down(key);
     await drawn(page);
   }
 }
+
 /** Удержание тикета: нажатие и пять автоповторов, затем отпускание. */
 async function hold(page: Page, key = 'Enter'): Promise<void> {
   await repeats(page, key, 6);
@@ -55,32 +57,40 @@ async function expectList(page: Page, ids: string[]): Promise<void> {
   await expect(tid(page, 'contracts-view')).toHaveAttribute('data-level', 'list');
   expect(await order(page)).toEqual(ids);
 }
+
 /** Шагов в истории ровно столько: отменяем, пока кнопка верхней панели активна. */
 async function expectSteps(page: Page, count: number): Promise<void> {
   const undo = page.locator('[data-testid=btn-undo]:visible');
+
   for (let i = 0; i < count; i++) {
     await expect(undo).toBeEnabled();
     await undo.click();
     await drawn(page);
   }
+
   await expect(undo).toBeDisabled();
 }
 
 async function openSchema(page: Page, ids: string[], extra: Record<string, unknown> = {}) {
   const contracts = ids.map((id) => http(id, { title: id, path: `/${id}`, ...extra }));
   const world = await openWorld(page, { ...AUTH_WORLD, contracts: { [EDGE]: contracts } });
+
   await selectEdge(page, 'Web App', 'Auth Service');
+
   return world;
 }
+
 async function openList(page: Page, ids: string[], extra: Record<string, unknown> = {}) {
   await openSchema(page, ids, extra);
   await enterContracts(page);
   await expect(row(page, ids[0]!)).toBeFocused();
 }
+
 async function openDetail(page: Page, id: string): Promise<void> {
   await row(page, id).click();
   await expect(heading(page, id)).toBeFocused();
 }
+
 async function openEdit(page: Page, extra: Record<string, unknown> = {}): Promise<void> {
   await openList(page, ['A'], extra);
   await openDetail(page, 'A');
@@ -174,6 +184,7 @@ for (const how of ['клавиша отпущена', 'окно потеряло
     await repeats(page, 'Enter', 6);
     await expectList(page, ['A', 'C']);
     await expect(row(page, 'C')).toBeFocused();
+
     if (how === 'клавиша отпущена') {
       await page.keyboard.up('Enter');
       await page.keyboard.press('Enter');
@@ -182,8 +193,10 @@ for (const how of ['клавиша отпущена', 'окно потеряло
       // `keyboard.down` без `up` дал бы повтор; новое нажатие без отпускания шлёт только протокол браузера
       const cdp = await page.context().newCDPSession(page);
       const press = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' };
+
       await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', autoRepeat: false, ...press });
     }
+
     await expect(heading(page, 'C')).toBeFocused();
   });
 }
@@ -199,18 +212,24 @@ test('S-4 «Ниже» строки списка: три шага до края,
 
 test('S-4 «Ниже» поля тела запроса: три шага до края, фокус на той же кнопке', async ({ page }) => {
   const body = ['A', 'B', 'C', 'D'].map((name) => ({ id: `f_${name}`, name, type: 'string' }));
+
   await openEdit(page, { body });
   const block = blockOf(editor(page), 'Request body');
   const down = block
     .getByRole('row')
     .filter({ has: button(page, 'Delete field A') })
     .getByRole('button', { name: 'Move down' });
+
   await down.focus();
   await hold(page);
   const names = block.getByRole('textbox', { name: 'Field', exact: true });
+
   await expect(names).toHaveCount(4);
-  for (const [i, name] of ['B', 'C', 'D', 'A'].entries())
+
+  for (const [i, name] of ['B', 'C', 'D', 'A'].entries()) {
     await expect(names.nth(i)).toHaveValue(name);
+  }
+
   await expect(down).toBeFocused();
   await expectSteps(page, 3);
 });
@@ -218,6 +237,7 @@ test('S-4 «Ниже» поля тела запроса: три шага до к
 test('S-5 многострочное поле: удержание даёт шесть новых строк', async ({ page }) => {
   await openEdit(page);
   const text = field(page, 'Behavior');
+
   expect(await text.evaluate((el) => el.tagName)).toBe('TEXTAREA');
   await text.focus();
   await hold(page);
@@ -240,6 +260,7 @@ test('S-5 подтверждение в окне «Добавить сообще
   await enterContracts(page);
   await button(page, 'Add message').click();
   const dialog = page.getByRole('dialog');
+
   await dialog.getByRole('radio', { name: /New message/ }).click();
   await dialog.getByRole('button', { name: 'Add', exact: true }).focus();
   await page.keyboard.press('Enter');
@@ -259,9 +280,15 @@ for (const first of ['нажатие', 'удержание'] as const) {
     await button(page, 'Edit').click();
     const name = field(page, 'Message name');
     const question = page.getByRole('group', { name: /^Rename the message/ });
+
     await name.fill('OrderPlaced');
-    if (first === 'нажатие') await page.keyboard.press('Enter');
-    else await hold(page);
+
+    if (first === 'нажатие') {
+      await page.keyboard.press('Enter');
+    } else {
+      await hold(page);
+    }
+
     await expect(question).toBeVisible();
     await expect(question.getByRole('button', { name: 'Rename' })).toBeFocused();
     await page.keyboard.press('Enter');
@@ -280,8 +307,13 @@ test.describe('SSD-859: вопрос «Переименовать?» и удер
   /** Имена обеих копий в файле контрактов: автосохранение пишет каждую правку документа; `null` - ещё не писало. */
   const names = async (page: Page) => {
     const text = await fileText(page, cPath);
-    if (text === null) return null;
+
+    if (text === null) {
+      return null;
+    }
+
     const file = JSON.parse(text) as { edges: Record<string, { name: string }[]> };
+
     return ['e_oq', 'e_qb'].map((id) => file.edges[id]![0]!.name);
   };
 
@@ -378,6 +410,7 @@ test('S-6 список «Метод»: раскрыт один раз и не з
 
 test('S-6 «Начать заново»: окно вопроса открыто, ничего не начато', async ({ page }) => {
   const { cPath } = await openSchema(page, ['A']);
+
   await page.evaluate((path) => window.__SSD_TEST__!.putFile(path, '{bad'), cPath);
   await enterContracts(page);
   await expect(tid(page, 'contracts-block-text')).toBeVisible();
@@ -396,6 +429,7 @@ for (const ids of [['A', 'B'], []]) {
     await tid(page, 'contracts-entry').focus();
     await page.keyboard.down('Enter');
     const first = ids.length > 0 ? row(page, 'A') : button(page, 'Add contract');
+
     await expect(first).toBeFocused();
     await repeats(page, 'Enter', 5);
     await page.keyboard.up('Enter');
@@ -442,21 +476,31 @@ test('после ухода из вида слушателей клавиш на
     const at = (type: string, fn: unknown, o: unknown) =>
       live.findIndex((l) => l[0] === type && l[1] === fn && l[2] === captured(o));
     const { addEventListener: add, removeEventListener: remove } = document;
+
     document.addEventListener = function (type: string, fn: unknown, o?: unknown) {
-      if (/^key/.test(type) && at(type, fn, o) < 0) live.push([type, fn, captured(o)]);
+      if (/^key/.test(type) && at(type, fn, o) < 0) {
+        live.push([type, fn, captured(o)]);
+      }
+
       add.call(document, type, fn as EventListener, o as boolean);
     } as typeof document.addEventListener;
     document.removeEventListener = function (type: string, fn: unknown, o?: unknown) {
       const i = at(type, fn, o);
-      if (i >= 0) live.splice(i, 1);
+
+      if (i >= 0) {
+        live.splice(i, 1);
+      }
+
       remove.call(document, type, fn as EventListener, o as boolean);
     } as typeof document.removeEventListener;
     Object.assign(window, { __keys: live });
   });
   const listeners = () =>
     page.evaluate(() => (window as unknown as { __keys: unknown[] }).__keys.length);
+
   await openSchema(page, ['A']);
   const before = await listeners();
+
   await enterContracts(page);
   await expect(row(page, 'A')).toBeFocused();
   await button(page, 'Back to schema').first().click();

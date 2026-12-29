@@ -38,15 +38,18 @@ export function useAnnouncer(): {
   const [last, setLast] = useState(0);
   const { language } = useTranslation().i18n;
   const [heardIn, setHeardIn] = useState(language);
+
   // в самой отрисовке, чтобы не было кадра с новым языком и прежней строкой
   if (heardIn !== language) {
     setHeardIn(language);
     setAnnouncement(null);
   }
+
   // номер не повторяется и после `dismiss`: по нему объявление становится новым узлом
   const count = useRef(0);
   const announce = useCallback((text: string, action?: AnnouncementAction, quiet?: boolean) => {
     const id = ++count.current;
+
     setLast(id);
     setAnnouncement({
       id,
@@ -58,10 +61,16 @@ export function useAnnouncer(): {
   const dismiss = useCallback(() => setAnnouncement(null), []);
   const spoken = useCallback(() => count.current, []);
   const timed = announcement?.action !== undefined ? announcement.id : null;
+
   useEffect(() => {
-    if (timed === null) return;
+    if (timed === null) {
+      return;
+    }
+
     const timer = setTimeout(dismiss, ANNOUNCE_ACTION_MS);
+
     return () => clearTimeout(timer);
   }, [timed, dismiss]);
+
   return { announcement, announce, dismiss, last, spoken };
 }

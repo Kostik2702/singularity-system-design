@@ -34,17 +34,26 @@ export const V: Seed = { id: 'sch_v', name: 'Second of the other', file: 'schema
 export const NEW_ID = 'prj_2';
 
 const cleanups: (() => Promise<void>)[] = [];
+
 export async function cleanup(): Promise<void> {
-  for (const run of cleanups.splice(0)) await run();
+  for (const run of cleanups.splice(0)) {
+    await run();
+  }
 }
+
 export async function rootOf(kind: Kind): Promise<{ inner: StorageAdapter; root: string }> {
   if (kind === 'memory') {
     const inner = new MemoryStorage();
+
     await inner.mkdir('/work');
+
     return { inner, root: '/work' };
   }
+
   const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ssd-799-')));
+
   cleanups.push(() => fs.rm(root, { recursive: true, force: true }));
+
   return { inner: new NodeFsAdapter(), root };
 }
 
@@ -53,30 +62,44 @@ export async function treeOf(inner: StorageAdapter, dir: string): Promise<Tree> 
   const walk = async (at: string, prefix: string): Promise<void> => {
     for (const e of await inner.list(at)) {
       const full = inner.join(at, e.name);
+
       if (e.kind === 'dir') {
         out[`${prefix}${e.name}/`] = '';
         await walk(full, `${prefix}${e.name}/`);
-      } else out[prefix + e.name] = Buffer.from(await inner.readBytes(full)).toString('latin1');
+      } else {
+        out[prefix + e.name] = Buffer.from(await inner.readBytes(full)).toString('latin1');
+      }
     }
   };
+
   await walk(dir, '');
+
   return out;
 }
+
 export async function lay(inner: StorageAdapter, dir: string, tree: Tree): Promise<void> {
   await inner.mkdir(dir);
+
   for (const [rel, bytes] of Object.entries(tree)) {
-    if (rel.endsWith('/')) await inner.mkdir(inner.join(dir, ...rel.slice(0, -1).split('/')));
-    else {
+    if (rel.endsWith('/')) {
+      await inner.mkdir(inner.join(dir, ...rel.slice(0, -1).split('/')));
+    } else {
       const parts = rel.split('/');
+
       await inner.mkdir(inner.join(dir, ...parts.slice(0, -1)));
       await inner.writeBytes(inner.join(dir, ...parts), Buffer.from(bytes, 'latin1'));
     }
   }
 }
+
 /** The folder gets another name: a real rename on the disk, a copy of the same bytes in memory. */
 export async function moveDir(inner: StorageAdapter, from: string, to: string): Promise<void> {
-  if (inner instanceof NodeFsAdapter) return fs.rename(from, to);
+  if (inner instanceof NodeFsAdapter) {
+    return fs.rename(from, to);
+  }
+
   const tree = await treeOf(inner, from);
+
   await inner.remove(from);
   await lay(inner, to, tree);
 }
@@ -93,15 +116,18 @@ export const theirs = (seeds: readonly Seed[], more: object = {}): string =>
     ...more,
   });
 const latin = (value: string) => Buffer.from(value).toString('latin1');
+
 /** The whole folder of the other project: its schemas, their contracts and a folder with nothing in it. */
 export function theirTree(seeds: readonly Seed[] = [Y], more: object = {}): Tree {
   const tree: Tree = { 'drafts/': '', 'schemas/': '', [MANIFEST]: latin(theirs(seeds, more)) };
+
   for (const seed of seeds) {
     tree[seed.file] = latin(text(schemaOf(seed.id, seed.name, 'theirs')));
     tree[seed.file.replace('.json', '.contracts.json')] = latin(
       text(contractsOf(seed.id, '/theirs')),
     );
   }
+
   return tree;
 }
 
@@ -130,7 +156,11 @@ export async function scene(
 ): Promise<Scene> {
   const { inner, root } = await rootOf(kind);
   const w = await makeWorld(inner, root, options.seeds ?? [X, Z]);
-  if (options.id !== undefined) await w.put(MANIFEST, text({ ...(await w.raw()), id: options.id }));
+
+  if (options.id !== undefined) {
+    await w.put(MANIFEST, text({ ...(await w.raw()), id: options.id }));
+  }
+
   const tree = options.tree ?? theirTree();
   const aside = inner.join(root, 'proj-old');
   const s: Scene = {
@@ -159,15 +189,22 @@ export async function scene(
       };
       const tap = new Tap(inner);
       const project = ok(await openProject(tap, w.dir));
+
       expect(project.manifest).toMatchObject(raw);
+
       for (const { id } of raw.schemas) {
         const file = raw.schemas.find((e) => e.id === id) as unknown as { file: string };
         const content = JSON.parse(Buffer.from(tree[file.file]!, 'latin1').toString()) as object;
-        if ('formatVersion' in content) expect(ok(await loadSchema(tap, project, id)).id).toBe(id);
+
+        if ('formatVersion' in content) {
+          expect(ok(await loadSchema(tap, project, id)).id).toBe(id);
+        }
       }
+
       expect(await treeOf(inner, w.dir)).toEqual(tree);
     },
   };
+
   return s;
 }
 

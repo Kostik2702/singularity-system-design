@@ -8,10 +8,12 @@ import { ModelError, addEdge, updateNode, type ModelOpErrorCode } from './index'
 /** a, b, c of `abcSchema` and a note `nt`; `l1` is a loop on b, e2 has a bend point. */
 function withNote(): SchemaFile {
   const schema = abcSchema();
+
   schema.nodes.push({ id: 'nt', type: 'note', name: 'Remember' });
   schema.layout.nodes['nt'] = { x: 7, y: 8 };
   schema.edges.push({ id: 'l1', type: 'http', from: { node: 'b' }, to: { node: 'b' } });
   schema.layout.edges['l1'] = { waypoints: [{ x: 1, y: 1 }] };
+
   return schema;
 }
 
@@ -19,16 +21,19 @@ function expectRejected(code: ModelOpErrorCode, op: (d: SchemaFile) => void) {
   const source = withNote();
   const before = structuredClone(source);
   let caught: unknown;
+
   try {
     produce(source, op);
   } catch (e) {
     caught = e;
   }
+
   expect(caught).toBeInstanceOf(ModelError);
   expect((caught as ModelError).code).toBe(code);
   expect(source).toEqual(before);
   // on a plain object nothing is written before the throw
   const plain = structuredClone(before);
+
   expect(() => op(plain)).toThrow(ModelError);
   expect(plain).toEqual(before);
 }
@@ -51,12 +56,14 @@ describe('addEdge: a note takes no edges', () => {
 
   it('still takes every other type, also one the registry does not know', () => {
     const source = withNote();
+
     source.nodes.push({ id: 'odd', type: 'teleporter', name: 'Mystery' });
     source.layout.nodes['odd'] = { x: 0, y: 0 };
     const next = produce(source, (d) => {
       addEdge(d, { id: 'x1', type: 'http', from: 'a', to: 'odd' });
       addEdge(d, { id: 'x2', type: 'http', from: 'odd', to: 'odd' });
     });
+
     expect(next.edges.map((e) => e.id).slice(-2)).toEqual(['x1', 'x2']);
   });
 });
@@ -66,6 +73,7 @@ describe('updateNode: the type becomes a note', () => {
 
   it('removes every edge of the node, in, out and loop, with their layout entries', () => {
     const next = produce(withNote(), toNote);
+
     expect(next.nodes.find((n) => n.id === 'b')?.type).toBe('note');
     expect(next.edges.map((e) => e.id)).toEqual(['e3']);
     expect(Object.keys(next.layout.edges)).toEqual(['e3']);
@@ -77,6 +85,7 @@ describe('updateNode: the type becomes a note', () => {
   it('is one operation: the same patch carries the type and the edges', () => {
     const source = withNote();
     const [next, patches, inverse] = produceWithPatches(source, toNote);
+
     expect(patches.some((p) => p.path[0] === 'edges')).toBe(true);
     expect(patches.some((p) => p.path[0] === 'nodes')).toBe(true);
     expect(inverse.length).toBeGreaterThan(0);
@@ -88,6 +97,7 @@ describe('updateNode: the type becomes a note', () => {
       updateNode(d, 'b', { type: 'note', name: ' Memo ', description: 'x' }),
     );
     const node = next.nodes.find((n) => n.id === 'b');
+
     expect(node).toMatchObject({ type: 'note', name: 'Memo', description: 'x' });
     expect(next.edges.map((e) => e.id)).toEqual(['e3']);
   });
@@ -97,6 +107,7 @@ describe('updateNode: the type becomes a note', () => {
     const [next, patches] = produceWithPatches(source, (d) =>
       updateNode(d, 'nt', { type: 'note', name: 'Again' }),
     );
+
     expect(patches.some((p) => p.path[0] === 'edges' || p.path[0] === 'layout')).toBe(false);
     expect(next.edges).toBe(source.edges);
     expect(next.layout).toBe(source.layout);
@@ -109,15 +120,21 @@ describe('updateNode: the type becomes a note', () => {
 
   it('the result is a file that parses without errors and warnings', () => {
     const result = parseSchemaFile(produce(withNote(), toNote));
+
     expect(result.ok).toBe(true);
-    if (result.ok) expect(result.warnings).toEqual([]);
+
+    if (result.ok) {
+      expect(result.warnings).toEqual([]);
+    }
   });
 
   it('a note that already holds an edge (an old file) loses it on the same patch', () => {
     const legacy = withNote();
+
     legacy.edges.push({ id: 'old', type: 'http', from: { node: 'nt' }, to: { node: 'a' } });
     legacy.layout.edges['old'] = { waypoints: [] };
     const next = produce(legacy, (d) => updateNode(d, 'nt', { type: 'note' }));
+
     expect(next.edges.map((e) => e.id)).toEqual(['e1', 'e2', 'e3', 'l1']);
     expect(next.layout.edges['old']).toBeUndefined();
   });
@@ -126,9 +143,11 @@ describe('updateNode: the type becomes a note', () => {
 describe('updateNode: other type changes leave the edges alone', () => {
   it('note -> service keeps the edges of the node', () => {
     const legacy = withNote();
+
     legacy.edges.push({ id: 'old', type: 'http', from: { node: 'nt' }, to: { node: 'a' } });
     legacy.layout.edges['old'] = { waypoints: [] };
     const next = produce(legacy, (d) => updateNode(d, 'nt', { type: 'service' }));
+
     expect(next.edges).toEqual(legacy.edges);
     expect(next.layout.edges).toEqual(legacy.layout.edges);
   });
@@ -137,6 +156,7 @@ describe('updateNode: other type changes leave the edges alone', () => {
     for (const type of ['database', 'teleporter']) {
       const source = withNote();
       const next = produce(source, (d) => updateNode(d, 'b', { type }));
+
       expect(next.edges).toEqual(source.edges);
       expect(next.layout).toEqual(source.layout);
     }
@@ -145,6 +165,7 @@ describe('updateNode: other type changes leave the edges alone', () => {
   it('a patch without a type keeps the edges of a note', () => {
     const source = withNote();
     const next = produce(source, (d) => updateNode(d, 'b', { name: 'Renamed' }));
+
     expect(next.edges).toEqual(source.edges);
   });
 });

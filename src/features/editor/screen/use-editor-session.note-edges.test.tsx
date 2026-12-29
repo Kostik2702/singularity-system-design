@@ -48,6 +48,7 @@ function withNoteEdges(base: SchemaFile): SchemaFile {
 /** The schema the cleaned one must equal: no edge at the note, the other edges in their order. */
 function expectedClean(base: SchemaFile): SchemaFile {
   const source = withNoteEdges(base);
+
   return {
     ...source,
     edges: source.edges.filter((e) => e.id === 'e1' || e.id === 'e2'),
@@ -61,23 +62,41 @@ function expectedClean(base: SchemaFile): SchemaFile {
 async function setup(prepare: (base: SchemaFile) => SchemaFile, autosave = false) {
   const storage = new MemoryStorage();
   const created = await createProject(storage, '/p', 'Chat', { now: NOW });
-  if (!created.ok) throw new Error('setup');
+
+  if (!created.ok) {
+    throw new Error('setup');
+  }
+
   const made = await createSchema(storage, created.value, 'Alpha', { now: NOW });
-  if (!made.ok) throw new Error('setup');
+
+  if (!made.ok) {
+    throw new Error('setup');
+  }
+
   const prepared = prepare(made.value.schema);
   const saved = await saveSchema(storage, made.value.project, prepared, { now: NOW });
-  if (!saved.ok) throw new Error('setup');
+
+  if (!saved.ok) {
+    throw new Error('setup');
+  }
+
   const project: Project = saved.value;
   const getAutosave = () => autosave;
   const hook = renderHook(() =>
     useEditorSession({ storage, initial: project, getAutosave, onLeave: vi.fn() }),
   );
+
   await waitFor(() => expect(hook.result.current.session).not.toBeNull());
   const onDisk = async () => {
     const loaded = await loadSchema(storage, project, prepared.id);
-    if (!loaded.ok) throw new Error('reload');
+
+    if (!loaded.ok) {
+      throw new Error('reload');
+    }
+
     return loaded.value;
   };
+
   return { hook, base: made.value.schema, onDisk, schemaId: prepared.id };
 }
 
@@ -86,6 +105,7 @@ describe('opening a schema that has edges at a note', () => {
     const { hook, base } = await setup(withNoteEdges);
 
     const state = hook.result.current.session!.store.getState();
+
     expect(state.schema).toEqual(expectedClean(base));
     expect(hook.result.current.session!.opened).toEqual({
       noteEdgesDropped: 3,
@@ -98,6 +118,7 @@ describe('opening a schema that has edges at a note', () => {
 
     const { store, persistence } = hook.result.current.session!;
     const state = store.getState();
+
     expect(state.isDirty).toBe(false);
     expect(state.canUndo).toBe(false);
     expect(state.canRedo).toBe(false);
@@ -109,14 +130,17 @@ describe('opening a schema that has edges at a note', () => {
     const { hook, base } = await setup(withNoteEdges);
 
     const state = hook.result.current.session!.store.getState();
+
     expect(serializeSchema(state.schema)).toBe(serializeSchema(expectedClean(base)));
   });
 
   it('leaves the file as it is until the first ordinary save, which then writes it without the edges', async () => {
     const { hook, onDisk } = await setup(withNoteEdges);
+
     expect((await onDisk()).edges.map((e) => e.id)).toEqual(['e1', 'in', 'out', 'loop', 'e2']);
 
     const { store, persistence } = hook.result.current.session!;
+
     act(() => {
       store.getState().dispatch({ type: 'moveNodes', moves: [{ id: 'a', x: 40, y: 50 }] });
     });
@@ -126,6 +150,7 @@ describe('opening a schema that has edges at a note', () => {
     });
 
     const written = await onDisk();
+
     expect(written.edges.map((e) => e.id)).toEqual(['e1', 'e2']);
     expect(Object.keys(written.layout.edges)).toEqual(['e1', 'e2']);
     expect(written.layout.nodes['a']).toEqual({ x: 40, y: 50 });
@@ -135,6 +160,7 @@ describe('opening a schema that has edges at a note', () => {
     const { hook, base } = await setup(withNoteEdges);
 
     const { store } = hook.result.current.session!;
+
     act(() => {
       store.getState().dispatch({ type: 'moveNodes', moves: [{ id: 'a', x: 40, y: 50 }] });
     });
@@ -162,6 +188,7 @@ describe('opening a schema without edges at a note', () => {
     expect(hook.result.current.notice).toBeNull();
     expect(hook.result.current.session!.opened!.noteEdgesDropped).toBe(0);
     const state = hook.result.current.session!.store.getState();
+
     expect(state.schema.edges.map((e) => e.id)).toEqual(['e1', 'e2']);
     expect(state.isDirty).toBe(false);
   });
@@ -182,6 +209,7 @@ describe('opening a schema without edges at a note', () => {
 describe('switching to another schema', () => {
   it('a message is made when the schema with edges at a note is opened by a switch, and goes when the next one opens', async () => {
     const { hook, schemaId } = await setup(withNoteEdges);
+
     expect(hook.result.current.session!.opened).toEqual({
       noteEdgesDropped: 3,
       orphanLayout: 0,
@@ -218,6 +246,7 @@ describe('opening a schema that has layout entries of nothing (SSD-186)', () => 
     const { hook, base } = await setup(withOrphans);
 
     const { store, persistence, opened } = hook.result.current.session!;
+
     expect(opened).toEqual({ noteEdgesDropped: 3, orphanLayout: 2 });
     expect(hook.result.current.notice).toBeNull();
     expect(store.getState().schema).toEqual(expectedClean(base));

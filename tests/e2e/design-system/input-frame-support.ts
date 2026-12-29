@@ -47,34 +47,53 @@ export interface Look {
 export async function lookOf(target: Locator): Promise<Look> {
   return target.evaluate((node) => {
     const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+
     type Rgba = [number, number, number, number];
     const parse = (css: string): Rgba => {
       ctx.clearRect(0, 0, 1, 1);
       ctx.fillStyle = css;
       ctx.fillRect(0, 0, 1, 1);
       const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+
       return [r!, g!, b!, a! / 255];
     };
+
     const over = (top: Rgba, below: Rgba): Rgba => {
       const a = top[3];
       const mix = (i: 0 | 1 | 2) => Math.round(top[i] * a + below[i] * (1 - a));
+
       return [mix(0), mix(1), mix(2), 1];
     };
+
     const rgb = (c: Rgba): [number, number, number] => [c[0], c[1], c[2]];
 
     const layers: Rgba[] = [];
     let opacity = Number(getComputedStyle(node).opacity);
     let solid = false;
+
     for (let el = node.parentElement; el; el = el.parentElement) {
       const s = getComputedStyle(el);
+
       opacity *= Number(s.opacity);
-      if (solid) continue;
-      if (s.backgroundImage !== 'none') throw new Error('под элементом картинка, фон не посчитать');
+
+      if (solid) {
+        continue;
+      }
+
+      if (s.backgroundImage !== 'none') {
+        throw new Error('под элементом картинка, фон не посчитать');
+      }
+
       const c = parse(s.backgroundColor);
+
       layers.push(c);
       solid = c[3] === 1;
     }
-    if (!solid) throw new Error('под элементом нет непрозрачного фона');
+
+    if (!solid) {
+      throw new Error('под элементом нет непрозрачного фона');
+    }
+
     const under = layers.reduceRight<Rgba>((below, top) => over(top, below), [0, 0, 0, 1]);
 
     const s = getComputedStyle(node);
@@ -90,16 +109,21 @@ export async function lookOf(target: Locator): Promise<Look> {
     }));
     let frame: Rgba | null = null;
     let kind: 'border' | 'inset' | 'none' = 'none';
+
     if (ring !== undefined) {
       frame = over(parse(ring), own);
       kind = 'inset';
     } else if (sides.some((x) => x.width !== '0px')) {
       const all = new Set(sides.map((x) => `${x.width} ${x.css}`));
-      if (all.size !== 1 || sides[0]!.width !== '1px')
+
+      if (all.size !== 1 || sides[0]!.width !== '1px') {
         throw new Error(`рамка неровная: ${[...all].join(' ; ')}`);
+      }
+
       frame = over(parse(sides[0]!.css), own);
       kind = 'border';
     }
+
     return {
       frame: frame && rgb(frame),
       kind,
@@ -116,11 +140,15 @@ export function contrast(a: Rgb, b: Rgb): number {
   const lum = (c: Rgb) => {
     const [r, g, bl] = c.map((v) => {
       const x = v / 255;
+
       return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
     }) as Rgb;
+
     return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
   };
+
   const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x) as [number, number];
+
   return (hi + 0.05) / (lo + 0.05);
 }
 
@@ -154,29 +182,37 @@ export type Place = 'sheet' | 'edge' | 'read' | 'edit' | 'settings' | 'export' |
 export async function openPlace(page: Page, place: Place, theme: Theme): Promise<void> {
   await openWorld(page, WORLD, { schemaName: 'Overview' });
   await setTheme(page, theme);
-  if (place === 'edge' || place === 'read' || place === 'edit')
+
+  if (place === 'edge' || place === 'read' || place === 'edit') {
     await selectEdge(page, 'Web App', 'Auth Service');
+  }
+
   if (place === 'read' || place === 'edit') {
     await enterContracts(page);
     await page.locator('[data-row-key="e1/c1"]').click();
     await expect(page.getByRole('article')).toBeVisible();
   }
+
   if (place === 'edit') {
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
     await expect(tid(page, 'contract-editor')).toBeVisible();
   }
+
   if (place === 'settings') {
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await expect(tid(page, 'settings-dialog')).toBeVisible();
   }
+
   if (place === 'export') {
     await tid(page, 'btn-export').click();
     await expect(tid(page, 'export-folder')).not.toBeEmpty();
   }
+
   if (place === 'rename') {
     await tid(page, 'schema-item').getByRole('button', { name: 'Rename', exact: true }).click();
     await expect(tid(page, 'schema-name-editor')).toBeVisible();
   }
+
   await page.evaluate(() => document.fonts.ready);
   await page.mouse.move(0, 0);
 }
@@ -213,7 +249,11 @@ export const CONTROLS = {
 
 export async function turnOff(page: Page, sw: Locator): Promise<void> {
   await expect(sw).toBeVisible();
-  if ((await sw.getAttribute('aria-checked')) === 'true') await sw.click();
+
+  if ((await sw.getAttribute('aria-checked')) === 'true') {
+    await sw.click();
+  }
+
   await expect(sw).toHaveAttribute('aria-checked', 'false');
   await page.mouse.move(0, 0);
 }
@@ -233,11 +273,13 @@ export async function inputBoxes(page: Page): Promise<Box[]> {
       'input, textarea, [role=combobox], [role=switch], [role=radiogroup], [role=radio], [role=switch] > span',
     );
     const round = (v: number) => Math.round(v * 100) / 100;
+
     return [...all]
       .filter((e) => e.getClientRects().length > 0 && !e.closest('[aria-hidden=true]'))
       .map((e) => {
         const r = e.getBoundingClientRect();
         const what = e.getAttribute('role') ?? e.tagName.toLowerCase();
+
         return { what, x: round(r.x), y: round(r.y), w: round(r.width), h: round(r.height) };
       });
   });

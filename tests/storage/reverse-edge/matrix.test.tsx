@@ -15,32 +15,41 @@ afterEach(cleanup);
 const st = (w: World) => w.open().store.getState();
 const ends = (w: World, id: string) => {
   const e = st(w).schema.edges.find((x) => x.id === id)!;
+
   return `${e.from.node}>${e.to.node}`;
 };
+
 const docDir = (w: World) => {
   const phase = st(w).contracts;
+
   return phase.kind === 'ready'
     ? (phase.doc.edges.in?.[0] as { direction?: string } | undefined)?.direction
     : phase.kind;
 };
+
 const diskOf = async (w: World) => {
   const s = JSON.parse(await fs.readFile(w.sAbs, 'utf8')) as SchemaFile;
   const end = (id: string) => {
     const e = s.edges.find((x) => x.id === id)!;
+
     return `${e.from.node}>${e.to.node}`;
   };
+
   const c = await fs
     .readFile(w.cAbs, 'utf8')
     .then((text) => JSON.parse(text) as ContractsFile)
     .catch(() => null);
+
   return {
     in: end('in'),
     plain: end('plain'),
     cIn: (c?.edges.in?.[0] as { direction?: string } | undefined)?.direction ?? null,
   };
 };
+
 const refusals = (report: ReturnType<typeof vi.fn>) =>
   report.mock.calls.map(([n]) => (n as Notice | null)?.kind ?? null).filter((k) => k !== null);
+
 /** The refusal left everything as it was: the step is not in the store, nothing unsaved, a Save writes nothing. */
 async function untouched(w: World, b0: { s: string; c: string | null }) {
   expect(ends(w, 'in')).toBe('orders>billing');
@@ -51,12 +60,14 @@ async function untouched(w: World, b0: { s: string; c: string | null }) {
   expect(rel(w, w.a.writes).filter((x) => x === 'S' || x === 'C')).toEqual([]);
   expect(await fs.readFile(w.sAbs, 'utf8')).toBe(b0.s);
   const c = await fs.readFile(w.cAbs, 'utf8').catch(() => null);
+
   expect(c).toBe(b0.c);
 }
 
 describe('B: the states of C at the click, one by one, on the real disk', () => {
   it('M1 ready, the edge has records: two-part step, held; Save writes C then S, the pair reversed', async () => {
     const { w, report, click } = await setup({ enter: true });
+
     await click('in');
     expect({ in: ends(w, 'in'), c: docDir(w), refusals: refusals(report) }).toEqual({
       in: 'billing>orders',
@@ -65,6 +76,7 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
     });
     await w.open().persistence.save();
     const writes = rel(w, w.a.writes);
+
     expect(writes.indexOf('C')).toBeGreaterThanOrEqual(0);
     expect(writes.indexOf('C')).toBeLessThan(writes.indexOf('S'));
     expect(await diskOf(w)).toEqual({
@@ -77,6 +89,7 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
   it('M2 ready, the edge has no records: a schema-only step; Save writes S, the C bytes stay', async () => {
     const { w, report, click } = await setup({ enter: true });
     const c0 = (await bytes(w)).c;
+
     await click('plain');
     expect({
       plain: ends(w, 'plain'),
@@ -95,6 +108,7 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
 
   it('M3 unloaded, index > 0: the loader reads C, two-part step, C is held (FR-134); Save -> reversed pair', async () => {
     const { w, report, click, reads } = await setup({ enter: false });
+
     expect(st(w).contracts.kind).toBe('unloaded');
     await click('in');
     expect({ in: ends(w, 'in'), c: docDir(w), reads: reads(), refusals: refusals(report) }).toEqual(
@@ -112,6 +126,7 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
   it('M4 unloaded, index 0, no records (Q5): C IS read, a schema-only step, C released by В-4; C bytes stay', async () => {
     const { w, report, click, reads } = await setup({ enter: false });
     const c0 = (await bytes(w)).c;
+
     await click('plain');
     expect({
       plain: ends(w, 'plain'),
@@ -141,9 +156,11 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
       before: async ({ sAbs }) => {
         // the index of `in` in S is wrong (0) while C keeps its record: the file is edited from outside
         const s = JSON.parse(await fs.readFile(sAbs, 'utf8')) as SchemaFile;
+
         await fs.writeFile(sAbs, JSON.stringify(zero(s), null, 2), 'utf8');
       },
     });
+
     await click('in');
     expect({ in: ends(w, 'in'), c: docDir(w), refusals: refusals(report) }).toEqual({
       in: 'billing>orders',
@@ -165,29 +182,36 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
       'newer_version',
       async ({ cAbs }) => {
         const c = JSON.parse(await fs.readFile(cAbs, 'utf8')) as Record<string, unknown>;
+
         await fs.writeFile(cAbs, JSON.stringify({ ...c, formatVersion: 999 }, null, 2), 'utf8');
       },
       'reverseNewerVersion',
     ],
   ];
+
   for (const [code, before, notice] of blocked) {
     it(`M6 blocked ${code}: refused for an edge with records AND without (Q5); S and C bytes untouched`, async () => {
       const { w, report, click } = await setup({ enter: false, before });
       const b0 = await bytes(w);
+
       await click('in');
       await click('plain');
       expect(st(w).contracts).toMatchObject({ kind: 'blocked', block: { code } });
       expect(refusals(report)).toEqual([notice, notice]);
+
       if (notice === 'reverseBlocked') {
         const n = report.mock.calls[0]![0] as { path?: string };
+
         expect(n.path).toContain('.contracts.json');
       }
+
       await untouched(w, b0);
     });
   }
 
   it('M8 blocked corrupt: every click is a new read (blocked -> loading); still blocked -> refused', async () => {
     const { w, click, reads } = await setup({ enter: false, before: blocked[0]![1] });
+
     await click('in');
     await click('in');
     expect({ reads: reads(), kind: st(w).contracts.kind }).toEqual({ reads: 2, kind: 'blocked' });
@@ -199,6 +223,7 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
       before: async ({ cAbs }) => fs.rm(cAbs),
     });
     const s0 = await fs.readFile(w.sAbs, 'utf8');
+
     await click('in');
     expect(st(w).contracts).toMatchObject({ kind: 'blocked', block: { code: 'missing' } });
     expect(refusals(report)).toEqual(['reverseBlocked']);
@@ -210,11 +235,14 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
       ...s,
       edges: s.edges.map((e) => {
         const copy = { ...e };
+
         delete copy.contractCount;
+
         return copy;
       }),
     });
     const { w, report, click } = await setup({ enter: false, doc: null, schema: noIndex });
+
     await click('plain');
     expect({
       plain: ends(w, 'plain'),
@@ -234,6 +262,7 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
     });
     const { w, report, click } = await setup({ enter: false, doc: unknown });
     const b0 = await bytes(w);
+
     await click('in');
     expect(refusals(report)).toEqual(['reverseUnknownForm']);
     expect(st(w).contracts.kind).toBe('unloaded');

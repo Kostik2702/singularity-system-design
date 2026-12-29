@@ -30,6 +30,7 @@ test.describe('Редактор: вход в настройки', () => {
   }) => {
     await openSheetWithNode(page);
     const button = settingsButton(page);
+
     await expect(button).toHaveCount(1);
     await expect(button).toBeVisible();
     expect(await button.evaluate((el) => el.tagName)).toBe('BUTTON');
@@ -39,11 +40,14 @@ test.describe('Редактор: вход в настройки', () => {
 
     const lastTestId = await page.evaluate(() => {
       const buttons = [...document.querySelectorAll('header button')];
+
       return buttons[buttons.length - 1]?.getAttribute('data-testid');
     });
+
     expect(lastTestId, 'последняя кнопка шапки').toBe('btn-settings');
     const exportBox = (await tid(page, 'btn-export').boundingBox())!;
     const settingsBox = (await button.boundingBox())!;
+
     expect(settingsBox.x, 'правее «Экспорт»').toBeGreaterThanOrEqual(exportBox.x + exportBox.width);
 
     await button.click();
@@ -84,9 +88,11 @@ test.describe('Редактор: вход в настройки', () => {
   }) => {
     await openSheetWithNode(page);
     const html = page.locator('html');
+
     await settingsButton(page).click();
     await expect(tid(page, 'settings-dialog')).toBeVisible();
     const themes = tid(page, 'settings-theme');
+
     await themes.getByRole('radio', { name: 'Light', exact: true }).click();
     await expect(html).toHaveAttribute('data-theme', 'light');
     expect(await sameDocument(page), 'страница не перезагружалась').toBe(true);
@@ -103,6 +109,7 @@ test.describe('Редактор: вход в настройки', () => {
   }) => {
     await openSheetWithNode(page);
     const button = settingsButton(page);
+
     await button.click();
     await expect(tid(page, 'settings-dialog')).toBeVisible();
     await tid(page, 'settings-done').click();
@@ -122,6 +129,7 @@ test.describe('Редактор: вход в настройки', () => {
   }) => {
     await openSheetWithNode(page);
     const button = settingsButton(page);
+
     await button.hover();
     await expect(page.getByRole('tooltip')).toHaveText('Settings');
 

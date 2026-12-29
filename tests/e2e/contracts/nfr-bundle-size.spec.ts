@@ -37,7 +37,11 @@ const workDir = () => join(test.info().project.outputDir, 'nfr-bundle');
 function sizeOf(report: string, name: string): { rawKb: number; gzipKb: number } {
   const line = report.split('\n').find((l) => l.includes(`/${name} `));
   const m = line?.match(/([\d,.]+) kB\s*│\s*gzip:\s*([\d,.]+) kB/);
-  if (!m) throw new Error(`в отчёте сборки нет строки ${name}`);
+
+  if (!m) {
+    throw new Error(`в отчёте сборки нет строки ${name}`);
+  }
+
   return { rawKb: Number(m[1]!.replaceAll(',', '')), gzipKb: Number(m[2]!.replaceAll(',', '')) };
 }
 
@@ -51,9 +55,14 @@ const leaves = (value: unknown): string[] =>
 function packsOf(b: Built, lang: 'ru' | 'uk'): string[] {
   const source = readFileSync(join(ROOT, 'src', 'i18n', 'locales', `${lang}.json`), 'utf8');
   const strings = leaves(JSON.parse(source)).filter((s) => !/["'`\\\n]/.test(s));
+
   return readdirSync(join(b.dir, 'assets')).filter((name) => {
-    if (!name.endsWith('.js') || name === b.entry) return false;
+    if (!name.endsWith('.js') || name === b.entry) {
+      return false;
+    }
+
     const code = readFileSync(join(b.dir, 'assets', name), 'utf8');
+
     return strings.every((s) => code.includes(s));
   });
 }
@@ -62,48 +71,71 @@ async function build(src: string, out: string): Promise<Built> {
   const stdout = await viteBuild(src, out);
   const html = readFileSync(join(out, 'index.html'), 'utf8');
   const src0 = /<script\b[^>]*\btype="module"[^>]*\bsrc="([^"]+)"/.exec(html)?.[1];
-  if (src0 === undefined) throw new Error('в index.html нет <script type="module" src>');
+
+  if (src0 === undefined) {
+    throw new Error('в index.html нет <script type="module" src>');
+  }
+
   const entry = basename(src0);
+
   return { dir: out, entry, report: stdout, ...sizeOf(stdout, entry) };
 }
 
 const builds = new Map<string, Built>();
+
 /** Сборка ревизии `rev` из git archive (или этого дерева, rev = 'tree'); одна на прогон. */
 async function built(rev: string): Promise<Built> {
   const known = builds.get(rev);
-  if (known) return known;
+
+  if (known) {
+    return known;
+  }
+
   let src = ROOT;
+
   if (rev !== 'tree') {
     src = join(workDir(), `src-${rev}`);
+
     if (!existsSync(join(src, 'package.json'))) {
       mkdirSync(src, { recursive: true });
       const r = spawnSync('bash', [
         '-c',
         `git -C "${GIT_DIR}" archive "${rev}" | tar -x -C "${src}"`,
       ]);
-      if (r.status !== 0) throw new Error(`git archive ${rev}: ${String(r.stderr)}`);
+
+      if (r.status !== 0) {
+        throw new Error(`git archive ${rev}: ${String(r.stderr)}`);
+      }
+
       symlinkSync(join(ROOT, 'node_modules'), join(src, 'node_modules'));
     }
   }
+
   const b = await build(src, join(workDir(), `dist-${rev}`));
+
   console.log(`NFR-07 ${rev}: ${b.entry} raw=${b.rawKb} gzip=${b.gzipKb}`);
   builds.set(rev, b);
+
   return b;
 }
 
 test('NFR-07 gzip index и большего файла перевода ≤ 328,57 КБ (порог check:size)', async () => {
   test.setTimeout(600_000);
   const script = readFileSync(join(ROOT, 'scripts', 'check-index-size.mjs'), 'utf8');
+
   expect(Number(/LIMIT_GZIP_KB = ([\d.]+)/.exec(script)?.[1])).toBe(INDEX_LIMIT_KB);
   // Тот же файл, что и здесь: основной перевод, а не `locales/contracts`.
   expect(script).toContain('`src/i18n/locales/${lang}.json`');
   const after = await built('tree');
   const packs = (['ru', 'uk'] as const).map((lang) => {
     const files = packsOf(after, lang);
+
     expect(files, `отдельный файл перевода ${lang}`).toHaveLength(1);
+
     return sizeOf(after.report, files[0]!).gzipKb;
   });
   const total = after.gzipKb + Math.max(...packs);
+
   console.log(`NFR-07 index ${after.gzipKb} + перевод ${Math.max(...packs)} = ${total.toFixed(2)}`);
   expect(total, 'NFR-07: gzip index и перевода, КБ').toBeLessThanOrEqual(INDEX_LIMIT_KB);
 });
@@ -122,10 +154,15 @@ const TYPES: Record<string, string> = {
 /** Холодный старт сборки `b` в новом контексте: мс от начала навигации до кнопки «Создать проект». */
 async function coldStart(browser: Browser, b: Built): Promise<number> {
   const context = await browser.newContext({ locale: 'en-US' });
+
   await context.route('http://nfr07.test/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     const file = join(b.dir, path === '/' ? 'index.html' : path);
-    if (!existsSync(file)) return route.fulfill({ status: 404, body: '' });
+
+    if (!existsSync(file)) {
+      return route.fulfill({ status: 404, body: '' });
+    }
+
     return route.fulfill({
       status: 200,
       contentType: TYPES[extname(file)] ?? 'application/octet-stream',
@@ -133,10 +170,13 @@ async function coldStart(browser: Browser, b: Built): Promise<number> {
     });
   });
   const page = await context.newPage();
+
   await page.goto('http://nfr07.test/');
   await page.getByTestId('create-project').waitFor({ state: 'visible' });
   const ms = await page.evaluate(() => performance.now());
+
   await context.close();
+
   return ms;
 }
 
@@ -148,6 +188,7 @@ async function coldStart(browser: Browser, b: Built): Promise<number> {
 function typical(values: number[]): number {
   const cut = Math.floor(values.length / 10);
   const kept = [...values].sort((x, y) => x - y).slice(cut, values.length - cut);
+
   return kept.reduce((sum, x) => sum + x, 0) / kept.length;
 }
 
@@ -160,27 +201,36 @@ test('NFR-07 запуск после эпика ≤ 103 % запуска до э
   const series = async () => {
     const a: number[] = [];
     const b: number[] = [];
+
     await coldStart(browser, before);
     await coldStart(browser, after);
+
     for (let k = 0; k < RUNS; k++) {
       a.push(await coldStart(browser, before));
       b.push(await coldStart(browser, after));
     }
+
     return { a, b };
   };
+
   const first = await series();
+
   console.log(
     `NFR-07 startup series=1 before=[${first.a.map(Math.round).join(', ')}] after=[${first.b.map(Math.round).join(', ')}] typical ${Math.round(typical(first.a))} / ${Math.round(typical(first.b))}`,
   );
+
   if (typical(first.b) <= STARTUP * typical(first.a)) {
     expect(typical(first.b), 'NFR-07: холодный старт').toBeLessThanOrEqual(
       STARTUP * typical(first.a),
     );
+
     return;
   }
+
   const second = await series();
   const a = [...first.a, ...second.a];
   const b = [...first.b, ...second.b];
+
   console.log(
     `NFR-07 startup series=2 before=[${second.a.map(Math.round).join(', ')}] after=[${second.b.map(Math.round).join(', ')}] pooled ${Math.round(typical(a))} / ${Math.round(typical(b))}`,
   );

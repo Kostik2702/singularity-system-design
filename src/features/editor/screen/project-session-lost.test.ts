@@ -31,6 +31,7 @@ async function stage() {
   const MANIFEST = `${dir}/project.json`;
   const X = `${dir}/schemas/x.json`;
   const XC = `${dir}/schemas/x.contracts.json`;
+
   await storage.writeText(XC, serializeContracts({ ...contractsDoc(), schemaId: id }));
 
   const session = createProjectSession({
@@ -39,10 +40,16 @@ async function stage() {
     getAutosave: () => false,
     onLeave: () => {},
   });
+
   session.start();
-  for (let i = 0; i < 50 && session.getSnapshot().loading; i += 1) await settle();
+
+  for (let i = 0; i < 50 && session.getSnapshot().loading; i += 1) {
+    await settle();
+  }
+
   expect(session.getSnapshot().notice).toBeNull();
   const open = () => session.getSnapshot().session!;
+
   await open().contracts.enter();
 
   const read = (path: string) => storage.inner.readText(path);
@@ -55,9 +62,11 @@ async function stage() {
     (JSON.parse(await read(MANIFEST)) as { schemas: { id: string }[] }).schemas;
   const drop = async () => {
     const raw = JSON.parse(await read(MANIFEST)) as { schemas: { id: string }[] };
+
     raw.schemas = raw.schemas.filter((entry) => entry.id !== id);
     await storage.inner.writeText(MANIFEST, JSON.stringify(raw));
   };
+
   return {
     storage,
     session,
@@ -96,6 +105,7 @@ async function stage() {
 describe('the open schema was taken out of the project from outside (SSD-798)', () => {
   it('a contracts edit, X gone with its files: one save puts both back (S-3)', async () => {
     const s = await stage();
+
     await s.drop();
     await s.storage.inner.remove(s.X);
     await s.storage.inner.remove(s.XC);
@@ -109,9 +119,11 @@ describe('the open schema was taken out of the project from outside (SSD-798)', 
 
   it('x.json gone, its contracts there: contracts, then the clean schema (G-26)', async () => {
     const s = await stage();
+
     await s.drop();
     await s.storage.inner.remove(s.X);
     const from = s.storage.log.length;
+
     s.retitle();
     await s.save();
     expect(s.open().persistence.status).toBe('saved');
@@ -123,6 +135,7 @@ describe('the open schema was taken out of the project from outside (SSD-798)', 
 
   it('a sheet edit: contracts nobody changed come back beside it (S-5)', async () => {
     const s = await stage();
+
     await s.drop();
     await s.storage.inner.remove(s.XC);
     s.rename();
@@ -135,12 +148,17 @@ describe('the open schema was taken out of the project from outside (SSD-798)', 
   it('a file beside it that someone changed is copied; an equal one is not written (G-28)', async () => {
     for (const changed of [true, false]) {
       const s = await stage();
+
       await s.drop();
+
       if (changed) {
         const doc = { ...contractsDoc(), schemaId: s.id, edges: {} };
+
         await s.storage.inner.writeText(s.XC, serializeContracts(doc));
       }
+
       const from = s.storage.log.length;
+
       s.rename();
       await s.save();
       expect(s.open().persistence.status).toBe('saved');
@@ -151,12 +169,14 @@ describe('the open schema was taken out of the project from outside (SSD-798)', 
 
   it('a blank document nobody edited does not touch the disk (G-30)', async () => {
     const s = await stage();
+
     s.open().store.setState({
       contracts: { kind: 'ready', doc: { formatVersion: 1, schemaId: s.id, edges: {} } },
     });
     await s.drop();
     await s.storage.inner.remove(s.XC);
     const from = s.storage.log.length;
+
     s.rename();
     await s.save();
     expect(s.open().persistence.status).toBe('saved');
@@ -170,6 +190,7 @@ describe('the open schema was taken out of the project from outside (SSD-798)', 
     ['creates a schema', (s: Awaited<ReturnType<typeof stage>>) => s.session.create('New')],
   ])('the user %s: the record comes back with the contracts (G-41)', async (_n, act) => {
     const s = await stage();
+
     await s.drop();
     await s.storage.inner.remove(s.XC);
     await act(s);
@@ -183,6 +204,7 @@ describe('the open schema was taken out of the project from outside (SSD-798)', 
   ])('%s, and the contracts cannot be written: X stays open, unsaved (K-8)', async (name, act) => {
     const s = await stage();
     const before = s.open();
+
     await s.drop();
     await s.storage.inner.remove(s.XC);
     s.storage.failOn('writeText', (path) => path === s.XC, Infinity);
@@ -196,10 +218,12 @@ describe('the open schema was taken out of the project from outside (SSD-798)', 
   it('create, and the contracts are written at the second attempt: the new schema opens (K-8)', async () => {
     const s = await stage();
     const before = s.open();
+
     await s.drop();
     await s.storage.inner.remove(s.XC);
     s.storage.failOn('writeText', (path) => path === s.XC, 1);
     const from = s.storage.log.length;
+
     await s.session.create('New');
     expect(s.calls('writeText', s.XC, from)).toBe(2);
     expect(await s.has(s.XC)).toBe(true);
@@ -216,12 +240,15 @@ describe('the write of the contracts after another action is a cycle of the writ
     prepare?: (s: Awaited<ReturnType<typeof stage>>) => Promise<void>,
   ) {
     const s = await stage();
+
     await prepare?.(s);
     await s.drop();
     await s.storage.inner.remove(s.XC);
     const held = s.storage.hold('writeText', (path) => path === s.XC);
     const acting = act === 'rename' ? s.session.rename(s.zId, 'Y') : s.session.create('New');
+
     await held.reached;
+
     return { ...s, held, acting };
   }
 
@@ -230,6 +257,7 @@ describe('the write of the contracts after another action is a cycle of the writ
     async (act) => {
       const s = await parked(act);
       const before = s.open();
+
       await s.drop();
       await s.storage.inner.remove(s.X);
       s.held.release();
@@ -260,8 +288,13 @@ describe('the write of the contracts after another action is a cycle of the writ
             }
           : undefined,
       );
-      if (undo) s.open().store.getState().undo();
-      else reverse(s);
+
+      if (undo) {
+        s.open().store.getState().undo();
+      } else {
+        reverse(s);
+      }
+
       s.storage.failOn('writeText', (path) => path === s.XC, Infinity);
       s.held.fail();
       await s.acting;
@@ -272,6 +305,7 @@ describe('the write of the contracts after another action is a cycle of the writ
 
   it('the view is left while the refused write runs: the document is held for the next save', async () => {
     const s = await parked();
+
     s.open().contracts.leave();
     s.storage.failOn('writeText', (path) => path === s.XC, Infinity);
     s.held.fail();
@@ -290,7 +324,10 @@ describe('a save asked for while the next schema is made or read (SSD-946)', () 
   type Way = 'create' | 'select';
 
   const until = async (done: () => boolean) => {
-    for (let i = 0; i < 50 && !done(); i += 1) await settle();
+    for (let i = 0; i < 50 && !done(); i += 1) {
+      await settle();
+    }
+
     expect(done()).toBe(true);
   };
 
@@ -302,24 +339,32 @@ describe('a save asked for while the next schema is made or read (SSD-946)', () 
   /** X is out of the project with both its files, and the window knows it: nothing is unsaved. */
   async function lost() {
     const s = await stage();
+
     await s.drop();
     await s.storage.inner.remove(s.X);
     await s.storage.inner.remove(s.XC);
     await s.session.rename(s.zId, 'Y');
     expect(s.session.getSnapshot().removed.has(s.id)).toBe(true);
+
     return s;
   }
 
   /** The way to the next schema, stopped before that one is written (create) or read (select). */
   function going(s: Stage, way: Way) {
     const sheet = (name: string) => (path: string) => path.endsWith(`/schemas/${name}.json`);
+
     if (way === 'create') {
       const held = s.storage.hold('writeText', sheet('new'));
+
       void s.session.create('New');
+
       return held;
     }
+
     const held = s.storage.hold('readText', sheet('z'));
+
     s.session.select(s.zId);
+
     return held;
   }
 
@@ -331,13 +376,19 @@ describe('a save asked for while the next schema is made or read (SSD-946)', () 
       const s = await lost();
       const before = s.open();
       const next = going(s, way);
+
       await next.reached;
       const write = s.storage.hold('writeText', (path) => path === s.XC);
+
       void s.save();
       void s.save();
       next.release();
       await write.reached;
-      for (let i = 0; i < 10; i += 1) await settle();
+
+      for (let i = 0; i < 10; i += 1) {
+        await settle();
+      }
+
       expect(s.open()).toBe(before);
       write.release();
       await idle(s);
@@ -351,18 +402,29 @@ describe('a save asked for while the next schema is made or read (SSD-946)', () 
     const s = await lost();
     const before = s.open();
     const header = document.createElement('div');
+
     header.setAttribute('data-top-bar', '');
     document.body.append(header);
     const next = going(s, 'select');
+
     await next.reached;
     header.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, buttons: 1 }));
     next.release();
-    for (let i = 0; i < 10; i += 1) await settle();
+
+    for (let i = 0; i < 10; i += 1) {
+      await settle();
+    }
+
     const write = s.storage.hold('writeText', (path) => path === s.XC);
+
     header.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
     void s.save();
     await write.reached;
-    for (let i = 0; i < 10; i += 1) await settle();
+
+    for (let i = 0; i < 10; i += 1) {
+      await settle();
+    }
+
     expect(s.open()).toBe(before);
     write.fail();
     await idle(s);
@@ -380,8 +442,10 @@ describe('a save asked for while the next schema is made or read (SSD-946)', () 
     const s = await lost();
     const before = s.open();
     const next = going(s, way);
+
     await next.reached;
     const path = file === 'sheet' ? s.X : s.XC;
+
     s.storage.failOn('writeText', (written) => written === path, Infinity);
     void s.save();
     next.release();
@@ -406,12 +470,18 @@ describe('a save asked for while the next schema is made or read (SSD-946)', () 
     async (way) => {
       const s = await stage();
       const before = s.open();
+
       s.retitle();
       s.storage.failOn('writeText', (path) => path === s.XC, Infinity);
       await s.save();
       expect(before.persistence.status).toBe('error');
-      if (way === 'create') void s.session.create('New');
-      else s.session.select(s.zId);
+
+      if (way === 'create') {
+        void s.session.create('New');
+      } else {
+        s.session.select(s.zId);
+      }
+
       await answer(s, 'discard');
       await until(() => s.open() !== before);
     },
@@ -421,6 +491,7 @@ describe('a save asked for while the next schema is made or read (SSD-946)', () 
     const s = await stage();
     const before = s.open();
     const next = going(s, 'create');
+
     await next.reached;
     expect(s.session.addLater!({ type: 'service' })).toBe(true);
     s.retitle();

@@ -33,8 +33,12 @@ const back = (page: Page) => page.getByRole('button', { name: /Back to projects/
 
 /** «К проектам», в вопросе «Сохранить», запись отказывает: полоса видна, уход не случился. */
 async function refusedAtTheWayOut(page: Page, pathSuffix?: string): Promise<void> {
-  if (pathSuffix === undefined) await failNextWrite(page);
-  else await page.evaluate((s) => window.__SSD_TEST__!.failNextWrite(s), pathSuffix);
+  if (pathSuffix === undefined) {
+    await failNextWrite(page);
+  } else {
+    await page.evaluate((s) => window.__SSD_TEST__!.failNextWrite(s), pathSuffix);
+  }
+
   await back(page).click();
   await tid(page, 'leave-save').click();
   await expect(dialog(page)).toHaveCount(0);
@@ -109,6 +113,7 @@ test('S-4: only the contracts file refused: the notice stays until it is written
   page,
 }) => {
   const { cPath } = await openWorld(page, { ...tokenWorld(), contracts: null });
+
   await setAutosave(page, false);
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);

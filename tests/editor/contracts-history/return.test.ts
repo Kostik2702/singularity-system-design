@@ -15,13 +15,22 @@ type Step = string | number | { id: string };
 
 const docOf = (store: EditorStore): ContractsFile => {
   const p = store.getState().contracts;
-  if (p.kind !== 'ready') throw new Error(`phase ${p.kind}`);
+
+  if (p.kind !== 'ready') {
+    throw new Error(`phase ${p.kind}`);
+  }
+
   return p.doc;
 };
+
 const ok = (store: EditorStore, cmd: EditorCommand) => {
   const r = store.getState().dispatch(cmd);
-  if (!r.ok) throw r.error;
+
+  if (!r.ok) {
+    throw r.error;
+  }
 };
+
 const set = (
   edgeId: string,
   contractId: string,
@@ -38,6 +47,7 @@ const countOf = (s: SchemaFile, id: string) => s.edges.find((e) => e.id === id)?
 const lenOf = (d: ContractsFile, id: string) => (d.edges[id] ?? []).length;
 const pos = (store: EditorStore) => {
   const s = store.getState();
+
   return [s.schemaRev, s.contractsRev, s.canUndo, s.canRedo, s.schemaDirty, s.contractsDirty];
 };
 
@@ -131,20 +141,31 @@ const SAMPLES: Record<string, Record<string, unknown>> = {
 /** Every key path present in a sample (a part of a list is stepped into by its id). */
 function pathsOf(node: Record<string, unknown>, prefix: Step[] = []): Step[][] {
   const out: Step[][] = [];
+
   for (const [k, v] of Object.entries(node)) {
-    if (prefix.length === 0 && (k === 'id' || k === 'form')) continue;
-    if (k === 'id') continue;
+    if (prefix.length === 0 && (k === 'id' || k === 'form')) {
+      continue;
+    }
+
+    if (k === 'id') {
+      continue;
+    }
+
     const p = [...prefix, k];
+
     out.push(p);
+
     if (Array.isArray(v)) {
-      for (const item of v)
+      for (const item of v) {
         out.push(
           ...pathsOf(item as Record<string, unknown>, [...p, { id: (item as { id: string }).id }]),
         );
+      }
     } else if (typeof v === 'object' && v !== null) {
       out.push(...pathsOf(v as Record<string, unknown>, p));
     }
   }
+
   return out;
 }
 
@@ -160,7 +181,9 @@ function loadedWith(d: ContractsFile, s: SchemaFile = schema()) {
   let t = 1_000_000;
   const store = createEditorStore(s, { now: () => (t += 10_000) });
   const token = store.getState().beginContractsLoad();
+
   store.getState().settleContractsLoad(token, { kind: 'doc', doc: d });
+
   return store;
 }
 
@@ -244,16 +267,19 @@ describe('R1 return item 1: a value of the wrong type is refused without a trace
     { kind: 'object (ws message)', form: 'websocket', path: ['message'], bad: [[], 'M'] },
     { kind: 'object (grpc request)', form: 'grpc', path: ['request'], bad: ['Req'] },
   ];
+
   for (const c of CASES) {
     for (const value of c.bad) {
       it(`${c.kind} ${JSON.stringify(c.path)} <- ${String(value)}: invalid_path, nothing published, no step`, () => {
         const store = loadedWith(sampleDoc(c.form));
         const id = SAMPLES[c.form]!['id'] as string;
+
         // a real step before: the refusal must not add a phantom one on top of it
         ok(store, set('plain', id, ['description'], 'before'));
         const before = store.getState();
         const p0 = pos(store);
         const r = store.getState().dispatch(set('plain', id, c.path, value));
+
         expect(r.ok).toBe(false);
         expect(r.ok ? null : r.error.code).toBe('invalid_path');
         expect(store.getState()).toBe(before); // no publish at all
@@ -348,20 +374,29 @@ describe('R2 return item 1: right values pass as before', () => {
       expect: 'OK',
     },
   ];
+
   for (const c of RIGHT) {
     it(`${c.name}: one step, value lands, undo returns it`, () => {
       const store = loadedWith(sampleDoc(c.form));
       const id = SAMPLES[c.form]!['id'] as string;
       const d0 = docOf(store);
       const r = store.getState().dispatch(set('plain', id, c.path, c.value));
+
       expect(r.ok).toBe(true);
       let node: unknown = docOf(store).edges.plain![0];
+
       for (const step of c.path) {
-        if (node === undefined) break;
-        if (typeof step === 'object')
+        if (node === undefined) {
+          break;
+        }
+
+        if (typeof step === 'object') {
           node = (node as { id: string }[]).find((p) => p.id === step.id);
-        else node = (node as Record<string | number, unknown>)[step];
+        } else {
+          node = (node as Record<string | number, unknown>)[step];
+        }
       }
+
       expect(node).toEqual(c.expect);
       expect(store.getState().contractsDirty).toBe(true);
       store.getState().undo();
@@ -377,9 +412,11 @@ describe('R3 return item 1 against the Zod forms (second implementation), every 
     const leaks: string[] = [];
     let accepted = 0;
     let refused = 0;
+
     for (const form of Object.keys(SAMPLES)) {
       expect(readContract(SAMPLES[form]).known, form).toBe(true);
       const id = SAMPLES[form]!['id'] as string;
+
       for (const path of pathsOf(SAMPLES[form]!)) {
         for (const value of PALETTE) {
           const where = `${form} ${JSON.stringify(path)} <- ${JSON.stringify(value) ?? String(value)}`;
@@ -387,6 +424,7 @@ describe('R3 return item 1 against the Zod forms (second implementation), every 
           // the model alone (no type check): what the form would say after the write
           let modelThrows = false;
           let zodOk = false;
+
           try {
             const next = produce(d, (draft) =>
               setContractValue(draft as ContractsFile, schema(), {
@@ -396,28 +434,39 @@ describe('R3 return item 1 against the Zod forms (second implementation), every 
                 value,
               }),
             );
+
             zodOk = readContract(next.edges.plain![0]).known;
           } catch {
             modelThrows = true;
           }
+
           const store = loadedWith(sampleDoc(form));
           const r = store.getState().dispatch(set('plain', id, path, value));
+
           if (r.ok) {
             accepted++;
             const after = readContract(docOf(store).edges.plain![0]).known;
-            if (!after) leaks.push(where);
+
+            if (!after) {
+              leaks.push(where);
+            }
           } else {
             refused++;
-            if (!modelThrows && zodOk) falseRefusals.push(where);
+
+            if (!modelThrows && zodOk) {
+              falseRefusals.push(where);
+            }
           }
         }
       }
     }
+
     expect(accepted).toBeGreaterThan(200);
     expect(refused).toBeGreaterThan(200);
     expect(falseRefusals).toEqual([]);
     // scalar leaks would mean the type table is wrong; list/object contents are the declared fork 3
     const scalarLeaks = leaks.filter((l) => !/<- [[{]/.test(l));
+
     expect(scalarLeaks).toEqual([]);
   });
 });
@@ -426,6 +475,7 @@ describe('R4 return item 2: walk throws outside ready, and only for a step of th
   for (const phase of ['unloaded', 'loading', 'blocked'] as const) {
     it(`undo of a contract step with the contracts ${phase} throws; nothing is published`, () => {
       const store = loadedWith(doc());
+
       ok(store, set('web', 'h1', ['path'], '/z'));
 
       const unready = {
@@ -437,6 +487,7 @@ describe('R4 return item 2: walk throws outside ready, and only for a step of th
 
       store.setState({ contracts: contracts as never });
       const before = store.getState();
+
       expect(() => store.getState().undo()).toThrow(
         new RegExp(`cannot be applied: the contracts are ${phase}`),
       );
@@ -444,8 +495,10 @@ describe('R4 return item 2: walk throws outside ready, and only for a step of th
       expect(store.getState().contracts).toBe(before.contracts);
     });
   }
+
   it('redo of a contract step with the contracts unloaded throws', () => {
     const store = loadedWith(doc());
+
     ok(store, set('web', 'h1', ['path'], '/z'));
     store.getState().undo();
     store.setState({ contracts: { kind: 'unloaded' } });
@@ -453,12 +506,14 @@ describe('R4 return item 2: walk throws outside ready, and only for a step of th
   });
   it('negative: a schema-only step undoes fine while unloaded (no throw)', () => {
     const store = createEditorStore(schema());
+
     ok(store, { type: 'renameSchema', name: 'Other' });
     expect(() => store.getState().undo()).not.toThrow();
     expect(store.getState().schema.name).toBe(schema().name);
   });
   it('negative: a contract step undoes fine while ready (no throw)', () => {
     const store = loadedWith(doc());
+
     ok(store, set('web', 'h1', ['path'], '/z'));
     expect(() => store.getState().undo()).not.toThrow();
     expect((docOf(store).edges.web![0] as { path: string }).path).toBe('/x');
@@ -469,15 +524,20 @@ describe('R5 return item 3 (С-18): an undo/redo in ready brings an edge back wi
   /** The same sequence on a schema whose index for `web` is `webCount`. */
   function run(webCount: number, d: ContractsFile = doc()) {
     const store = createEditorStore(schema({ ...DEFAULT_COUNTS, web: webCount }));
+
     ok(store, { type: 'removeEdges', ids: ['web'] });
     const t = store.getState().beginContractsLoad();
+
     store.getState().settleContractsLoad(t, { kind: 'doc', doc: d });
+
     return store;
   }
+
   it('K7.6: stale 5, C holds 2 -> after undo in ready the index is 2; positions equal those of a store with a right index', () => {
     const stale = run(5);
     const right = run(2);
     const d = docOf(stale);
+
     stale.getState().undo();
     right.getState().undo();
     expect(lenOf(docOf(stale), 'web')).toBe(2);
@@ -494,48 +554,60 @@ describe('R5 return item 3 (С-18): an undo/redo in ready brings an edge back wi
   });
   it('stale 9 (review probe), C holds 2 -> 2', () => {
     const store = run(9);
+
     store.getState().undo();
     expect(countOf(store.getState().schema, 'web')).toBe(2);
   });
   it('stale 3, C holds none for web -> no contractCount after undo', () => {
     const d = doc();
+
     delete (d.edges as Record<string, unknown>).web;
     const store = run(3, d);
+
     store.getState().undo();
     const web = store.getState().schema.edges.find((e) => e.id === 'web')!;
+
     expect(web).toBeDefined();
     expect('contractCount' in web).toBe(false);
   });
   it('redo of an added edge whose record C kept (added and undone in the session) -> index of C', () => {
     const store = createEditorStore(schema());
+
     ok(store, {
       type: 'addEdge',
       args: { id: 'fresh', type: 'http', from: 'order', to: 'billing' },
     });
     store.getState().undo();
     const disk = doc();
+
     (disk.edges as Record<string, unknown[]>).fresh = [http('f1'), http('f2'), http('f3')];
     const t = store.getState().beginContractsLoad();
+
     store.getState().settleContractsLoad(t, { kind: 'doc', doc: disk });
     const p0 = pos(store);
+
     store.getState().redo();
     expect(countOf(store.getState().schema, 'fresh')).toBe(3);
     // outside the history: the same positions as a plain redo would give
     const p1 = pos(store);
+
     expect([p1[2], p1[3]]).toEqual([true, false]);
     expect(p1[1]).toBe(p0[1]); // contractsRev unchanged by a schema-only step
   });
   it('unloaded: undo returns the stale index (no document), the next load reconciles it', () => {
     const store = createEditorStore(schema({ ...DEFAULT_COUNTS, web: 5 }));
+
     ok(store, { type: 'removeEdges', ids: ['web'] });
     store.getState().undo();
     expect(countOf(store.getState().schema, 'web')).toBe(5);
     const t = store.getState().beginContractsLoad();
+
     store.getState().settleContractsLoad(t, { kind: 'doc', doc: doc() });
     expect(countOf(store.getState().schema, 'web')).toBe(2);
   });
   it('a contract step after the reconciled undo is recorded and undone normally (index follows C)', () => {
     const store = run(5);
+
     store.getState().undo();
     ok(store, { type: 'removeContract', edgeId: 'web', contractId: 'h1' });
     expect(countOf(store.getState().schema, 'web')).toBe(1);
@@ -545,7 +617,9 @@ describe('R5 return item 3 (С-18): an undo/redo in ready brings an edge back wi
     // the reconciled undo of the removal is not a record: the redo of it was cut by the new step
     expect([store.getState().canUndo, store.getState().canRedo]).toEqual([false, true]);
     expect(() => {
-      while (store.getState().canRedo) store.getState().redo();
+      while (store.getState().canRedo) {
+        store.getState().redo();
+      }
     }).not.toThrow();
     expect(countOf(store.getState().schema, 'web')).toBe(1);
   });
@@ -557,6 +631,7 @@ describe('E5 prototype keys at the store level (catalog 5)', () => {
       const store = loadedWith(doc());
       const before = store.getState();
       const r = store.getState().dispatch(set('web', 'h1', [key], { polluted: true }));
+
       expect(r.ok, key).toBe(false);
       expect(store.getState()).toBe(before);
       expect(({} as Record<string, unknown>)['polluted']).toBeUndefined();
@@ -565,6 +640,7 @@ describe('E5 prototype keys at the store level (catalog 5)', () => {
   it('toString as a key outside the table: written as an own key (looseObject), no crash', () => {
     const store = loadedWith(doc());
     const r = store.getState().dispatch(set('web', 'h1', ['toString'], 'x'));
+
     expect(r.ok).toBe(true);
     expect(Object.hasOwn(docOf(store).edges.web![0] as object, 'toString')).toBe(true);
   });
@@ -575,9 +651,11 @@ describe('E5 prototype keys at the store level (catalog 5)', () => {
         '"edges":{"__proto__":[{"id":"z","form":"http","method":"GET","path":"/p","polluted":1}],"constructor":[{"id":"y","form":"http","method":"GET","path":"/c"}],',
       ),
     ) as ContractsFile;
+
     expect(Object.hasOwn(disk.edges, '__proto__')).toBe(true); // control: the specimen is present
     const store = loadedWith(disk);
     const d = docOf(store);
+
     expect(Object.hasOwn(d.edges, '__proto__')).toBe(false);
     expect(Object.hasOwn(d.edges, 'constructor')).toBe(false);
     expect(Object.keys(d.edges).sort()).toEqual(['in', 'out', 'pay', 'plain', 'web']);
@@ -613,20 +691,27 @@ describe("R2b '' on a key that takes no text goes to the model (clearing), not t
       ok: false,
     },
   ];
+
   for (const c of CASES) {
     it(c.name, () => {
       const store = loadedWith(sampleDoc(c.form));
       const id = SAMPLES[c.form]!['id'] as string;
       const r = store.getState().dispatch(set('plain', id, c.path, ''));
+
       expect(r.ok).toBe(c.ok);
+
       if (c.ok) {
         const parent = c.path.slice(0, -1);
         let node: unknown = docOf(store).edges.plain![0];
+
         for (const step of parent) {
-          if (typeof step === 'object')
+          if (typeof step === 'object') {
             node = (node as { id: string }[]).find((p) => p.id === step.id);
-          else node = (node as Record<string | number, unknown>)[step];
+          } else {
+            node = (node as Record<string | number, unknown>)[step];
+          }
         }
+
         expect(Object.hasOwn(node as object, c.path[c.path.length - 1] as string)).toBe(false);
       }
     });

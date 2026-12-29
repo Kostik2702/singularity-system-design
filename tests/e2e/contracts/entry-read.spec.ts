@@ -22,8 +22,11 @@ async function untilContractsRead(page: Page): Promise<void> {
         page.evaluate(() => {
           const w = window as unknown as { __seen?: boolean };
           const log = window.__SSD_TEST__!.takeLog();
-          if (log.some((e) => e.op === 'readText' && e.path.endsWith('.contracts.json')))
+
+          if (log.some((e) => e.op === 'readText' && e.path.endsWith('.contracts.json'))) {
             w.__seen = true;
+          }
+
           return w.__seen === true;
         }),
       { timeout: 10_000 },
@@ -76,6 +79,7 @@ test.describe('первое чтение', () => {
       ...AUTH_WORLD,
       edges: AUTH_WORLD.edges.map((e) => (e.id === 'e_web_auth' ? { ...e, count: 3 } : e)),
     };
+
     await openWorld(page, world);
     await selectEdge(page, 'Web App', 'Auth Service');
     await expect(tid(page, 'contracts-entry')).toHaveAccessibleName('Contracts (3)');

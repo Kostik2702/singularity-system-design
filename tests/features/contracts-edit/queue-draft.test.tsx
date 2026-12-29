@@ -47,6 +47,7 @@ const behavior = () => screen.getByLabelText('Behavior') as HTMLTextAreaElement;
 
 async function openDetail(user: ReturnType<typeof userEvent.setup>) {
   const rows = await screen.findAllByTestId('contract-row');
+
   await user.click(rowButton(rows[0]!));
   await user.click(await screen.findByRole('button', { name: 'Edit' }));
 }
@@ -55,6 +56,7 @@ describe('SSD-583: черновик описания сообщения очер
   it('U1 два сброса в одном такте (Ctrl+S и закрытие окна) — одна запись, один шаг истории', async () => {
     const user = userEvent.setup();
     const store = queueStore([message('m1', { description: 'A' })], []);
+
     mount(store, { kind: 'edge', edgeId: 'e1' });
     await openDetail(user);
     await user.type(behavior(), 'B');
@@ -71,6 +73,7 @@ describe('SSD-583: черновик описания сообщения очер
   it('U2 StrictMode: набранное вносится одним шагом, черновик виден в поле', async () => {
     const user = userEvent.setup();
     const store = queueStore([message('m1', { description: 'A' })], []);
+
     initI18n('en');
     Element.prototype.scrollIntoView = vi.fn();
     render(
@@ -100,6 +103,7 @@ describe('SSD-583: черновик описания сообщения очер
   it('U3 R3-1 на пустой строке: стереть описание до пусто (= у второй копии), набрать заново, Tab — вторая копия пуста', async () => {
     const user = userEvent.setup();
     const store = queueStore([message('m1', { description: 'Old' })], [message('m2')]);
+
     mount(store, { kind: 'edge', edgeId: 'e1' });
     await openDetail(user);
     await user.clear(behavior());
@@ -113,11 +117,13 @@ describe('SSD-583: черновик описания сообщения очер
   it('U4 (утверждение кодера) флаш размонтирования в удалённый контракт: данные не испорчены, отмена возвращает контракт без черновика', async () => {
     const user = userEvent.setup();
     const store = queueStore([message('m1', { description: 'A' })], []);
+
     mount(store, { kind: 'edge', edgeId: 'e1' });
     await openDetail(user);
     await user.type(behavior(), 'B');
     // удаление контракта не через интерфейс (в интерфейсе любой клик сначала снимает фокус с поля)
     let removed = false;
+
     act(() => {
       removed = store
         .getState()

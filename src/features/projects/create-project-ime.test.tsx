@@ -15,6 +15,7 @@ afterEach(cleanup);
 
 async function open(name: string) {
   const onCreated = vi.fn();
+
   render(
     <AppContextProvider
       value={fakeAppContext({ storage: new MemoryStorage(), projectsRoot: '/projects' })}
@@ -24,7 +25,9 @@ async function open(name: string) {
   );
   await userEvent.click(screen.getByTestId('create-project'));
   const field = screen.getByLabelText<HTMLInputElement>('Project name');
+
   fireEvent.change(field, { target: { value: name } });
+
   return { field, onCreated };
 }
 
@@ -34,16 +37,20 @@ describe.each([
 ])('CreateProjectDialog: составной ввод (IME), признак %s', (_sign, ime) => {
   it('Enter ввода и его автоповтор не создают проект, новое нажатие создаёт один', async () => {
     const { field, onCreated } = await open('日本');
+
     // not prevented: the key belongs to the input method
     expect(fireEvent.keyDown(field, { key: 'Enter', ...ime })).toBe(true);
     // the button is busy for as long as a creation runs
     const create = screen.getByRole('button', { name: 'Create' });
+
     expect(create.getAttribute('aria-busy')).toBeNull();
     expect(field.value).toBe('日本');
     expect(document.activeElement).toBe(field);
 
-    for (let i = 0; i < 2; i++)
+    for (let i = 0; i < 2; i++) {
       expect(fireEvent.keyDown(field, { key: 'Enter', keyCode: 13, repeat: true })).toBe(false);
+    }
+
     expect(create.getAttribute('aria-busy')).toBeNull();
     expect(screen.getByRole('dialog')).toBeTruthy();
 
@@ -55,6 +62,7 @@ describe.each([
 
   it('Enter ввода в пустом поле не показывает ошибку', async () => {
     const { field } = await open('');
+
     fireEvent.keyDown(field, { key: 'Enter', ...ime });
     expect(screen.queryByRole('alert')).toBeNull();
     fireEvent.keyDown(field, { key: 'Enter', keyCode: 13 });

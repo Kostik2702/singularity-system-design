@@ -33,6 +33,7 @@ import { EditorScreen } from '../../../src/features/editor/screen/editor-screen'
 
 // far above any real load of a lazy chunk, and under the limit of a test: an event that never comes still says so
 const WAIT_LIMIT_MS = 15_000;
+
 configure({ asyncUtilTimeout: WAIT_LIMIT_MS });
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -43,8 +44,10 @@ const probe: { store: EditorStore | null; hold: ((next: boolean) => void) | null
 
 vi.mock('../../../src/canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../src/canvas')>();
+
   function Canvas() {
     const select = useEditor((state) => state.select);
+
     return (
       <div data-testid="canvas" className="react-flow">
         {['e1', 'e4'].map((id) => (
@@ -57,6 +60,7 @@ vi.mock('../../../src/canvas', async (importOriginal) => {
       </div>
     );
   }
+
   return {
     ...original,
     Canvas,
@@ -68,10 +72,12 @@ vi.mock('../../../src/canvas', async (importOriginal) => {
 });
 vi.mock('../../../src/editor', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../src/editor')>();
+
   return {
     ...original,
     EditorProvider: (props: Parameters<typeof EditorProvider>[0]) => {
       probe.store = props.store;
+
       return original.EditorProvider(props);
     },
   };
@@ -83,18 +89,22 @@ const loader: { override: With | null; last: Promise<unknown> | null } = {
   override: null,
   last: null,
 };
+
 vi.mock('../../../src/features/editor/screen/lazy-session-contracts', async (importOriginal) => {
   const original =
     await importOriginal<
       typeof import('../../../src/features/editor/screen/lazy-session-contracts')
     >();
+
   return {
     ...original,
     createLazySessionContracts: (o: never) => {
       const parts = original.createLazySessionContracts(o);
       const real = parts.contracts.withContracts;
+
       parts.contracts.withContracts = ((run: never) =>
         (loader.last = loader.override ? loader.override(run) : real(run))) as never;
+
       return parts;
     },
   };
@@ -106,11 +116,14 @@ vi.mock('../../../src/features/editor/screen/use-session-commands', async (impor
     await importOriginal<
       typeof import('../../../src/features/editor/screen/use-session-commands')
     >();
+
   return {
     ...original,
     useReversalGate: () => {
       const gate = original.useReversalGate();
+
       probe.hold = gate.hold;
+
       return gate;
     },
   };
@@ -118,6 +131,7 @@ vi.mock('../../../src/features/editor/screen/use-session-commands', async (impor
 
 beforeAll(() => initI18n('ru'));
 let errors: ReturnType<typeof vi.spyOn>;
+
 beforeEach(() => {
   probe.store = null;
   probe.hold = null;
@@ -182,6 +196,7 @@ async function open(cText?: string) {
       e1: [{ id: 'c1', form: 'http', method: 'GET', path: '/x', responsibility: { from: 'A' } }],
     },
   } as ContractsFile;
+
   await storage.writeText(
     storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file)),
     cText ?? serializeContracts(file),
@@ -191,10 +206,12 @@ async function open(cText?: string) {
       <EditorScreen dir={project.dir} onBack={vi.fn()} />
     </AppContextProvider>
   );
+
   render(app);
   await screen.findByTestId('title-block');
   const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
   const sPath = storage.join(project.dir, project.manifest.schemas[0]!.file);
+
   return { storage, cPath, sPath };
 }
 
@@ -208,6 +225,7 @@ const dimmed = (el: HTMLButtonElement) =>
   ['aria-disabled:cursor-not-allowed', 'aria-disabled:opacity-50'].every((c) =>
     el.classList.contains(c),
   );
+
 /**
  * What the button is for the user: on, held (a step that has to wait), off (no step) or hint (FR-84). The markup of
  * held and off is one and the same (SSD-841), so the step is asked of the store. `disabled` is broken: it drops the focus.
@@ -216,12 +234,26 @@ function stateOf(el: HTMLButtonElement): 'held' | 'off' | 'hint' | 'on' | 'broke
   const said = el.getAttribute('aria-description');
   const { canUndo, canRedo } = probe.store!.getState();
   const step = el.dataset['testid'] === 'btn-undo' ? canUndo : canRedo;
-  if (el.hasAttribute('disabled')) return 'broken';
-  if (!el.hasAttribute('aria-disabled')) return said === null && step ? 'on' : 'broken';
-  if (!dimmed(el)) return 'broken';
-  if (said !== null) return 'hint';
+
+  if (el.hasAttribute('disabled')) {
+    return 'broken';
+  }
+
+  if (!el.hasAttribute('aria-disabled')) {
+    return said === null && step ? 'on' : 'broken';
+  }
+
+  if (!dimmed(el)) {
+    return 'broken';
+  }
+
+  if (said !== null) {
+    return 'hint';
+  }
+
   return step ? 'held' : 'off';
 }
+
 const states = () => [stateOf(undo()), stateOf(redo())];
 const HINT = 'Следующий шаг отмены — на схеме. Вернитесь к схеме, чтобы отменить его';
 const sheetUp = () => document.querySelector('.react-flow') !== null;
@@ -240,10 +272,12 @@ const pressUndo = () => fireEvent.keyDown(document, { key: 'z', code: 'KeyZ', ct
 const pressRedo = () =>
   fireEvent.keyDown(document, { key: 'Z', code: 'KeyZ', ctrlKey: true, shiftKey: true });
 const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 30))));
+
 /** The wait of that reversal is over: what must not happen after it is looked at only then. */
 async function waitOver(wait: Promise<unknown>) {
   let over = false;
   const done = () => void (over = true);
+
   void wait.then(done, done);
   await waitFor(() => expect(over, 'the wait of the reversal is over').toBe(true));
 }
@@ -264,8 +298,10 @@ function pressReverse() {
 
 async function reverseParked(world: Awaited<ReturnType<typeof open>>) {
   const held = world.storage.hold('readText', isC);
+
   pressReverse();
   await held.reached;
+
   return held;
 }
 
@@ -276,9 +312,13 @@ async function enterContracts() {
   );
   await waitFor(() => expect(sheetUp()).toBe(false));
 }
+
 const back = () =>
   waitFor(() => {
-    if (!sheetUp()) fireEvent.keyDown(document, { key: 'Escape' });
+    if (!sheetUp()) {
+      fireEvent.keyDown(document, { key: 'Escape' });
+    }
+
     expect(sheetUp()).toBe(true);
   });
 
@@ -288,13 +328,19 @@ function record(el: HTMLButtonElement) {
   const changed: string[] = [];
   const take = (list: MutationRecord[]) => {
     changed.push(...list.map((m) => m.attributeName!));
-    if (list.length > 0) seen.push(stateOf(el));
+
+    if (list.length > 0) {
+      seen.push(stateOf(el));
+    }
   };
+
   const observer = new MutationObserver(take);
+
   observer.observe(el, {
     attributes: true,
     attributeFilter: ['aria-disabled', 'disabled', 'class'],
   });
+
   return {
     seen,
     changed,
@@ -318,24 +364,28 @@ describe('S-2: a press of a held button does nothing', () => {
     const world = await open();
     const user = userEvent.setup();
     const press = async () => {
-      if (way === 'mouse') await user.click(button(id));
-      else {
+      if (way === 'mouse') {
+        await user.click(button(id));
+      } else {
         act(() => button(id).focus());
         await user.keyboard(way);
       }
     };
+
     stepEachWay();
     const bytes = async () => [
       await world.storage.inner.readText(world.sPath),
       await world.storage.inner.readText(world.cPath),
     ];
     const held = await reverseParked(world);
+
     // the autosave of the steps (1 s after the last one) lands before the bytes are taken, not during the press
     await waitFor(async () =>
       expect(await world.storage.inner.readText(world.sPath)).toContain('"name": "Y"'),
     );
     const before = await bytes();
     const { schema } = state();
+
     expect(states()).toEqual(['held', 'held']);
     await press();
     expect(state().schema).toBe(schema);
@@ -362,6 +412,7 @@ describe('S-3, S-4, S-9: the contracts view', () => {
     act(() => probe.hold!(true));
     expect(states()).toEqual(['held', 'off']);
     const doc = state().contracts;
+
     fireEvent.click(undo());
     pressUndo();
     expect(state().contracts).toBe(doc);
@@ -374,6 +425,7 @@ describe('S-3, S-4, S-9: the contracts view', () => {
     act(() => probe.hold!(true));
     expect(states()).toEqual(['off', 'held']);
     const undone = state().contracts;
+
     fireEvent.click(redo());
     pressRedo();
     expect(state().contracts).toBe(undone);
@@ -384,8 +436,10 @@ describe('S-3, S-4, S-9: the contracts view', () => {
 
   it('S-4: the hint about a step on the schema is stronger than the wait', async () => {
     const world = await open();
+
     setName('Z');
     const held = await reverseParked(world);
+
     expect(states()).toEqual(['held', 'off']);
     await enterContracts();
     expect(states()).toEqual(['hint', 'off']);
@@ -398,6 +452,7 @@ describe('S-3, S-4, S-9: the contracts view', () => {
   it('S-9: the wait ends in the contracts view', async () => {
     const world = await open();
     const held = await reverseParked(world);
+
     await enterContracts();
     expect(states()).toEqual(['off', 'off']);
     await act(async () => held.release());
@@ -413,8 +468,10 @@ describe('S-5, S-7: the start of the wait', () => {
   it('S-5: the first step appears during the wait: off -> held, never on', async () => {
     const world = await open();
     const held = await reverseParked(world);
+
     expect(states()).toEqual(['off', 'off']);
     const log = record(undo());
+
     setName('Z');
     expect(states()).toEqual(['held', 'off']);
     setName('ZZ');
@@ -430,8 +487,10 @@ describe('S-5, S-7: the start of the wait', () => {
       await open();
       stepEachWay();
       const el = button(id);
+
       act(() => el.focus());
       const log = record(el);
+
       act(() => probe.hold!(true));
       expect(document.activeElement).toBe(el);
       expect(stateOf(el)).toBe('held');
@@ -454,14 +513,19 @@ describe('S-8: any outcome gives the buttons back to the history', () => {
     ['no chunk', 'on', /Изменение не применено/],
     ['exception', 'on', null],
   ];
+
   it.each(cases)('%s: undo is on, redo is %s', async (outcome, redoAfter, message) => {
     const thrown: unknown[] = [];
     const onThrown = (e: unknown) => thrown.push(e);
+
     process.on('unhandledRejection', onThrown);
+
     try {
       const world = await open(outcome === 'corrupt' ? '{ not json' : undefined);
+
       stepEachWay();
       let finish: () => void;
+
       if (outcome === 'no chunk' || outcome === 'exception') {
         loader.override = () =>
           new Promise((resolve, reject) => {
@@ -470,19 +534,27 @@ describe('S-8: any outcome gives the buttons back to the history', () => {
         pressReverse();
       } else {
         const held = await reverseParked(world);
+
         finish = () => (outcome === 'io' ? held.fail() : held.release());
       }
+
       expect(states()).toEqual(['held', 'held']);
       await act(async () => finish());
       await waitFor(() => expect(states()).toEqual(['on', redoAfter]));
       expect(fromOfE1()).toBe(outcome === 'done' ? 'b' : 'a');
       const text = document.body.textContent ?? '';
-      if (message !== null) expect(text).toMatch(message);
-      else expect(text).not.toMatch(/не развёрнута|не применено/);
+
+      if (message !== null) {
+        expect(text).toMatch(message);
+      } else {
+        expect(text).not.toMatch(/не развёрнута|не применено/);
+      }
+
       // the button is not only drawn as available
       fireEvent.click(undo());
       expect([nameOfA(), fromOfE1()]).toEqual(outcome === 'done' ? ['Y', 'a'] : ['A', 'a']);
       const due = outcome === 'exception' ? ['boom'] : [];
+
       // the exception that is due is an event; that there is nothing else is looked at after the pause
       await waitFor(() => expect(thrown).toHaveLength(due.length));
       await settle();
@@ -497,9 +569,11 @@ describe('S-10: another schema does not inherit the wait', () => {
   // SSD-822: Beta opens only after the reversal of Alpha
   it('Beta opens after the read of Alpha, and its buttons are free from the start', async () => {
     const world = await open();
+
     setName('Z');
     const held = await reverseParked(world);
     const wait = loader.last!;
+
     expect(states()).toEqual(['held', 'off']);
     fireEvent.click(screen.getByText('Beta'));
     await settle();
@@ -512,6 +586,7 @@ describe('S-10: another schema does not inherit the wait', () => {
     setName('BZ');
     expect(states()).toEqual(['on', 'off']);
     const log = record(undo());
+
     await settle();
     log.stop();
     expect(log.changed).toEqual([]);
@@ -521,14 +596,17 @@ describe('S-10: another schema does not inherit the wait', () => {
 
 describe('S-11: nothing to wait for', () => {
   const NEWER = JSON.stringify({ formatVersion: 999, schemaId: 'x', edges: {} });
+
   it.each([
     ['in memory', undefined, 'ready'],
     ['a newer version, already known', NEWER, 'blocked'],
   ] as const)('%s: aria-disabled never appears', async (_, cText, phase) => {
     const world = await open(cText);
+
     fireEvent.click(screen.getByTestId('pick-e1'));
     await enterContracts();
     await waitFor(() => expect(state().contracts.kind).toBe(phase));
+
     if (phase === 'ready') {
       // a step of the contracts keeps the document in memory after the return
       removeC1();
@@ -537,11 +615,13 @@ describe('S-11: nothing to wait for', () => {
       await back();
       setName('Z');
     }
+
     expect(state().contracts.kind).toBe(phase);
     expect(states()).toEqual(['on', 'off']);
     const reads = () => world.storage.log.filter((c) => c.op === 'readText' && isC(c.path)).length;
     const before = reads();
     const log = record(undo());
+
     pressReverse();
     await settle();
     log.stop();
@@ -552,9 +632,11 @@ describe('S-11: nothing to wait for', () => {
 
   it('control: the same record sees a real wait', async () => {
     const world = await open();
+
     setName('Z');
     const log = record(undo());
     const held = await reverseParked(world);
+
     await act(async () => held.release());
     await waitFor(() => expect(fromOfE1()).toBe('b'));
     await waitFor(() => expect(undo().getAttribute('aria-disabled')).toBeNull());
@@ -575,6 +657,7 @@ describe('S-11: nothing to wait for', () => {
           .filter((n) => n !== 'type' && n !== 'class' && !n.startsWith('data-'))
           .sort()
           .map((n) => `${n}=${el.getAttribute(n)}`);
+
         return [...own, ...(dimmed(el) ? ['dimmed'] : [])];
       });
     const UNDO = ['aria-keyshortcuts=Control+Z', 'aria-label=Отменить'];
@@ -586,6 +669,7 @@ describe('S-11: nothing to wait for', () => {
       'dimmed',
     ];
     const off = (own: string[]) => ['aria-disabled=true', ...own, 'dimmed'];
+
     await open();
     expect(seen()).toEqual([off(UNDO), off(REDO)]);
     stepEachWay();

@@ -7,6 +7,7 @@ import { createEditorStore, type EditorStore } from './store';
 /** A clock the test drives by hand. */
 export function clock(start = 1_000_000) {
   let t = start;
+
   return {
     now: () => t,
     set: (value: number) => (t = value),
@@ -90,13 +91,16 @@ export function readyStore(doc: ContractsFile = contractsDoc(), schema = contrac
   const c = clock();
   const store = createEditorStore(schema, { now: c.now });
   const token = store.getState().beginContractsLoad();
+
   store.getState().settleContractsLoad(token, { kind: 'doc', doc });
+
   return { store, c };
 }
 
 /** The documents of the store as the writer would write them: the comparison the lead decided on (CT-05). */
 export function written(store: EditorStore): { schema: string; contracts: string | null } {
   const { schema, contracts } = store.getState();
+
   return {
     schema: serializeSchema(schema),
     contracts: contracts.kind === 'ready' ? serializeContracts(contracts.doc) : null,
@@ -105,7 +109,11 @@ export function written(store: EditorStore): { schema: string; contracts: string
 
 export function readyDoc(store: EditorStore): ContractsFile {
   const { contracts } = store.getState();
-  if (contracts.kind !== 'ready') throw new Error(`The contracts are ${contracts.kind}`);
+
+  if (contracts.kind !== 'ready') {
+    throw new Error(`The contracts are ${contracts.kind}`);
+  }
+
   return contracts.doc;
 }
 

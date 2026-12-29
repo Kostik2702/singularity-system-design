@@ -45,6 +45,7 @@ export const selectionKey = (selection: ContractSelection): string => JSON.strin
 
 function endOf(graph: SchemaGraph, id: string): EndInfo {
   const node = graph.nodes.find((n) => n.id === id);
+
   return { id, name: node?.name ?? '', type: node?.type ?? '' };
 }
 
@@ -56,7 +57,10 @@ function sameGroups(
   a: readonly QueueMessageGroup[] | null,
   b: readonly QueueMessageGroup[] | null,
 ): boolean {
-  if (a === null || b === null) return a === b;
+  if (a === null || b === null) {
+    return a === b;
+  }
+
   return (
     a.length === b.length &&
     a.every(
@@ -82,6 +86,7 @@ function sameSlice(a: ContractsSlice, b: ContractsSlice): boolean {
     a.edges.length === b.edges.length &&
     a.edges.every((e, i) => {
       const o = b.edges[i]!;
+
       return (
         e.id === o.id &&
         e.type === o.type &&
@@ -114,18 +119,25 @@ export function createContractsSliceSnapshot(
     phase: unknown;
     slice: ContractsSlice;
   } | null = null;
+
   return () => {
     const { schema, contracts: phase } = store.getState();
     const { nodes, edges } = schema;
+
     if (last !== null && last.nodes === nodes && last.edges === edges && last.phase === phase) {
       return last.slice;
     }
+
     const graph: SchemaGraph = { nodes, edges };
     const doc = phase.kind === 'ready' ? phase.doc : null;
     const ids = selection.kind === 'edge' ? [selection.edgeId] : selection.edges;
     const sliceEdges = ids.flatMap((id): SliceEdge[] => {
       const edge = edges.find((e) => e.id === id);
-      if (edge === undefined) return [];
+
+      if (edge === undefined) {
+        return [];
+      }
+
       return [
         {
           id: edge.id,
@@ -139,11 +151,17 @@ export function createContractsSliceSnapshot(
       ];
     });
     let queueId: string | null = null;
-    if (selection.kind === 'chain') queueId = selection.queueId;
-    else {
+
+    if (selection.kind === 'chain') {
+      queueId = selection.queueId;
+    } else {
       const only = sliceEdges[0];
-      if (only?.queueEnd) queueId = (only.queueEnd === 'from' ? only.from : only.to).id;
+
+      if (only?.queueEnd) {
+        queueId = (only.queueEnd === 'from' ? only.from : only.to).id;
+      }
     }
+
     const next: ContractsSlice = {
       selection,
       edges: sliceEdges,
@@ -158,7 +176,9 @@ export function createContractsSliceSnapshot(
       graph,
     };
     const slice = last !== null && sameSlice(last.slice, next) ? last.slice : next;
+
     last = { nodes, edges, phase, slice };
+
     return slice;
   };
 }
@@ -173,6 +193,7 @@ export function useContractsSlice(
     () => createContractsSliceSnapshot(store, JSON.parse(key) as ContractSelection),
     [store, key],
   );
+
   return useSyncExternalStore(store.subscribe, getSnapshot);
 }
 
@@ -184,6 +205,7 @@ export function usePhaseKind(store: EditorStore): PhaseKind {
 export function useBlock(store: EditorStore): ContractsBlock | null {
   return useSyncExternalStore(store.subscribe, () => {
     const phase = store.getState().contracts;
+
     return phase.kind === 'blocked' ? phase.block : null;
   });
 }

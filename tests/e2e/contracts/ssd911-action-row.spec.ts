@@ -27,11 +27,13 @@ async function openList(page: Page, contracts: Record<string, unknown>[]) {
   await enterContracts(page);
   await expect(tid(page, 'contract-row').first()).toBeVisible();
 }
+
 async function openRead(page: Page, body: unknown[] = fields(50)) {
   await openList(page, [http('c1', { method: 'POST', path: '/one', title: 'One', body })]);
   await tid(page, 'contract-row').first().locator('[data-row-key]').click();
   await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
 }
+
 async function openEdit(page: Page, body: unknown[] = fields(50)) {
   await openRead(page, body);
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
@@ -42,21 +44,32 @@ async function openEdit(page: Page, body: unknown[] = fields(50)) {
 async function scrollArea(page: Page, to: number | 'end'): Promise<void> {
   const got = await bar(page).evaluate(async (el, to) => {
     let area = el.parentElement!;
-    while (!/auto|scroll/.test(getComputedStyle(area).overflowY)) area = area.parentElement!;
+
+    while (!/auto|scroll/.test(getComputedStyle(area).overflowY)) {
+      area = area.parentElement!;
+    }
+
     const frame = () => new Promise((done) => requestAnimationFrame(done));
     let last = '';
+
     for (let i = 0, still = 0; i < 300 && still < 8; i++) {
       // высота невиденных строк приблизительная, поэтому конец задаётся заново на каждом кадре
       area.scrollTop = to === 'end' ? area.scrollHeight : to;
       await frame();
       const now = `${area.scrollTop} ${area.scrollHeight} ${el.getBoundingClientRect().top}`;
+
       still = now === last ? still + 1 : 0;
       last = now;
     }
+
     return { top: area.scrollTop, max: area.scrollHeight - area.clientHeight };
   }, to);
-  if (to === 'end') expect(got.top).toBeGreaterThan(got.max - 1);
-  else expect(got.top).toBe(to);
+
+  if (to === 'end') {
+    expect(got.top).toBeGreaterThan(got.max - 1);
+  } else {
+    expect(got.top).toBe(to);
+  }
 }
 
 /**
@@ -68,29 +81,46 @@ function strip(page: Page, from: number, to: number, step = 1) {
   return bar(page).evaluate(
     (el, [from, to, step]) => {
       let area = el.parentElement!;
-      while (!/auto|scroll/.test(getComputedStyle(area).overflowY)) area = area.parentElement!;
+
+      while (!/auto|scroll/.test(getComputedStyle(area).overflowY)) {
+        area = area.parentElement!;
+      }
+
       const sheet = el.parentElement!;
       const a = area.getBoundingClientRect();
       const s = sheet.getBoundingClientRect();
       const xs = [s.left + 1.5, s.left + 8.5, s.right - 8.5, s.right - 1.5];
-      for (let x = s.left + 12; x < s.right - 10; x += 7) xs.push(x);
+
+      for (let x = s.left + 12; x < s.right - 10; x += 7) {
+        xs.push(x);
+      }
+
       const seen = { bar: 0, sheet: 0, area: 0 };
       const foreign: string[] = [];
-      for (let y = a.top + from! + 0.5; y < a.top + to!; y += step!)
+
+      for (let y = a.top + from! + 0.5; y < a.top + to!; y += step!) {
         for (const x of xs) {
           // один верхний элемент, без всего стека под точкой: на этом тест не укладывался в срок на CI (SSD-950)
           const top = document.elementFromPoint(x, y)!;
-          if (el.contains(top)) seen.bar++;
-          else if (top === sheet) seen.sheet++;
-          else if (top === area) seen.area++;
-          else
-            // подпись нужна только первым точкам (в сообщении о падении): textContent крупного предка дорог
+
+          if (el.contains(top)) {
+            seen.bar++;
+          } else if (top === sheet) {
+            seen.sheet++;
+          } else if (top === area) {
+            seen.area++;
+          } else
+          // подпись нужна только первым точкам (в сообщении о падении): textContent крупного предка дорог
+          {
             foreign.push(
               foreign.length < 5
                 ? `${Math.round(x)},${Math.round(y - a.top)} ${top.tagName} ${top.textContent.slice(0, 20)}`
                 : '',
             );
+          }
         }
+      }
+
       return { gap: el.getBoundingClientRect().top - a.top, seen, foreign };
     },
     [from, to, step],
@@ -113,13 +143,17 @@ function barBackground(page: Page) {
       paint.fillStyle = 'transparent'; // непонятая холстом запись оставит его, и проверка покраснеет
       paint.fillStyle = getComputedStyle(el).backgroundColor;
       paint.fillRect(0, 0, 1, 1);
+
       return {
         token: getComputedStyle(root).getPropertyValue('--color-panel'),
         alpha: paint.getImageData(0, 0, 1, 1).data[3]!,
       };
     };
+
     const got = { dark: read('dark'), light: read('light') };
+
     root.setAttribute('data-theme', was);
+
     return got;
   });
 }
@@ -127,6 +161,7 @@ function barBackground(page: Page) {
 async function expectStuck(page: Page, at: number | 'end') {
   await scrollArea(page, at);
   const top = await strip(page, 0, 47);
+
   expect(Math.abs(top.gap), `зазор над строкой при прокрутке ${at}: ${top.gap}`).toBeLessThan(0.5);
   expect(top.foreign.slice(0, 5), `в верхних 47 px при прокрутке ${at}`).toEqual([]);
   expect(top.seen.bar).toBeGreaterThan(1000);
@@ -136,6 +171,7 @@ async function expectStuck(page: Page, at: number | 'end') {
   expect((await strip(page, 52, 200, 8)).foreign.length).toBeGreaterThan(50);
   // фон строки непрозрачный в обеих палитрах (AC-4): иначе вид виден сквозь неё
   const { dark, light } = await barBackground(page);
+
   expect(dark.token, 'контроль: палитра переключилась').not.toBe(light.token);
   expect([dark.alpha, light.alpha], 'фон строки действий: тёмная, светлая').toEqual([255, 255]);
 }
@@ -147,14 +183,20 @@ test('S-1 список из 200 контрактов: строка действ�
     page,
     Array.from({ length: 200 }, (_, i) => http(`c${i}`, { path: `/p${i}` })),
   );
-  for (const at of [21, 200, 'end'] as const) await expectStuck(page, at);
+
+  for (const at of [21, 200, 'end'] as const) {
+    await expectStuck(page, at);
+  }
 });
 
 test('S-1 правка контракта с 50 полями: строка действий у самого верха, над ней ничего', async ({
   page,
 }) => {
   await openEdit(page);
-  for (const at of [21, 200, 'end'] as const) await expectStuck(page, at);
+
+  for (const at of [21, 200, 'end'] as const) {
+    await expectStuck(page, at);
+  }
 });
 
 test('S-1 просмотр контракта с 50 полями: строка действий у самого верха', async ({ page }) => {
@@ -164,6 +206,7 @@ test('S-1 просмотр контракта с 50 полями: строка �
 
 test('S-2 до 21 px строка действий едет вместе с листом, над ней только фон', async ({ page }) => {
   await openEdit(page);
+
   for (const [at, gap] of [
     [0, 21],
     [1, 20],
@@ -171,11 +214,17 @@ test('S-2 до 21 px строка действий едет вместе с ли
   ] as const) {
     await scrollArea(page, at);
     const got = await strip(page, 0, gap);
+
     expect(Math.abs(got.gap - gap), `прокрутка ${at}: зазор ${got.gap}`).toBeLessThan(0.5);
     expect(got.foreign, `прокрутка ${at}`).toEqual([]);
+
     // нажатие на границе пикселя уже достаётся строке, поэтому последний пиксель зазора за строку не считается
-    if (gap === 1) continue;
+    if (gap === 1) {
+      continue;
+    }
+
     const above = await strip(page, 0, gap - 1);
+
     expect(above.seen.bar, `прокрутка ${at}`).toBe(0);
     expect(above.seen.area + above.seen.sheet, `прокрутка ${at}`).toBeGreaterThan(1000);
   }
@@ -217,13 +266,16 @@ test('S-3 выключатель «Обяз.» и значки стоят по �
     page,
     ROWS.map((r, i) => ({ id: `f${i}`, type: 'string', required: i % 2 === 0, ...r.field })),
   );
+
   for (const [i, want] of ROWS.entries()) {
     const row = names(page).nth(i).locator('xpath=ancestor::tr[1]');
     const got = await row.evaluate((tr) => {
       const mid = (e: Element) => {
         const r = e.getBoundingClientRect();
+
         return r.top + r.height / 2;
       };
+
       const name = tr.querySelector('input')!;
       const controls = [
         tr.querySelector('[role=switch]')!,
@@ -239,12 +291,14 @@ test('S-3 выключатель «Обяз.» и значки стоят по �
             const inner = [...td.children].map((e) => {
               const r = e.getBoundingClientRect();
               const s = getComputedStyle(e);
+
               return [r.top - px(s.marginTop), r.bottom + px(s.marginBottom)] as const;
             });
             const own = getComputedStyle(td);
             // border-collapse: строке достаётся половина линии сверху и половина снизу (у последней своей линии нет)
             const under = (row: Element) => px(getComputedStyle(row).borderBottomWidth);
             const line = (under(tr.previousElementSibling ?? tr) + under(tr)) / 2;
+
             return (
               Math.max(...inner.map((x) => x[1])) -
               Math.min(...inner.map((x) => x[0])) +
@@ -254,6 +308,7 @@ test('S-3 выключатель «Обяз.» и значки стоят по �
             );
           }),
       );
+
       return {
         byFields,
         height: tr.getBoundingClientRect().height,
@@ -261,6 +316,7 @@ test('S-3 выключатель «Обяз.» и значки стоят по �
         off: controls.map((c) => Math.round((mid(c) - mid(name)) * 100) / 100),
       };
     });
+
     expect(
       Math.abs(got.height - (want.height ?? got.byFields)),
       `${want.title}: высота ${got.height}, по полям ${got.byFields}`,
@@ -282,6 +338,7 @@ test('S-6 Shift+Tab вверх по правке не прячет элемен�
   await names(page).nth(30).focus();
   const hidden: string[] = [];
   let inView = 0;
+
   for (let i = 1; i <= 160; i++) {
     await page.keyboard.press('Shift+Tab');
     const seen = await page.evaluate(async () => {
@@ -289,21 +346,33 @@ test('S-6 Shift+Tab вверх по правке не прячет элемен�
       const el = document.activeElement!;
       const bar = document.querySelector('[data-actions]')!;
       const sheet = bar.parentElement!;
-      if (!sheet.contains(el) || bar.contains(el)) return null;
+
+      if (!sheet.contains(el) || bar.contains(el)) {
+        return null;
+      }
+
       const e = el.getBoundingClientRect();
       const b = bar.getBoundingClientRect().bottom;
       const bottom = sheet.parentElement!.getBoundingClientRect().bottom;
+
       return {
         whole: e.top >= b - 0.5,
         shown: Math.min(e.bottom, bottom) - Math.max(e.top, b),
         what: `${el.tagName} ${el.getAttribute('aria-label') ?? ''}`,
       };
     });
-    if (seen === null) continue;
+
+    if (seen === null) {
+      continue;
+    }
+
     inView++;
-    if ((!seen.whole && seen.shown < 24) || seen.shown <= 0)
+
+    if ((!seen.whole && seen.shown < 24) || seen.shown <= 0) {
       hidden.push(`${i}: ${seen.what} видно ${seen.shown}`);
+    }
   }
+
   expect(inView, 'остановок внутри вида под строкой действий').toBeGreaterThan(140);
   expect(hidden).toEqual([]);
 });

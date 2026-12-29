@@ -12,6 +12,7 @@ const until = (check: () => void) => vi.waitFor(check, { timeout: 6000, interval
 
 async function start(prepare?: (w: World) => Promise<unknown>) {
   const w = await shop();
+
   await prepare?.(w);
   const { st, project } = await w.open();
   const session = createProjectSession({
@@ -20,9 +21,12 @@ async function start(prepare?: (w: World) => Promise<unknown>) {
     getAutosave: () => false,
     onLeave: vi.fn(),
   });
+
   session.start();
   const openId = () => session.getSnapshot().session?.schemaId ?? null;
+
   await until(() => expect(openId()).toBe(A.id));
+
   return {
     w,
     st,
@@ -37,6 +41,7 @@ async function start(prepare?: (w: World) => Promise<unknown>) {
     remove: (id: string) => session.remove(id),
   };
 }
+
 const kept = (file = 'b.json', owner = 'Оплата'): Notice => ({
   kind: 'deletedFileKept',
   name: 'Заказы',
@@ -72,9 +77,14 @@ describe('S-4: after A is deleted the message is about the file that was left', 
     ],
   ])('%s', async (_name, prepare, open, after) => {
     const s = await start();
-    if (open !== A.id) await s.choose(open);
+
+    if (open !== A.id) {
+      await s.choose(open);
+    }
+
     await prepare(s.w);
     const left = await s.w.get(A.file);
+
     expect(await s.remove(A.id)).toEqual({ ok: true });
     expect(s.notice()).toEqual(kept());
     expect(s.openId()).toBe(after);
@@ -114,17 +124,24 @@ describe('S-5: no message', () => {
     ],
   ])('%s', async (_name, prepare, left) => {
     const s = await start();
+
     await s.choose(D.id);
     await prepare(s.w);
     const content = (await s.w.has(A.file)) ? await s.w.get(A.file) : null;
+
     expect(await s.remove(A.id)).toEqual({ ok: true });
     expect(s.notice()).toBeNull();
     expect(s.list()).not.toContain(A.id);
-    if (left === null) expect(await s.w.has(A.file)).toBe(false);
-    else expect(await s.w.get(A.file)).toBe(content);
+
+    if (left === null) {
+      expect(await s.w.has(A.file)).toBe(false);
+    } else {
+      expect(await s.w.get(A.file)).toBe(content);
+    }
   });
   it('the removal of a.json fails', async () => {
     const s = await start();
+
     await s.choose(D.id);
     s.st.break('remove', A.file);
     await s.remove(A.id);
@@ -136,12 +153,15 @@ describe('S-5: no message', () => {
 describe('S-6: the owner deleted right after', () => {
   it('B confirmed while A was being deleted: no message is left', async () => {
     const s = await start();
+
     await s.choose(D.id);
     await swap(s.w);
     const gate = deferred();
+
     s.st.before('writeText', 'project.json', 1, () => gate.promise);
     const first = s.remove(A.id);
     const second = s.remove(B.id);
+
     gate.release();
     await Promise.all([first, second]);
     expect(s.list()).toEqual([D.id]);
@@ -156,6 +176,7 @@ describe('S-8: the name to give back and the title of the owner', () => {
       await w.move(B.file, 'schemas/sub/b.json');
       await w.edit((e) => e.map((x) => (x.id === B.id ? { ...x, file: 'schemas/sub/b.json' } : x)));
     });
+
     await s.choose(D.id);
     await s.w.swap(A.file, 'schemas/sub/b.json');
     await s.remove(A.id);
@@ -166,6 +187,7 @@ describe('S-8: the name to give back and the title of the owner', () => {
     ['renamed in project.json after the opening', 'Новое', 'Новое'],
   ])('%s', async (_name, name, shown) => {
     const s = await start();
+
     await s.choose(D.id);
     await swap(s.w);
     await s.w.edit((e) => e.map((x) => (x.id === B.id ? { ...x, name } : x)));

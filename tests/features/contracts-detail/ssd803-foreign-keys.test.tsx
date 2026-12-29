@@ -34,14 +34,17 @@ vi.setConfig({ testTimeout: 60_000 });
 
 vi.mock('../../../src/canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../src/canvas')>();
+
   function Canvas() {
     const select = useEditor((state) => state.select);
+
     return (
       <button data-testid="pick-e1" onClick={() => select({ nodes: [], edges: ['e1'] })}>
         e1
       </button>
     );
   }
+
   return { ...original, Canvas };
 });
 
@@ -68,6 +71,7 @@ const VALUES: unknown[] = [404, '404', null, { a: 1 }, [{ a: 1 }, 'NOT_FOUND'], 
 /** A project of the schemas «Заказы» and «Склад», each with one edge; the contracts by schema. */
 async function seed(...contracts: Raw[][]) {
   const storage = new MemoryStorage();
+
   await storage.mkdir('/config/app');
   await saveSettings(storage, SETTINGS_PATH, {
     ...DEFAULT_SETTINGS,
@@ -77,9 +81,11 @@ async function seed(...contracts: Raw[][]) {
   await storage.mkdir(DEFAULT_PROJECTS_ROOT);
   let project = unwrap(await createProject(storage, DEFAULT_PROJECTS_ROOT, 'Shop'));
   const files: { path: string; text: string }[] = [];
+
   for (const [i, name] of ['Заказы', 'Склад'].entries()) {
     const list = contracts[i] ?? [];
     const added = unwrap(await createSchema(storage, project, name));
+
     project = unwrap(
       await saveSchema(storage, added.project, {
         ...added.schema,
@@ -99,16 +105,22 @@ async function seed(...contracts: Raw[][]) {
         layout: { nodes: { a: { x: 0, y: 0 }, b: { x: 200, y: 0 } }, edges: {} },
       }),
     );
-    if (list.length === 0) continue;
+
+    if (list.length === 0) {
+      continue;
+    }
+
     const path = `${project.dir}/${contractsFileOf(project.manifest.schemas[i]!.file)}`;
     const text = JSON.stringify({
       formatVersion: 1,
       schemaId: added.schema.id,
       edges: { e1: list },
     });
+
     storage.putFile(path, text);
     files.push({ path, text });
   }
+
   return { storage, project, files };
 }
 
@@ -119,6 +131,7 @@ const failure = () => screen.queryByRole('alert');
 
 async function openProject(storage: MemoryStorage) {
   const platform = makePlatform(storage);
+
   render(<App platform={async () => platform} />);
   await user().click(await screen.findByTestId('project-row'));
   await screen.findByTestId('title-block');
@@ -129,6 +142,7 @@ async function openDetail(storage: MemoryStorage) {
   fireEvent.click(await screen.findByTestId('pick-e1'));
   fireEvent.click(await screen.findByTestId('contracts-entry'));
   const row = await screen.findByTestId('contract-row');
+
   await user().click(row.querySelector<HTMLElement>('[data-row-key]')!);
   // the detail, or what is on the screen when it cannot be drawn
   await waitFor(() => expect(screen.queryByTestId('contract-detail') ?? failure()).not.toBeNull());
@@ -136,13 +150,16 @@ async function openDetail(storage: MemoryStorage) {
     failure()?.textContent ?? null,
     'the detail is drawn, no failure on the screen',
   ).toBeNull();
+
   return screen.getByTestId('contract-detail');
 }
 
 /** The cells of the errors table of the detail, row by row. */
 function errorCells(detail: HTMLElement): string[][] {
   const section = detail.querySelector<HTMLElement>('[data-section="errors"]');
+
   expect(section, 'the section of errors').not.toBeNull();
+
   return within(section!)
     .getAllByRole('row')
     .slice(1)
@@ -151,16 +168,19 @@ function errorCells(detail: HTMLElement): string[][] {
 
 describe('SSD-803 S-9: the detail does not show a foreign status', () => {
   const cases = Object.keys(BASES).flatMap((form) => VALUES.map((value) => ({ form, value })));
+
   it.each(cases)('$form, status $value', async ({ form, value }) => {
     const row = { id: 'e1', status: value, description: 'нет' };
     const { storage } = await seed([{ ...BASES[form], errors: [row] }]);
     const detail = await openDetail(storage);
+
     expect(errorCells(detail)).toEqual([['', 'нет']]);
   });
 
   it('control: the own code is shown next to a foreign status', async () => {
     const row = { id: 'e1', code: 'E_SIZE', status: { a: 1 }, description: 'велик' };
     const { storage } = await seed([{ ...BASES['generic'], errors: [row] }]);
+
     expect(errorCells(await openDetail(storage))).toEqual([['E_SIZE', 'велик']]);
   });
 });
@@ -171,6 +191,7 @@ it.each([['5'], [{ a: 1 }], [[{ a: 1 }]], [5], [null], ['']])(
     const row = { id: 'e1', status: 'ABORTED', code, description: 'сбой' };
     const { storage } = await seed([{ ...GRPC, errors: [row] }]);
     const detail = await openDetail(storage);
+
     expect(errorCells(detail)).toEqual([['ABORTED', 'сбой']]);
   },
 );
@@ -185,12 +206,14 @@ describe('SSD-803 S-11: an edit of another place keeps the foreign key on the di
     message: { name: 'ping', direction: 'forward', when: { a: 1 } },
     errors: [{ id: 'e1', status: [{ a: 1 }], description: 'нет' }],
   };
+
   it.each([
     ['generic, an object', generic({ a: 1 })],
     ['generic, null', generic(null)],
     ['websocket, a list and `when` of the first message', socket],
   ])('%s', async (_name, contract) => {
     const { storage, files } = await seed([contract]);
+
     await openDetail(storage);
     await user().click(await screen.findByRole('button', { name: 'Изменить' }));
     fireEvent.change(screen.getByLabelText('Описание поведения'), { target: { value: 'новое' } });
@@ -202,10 +225,12 @@ describe('SSD-803 S-11: an edit of another place keeps the foreign key on the di
     const saved = JSON.parse(await storage.readText(files[0]!.path)) as {
       edges: Record<string, Raw[]>;
     };
+
     expect(saved.edges['e1']).toEqual([{ ...contract, description: 'новое' }]);
     // a new run of the app reads what was written
     cleanup();
     const detail = await openDetail(storage);
+
     expect(within(detail).getByText('новое')).toBeTruthy();
     expect(errorCells(detail)).toEqual([['', 'нет']]);
   });
@@ -220,6 +245,7 @@ it('SSD-803 S-1: one unusual row in a schema that is not open does not lose the 
       { ...BASES['generic'], id: 'c2', title: 'Соседний' },
     ],
   );
+
   await openProject(storage);
   await user().click(await screen.findByTestId('btn-export'));
   await user().click(await screen.findByRole('radio', { name: /Весь проект/ }));
@@ -231,14 +257,20 @@ it('SSD-803 S-1: one unusual row in a schema that is not open does not lose the 
   );
   expect(screen.queryByTestId('export-error')?.textContent ?? null, 'the export error').toBeNull();
   const listed = screen.getAllByTestId('export-result-file').map((el) => el.textContent);
+
   expect(listed).toHaveLength(3);
   expect(listed[2]).toContain('index.md');
   const stem = (i: number) => project.manifest.schemas[i]!.file.replace(/^.*\/|\.json$/g, '');
   const store = await storage.readText(`${project.dir}/export/${stem(1)}.md`);
+
   expect(store).toContain('Остатки');
   expect(store).toContain('Соседний');
   expect(store.split('\n')).toContain('|  | нет |');
   expect(await storage.readText(`${project.dir}/export/${stem(0)}.md`)).toContain('Свой');
-  for (const file of files) expect(await storage.readText(file.path)).toBe(file.text);
+
+  for (const file of files) {
+    expect(await storage.readText(file.path)).toBe(file.text);
+  }
+
   expect(files).toHaveLength(2);
 });

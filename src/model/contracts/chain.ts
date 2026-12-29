@@ -35,16 +35,29 @@ export function chainMessages(
   );
   // The first copy of an edge, a role and a key stands for it: a repeat is FR-61, not a second item.
   const slot = new Map<string, QueueMember>();
+
   for (const m of members) {
     const k = JSON.stringify([m.copy.edgeId, m.copy.role, m.channel, m.name]);
-    if (!slot.has(k)) slot.set(k, m);
+
+    if (!slot.has(k)) {
+      slot.set(k, m);
+    }
   }
+
   const found: { item: ChainItem; name: string; channel: string; publisherOnFirst: boolean }[] = [];
+
   for (const pub of slot.values()) {
-    if (pub.copy.role !== 'publishes') continue;
+    if (pub.copy.role !== 'publishes') {
+      continue;
+    }
+
     const otherEdge = pub.copy.edgeId === firstId ? secondId : firstId;
     const reader = slot.get(JSON.stringify([otherEdge, 'reads', pub.channel, pub.name]));
-    if (reader === undefined || pub.copy.edgeId === otherEdge) continue;
+
+    if (reader === undefined || pub.copy.edgeId === otherEdge) {
+      continue;
+    }
+
     found.push({
       item: {
         key: { queueId: chain.queueId, channel: pub.channel, name: pub.name },
@@ -56,12 +69,14 @@ export function chainMessages(
       publisherOnFirst: pub.copy.edgeId === firstId,
     });
   }
+
   found.sort(
     (a, b) =>
       compareCodePoints(a.name, b.name) ||
       compareCodePoints(a.channel, b.channel) ||
       Number(b.publisherOnFirst) - Number(a.publisherOnFirst),
   );
+
   return { items: found.map((f) => f.item), conflicts: countConflicts(slot.values(), firstId) };
 }
 
@@ -69,20 +84,29 @@ export function chainMessages(
 function countConflicts(members: Iterable<QueueMember>, firstId: string): number {
   // Nested maps: a joined string could not tell channel `a` + name `b:c` from channel `a:b` + name `c`.
   const byChannel = new Map<string, Map<string, [QueueMember[], QueueMember[]]>>();
+
   for (const m of members) {
     const byName = byChannel.get(m.channel) ?? new Map<string, [QueueMember[], QueueMember[]]>();
+
     byChannel.set(m.channel, byName);
     const sides = byName.get(m.name) ?? [[], []];
+
     byName.set(m.name, sides);
     sides[m.copy.edgeId === firstId ? 0 : 1].push(m);
   }
+
   let conflicts = 0;
+
   for (const byName of byChannel.values()) {
     for (const [first, second] of byName.values()) {
       // Two roles of one edge are not compared with each other. With one edge twice `second` stays empty.
       const differs = first.some((a) => second.some((b) => !sameContent(a.raw, b.raw)));
-      if (differs) conflicts += 1;
+
+      if (differs) {
+        conflicts += 1;
+      }
     }
   }
+
   return conflicts;
 }

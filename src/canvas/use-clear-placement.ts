@@ -13,6 +13,7 @@ export function useClearPlacement(
   stamp: RefObject<Element | null>,
 ): () => CornerAt {
   const { screenToFlowPosition } = useReactFlow();
+
   return () =>
     placeClear(view.current, stamp.current, (screen) =>
       screenToFlowPosition(screen, { snapToGrid: false }),

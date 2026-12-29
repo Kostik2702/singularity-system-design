@@ -17,6 +17,7 @@ const steps: SequenceStep[] = [
 describe('Sequence', () => {
   it('full: шапки дорожек, линии жизни, подпись под стрелкой', () => {
     const { container } = render(<Sequence label="Flow" lanes={lanes} steps={steps} />);
+
     expect(screen.getByText('Client')).toBeTruthy();
     expect(screen.getByText('DB')).toBeTruthy();
     expect(container.querySelectorAll('i')).toHaveLength(3);
@@ -28,6 +29,7 @@ describe('Sequence', () => {
     const { container } = render(
       <Sequence mode="compact" label="Flow" lanes={lanes} steps={steps} />,
     );
+
     expect(screen.queryByText('Client')).toBeNull();
     expect(container.querySelectorAll('i')).toHaveLength(0);
     expect(screen.queryByText('body')).toBeNull();
@@ -39,6 +41,7 @@ describe('Sequence', () => {
     render(<Sequence label="Flow" lanes={lanes} steps={steps} />);
     const list = screen.getByRole('list', { name: 'Flow' });
     const items = within(list).getAllByRole('listitem');
+
     expect(items).toHaveLength(2);
     expect(items[0]?.textContent).toContain('Client → Server:');
     expect(items[0]?.textContent).toContain('POST /x');
@@ -47,6 +50,7 @@ describe('Sequence', () => {
   it('шаг занимает столбцы от меньшей дорожки до большей независимо от направления', () => {
     render(<Sequence label="Flow" lanes={lanes} steps={steps} />);
     const [one, two] = screen.getAllByRole('listitem');
+
     expect((one as HTMLElement).style.gridColumn).toBe('1 / 4');
     expect((two as HTMLElement).style.gridColumn).toBe('1 / 6');
     expect((two as HTMLElement).style.gridRow).toBe('2');
@@ -57,6 +61,7 @@ describe('Sequence', () => {
     const [one, two] = screen.getAllByRole('listitem');
     const arrow = (li: HTMLElement | undefined) =>
       li?.querySelector<HTMLElement>('span[aria-hidden="true"]')?.className ?? '';
+
     expect(arrow(one)).toContain('after:right-[-1px]');
     expect(arrow(one)).not.toContain('border-dashed');
     expect(arrow(two)).toContain('after:left-[-1px]');
@@ -70,6 +75,7 @@ describe('Sequence', () => {
       .map((li) => li.querySelector<HTMLElement>('span[aria-hidden="true"]')?.className ?? '');
     const toRight = 'forced-colors:after:[clip-path:polygon(0_0,100%_50%,0_100%)]';
     const toLeft = 'forced-colors:after:[clip-path:polygon(100%_0,0_50%,100%_100%)]';
+
     expect(right?.split(' ')).toContain(toRight);
     expect(right?.split(' ')).not.toContain(toLeft);
     expect(left?.split(' ')).toContain(toLeft);
@@ -78,6 +84,7 @@ describe('Sequence', () => {
 
   it('без SVG и без классов react-flow; нет шагов и нет дорожек не падают', () => {
     const { container, rerender } = render(<Sequence label="Flow" lanes={lanes} steps={steps} />);
+
     expect(container.querySelector('svg')).toBeNull();
     expect(container.innerHTML).not.toContain('react-flow');
     rerender(<Sequence label="Flow" lanes={[]} steps={[]} />);
@@ -92,6 +99,7 @@ describe('Sequence', () => {
     const { container, rerender } = render(
       <Sequence mode="compact" label="Flow" lanes={lanes} steps={titled} />,
     );
+
     expect(screen.getByText('POST /x').getAttribute('title')).toBe('POST /x');
     expect(screen.getByText('200').hasAttribute('title')).toBe(false);
     rerender(<Sequence label="Flow" lanes={lanes} steps={titled} />);

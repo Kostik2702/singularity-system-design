@@ -30,8 +30,13 @@ function setup({ doc = contractsDoc() as ContractsFile, autosave = false } = {})
   const answer = (entry: string, steps: Step[]) => {
     log.push(entry);
     const step = steps.shift() ?? {};
+
     step.during?.();
-    if (step.fail) throw Object.assign(new Error(entry), step.fail);
+
+    if (step.fail) {
+      throw Object.assign(new Error(entry), step.fail);
+    }
+
     return step.ok;
   };
 
@@ -46,6 +51,7 @@ function setup({ doc = contractsDoc() as ContractsFile, autosave = false } = {})
 
     return 'contracts';
   };
+
   const persistence = createPersistence({
     store,
     saveSchema: async (_schema, onlyGone) =>
@@ -58,8 +64,10 @@ function setup({ doc = contractsDoc() as ContractsFile, autosave = false } = {})
   const save = async () => {
     log.length = 0;
     await persistence.save();
+
     return [...log];
   };
+
   return {
     store,
     persistence,
@@ -75,9 +83,11 @@ function setup({ doc = contractsDoc() as ContractsFile, autosave = false } = {})
 /** An edit of the contracts, the record of the schema comes back by another action, "Undo". */
 async function held(options?: Parameters<typeof setup>[0]) {
   const s = setup(options);
+
   editContracts(s.store);
   await s.persistence.bringContracts();
   s.state().undo();
+
   return s;
 }
 
@@ -88,6 +98,7 @@ afterEach(() => {
 describe('contracts that did not go beside the returned record', () => {
   it('the call writes nothing, and "Undo" does not make them saved', async () => {
     const s = await held();
+
     expect(s.log).toEqual([]);
     expect(s.persistence.hasUnsavedChanges()).toBe(true);
     expect(s.persistence.contractsSettled()).toBe(false);
@@ -96,6 +107,7 @@ describe('contracts that did not go beside the returned record', () => {
 
   it('nor do "Redo" and "Undo" again', async () => {
     const s = await held();
+
     s.state().redo();
     s.state().undo();
     expect(s.persistence.status).toBe('dirty');
@@ -104,6 +116,7 @@ describe('contracts that did not go beside the returned record', () => {
 
   it('with the edit undone they are written as unedited, and then nothing is left', async () => {
     const s = await held();
+
     expect(await s.save()).toEqual(['contracts untouched']);
     expect(s.persistence.status).toBe('saved');
     expect(await s.save()).toEqual([]);
@@ -115,6 +128,7 @@ describe('contracts that did not go beside the returned record', () => {
 
   it('with the edit standing they are written as edited, and the hold ends with that write', async () => {
     const s = setup();
+
     editContracts(s.store);
     await s.persistence.bringContracts();
     expect(await s.save()).toEqual(['contracts']);
@@ -125,6 +139,7 @@ describe('contracts that did not go beside the returned record', () => {
 
   it('an edit undone during their edited write: the old state is written back as edited', async () => {
     const s = setup();
+
     editContracts(s.store);
     await s.persistence.bringContracts();
     s.contracts.push({ during: () => s.state().undo() });
@@ -135,6 +150,7 @@ describe('contracts that did not go beside the returned record', () => {
   it('forgetStale of the contracts drops the hold', () => {
     const { store } = readyStore();
     const writer = createWriter({ store, saveSchema: vi.fn(), saveContracts: vi.fn() });
+
     writer.holdContracts();
     expect(writer).toMatchObject({ unsaved: true, diskStale: true, contractsSettled: false });
     writer.forgetStale('contracts');
@@ -146,6 +162,7 @@ describe('contracts that did not go beside the returned record', () => {
     ['a refused stamp of a written file', { contractsWritten: true }],
   ])('%s: every repeat of the unedited write is the same', async (_name, fail) => {
     const s = await held();
+
     s.contracts.push({ fail }, { fail });
     expect(await s.save()).toEqual(['contracts untouched']);
     expect(s.persistence.status).toBe('error');
@@ -156,6 +173,7 @@ describe('contracts that did not go beside the returned record', () => {
 
   it('the edit is refused, then undone: the repeat is unedited', async () => {
     const s = setup();
+
     editContracts(s.store);
     await s.persistence.bringContracts();
     s.contracts.push({ fail: {} });
@@ -167,6 +185,7 @@ describe('contracts that did not go beside the returned record', () => {
 
   it('G-8: the record is lost again and the save of an edited sheet brings it back', async () => {
     const s = await held();
+
     editSheet(s.store);
     s.schema.push({ ok: { schemaReturned: true } });
     expect(await s.save()).toEqual(['schema', 'contracts untouched']);
@@ -175,6 +194,7 @@ describe('contracts that did not go beside the returned record', () => {
 
   it('G-8: the record is lost again and "Save the schema" brings it back', async () => {
     const s = await held();
+
     s.setGone();
     s.schema.push({ ok: { schemaReturned: true } });
     expect(await s.save()).toEqual(['schema onlyGone', 'contracts untouched']);
@@ -183,6 +203,7 @@ describe('contracts that did not go beside the returned record', () => {
 
   it('"Save the schema" beside a sheet left as it lay keeps the contracts (G-53)', async () => {
     const s = await held();
+
     s.setGone();
     s.schema.push({ ok: { sheetKept: true } });
     expect(await s.save()).toEqual(['schema onlyGone', 'contracts keep']);
@@ -190,6 +211,7 @@ describe('contracts that did not go beside the returned record', () => {
 
   it('G-8: the contracts are refused after the second return, then the edit is undone', async () => {
     const s = setup();
+
     editSheet(s.store);
     editContracts(s.store);
     await s.persistence.bringContracts();
@@ -203,6 +225,7 @@ describe('contracts that did not go beside the returned record', () => {
   it('autosave writes them after "Undo", once', async () => {
     vi.useFakeTimers();
     const s = setup({ autosave: true });
+
     editContracts(s.store);
     await s.persistence.bringContracts();
     s.state().undo();
@@ -215,6 +238,7 @@ describe('contracts that did not go beside the returned record', () => {
 
   it('a document empty after "Undo" is unsaved until its unedited write', async () => {
     const s = setup({ doc: emptyContractsFile('sch_1') });
+
     s.state().dispatch({ type: 'addContract', edgeId: 'web', contract: http('new') });
     await s.persistence.bringContracts();
     s.state().undo();
@@ -225,6 +249,7 @@ describe('contracts that did not go beside the returned record', () => {
 
   it('a reversal keeps its order and is no half of one', async () => {
     const s = setup();
+
     s.state().dispatch({ type: 'reverseEdge', id: 'in' });
     await s.persistence.bringContracts();
     expect(s.state()).toMatchObject({ linkedUnsaved: true, linkedHalfSaved: false });
@@ -233,6 +258,7 @@ describe('contracts that did not go beside the returned record', () => {
 
   it('nothing was edited at the call: nothing stays unsaved after a later edit is undone', async () => {
     const s = setup();
+
     await s.persistence.bringContracts();
     expect(s.log).toEqual(['contracts untouched']);
     editContracts(s.store);

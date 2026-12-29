@@ -44,6 +44,7 @@ interface Options {
 function setup({ settings = {}, pick = null, saveResults = [{ ok: true }] }: Options = {}) {
   const saved: Array<Partial<Settings>> = [];
   const onClose = vi.fn();
+
   function Host() {
     const [current, setCurrent] = useState<Settings>({ ...DEFAULT_SETTINGS, ...settings });
     const value = fakeAppContext({
@@ -55,18 +56,24 @@ function setup({ settings = {}, pick = null, saveResults = [{ ok: true }] }: Opt
         apply: async (patch) => {
           saved.push(patch);
           setCurrent((s) => ({ ...s, ...patch }));
-          if (patch.language) await setLanguage(patch.language);
+
+          if (patch.language) {
+            await setLanguage(patch.language);
+          }
         },
         write: () => saveResults[Math.min(saved.length, saveResults.length) - 1],
       }),
     });
+
     return (
       <AppContextProvider value={value}>
         <SettingsDialog open onClose={onClose} />
       </AppContextProvider>
     );
   }
+
   render(<Host />);
+
   return { saved, onClose };
 }
 
@@ -76,6 +83,7 @@ describe('SettingsDialog', () => {
     const dialog = screen.getByRole('dialog', { name: 'Settings' });
     const text = dialog.textContent ?? '';
     const order = ['Language', 'Theme', 'Autosave', 'Projects folder'].map((s) => text.indexOf(s));
+
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(text).toContain(
@@ -86,6 +94,7 @@ describe('SettingsDialog', () => {
     const buttons = within(dialog)
       .getAllByRole('button')
       .map((b) => b.textContent);
+
     expect(buttons.filter((b) => b === 'Done')).toEqual(['Done']);
     expect(buttons).not.toContain('Cancel');
     expect(buttons).not.toContain('Apply');
@@ -104,6 +113,7 @@ describe('SettingsDialog', () => {
   ])('choosing %s saves language %s', async (name, code) => {
     // Start from a different language so the choice is always a change.
     const { saved } = setup({ settings: { language: code === 'en' ? 'ru' : 'en' } });
+
     await userEvent.click(screen.getByTestId('settings-language'));
     await userEvent.click(await screen.findByRole('option', { name }));
     expect(saved).toEqual([{ language: code }]);
@@ -115,6 +125,7 @@ describe('SettingsDialog', () => {
     await userEvent.click(screen.getByTestId('settings-language'));
     await userEvent.click(await screen.findByRole('option', { name: 'Русский' }));
     const dialog = await screen.findByRole('dialog', { name: 'Настройки' });
+
     expect(within(dialog).getByText('Тема')).toBeTruthy();
     expect(within(dialog).getByRole('button', { name: 'Изменить папку' })).toBeTruthy();
     expect(within(dialog).getByRole('button', { name: 'Готово' })).toBeTruthy();
@@ -127,6 +138,7 @@ describe('SettingsDialog', () => {
     ['Match system', 'system', 'dark'],
   ])('choosing the theme "%s" saves theme %s', async (label, theme, start) => {
     const { saved } = setup({ settings: { theme: start as Settings['theme'] } });
+
     await userEvent.click(
       within(screen.getByTestId('settings-theme')).getByRole('radio', { name: label }),
     );
@@ -136,6 +148,7 @@ describe('SettingsDialog', () => {
   it('marks the current theme as selected', () => {
     setup({ settings: { theme: 'light' } });
     const group = screen.getByTestId('settings-theme');
+
     expect(within(group).getByRole('radio', { name: 'Light' }).getAttribute('aria-checked')).toBe(
       'true',
     );
@@ -150,6 +163,7 @@ describe('SettingsDialog', () => {
   ])('toggling autosave from %s saves autosave %s', async (start, next) => {
     const { saved } = setup({ settings: { autosave: start } });
     const toggle = screen.getByRole('switch', { name: 'Autosave' });
+
     expect(toggle.getAttribute('aria-checked')).toBe(String(start));
     await userEvent.click(toggle);
     expect(saved).toEqual([{ autosave: next }]);
@@ -158,6 +172,7 @@ describe('SettingsDialog', () => {
 
   it('saves the chosen folder and shows it', async () => {
     const { saved } = setup({ pick: '/data/new' });
+
     await userEvent.click(screen.getByTestId('settings-change-folder'));
     expect(await screen.findByText('/data/new')).toBeTruthy();
     expect(saved).toEqual([{ projectsRoot: '/data/new' }]);
@@ -166,6 +181,7 @@ describe('SettingsDialog', () => {
 
   it('saves nothing when the folder choice is cancelled', async () => {
     const { saved } = setup({ pick: null });
+
     await userEvent.click(screen.getByTestId('settings-change-folder'));
     expect(saved).toEqual([]);
     expect(screen.getByTestId('settings-projects-folder').textContent).toBe(ROOT);
@@ -174,6 +190,7 @@ describe('SettingsDialog', () => {
 
   it('saves nothing when the same folder is chosen again', async () => {
     const { saved } = setup({ pick: ROOT });
+
     await userEvent.click(screen.getByTestId('settings-change-folder'));
     expect(saved).toEqual([]);
   });
@@ -182,6 +199,7 @@ describe('SettingsDialog', () => {
     setup({ pick: '/data/new', saveResults: [{ ok: false, error: new Error('disk') }] });
     await userEvent.click(screen.getByTestId('settings-change-folder'));
     const alert = await screen.findByTestId('settings-error');
+
     expect(alert.getAttribute('role')).toBe('alert');
     expect(alert.textContent).toBe('Could not save the new projects folder.');
   });
@@ -192,6 +210,7 @@ describe('SettingsDialog', () => {
       saveResults: [{ ok: false, error: new Error('disk') }],
     });
     const toggle = screen.getByRole('switch', { name: 'Autosave' });
+
     await userEvent.click(toggle);
     expect((await screen.findByTestId('settings-error')).textContent).toBe(
       'Could not save the settings.',
@@ -205,6 +224,7 @@ describe('SettingsDialog', () => {
       saveResults: [{ ok: false, error: new Error('disk') }, { ok: true }],
     });
     const toggle = screen.getByRole('switch', { name: 'Autosave' });
+
     await userEvent.click(toggle);
     await screen.findByTestId('settings-error');
     await userEvent.click(toggle);
@@ -213,6 +233,7 @@ describe('SettingsDialog', () => {
 
   it('closes with Done and writes nothing', async () => {
     const { onClose, saved } = setup();
+
     await userEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(saved).toEqual([]);
@@ -220,6 +241,7 @@ describe('SettingsDialog', () => {
 
   it('closes with Escape and writes nothing, also after a cancelled folder choice', async () => {
     const { onClose, saved } = setup({ pick: null });
+
     await userEvent.click(screen.getByTestId('settings-change-folder'));
     await userEvent.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalledTimes(1);

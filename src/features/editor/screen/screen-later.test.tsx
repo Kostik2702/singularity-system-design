@@ -13,6 +13,7 @@ import { EditorScreen } from './editor-screen';
 
 vi.mock('../../../canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../canvas')>();
+
   return {
     ...original,
     Canvas: () => (
@@ -25,6 +26,7 @@ vi.mock('../../../canvas', async (importOriginal) => {
 
 // jsdom does no layout: the scroll of an element is the number it was given
 const scrolled = new WeakMap<Element, number>();
+
 Object.defineProperty(HTMLElement.prototype, 'scrollTop', {
   configurable: true,
   get(this: Element) {
@@ -41,11 +43,20 @@ afterEach(cleanup);
 async function open(onRender: () => void = () => {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
   const created = await createProject(storage, '/p', 'Chat');
-  if (!created.ok) throw new Error('setup');
+
+  if (!created.ok) {
+    throw new Error('setup');
+  }
+
   const next = await createSchema(storage, created.value, 'Alpha');
-  if (!next.ok) throw new Error('setup');
+
+  if (!next.ok) {
+    throw new Error('setup');
+  }
+
   const project: Project = next.value.project;
   const onBack = vi.fn();
+
   render(
     <StrictMode>
       <AppContextProvider value={fakeAppContext({ storage })}>
@@ -56,6 +67,7 @@ async function open(onRender: () => void = () => {}) {
     </StrictMode>,
   );
   await screen.findByTestId('title-block');
+
   return { storage, project, onBack, user: userEvent.setup() };
 }
 
@@ -74,8 +86,10 @@ const scrollTo = (element: HTMLElement, top: number) => {
   element.scrollTop = top;
   fireEvent.scroll(element);
 };
+
 const renameActive = async ({ user }: Awaited<ReturnType<typeof open>>, name: string) => {
   const row = screen.getAllByTestId('schema-item').find((el) => el.dataset.active === 'true')!;
+
   await user.click(within(row).getByRole('button', { name: 'Rename' }));
   await user.clear(screen.getByRole('textbox'));
   await user.type(screen.getByRole('textbox'), `${name}{Enter}`);
@@ -85,9 +99,11 @@ const renameActive = async ({ user }: Awaited<ReturnType<typeof open>>, name: st
 /** "+", Enter, with the write of `project.json` held: the creation is under way. */
 async function creating({ storage, user }: Awaited<ReturnType<typeof open>>) {
   const write = storage.hold('writeText', (path) => path.endsWith('/project.json'));
+
   await user.click(screen.getByTestId('create-schema'));
   await user.keyboard('{Enter}');
   await act(() => write.reached);
+
   return write;
 }
 
@@ -95,6 +111,7 @@ describe('the palette while a schema is created (SSD-878)', () => {
   it('two clicks add two nodes to the new schema, one step of history each', async () => {
     const world = await open();
     const write = await creating(world);
+
     fireEvent.click(paletteItem('queue'));
     fireEvent.click(paletteItem('service'));
     expect(nodes()).toContain('0');
@@ -110,6 +127,7 @@ describe('the palette while a schema is created (SSD-878)', () => {
   it('chosen with the keyboard, the focus is on the same item of the new schema', async () => {
     const world = await open();
     const write = await creating(world);
+
     paletteItem('queue').focus();
     await world.user.keyboard('{Enter}');
 
@@ -121,8 +139,10 @@ describe('the palette while a schema is created (SSD-878)', () => {
 
   it('a failed creation adds it nowhere', async () => {
     const world = await open();
+
     world.storage.failOn('writeText', (path) => path.includes('/schemas/'), 1, new Error('full'));
     const write = world.storage.hold('readText', (path) => path.endsWith('/project.json'));
+
     await world.user.click(screen.getByTestId('create-schema'));
     await world.user.keyboard('{Enter}');
     await act(() => write.reached);
@@ -143,6 +163,7 @@ describe('the palette while a schema is created (SSD-878)', () => {
     const data = { types: ['application/x-ssd-node-type'], getData: () => 'queue' };
     // jsdom has no DragEvent: a mouse event of that type carries the point
     const drop = new MouseEvent('drop', { bubbles: true, clientX: 100, clientY: 100 });
+
     Object.defineProperty(drop, 'dataTransfer', { value: data });
     fireEvent(screen.getByTestId('canvas'), drop);
 
@@ -154,6 +175,7 @@ describe('the palette while a schema is created (SSD-878)', () => {
   it('the way out chosen meanwhile goes after the node is in the new schema, which is written', async () => {
     const world = await open();
     const write = await creating(world);
+
     fireEvent.click(paletteItem('queue'));
     await world.user.click(screen.getByTestId('btn-back'));
     expect(world.onBack).not.toHaveBeenCalled();
@@ -162,6 +184,7 @@ describe('the palette while a schema is created (SSD-878)', () => {
 
     await waitFor(() => expect(world.onBack).toHaveBeenCalledTimes(1));
     const file = world.storage.join(world.project.dir, 'schemas/diagram-2.json');
+
     await waitFor(async () =>
       expect(JSON.parse(await world.storage.readText(file)).nodes).toHaveLength(1),
     );
@@ -171,10 +194,12 @@ describe('the palette while a schema is created (SSD-878)', () => {
   it('the focus the keyboard left on a palette item stays on it in the new schema', async () => {
     const world = await open();
     const write = world.storage.hold('writeText', (path) => path.endsWith('/project.json'));
+
     await world.user.click(screen.getByTestId('create-schema'));
     await world.user.tab();
     await act(() => write.reached);
     const type = (document.activeElement as HTMLElement).dataset.nodeType!;
+
     expect(type).toBeTruthy();
 
     await act(async () => write.release());
@@ -189,8 +214,10 @@ describe('the palette while a schema is created (SSD-878)', () => {
   it('the item the focus is on its way to gets it in the new schema', async () => {
     const world = await open();
     const write = world.storage.hold('writeText', (path) => path.endsWith('/project.json'));
+
     await world.user.click(screen.getByTestId('create-schema'));
     const field = screen.getByRole<HTMLInputElement>('textbox');
+
     // the focus has left the field already, so the field cannot blur itself once more
     vi.spyOn(field, 'blur').mockImplementation(() => {});
     fireEvent.keyDown(field, { key: 'Tab' });
@@ -209,6 +236,7 @@ describe('the palette while a schema is created (SSD-878)', () => {
     const write = await creating(world);
     const data = { types: ['application/x-ssd-node-type'], getData: () => 'queue' };
     const drop = new MouseEvent('drop', { bubbles: true, clientX: 600, clientY: 400 });
+
     Object.defineProperty(drop, 'dataTransfer', { value: data });
     fireEvent(screen.getByTestId('canvas'), drop);
 
@@ -217,8 +245,10 @@ describe('the palette while a schema is created (SSD-878)', () => {
     await world.user.keyboard('{Control>}s{/Control}');
 
     const file = world.storage.join(world.project.dir, 'schemas/diagram-2.json');
+
     await waitFor(async () => {
       const written = JSON.parse(await world.storage.readText(file));
+
       expect(written.layout.nodes[written.nodes[0]?.id]).toMatchObject(
         nodeCornerAt({ x: 600, y: 400 }, 'queue'),
       );
@@ -228,8 +258,10 @@ describe('the palette while a schema is created (SSD-878)', () => {
   it('a node of the sheet that is closed at the release loses the focus', async () => {
     const world = await open();
     const write = world.storage.hold('writeText', (path) => path.endsWith('/project.json'));
+
     await world.user.click(screen.getByTestId('create-schema'));
     const node = screen.getByTestId('sheet-node');
+
     // the press on the node takes the focus off the name field, and that creates the schema
     await world.user.pointer({ keys: '[MouseLeft>]', target: node });
     await act(() => write.reached);
@@ -244,6 +276,7 @@ describe('the palette while a schema is created (SSD-878)', () => {
   it('the name field scrolling its own text does not forget the scroll of the column', async () => {
     const world = await open();
     const write = world.storage.hold('writeText', (path) => path.endsWith('/project.json'));
+
     scrollTo(leftColumn(), 300);
     await world.user.click(screen.getByTestId('create-schema'));
     fireEvent.scroll(screen.getByRole('textbox'));
@@ -260,6 +293,7 @@ describe('the palette while a schema is created (SSD-878)', () => {
     'a schema chosen from the scrolled list, then a %s: the column keeps its scroll (SSD-924)',
     async (what) => {
       const world = await open();
+
       await world.user.click(screen.getByTestId('create-schema'));
       await world.user.keyboard('{Enter}');
       await waitFor(() => expect(activeRow()).toContain('Diagram 2'));
@@ -269,8 +303,9 @@ describe('the palette while a schema is created (SSD-878)', () => {
       // the column stands above the schema and is not built anew with it
       expect(leftColumn().scrollTop).toBe(300);
 
-      if (what === 'renaming') await renameActive(world, 'Bills');
-      else {
+      if (what === 'renaming') {
+        await renameActive(world, 'Bills');
+      } else {
         await world.user.click(screen.getByTestId('create-schema'));
         await world.user.keyboard('{Enter}');
         await waitFor(() => expect(activeRow()).toContain('Diagram 3'));
@@ -302,6 +337,7 @@ describe('the palette while a schema is created (SSD-878)', () => {
   ])('a palette item %s', async (_name, act_, focused) => {
     const world = await open();
     const write = await creating(world);
+
     await act_(world);
 
     await act(async () => write.release());
@@ -316,6 +352,7 @@ const queueData = () => ({
   getData: () => 'queue',
   dropEffect: 'none',
 });
+
 /** A drag event of the type over `target`; `taken`: it was cancelled, which is how a drop is accepted. */
 function drag(type: 'dragover' | 'drop', target: HTMLElement, data = queueData()) {
   const event = new MouseEvent(type, {
@@ -324,7 +361,9 @@ function drag(type: 'dragover' | 'drop', target: HTMLElement, data = queueData()
     clientX: 100,
     clientY: 100,
   });
+
   Object.defineProperty(event, 'dataTransfer', { value: data });
+
   return { taken: !fireEvent(target, event), effect: data.dropEffect };
 }
 
@@ -336,34 +375,46 @@ describe('what the sheet promises to a type of the palette (SSD-947)', () => {
     'the program %s: "copy" only if the drop will be taken',
     async (what) => {
       const world = await open();
+
       if (what === 'deletes another one') {
         await world.user.click(screen.getByTestId('create-schema'));
         await world.user.keyboard('{Enter}');
         await waitFor(() => expect(activeRow()).toContain('Diagram 2'));
       }
+
       const { storage, user } = world;
       let write: ReturnType<typeof storage.hold> | null = null;
-      if (what === 'deletes another one')
+
+      if (what === 'deletes another one') {
         write = storage.hold('writeText', (path) => path.endsWith('/project.json'));
-      if (what === 'creates a schema') write = await creating(world);
+      }
+
+      if (what === 'creates a schema') {
+        write = await creating(world);
+      }
+
       if (what === 'deletes another one') {
         const row = screen
           .getByRole('button', { name: /Alpha$/ })
           .closest<HTMLElement>('[data-testid="schema-item"]')!;
+
         await user.click(within(row).getByRole('button', { name: 'Delete diagram' }));
         await user.click(
           within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }),
         );
         await act(() => write!.reached);
       }
+
       if (what === 'renames by a key') {
         write = storage.hold('writeText', (path) => path.endsWith('/project.json'));
         const row = screen.getAllByTestId('schema-item')[0]!;
+
         await user.click(within(row).getByRole('button', { name: 'Rename' }));
         await user.clear(screen.getByRole('textbox'));
         await user.type(screen.getByRole('textbox'), 'Bills{Enter}');
         await act(() => write!.reached);
       }
+
       const takes = what === 'creates a schema';
 
       expect(drag('dragover', screen.getByTestId('canvas'))).toEqual(
@@ -373,10 +424,19 @@ describe('what the sheet promises to a type of the palette (SSD-947)', () => {
       await act(async () => write?.release());
       // the operation has done its work
       const rows = () => screen.getAllByTestId('schema-item').map((el) => el.textContent);
-      if (what === 'creates a schema')
+
+      if (what === 'creates a schema') {
         await waitFor(() => expect(activeRow()).toContain('Diagram 2'));
-      if (what === 'deletes another one') await waitFor(() => expect(rows()).toHaveLength(1));
-      if (what === 'renames by a key') await waitFor(() => expect(activeRow()).toContain('Bills'));
+      }
+
+      if (what === 'deletes another one') {
+        await waitFor(() => expect(rows()).toHaveLength(1));
+      }
+
+      if (what === 'renames by a key') {
+        await waitFor(() => expect(activeRow()).toContain('Bills'));
+      }
+
       await waitFor(() => nodesAre(takes ? '1' : '0'));
     },
   );
@@ -390,9 +450,12 @@ describe('what the sheet promises to a type of the palette (SSD-947)', () => {
       const onRender = vi.fn();
       const world = await open(onRender);
       const write = await creating(world);
+
       onRender.mockClear();
 
-      for (let i = 0; i < 20; i += 1) drag('dragover', screen.getByTestId('canvas'));
+      for (let i = 0; i < 20; i += 1) {
+        drag('dragover', screen.getByTestId('canvas'));
+      }
 
       expect(onRender).not.toHaveBeenCalled();
       drag('drop', screen.getByTestId(where));

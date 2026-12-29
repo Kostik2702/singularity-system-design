@@ -26,12 +26,15 @@ describe('the registry of the contract commands is empty (the chunk of the contr
     const { store: s } = support.readyStore();
     const before = s.getState();
     let result: ReturnType<typeof before.dispatch> | undefined;
+
     expect(() => (result = before.dispatch(addCommand('h3')))).not.toThrow();
     expect(result?.ok).toBe(false);
+
     if (result !== undefined && !result.ok) {
       expect(result.error.name).toBe('ModelError');
       expect(result.error.code).toBe('contracts_unavailable');
     }
+
     expect(s.getState().contracts).toBe(before.contracts);
     expect(s.getState().schema).toBe(before.schema);
     expect(s.getState().canUndo).toBe(false);
@@ -41,12 +44,17 @@ describe('the registry of the contract commands is empty (the chunk of the contr
   it('outside ready the answer is the same as before: contracts_unavailable', () => {
     const s = store.createEditorStore(support.contractsSchema());
     const result = s.getState().dispatch(addCommand('h3'));
+
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error.code).toBe('contracts_unavailable');
+
+    if (!result.ok) {
+      expect(result.error.code).toBe('contracts_unavailable');
+    }
   });
 
   it('loading the module of the commands (the contracts chunk does it) makes the same command work', async () => {
     const { store: s } = support.readyStore();
+
     expect(s.getState().dispatch(addCommand('h3')).ok).toBe(false);
     await import('./contract-commands');
     expect(s.getState().dispatch(addCommand('h3')).ok).toBe(true);
@@ -64,12 +72,15 @@ describe('the registry of the contract commands is empty (the chunk of the contr
   ])('removing an edge or a node that has contracts, %s', (_name, make) => {
     const send = (s: ReturnType<typeof make>, command: EditorCommand) => {
       const result = s.getState().dispatch(command);
+
       expect(result.ok).toBe(true);
     };
+
     const edgeIds = (s: ReturnType<typeof make>) => s.getState().schema.edges.map((e) => e.id);
 
     it('removes, undoes and redoes the edge with its index', () => {
       const s = make();
+
       send(s, { type: 'removeEdges', ids: ['web'] });
       expect(edgeIds(s)).not.toContain('web');
       s.getState().undo();
@@ -81,6 +92,7 @@ describe('the registry of the contract commands is empty (the chunk of the contr
     it('removes, undoes and redoes a node together with its edges', () => {
       const s = make();
       const before = edgeIds(s);
+
       send(s, { type: 'removeNodes', ids: ['billing'] });
       expect(edgeIds(s)).not.toContain('in');
       expect(edgeIds(s)).not.toContain('web');

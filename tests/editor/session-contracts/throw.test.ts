@@ -4,13 +4,16 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('../../../src/storage/projects', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../../src/storage/projects')>();
   let thrown = false;
+
   return {
     ...real,
     loadContracts: (...args: Parameters<typeof real.loadContracts>) => {
       if (!thrown) {
         thrown = true;
+
         return Promise.reject(new Error('boom'));
       }
+
       return real.loadContracts(...args);
     },
   };
@@ -29,6 +32,7 @@ describe('С-17: a throwing read (TH1, moved from SSD-524)', () => {
     const storage = new MemoryStorage();
     let project = unwrap(await createProject(storage, '/p', 'P'));
     const made = unwrap(await createSchema(storage, project, 'Alpha'));
+
     project = made.project;
     const queue = createProjectWriteQueue({ storage, initial: project, onProject: () => {} });
     const store = createEditorStore(blankSchema({ id: made.schema.id, name: 'Alpha' }));
@@ -41,8 +45,10 @@ describe('С-17: a throwing read (TH1, moved from SSD-524)', () => {
       isCurrent: () => true,
       onAside: () => {},
     });
+
     await contracts.enter();
     const phase = store.getState().contracts;
+
     expect(phase.kind).toBe('blocked');
     expect(phase.kind === 'blocked' && phase.block.code).toBe('io');
     expect(phase.kind === 'blocked' && phase.block.path.endsWith('.contracts.json')).toBe(true);

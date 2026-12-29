@@ -20,6 +20,7 @@ it('the dialog stays with the name and the usual text; the second try creates th
   const inner = new MemoryStorage();
   const st = new Tap(inner);
   const onCreated = vi.fn();
+
   render(
     <AppContextProvider value={fakeAppContext({ storage: st, projectsRoot: '/projects' })}>
       <CreateProjectDialog existingNames={[]} onCreated={onCreated} />
@@ -27,11 +28,14 @@ it('the dialog stays with the name and the usual text; the second try creates th
   );
   fireEvent.click(screen.getByTestId('create-project'));
   const field = screen.getByLabelText<HTMLInputElement>('Название проекта');
+
   fireEvent.change(field, { target: { value: 'Chat' } });
   st.before('readText', 'chat/project.json', 1, () => lay(inner, '/projects/chat', theirTree()));
   const create = () => fireEvent.click(screen.getByRole('button', { name: 'Создать' }));
+
   create();
   const alert = await screen.findByRole('alert');
+
   expect(alert.textContent).toBe(
     'Не удалось создать проект. Проверьте, что папка проектов доступна для записи, и попробуйте ещё раз.' +
       'Папка проектов: /projects',

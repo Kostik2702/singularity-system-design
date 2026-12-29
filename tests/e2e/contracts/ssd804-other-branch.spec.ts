@@ -24,6 +24,7 @@ const PLACE = at('billing.contracts.json');
 const COPY = /^billing\.contracts\.\d{8}T\d{6}Z(-\d+)?\.bak\.json$/;
 
 const LANGS = ['ru', 'en', 'uk'] as const;
+
 type Lang = (typeof LANGS)[number];
 const T = {
   ru: {
@@ -129,6 +130,7 @@ type Fake = Window & {
   __TAURI_INTERNALS__: { invoke(cmd: string, args: unknown): Promise<unknown> };
 };
 let built = '';
+
 test.use({ colorScheme: 'light' });
 test.beforeAll(async () => {
   test.setTimeout(180_000);
@@ -139,22 +141,32 @@ const files = async (page: Page): Promise<Files> =>
   Object.fromEntries(Object.entries(await diskFiles(page)).filter(([p]) => p.startsWith(DIR)));
 const copies = async (page: Page) =>
   Object.keys(await files(page)).filter((p) => p.endsWith('.bak.json'));
+
 async function checkout(page: Page, branch: keyof typeof BRANCH): Promise<void> {
   const tracked: Files = BRANCH[branch];
-  if (!(SHEET in tracked) && SHEET in (await files(page)))
+
+  if (!(SHEET in tracked) && SHEET in (await files(page))) {
     await page.evaluate(
       (path) => (window as unknown as Fake).__TAURI_INTERNALS__.invoke('remove_entry', { path }),
       SHEET,
     );
-  for (const [path, text] of Object.entries(tracked)) await putOnDisk(page, path, text);
+  }
+
+  for (const [path, text] of Object.entries(tracked)) {
+    await putOnDisk(page, path, text);
+  }
 }
+
 async function start(page: Page, disk: Files, language: Lang = 'ru'): Promise<void> {
   await serveBuilt(page, built);
   await fakeTauri(page);
   await page.addInitScript(
     (all) => {
       const w = window as unknown as Fake;
-      for (const [path, text] of Object.entries(all)) w.__FAKE_TAURI__.put(path, text);
+
+      for (const [path, text] of Object.entries(all)) {
+        w.__FAKE_TAURI__.put(path, text);
+      }
     },
     { ...disk, [SETTINGS_FILE]: JSON.stringify({ formatVersion: 1, language, autosave: true }) },
   );
@@ -162,19 +174,24 @@ async function start(page: Page, disk: Files, language: Lang = 'ru'): Promise<vo
   await page.goto(APP_URL);
   await openShop(page);
 }
+
 async function openShop(page: Page): Promise<void> {
   await tid(page, 'project-row').filter({ hasText: 'Shop' }).click();
   await expect(schemaItem(page, 'Orders')).toHaveCount(1);
 }
+
 async function openSchema(page: Page, name: string, node: string): Promise<void> {
   await schemaItem(page, name).click();
   await expect(tid(page, 'canvas-node').filter({ hasText: node })).toBeVisible();
 }
+
 async function leave(page: Page): Promise<void> {
   await tid(page, 'btn-back').click();
   await expect(tid(page, 'project-row').filter({ hasText: 'Shop' })).toHaveCount(1);
 }
+
 const view = (page: Page) => tid(page, 'contracts-view');
+
 async function addContract(page: Page, lang: Lang, path: string): Promise<void> {
   await view(page).getByRole('button', { name: T[lang].add, exact: true }).first().click();
   await page.getByRole('textbox', { name: T[lang].path, exact: true }).fill(path);
@@ -183,6 +200,7 @@ async function addContract(page: Page, lang: Lang, path: string): Promise<void> 
     .toContain(path);
   await expectState(page, 'saved', 10_000);
 }
+
 async function drop(page: Page, lang: Lang, name: string): Promise<void> {
   await schemaItem(page, name).hover();
   await schemaItem(page, name).getByRole('button', { name: T[lang].drop }).click();
@@ -192,6 +210,7 @@ async function drop(page: Page, lang: Lang, name: string): Promise<void> {
     .click();
   await expect(schemaItem(page, name)).toHaveCount(0);
 }
+
 async function create(page: Page, name: string): Promise<void> {
   await tid(page, 'create-schema').click();
   await page.keyboard.type(name);
@@ -199,6 +218,7 @@ async function create(page: Page, name: string): Promise<void> {
   await expect(schemaItem(page, name)).toHaveAttribute('data-active', 'true');
   await expectState(page, 'saved');
 }
+
 const fileOf = async (page: Page, name: string) =>
   (
     JSON.parse((await files(page))[MANIFEST]!) as { schemas: { name: string; file: string }[] }
@@ -220,8 +240,11 @@ test('S-1 ветку переключили, проект открыли и ве
   await selectEdge(page, 'Web sch_f', 'Ledger');
   await enterContracts(page);
   await expect(tid(page, 'contract-row')).toHaveCount(3);
-  for (const path of ['/a', '/b', '/c'])
+
+  for (const path of ['/a', '/b', '/c']) {
     await expect(tid(page, 'contract-row').filter({ hasText: path })).toHaveCount(1);
+  }
+
   expect((await files(page))[PLACE]).toBe(FILE_F);
   expect(await copies(page)).toEqual([]);
   await expectFakeComplete(page);
@@ -248,11 +271,14 @@ for (const lang of LANGS) {
 
     await addContract(page, lang, '/mine');
     const [copy, ...more] = await copies(page);
+
     expect(more).toEqual([]);
     expect(copy!.slice(`${DIR}/schemas/`.length)).toMatch(COPY);
     const strip = page.getByText(T[lang].aside(copy!), { exact: true });
+
     await expect(strip).toBeVisible();
     const now = await files(page);
+
     expect(now[copy!]).toBe(FILE_F);
     expect(JSON.parse(now[PLACE]!)).toMatchObject({
       schemaId: 'sch_m',
@@ -279,6 +305,7 @@ for (const lang of LANGS) {
     page,
   }) => {
     const old = { [at('old.contracts.json')]: contracts('sch_old') };
+
     await start(page, { ...BRANCH.main, ...old, [PLACE]: FILE_F }, lang);
     await drop(page, lang, 'Billing');
     await expect
@@ -292,6 +319,7 @@ for (const lang of LANGS) {
     await leave(page);
     const made = at('billing-2.json');
     const { id } = JSON.parse((await files(page))[made]!) as { id: string };
+
     await putOnDisk(page, made, sheet(id, 'Billing'));
     await openShop(page);
     await openSchema(page, 'Billing', `Web ${id}`);

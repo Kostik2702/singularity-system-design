@@ -26,6 +26,7 @@ async function prepareSheet(page: Page): Promise<void> {
 
 async function sheetState(page: Page) {
   const shot = await snapshot(page);
+
   return {
     nodes: shot.nodes,
     undo: await undo(page).isEnabled(),
@@ -89,6 +90,7 @@ for (const win of WINDOWS) {
         },
       },
     ];
+
     if (win.dialog === 'settings-dialog') {
       placements.push({
         label: 'раскрыт список языков',
@@ -106,6 +108,7 @@ for (const win of WINDOWS) {
         }) => {
           await prepareSheet(page);
           const before = await sheetState(page);
+
           await win.open(page);
           await placement.prepare(page);
 
@@ -121,6 +124,7 @@ for (const win of WINDOWS) {
     }) => {
       await prepareSheet(page);
       await win.open(page);
+
       if (win.dialog === 'settings-dialog') {
         await tid(page, 'settings-language').click();
         await expect(page.getByRole('option').first()).toBeVisible();
@@ -128,6 +132,7 @@ for (const win of WINDOWS) {
         await expect(page.getByRole('option')).toHaveCount(0);
         await expect(tid(page, win.dialog)).toBeVisible();
       }
+
       await page.keyboard.press('Escape');
       await expect(tid(page, win.dialog)).toHaveCount(0);
       await expect(nodes(page).first()).toHaveAttribute('data-selected', 'true');
@@ -147,9 +152,11 @@ for (const win of WINDOWS) {
 
     test(`K4: ${win.name}: Control+s не закрывает окно и не ломает страницу`, async ({ page }) => {
       const errors: string[] = [];
+
       page.on('pageerror', (error) => errors.push(error.message));
       await prepareSheet(page);
       const before = await sheetState(page);
+
       await win.open(page);
 
       await page.keyboard.press('Control+s');
@@ -172,6 +179,7 @@ test.describe('Редактор: клавиши листа под раскрыт
     }) => {
       await prepareSheet(page);
       const before = await sheetState(page);
+
       await tid(page, 'inspector-type').click();
       await expect(page.getByRole('option').first()).toBeVisible();
       await expect(page.getByRole('dialog')).toHaveCount(0);

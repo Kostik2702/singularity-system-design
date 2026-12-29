@@ -57,11 +57,14 @@ async function reopen(w: World) {
     getAutosave: () => false,
     onLeave: vi.fn(),
   });
+
   session.start();
   await settle();
   await until(() => expect(session.getSnapshot().session?.schemaId).toBe(w.id));
+
   return { a, project, open: () => session.getSnapshot().session! };
 }
+
 async function exportMd(r: Awaited<ReturnType<typeof reopen>>, folder: string) {
   const written = await runExport({
     storage: r.a,
@@ -74,9 +77,12 @@ async function exportMd(r: Awaited<ReturnType<typeof reopen>>, folder: string) {
     renderer: sheets,
     readContracts: () => r.open().contracts.readForExport(),
   });
+
   expect(written).toHaveLength(1);
+
   return fs.readFile(written[0]!, 'utf8');
 }
+
 const lines = (md: string) => md.split('\n');
 /** The position of each needle in the text, in order; -1 for a missing one. */
 const order = (md: string, needles: string[]) => needles.map((n) => md.indexOf(n));
@@ -85,6 +91,7 @@ describe('A: reversal -> Save -> reopen -> export', () => {
   it('control before the reversal: the export says order → billing and keeps each responsibility under its node', async () => {
     const w = await world({ schema: withPorts, doc: withResponsibility });
     const md = await exportMd(await reopen(w), path.join(w.dir, '..', 'out0'));
+
     expect(lines(md)).toContain('- order → billing, HTTP.');
     expect(lines(md)).not.toContain('- billing → order, HTTP.');
     const at = order(md, [
@@ -93,6 +100,7 @@ describe('A: reversal -> Save -> reopen -> export', () => {
       'Responsibility: billing (provider)',
       Y,
     ]);
+
     expect(at.every((i) => i >= 0)).toBe(true);
     expect([...at].sort((p, q) => p - q)).toEqual(at);
     expect(lines(md)).toContain('- orders → billing, Async.');
@@ -101,6 +109,7 @@ describe('A: reversal -> Save -> reopen -> export', () => {
 
   it('A1: the reopened project has B -> A with swapped ports, reversed bends, contracts in place and swapped responsibility', async () => {
     const w = await world({ schema: withPorts, doc: withResponsibility });
+
     reverse(w, 'web');
     reverse(w, 'in');
     await w.open().persistence.save();
@@ -108,6 +117,7 @@ describe('A: reversal -> Save -> reopen -> export', () => {
     const r = await reopen(w);
     const schema = r.open().store.getState().schema;
     const web = schema.edges.find((e) => e.id === 'web')!;
+
     expect({ from: web.from, to: web.to, count: web.contractCount }).toEqual({
       from: { node: 'billing', port: 'left' },
       to: { node: 'order', port: 'right' },
@@ -115,17 +125,25 @@ describe('A: reversal -> Save -> reopen -> export', () => {
     });
     expect(schema.layout.edges.web!.waypoints).toEqual([...BENDS].reverse());
     const inEdge = schema.edges.find((e) => e.id === 'in')!;
+
     expect(`${inEdge.from.node}>${inEdge.to.node}`).toBe('billing>orders');
     await r.open().contracts.enter();
     const phase = r.open().store.getState().contracts;
+
     expect(phase.kind).toBe('ready');
-    if (phase.kind !== 'ready') return;
+
+    if (phase.kind !== 'ready') {
+      return;
+    }
+
     const [h1, h2] = phase.doc.edges.web! as { id: string; responsibility?: unknown }[];
+
     expect({ ids: [h1!.id, h2!.id], resp: h1!.responsibility }).toEqual({
       ids: ['h1', 'h2'],
       resp: { from: Y, to: X },
     });
     const msg = phase.doc.edges.in![0] as { direction: string; responsibility: unknown };
+
     expect({ dir: msg.direction, resp: msg.responsibility }).toEqual({
       dir: 'backward',
       resp: { from: 'billing' },
@@ -134,10 +152,12 @@ describe('A: reversal -> Save -> reopen -> export', () => {
 
   it('A2: the Markdown export of the reopened project says billing → order and keeps each responsibility under its own node', async () => {
     const w = await world({ schema: withPorts, doc: withResponsibility });
+
     reverse(w, 'web');
     reverse(w, 'in');
     await w.open().persistence.save();
     const md = await exportMd(await reopen(w), path.join(w.dir, '..', 'out1'));
+
     expect(lines(md)).toContain('- billing → order, HTTP.');
     expect(lines(md)).not.toContain('- order → billing, HTTP.');
     expect(lines(md)).toContain('### billing → order, HTTP.');
@@ -148,6 +168,7 @@ describe('A: reversal -> Save -> reopen -> export', () => {
       'Responsibility: order (provider)',
       X,
     ]);
+
     expect(at.every((i) => i >= 0)).toBe(true);
     expect([...at].sort((p, q) => p - q)).toEqual(at);
     expect(md).not.toContain('Responsibility: billing (provider)');

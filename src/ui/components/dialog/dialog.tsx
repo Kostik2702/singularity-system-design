@@ -51,7 +51,11 @@ const scrollBodyClass = '-m-1 min-h-20 shrink! scroll-p-1 overflow-y-auto p-1';
  */
 function selectTriggerOf(el: Element | null): Element | null {
   const listboxId = el?.closest('[role="listbox"]')?.id;
-  if (!listboxId) return null;
+
+  if (!listboxId) {
+    return null;
+  }
+
   return (
     [...document.querySelectorAll('[aria-controls]')].find(
       (t) => t.getAttribute('aria-controls') === listboxId,
@@ -79,11 +83,14 @@ export function Dialog({
   const openerRef = useRef<Element | null>(null);
   // Окно из пункта Select открывается, когда список уже закрыт, а фокус — на body: триггер запоминается заранее.
   const selectTriggerRef = useRef<Element | null>(null);
+
   useEffect(() => {
     const onFocusIn = (e: FocusEvent) => {
       selectTriggerRef.current = selectTriggerOf(e.target as Element | null);
     };
+
     document.addEventListener('focusin', onFocusIn);
+
     return () => document.removeEventListener('focusin', onFocusIn);
   }, []);
   // Без описания Radix предупреждает об отсутствии Description; явный undefined это снимает.
@@ -142,16 +149,24 @@ export function Dialog({
             onOpenAutoFocus={() => {
               const active = document.activeElement;
               const tracked = selectTriggerRef.current;
+
               selectTriggerRef.current = null;
               openerRef.current =
                 selectTriggerOf(active) ?? (active === document.body ? tracked : null) ?? active;
             }}
             onCloseAutoFocus={(event) => {
-              if (trigger) return;
+              if (trigger) {
+                return;
+              }
+
               event.preventDefault();
               const opener = openerRef.current;
+
               openerRef.current = null;
-              if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+
+              if (opener instanceof HTMLElement && opener.isConnected) {
+                opener.focus();
+              }
             }}
             className={`fixed top-1/2 left-1/2 z-50 -translate-x-1/2 -translate-y-1/2 ${panel}`}
           >

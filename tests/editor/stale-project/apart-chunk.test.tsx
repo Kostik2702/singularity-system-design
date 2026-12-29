@@ -25,8 +25,10 @@ import {
 } from './apart-room';
 
 const refused = vi.hoisted(() => ({ times: 0 }));
+
 vi.mock('../../../src/features/editor/screen/saved-apart', () => {
   refused.times += 1;
+
   throw new Error('the chunk did not come');
 });
 afterEach(shut);
@@ -42,6 +44,7 @@ describe('S-33: the code of the window did not come', () => {
     ['not opened', true],
   ])('contracts %s', async (contracts, phrase) => {
     const { w, user, seen } = await enter();
+
     if (!phrase) {
       await toContracts();
       await ready();
@@ -49,13 +52,17 @@ describe('S-33: the code of the window did not come', () => {
       await toSheet(user);
       await is('saved');
     }
+
     await takeOut(w, X);
+
     if (!phrase) {
       await toContracts();
       retitle('ещё');
       await toSheet(user);
     }
+
     const x = move();
+
     await placed(w, X.file, x);
     await waitFor(() => expect(told()).toHaveLength(1));
     await settle();
@@ -64,11 +71,17 @@ describe('S-33: the code of the window did not come', () => {
       TEXT.ru('Заказы') + (phrase ? ` ${PHRASE.ru}` : ''),
     );
     const buttons = within(told()[0]!).getAllByRole('button');
+
     expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Закрыть']);
     expect(screen.getByTestId('title-block')).toBeDefined();
     expect(seen.windows).toEqual([]);
-    if (!phrase) expect(await titleOf(w)).toBe('ещё');
+
+    if (!phrase) {
+      expect(await titleOf(w)).toBe('ещё');
+    }
+
     const next = move();
+
     await placed(w, X.file, next);
     await is('saved');
     await user.click(buttons[0]!);
@@ -79,6 +92,7 @@ describe('S-33: the code of the window did not come', () => {
 
   it('the bar of the lost schema keeps its button, and it saves', async () => {
     const { w, user } = await enter({ autosave: false });
+
     await takeOut(w, X);
     await learn(user);
     await barComes();

@@ -26,6 +26,7 @@ export function SelfLoopEdge({
     { x: sourceX, y: sourceY },
     { x: targetX, y: targetY },
   );
+
   return (
     <>
       <BaseEdge

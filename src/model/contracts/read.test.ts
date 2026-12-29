@@ -18,7 +18,9 @@ describe('readContract', () => {
       responses: [{ id: 'r_1', status: 200, futureResp: true }],
     });
     const read = readContract(raw);
+
     expect(read.known).toBe(true);
+
     if (read.known) {
       expect(read.contract).toStrictEqual(raw);
       expect(read.contract).toMatchObject({ futureKey: { a: 1 } });
@@ -34,11 +36,13 @@ describe('readContract', () => {
     ['generic', { id: 'c', form: 'generic', operation: 'op' }],
   ])('reads the minimal %s contract', (form, raw) => {
     const read = readContract(raw);
+
     expect(read.known && read.contract.form).toBe(form);
   });
 
   it('keeps a value of an enumeration that this version does not know (3.1)', () => {
     const read = readContract(http({ method: 'PROPFIND' }));
+
     expect(read.known && read.contract).toMatchObject({ method: 'PROPFIND' });
     const grpc = readContract({
       id: 'c',
@@ -47,12 +51,14 @@ describe('readContract', () => {
       method: 'M',
       call: 'future-call',
     });
+
     expect(grpc.known).toBe(true);
   });
 
   it('gives a contract of an unknown form back as the very same object (FR-95)', () => {
     const raw = { id: 'c_9', form: 'graphql', query: 'x', nested: { a: [1] } };
     const read = readContract(raw);
+
     expect(read).toEqual({ known: false, raw, reason: 'unknown_form' });
     expect(read.known === false && read.raw).toBe(raw);
   });
@@ -69,8 +75,10 @@ describe('readContract', () => {
       { id: 'c', operation: 'x' }, // no form
       { id: 'c', form: 7 },
     ];
+
     for (const raw of damaged) {
       const read = readContract(raw);
+
       expect(read, JSON.stringify(raw)).toEqual({ known: false, raw, reason: 'invalid' });
       expect(read.known === false && read.raw).toBe(raw);
     }
@@ -79,6 +87,7 @@ describe('readContract', () => {
   it('does not take keys of Object.prototype for forms', () => {
     for (const form of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
       const raw = { id: 'c', form };
+
       expect(readContract(raw), form).toEqual({ known: false, raw, reason: 'unknown_form' });
     }
   });
@@ -86,6 +95,7 @@ describe('readContract', () => {
   it('gives what is not an object back as it is, "invalid"', () => {
     for (const raw of [null, undefined, 'text', 7, true, [], [http()]]) {
       const read = readContract(raw);
+
       expect(read.known).toBe(false);
       expect(read.known === false && read.reason).toBe('invalid');
       expect(read.known === false && read.raw).toBe(raw);
@@ -95,6 +105,7 @@ describe('readContract', () => {
   it('does not change the object it reads', () => {
     const raw = http({ responses: [{ id: 'r', status: 200 }] });
     const before = JSON.stringify(raw);
+
     readContract(raw);
     expect(JSON.stringify(raw)).toBe(before);
   });
@@ -111,6 +122,7 @@ describe('readEdgeContracts', () => {
     const b = { id: 'c_b', form: 'future' };
     const c = http({ id: 'c_c', method: 1 });
     const reads = readEdgeContracts(doc([a, b, c]), 'e_1');
+
     expect(reads.map((r) => (r.known ? 'known' : r.reason))).toEqual([
       'known',
       'unknown_form',
@@ -130,6 +142,7 @@ describe('readEdgeContracts', () => {
     const second = http({ id: 'c_1', path: '/other' });
     const third = { id: 'c_1', form: 'future' };
     const reads = readEdgeContracts(doc([first, second, http({ id: 'c_2' }), third]), 'e_1');
+
     expect(reads.map((r) => (r.known ? 'known' : r.reason))).toEqual([
       'known',
       'duplicate_id',
@@ -146,12 +159,14 @@ describe('readEdgeContracts', () => {
       ...emptyContractsFile('sch_a'),
       edges: { e_1: [http({ id: 'c_1' })], e_2: [http({ id: 'c_1' })] },
     };
+
     expect(readEdgeContracts(file, 'e_1')[0]!.known).toBe(true);
     expect(readEdgeContracts(file, 'e_2')[0]!.known).toBe(true);
   });
 
   it('does not stumble over entries that are not objects, nor treat them as an id owner', () => {
     const reads = readEdgeContracts(doc([null, 'x', http({ id: 'c_1' })]), 'e_1');
+
     expect(reads.map((r) => r.known)).toEqual([false, false, true]);
   });
 });
@@ -165,9 +180,11 @@ describe('read cache by record (NFR-06)', () => {
   it('returns the very same result for the same record and a new one for a changed record', () => {
     const record = http({ id: 'c_1' });
     const first = readContract(record);
+
     expect(readContract(record)).toBe(first);
     const edited = { ...record, path: '/changed' };
     const next = readContract(edited);
+
     expect(next).not.toBe(first);
     expect(next.known && next.contract.form === 'http' && next.contract.path).toBe('/changed');
     // the old record still reads as before
@@ -179,9 +196,11 @@ describe('read cache by record (NFR-06)', () => {
   it('keeps the results of unknown and damaged records too, as the very object of the file', () => {
     const future = { id: 'c_1', form: 'future' };
     const damaged = { id: 'c_2', form: 'http', method: 'NOPE' };
+
     expect(readContract(future)).toBe(readContract(future));
     expect(readContract(damaged)).toBe(readContract(damaged));
     const read = readContract(damaged);
+
     expect(!read.known && read.raw).toBe(damaged);
   });
 
@@ -197,13 +216,16 @@ describe('read cache by record (NFR-06)', () => {
     const edited = records.map((r, i) => (i === 120 ? { ...r, path: '/edited' } : r));
     const after = readEdgeContracts(doc(edited), 'e_1');
     const changed = after.flatMap((r, i) => (r !== before[i] ? [i] : []));
+
     expect(changed).toEqual([120]);
   });
 
   it('does not let the cache hide a repeated id: it is decided on the list, not on the record', () => {
     const one = http({ id: 'c_1' });
+
     expect(readEdgeContracts(doc([one]), 'e_1')[0]!.known).toBe(true);
     const twice = readEdgeContracts(doc([one, one]), 'e_1');
+
     expect(twice.map((r) => (r.known ? 'known' : r.reason))).toEqual(['known', 'duplicate_id']);
     // the record read once as a duplicate reads as known again when it stands alone
     expect(readEdgeContracts(doc([one]), 'e_1')[0]!.known).toBe(true);

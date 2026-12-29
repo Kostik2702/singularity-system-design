@@ -53,8 +53,10 @@ const undoBtn = (page: Page): Locator => page.locator('[data-testid=btn-undo]:vi
 /** Связь Web App → Auth Service с двумя контрактами (AUTH_WORLD): выделена, панель связи открыта. */
 async function openAuthEdge(page: Page): Promise<string> {
   const { cPath } = await openWorld(page, AUTH_WORLD);
+
   await selectEdge(page, 'Web App', 'Auth Service');
   await expect(tid(page, 'contracts-entry')).toHaveAccessibleName('Contracts (2)');
+
   return cPath;
 }
 
@@ -179,18 +181,22 @@ test.describe('SSD-734: разворот связи', () => {
     await openWorld(page, LOOP_WORLD);
     await selectEdge(page, 'Auth Service', 'Auth Service');
     const hint = 'A loop cannot be reversed: both ends are the same node.';
+
     await expect(reverseBtn(page)).toHaveAttribute('aria-disabled', 'true');
     await expect(reverseBtn(page)).toHaveAccessibleDescription(hint);
     await expect(tid(page, 'inspector-reverse-loop')).toHaveText(hint);
     let reached = false;
+
     for (let i = 0; i < 60 && !reached; i += 1) {
       await page.keyboard.press('Tab');
       reached = await reverseBtn(page).evaluate((el) => el === document.activeElement);
     }
+
     expect(reached, 'Tab дошёл до кнопки').toBe(true);
     const before = await tid(page, 'canvas-edge').evaluateAll((els) =>
       els.map((el) => el.getAttribute('aria-label')),
     );
+
     await page.keyboard.press('Enter');
     await page.keyboard.press('Space');
     await page.keyboard.press('ControlOrMeta+z'); // шага разворота нет: отменять нечего, кроме загрузки мира
@@ -296,11 +302,13 @@ test.describe('SSD-734: разворот связи', () => {
       test(`R7: axe, панель связи с кнопкой (${kind}), тема ${theme}: нет нарушений`, async ({
         page,
       }) => {
-        if (kind === 'обычная') await openAuthEdge(page);
-        else {
+        if (kind === 'обычная') {
+          await openAuthEdge(page);
+        } else {
           await openWorld(page, LOOP_WORLD);
           await selectEdge(page, 'Auth Service', 'Auth Service');
         }
+
         await openSettings(page, 'en');
         await chooseTheme(page, 'en', theme);
         await expectTheme(page, theme);
@@ -316,17 +324,20 @@ test.describe('SSD-734: разворот связи', () => {
           .include('[data-testid=inspector]')
           .disableRules(['label-content-name-mismatch'])
           .analyze();
+
         expect(result.violations.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
         const nameRule = await new AxeBuilder({ page })
           .include('[data-testid=inspector]')
           .exclude(contractsEntry)
           .withRules(['label-content-name-mismatch'])
           .analyze();
+
         expect(nameRule.violations.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
         // контроль: правила (проход 1) видели саму кнопку разворота и кнопку contracts-entry
         const seen = [...result.passes, ...result.incomplete].flatMap((r) =>
           r.nodes.map((n) => n.html),
         );
+
         expect(seen.some((html) => html.includes('inspector-reverse"'))).toBe(true);
         expect(seen.some((html) => html.includes('contracts-entry"'))).toBe(true);
       });
@@ -337,6 +348,7 @@ test.describe('SSD-734: разворот связи', () => {
     page,
   }) => {
     const cPath = await openAuthEdge(page);
+
     await setAutosave(page, true);
     await reverseBtn(page).click();
     await expect(edgeEl(page, 'e_web_auth')).toHaveAttribute(
@@ -345,11 +357,13 @@ test.describe('SSD-734: разворот связи', () => {
     );
     await expectState(page, 'saved');
     const sPath = cPath.replace(/\.contracts\.json$/, '.json');
+
     await expect
       .poll(async () => {
         const doc = JSON.parse((await fileText(page, sPath)) ?? '{"edges":[]}') as {
           edges: { id: string; from: { node: string } }[];
         };
+
         return doc.edges.find((e) => e.id === 'e_web_auth')?.from.node;
       })
       .toBe('n_auth');
@@ -359,6 +373,7 @@ test.describe('SSD-734: разворот связи', () => {
         const doc = JSON.parse((await fileText(page, cPath)) ?? '{"edges":{}}') as {
           edges: Record<string, { id: string; responsibility?: { from?: string; to?: string } }[]>;
         };
+
         return doc.edges['e_web_auth']?.map((c) => c.responsibility);
       })
       .toEqual([

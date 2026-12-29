@@ -11,6 +11,7 @@ const FALLBACK = 'en' satisfies Language;
 const PSEUDO = 'qps';
 const PSEUDO_PROCESSOR = 'pseudo';
 const NS = 'translation';
+
 /** Сколько запуск ждёт файл перевода, прежде чем показать экран без него. */
 export const STARTUP_LIMIT_MS = 3000;
 
@@ -55,14 +56,21 @@ function preferredTags(): readonly string[] {
 export function detectLanguage(): Language {
   for (const tag of preferredTags()) {
     const base = tag?.toLowerCase().split(/[-_]/)[0] ?? '';
-    if (isLanguage(base)) return base;
+
+    if (isLanguage(base)) {
+      return base;
+    }
   }
+
   return FALLBACK;
 }
 
 /** Тестовый псевдоязык: только параметр адреса ?lang=qps, любое другое значение игнорируется. */
 function isPseudoRequested(): boolean {
-  if (typeof window === 'undefined') return false;
+  if (typeof window === 'undefined') {
+    return false;
+  }
+
   return new URLSearchParams(window.location.search).get('lang') === PSEUDO;
 }
 
@@ -77,7 +85,10 @@ let pluginsAttached = false;
 // Единственное место, где язык попадает в <html lang>: экранный диктор выбирает голос по нему.
 // Событие приходит и при init, и при каждой смене языка.
 function syncHtmlLang(lng: string): void {
-  if (typeof document === 'undefined') return;
+  if (typeof document === 'undefined') {
+    return;
+  }
+
   document.documentElement.lang = isLanguage(lng) ? lng : FALLBACK;
 }
 
@@ -91,8 +102,10 @@ export function initI18n(lang: Language | null): typeof i18next {
     i18next.on('languageChanged', syncHtmlLang);
     pluginsAttached = true;
   }
+
   choice += 1;
   const wanted = lang ?? detectLanguage();
+
   void i18next.init({
     resources,
     lng: resources[wanted]?.[NS] ? wanted : FALLBACK,
@@ -103,11 +116,13 @@ export function initI18n(lang: Language | null): typeof i18next {
     returnNull: false,
     postProcess: isPseudoRequested() ? [PSEUDO_PROCESSOR] : false,
   });
+
   return i18next;
 }
 
 function load(lang: keyof typeof LOADERS): Promise<void> {
   let pending = loading.get(lang);
+
   if (pending === undefined) {
     pending = LOADERS[lang]()
       .then((module) => {
@@ -116,6 +131,7 @@ function load(lang: keyof typeof LOADERS): Promise<void> {
       .finally(() => loading.delete(lang));
     loading.set(lang, pending);
   }
+
   return pending;
 }
 
@@ -125,6 +141,7 @@ function within(pending: Promise<void>, lang: Language, limitMs: number): Promis
       expired.add(lang);
       reject(new Error(`no answer in ${limitMs} ms`));
     }, limitMs);
+
     pending.then(resolve, reject).finally(() => clearTimeout(timer));
   });
 }
@@ -140,21 +157,36 @@ export function setLanguage(lang: Language, limitMs?: number): Promise<unknown> 
   const mine = ++choice;
   // Спрашивается в миг смены, а не выбора: вид контрактов могли открыть, пока шёл основной файл.
   const change = (): Promise<unknown> | undefined => {
-    if (mine !== choice) return undefined;
+    if (mine !== choice) {
+      return undefined;
+    }
+
     const waiting = contractsWait(lang);
-    if (waiting === null) return changeSettled(lang);
+
+    if (waiting === null) {
+      return changeSettled(lang);
+    }
+
     return waiting.then(() => (mine === choice ? changeSettled(lang) : undefined));
   };
-  if (lang === FALLBACK || i18next.hasResourceBundle(lang, NS)) return Promise.resolve(change());
+
+  if (lang === FALLBACK || i18next.hasResourceBundle(lang, NS)) {
+    return Promise.resolve(change());
+  }
+
   const refused = (reason: unknown): void => {
     console.error(`Translation "${lang}" is not loaded`, reason);
   };
+
   if (limitMs !== undefined && expired.has(lang)) {
     refused(new Error('no answer earlier'));
+
     return Promise.resolve();
   }
+
   const pending = load(lang);
   const awaited = limitMs === undefined ? pending : within(pending, lang, limitMs);
+
   return awaited.then(change, refused);
 }
 

@@ -9,17 +9,25 @@ function isTextForField(target: EventTarget | null, types: readonly string[]): b
   if (!types.includes('text/plain') || types.includes('Files') || types.includes('text/uri-list')) {
     return false;
   }
+
   return textFieldAt(target) === 'editable';
 }
 
 function blockForeignDrop(event: DragEvent): void {
   const data = event.dataTransfer;
-  if (isTextForField(event.target, data?.types ?? [])) return;
+
+  if (isTextForField(event.target, data?.types ?? [])) {
+    return;
+  }
+
   // Both events: the app on a Mac gets `drop` even after `dragover` has said no.
   event.preventDefault();
+
   // A cancelled `dragover` says "drop here", the effect `none` says "not here". The sheet takes a palette node by
   // setting its own effect: its handler runs after this one.
-  if (data && event.type === 'dragover') data.dropEffect = 'none';
+  if (data && event.type === 'dragover') {
+    data.dropEffect = 'none';
+  }
 }
 
 /**

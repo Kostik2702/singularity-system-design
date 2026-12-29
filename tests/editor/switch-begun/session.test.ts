@@ -12,12 +12,20 @@ describe('S-17: asked while the chosen schema is being read, done after it (SSD-
   ] as const)('%s', async (_name, what) => {
     const w = await world();
     const gate = w.stop('readText', A.file);
+
     w.session.select(A.id);
     await arrive(gate, 'the read of A');
     const names = await w.onDisk();
     const removed = what === 'remove' ? w.session.remove(w.b.id) : null;
-    if (what === 'select') w.session.select(w.b.id);
-    if (what === 'leave') w.session.leave();
+
+    if (what === 'select') {
+      w.session.select(w.b.id);
+    }
+
+    if (what === 'leave') {
+      w.session.leave();
+    }
+
     await calm();
     expect(await w.onDisk(), 'nothing is done ahead').toEqual(names);
     expect(w.onLeave).not.toHaveBeenCalled();

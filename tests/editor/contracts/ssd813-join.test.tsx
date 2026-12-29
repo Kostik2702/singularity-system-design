@@ -16,6 +16,7 @@ import { queueMessages } from '../../../src/model/contracts';
 
 vi.mock('../../../src/model/contracts', async (original) => {
   const real = await original<typeof import('../../../src/model/contracts')>();
+
   return { ...real, queueMessages: vi.fn(real.queueMessages) };
 });
 
@@ -68,18 +69,25 @@ function storeOf(edges: Edges, now?: () => number): EditorStore {
     now === undefined ? undefined : { now },
   );
   const token = store.getState().beginContractsLoad();
+
   store.getState().settleContractsLoad(token, {
     kind: 'doc',
     doc: { ...emptyContractsFile('sch_1'), edges: edges as Record<string, Contract[]> },
   });
+
   return store;
 }
 
 const docOf = (store: EditorStore): ContractsFile => {
   const phase = store.getState().contracts;
-  if (phase.kind !== 'ready') throw new Error(`phase ${phase.kind}`);
+
+  if (phase.kind !== 'ready') {
+    throw new Error(`phase ${phase.kind}`);
+  }
+
   return phase.doc;
 };
+
 const bytes = (store: EditorStore) => JSON.stringify(docOf(store));
 const at = (store: EditorStore, edgeId: string, index = 0) =>
   (docOf(store).edges[edgeId] as unknown as Rec[])[index]!;
@@ -114,12 +122,16 @@ const mergedCount = () => status().queryAllByText(/The message matched the messa
 
 async function openEdit(store: EditorStore, edgeId = 'e1', index = 0) {
   const user = userEvent.setup();
+
   mount(store, { kind: 'edge', edgeId });
   const rows = await screen.findAllByTestId('contract-row');
+
   await user.click(rowButton(rows[index]!));
   await user.click(await screen.findByRole('button', { name: 'Edit' }));
+
   return user;
 }
+
 async function retype(user: ReturnType<typeof userEvent.setup>, label: string, text: string) {
   await user.clear(input(label));
   await user.type(input(label), text);
@@ -132,6 +144,7 @@ describe('S-1: присоединение - один шаг', () => {
     ['', 'orders', 'Message name', 'M'],
     ['M', null, 'Channel', 'orders'],
   ] as const;
+
   for (const [name, channel, label, typed] of ROWS) {
     it(`имя ${name === '' ? 'не задано' : name}, канал ${channel ?? 'не задан'}: ${label} = ${typed}`, async () => {
       const store = storeOf({ e1: [M()], e2: [msg('n', name, {}, channel)] });
@@ -139,12 +152,15 @@ describe('S-1: присоединение - один шаг', () => {
       const before = bytes(store);
       const seen = new Set<unknown>();
       const stop = store.subscribe((s) => {
-        if (s.contracts.kind === 'ready' && JSON.stringify(s.contracts.doc) !== before)
+        if (s.contracts.kind === 'ready' && JSON.stringify(s.contracts.doc) !== before) {
           seen.add(s.contracts.doc);
+        }
       });
+
       await retype(user, label, typed);
       stop();
       const after = bytes(store);
+
       expect(at(store, 'e2')).toEqual({ ...M('n') });
       expect(status().getByText(JOINED)).toBeTruthy();
       expect(seen.size).toBe(1);
@@ -170,9 +186,11 @@ describe('S-2…S-6: кто получает описание', () => {
     });
     const user = await openEdit(store);
     const before = bytes(store);
+
     await retype(user, 'Message name', 'M');
     expect(bytes(store)).toBe(before);
     await user.click(screen.getByRole('button', { name: 'Rename' }));
+
     for (const [e, id, who] of [
       ['e1', 'a', 'A'],
       ['e2', 'b', 'B'],
@@ -180,6 +198,7 @@ describe('S-2…S-6: кто получает описание', () => {
     ] as const) {
       expect(at(store, e)).toEqual(M(id, own(who, 'forward')));
     }
+
     expect(groups(store)).toEqual([['e1', 'e2', 'e3']]);
     expect(screen.queryByText(CONFLICT)).toBeNull();
     undo(store);
@@ -190,6 +209,7 @@ describe('S-2…S-6: кто получает описание', () => {
   it('S-3: пустая копия с тем же именем получает описание вместе с переименованной', () => {
     const store = storeOf({ e1: [msg('a', 'New')], e2: [M()], e4: [msg('d', 'M')] });
     const before = bytes(store);
+
     expect(send(store, rename('e1', 'a', 'M')).ok).toBe(true);
     expect(at(store, 'e1')).toEqual(M('a'));
     expect(at(store, 'e4')).toEqual(M('d'));
@@ -203,6 +223,7 @@ describe('S-2…S-6: кто получает описание', () => {
     const other = msg('c', 'M', { payload: [field('id', 'p9')] });
     const store = storeOf({ e1: [msg('a', 'New')], e2: [M()], e3: [other] });
     const user = await openEdit(store);
+
     await retype(user, 'Message name', 'M');
     expect(at(store, 'e1')).toEqual(M('a'));
     expect(JSON.stringify(at(store, 'e3'))).toBe(JSON.stringify(other));
@@ -213,6 +234,7 @@ describe('S-2…S-6: кто получает описание', () => {
   it('S-5: повтор id на e3 находится по месту, Other не тронут', () => {
     const other = msg('x', 'Other');
     const store = storeOf({ e1: [msg('a', 'New')], e2: [M()], e3: [other, msg('x', 'New')] });
+
     send(store, rename('e1', 'a', 'M'));
     expect(at(store, 'e1')).toEqual(M('a'));
     expect(JSON.stringify(at(store, 'e3', 0))).toBe(JSON.stringify(other));
@@ -222,6 +244,7 @@ describe('S-2…S-6: кто получает описание', () => {
 
   it('S-5: источник с тем же id на той же связи годится', () => {
     const store = storeOf({ e1: [msg('x', 'New'), M('x')] });
+
     send(store, rename('e1', 'x', 'M'));
     expect(at(store, 'e1', 0)).toEqual(M('x'));
     expect(JSON.stringify(at(store, 'e1', 1))).toBe(JSON.stringify(M('x')));
@@ -238,11 +261,13 @@ describe('S-2…S-6: кто получает описание', () => {
     ['M в другой очереди', {}, { f1: [M()] }, false],
     ['M в канале refunds', {}, { e2: [msg('m', 'M', CONTENT, 'refunds')] }, false],
   ];
+
   for (const [what, own, others, warned] of NO_JOIN) {
     it(`S-6: ${what} - меняется только имя, один шаг`, async () => {
       const store = storeOf({ e1: [msg('a', 'New', own)], ...others });
       const user = await openEdit(store);
       const before = bytes(store);
+
       await retype(user, 'Message name', 'M');
       expect(docOf(store).edges).toEqual({ e1: [msg('a', 'M', own)], ...others });
       expect(screen.queryAllByText(JOINED)).toHaveLength(0);
@@ -276,13 +301,16 @@ describe('S-7…S-9: правка частей и объявление о сли
     ['добавляет поле', fields('a', 'orderId'), fields('b', 'orderId', ''), /^Add field/, 1],
     ['удаляет ошибку Lost', codes('a', 'Late', 'Lost'), codes('b', 'Late'), /^Delete error/, 1],
   ] as const;
+
   for (const [what, mine, theirs, button, index] of EQUAL) {
     it(`S-7: ${what} - одно объявление с «Отменить», отмена возвращает две группы`, async () => {
       const store = storeOf({ e1: [msg('a', 'M', mine)], e2: [msg('b', 'M', theirs)] });
       const user = await openEdit(store);
+
       expect(screen.getAllByText(CONFLICT)).toHaveLength(2);
       const before = bytes(store);
       const second = JSON.stringify(at(store, 'e2'));
+
       await press(user, button, index);
       expect(status().getAllByText(MERGED)).toHaveLength(1);
       expect(screen.getByText(/This message is used on 2 connections/)).toBeTruthy();
@@ -318,18 +346,27 @@ describe('S-7…S-9: правка частей и объявление о сли
     ],
     ['последнее поле', { e1: [msg('a', 'M', fields('a', 'note'))], e2: [M()] }, 2, 0, 2],
   ] as const;
+
   for (const [what, edges, count, left, warned] of PLAIN) {
     it(`S-8: ${what} - удаление note ничего не слило и не объявило`, async () => {
       const store = storeOf(edges as unknown as Edges);
       const user = await openEdit(store);
       const buttons = screen.getAllByRole('button', { name: /^Delete field/ });
+
       await user.click(buttons[buttons.length - 1]!);
       expect(mergedCount()).toBe(0);
       expect(screen.queryAllByText(JOINED)).toHaveLength(0);
       expect(groups(store)).toHaveLength(count);
       expect(at(store, 'e1')['payload']).toHaveLength(left);
-      if (what === 'M на e1 и e2') expect(at(store, 'e2')['payload']).toHaveLength(1);
-      if (what === 'последнее поле') expect(at(store, 'e1')['description']).toBeUndefined();
+
+      if (what === 'M на e1 и e2') {
+        expect(at(store, 'e2')['payload']).toHaveLength(1);
+      }
+
+      if (what === 'последнее поле') {
+        expect(at(store, 'e1')['description']).toBeUndefined();
+      }
+
       expect(screen.queryAllByText(CONFLICT)).toHaveLength(warned);
     });
   }
@@ -347,6 +384,7 @@ describe('S-7…S-9: правка частей и объявление о сли
       ],
     });
     const user = await openEdit(store, 'h1');
+
     await press(user, /^Delete field/, 1);
     expect(at(store, 'h1')['pathParams']).toEqual([field('a', 'p1')]);
     expect(mergedCount()).toBe(0);
@@ -360,6 +398,7 @@ describe('S-7…S-9: правка частей и объявление о сли
     const user = await openEdit(store);
     const before = bytes(store);
     const cell = screen.getByDisplayValue('orderIdX');
+
     await user.clear(cell);
     await user.type(cell, 'orderId');
     expect(document.activeElement).toBe(cell);
@@ -382,10 +421,13 @@ describe('S-10: быстрые подтверждения имени и кана
     let time = 1_000;
     const store = storeOf({ e1: [msg('a', 'New')], e2: [M('b')] }, () => (time += 300));
     const start = bytes(store);
+
     send(store, rename('e1', 'a', 'X'));
     const x = bytes(store);
+
     send(store, rename('e1', 'a', 'M'));
     const joined = bytes(store);
+
     send(store, rename('e1', 'a', 'M2'));
     expect([at(store, 'e1')['name'], at(store, 'e2')['name']]).toEqual(['M2', 'M2']);
     undo(store);
@@ -402,17 +444,21 @@ describe('S-10: быстрые подтверждения имени и кана
 
 describe('S-11 и признак «описание подставлено»', () => {
   const notice = () => detail().queryAllByText(JOINED).length;
+
   async function joined() {
     const store = storeOf({ e1: [msg('a', 'New')], e2: [M()] });
     const user = await openEdit(store);
+
     await retype(user, 'Message name', 'M');
     expect(notice()).toBe(1);
     expect(status().queryAllByText(JOINED)).toHaveLength(1);
+
     return { store, user };
   }
 
   it('после отмены уведомления нет, сообщение пустое, деталь в правке', async () => {
     const { store } = await joined();
+
     undo(store);
     expect(notice()).toBe(0);
     expect(at(store, 'e1')).toEqual(msg('a', 'New'));
@@ -421,6 +467,7 @@ describe('S-11 и признак «описание подставлено»', (
 
   it('чужой шаг схемы, его отмена и повтор уведомления не трогают; отмена присоединения гасит', async () => {
     const { store } = await joined();
+
     act(() => {
       store.getState().dispatch({ type: 'updateNode', id: 's4', patch: { name: 'Find' } });
     });
@@ -437,6 +484,7 @@ describe('S-11 и признак «описание подставлено»', (
 
   it('два присоединения подряд: каждое отменяется своим шагом', async () => {
     const { store, user } = await joined();
+
     undo(store);
     await retype(user, 'Message name', 'M');
     expect(notice()).toBe(1);
@@ -447,6 +495,7 @@ describe('S-11 и признак «описание подставлено»', (
 
   it('уход в список и возврат: уведомления нет, и отмена его не возвращает', async () => {
     const { store, user } = await joined();
+
     await user.keyboard('{Escape}');
     await user.click(rowButton(await screen.findByTestId('contract-row')));
     expect(notice()).toBe(0);
@@ -459,6 +508,7 @@ describe('S-11 и признак «описание подставлено»', (
 describe('S-12 и размер группы «до»: обходы очереди в хуке', () => {
   const t = ((key: string) => key) as unknown as T;
   const calls = vi.mocked(queueMessages);
+
   beforeEach(() => void calls.mockClear());
 
   function hook(edges: Edges, edgeId: string, id: string) {
@@ -466,9 +516,12 @@ describe('S-12 и размер группы «до»: обходы очеред�
     const slice = createContractsSliceSnapshot(store, { kind: 'edge', edgeId })();
     const announce = vi.fn();
     const { result } = renderHook(() => useEditActions(store, slice, t, announce));
+
     calls.mockClear();
+
     return { store, announce, edit: result.current.commandsFor(edgeId, id) };
   }
+
   const two = () => ({
     e1: [msg('a', 'M', fields('a', 'orderId', 'note'))],
     e2: [msg('b', 'M', fields('b', 'orderId'))],
@@ -478,10 +531,13 @@ describe('S-12 и размер группы «до»: обходы очеред�
     const run = (what: (edit: ReturnType<typeof hook>['edit']) => void) => {
       const h = hook(two(), 'e1', 'a');
       const before = bytes(h.store);
+
       act(() => what(h.edit));
       expect(bytes(h.store)).not.toBe(before);
+
       return calls.mock.calls.length;
     };
+
     expect(run((e) => e.set(['description'], 'other'))).toBe(1);
     expect(run((e) => e.removePart(['payload'], 'a1'))).toBe(1);
     expect(run((e) => e.addPart(['payload'], field('z', 'a9') as { id: string }))).toBe(1);
@@ -492,6 +548,7 @@ describe('S-12 и размер группы «до»: обходы очеред�
       'h1',
       'h',
     );
+
     act(() => plain.edit.removePart(['pathParams'], 'p1'));
     expect(at(plain.store, 'h1')['pathParams']).toEqual([]);
     expect(calls).toHaveBeenCalledTimes(0);
@@ -507,6 +564,7 @@ describe('S-12 и размер группы «до»: обходы очеред�
       'e1',
       'a',
     );
+
     act(() => {
       send(merged.store, {
         type: 'setContractValue',
@@ -522,6 +580,7 @@ describe('S-12 и размер группы «до»: обходы очеред�
     expect(merged.announce).not.toHaveBeenCalled();
     // отрисована одна группа, отмена её разделила: повторное удаление сливает и объявляет
     const store = storeOf(two());
+
     send(store, {
       type: 'removeContractPart',
       edgeId: 'e1',
@@ -532,6 +591,7 @@ describe('S-12 и размер группы «до»: обходы очеред�
     const slice = createContractsSliceSnapshot(store, { kind: 'edge', edgeId: 'e1' })();
     const announce = vi.fn();
     const { result } = renderHook(() => useEditActions(store, slice, t, announce));
+
     act(() => {
       store.getState().undo();
       result.current.commandsFor('e1', 'a').removePart(['payload'], 'a1');
@@ -547,24 +607,32 @@ describe('команда joinQueueMessage вне экрана', () => {
     const store = storeOf(edges);
     const doc = docOf(store);
     const result = send(store, command);
+
     expect(result.ok).toBe(false);
     expect(docOf(store)).toBe(doc);
     expect(store.getState().canUndo).toBe(false);
+
     return result.ok ? '' : result.error.code;
   };
 
   it('значение не того вида, нет связи, нет контракта: отказ, документ прежний', () => {
-    for (const value of [7, null, ['M'], { a: 1 }, true])
+    for (const value of [7, null, ['M'], { a: 1 }, true]) {
       expect(refused(rename('e1', 'a', value)), JSON.stringify(value)).toBe('invalid_path');
+    }
+
     expect(refused(rename('gone', 'a', 'M'))).toBe('not_found');
     expect(refused(rename('e1', 'gone', 'M'))).toBe('contract_not_found');
-    for (const key of ['id', 'form', '__proto__', 'constructor'])
+
+    for (const key of ['id', 'form', '__proto__', 'constructor']) {
       expect(refused(rename('e1', 'a', 'M', key)), key).toBe('invalid_path');
+    }
+
     expect(({} as Rec)['M']).toBeUndefined();
   });
 
   it('путь не имя и не канал: то же, что правка этого значения, описание M не перенимается', () => {
     const store = storeOf(world());
+
     send(store, rename('e1', 'a', 'mine', 'description'));
     expect(at(store, 'e1')).toEqual(msg('a', 'New', { description: 'mine' }));
     expect(at(store, 'e2')).toEqual(M());
@@ -572,6 +640,7 @@ describe('команда joinQueueMessage вне экрана', () => {
 
   it('контракт на связи без очереди: меняется только имя', () => {
     const store = storeOf(world());
+
     send(store, rename('h1', 'h', 'M'));
     expect(at(store, 'h1')).toEqual(msg('h', 'M'));
     expect(at(store, 'e1')).toEqual(msg('a', 'New'));
@@ -580,6 +649,7 @@ describe('команда joinQueueMessage вне экрана', () => {
   it('битая запись рядом не мешает и остаётся как была', () => {
     const broken = [null, 5, { id: 'z' }, { form: 'async', name: 'M' }];
     const store = storeOf({ e1: [...broken, msg('a', 'New')], e2: [...broken, M()] });
+
     send(store, rename('e1', 'a', 'M'));
     expect(docOf(store).edges).toEqual({ e1: [...broken, M('a')], e2: [...broken, M()] });
   });
@@ -587,6 +657,7 @@ describe('команда joinQueueMessage вне экрана', () => {
   it('имя из свойств прототипа присоединяется как любое другое', () => {
     for (const name of ['constructor', '__proto__', 'toString']) {
       const store = storeOf({ e1: [msg('a', 'New')], e2: [msg('b', name, CONTENT)] });
+
       send(store, rename('e1', 'a', name));
       expect(at(store, 'e1'), name).toEqual(msg('a', name, CONTENT));
     }
@@ -625,26 +696,51 @@ function expectedRename(
   const mine = next[edgeId]!.find((r) => r['id'] === id)!;
   const same = (a: Rec, b: Rec) => label(a) === label(b) && contentKey(a) === contentKey(b);
   const old = { ...mine };
-  for (const r of named(old) ? all.filter((x) => same(x, old)) : [mine]) r[key] = value;
-  if (!named(mine) || !isEmpty(mine)) return next;
+
+  for (const r of named(old) ? all.filter((x) => same(x, old)) : [mine]) {
+    r[key] = value;
+  }
+
+  if (!named(mine) || !isEmpty(mine)) {
+    return next;
+  }
+
   const source = all.find((r) => label(r) === label(mine) && !isEmpty(r));
-  if (source === undefined) return next;
+
+  if (source === undefined) {
+    return next;
+  }
+
   const blank = { ...mine };
   const shared = Object.fromEntries(Object.entries(source).filter(([k]) => !OWN.includes(k)));
+
   for (const r of all.filter((x) => same(x, blank))) {
-    for (const k of Object.keys(r)) if (!OWN.includes(k)) delete r[k];
+    for (const k of Object.keys(r)) {
+      if (!OWN.includes(k)) {
+        delete r[k];
+      }
+    }
+
     Object.assign(r, structuredClone(shared));
   }
+
   return next;
 }
+
 /** Группы очереди по той же модели: сколько копий в каждой, по возрастанию. */
 function expectedSizes(edges: Edges): number[] {
   const sizes = new Map<string, number>();
+
   for (const r of QUEUE_EDGES.flatMap((e) => (edges[e] ?? []) as Rec[])) {
-    if (!named(r)) continue;
+    if (!named(r)) {
+      continue;
+    }
+
     const k = label(r) + contentKey(r);
+
     sizes.set(k, (sizes.get(k) ?? 0) + 1);
   }
+
   return [...sizes.values()].sort((a, b) => a - b);
 }
 
@@ -660,12 +756,15 @@ describe('случайные правки, присоединения и уда�
     let joins = 0;
     let shared = 0;
     let renames = 0;
+
     for (let seed = 1; seed <= 300; seed++) {
       let s = seed;
       const rnd = (n: number) => {
         s = (Math.imul(s ^ (s >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0;
+
         return ((s ^ (s >>> 12)) >>> 0) % n;
       };
+
       const pick = <V,>(list: readonly V[]): V => list[rnd(list.length)]!;
       let time = 0;
       let n = 0;
@@ -679,11 +778,16 @@ describe('случайные правки, присоединения и уда�
         () => time,
       );
       const states = [ordered(store)];
+
       for (let step = 0; step < 25; step++) {
         time += rnd(700);
         const edges = docOf(store).edges as unknown as Record<string, Rec[]>;
         const live = QUEUE_EDGES.filter((e) => (edges[e]?.length ?? 0) > 0);
-        if (live.length === 0) break;
+
+        if (live.length === 0) {
+          break;
+        }
+
         const edgeId = pick(live);
         const id = String(pick(edges[edgeId]!)['id']);
         const mine = edges[edgeId]!.find((r) => r['id'] === id)!;
@@ -691,16 +795,19 @@ describe('случайные правки, присоединения и уда�
         const before = ordered(store);
         const kind = rnd(10);
         const base = { edgeId, contractId: id };
+
         if (kind < 6) {
           const key = rnd(5) === 0 ? 'channel' : 'name';
           const value = key === 'name' ? pick(['M', 'New', 'X']) : pick(['orders', 'refunds']);
           const want = expectedRename(edges, edgeId, id, key, value);
+
           expect(send(store, rename(edgeId, id, value, key)).ok).toBe(true);
           expect(docOf(store).edges, `seed ${seed} step ${step}`).toEqual(want);
           // безымянные сообщения ни с кем не общие: в сверку групп не входят
           const got = queueMessages(store.getState().schema, docOf(store), 'q').filter(
             (g) => g.key.name !== '',
           );
+
           expect(got.map((g) => g.copies.length).sort((a, b) => a - b)).toEqual(
             expectedSizes(want),
           );
@@ -708,15 +815,23 @@ describe('случайные правки, присоединения и уда�
           const filled = QUEUE_EDGES.flatMap((e) =>
             (edges[e] ?? []).filter((r, i) => isEmpty(r) && !isEmpty(want[e]![i] as Rec)),
           ).length;
-          if (filled > 0) joins++;
-          if (filled > 1) shared++;
+
+          if (filled > 0) {
+            joins++;
+          }
+
+          if (filled > 1) {
+            shared++;
+          }
         } else if (kind === 6) {
           send(store, { type: 'removeContract', ...base });
         } else if (kind === 7) {
           const part = field(pick(['f', 'g']), `n${seed}_${step}`) as { id: string };
+
           send(store, { type: 'addContractPart', ...base, path: ['payload'], part });
         } else if (parts.length > 0) {
           const partId = String(pick(parts)['id']);
+
           send(
             store,
             kind === 8
@@ -724,16 +839,26 @@ describe('случайные правки, присоединения и уда�
               : { type: 'moveContractPart', ...base, path: ['payload'], partId, to: 0 },
           );
         }
-        if (ordered(store) !== before) states.push(ordered(store));
+
+        if (ordered(store) !== before) {
+          states.push(ordered(store));
+        }
       }
+
       for (let i = states.length - 2; i >= 0; i--) {
         store.getState().undo();
         expect(ordered(store), `seed ${seed} undo to ${i}`).toBe(states[i]);
       }
+
       expect(store.getState().canUndo).toBe(false);
-      while (store.getState().canRedo) store.getState().redo();
+
+      while (store.getState().canRedo) {
+        store.getState().redo();
+      }
+
       expect(ordered(store)).toBe(states[states.length - 1]);
     }
+
     // контроль: посевы действительно присоединяли, в том числе несколько копий сразу
     expect(renames).toBeGreaterThan(2000);
     expect(joins).toBeGreaterThan(200);

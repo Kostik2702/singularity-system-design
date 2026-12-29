@@ -44,6 +44,7 @@ function saveStub() {
         });
       }),
   );
+
   return {
     save,
     calls,
@@ -62,20 +63,24 @@ function setup(autosave = true) {
     saveContracts: noContracts,
     getAutosave: () => flag.autosave,
   });
+
   return { store, flag, stub, p };
 }
 
 const edit = (store: EditorStore, name: string) => {
   expect(store.getState().dispatch({ type: 'renameSchema', name })).toEqual({ ok: true });
 };
+
 const tick = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
 /** Resolves a promise-returning call into a flag the test can read without awaiting. */
 function track(promise: Promise<void>) {
   const state = { done: false };
+
   void promise.then(() => {
     state.done = true;
   });
+
   return state;
 }
 
@@ -89,6 +94,7 @@ afterEach(() => {
 describe('autosave on', () => {
   it('starts saved, with no error and nothing unsaved', () => {
     const { p, stub } = setup();
+
     expect(p.status).toBe('saved');
     expect(p.lastError).toBeNull();
     expect(p.hasUnsavedChanges()).toBe(false);
@@ -97,6 +103,7 @@ describe('autosave on', () => {
 
   it('writes once, 1000 ms after the LAST edit of a series', async () => {
     const { store, p, stub } = setup();
+
     edit(store, 'v1');
     expect(p.status).toBe('dirty');
     await tick(400);
@@ -119,6 +126,7 @@ describe('autosave on', () => {
 
   it('a selection change is not an edit: stays saved and does not move the timer', async () => {
     const { store, p, stub } = setup();
+
     store.getState().select({ nodes: ['a'], edges: [] });
     expect(p.status).toBe('saved');
     await tick(5000);
@@ -135,6 +143,7 @@ describe('autosave on', () => {
 
   it('a store that is already dirty at creation is written by the timer', async () => {
     const store = createEditorStore(base());
+
     edit(store, 'early');
     const stub = saveStub();
     const p = createPersistence({
@@ -143,6 +152,7 @@ describe('autosave on', () => {
       saveContracts: noContracts,
       getAutosave: () => true,
     });
+
     expect(p.status).toBe('dirty');
     await tick(AUTOSAVE_DELAY_MS);
     expect(stub.names()).toEqual(['early']);
@@ -152,6 +162,7 @@ describe('autosave on', () => {
 describe('autosave off', () => {
   it('does not write by itself; only save() writes', async () => {
     const { store, p, stub } = setup(false);
+
     edit(store, 'v1');
     await tick(60_000);
     expect(stub.save).not.toHaveBeenCalled();
@@ -159,6 +170,7 @@ describe('autosave off', () => {
     expect(p.hasUnsavedChanges()).toBe(true);
 
     const done = track(p.save());
+
     expect(stub.names()).toEqual(['v1']);
     expect(p.status).toBe('saving');
     stub.calls[0]!.resolve();
@@ -170,6 +182,7 @@ describe('autosave off', () => {
 
   it('save() with nothing unsaved writes nothing and resolves', async () => {
     const { p, stub } = setup(false);
+
     await p.save();
     expect(stub.save).not.toHaveBeenCalled();
     expect(p.status).toBe('saved');
@@ -179,6 +192,7 @@ describe('autosave off', () => {
 describe('an edit during a write', () => {
   it('causes exactly one repeated write, with the latest state, after the first one finishes', async () => {
     const { store, p, stub } = setup();
+
     edit(store, 'v1');
     await tick(1000);
     expect(stub.names()).toEqual(['v1']);
@@ -211,6 +225,7 @@ describe('an edit during a write', () => {
 
   it('if the write ends before the timer, the repeat waits for the timer (1000 ms after the last edit)', async () => {
     const { store, stub } = setup();
+
     edit(store, 'v1');
     await tick(1000);
     await tick(100);
@@ -225,6 +240,7 @@ describe('an edit during a write', () => {
 
   it('then fails: error status, the edit is kept, the timer of that edit retries it', async () => {
     const { store, p, stub } = setup();
+
     edit(store, 'v1');
     await tick(1000);
     await tick(100);
@@ -246,6 +262,7 @@ describe('an edit during a write', () => {
 
   it('then fails after the timer already fired: no automatic retry; save() writes the latest', async () => {
     const { store, p, stub } = setup();
+
     edit(store, 'v1');
     await tick(1000);
     await tick(100);
@@ -258,6 +275,7 @@ describe('an edit during a write', () => {
     expect(stub.save).toHaveBeenCalledTimes(1);
 
     const done = track(p.save());
+
     expect(stub.names()).toEqual(['v1', 'v2']);
     stub.calls[1]!.resolve();
     await tick(0);
@@ -267,6 +285,7 @@ describe('an edit during a write', () => {
 
   it('with autosave off, a failed write is not retried by itself; the edit stays unsaved', async () => {
     const { store, p, stub } = setup(false);
+
     edit(store, 'v1');
     void p.save();
     await tick(0);
@@ -283,8 +302,10 @@ describe('an edit during a write', () => {
   // Pins the CURRENT behaviour with autosave off (what it should be is an open question to the owner).
   it('with autosave off, a successful save() catches up an edit made during the write, and only save() does', async () => {
     const { store, p, stub } = setup(false);
+
     edit(store, 'v1');
     const done = track(p.save());
+
     await tick(0);
     edit(store, 'v2');
     await tick(10_000); // the timer does not write with autosave off
@@ -305,6 +326,7 @@ describe('an edit during a write', () => {
 
   it('the setting is switched off after the timer fired during the write: no repeat, the edit stays unsaved', async () => {
     const { store, flag, p, stub } = setup();
+
     edit(store, 'v1');
     await tick(1000);
     await tick(100);
@@ -323,8 +345,10 @@ describe('an edit during a write', () => {
 describe('write errors', () => {
   it('error status, lastError set, the editor data untouched, the edits not counted as saved', async () => {
     const { store, p, stub } = setup();
+
     edit(store, 'v1');
     const schemaBefore = store.getState().schema;
+
     await tick(1000);
     stub.calls[0]!.reject(new Error('EACCES'));
     await tick(0);
@@ -338,12 +362,14 @@ describe('write errors', () => {
 
   it('a repeated save() succeeds and clears the error', async () => {
     const { store, p, stub } = setup();
+
     edit(store, 'v1');
     await tick(1000);
     stub.calls[0]!.reject(new Error('EACCES'));
     await tick(0);
 
     const done = track(p.save());
+
     expect(p.status).toBe('saving');
     expect(stub.names()).toEqual(['v1', 'v1']);
     stub.calls[1]!.resolve();
@@ -356,6 +382,7 @@ describe('write errors', () => {
 
   it('the next edit retries (autosave on); the status stays error until that write starts', async () => {
     const { store, p, stub } = setup();
+
     edit(store, 'v1');
     await tick(1000);
     stub.calls[0]!.reject(new Error('EACCES'));
@@ -375,6 +402,7 @@ describe('write errors', () => {
 
   it('a failed retry stays an error with the new error', async () => {
     const { store, p, stub } = setup();
+
     edit(store, 'v1');
     await tick(1000);
     stub.calls[0]!.reject(new Error('first'));
@@ -397,6 +425,7 @@ describe('write errors', () => {
       saveContracts: noContracts,
       getAutosave: () => false,
     });
+
     edit(store, 'v1');
     await p.save();
     expect(p.status).toBe('error');
@@ -409,6 +438,7 @@ describe('write errors', () => {
 
   it('undo back to the saved state after an error: nothing is unsaved, the error is dropped', async () => {
     const { store, p, stub } = setup();
+
     edit(store, 'v1');
     await tick(1000);
     stub.calls[0]!.reject(new Error('EACCES'));
@@ -423,9 +453,11 @@ describe('write errors', () => {
 describe('save() while a write is running', () => {
   it('without new edits: no second write, resolves when the running one ends', async () => {
     const { store, p, stub } = setup(false);
+
     edit(store, 'v1');
     void p.save();
     const second = track(p.save());
+
     await tick(0);
     expect(stub.save).toHaveBeenCalledTimes(1);
     expect(second.done).toBe(false);
@@ -438,10 +470,12 @@ describe('save() while a write is running', () => {
 
   it('with a new edit: one more write with the latest state; resolves after that write', async () => {
     const { store, p, stub } = setup(false);
+
     edit(store, 'v1');
     void p.save();
     edit(store, 'v2');
     const second = track(p.save());
+
     stub.calls[0]!.resolve();
     await tick(0);
     expect(stub.names()).toEqual(['v1', 'v2']);
@@ -454,9 +488,11 @@ describe('save() while a write is running', () => {
 
   it('when the running write fails, save() ends with the error and does not loop', async () => {
     const { store, p, stub } = setup(false);
+
     edit(store, 'v1');
     void p.save();
     const second = track(p.save());
+
     stub.calls[0]!.reject(new Error('EIO'));
     await tick(0);
     expect(second.done).toBe(true);
@@ -466,6 +502,7 @@ describe('save() while a write is running', () => {
 
   it('with autosave on, save() writes at once and the timer does not write a second time', async () => {
     const { store, p, stub } = setup();
+
     edit(store, 'v1');
     await tick(300);
     void p.save();
@@ -480,8 +517,10 @@ describe('save() while a write is running', () => {
 describe('flush()', () => {
   it('autosave on: writes the pending edit at once and resolves only after the write', async () => {
     const { store, p, stub } = setup();
+
     edit(store, 'v1');
     const done = track(p.flush());
+
     expect(stub.names()).toEqual(['v1']); // no wait for the 1000 ms
     await tick(0);
     expect(done.done).toBe(false);
@@ -495,10 +534,12 @@ describe('flush()', () => {
 
   it('waits for the running write AND the repeated one', async () => {
     const { store, p, stub } = setup();
+
     edit(store, 'v1');
     await tick(1000);
     edit(store, 'v2');
     const done = track(p.flush());
+
     stub.calls[0]!.resolve();
     await tick(0);
     expect(done.done).toBe(false);
@@ -512,6 +553,7 @@ describe('flush()', () => {
 
   it('nothing to write: resolves at once, save is not called', async () => {
     const { p, stub } = setup();
+
     await p.flush();
     expect(stub.save).not.toHaveBeenCalled();
     expect(p.status).toBe('saved');
@@ -519,6 +561,7 @@ describe('flush()', () => {
 
   it('autosave off with unsaved edits: writes nothing, resolves, the edits stay reported', async () => {
     const { store, p, stub } = setup(false);
+
     edit(store, 'v1');
     await p.flush();
     expect(stub.save).not.toHaveBeenCalled();
@@ -528,9 +571,11 @@ describe('flush()', () => {
 
   it('autosave off with a running write: waits for it, starts no new one', async () => {
     const { store, p, stub } = setup(false);
+
     edit(store, 'v1');
     void p.save();
     const done = track(p.flush());
+
     await tick(0);
     expect(done.done).toBe(false);
     stub.calls[0]!.resolve();
@@ -542,8 +587,10 @@ describe('flush()', () => {
 
   it('a failed write: resolves (does not reject, does not loop); the error is in status', async () => {
     const { store, p, stub } = setup();
+
     edit(store, 'v1');
     const done = track(p.flush());
+
     stub.calls[0]!.reject(new Error('EIO'));
     await tick(0);
     expect(done.done).toBe(true);
@@ -556,6 +603,7 @@ describe('flush()', () => {
 describe('autosave switched at run time', () => {
   it('on -> off with the timer running: the timer fires and does not write', async () => {
     const { store, flag, p, stub } = setup();
+
     edit(store, 'v1');
     await tick(500);
     flag.autosave = false;
@@ -566,6 +614,7 @@ describe('autosave switched at run time', () => {
 
   it('off -> on with the timer running: the timer writes', async () => {
     const { store, flag, stub } = setup(false);
+
     edit(store, 'v1');
     await tick(500);
     flag.autosave = true;
@@ -577,6 +626,7 @@ describe('autosave switched at run time', () => {
 
   it('on -> off -> edit -> on: the write is 1000 ms after the LAST edit, not after the first', async () => {
     const { store, flag, stub } = setup();
+
     edit(store, 'v1');
     await tick(500);
     flag.autosave = false;
@@ -594,6 +644,7 @@ describe('autosave switched at run time', () => {
 
   it('flush() follows the current setting: writes after autosave was turned on', async () => {
     const { store, flag, p, stub } = setup(false);
+
     edit(store, 'v1');
     await tick(5000);
     flag.autosave = true;
@@ -605,6 +656,7 @@ describe('autosave switched at run time', () => {
 describe('undo to the saved state', () => {
   it('is saved again at once, the timer writes nothing', async () => {
     const { store, p, stub } = setup();
+
     edit(store, 'v1');
     await tick(1000);
     stub.calls[0]!.resolve();
@@ -623,6 +675,7 @@ describe('undo to the saved state', () => {
 
   it('redo after that is an edit again', async () => {
     const { store, p, stub } = setup();
+
     edit(store, 'v1');
     await tick(1000);
     stub.calls[0]!.resolve();
@@ -637,6 +690,7 @@ describe('undo to the saved state', () => {
 
   it('undo past the saved state is unsaved, and is written', async () => {
     const { store, p, stub } = setup();
+
     edit(store, 'v1');
     await tick(1000);
     stub.calls[0]!.resolve();
@@ -650,6 +704,7 @@ describe('undo to the saved state', () => {
 
   it('undo during a write, the timer fires meanwhile: the disk is rewritten without a new edit', async () => {
     const { store, p, stub } = setup();
+
     edit(store, 'v1');
     await tick(1000);
     expect(stub.names()).toEqual(['v1']);
@@ -671,6 +726,7 @@ describe('undo to the saved state', () => {
 
   it('the same with autosave turned off before the timer fires: no write, dirty', async () => {
     const { store, flag, p, stub } = setup();
+
     edit(store, 'v1');
     await tick(1000);
     store.getState().undo();
@@ -685,6 +741,7 @@ describe('undo to the saved state', () => {
 
   it('edit and undo to the written state during a write: the end state is saved', async () => {
     const { store, p, stub } = setup();
+
     edit(store, 'v1');
     await tick(1000);
     await tick(1001); // not merged into the history entry of v1
@@ -723,17 +780,24 @@ describe('undo to the saved state', () => {
     const listeners = new Set<(s: PersistableState, prev: PersistableState) => void>();
     const set = (patch: Partial<PersistableState>) => {
       const prev = state;
+
       state = { ...state, ...patch };
-      for (const l of [...listeners]) l(state, prev);
+
+      for (const l of [...listeners]) {
+        l(state, prev);
+      }
     };
+
     const store: PersistableStore = {
       getState: () => state,
       subscribe: (l) => {
         listeners.add(l);
+
         return () => listeners.delete(l);
       },
     };
     const stub = saveStub();
+
     createPersistence({
       store,
       saveSchema: stub.save,
@@ -754,6 +818,7 @@ describe('undo to the saved state', () => {
 
   it('undo during a write to the state BEFORE the one being written: the disk is not left behind', async () => {
     const { store, p, stub } = setup();
+
     edit(store, 'v1');
     await tick(1000);
     // the store is clean again (v0 is its saved state), but v1 is going to the disk
@@ -778,6 +843,7 @@ describe('undo to the saved state', () => {
 describe('replaceSchema', () => {
   it('a loaded schema is not unsaved and the old pending write is dropped', async () => {
     const { store, p, stub } = setup();
+
     edit(store, 'v1');
     store.getState().replaceSchema({ ...base(), name: 'other' });
     expect(p.status).toBe('saved');
@@ -787,6 +853,7 @@ describe('replaceSchema', () => {
 
   it('during a write: the loaded schema is not written after it', async () => {
     const { store, p, stub } = setup();
+
     edit(store, 'v1');
     await tick(1000);
     store.getState().replaceSchema({ ...base(), name: 'other' });
@@ -801,6 +868,7 @@ describe('replaceSchema', () => {
 describe('dispose()', () => {
   it('before the timer: no write ever', async () => {
     const { store, p, stub } = setup();
+
     edit(store, 'v1');
     p.dispose();
     await tick(10_000);
@@ -809,6 +877,7 @@ describe('dispose()', () => {
 
   it('after it, edits, save() and flush() write nothing', async () => {
     const { store, p, stub } = setup();
+
     p.dispose();
     edit(store, 'v1');
     await tick(10_000);
@@ -820,6 +889,7 @@ describe('dispose()', () => {
 
   it('during a write, with a repeat already due: the repeat is dropped', async () => {
     const { store, p, stub } = setup();
+
     edit(store, 'v1');
     await tick(1000);
     edit(store, 'v2');
@@ -832,10 +902,12 @@ describe('dispose()', () => {
 
   it('during a write: the write is not cancelled, but no repeat follows; waiters are released', async () => {
     const { store, p, stub } = setup();
+
     edit(store, 'v1');
     await tick(1000);
     edit(store, 'v2');
     const waiter = track(p.flush());
+
     p.dispose();
     await tick(10_000);
     expect(waiter.done).toBe(false);
@@ -847,6 +919,7 @@ describe('dispose()', () => {
 
   it('during a write that fails: no error escapes, no retry', async () => {
     const { store, p, stub } = setup();
+
     edit(store, 'v1');
     await tick(1000);
     p.dispose();
@@ -858,6 +931,7 @@ describe('dispose()', () => {
   it('is idempotent, and silences the listeners', async () => {
     const { store, p } = setup();
     const listener = vi.fn();
+
     p.subscribe(listener);
     p.dispose();
     p.dispose();
@@ -869,10 +943,12 @@ describe('dispose()', () => {
 describe('close()', () => {
   it('edit A, write A running, edit B, close: the disk ends with A and B', async () => {
     const { store, p, stub } = setup();
+
     edit(store, 'A');
     await tick(1000); // write A started
     edit(store, 'B');
     const closed = track(p.close().then(() => undefined));
+
     stub.calls[0]!.resolve();
     await tick(0);
     expect(stub.names()).toEqual(['A', 'B']);
@@ -889,11 +965,13 @@ describe('close()', () => {
 
   it('the timer of the edit fired during the write: still one repeated write, not two', async () => {
     const { store, p, stub } = setup();
+
     edit(store, 'A');
     await tick(1000);
     edit(store, 'B');
     await tick(1000); // the timer fired during the write: a repeat is due
     const result = p.close();
+
     stub.calls[0]!.resolve();
     await tick(0);
     stub.calls[1]!.resolve();
@@ -904,8 +982,10 @@ describe('close()', () => {
 
   it('a pending edit with no write running: written at once, close resolves after the write', async () => {
     const { store, p, stub } = setup();
+
     edit(store, 'A');
     const closed = track(p.close().then(() => undefined));
+
     expect(stub.names()).toEqual(['A']);
     expect(closed.done).toBe(false);
     stub.calls[0]!.resolve();
@@ -915,22 +995,26 @@ describe('close()', () => {
 
   it('nothing unsaved: resolves ok, no write', async () => {
     const { p, stub } = setup();
+
     await expect(p.close()).resolves.toEqual({ ok: true });
     expect(stub.save).not.toHaveBeenCalled();
   });
 
   it('after it, the timer starts no write and the store subscription is gone', async () => {
     const { store, p, stub } = setup();
+
     edit(store, 'A');
     await tick(1000);
     edit(store, 'B');
     const result = p.close();
+
     stub.calls[0]!.resolve();
     await tick(0);
     stub.calls[1]!.resolve();
     await result;
     expect(vi.getTimerCount()).toBe(0);
     const listener = vi.fn();
+
     p.subscribe(listener);
     edit(store, 'late'); // the screen is gone: this should not happen, and must not write
     expect(vi.getTimerCount()).toBe(0); // a live store subscription would arm the autosave timer
@@ -942,9 +1026,11 @@ describe('close()', () => {
 
   it('from the first call, whatever autosave says: the timer is cleared, a late edit arms none', async () => {
     const { store, p } = setup(false); // no final write starts here, so only close() can clear the timer
+
     edit(store, 'A');
     expect(vi.getTimerCount()).toBe(1);
     const closed = p.close();
+
     expect(vi.getTimerCount()).toBe(0);
     await closed;
     edit(store, 'late');
@@ -955,13 +1041,16 @@ describe('close()', () => {
     const store = createEditorStore(base());
     const subscribe = store.subscribe.bind(store);
     let dropped = 0;
+
     store.subscribe = (listener) => {
       const off = subscribe(listener);
+
       return () => {
         dropped += 1;
         off();
       };
     };
+
     const stub = saveStub();
     const p = createPersistence({
       store,
@@ -969,6 +1058,7 @@ describe('close()', () => {
       saveContracts: noContracts,
       getAutosave: () => true,
     });
+
     edit(store, 'A');
     void p.close();
     expect(dropped).toBe(1);
@@ -979,10 +1069,13 @@ describe('close()', () => {
 
   it('the final write fails: the result has the error, the status shows it, no retry', async () => {
     const { store, p, stub } = setup();
+
     edit(store, 'A');
     const result = p.close();
+
     stub.calls[0]!.reject(new Error('EIO'));
     const closed = await result;
+
     expect(closed).toEqual({ ok: false, error: expect.objectContaining({ message: 'EIO' }) });
     expect(p.status).toBe('error');
     expect(p.lastError).toBe(closed.ok ? null : closed.error);
@@ -994,10 +1087,12 @@ describe('close()', () => {
 
   it('the running write fails, an edit is waiting: the error is returned, the edit is not written', async () => {
     const { store, p, stub } = setup();
+
     edit(store, 'A');
     await tick(1000);
     edit(store, 'B');
     const result = p.close();
+
     stub.calls[0]!.reject(new Error('EIO'));
     await expect(result).resolves.toEqual({ ok: false, error: expect.any(Error) });
     await tick(10_000);
@@ -1007,10 +1102,12 @@ describe('close()', () => {
 
   it('the first write of the final flush ends, the repeat fails: the error is the last one', async () => {
     const { store, p, stub } = setup();
+
     edit(store, 'A');
     await tick(1000);
     edit(store, 'B');
     const result = p.close();
+
     stub.calls[0]!.resolve();
     await tick(0);
     stub.calls[1]!.reject(new Error('second'));
@@ -1022,6 +1119,7 @@ describe('close()', () => {
 
   it('autosave off: no write is started, unsaved edits are not an error', async () => {
     const { store, p, stub } = setup(false);
+
     edit(store, 'A');
     await expect(p.close()).resolves.toEqual({ ok: true });
     await tick(10_000);
@@ -1031,10 +1129,12 @@ describe('close()', () => {
 
   it('autosave off with a running write: waits for it, starts no repeat', async () => {
     const { store, p, stub } = setup(false);
+
     edit(store, 'A');
     void p.save();
     edit(store, 'B');
     const closed = track(p.close().then(() => undefined));
+
     await tick(0);
     expect(closed.done).toBe(false);
     stub.calls[0]!.resolve();
@@ -1046,9 +1146,11 @@ describe('close()', () => {
   it('the listeners hear the whole final flush, and none after it', async () => {
     const { store, p, stub } = setup();
     const seen: PersistenceStatus[] = [];
+
     p.subscribe(() => seen.push(p.status));
     edit(store, 'A');
     const result = p.close();
+
     stub.calls[0]!.resolve();
     await result;
     expect(seen).toEqual(['dirty', 'saving', 'saved']);
@@ -1058,14 +1160,17 @@ describe('close()', () => {
 
   it('is idempotent; after dispose() it writes nothing', async () => {
     const first = setup();
+
     edit(first.store, 'A');
     const one = first.p.close();
+
     expect(first.p.close()).toBe(one);
     first.stub.calls[0]!.resolve();
     await one;
     expect(first.stub.save).toHaveBeenCalledTimes(1);
 
     const second = setup();
+
     edit(second.store, 'A');
     second.p.dispose();
     await expect(second.p.close()).resolves.toEqual({ ok: true });
@@ -1078,6 +1183,7 @@ describe('subscribe()', () => {
     const { store, p, stub } = setup();
     const seen: PersistenceStatus[] = [];
     const unsubscribe = p.subscribe(() => seen.push(p.status));
+
     edit(store, 'v1');
     edit(store, 'v1b'); // no change of status: no call
     await tick(1000);
@@ -1097,6 +1203,7 @@ describe('subscribe()', () => {
 describe('the saving under way, its end and the hold (SSD-801)', () => {
   it('nothing runs: underWay is null and no write is started', () => {
     const { store, stub, p } = setup(false);
+
     edit(store, 'v1');
     expect(p.underWay()).toBeNull();
     expect(stub.calls).toHaveLength(0);
@@ -1105,10 +1212,12 @@ describe('the saving under way, its end and the hold (SSD-801)', () => {
   it('underWay ends only with the last cycle of the save, and the end is told once', async () => {
     const { store, stub, p } = setup(false);
     const ended = vi.fn();
+
     p.onSaveEnd(ended);
     edit(store, 'v1');
     void p.save();
     const underWay = track(p.underWay()!);
+
     edit(store, 'v2');
     stub.calls[0]!.resolve();
     await tick(0);
@@ -1124,9 +1233,11 @@ describe('the saving under way, its end and the hold (SSD-801)', () => {
 
   it('underWay takes the repeat of a timer write, and writes nothing by itself after a failure', async () => {
     const { store, stub, p } = setup();
+
     edit(store, 'v1');
     await tick(AUTOSAVE_DELAY_MS);
     const underWay = track(p.underWay()!);
+
     edit(store, 'v2');
     await tick(AUTOSAVE_DELAY_MS);
     stub.calls[0]!.resolve();
@@ -1142,6 +1253,7 @@ describe('the saving under way, its end and the hold (SSD-801)', () => {
   it('held: neither the timer nor save, flush or close starts a write; released: save writes', async () => {
     const { store, stub, p } = setup();
     const release = p.hold();
+
     edit(store, 'v1');
     await tick(AUTOSAVE_DELAY_MS * 2);
     await p.save();
@@ -1150,6 +1262,7 @@ describe('the saving under way, its end and the hold (SSD-801)', () => {
     release();
     release();
     const second = p.hold();
+
     await tick(0);
     await p.save();
     expect(stub.calls).toHaveLength(0);
@@ -1160,6 +1273,7 @@ describe('the saving under way, its end and the hold (SSD-801)', () => {
 
   it('held during a save: its next cycle still goes, the pending timer repeat does not', async () => {
     const saving = setup(false);
+
     edit(saving.store, 'v1');
     void saving.p.save();
     saving.p.hold();
@@ -1169,6 +1283,7 @@ describe('the saving under way, its end and the hold (SSD-801)', () => {
     expect(saving.stub.names()).toEqual(['v1', 'v2']);
 
     const timed = setup();
+
     edit(timed.store, 'v1');
     await tick(AUTOSAVE_DELAY_MS);
     edit(timed.store, 'v2');
@@ -1181,6 +1296,7 @@ describe('the saving under way, its end and the hold (SSD-801)', () => {
 
   it('held: close writes nothing although autosave is on', async () => {
     const { store, stub, p } = setup();
+
     edit(store, 'v1');
     p.hold();
     await p.close();

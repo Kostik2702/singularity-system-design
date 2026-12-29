@@ -47,6 +47,7 @@ describe('Icon', () => {
     (name) => {
       const { container } = render(<Icon name={name} />);
       const svg = container.querySelector('svg');
+
       expect(svg?.getAttribute('stroke')).toBe('currentColor');
       expect(svg?.getAttribute('fill')).toBe('none');
       expect(svg?.getAttribute('viewBox')).toBe('0 0 16 16');
@@ -59,9 +60,11 @@ describe('Icon', () => {
 
   it('декоративный скрыт от скринридера, с aria-label - role=img', () => {
     const a = render(<Icon name="plus" />);
+
     expect(a.container.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
     const b = render(<Icon name="plus" aria-label="Add" />);
     const svg = b.getByRole('img', { name: 'Add' });
+
     expect(svg.getAttribute('aria-hidden')).toBeNull();
   });
 
@@ -73,6 +76,7 @@ describe('Icon', () => {
       </>,
     );
     const [a, b] = container.querySelectorAll('svg');
+
     expect(a?.classList.contains('size-4')).toBe(true);
     expect(b?.classList.contains('size-5')).toBe(true);
     expect(a?.classList.contains('size-5')).toBe(false);
@@ -82,6 +86,7 @@ describe('Icon', () => {
   it('размер xs (12) вместо переопределения с !: один класс размера', () => {
     const { container } = render(<Icon name="check" size="xs" className="text-success" />);
     const svg = container.querySelector('svg');
+
     expect(svg?.getAttribute('class')).toBe('size-3 shrink-0 text-success');
   });
 
@@ -92,6 +97,7 @@ describe('Icon', () => {
         <Icon name="warning" />
       </>,
     );
+
     expect(
       container.querySelector('[data-icon="incomplete"] path')?.getAttribute('stroke-dasharray'),
     ).toBe('2.2 2.2');

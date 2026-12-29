@@ -17,11 +17,13 @@ describe('LeftoverDialog', () => {
 
   it('tells what was left and why the write failed', () => {
     const error = new ProjectOpError({ code: 'io', path: '/notes/a.json' });
+
     render(<LeftoverDialog leftover={{ error }} onClose={() => {}} />);
     expect(screen.getByTestId('left-unsaved-dialog').textContent).toBe(
       i18n.t('closing.leftDescription'),
     );
     const dialog = screen.getByRole('dialog');
+
     expect(dialog.textContent).toContain(i18n.t('closing.leftTitle'));
     expect(screen.getByRole('alert').textContent).toBe(
       i18n.t('errors.writeFailed', { path: '/notes/a.json' }),
@@ -36,6 +38,7 @@ describe('LeftoverDialog', () => {
 
   it('closes with "Done" and with Escape', async () => {
     const onClose = vi.fn();
+
     render(<LeftoverDialog leftover={{ error: new Error('boom') }} onClose={onClose} />);
     await userEvent.click(screen.getByRole('button', { name: i18n.t('common.done') }));
     expect(onClose).toHaveBeenCalledTimes(1);

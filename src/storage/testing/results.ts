@@ -4,7 +4,10 @@ import type { ProjectResult } from '../projects';
 
 /** The value of an `ok` result; anything else fails the test with the error in the message. */
 export function unwrap<T>(result: ProjectResult<T>): T {
-  if (!result.ok) throw new Error(`expected ok, got ${JSON.stringify(result.error)}`);
+  if (!result.ok) {
+    throw new Error(`expected ok, got ${JSON.stringify(result.error)}`);
+  }
+
   return result.value;
 }
 
@@ -12,9 +15,13 @@ export function unwrap<T>(result: ProjectResult<T>): T {
 export async function codeOf(promise: Promise<unknown>): Promise<StorageErrorCode | 'resolved'> {
   try {
     await promise;
+
     return 'resolved';
   } catch (error) {
-    if (!(error instanceof StorageError)) throw error;
+    if (!(error instanceof StorageError)) {
+      throw error;
+    }
+
     return error.code;
   }
 }

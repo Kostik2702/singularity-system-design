@@ -26,11 +26,17 @@ export function marksOf(row: ListRow, edge: SliceEdge, t: T): MarkText[] {
     icon: MarkText['icon'],
     a11y = text,
   ) => out.push({ key, text, a11y, tone, icon });
-  if (row.duplicateId) add('duplicate', t('mark.duplicateId'), 'warning', 'warning');
-  else if (flags.unknownForm) add('unknown', t('mark.unknownForm'), 'faint', null);
+
+  if (row.duplicateId) {
+    add('duplicate', t('mark.duplicateId'), 'warning', 'warning');
+  } else if (flags.unknownForm) {
+    add('unknown', t('mark.unknownForm'), 'faint', null);
+  }
+
   if (flags.incomplete) {
     add('incomplete', t('mark.incomplete'), 'faint', 'incomplete', t('mark.incompleteA11y'));
   }
+
   if (flags.formMismatch && row.read.known) {
     add(
       'mismatch',
@@ -42,7 +48,11 @@ export function marksOf(row: ListRow, edge: SliceEdge, t: T): MarkText[] {
       'warning',
     );
   }
-  if (flags.exampleNotJson) add('json', t('mark.exampleNotJson'), 'warning', 'warning');
+
+  if (flags.exampleNotJson) {
+    add('json', t('mark.exampleNotJson'), 'warning', 'warning');
+  }
+
   return out;
 }
 
@@ -50,10 +60,13 @@ export function marksOf(row: ListRow, edge: SliceEdge, t: T): MarkText[] {
 export function rowMarks(row: ListRow, edge: SliceEdge, t: T): MarkText[] {
   const out = marksOf(row, edge, t);
   const count = row.description.warnings.length + (row.duplicateMessage ? 1 : 0);
+
   if (count > 0) {
     const text = t('warningCount', { count });
+
     out.push({ key: 'warnings', text, a11y: text, tone: 'warning', icon: 'warning' });
   }
+
   return out;
 }
 

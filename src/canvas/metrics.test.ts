@@ -27,7 +27,11 @@ import {
 
 const px = (token: string | undefined): number => {
   const match = /^(\d+)px$/.exec(token ?? '');
-  if (match === null) throw new Error(`Token is not a px value: ${token}`);
+
+  if (match === null) {
+    throw new Error(`Token is not a px value: ${token}`);
+  }
+
   return Number(match[1]);
 };
 
@@ -81,10 +85,13 @@ describe('node look tokens', () => {
 describe('edge metrics', () => {
   it('the dash, the label padding and the connection point are whole steps', () => {
     const step = px(darkTokens['--spacing']);
+
     expect(EDGE_DASH.split(' ').map(Number)).toEqual([8, 4]);
+
     for (const value of [...EDGE_DASH.split(' ').map(Number), ...EDGE_LABEL_PADDING, HANDLE_SIZE]) {
       expect(value % step).toBe(0);
     }
+
     expect(HANDLE_SIZE).toBe(12);
   });
 
@@ -94,6 +101,7 @@ describe('edge metrics', () => {
 
   it('the loop of an edge from a node to itself is a whole number of steps, and its corners fit in it', () => {
     const step = px(darkTokens['--spacing']);
+
     expect(SELF_LOOP_REACH % step).toBe(0);
     expect(SELF_LOOP_RADIUS % step).toBe(0);
     expect(SELF_LOOP_REACH).toBeGreaterThan(2 * SELF_LOOP_RADIUS);

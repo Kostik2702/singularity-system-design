@@ -13,12 +13,15 @@ export function PageRestartDialog({
   onOpen: () => void;
 }) {
   const { t } = useTranslation();
+
   return (
     <Dialog
       open={open}
       // Esc and a click outside: the same as "Back to projects"
       onOpenChange={(next) => {
-        if (!next) onBack();
+        if (!next) {
+          onBack();
+        }
       }}
       title={t('app.restarted.title')}
       description={t('app.restarted.text')}

@@ -32,12 +32,15 @@ configure({ asyncUtilTimeout: 15_000 });
 vi.setConfig({ testTimeout: 60_000 });
 
 const probe: { store: EditorStore | null } = { store: null };
+
 vi.mock('../../src/editor', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../src/editor')>();
+
   return {
     ...original,
     EditorProvider: (props: Parameters<typeof EditorProvider>[0]) => {
       probe.store = props.store;
+
       return original.EditorProvider(props);
     },
   };
@@ -83,6 +86,7 @@ async function open(autosave: boolean) {
     settings: { ...DEFAULT_SETTINGS, autosave },
     setUnsavedWork: (next) => void (work.current = next),
   });
+
   render(
     <>
       <AppContextProvider value={context}>
@@ -93,6 +97,7 @@ async function open(autosave: boolean) {
   );
   await screen.findByTestId('title-block');
   const writes = () => storage.log.filter((call) => call.op === 'writeText').length;
+
   return { guard, writes, user: userEvent.setup() };
 }
 
@@ -100,18 +105,27 @@ async function open(autosave: boolean) {
 function lengths(): [number, number] {
   let back = 0;
   let ahead = 0;
+
   act(() => {
     while (state().canUndo) {
       state().undo();
       back += 1;
     }
-    for (let i = 0; i < back; i += 1) state().redo();
+
+    for (let i = 0; i < back; i += 1) {
+      state().redo();
+    }
+
     while (state().canRedo) {
       state().redo();
       ahead += 1;
     }
-    for (let i = 0; i < ahead; i += 1) state().undo();
+
+    for (let i = 0; i < ahead; i += 1) {
+      state().undo();
+    }
   });
+
   return [back, ahead];
 }
 
@@ -121,24 +135,38 @@ describe('S-2: a press without a step does nothing', () => {
     async (id) => {
       const { user, writes } = await open(true);
       const press = async (way: string) => {
-        if (way === 'click') await user.click(button(id));
-        else await user.keyboard(way);
+        if (way === 'click') {
+          await user.click(button(id));
+        } else {
+          await user.keyboard(way);
+        }
       };
+
       const WAYS = ['click', '{Enter}', ' '];
+
       rename('Z');
-      if (id === 'btn-redo') await user.click(button('btn-undo'));
+
+      if (id === 'btn-redo') {
+        await user.click(button('btn-undo'));
+      }
+
       act(() => button(id).focus());
+
       for (const way of WAYS) {
         // control: while there is a step, the same press makes it, and the focus stays
         const before = state().schema;
+
         await press(way);
         expect(state().schema, `${way} makes the step`).not.toBe(before);
         expect(nameOfA()).toBe(id === 'btn-undo' ? 'A' : 'Z');
         expect(off(id)).toBe('true');
         expect(document.activeElement).toBe(button(id));
-        if (way !== WAYS.at(-1))
+
+        if (way !== WAYS.at(-1)) {
           key(id === 'btn-undo' ? { key: 'y', code: 'KeyY' } : { key: 'z', code: 'KeyZ' });
+        }
       }
+
       await waitFor(() => expect(saveState()).toBe('saved'));
       const seen = () => ({
         schema: state().schema,
@@ -153,18 +181,21 @@ describe('S-2: a press without a step does nothing', () => {
       const observer = new MutationObserver(() =>
         said.push(screen.getByTestId('frame-status').textContent),
       );
+
       observer.observe(screen.getByTestId('frame-status'), {
         childList: true,
         characterData: true,
         subtree: true,
       });
       const before = seen();
+
       for (const way of WAYS) {
         await press(way);
         expect(seen(), way).toEqual(before);
         expect(state().schema).toBe(before.schema);
         expect(document.activeElement).toBe(button(id));
       }
+
       // the autosave that a wrong "unsaved" would start had its time
       await act(() => new Promise((r) => setTimeout(r, AUTOSAVE_DELAY_MS + 300)));
       observer.disconnect();
@@ -178,16 +209,28 @@ describe('S-2: a press without a step does nothing', () => {
 describe('S-4: a new step brings the button back without moving the focus', () => {
   it.each(IDS)('%s: the same element, still focused, Enter makes the step', async (id) => {
     const { user } = await open(false);
+
     rename('Z');
-    if (id === 'btn-redo') await user.click(button('btn-undo'));
+
+    if (id === 'btn-redo') {
+      await user.click(button('btn-undo'));
+    }
+
     const el = button(id);
+
     act(() => el.focus());
     await user.keyboard('{Enter}');
     expect(off(id)).toBe('true');
     let blurs = 0;
+
     el.addEventListener('blur', () => (blurs += 1));
-    if (id === 'btn-undo') redoKey();
-    else key({ key: 'z', code: 'KeyZ' });
+
+    if (id === 'btn-undo') {
+      redoKey();
+    } else {
+      key({ key: 'z', code: 'KeyZ' });
+    }
+
     expect(nameOfA()).toBe(id === 'btn-undo' ? 'Z' : 'A');
     expect(button(id)).toBe(el);
     expect([el.hasAttribute('aria-disabled'), el.hasAttribute('disabled')]).toEqual([false, false]);
@@ -212,6 +255,7 @@ describe('S-5: the reasons to be off do not cancel each other', () => {
     'btn-undo': ['Отменить', 'Control+Z'],
     'btn-redo': ['Повторить', 'Control+Y Control+Shift+Z'],
   };
+
   describe.each(IDS)('%s', (id) => {
     it.each(ROWS)('step %s, waits %s, hint %s', async (step, waits, hint, aria, said, made) => {
       const undo = id === 'btn-undo';
@@ -229,6 +273,7 @@ describe('S-5: the reasons to be off do not cancel each other', () => {
 
         return { redoHint: HINT };
       };
+
       const props: TopBarProps = {
         projectName: 'Chat',
         schemaName: 'Alpha',
@@ -243,8 +288,10 @@ describe('S-5: the reasons to be off do not cancel each other', () => {
         onOpenSettings: vi.fn(),
         onBack: vi.fn(),
       };
+
       render(<TopBar {...props} />);
       const el = button(id);
+
       expect(el.getAttribute('aria-disabled')).toBe(aria);
       expect(el.getAttribute('aria-description')).toBe(said);
       expect(el.hasAttribute('disabled')).toBe(false);
@@ -253,6 +300,7 @@ describe('S-5: the reasons to be off do not cancel each other', () => {
       );
       // each way of pressing on its own
       const user = userEvent.setup();
+
       await user.click(el);
       expect(onStep).toHaveBeenCalledTimes(made);
       act(() => el.focus());
@@ -271,6 +319,7 @@ describe('S-7: a neighbour action brings the person back to the same button', ()
   /** Saved with one step, the step undone by the button: undo has no step and is focused, there is something unsaved. */
   async function undone() {
     const world = await open(false);
+
     rename('Z');
     key({ key: 's', code: 'KeyS' });
     await waitFor(() => expect(saveState()).toBe('saved'));
@@ -279,8 +328,10 @@ describe('S-7: a neighbour action brings the person back to the same button', ()
     expect(nameOfA()).toBe('A');
     expect(saveState()).toBe('dirty');
     expect(document.activeElement).toBe(button('btn-undo'));
+
     return world;
   }
+
   const expectBack = async () => {
     await waitFor(() => expect(document.activeElement).toBe(button('btn-undo')));
     expect([off('btn-undo'), button('btn-undo').hasAttribute('disabled')]).toEqual(['true', false]);
@@ -292,8 +343,10 @@ describe('S-7: a neighbour action brings the person back to the same button', ()
     const { writes } = await undone();
     const el = button('btn-undo');
     let blurs = 0;
+
     el.addEventListener('blur', () => (blurs += 1));
     const before = writes();
+
     key({ key: 's', code: 'KeyS' });
     await waitFor(() => expect(saveState()).toBe('saved'));
     expect(writes()).toBeGreaterThan(before);
@@ -306,6 +359,7 @@ describe('S-7: a neighbour action brings the person back to the same button', ()
     const event = { preventDefault: vi.fn() };
     const done = guard.onCloseRequest(event);
     const dialog = await screen.findByTestId('close-guard-dialog');
+
     // control: the question took the focus, so it has something to give back
     await waitFor(() => expect(document.activeElement).not.toBe(screen.getByTestId('btn-undo')));
     await user.click(screen.getByTestId('close-guard-cancel'));

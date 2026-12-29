@@ -29,6 +29,7 @@ function setup(pick: string | null, result: SaveSettingsResult = { ok: true }) {
     <AppContextProvider value={value}>{children}</AppContextProvider>
   );
   const hook = renderHook(() => useChangeProjectsFolder(), { wrapper });
+
   return { ...hook, updateSettings, pickDirectory };
 }
 
@@ -36,6 +37,7 @@ describe('useChangeProjectsFolder', () => {
   it('saves the picked folder as projectsRoot', async () => {
     const { result, updateSettings } = setup('/other');
     let failed = true;
+
     await act(async () => {
       failed = await result.current.change();
     });
@@ -46,6 +48,7 @@ describe('useChangeProjectsFolder', () => {
 
   it('does nothing when the picker is cancelled', async () => {
     const { result, updateSettings, pickDirectory } = setup(null);
+
     await act(async () => {
       expect(await result.current.change()).toBe(false);
     });
@@ -56,6 +59,7 @@ describe('useChangeProjectsFolder', () => {
 
   it('does nothing when the same folder is picked', async () => {
     const { result, updateSettings } = setup(ROOT);
+
     await act(async () => {
       expect(await result.current.change()).toBe(false);
     });
@@ -65,6 +69,7 @@ describe('useChangeProjectsFolder', () => {
 
   it('reports a failed write and raises the flag', async () => {
     const { result, updateSettings } = setup('/other', { ok: false, error: new Error('disk') });
+
     await act(async () => {
       expect(await result.current.change()).toBe(true);
     });
@@ -74,6 +79,7 @@ describe('useChangeProjectsFolder', () => {
 
   it('clears the flag when the next change starts', async () => {
     const { result, pickDirectory } = setup('/other', { ok: false, error: new Error('disk') });
+
     await act(async () => {
       await result.current.change();
     });

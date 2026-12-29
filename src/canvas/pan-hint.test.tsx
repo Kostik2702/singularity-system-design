@@ -13,10 +13,12 @@ const flow = vi.hoisted(() => ({ props: null as unknown, zoom: 1 }));
 
 vi.mock('@xyflow/react', async (importOriginal) => {
   const original = await importOriginal<typeof import('@xyflow/react')>();
+
   return {
     ...original,
     ReactFlow: (props: { children?: ReactNode }) => {
       flow.props = props;
+
       return <div>{props.children}</div>;
     },
     Background: () => <i data-testid="sheet-dots" />,
@@ -42,6 +44,7 @@ const props = () => flow.props as ReactFlowProps;
 describe('usePanHint', () => {
   it('shows after the first pan with the mouse and goes after 4 s', () => {
     const { result } = renderHook(() => usePanHint());
+
     expect(result.current.visible).toBe(false);
     act(() => result.current.onMove(drag()));
     expect(result.current.visible).toBe(true);
@@ -57,6 +60,7 @@ describe('usePanHint', () => {
 
   it('does not come again at the second pan', () => {
     const { result } = renderHook(() => usePanHint());
+
     act(() => result.current.onMove(drag()));
     act(() => void vi.advanceTimersByTime(PAN_HINT_MS));
     act(() => result.current.onMove(drag()));
@@ -65,6 +69,7 @@ describe('usePanHint', () => {
 
   it('does not restart its timer while the mouse keeps moving', () => {
     const { result } = renderHook(() => usePanHint());
+
     act(() => result.current.onMove(drag()));
     act(() => void vi.advanceTimersByTime(3000));
     act(() => result.current.onMove(drag()));
@@ -74,6 +79,7 @@ describe('usePanHint', () => {
 
   it('is not for a zoom with the wheel, a move without an event, or a touch', () => {
     const { result } = renderHook(() => usePanHint());
+
     act(() => result.current.onMove(new WheelEvent('wheel')));
     act(() => result.current.onMove(null));
     act(() => result.current.onMove(new Event('touchmove') as unknown as TouchEvent));
@@ -85,6 +91,7 @@ describe('usePanHint', () => {
 
   it('never comes after a box selection', () => {
     const { result } = renderHook(() => usePanHint());
+
     act(() => result.current.onBoxSelect());
     act(() => result.current.onMove(drag()));
     expect(result.current.visible).toBe(false);
@@ -92,6 +99,7 @@ describe('usePanHint', () => {
 
   it('a box selection while it shows takes it away', () => {
     const { result } = renderHook(() => usePanHint());
+
     act(() => result.current.onMove(drag()));
     act(() => result.current.onBoxSelect());
     expect(result.current.visible).toBe(false);
@@ -99,6 +107,7 @@ describe('usePanHint', () => {
 
   it('leaves no timer behind when the sheet is gone', () => {
     const { result, unmount } = renderHook(() => usePanHint());
+
     act(() => result.current.onMove(drag()));
     unmount();
     expect(vi.getTimerCount()).toBe(0);
@@ -109,6 +118,7 @@ describe('PanHint', () => {
   it('says how to pan and how to box-select, and does not take the pointer', () => {
     render(<PanHint />);
     const hint = screen.getByTestId('canvas-pan-hint');
+
     expect(hint.textContent).toBe('Drag to pan the sheet. To box-select, hold Shift and drag.');
     expect(hint.parentElement?.className).toContain('pointer-events-none');
   });

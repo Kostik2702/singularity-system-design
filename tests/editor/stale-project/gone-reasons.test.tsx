@@ -64,8 +64,10 @@ describe('S-20 the reason of a refusal for a schema taken out of the project', (
   /** X open with an edit not saved yet. */
   const dirty = async (language: Lang = 'ru') => {
     const room = await enter({ seeds: XYZ, autosave: false, language });
+
     return { ...room, x: move() };
   };
+
   const whole = async (w: World, before: Record<string, string>, at: number) => {
     expect(await w.snap()).toEqual(before);
     expect(placeHere()).toBe(at);
@@ -73,8 +75,10 @@ describe('S-20 the reason of a refusal for a schema taken out of the project', (
 
   it.each(['ru', 'en', 'uk'] as Lang[])('Y is pressed, X without edits: %s', async (language) => {
     const { w, user } = await enter({ seeds: XYZ, language });
+
     await take(w, Y);
     const before = await w.snap();
+
     await user.click(opener(y));
     await told();
     expect(alerts()).toEqual([`${OPEN[language]} ${REMOVED[language]}`]);
@@ -90,8 +94,10 @@ describe('S-20 the reason of a refusal for a schema taken out of the project', (
 
   it('Y is pressed, another schema is at its path', async () => {
     const { w, user } = await enter({ seeds: XYZ });
+
     await occupy(w, Y);
     const before = await w.snap();
+
     await user.click(opener(y));
     await told();
     expect(alerts()).toEqual([`${OPEN.ru} ${REMOVED.ru}`]);
@@ -105,8 +111,10 @@ describe('S-20 the reason of a refusal for a schema taken out of the project', (
     ['X, the open one', X, [x, y, z]],
   ] as const)('%s is renamed', async (_label, gone, left) => {
     const { w, user, x: at } = await dirty();
+
     await take(w, gone);
     const before = await w.snap();
+
     await rename(user, gone.name, 'Счета');
     await told();
     expect(alerts()).toEqual([`Не удалось переименовать схему. ${REMOVED.ru}`]);
@@ -127,10 +135,12 @@ describe('S-20 the reason of a refusal for a schema taken out of the project', (
       prepare: (at) => at.put(XC, 'not json'),
     });
     const at = move();
+
     await toContracts(user);
     expect(blocked()).toBe(true);
     await does(w);
     const before = await w.snap();
+
     await startOver(user);
     await answered();
     expect(refusal()).toBe(REMOVED.ru);
@@ -147,6 +157,7 @@ describe('S-21 every other refusal keeps its words', () => {
   const file = (w: World, one: Seed) => w.path(one.file);
   const READ = (path: string) =>
     `Проверьте, что файл на месте и доступен для чтения. Файл: ${path}`;
+
   type Row = [string, (w: World) => Promise<unknown>, 'opens' | 'renames', (w: World) => string];
   const ROWS: Row[] = [
     [
@@ -171,13 +182,20 @@ describe('S-21 every other refusal keeps its words', () => {
       (w) => `${OPEN.ru} ${READ(file(w, Y))}`,
     ],
   ];
+
   it.each(ROWS.map(([label, ...row]) => [`${label}, the person ${row[1]} it`, ...row] as const))(
     '%s',
     async (_label, does, act, message) => {
       const { w, user } = await enter({ seeds: XYZ });
+
       await does(w);
-      if (act === 'opens') await user.click(opener(y));
-      else await rename(user, y, 'Счета');
+
+      if (act === 'opens') {
+        await user.click(opener(y));
+      } else {
+        await rename(user, y, 'Счета');
+      }
+
       await told();
       expect(alerts()).toEqual([message(w)]);
       expect(body()).not.toContain(REMOVED.ru);
@@ -190,12 +208,16 @@ describe('S-21 every other refusal keeps its words', () => {
   /** The view of X is blocked: its contracts file is not there. */
   const missing = async (): Promise<Room> => {
     const room = await enter({ seeds: XYZ, prepare: (w) => w.remove(XC) });
+
     await toContracts(room.user);
     expect(blocked()).toBe(true);
+
     return room;
   };
+
   it('«Начать заново»: Q took the path of the contracts', async () => {
     const { w, user } = await missing();
+
     await occupy(w, { ...X, file: XC }, { ...Q, name: 'Q', id: 'sch_q' });
     await w.edit((all) => [{ id: X.id, name: X.name, file: X.file }, ...all]);
     await startOver(user);
@@ -207,8 +229,10 @@ describe('S-21 every other refusal keeps its words', () => {
   });
   it('«Начать заново»: x.json was replaced by the file of another schema', async () => {
     const { w, user } = await missing();
+
     await w.put(X.file, text(schemaOf('sch_t', 'Третья')));
     const before = await w.snap();
+
     await startOver(user);
     await answered();
     expect(refusal()).toBe(
@@ -218,6 +242,7 @@ describe('S-21 every other refusal keeps its words', () => {
   });
   it('«Начать заново»: the folder cannot be written', async () => {
     const { w, tap, user } = await missing();
+
     tap.break('writeText', XC);
     await startOver(user);
     await answered();
@@ -233,6 +258,7 @@ describe('S-21 every other refusal keeps its words', () => {
     const { w, user } = await missing();
     const sheet = await w.get(X.file);
     const entries = await w.entries();
+
     await w.put(XC, text(schemaOf('sch_q', 'Q')));
     await w.edit((all) => [...all, { id: 'sch_q', name: 'Q', file: XC }]);
     await startOver(user);
@@ -258,14 +284,17 @@ describe('S-22 after the open schema is deleted the nearest one that is left ope
     ['Z before', XYZ, Y, [Z], x, [x]],
     ['X and Z before', [V, X, Y, Z], Y, [X, Z], v, [v]],
   ];
+
   it.each(ROWS)(
     '%s the deletion of the open one (%#)',
     async (_l, seeds, open, gone, next, left) => {
       const { w, user } = await enter({ seeds, autosave: false });
+
       if (open.id !== seeds[0]!.id) {
         await user.click(opener(open.name));
         await waitFor(() => expect(active()).toBe(open.name));
       }
+
       await take(w, ...gone);
       await drop(user, open.name);
       await waitFor(() => expect(active()).toBe(next));
@@ -279,6 +308,7 @@ describe('S-22 after the open schema is deleted the nearest one that is left ope
 
   it('Y is taken out between the write of the deletion and the reading of Y', async () => {
     const { w, tap, user } = await enter({ seeds: XYZ, autosave: false });
+
     tap.before('readText', Y.file, 1, () => take(w, Y));
     await drop(user, x);
     await waitFor(() => expect(active()).toBe(z));
@@ -288,6 +318,7 @@ describe('S-22 after the open schema is deleted the nearest one that is left ope
 
   it('Y and Z are taken out: the empty project with the button that makes a schema', async () => {
     const { w, user } = await enter({ seeds: XYZ, autosave: false });
+
     await take(w, Y, Z);
     await drop(user, x);
     await waitFor(() => expect(listed()).toEqual([]));
@@ -298,6 +329,7 @@ describe('S-22 after the open schema is deleted the nearest one that is left ope
 
   it('y.json is damaged: the reason is told, nothing else is opened', async () => {
     const { w, user } = await enter({ seeds: XYZ, autosave: false });
+
     await w.put(Y.file, 'not json');
     await drop(user, x);
     await told();
@@ -314,8 +346,10 @@ describe('S-23 the folder holds another project: nobody is lost', () => {
   const swap = async (w: World) => {
     await w.inner.remove(w.dir);
     await lay(w.inner, w.dir, theirTree());
+
     return treeOf(w.inner, w.dir);
   };
+
   const ACTS: Record<string, (room: Room) => Promise<unknown>> = {
     'edits X': async () => {
       move();
@@ -327,9 +361,11 @@ describe('S-23 the folder holds another project: nobody is lost', () => {
       await user.keyboard('{Enter}');
     },
   };
+
   it.each(Object.keys(ACTS))('the person %s', async (label) => {
     const room = await enter({ seeds: XYZ });
     const theirs = await swap(room.w);
+
     await ACTS[label]!(room);
     await waitFor(() => expect(alerts().join()).toContain(MISMATCH));
     expect(body()).not.toContain(REMOVED.ru);
@@ -341,8 +377,10 @@ describe('S-23 the folder holds another project: nobody is lost', () => {
   });
   it('the person confirms «Начать заново»', async () => {
     const { w, user } = await enter({ seeds: XYZ, prepare: (at) => at.put(XC, 'not json') });
+
     await toContracts(user);
     const theirs = await swap(w);
+
     await startOver(user);
     await answered();
     expect(refusal()).toContain(MISMATCH);
@@ -355,6 +393,7 @@ describe('S-23 the folder holds another project: nobody is lost', () => {
 
 it('the control: the same advice is found where a refusal does give it', async () => {
   const { w, user } = await enter({ seeds: XYZ });
+
   await w.remove(Y.file);
   await user.click(opener(y));
   await told();
@@ -371,6 +410,7 @@ it.each([
   '«Начать заново», %s cannot be read: nobody is sent to check the folder is writable',
   async (_l, file) => {
     const { tap, user } = await enter({ seeds: XYZ, prepare: (at) => at.put(XC, 'not json') });
+
     await toContracts(user);
     tap.break('readBytes', file);
     await startOver(user);

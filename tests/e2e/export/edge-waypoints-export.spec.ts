@@ -189,28 +189,43 @@ async function scan(
   return page.evaluate(
     async ({ src, scale, seg }) => {
       let img: CanvasImageSource & { width: number; height: number };
+
       if (src.png) {
         img = await createImageBitmap(new Blob([Uint8Array.from(src.png)], { type: 'image/png' }));
       } else {
         const el = new Image();
+
         el.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src.svg!);
         await el.decode();
         img = el;
       }
+
       const w = Math.round(img.width * scale) || img.width;
       const h = Math.round(img.height * scale) || img.height;
       const canvas = document.createElement('canvas');
+
       canvas.width = src.png ? img.width : w;
       canvas.height = src.png ? img.height : h;
       const ctx = canvas.getContext('2d')!;
+
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       const px = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
       const key = (i: number) => (px[i]! << 16) | (px[i + 1]! << 8) | px[i + 2]!;
       const counts = new Map<number, number>();
-      for (let i = 0; i < px.length; i += 4) counts.set(key(i), (counts.get(key(i)) ?? 0) + 1);
+
+      for (let i = 0; i < px.length; i += 4) {
+        counts.set(key(i), (counts.get(key(i)) ?? 0) + 1);
+      }
+
       let bg = 0;
       let most = -1;
-      for (const [k, n] of counts) if (n > most) [bg, most] = [k, n];
+
+      for (const [k, n] of counts) {
+        if (n > most) {
+          [bg, most] = [k, n];
+        }
+      }
+
       const ink = (x: number, y: number) => {
         const i = (y * canvas.width + x) * 4;
         const k = key(i);
@@ -218,8 +233,10 @@ async function scan(
           Math.abs(((k >> 16) & 255) - ((bg >> 16) & 255)) +
           Math.abs(((k >> 8) & 255) - ((bg >> 8) & 255)) +
           Math.abs((k & 255) - (bg & 255));
+
         return d > 40;
       };
+
       const k = src.png ? scale : scale; // px картинки на px листа
       // По каждой строке/столбцу окна: первый и последний пиксель «чернил» и доля чернил между ними
       // на отрезке [from−20, to+20] (подпись связи стоит на середине ломаной и разрывает сплошной отрезок).
@@ -230,23 +247,34 @@ async function scan(
         const len = seg.axis === 'row' ? canvas.width : canvas.height;
         const lo = Math.max(0, Math.round((seg.from - 20) * k));
         const hi = Math.min(len - 1, Math.round((seg.to + 20) * k));
+
         for (let line = Math.max(0, c - 6 * k); line <= Math.min(lim - 1, c + 6 * k); line++) {
           let first = -1;
           let last = -1;
           let n = 0;
+
           for (let t = lo; t <= hi; t++) {
             if (seg.axis === 'row' ? ink(t, line) : ink(line, t)) {
-              if (first < 0) first = t;
+              if (first < 0) {
+                first = t;
+              }
+
               last = t;
               n++;
             }
           }
+
           const span = (seg.to - seg.from) * k;
           const cover = span > 0 ? n / span : 0;
-          if (cover > best.cover) best = { start: first, end: last, line, cover };
+
+          if (cover > best.cover) {
+            best = { start: first, end: last, line, cover };
+          }
         }
+
         return { start: best.start / k, end: best.end / k, line: best.line / k, cover: best.cover };
       };
+
       return {
         width: canvas.width,
         height: canvas.height,
@@ -266,14 +294,23 @@ async function paneOf(
   return page.evaluate((text) => {
     const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
     const sheet = doc.querySelector('[data-testid="export-sheet"]') as HTMLElement | null;
-    if (!sheet) throw new Error('в SVG нет export-sheet');
+
+    if (!sheet) {
+      throw new Error('в SVG нет export-sheet');
+    }
+
     // первый дочерний div (html-to-image кладёт перед ним <style> псевдоэлементов)
     const pane = [...sheet.children].find((e) => e.localName === 'div');
-    if (!pane) throw new Error('в SVG нет области над штампом');
+
+    if (!pane) {
+      throw new Error('в SVG нет области над штампом');
+    }
+
     // html-to-image вписывает вычисленные стили в атрибут style; ширину/высоту берём оттуда
     const style = pane.getAttribute('style') ?? '';
     const prop = (name: string) =>
       parseFloat(new RegExp(`(?:^|;)\\s*${name}:\\s*([\\d.]+)px`).exec(style)?.[1] ?? 'NaN');
+
     return {
       w: prop('width'),
       h: prop('height'),
@@ -296,16 +333,19 @@ test.describe('Экспорт: связь с изломами за предел�
       await runExport(page, 'Текущая схема', 'svg');
       const png = await writtenFiles(page, '.png');
       const svg = await writtenFiles(page, '.svg');
+
       expect(png).toHaveLength(1);
       expect(svg).toHaveLength(1);
       const svgText = asText(svg[0]!);
       // артефакты рядом с результатом: картинки экспорта остаются для разбора падения
       const fs = await import('node:fs/promises');
+
       await fs.writeFile(test.info().outputPath(`${c.id}.png`), Uint8Array.from(png[0]!.bytes));
       await fs.writeFile(test.info().outputPath(`${c.id}.svg`), svgText);
 
       // рамка: оракул — числа выше
       const pane = await paneOf(page, svgText);
+
       expect(pane.w, `${c.id}: ширина листа`).toBe(c.W);
       expect(pane.h, `${c.id}: высота над штампом`).toBe(c.H);
       expect(pane.svgW, `${c.id}: ширина SVG`).toBe(c.W);
@@ -323,6 +363,7 @@ test.describe('Экспорт: связь с изломами за предел�
         from: seg.from,
         to: seg.to,
       });
+
       expect(pngScan.width, `${c.id}: ширина PNG = 2×W`).toBe(2 * c.W);
       const svgScan = await scan(page, { svg: svgText }, 1, {
         axis: seg.axis,
@@ -362,6 +403,7 @@ test.describe('Экспорт: связь с изломами за предел�
           `${c.id}: на строке 40 линии нет (точки сетки дают ~0.1)`,
         ).toBeLessThan(0.3);
       }
+
       // за отрезком (дальше от узлов) посторонней линии нет
       expect(
         pngScan.control.cover,

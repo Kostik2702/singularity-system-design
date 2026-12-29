@@ -8,8 +8,10 @@ const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 async function setup() {
   const inner = new MemoryStorage();
+
   await inner.mkdir('/d');
   await inner.writeText('/d/a.txt', 'old');
+
   return { inner, storage: new ScriptedStorage(inner) };
 }
 
@@ -44,6 +46,7 @@ describe('ScriptedStorage: without a script', () => {
 
   it('passes the errors of the inner storage on', async () => {
     const { storage } = await setup();
+
     expect(await codeOf(storage.readText('/d/none.txt'))).toBe('not_found');
   });
 });
@@ -51,6 +54,7 @@ describe('ScriptedStorage: without a script', () => {
 describe('ScriptedStorage.removeEmptyDir', () => {
   it('goes to removeEmptyDir of the inner storage, never to its remove, and logs the op', async () => {
     const { inner, storage } = await setup();
+
     await inner.mkdir('/d/empty');
     await inner.mkdir('/d/full');
     await inner.writeText('/d/full/keep.txt', 'keep');
@@ -72,6 +76,7 @@ describe('ScriptedStorage.removeEmptyDir', () => {
 
   it('is scripted by its own op: failOn("removeEmptyDir") fails it before the inner storage, failOn("remove") does not', async () => {
     const { inner, storage } = await setup();
+
     await inner.mkdir('/d/empty');
     storage.failOn('remove');
     await storage.removeEmptyDir('/d/empty');
@@ -87,6 +92,7 @@ describe('ScriptedStorage.removeEmptyDir', () => {
 describe('ScriptedStorage.failOn', () => {
   it('fails the next call with io and leaves the inner storage untouched; the call after it succeeds', async () => {
     const { inner, storage } = await setup();
+
     storage.failOn('writeText');
 
     expect(await codeOf(storage.writeText('/d/a.txt', 'new'))).toBe('io');
@@ -97,6 +103,7 @@ describe('ScriptedStorage.failOn', () => {
 
   it('counts only the calls of its operation', async () => {
     const { storage } = await setup();
+
     storage.failOn('writeText', undefined, 2);
 
     expect(await storage.readText('/d/a.txt')).toBe('old');
@@ -108,6 +115,7 @@ describe('ScriptedStorage.failOn', () => {
 
   it('a string matches by prefix, a function by its answer; other paths are not affected', async () => {
     const { storage } = await setup();
+
     storage.failOn('writeText', '/d/a', Infinity);
     storage.failOn('remove', (path) => path.endsWith('.bin'), Infinity);
     await storage.writeText('/d/c.bin', 'x');
@@ -120,9 +128,13 @@ describe('ScriptedStorage.failOn', () => {
 
   it('Infinity fails until clearFailures()', async () => {
     const { storage } = await setup();
+
     storage.failOn('readText', undefined, Infinity);
 
-    for (let i = 0; i < 3; i++) expect(await codeOf(storage.readText('/d/a.txt'))).toBe('io');
+    for (let i = 0; i < 3; i++) {
+      expect(await codeOf(storage.readText('/d/a.txt'))).toBe('io');
+    }
+
     storage.clearFailures();
     expect(await storage.readText('/d/a.txt')).toBe('old');
   });
@@ -130,6 +142,7 @@ describe('ScriptedStorage.failOn', () => {
   it('rejects with the given error, and a failed call is still logged', async () => {
     const { storage } = await setup();
     const error = new Error('disk gone');
+
     storage.failOn('list', undefined, 1, error);
 
     await expect(storage.list('/d')).rejects.toBe(error);
@@ -138,9 +151,11 @@ describe('ScriptedStorage.failOn', () => {
 
   it('names the operation and the path in the message of the default error', async () => {
     const { storage } = await setup();
+
     storage.failOn('mkdir');
 
     const error = await storage.mkdir('/d/x').catch((caught: unknown) => caught);
+
     expect(error).toBeInstanceOf(StorageError);
     expect(error).toMatchObject({ code: 'io', path: '/d/x' });
     expect((error as StorageError).message).toContain('mkdir');
@@ -153,6 +168,7 @@ describe('ScriptedStorage.hold', () => {
     const gate = storage.hold('writeText', '/d/');
 
     const writing = storage.writeText('/d/a.txt', 'new');
+
     await gate.reached;
     await tick();
     expect(await inner.readText('/d/a.txt')).toBe('old');
@@ -169,6 +185,7 @@ describe('ScriptedStorage.hold', () => {
     expect(await storage.readText('/d/a.txt')).toBe('old');
     await storage.writeText('/d/b.txt', 'free');
     const held = storage.writeText('/d/a.txt', 'held');
+
     await gate.reached;
     await storage.writeText('/d/a2.txt', 'second one passes');
     expect(await inner.readText('/d/a2.txt')).toBe('second one passes');
@@ -183,6 +200,7 @@ describe('ScriptedStorage.hold', () => {
     const gate = storage.hold('writeText');
 
     const writing = codeOf(storage.writeText('/d/a.txt', 'new'));
+
     await gate.reached;
     gate.fail();
 
@@ -194,6 +212,7 @@ describe('ScriptedStorage.hold', () => {
     const { storage } = await setup();
     const gate = storage.hold('readText');
     const error = new Error('gone');
+
     gate.fail(error);
 
     await expect(storage.readText('/d/a.txt')).rejects.toBe(error);
@@ -202,10 +221,12 @@ describe('ScriptedStorage.hold', () => {
   it('a failure scripted for the same call wins over the hold, which stays for the next call', async () => {
     const { storage } = await setup();
     const gate = storage.hold('writeText');
+
     storage.failOn('writeText');
 
     expect(await codeOf(storage.writeText('/d/a.txt', '1'))).toBe('io');
     const second = storage.writeText('/d/a.txt', '2');
+
     await gate.reached;
     gate.release();
     await second;
@@ -225,6 +246,7 @@ describe('results', () => {
     expect(await codeOf(Promise.resolve(1))).toBe('resolved');
     expect(await codeOf(Promise.reject(new StorageError('not_found', 'x')))).toBe('not_found');
     const other = new Error('not ours');
+
     await expect(codeOf(Promise.reject(other))).rejects.toBe(other);
   });
 });

@@ -48,25 +48,37 @@ async function gate(page: Page, pattern: string, start: 'pass' | 'fail' | 'hold'
         how === 'pass'
           ? page.waitForEvent('requestfinished', answered)
           : page.waitForEvent('requestfailed', answered);
-      for (const r of g.held.splice(0)) await (how === 'pass' ? r.fallback() : r.abort());
+
+      for (const r of g.held.splice(0)) {
+        await (how === 'pass' ? r.fallback() : r.abort());
+      }
+
       await done;
       await settle(page);
     },
   };
+
   await page.route(pattern, async (route) => {
     g.count += 1;
-    if (g.mode === 'hold') g.held.push(route);
-    else if (g.mode === 'fail') await route.abort();
-    else await route.fallback();
+
+    if (g.mode === 'hold') {
+      g.held.push(route);
+    } else if (g.mode === 'fail') {
+      await route.abort();
+    } else {
+      await route.fallback();
+    }
   });
+
   return g;
 }
 
 /** Ответ файла дошёл и отрисован: два кадра и два нулевых таймера приложения. */
 const settle = (page: Page) =>
   page.evaluate(async () => {
-    for (let i = 0; i < 4; i += 1)
+    for (let i = 0; i < 4; i += 1) {
       await new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
+    }
   });
 
 const exportButton = (page: Page) => tid(page, 'btn-export');
@@ -118,9 +130,11 @@ const screens: {
 for (const s of screens) {
   test(`S-1: ${s.screen}, окно ${s.window} - первое и второе открытие`, async ({ page }) => {
     const file = await gate(page, s.window === 'export' ? EXPORT_FILE : SETTINGS_FILE);
+
     await s.arrange(page);
     const button = s.window === 'export' ? exportButton(page) : settingsButton(page);
     const win = s.window === 'export' ? exportWindow(page) : settingsWindow(page);
+
     expect(file.count, 'до первого открытия файл окна не читали').toBe(0);
     await button.click();
     await expect(win).toBeVisible();
@@ -133,8 +147,10 @@ for (const s of screens) {
     const sameFrame = await button.evaluate(async (el, id) => {
       (el as HTMLElement).click();
       await Promise.resolve();
+
       return document.querySelector(`[data-testid=${id}]`) !== null;
     }, `${s.window}-dialog`);
+
     expect(sameFrame).toBe(true);
     await expect(win).toBeVisible();
     expect(file.count).toBe(1);
@@ -146,6 +162,7 @@ test('S-2: окна помнят выбранное, язык меняется �
   await exportButton(page).click();
   const scope = tid(page, 'export-scope').getByRole('radio');
   const format = exportWindow(page).getByRole('radiogroup').nth(1).getByRole('radio');
+
   await scope.last().click();
   await format.last().click();
   const state = () =>
@@ -153,6 +170,7 @@ test('S-2: окна помнят выбранное, язык меняется �
       .getByRole('radio')
       .evaluateAll((els) => els.map((el) => el.getAttribute('aria-checked')));
   const chosen = await state();
+
   await page.keyboard.press('Escape');
   await expect(dialogs(page)).toHaveCount(0);
   await exportButton(page).click();
@@ -186,6 +204,7 @@ const picture = (page: Page) =>
   page.evaluate(() => ({
     nodes: [...document.querySelectorAll('[data-testid=canvas-node]')].map((el) => {
       const b = el.getBoundingClientRect();
+
       return [
         el.getAttribute('data-selected'),
         Math.round(b.x),
@@ -202,12 +221,16 @@ const picture = (page: Page) =>
 
 async function centre(page: Page, locator: ReturnType<typeof tid>) {
   const b = (await locator.boundingBox())!;
+
   return [b.x + b.width / 2, b.y + b.height / 2] as const;
 }
 
 const press = (keys: string[]) => async (page: Page) => {
-  for (const key of keys) await page.keyboard.press(key);
+  for (const key of keys) {
+    await page.keyboard.press(key);
+  }
 };
+
 const actions: [string, (page: Page) => Promise<void>][] = [
   ['Delete, Backspace, стрелка, буква', press(['Delete', 'Backspace', 'ArrowRight', 'n'])],
   [
@@ -227,6 +250,7 @@ for (const [name, act] of actions) {
     await twoNodes(page);
     const file = await gate(page, EXPORT_FILE, 'hold');
     const before = await picture(page);
+
     await exportButton(page).click();
     await expect(pending(page)).toHaveCount(1);
     await act(page);
@@ -245,6 +269,7 @@ test('S-3: пока окно загружается - Esc отменяет от�
   await twoNodes(page);
   const file = await gate(page, EXPORT_FILE, 'hold');
   const before = await picture(page);
+
   await exportButton(page).click();
   await expect(pending(page)).toHaveCount(1);
   await page.keyboard.press('Escape');
@@ -269,7 +294,11 @@ const FAIL_TEXT: Record<Lang, { close: string; retry: string; exportTitle: strin
 
 async function inLanguage(page: Page, lang: Lang): Promise<void> {
   await gotoProjects(page);
-  if (lang === 'en') return;
+
+  if (lang === 'en') {
+    return;
+  }
+
   await openSettings(page);
   await chooseLanguage(page, lang);
   await closeSettings(page);
@@ -286,6 +315,7 @@ for (const row of [
     await inLanguage(page, row.lang);
     const text = FAIL_TEXT[row.lang];
     let button = page.getByRole('button', { name: TEXT[row.lang].settings, exact: true });
+
     if (row.window === 'export') {
       await tid(page, 'create-project').click();
       await page.getByRole('dialog').locator('input').fill('Alpha');
@@ -293,21 +323,30 @@ for (const row of [
       await openSheet(page);
       button = exportButton(page);
     }
+
     await gate(page, row.window === 'export' ? EXPORT_FILE : SETTINGS_FILE, 'fail');
     const listed = await nodes(page).count();
+
     await button.click();
     const title = row.window === 'export' ? text.exportTitle : TEXT[row.lang].settings;
+
     await expect(failed(page)).toBeVisible();
     await expect(page.getByRole('dialog', { name: title, exact: true })).toHaveCount(1);
     await expect(failed(page).getByRole('button')).toHaveText([text.close, text.retry]);
     await expect(retryButton(page, text.retry)).toBeFocused();
     const body = await failed(page).locator('p').first().innerText();
+
     expect(body.length).toBeGreaterThan(10);
     expect(/[а-яіїє]/i.test(body)).toBe(row.lang !== 'en');
-    if (row.how === 'Esc') await page.keyboard.press('Escape');
-    else if (row.how === '«Закрыть»')
+
+    if (row.how === 'Esc') {
+      await page.keyboard.press('Escape');
+    } else if (row.how === '«Закрыть»') {
       await failed(page).getByRole('button', { name: text.close, exact: true }).click();
-    else await page.mouse.click(5, 5);
+    } else {
+      await page.mouse.click(5, 5);
+    }
+
     await expect(dialogs(page)).toHaveCount(0);
     await expect(button).toBeFocused();
     await expect(nodes(page)).toHaveCount(listed);
@@ -324,6 +363,7 @@ for (const row of [
   test(`S-5: повтор после отказа - ${row.name}`, async ({ page }) => {
     await sheet(page);
     const file = await gate(page, row.file, 'fail');
+
     await exportButton(page).click();
     await expect(failed(page)).toBeVisible();
     await retryButton(page).click();
@@ -332,11 +372,15 @@ for (const row of [
     await expect(retryButton(page)).toBeFocused();
     await expect(dialogs(page)).toHaveCount(1);
     file.mode = 'pass';
+
     if (row.again) {
       await failed(page).getByRole('button', { name: 'Close', exact: true }).click();
       await expect(dialogs(page)).toHaveCount(0);
       await exportButton(page).click();
-    } else await retryButton(page).click();
+    } else {
+      await retryButton(page).click();
+    }
+
     await expect(exportWindow(page)).toBeVisible();
     await expect(failed(page)).toHaveCount(0);
     await expect(dialogs(page)).toHaveCount(1);
@@ -357,8 +401,12 @@ async function hold(page: Page, key: string, times: number, at?: [number, () => 
   for (let i = 0; i < times; i += 1) {
     await page.keyboard.down(key);
     await settle(page);
-    if (at && i === at[0]) await at[1]();
+
+    if (at && i === at[0]) {
+      await at[1]();
+    }
   }
+
   await page.keyboard.up(key);
   await settle(page);
 }
@@ -367,13 +415,18 @@ async function hold(page: Page, key: string, times: number, at?: [number, () => 
 const countShown = (page: Page, id: string) =>
   page.evaluate((testid) => {
     const w = window as unknown as { shown: number };
+
     w.shown = 0;
     new MutationObserver((list) => {
-      for (const m of list)
-        for (const n of m.addedNodes)
-          if (n instanceof Element && n.querySelector(`[data-testid=${testid}]`) !== null)
+      for (const m of list) {
+        for (const n of m.addedNodes) {
+          if (n instanceof Element && n.querySelector(`[data-testid=${testid}]`) !== null) {
             w.shown += 1;
-          else if (n instanceof Element && n.getAttribute('data-testid') === testid) w.shown += 1;
+          } else if (n instanceof Element && n.getAttribute('data-testid') === testid) {
+            w.shown += 1;
+          }
+        }
+      }
     }).observe(document.body, { childList: true, subtree: true });
   }, id);
 
@@ -381,12 +434,15 @@ for (const key of ['Enter', 'Space']) {
   test(`S-6: удержанная клавиша ${key}, файл приходит`, async ({ page }) => {
     await sheet(page);
     const file = await gate(page, EXPORT_FILE, 'hold');
+
     await exportButton(page).focus();
+
     if (key === 'Space') {
       // пробел нажимает кнопку отпусканием: окно открыто первым нажатием, дальше клавишу держат
       await page.keyboard.press('Space');
       await expect(pending(page)).toHaveCount(1);
     }
+
     await hold(page, key, 30, [15, () => file.release()]);
     await expect(exportWindow(page)).toBeVisible();
     await expect(dialogs(page)).toHaveCount(1);
@@ -398,6 +454,7 @@ for (const key of ['Enter', 'Space']) {
 test('S-6: удержанный Enter, файл не читается', async ({ page }) => {
   await sheet(page);
   const file = await gate(page, EXPORT_FILE, 'fail');
+
   await countShown(page, 'window-failed');
   await exportButton(page).focus();
   await hold(page, 'Enter', 30);
@@ -411,6 +468,7 @@ test('S-6: удержанный Enter, файл не читается', async ({
 
 test.describe('S-7: приложение просят закрыть, пока «Настройки» загружаются', () => {
   let built = '';
+
   test.beforeAll(async () => {
     test.setTimeout(180_000);
     built = await buildPage();
@@ -429,6 +487,7 @@ test.describe('S-7: приложение просят закрыть, пока �
       });
       await serveBuilt(page, built);
       const file = await gate(page, `${APP_URL}assets/settings-*.js`, 'hold');
+
       await page.goto(APP_URL);
       await createProject(page, 'Alpha');
       await openSheet(page);
@@ -438,6 +497,7 @@ test.describe('S-7: приложение просят закрыть, пока �
       await expect(pending(page)).toHaveCount(1);
       await requestClose(page);
       const question = tid(page, 'close-guard-dialog');
+
       await expect(question).toBeVisible();
       await file.release(how);
       await expect(question).toBeVisible();
@@ -453,13 +513,18 @@ test('S-7: пропавшая схема ждёт, пока «Настройки
   await page.addInitScript(() => {
     const maps = ((window as unknown as { maps: Set<Map<unknown, unknown>> }).maps = new Set());
     const set = Map.prototype.set;
+
     Map.prototype.set = function (key: unknown, value: unknown) {
-      if (typeof key === 'string' && key.startsWith('/projects')) maps.add(this);
+      if (typeof key === 'string' && key.startsWith('/projects')) {
+        maps.add(this);
+      }
+
       return set.call(this, key, value);
     };
   });
   const file = await gate(page, SETTINGS_FILE, 'hold');
   const { cPath } = await openWorld(page, QUEUE_WORLD);
+
   await createSchema(page, 'Delivery');
   await expectState(page, 'saved');
   await schemaItem(page, FIRST_SCHEMA).click();
@@ -471,11 +536,14 @@ test('S-7: пропавшая схема ждёт, пока «Настройки
     schemas: { file: string }[];
   };
   const left = raw.schemas.filter((s) => !sPath.endsWith(s.file));
+
   await page.evaluate(
     async ([path, text, gone]) => {
       await window.__SSD_TEST__!.putFile(path!, text!);
-      for (const map of (window as unknown as { maps: Set<Map<unknown, unknown>> }).maps)
+
+      for (const map of (window as unknown as { maps: Set<Map<unknown, unknown>> }).maps) {
         map.delete(gone);
+      }
     },
     [manifest, JSON.stringify({ ...raw, schemas: left }), sPath],
   );
@@ -486,10 +554,12 @@ test('S-7: пропавшая схема ждёт, пока «Настройки
   await expect(pending(page)).toHaveCount(1);
   const entries = async () =>
     (JSON.parse((await fileText(page, manifest))!) as { schemas: unknown[] }).schemas.length;
+
   await expect.poll(entries, { message: 'схема сохранена отдельно' }).toBe(2);
   await expect(tid(page, 'save-status')).toHaveAttribute('data-state', 'saved');
   await page.evaluate(() => new Promise((done) => setTimeout(done, 1000)));
   const apart = page.getByRole('dialog', { name: 'Diagram saved separately' });
+
   await expect(apart).toHaveCount(0);
   await file.release();
   await expect(settingsWindow(page)).toBeVisible();

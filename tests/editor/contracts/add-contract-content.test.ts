@@ -124,13 +124,20 @@ const countOf = (store: EditorStore, edgeId = 'web') =>
 
 function answer(store: EditorStore, command: EditorCommand): string {
   const result = store.getState().dispatch(command);
-  if (result.ok) return 'ok';
+
+  if (result.ok) {
+    return 'ok';
+  }
+
   expect(result.error).toBeInstanceOf(ModelError);
+
   return (result.error as ModelError).code;
 }
+
 function expectRefused(store: EditorStore, command: EditorCommand, code: string) {
   const state = store.getState();
   const before = structuredClone(readyDoc(store));
+
   expect(answer(store, command)).toBe(code);
   expect(store.getState()).toBe(state);
   expect(readyDoc(store)).toEqual(before);
@@ -148,11 +155,13 @@ describe('S-1 the blank of every form is added', () => {
   ])('%s on a %s edge', (form, type, values) => {
     const schema = contractsSchema();
     const web = schema.edges.find((e) => e.id === 'web')!;
+
     web.type = type;
     delete web.contractCount;
     const { store } = readyStore(emptyContractsFile('sch_1'), schema);
     // the blank the view itself sends
     const blank = CONTRACT_FORMS[form].create({ edge: web, queueEnd: null, newId: () => 'n1' });
+
     expect(answer(store, add(blank))).toBe('ok');
     expect(listOf(store)).toEqual([{ id: 'n1', form, ...values }]);
     expect(readContract(listOf(store)[0]).known).toBe(true);
@@ -168,6 +177,7 @@ describe('S-2 / S-8 the contract outlives save and reopen', () => {
       index: { e1: 1 },
       c: ({ alpha }) => docOf(alpha, { e1: [as(structuredClone(DAMAGED))] }),
     });
+
     await w.open().contracts.enter();
     expect(answer(w.open().store, add(structuredClone(contract), { edgeId: 'e1' }))).toBe('ok');
     await w.open().persistence.save();
@@ -178,16 +188,20 @@ describe('S-2 / S-8 the contract outlives save and reopen', () => {
       getAutosave: () => false,
       onLeave: () => undefined,
     });
+
     again.start();
     await settleAll();
     const opened = again.getSnapshot().session!;
+
     expect(opened.store).not.toBe(w.open().store);
     await opened.contracts.enter();
     const [damaged, added] = listOf(opened.store, 'e1');
+
     expect(listOf(opened.store, 'e1')).toHaveLength(2);
     expect(damaged).toEqual(DAMAGED);
     expect(countOf(opened.store, 'e1')).toBe(2);
     expect(added).toEqual(contract);
+
     return readContract(added);
   }
 
@@ -199,6 +213,7 @@ describe('S-2 / S-8 the contract outlives save and reopen', () => {
     'S-8 the form "%s" is written as it is',
     async (form) => {
       const read = await roundTrip({ id: 'n1', form, title: 5, query: '', errors: [{}] });
+
       expect(read).toMatchObject({ known: false, reason: 'unknown_form' });
     },
   );
@@ -219,8 +234,10 @@ describe('S-3 a required key is missing', () => {
     ['generic', 'operation'],
   ])('%s without %s', (form, key) => {
     const without = full(form);
+
     delete without[key];
     const store = storeWith();
+
     expectRefused(store, add(without), 'invalid_path');
     expectRefused(store, add({ ...without, [key]: undefined }), 'invalid_path');
     expect(listOf(store)).toHaveLength(1);
@@ -254,6 +271,7 @@ describe('S-4 a value of a wrong type', () => {
 
 describe('S-5 a wrong part inside', () => {
   const holes = [F('a'), F('b')];
+
   delete (holes as unknown[])[0];
   it.each<[string, FormName, Raw]>([
     ['second query field without type', 'http', { query: [F('a'), { id: 'b', name: 'b' }] }],
@@ -305,25 +323,41 @@ const VALUES: unknown[] = [
   { name: 'n', direction: 'forward' },
   { from: 1 },
 ];
+
 type Path = (string | number)[];
+
 /** The paths of every value inside, and in every object one key no form names. */
 function paths(value: unknown, at: Path = []): Path[] {
   if (Array.isArray(value)) {
     return value.flatMap((item, i) => [[...at, i], ...paths(item, [...at, i])]);
   }
-  if (typeof value !== 'object' || value === null) return [];
+
+  if (typeof value !== 'object' || value === null) {
+    return [];
+  }
+
   return [
     ...Object.entries(value).flatMap(([k, v]) => [[...at, k], ...paths(v, [...at, k])]),
     [...at, 'x-note'],
   ];
 }
+
 function mutate(base: Raw, path: Path, how: 'delete' | { value: unknown }): Raw {
   const copy = structuredClone(base);
   let holder = copy as Record<string | number, unknown>;
-  for (const step of path.slice(0, -1)) holder = holder[step] as Record<string | number, unknown>;
+
+  for (const step of path.slice(0, -1)) {
+    holder = holder[step] as Record<string | number, unknown>;
+  }
+
   const last = path[path.length - 1]!;
-  if (how === 'delete') delete holder[last];
-  else holder[last] = structuredClone(how.value);
+
+  if (how === 'delete') {
+    delete holder[last];
+  } else {
+    holder[last] = structuredClone(how.value);
+  }
+
   return copy;
 }
 
@@ -332,12 +366,22 @@ function mutate(base: Raw, path: Path, how: 'delete' | { value: unknown }): Raw 
  * without `undefined`, a plain object whose `undefined` keys are left out. Written here, not taken from the code.
  */
 function wholeJson(value: unknown): boolean {
-  if (value === null || typeof value === 'string' || typeof value === 'boolean') return true;
-  if (typeof value === 'number') return Number.isFinite(value);
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') {
+    return true;
+  }
+
+  if (typeof value === 'number') {
+    return Number.isFinite(value);
+  }
+
   if (Array.isArray(value)) {
     return Object.keys(value).length === value.length && value.every((item) => wholeJson(item));
   }
-  if (typeof value !== 'object' || Object.getPrototypeOf(value) !== Object.prototype) return false;
+
+  if (typeof value !== 'object' || Object.getPrototypeOf(value) !== Object.prototype) {
+    return false;
+  }
+
   return Object.values(value).every((item) => item === undefined || wholeJson(item));
 }
 
@@ -346,31 +390,48 @@ describe('S-6 the answer equals what readContract reads (FR-2), nested parts too
     const differ: string[] = [];
     let written = 0;
     let refused = 0;
+
     for (const base of [full(form), min(form)]) {
       const all = paths(base).filter((p) => p[0] !== 'id' && p[0] !== 'form');
+
       // keys of the form that the minimal contract does not have
-      for (const key of Object.keys(FULL[form])) if (!(key in base)) all.push([key]);
+      for (const key of Object.keys(FULL[form])) {
+        if (!(key in base)) {
+          all.push([key]);
+        }
+      }
+
       for (const path of all) {
         const cases = [
           mutate(base, path, 'delete'),
           ...VALUES.map((value) => mutate(base, path, { value })),
         ];
+
         for (const contract of cases) {
           // SSD-812 FR-2: a value that is not JSON is refused also where the form does not judge it
           const known = readContract(structuredClone(contract)).known && wholeJson(contract);
           const store = storeWith();
           const result = store.getState().dispatch(add(contract));
-          if (result.ok) written += 1;
-          else refused += 1;
+
+          if (result.ok) {
+            written += 1;
+          } else {
+            refused += 1;
+          }
+
           const error = result.ok ? null : (result.error as ModelError);
           const agrees =
             error === null
               ? known
               : !known && error.code === 'invalid_path' && error.message.includes(`"${path[0]}"`);
-          if (!agrees) differ.push(`${path.join('.')}: known ${known} ${JSON.stringify(contract)}`);
+
+          if (!agrees) {
+            differ.push(`${path.join('.')}: known ${known} ${JSON.stringify(contract)}`);
+          }
         }
       }
     }
+
     expect(differ).toEqual([]);
     expect(written).toBeGreaterThan(50);
     expect(refused).toBeGreaterThan(50);
@@ -389,6 +450,7 @@ describe('S-7 a key the form does not know', () => {
   ])('%s keeps %s', (form, key, value) => {
     const store = storeWith([]);
     const contract = { ...min(form), [key]: value };
+
     expect(answer(store, add(contract))).toBe('ok');
     expect(listOf(store)).toEqual([contract]);
     expect(readContract(listOf(store)[0]).known).toBe(true);
@@ -402,7 +464,9 @@ describe('S-9 not a contract', () => {
     method = 'GET';
     path = '';
   }
+
   const noForm = { id: 'n1', method: 'GET', path: '' };
+
   it.each<[string, unknown]>([
     ['null', null],
     ['undefined', undefined],
@@ -417,6 +481,7 @@ describe('S-9 not a contract', () => {
     ['form null', { ...noForm, form: null }],
   ])('%s', (_n, contract) => {
     const store = storeWith();
+
     expect(() => expectRefused(store, add(contract), 'invalid_path')).not.toThrow();
     expect(listOf(store)).toHaveLength(1);
   });
@@ -426,6 +491,7 @@ describe('S-10 the order of the refusals', () => {
   const noPath = { form: 'http', method: 'GET' };
   const good = { form: 'http', method: 'GET', path: '/x' };
   const future = { form: 'x-future' };
+
   it.each<[string, Raw | null, object, string | undefined, string]>([
     ['ghost', null, {}, undefined, 'not_found'],
     ['ghost', noPath, { id: 'n1' }, undefined, 'not_found'],
@@ -451,12 +517,14 @@ describe('S-10 the order of the refusals', () => {
         elsewhere: [msg('x', 'N', 'forward')],
       },
     });
+
     expect(answer(store, { type: 'removeEdges', ids: ['elsewhere'] })).toBe('ok');
     expect(listOf(store, 'elsewhere')).toHaveLength(1);
     const command = add(contract === null ? null : { ...contract, ...id }, {
       edgeId,
       ...(after === undefined ? {} : { after }),
     });
+
     expectRefused(store, command, code);
   });
 });
@@ -472,6 +540,7 @@ describe('S-11 a refusal leaves no trace in the store or on the disk', () => {
       c: ({ alpha }) => docOf(alpha, { e1: [httpOf('c1', { title: 'A' })] }),
     });
     const { store } = w.open();
+
     await w.open().contracts.enter();
     expect(editTitle(w, 'B')).toEqual({ ok: true });
     store.getState().undo();
@@ -482,6 +551,7 @@ describe('S-11 a refusal leaves no trace in the store or on the disk', () => {
     });
     const disk = await w.onDisk();
     const state = store.getState();
+
     expect(answer(store, add(contract, { edgeId: 'e1' }))).toBe('invalid_path');
     expect(store.getState()).toBe(state);
     expect(countOf(store, 'e1')).toBe(1);
@@ -506,6 +576,7 @@ describe('S-12 one step of undo and redo, also next to damaged and newer contrac
     ];
     const store = storeWith(structuredClone(neighbours));
     const ids = () => listOf(store).map((c) => c['id']);
+
     expect(answer(store, add(contract, { after: 'h1' }))).toBe('ok');
     expect(ids()).toEqual(['h1', 'n1', 'h2']);
     expect(countOf(store)).toBe(3);
@@ -535,6 +606,7 @@ describe('S-13 the neighbour commands with a damaged and a newer contract', () =
     ['a newer form', { id: 'c1', form: 'x-future', extra: [1] }],
   ])('duplicate: %s', (_n, contract) => {
     const store = storeWith([structuredClone(contract)]);
+
     expect(answer(store, dup)).toBe('ok');
     expect(listOf(store)).toEqual([contract, { ...contract, id: 'n2' }]);
     expect(readContract(listOf(store)[1]).known).toBe(false);
@@ -546,6 +618,7 @@ describe('S-13 the neighbour commands with a damaged and a newer contract', () =
   it('attachQueueMessage copies a damaged message', () => {
     const source = msg('a', 'OrderCreated', 'forward', { payload: badField });
     const { store } = readyStore({ ...emptyContractsFile('sch_1'), edges: { out: [source] } });
+
     expect(
       answer(store, {
         type: 'attachQueueMessage',
@@ -556,6 +629,7 @@ describe('S-13 the neighbour commands with a damaged and a newer contract', () =
       } as EditorCommand),
     ).toBe('ok');
     const copy = listOf(store, 'in')[0]!;
+
     expect(copy['payload']).toEqual(badField);
     expect(readContract(copy).known).toBe(false);
   });
@@ -565,6 +639,7 @@ describe('S-13 the neighbour commands with a damaged and a newer contract', () =
       ...emptyContractsFile('sch_1'),
       edges: { plain: [msg('a', 'N', 'forward', { payload: badField })] },
     });
+
     expect(answer(store, { type: 'reverseEdge', id: 'plain' })).toBe('ok');
     expect(listOf(store, 'plain')).toEqual([
       { id: 'a', form: 'async', name: 'N', direction: 'backward', payload: badField },
@@ -573,6 +648,7 @@ describe('S-13 the neighbour commands with a damaged and a newer contract', () =
 
   it('reverseEdge refuses next to a newer form and moves nothing', () => {
     const store = storeWith([{ id: 'c1', form: 'x-future' }]);
+
     expectRefused(store, { type: 'reverseEdge', id: 'web' }, 'unknown_form');
   });
 });

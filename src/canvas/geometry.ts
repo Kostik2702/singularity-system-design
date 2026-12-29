@@ -36,26 +36,40 @@ export interface SheetBounds {
  * not drawn. A sheet without nodes has no bounds: 0 x 0.
  */
 export function sheetBounds(schema: SchemaFile): SheetBounds {
-  if (schema.nodes.length === 0) return { width: 0, height: 0 };
+  if (schema.nodes.length === 0) {
+    return { width: 0, height: 0 };
+  }
+
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
   let maxY = -Infinity;
+
   for (const node of schema.nodes) {
     const { x, y } = layoutPosition(schema, node.id);
+
     minX = Math.min(minX, x);
     minY = Math.min(minY, y);
     maxX = Math.max(maxX, x + NODE_WIDTH);
     maxY = Math.max(maxY, y + nodeHeight(node.type));
   }
+
   const centreX = (minX + maxX) / 2;
   const centreY = (minY + maxY) / 2;
   let reachX = 0;
   let reachY = 0;
+
   for (const edge of schema.edges) {
-    if (edge.from.node === edge.to.node) continue;
+    if (edge.from.node === edge.to.node) {
+      continue;
+    }
+
     const bends = edgeWaypoints(schema, edge.id);
-    if (bends.length === 0) continue;
+
+    if (bends.length === 0) {
+      continue;
+    }
+
     const from = layoutPosition(schema, edge.from.node);
     const to = layoutPosition(schema, edge.to.node);
     const sides = nearestSides(from, to);
@@ -64,12 +78,14 @@ export function sheetBounds(schema: SchemaFile): SheetBounds {
       handleAnchor(to, sides.target),
       bends,
     ).points;
+
     // the two ends are on the nodes
     for (const { x, y } of [...bends, ...line.slice(1, -1)]) {
       reachX = Math.max(reachX, Math.abs(x - centreX));
       reachY = Math.max(reachY, Math.abs(y - centreY));
     }
   }
+
   return { width: Math.max(maxX - minX, 2 * reachX), height: Math.max(maxY - minY, 2 * reachY) };
 }
 
@@ -133,11 +149,13 @@ export function handleAnchor(corner: Point, side: Position): PathAnchor {
 export function nearestSides(from: Point, to: Point): { source: Position; target: Position } {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
+
   if (Math.abs(dx) - NODE_WIDTH >= Math.abs(dy) - NODE_HEIGHT) {
     return dx >= 0
       ? { source: Position.Right, target: Position.Left }
       : { source: Position.Left, target: Position.Right };
   }
+
   return dy >= 0
     ? { source: Position.Bottom, target: Position.Top }
     : { source: Position.Top, target: Position.Bottom };
@@ -169,5 +187,6 @@ export function selfLoopGeometry(start: Point, end: Point): SelfLoopGeometry {
     `Q ${end.x} ${top} ${end.x} ${top + r}`,
     `L ${end.x} ${end.y}`,
   ].join(' ');
+
   return { path, labelX: (right + end.x) / 2, labelY: top };
 }

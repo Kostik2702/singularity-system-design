@@ -105,20 +105,29 @@ function rowKeyOnEdge(row: ListRow, edgeId: string): string {
 
 function useNamespace(): boolean {
   const [ready, setReady] = useState(false);
+
   useEffect(() => {
     let alive = true;
     const show = () => {
-      if (alive) setReady(true);
+      if (alive) {
+        setReady(true);
+      }
     };
+
     ensureContractsNamespace().then(show, (reason: unknown) => {
       console.error(`Contracts translation "${i18n.language}" is not loaded`, reason);
+
       // the English strings stand in for the file that did not come (SSD-900); without them the view stays empty
-      if (i18n.hasResourceBundle('en', CONTRACTS_NS)) show();
+      if (i18n.hasResourceBundle('en', CONTRACTS_NS)) {
+        show();
+      }
     });
+
     return () => {
       alive = false;
     };
   }, []);
+
   return ready;
 }
 
@@ -134,9 +143,11 @@ type ScreenProps = ContractsScreenProps & {
 /** Вид контрактов (7.6): ленивая точка входа; строки читаются после загрузки пространства `contracts`. */
 export function ContractsScreen(props: ScreenProps): ReactElement {
   const ready = useNamespace();
+
   useHeldEnterGuard();
+
   // Без текста: ключ `contracts.loading` лежит в ещё не загруженном пространстве, а первые 150 мс место пустое (ux.md:208).
-  if (!ready)
+  if (!ready) {
     return (
       <>
         {props.renderFrame({
@@ -152,6 +163,8 @@ export function ContractsScreen(props: ScreenProps): ReactElement {
         })}
       </>
     );
+  }
+
   return <LoadedScreen {...props} />;
 }
 
@@ -180,6 +193,7 @@ function LoadedScreen({
   const documentName = useSchemaName(store);
   const schemaName = schemaNameOf?.(store.getState().schema.id) ?? documentName;
   const { announcement, announce, dismiss, last, spoken } = useAnnouncer();
+
   useDraftFlushTriggers();
   const edit = useEditActions(store, slice, t, announce, historyHeld);
   const [picking, setPicking] = useState(false);
@@ -209,6 +223,7 @@ function LoadedScreen({
   const vanished =
     current.level === 'detail' && phase === 'ready' && detail !== null && row === undefined;
   const [deletedCount, setDeletedCount] = useState(0);
+
   if (vanished) {
     // FR-27: открытый контракт исчез; сброс уровня и сигнал объявлению - в самой отрисовке, до фиксации.
     setNav({ key: selKey, level: 'list', rowKey: null, editing: false });
@@ -219,7 +234,11 @@ function LoadedScreen({
   const [startFailed, setStartFailed] = useState(false);
   const [startRefusal, setStartRefusal] = useState<ProjectError | null>(null);
   const [lastBlock, setLastBlock] = useState<ContractsBlock | null>(block);
-  if (block !== null && block !== lastBlock) setLastBlock(block);
+
+  if (block !== null && block !== lastBlock) {
+    setLastBlock(block);
+  }
+
   const retrying =
     retryFrom !== null && phase !== 'ready' && !(phase === 'blocked' && block !== retryFrom.block);
 
@@ -228,9 +247,11 @@ function LoadedScreen({
   const focusNow = (target: Target) => {
     const root = rootRef.current;
     const el = root === null ? null : findTarget(root, target);
+
     el?.focus();
     el?.scrollIntoView?.({ block: 'nearest' });
   };
+
   // FR-24: где стоял список выборки перед уходом в деталь
   const placesRef = useRef<(ListPlaces & { key: string }) | null>(null);
   const skipList = useRef(false);
@@ -243,26 +264,35 @@ function LoadedScreen({
     if (level === 'list' && rootRef.current !== null) {
       placesRef.current = { key: selKey, ...listPlaces(rootRef.current, from) };
     }
+
     edit.clearJoined();
     setNav(next);
     requestFocus({ k: next.editing ? 'field' : 'detail' });
   };
+
   const toList = () => {
     edit.clearJoined();
     const target: Target = row === undefined ? { k: 'first' } : { k: 'row', key: row.key };
+
     requestFocus({ ...target, returns: true });
     setNav({ key: selKey, level: 'list', rowKey: null, editing: false });
   };
+
   const back = () => (level === 'detail' ? toList() : onExit());
   const backEvent = useEffectEvent(back);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || escapeBelongsElsewhere(event)) return;
+      if (event.key !== 'Escape' || escapeBelongsElsewhere(event)) {
+        return;
+      }
+
       event.preventDefault();
       backEvent();
     };
+
     document.addEventListener('keydown', onKey);
+
     return () => document.removeEventListener('keydown', onKey);
   }, []);
 
@@ -273,30 +303,51 @@ function LoadedScreen({
   const deleted = useEffectEvent(() => {
     skipList.current = true;
     announce(t('announce.deleted'));
+
     // исчезновение - не возврат: список с начала
-    if (rootRef.current !== null) rootRef.current.scrollTop = 0;
+    if (rootRef.current !== null) {
+      rootRef.current.scrollTop = 0;
+    }
+
     focusNow({ k: 'first' });
   });
+
   useEffect(() => {
-    if (deletedCount > 0) deleted();
+    if (deletedCount > 0) {
+      deleted();
+    }
   }, [deletedCount]);
 
   // Номер последнего объявления на момент входа: всё, что объявлено позже, вход не затирает (SSD-808, G-22).
   const place = `${selKey}|${phase}|${level}|${row?.key ?? ''}`;
   const [entry, setEntry] = useState({ place: '', said: 0 });
-  if (entry.place !== place) setEntry({ place, said: last });
+
+  if (entry.place !== place) {
+    setEntry({ place, said: last });
+  }
+
   const entered = useEffectEvent(() => {
-    if (phase !== 'ready' || !loaded) return;
-    if (skipList.current) {
-      skipList.current = false;
+    if (phase !== 'ready' || !loaded) {
       return;
     }
-    if (spoken() !== entry.said) return;
-    if (row !== undefined) announce(t('announce.detail', { title: rowTitle(row, t) }));
-    else {
+
+    if (skipList.current) {
+      skipList.current = false;
+
+      return;
+    }
+
+    if (spoken() !== entry.said) {
+      return;
+    }
+
+    if (row !== undefined) {
+      announce(t('announce.detail', { title: rowTitle(row, t) }));
+    } else {
       announce(t(kind === 'edge' ? 'announce.list' : 'announce.listMessages', { count: total }));
     }
   });
+
   useEffect(() => {
     entered();
   }, [entry]);
@@ -304,23 +355,41 @@ function LoadedScreen({
   // Фаза сменилась: фокус по FR-119 и ux.md §2.5, если человек его не сдвинул (или идёт «Повторить»).
   useEffect(() => {
     const was = prevPhase.current;
+
     prevPhase.current = phase;
-    if (was === phase) return;
+
+    if (was === phase) {
+      return;
+    }
+
     const active = document.activeElement;
     const untouched =
       active === null ||
       active === document.body ||
       (active instanceof HTMLElement && active.dataset['focus'] === 'back') ||
       retryFrom !== null;
-    if (!untouched) return;
-    if (phase === 'ready') focusNow({ k: 'first' });
-    else if (phase === 'blocked') focusNow({ k: retryFrom !== null ? 'retry' : 'panel' });
+
+    if (!untouched) {
+      return;
+    }
+
+    if (phase === 'ready') {
+      focusNow({ k: 'first' });
+    } else if (phase === 'blocked') {
+      focusNow({ k: retryFrom !== null ? 'retry' : 'panel' });
+    }
   }, [phase, retryFrom]);
 
   // «Повторить» кончилось той же или другой причиной (ux.md §2.5).
   useEffect(() => {
-    if (retryFrom === null || phase !== 'blocked' || block === retryFrom.block) return;
-    if (handledBlock.current === block) return;
+    if (retryFrom === null || phase !== 'blocked' || block === retryFrom.block) {
+      return;
+    }
+
+    if (handledBlock.current === block) {
+      return;
+    }
+
     handledBlock.current = block;
     announce(t('announce.stillBlocked'));
     focusNow({ k: 'retry' });
@@ -331,11 +400,17 @@ function LoadedScreen({
   // Запрос живёт одну отрисовку: цель, которая появится позже, увела бы фокус у печатающего (SSD-800).
   const requested = useEffectEvent(() => {
     const root = rootRef.current;
-    if (focusReq.returns !== true || root === null) return focusNow(focusReq);
+
+    if (focusReq.returns !== true || root === null) {
+      return focusNow(focusReq);
+    }
+
     const places = placesRef.current;
+
     // место другой выборки не переносится
     return returnToList(root, places?.key === selKey ? places : null, focusReq);
   });
+
   useEffect(() => requested(), [focusReq]);
 
   const first = slice.edges[0];
@@ -350,46 +425,87 @@ function LoadedScreen({
   const openNew = (edgeId: string, contractId: string) => {
     open({ key: selKey, level: 'detail', rowKey: `${edgeId}/${contractId}`, editing: true });
   };
+
   const addNew = () => {
-    if (!canEdit || first === undefined) return;
-    if (first.queueEnd !== null) {
-      setPicking(true);
+    if (!canEdit || first === undefined) {
       return;
     }
+
+    if (first.queueEnd !== null) {
+      setPicking(true);
+
+      return;
+    }
+
     const id = edit.addContract(first);
-    if (id !== null) openNew(first.id, id);
+
+    if (id !== null) {
+      openNew(first.id, id);
+    }
   };
+
   const addMessage = (source: { edgeId: string; contractId: string } | null) => {
     setPicking(false);
-    if (first === undefined) return;
+
+    if (first === undefined) {
+      return;
+    }
+
     const id = edit.addMessage(first, source);
-    if (id !== null) openNew(first.id, id);
+
+    if (id !== null) {
+      openNew(first.id, id);
+    }
   };
+
   const removeRow = (r: ListRow) => {
-    if (!isAddressable(r)) return;
-    if (listing !== null) removeAt(r, listing);
+    if (!isAddressable(r)) {
+      return;
+    }
+
+    if (listing !== null) {
+      removeAt(r, listing);
+    }
   };
+
   const removeOpen = () => {
-    if (row === undefined || !isAddressable(row)) return;
+    if (row === undefined || !isAddressable(row)) {
+      return;
+    }
+
     const all = buildListModel(slice);
-    if (all === null || !removeAt(row, all)) return;
+
+    if (all === null || !removeAt(row, all)) {
+      return;
+    }
+
     // В список сразу, а не по исчезновению строки: при повторе id её ключ переходит ко второй записи (FR-2).
     skipList.current = true; // вход в список не затирает «Контракт удалён»
     requestFocus((target) => ({ ...target, returns: true })); // цель поставил `removeAt`
     setNav({ key: selKey, level: 'list', rowKey: null, editing: false });
   };
+
   // Одно правило для списка и детали (SSD-800, SSD-808): место, а не ключ соседа, - у повтора id ключ меняется.
   const removeAt = (r: ListRow, all: ListModel): boolean => {
     // `typed`, а не `filter`: при одной строке фильтр не действует, но и место тогда одно
     const at = placeAmong(all.rows, filtered(all, typed, t('untitled')).rows, r.key);
     const removed = edit.remove(rowEdge(r)!, r.contractId);
-    if (removed) requestFocus({ k: 'rowAt', at, key: r.key });
+
+    if (removed) {
+      requestFocus({ k: 'rowAt', at, key: r.key });
+    }
+
     return removed;
   };
+
   const duplicateRow = (r: ListRow) => {
     const edge = rowEdge(r)!;
     const id = edit.duplicate(edge, r.contractId);
-    if (id === null) return;
+
+    if (id === null) {
+      return;
+    }
+
     // FR-126: деталь копии открывается в режиме правки и из строки списка, и из детали (в том числе из чтения);
     // копия контракта незнакомой формы правки не имеет.
     open(
@@ -397,22 +513,35 @@ function LoadedScreen({
       r.key,
     );
   };
+
   const moveRow = (r: ListRow, group: ListGroup, delta: -1 | 1) => {
     const edge = rowEdge(r)!;
     const neighbour = group.rows[group.rows.indexOf(r) + delta];
-    if (neighbour === undefined || neighbour.edgeId !== r.edgeId) return;
+
+    if (neighbour === undefined || neighbour.edgeId !== r.edgeId) {
+      return;
+    }
+
     // Сосед без id (SSD-659) и повтор id (SSD-674) по contractId запись не находят (повтор нашёл бы первую): их позиция - index.
     const to = isAddressable(neighbour)
       ? edge.contracts?.findIndex(
           (c) => (c as { id?: unknown } | null)?.id === neighbour.contractId,
         )
       : neighbour.index;
-    if (to !== undefined && to >= 0) edit.move(edge, r.contractId, to);
+
+    if (to !== undefined && to >= 0) {
+      edit.move(edge, r.contractId, to);
+    }
   };
+
   const actionsOf = (r: ListRow, group: ListGroup): RowActions | undefined => {
     // Без собственного id (SSD-649, SSD-654) команды не находят запись: строка не предлагает никаких действий.
-    if (!isAddressable(r)) return undefined;
+    if (!isAddressable(r)) {
+      return undefined;
+    }
+
     const at = group.rows.indexOf(r);
+
     return {
       onDuplicate: () => duplicateRow(r),
       onDelete: () => removeRow(r),
@@ -420,12 +549,16 @@ function LoadedScreen({
       ...(at < group.rows.length - 1 ? { onDown: () => moveRow(r, group, 1) } : {}),
     };
   };
+
   // null - поля фильтра нет, и фильтр не действует: снять его было бы нечем. Текст остаётся в состоянии (SSD-800).
   const filter = canEdit && total > 1 ? typed : null;
   const visible = listing === null ? null : filtered(listing, filter, t('untitled'));
   // FR-6: объявление исчезло вместе с кнопкой, на которой стоял фокус (SSD-808, G-12)
   const onFocusLost = useLostFocus((lost) => {
-    if (level === 'detail') return focusNow({ k: 'detail' });
+    if (level === 'detail') {
+      return focusNow({ k: 'detail' });
+    }
+
     focusNow(backTarget(visible?.rows ?? [], lost.restores));
   });
 
@@ -434,21 +567,27 @@ function LoadedScreen({
     setRetryFrom({ block });
     onRetry();
   };
+
   const doStartOver = async () => {
     setStartFailed(false);
     setStartRefusal(null);
     let done: Awaited<ReturnType<typeof onStartOver>>;
+
     try {
       done = await onStartOver(setStartRefusal);
     } catch (error) {
       // project.json is unreadable or of another project: the refusal's own text instead of "check the folder"
       // (SSD-715, SSD-799)
       const told = ['manifest_unreadable', 'project_mismatch'];
-      if (!(error instanceof ProjectOpError) || !told.includes(error.projectError.code))
+
+      if (!(error instanceof ProjectOpError) || !told.includes(error.projectError.code)) {
         throw error;
+      }
+
       setStartRefusal(error.projectError);
       done = null;
     }
+
     if (done !== null) {
       announce(t('announce.startedOver'));
       requestFocus({ k: 'first' });
@@ -459,6 +598,7 @@ function LoadedScreen({
   };
 
   const trail: TrailItem[] = [{ label: schemaName, onActivate: onExit }];
+
   if (first !== undefined) {
     const label =
       slice.selection.kind === 'chain' && slice.edges[1] !== undefined && slice.queue !== null
@@ -469,21 +609,28 @@ function LoadedScreen({
             queue: slice.queue.name,
           })
         : edgeLabel(first);
+
     trail.push(level === 'detail' ? { label, onActivate: toList } : { label });
-    if (row !== undefined) trail.push({ label: rowTitle(row, t) });
+
+    if (row !== undefined) {
+      trail.push({ label: rowTitle(row, t) });
+    }
   }
 
   const index = detail !== null && row !== undefined ? detail.keys.indexOf(row.key) : -1;
   const step = (delta: number) => {
     const nextKey = detail?.keys[index + delta];
+
     if (nextKey !== undefined) {
       open({ key: selKey, level: 'detail', rowKey: nextKey, editing: current.editing });
     }
   };
 
   const body = bodyOf();
+
   function bodyOf(): ReactNode {
     const shown = block ?? lastBlock;
+
     if (phase === 'blocked' || (retrying && shown !== null)) {
       return shown === null ? null : (
         <BlockedPanel
@@ -504,8 +651,15 @@ function LoadedScreen({
         />
       );
     }
-    if (phase !== 'ready') return <LoadingPlaceholder t={t} />;
-    if (!loaded || first === undefined) return null;
+
+    if (phase !== 'ready') {
+      return <LoadingPlaceholder t={t} />;
+    }
+
+    if (!loaded || first === undefined) {
+      return null;
+    }
+
     if (row !== undefined) {
       const edge = rowEdge(row)!;
       const roles = kind === 'chain' ? ['participant', 'queue', 'participant'] : [...rolesOf(edge)];
@@ -516,6 +670,7 @@ function LoadedScreen({
           ? slice.edges.map((e) => {
               const other = e.from.id === slice.queue!.id ? e.to : e.from;
               const target = rowKeyOnEdge(row, e.id);
+
               return {
                 key: e.id,
                 label: t('openOnEdge', {
@@ -534,8 +689,10 @@ function LoadedScreen({
               };
             })
           : undefined;
+
       void peerEdge;
       const data = current.editing && canEdit ? edit.dataFor(row, edge) : null;
+
       return (
         <ContractDetail
           row={row}
@@ -559,7 +716,11 @@ function LoadedScreen({
         />
       );
     }
-    if (listing === null) return null;
+
+    if (listing === null) {
+      return null;
+    }
+
     return (
       <ContractList
         model={visible ?? listing}
@@ -652,16 +813,19 @@ function LoadedScreen({
           announcement={announcement}
           onRun={(act) => {
             const { undoScope } = store.getState();
+
             // кнопка в объявлении объявляет отмену так же, как верхняя панель, и один раз (G-15)
             if (act.run() && undoScope !== null && 'edges' in undoScope) {
               onStep?.('undo', undoScope.edges);
             }
+
             dismiss();
           }}
           onFocusLost={onFocusLost}
         />
       ),
   };
+
   return renderFrame(parts);
 }
 

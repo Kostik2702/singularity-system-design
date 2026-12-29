@@ -28,6 +28,7 @@ export function schema(counts: Record<string, number> = DEFAULT_COUNTS): SchemaF
     to: { node: to },
     ...(counts[id] ? { contractCount: counts[id] } : {}),
   });
+
   return blankSchema({
     nodes: [
       { id: 'order', type: 'service', name: 'Order' },
@@ -76,6 +77,7 @@ export function doc(): ContractsFile {
 /** Equality of documents regardless of the order of `edges` keys (lead decision CT-05). */
 export const canon = (d: unknown) => {
   const x = d as ContractsFile;
+
   return JSON.stringify({
     ...x,
     edges: Object.fromEntries(Object.entries(x.edges).sort(([a], [b]) => (a < b ? -1 : 1))),
@@ -85,6 +87,7 @@ export const canon = (d: unknown) => {
 /** Edges whose record differs between two documents (independent scope oracle). */
 export function changedEdges(a: ContractsFile, b: ContractsFile): string[] {
   const ids = new Set([...Object.keys(a.edges), ...Object.keys(b.edges)]);
+
   return [...ids]
     .filter((id) => JSON.stringify(a.edges[id] ?? null) !== JSON.stringify(b.edges[id] ?? null))
     .sort();

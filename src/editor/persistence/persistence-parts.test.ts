@@ -25,8 +25,12 @@ function partsStore(phase: PersistableState['contracts']['kind'] = 'ready') {
     linkedUnsaved: false,
     linkedHalfSaved: false,
     markSaved: (part) => {
-      if (part === 'schema') set({ schemaDirty: false });
-      else set({ contractsDirty: false });
+      if (part === 'schema') {
+        set({ schemaDirty: false });
+      } else {
+        set({ contractsDirty: false });
+      }
+
       marked.push(part);
     },
   };
@@ -34,20 +38,30 @@ function partsStore(phase: PersistableState['contracts']['kind'] = 'ready') {
   const listeners = new Set<(s: PersistableState, p: PersistableState) => void>();
   const set = (patch: Partial<PersistableState>) => {
     const prev = state;
+
     state = { ...state, ...patch };
-    for (const l of [...listeners]) l(state, prev);
+
+    for (const l of [...listeners]) {
+      l(state, prev);
+    }
   };
+
   const store: PersistableStore = {
     getState: () => state,
     subscribe: (l) => {
       listeners.add(l);
+
       return () => listeners.delete(l);
     },
   };
   const doc = (): ContractsFile => {
-    if (state.contracts.kind !== 'ready') throw new Error('not ready');
+    if (state.contracts.kind !== 'ready') {
+      throw new Error('not ready');
+    }
+
     return state.contracts.doc;
   };
+
   return {
     store,
     marked,
@@ -107,6 +121,7 @@ function saves() {
           });
         }),
     );
+
   return {
     saveSchema: make<SchemaFile>('schema'),
     saveContracts: make<ContractsFile>('contracts'),
@@ -117,16 +132,19 @@ function saves() {
     next: () => calls.find((c) => !done.has(c))!,
     finish: (call?: Call) => {
       const target = call ?? calls.find((c) => !done.has(c))!;
+
       done.add(target);
       target.resolve();
     },
     fail: (message: string | Error, call?: Call) => {
       const target = call ?? calls.find((c) => !done.has(c))!;
+
       done.add(target);
       target.reject(typeof message === 'string' ? new Error(message) : message);
     },
   };
 }
+
 function setup(autosave = true, phase: PersistableState['contracts']['kind'] = 'ready') {
   const s = partsStore(phase);
   const fn = saves();
@@ -137,6 +155,7 @@ function setup(autosave = true, phase: PersistableState['contracts']['kind'] = '
     saveContracts: fn.saveContracts,
     getAutosave: () => flag.autosave,
   });
+
   return { ...s, fn, flag, p };
 }
 
@@ -152,6 +171,7 @@ afterEach(() => {
 describe('autosave writes only the dirty parts, the schema first', () => {
   it('a dirty schema only: saveSchema only', async () => {
     const { editSchema, fn, p } = setup();
+
     editSchema();
     await tick(AUTOSAVE_DELAY_MS);
     expect(fn.log).toEqual(['schema']);
@@ -163,6 +183,7 @@ describe('autosave writes only the dirty parts, the schema first', () => {
 
   it('dirty contracts only: saveContracts only, with the loaded document', async () => {
     const { editContracts, get, fn, p } = setup();
+
     editContracts();
     await tick(AUTOSAVE_DELAY_MS);
     expect(fn.log).toEqual(['contracts']);
@@ -175,6 +196,7 @@ describe('autosave writes only the dirty parts, the schema first', () => {
 
   it('both dirty: saveSchema, then saveContracts only after the schema write ended', async () => {
     const { editSchema, editContracts, fn, p } = setup();
+
     editSchema();
     editContracts();
     await tick(AUTOSAVE_DELAY_MS);
@@ -194,6 +216,7 @@ describe('autosave writes only the dirty parts, the schema first', () => {
 
   it('contracts edited while the schema is written go in the same cycle', async () => {
     const { editSchema, editContracts, fn } = setup();
+
     editSchema();
     await tick(AUTOSAVE_DELAY_MS);
     editContracts();
@@ -207,6 +230,7 @@ describe('autosave writes only the dirty parts, the schema first', () => {
 
   it('an edit of either part restarts the quiet period', async () => {
     const { editSchema, editContracts, fn } = setup();
+
     editSchema();
     await tick(600);
     editContracts();
@@ -218,6 +242,7 @@ describe('autosave writes only the dirty parts, the schema first', () => {
 
   it('a clean start writes nothing', async () => {
     const { fn, p } = setup();
+
     await tick(10_000);
     expect(fn.log).toEqual([]);
     expect(p.status).toBe('saved');
@@ -228,6 +253,7 @@ describe('autosave writes only the dirty parts, the schema first', () => {
 describe('a failed part does not stop the other (С-04, С-05)', () => {
   it('saveContracts fails after saveSchema: the schema is saved, the contracts stay dirty, the error is C', async () => {
     const { editSchema, editContracts, get, fn, p } = setup();
+
     editSchema();
     editContracts();
     await tick(AUTOSAVE_DELAY_MS);
@@ -245,6 +271,7 @@ describe('a failed part does not stop the other (С-04, С-05)', () => {
 
     // the next cycle writes the contracts only
     const pending = p.save();
+
     await tick(0);
     expect(fn.log).toEqual(['schema', 'contracts', 'contracts']);
     fn.finish();
@@ -256,6 +283,7 @@ describe('a failed part does not stop the other (С-04, С-05)', () => {
 
   it('saveSchema fails: the contracts are written anyway, the error is S, the next cycle writes S only', async () => {
     const { editSchema, editContracts, get, fn, p } = setup();
+
     editSchema();
     editContracts();
     await tick(AUTOSAVE_DELAY_MS);
@@ -272,6 +300,7 @@ describe('a failed part does not stop the other (С-04, С-05)', () => {
     expect(p.contractsSettled()).toBe(true);
 
     const pending = p.save();
+
     await tick(0);
     expect(fn.log).toEqual(['schema', 'contracts', 'schema']);
     fn.finish();
@@ -283,6 +312,7 @@ describe('a failed part does not stop the other (С-04, С-05)', () => {
 
   it('both fail: both stay dirty and the last failure is reported', async () => {
     const { editSchema, editContracts, fn, p } = setup();
+
     editSchema();
     editContracts();
     await tick(AUTOSAVE_DELAY_MS);
@@ -307,6 +337,7 @@ describe('a failed part does not stop the other (С-04, С-05)', () => {
       saveContracts,
       getAutosave: () => true,
     });
+
     s.editContracts();
     await tick(AUTOSAVE_DELAY_MS);
     expect(p.status).toBe('error');
@@ -318,6 +349,7 @@ describe('a failed part does not stop the other (С-04, С-05)', () => {
 describe('the part is saved by revision, not by reference (К-08)', () => {
   it('the schema reference changes during its write, the revision does not: saved, no new write', async () => {
     const { editSchema, sweepSchema, marked, get, fn, p } = setup();
+
     editSchema();
     await tick(AUTOSAVE_DELAY_MS);
     sweepSchema();
@@ -333,6 +365,7 @@ describe('the part is saved by revision, not by reference (К-08)', () => {
 
   it('the same for the contracts document', async () => {
     const { editContracts, sweepContracts, marked, fn, p } = setup();
+
     editContracts();
     await tick(AUTOSAVE_DELAY_MS);
     sweepContracts();
@@ -347,6 +380,7 @@ describe('the part is saved by revision, not by reference (К-08)', () => {
 
   it('a sweep of a clean part restarts the quiet period but writes nothing', async () => {
     const { sweepSchema, sweepContracts, fn, p } = setup();
+
     sweepSchema();
     sweepContracts();
     await tick(10 * AUTOSAVE_DELAY_MS);
@@ -358,6 +392,7 @@ describe('the part is saved by revision, not by reference (К-08)', () => {
 describe('an edit during the write of a part (diskStale)', () => {
   it('schema: the part stays dirty and the next cycle starts', async () => {
     const { editSchema, get, fn, p } = setup();
+
     editSchema('first');
     await tick(AUTOSAVE_DELAY_MS);
     editSchema('second');
@@ -375,6 +410,7 @@ describe('an edit during the write of a part (diskStale)', () => {
 
   it('contracts: the part stays dirty and the next cycle starts', async () => {
     const { editContracts, get, fn, p } = setup();
+
     editContracts();
     await tick(AUTOSAVE_DELAY_MS);
     editContracts();
@@ -392,6 +428,7 @@ describe('an edit during the write of a part (diskStale)', () => {
 
   it('an undo to the state before the written one: the store looks clean, the disk is stale and is written', async () => {
     const { editContracts, set, fn, p } = setup();
+
     editContracts();
     await tick(AUTOSAVE_DELAY_MS);
     // the history position is back at the saved one: clean, with an older revision
@@ -406,6 +443,7 @@ describe('an edit during the write of a part (diskStale)', () => {
 
   it('the stale schema does not hide behind a successful write of the contracts', async () => {
     const { editSchema, editContracts, fn, p } = setup();
+
     editSchema();
     editContracts();
     await tick(AUTOSAVE_DELAY_MS);
@@ -421,6 +459,7 @@ describe('an edit during the write of a part (diskStale)', () => {
 
   it('a replaced schema (epoch) during the write: the loaded one is not unsaved', async () => {
     const { editSchema, set, fn, p } = setup();
+
     editSchema();
     await tick(AUTOSAVE_DELAY_MS);
     set({
@@ -441,6 +480,7 @@ describe('a document that is not ready is never written', () => {
     'phase %s with a dirty flag: no saveContracts from autosave, save, flush, saveAll, close',
     async (kind) => {
       const { set, fn, p } = setup(true, kind);
+
       set({ contractsDirty: true, contractsRev: 1 });
       await tick(10 * AUTOSAVE_DELAY_MS);
       await p.save();
@@ -456,6 +496,7 @@ describe('a document that is not ready is never written', () => {
 
   it('the schema is still written when the contracts are not ready', async () => {
     const { editSchema, set, fn } = setup(true, 'loading');
+
     set({ contractsDirty: true });
     editSchema();
     await tick(AUTOSAVE_DELAY_MS);
@@ -467,6 +508,7 @@ describe('a document that is not ready is never written', () => {
 
   it('the phase leaves ready during the schema write: the contracts of the cycle are skipped', async () => {
     const { editSchema, editContracts, setPhase, fn, p } = setup();
+
     editSchema();
     editContracts();
     await tick(AUTOSAVE_DELAY_MS);
@@ -479,6 +521,7 @@ describe('a document that is not ready is never written', () => {
 
   it('the phase leaves ready during the contracts write: not marked saved, not stale', async () => {
     const { editContracts, setPhase, marked, fn, p } = setup();
+
     editContracts();
     await tick(AUTOSAVE_DELAY_MS);
     setPhase('unloaded');
@@ -494,6 +537,7 @@ describe('a document that is not ready is never written', () => {
 describe('contractsSettled', () => {
   it('is true on a clean start, false while dirty, false while writing, true after a successful write', async () => {
     const { editContracts, fn, p } = setup();
+
     expect(p.contractsSettled()).toBe(true);
     editContracts();
     expect(p.contractsSettled()).toBe(false);
@@ -507,6 +551,7 @@ describe('contractsSettled', () => {
 
   it('stays false while the contracts are written even when the store looks clean (an undo to the saved state)', async () => {
     const { editContracts, set, fn, p } = setup();
+
     editContracts();
     await tick(AUTOSAVE_DELAY_MS);
     set({ contractsDirty: false, contractsRev: 0 });
@@ -523,12 +568,14 @@ describe('contractsSettled', () => {
 
   it('a dirty schema does not unsettle the contracts', async () => {
     const { editSchema, p } = setup();
+
     editSchema();
     expect(p.contractsSettled()).toBe(true);
   });
 
   it('is false while the schema is written and the contracts wait for their turn', async () => {
     const { editSchema, editContracts, fn, p } = setup();
+
     editSchema();
     editContracts();
     await tick(AUTOSAVE_DELAY_MS);
@@ -538,6 +585,7 @@ describe('contractsSettled', () => {
 
   it('is false after a failed write of the contracts', async () => {
     const { editContracts, fn, p } = setup();
+
     editContracts();
     await tick(AUTOSAVE_DELAY_MS);
     fn.fail('x');
@@ -549,12 +597,14 @@ describe('contractsSettled', () => {
 describe('save, flush, saveAll and close cover both parts', () => {
   it('save writes both parts with autosave off', async () => {
     const { editSchema, editContracts, fn, p } = setup(false);
+
     editSchema();
     editContracts();
     await tick(10 * AUTOSAVE_DELAY_MS);
     expect(fn.log).toEqual([]);
     expect(p.status).toBe('dirty');
     const pending = p.save();
+
     await tick(0);
     fn.finish();
     await tick(0);
@@ -566,8 +616,10 @@ describe('save, flush, saveAll and close cover both parts', () => {
 
   it('save with only the contracts dirty writes only the contracts', async () => {
     const { editContracts, fn, p } = setup(false);
+
     editContracts();
     const pending = p.save();
+
     await tick(0);
     fn.finish();
     await pending;
@@ -576,9 +628,11 @@ describe('save, flush, saveAll and close cover both parts', () => {
 
   it('flush with autosave on waits for both parts', async () => {
     const { editSchema, editContracts, fn, p } = setup(true);
+
     editSchema();
     editContracts();
     let flushed = false;
+
     void p.flush().then(() => {
       flushed = true;
     });
@@ -594,6 +648,7 @@ describe('save, flush, saveAll and close cover both parts', () => {
 
   it('flush with autosave off starts nothing', async () => {
     const { editSchema, editContracts, fn, p } = setup(false);
+
     editSchema();
     editContracts();
     await p.flush();
@@ -602,9 +657,11 @@ describe('save, flush, saveAll and close cover both parts', () => {
 
   it('saveAll writes both parts and reports whether nothing is left', async () => {
     const { editSchema, editContracts, fn, p } = setup(false);
+
     editSchema();
     editContracts();
     const pending = p.saveAll();
+
     await tick(0);
     fn.finish();
     await tick(0);
@@ -615,9 +672,11 @@ describe('save, flush, saveAll and close cover both parts', () => {
 
   it('saveAll is false when the contracts failed, and the schema was still written', async () => {
     const { editSchema, editContracts, fn, p } = setup(false);
+
     editSchema();
     editContracts();
     const pending = p.saveAll();
+
     await tick(0);
     fn.finish();
     await tick(0);
@@ -628,9 +687,11 @@ describe('save, flush, saveAll and close cover both parts', () => {
 
   it('close writes both parts and returns ok', async () => {
     const { editSchema, editContracts, fn, p } = setup(true);
+
     editSchema();
     editContracts();
     const closing = p.close();
+
     await tick(0);
     fn.finish();
     await tick(0);
@@ -641,14 +702,17 @@ describe('save, flush, saveAll and close cover both parts', () => {
 
   it('close returns the error of the contracts, after the schema was written', async () => {
     const { editSchema, editContracts, fn, p } = setup(true);
+
     editSchema();
     editContracts();
     const closing = p.close();
+
     await tick(0);
     fn.finish();
     await tick(0);
     fn.fail('C failed');
     const result = await closing;
+
     expect(result.ok).toBe(false);
     expect(!result.ok && result.error.message).toBe('C failed');
     expect(fn.log).toEqual(['schema', 'contracts']);
@@ -656,20 +720,24 @@ describe('save, flush, saveAll and close cover both parts', () => {
 
   it('close writes the contracts although the schema failed', async () => {
     const { editSchema, editContracts, fn, p } = setup(true);
+
     editSchema();
     editContracts();
     const closing = p.close();
+
     await tick(0);
     fn.fail('S failed');
     await tick(0);
     fn.finish();
     const result = await closing;
+
     expect(!result.ok && result.error.message).toBe('S failed');
     expect(fn.log).toEqual(['schema', 'contracts']);
   });
 
   it('after close nothing starts from a late edit of the contracts', async () => {
     const { editContracts, fn, p } = setup(true);
+
     await p.close();
     editContracts();
     await tick(10 * AUTOSAVE_DELAY_MS);
@@ -686,6 +754,7 @@ describe('writer cycle', () => {
       saveSchema: fn.saveSchema,
       saveContracts: fn.saveContracts,
     });
+
     writer.start(() => undefined);
     fn.finish();
     await writer.inFlight;
@@ -701,6 +770,7 @@ describe('writer cycle', () => {
       saveSchema: fn.saveSchema,
       saveContracts: fn.saveContracts,
     });
+
     s.editSchema();
     s.editContracts();
     writer.start(afterWrite);
@@ -721,6 +791,7 @@ describe('writer cycle', () => {
       saveSchema: fn.saveSchema,
       saveContracts: fn.saveContracts,
     });
+
     s.editSchema();
     s.editContracts();
     writer.start(() => undefined);
@@ -744,9 +815,14 @@ describe('which write the standing error speaks of (SSD-938)', () => {
   /** Saves and refuses every write the save asks for. */
   async function saveRefused({ p, fn }: Setup) {
     const saving = p.save();
+
     for (;;) {
       await tick(0);
-      if (!fn.next()) return saving;
+
+      if (!fn.next()) {
+        return saving;
+      }
+
       fn.fail('no space');
     }
   }
@@ -754,11 +830,17 @@ describe('which write the standing error speaks of (SSD-938)', () => {
   /** The contracts alone, as after the record of the schema came back; `during` runs while they are written. */
   async function alone({ p, fn }: Setup, ok: boolean, during?: () => void) {
     const bringing = p.bringContracts();
+
     await tick(0);
     expect(fn.next().part).toBe('contracts');
     during?.();
-    if (ok) fn.finish();
-    else fn.fail('no space');
+
+    if (ok) {
+      fn.finish();
+    } else {
+      fn.fail('no space');
+    }
+
     await tick(0);
     await bringing;
   }
@@ -766,11 +848,13 @@ describe('which write the standing error speaks of (SSD-938)', () => {
   /** A reversal not saved yet, refused: the contracts went first, the sheet was not written. */
   async function reversalRefused() {
     const s = setup(false);
+
     s.set({ linkedUnsaved: true });
     s.editSchema();
     s.editContracts();
     await saveRefused(s);
     expect(s.fn.log).toEqual(['contracts']);
+
     return s;
   }
 
@@ -779,11 +863,13 @@ describe('which write the standing error speaks of (SSD-938)', () => {
 
   it('a reversal whose contracts were refused: the contracts', async () => {
     const s = await reversalRefused();
+
     expect(s.p.contractsRefused).toBe(true);
   });
 
   it('contracts unsaved although their edit is undone: the contracts', async () => {
     const s = setup(false);
+
     s.editContracts();
     await s.p.bringContracts();
     undoContracts(s);
@@ -798,6 +884,7 @@ describe('which write the standing error speaks of (SSD-938)', () => {
 
   it('the sheet refused, alone or with the contracts: the sheet, whatever is edited after', async () => {
     const s = setup(false);
+
     s.editSchema();
     s.editContracts();
     await saveRefused(s);
@@ -816,6 +903,7 @@ describe('which write the standing error speaks of (SSD-938)', () => {
       getAutosave: () => false,
       gone: () => true,
     });
+
     await saveRefused({ ...s, fn, flag: { autosave: false }, p });
     expect(fn.log).toEqual(['schema']);
     expect(p.status).toBe('error');
@@ -824,6 +912,7 @@ describe('which write the standing error speaks of (SSD-938)', () => {
 
   it('a sheet edited after the contracts were refused: still the contracts', async () => {
     const s = setup(false);
+
     s.editContracts();
     await saveRefused(s);
     s.editSchema();
@@ -832,6 +921,7 @@ describe('which write the standing error speaks of (SSD-938)', () => {
 
   it('the sheet refused and still unsaved, then the contracts alone refused: the sheet', async () => {
     const s = setup(false);
+
     s.editSchema();
     await saveRefused(s);
     await alone(s, false);
@@ -841,6 +931,7 @@ describe('which write the standing error speaks of (SSD-938)', () => {
 
   it('both refused, the sheet edit undone, the contracts refused again: the contracts', async () => {
     const s = setup(false);
+
     s.editSchema();
     s.editContracts();
     await saveRefused(s);
@@ -851,6 +942,7 @@ describe('which write the standing error speaks of (SSD-938)', () => {
 
   it('the bar left with the undone sheet edit: a later refusal of the contracts is theirs', async () => {
     const s = setup(false);
+
     s.editSchema();
     await saveRefused(s);
     undoSchema(s);
@@ -862,6 +954,7 @@ describe('which write the standing error speaks of (SSD-938)', () => {
 
   it('an edit of the sheet during the write does not revive its earlier refusal', async () => {
     const s = setup(false);
+
     s.editSchema();
     s.editContracts();
     await saveRefused(s);
@@ -869,6 +962,7 @@ describe('which write the standing error speaks of (SSD-938)', () => {
     undoContracts(s);
     s.editContracts();
     const saving = s.p.save();
+
     await tick(0);
     s.editSchema();
     s.fn.fail('no space');
@@ -878,9 +972,11 @@ describe('which write the standing error speaks of (SSD-938)', () => {
 
   it('a retry that passes ends it; the next refusal is judged anew', async () => {
     const s = setup(false);
+
     s.editContracts();
     await saveRefused(s);
     const saving = s.p.save();
+
     await tick(0);
     s.fn.finish();
     await saving;
@@ -893,6 +989,7 @@ describe('which write the standing error speaks of (SSD-938)', () => {
 
   it('the contracts alone written: their refusal is gone although the sheet is unsaved', async () => {
     const s = await reversalRefused();
+
     undoContracts(s);
     await alone(s, true);
     expect(s.p.lastError).toBeNull();
@@ -901,6 +998,7 @@ describe('which write the standing error speaks of (SSD-938)', () => {
 
   it('the contracts alone written: the refusal of the unsaved sheet stays', async () => {
     const s = setup(false);
+
     s.editSchema();
     await saveRefused(s);
     await alone(s, true);
@@ -915,6 +1013,7 @@ describe('which write the standing error speaks of (SSD-938)', () => {
   /** Saves and refuses the sheet with the first error, the contracts with the second. */
   async function bothRefused({ p, fn }: Setup, sheet: string | Error, contracts: string | Error) {
     const saving = p.save();
+
     await tick(0);
     fn.fail(sheet);
     await tick(0);
@@ -926,6 +1025,7 @@ describe('which write the standing error speaks of (SSD-938)', () => {
 
   it('both refused: the error of the sheet, the same object until it changes', async () => {
     const s = setup(false);
+
     expect(s.p.failure).toBeNull();
     s.editSchema();
     s.editContracts();
@@ -937,6 +1037,7 @@ describe('which write the standing error speaks of (SSD-938)', () => {
 
   it('the contracts alone refused: theirs', async () => {
     const s = setup(false);
+
     s.editContracts();
     await saveRefused(s);
     expect(said(s)).toEqual(['no space', true]);
@@ -945,8 +1046,10 @@ describe('which write the standing error speaks of (SSD-938)', () => {
 
   it('the sheet refused and still unsaved: its error after the contracts alone, refused or written', async () => {
     const s = setup(false);
+
     s.editSchema();
     const saving = s.p.save();
+
     await tick(0);
     s.fn.fail('sheet');
     await saving;
@@ -958,6 +1061,7 @@ describe('which write the standing error speaks of (SSD-938)', () => {
 
   it('another project is told only while the last refusal says so', async () => {
     const s = setup(false);
+
     s.editSchema();
     s.editContracts();
     await bothRefused(s, 'sheet', elsewhere());
@@ -968,9 +1072,11 @@ describe('which write the standing error speaks of (SSD-938)', () => {
 
   it('a retry that passes: nothing to say', async () => {
     const s = setup(false);
+
     s.editSchema();
     await saveRefused(s);
     const saving = s.p.save();
+
     await tick(0);
     s.fn.finish();
     await saving;

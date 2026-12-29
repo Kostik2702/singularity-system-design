@@ -10,9 +10,11 @@ import { THEMES, captionOf, item, openGallery, tabTo, type Theme } from './suppo
 
 // Четыре точки снимка на 1 px: линия в 1 px не сливается со сглаженным краем.
 const SCALE = 4;
+
 test.use({ locale: 'en-US', deviceScaleFactor: SCALE });
 
 const SYSTEM = ['ButtonText', 'Canvas', 'Highlight', 'HighlightText', 'GrayText'] as const;
+
 type System = (typeof SYSTEM)[number];
 interface Paint {
   frame: System;
@@ -27,6 +29,7 @@ const SIZES = [
   { size: 'обычный', infix: '', w: 36, h: 20, on: 18 },
   { size: 'малый', infix: 'small / ', w: 30, h: 16, on: 16 },
 ] as const;
+
 type Size = (typeof SIZES)[number];
 
 const labelOf = (s: Size, checked: boolean, state: 'normal' | 'disabled') =>
@@ -42,22 +45,29 @@ async function forceColors(page: Page, theme: Theme): Promise<void> {
 async function specimens(page: Page): Promise<Record<System, string>> {
   const got = await page.evaluate((names) => {
     const box = document.createElement('div');
+
     box.style.cssText = 'position:fixed;left:0;top:0;forced-color-adjust:none';
     document.body.append(box);
     const entries = names.map((name) => {
       const one = document.createElement('i');
+
       one.style.backgroundColor = name;
       box.append(one);
+
       return [name, getComputedStyle(one).backgroundColor] as const;
     });
+
     box.remove();
+
     return Object.fromEntries(entries);
   }, SYSTEM);
+
   // Контроль: краска образцов различима, иначе равенство ниже ничего не значит.
   expect(new Set([got['Canvas'], got['ButtonText'], got['Highlight'], got['GrayText']]).size).toBe(
     4,
   );
   expect(got['HighlightText']).not.toBe(got['Highlight']);
+
   return got as Record<System, string>;
 }
 
@@ -65,6 +75,7 @@ const paintOf = (sw: Locator) =>
   sw.evaluate((node) => {
     const own = getComputedStyle(node);
     const frame = getComputedStyle(node, '::before');
+
     return {
       frame: `${frame.outlineStyle} ${frame.outlineWidth} ${frame.outlineColor}`,
       track: own.backgroundColor,
@@ -78,6 +89,7 @@ const geometryOf = (sw: Locator) =>
     const round = (v: number) => Math.round(v * 100) / 100;
     const track = node.getBoundingClientRect();
     const thumb = node.firstElementChild!.getBoundingClientRect();
+
     return {
       track: [round(track.width), round(track.height)],
       thumb: [
@@ -90,6 +102,7 @@ const geometryOf = (sw: Locator) =>
   });
 
 type Point = [x: number, y: number];
+
 /**
  * Точки снимка страницы; координаты в px от левого верхнего угла дорожки. Браузер рисует прямоугольники с целого px,
  * поэтому дробное место угла (в галерее 266,72) округляется так же.
@@ -97,15 +110,19 @@ type Point = [x: number, y: number];
 async function pixels(page: Page, sw: Locator, points: readonly Point[]): Promise<string[]> {
   const box = (await sw.boundingBox())!;
   const shot = await page.screenshot({ animations: 'disabled' });
+
   return page.evaluate(
     async ([png, at]) => {
       const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0));
       const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
       const canvas = document.createElement('canvas');
+
       canvas.width = image.width;
       canvas.height = image.height;
       const ctx = canvas.getContext('2d')!;
+
       ctx.drawImage(image, 0, 0);
+
       return at.map(([x, y]) =>
         [...ctx.getImageData(Math.floor(x), Math.floor(y), 1, 1).data].slice(0, 3).join(','),
       );
@@ -123,6 +140,7 @@ async function pixels(page: Page, sw: Locator, points: readonly Point[]): Promis
 /** Рамка, дорожка и кружок цветов `want`; рамка и кружок видны на снимке, рамка - по самому краю дорожки. */
 async function expectPaint(page: Page, sw: Locator, s: Size, checked: boolean, want: Paint) {
   const color = await specimens(page);
+
   await expect
     .poll(() => paintOf(sw))
     .toEqual({
@@ -153,18 +171,26 @@ async function expectPaint(page: Page, sw: Locator, s: Size, checked: boolean, w
     const line = dots.slice(i * across.length, (i + 1) * across.length);
     // первый сплошной цвет от края: две одинаковые точки подряд, сглаженный край одной точкой не в счёт
     const solid = line.find((dot, k) => dot !== page0 && dot === line[k + 1]);
+
     expect(solid, `рамка видна на фоне окна: ${side}`).toBeDefined();
+
     return solid;
   });
+
   expect(new Set(frames).size, 'рамка одного цвета со всех сторон').toBe(1);
   expect(thumb, 'кружок виден на дорожке').not.toBe(track);
-  if (want.track === 'Canvas') expect(track, 'заливки нет').toBe(page0);
-  else expect(track, 'дорожка залита').not.toBe(page0);
+
+  if (want.track === 'Canvas') {
+    expect(track, 'заливки нет').toBe(page0);
+  } else {
+    expect(track, 'дорожка залита').not.toBe(page0);
+  }
 }
 
 const outlineOf = (sw: Locator) =>
   sw.evaluate((node) => {
     const s = getComputedStyle(node);
+
     return s.outlineStyle === 'none' ? 'none' : `${s.outlineStyle} ${s.outlineWidth}`;
   });
 
@@ -183,21 +209,27 @@ for (const theme of THEMES) {
     });
 
     for (const s of SIZES) {
-      for (const { title, checked, state, want } of S1)
+      for (const { title, checked, state, want } of S1) {
         test(`S-1 ${s.size}, ${title}: рамка ${want.frame}, дорожка ${want.track}, кружок ${want.thumb}`, async ({
           page,
         }) => {
           const sw = switchIn(page, labelOf(s, checked, state));
+
           await expect(sw).toHaveAttribute('aria-checked', String(checked));
           await sw.scrollIntoViewIfNeeded();
           await expectPaint(page, sw, s, checked, want);
           expect(await outlineOf(sw)).toBe('none');
-          if (state === 'normal') return;
+
+          if (state === 'normal') {
+            return;
+          }
+
           // под мышью недоступный тот же
           await sw.hover({ force: true });
           expect(await sw.evaluate((e) => e.matches(':hover'))).toBe(true);
           await expectPaint(page, sw, s, checked, want);
         });
+      }
 
       for (const checked of [true, false]) {
         const name = checked ? 'включённый' : 'выключенный';
@@ -207,6 +239,7 @@ for (const theme of THEMES) {
           page,
         }) => {
           const sw = switchIn(page, labelOf(s, checked, 'normal'));
+
           await sw.hover();
           expect(await sw.evaluate((e) => e.matches(':hover'))).toBe(true);
           await expectPaint(page, sw, s, checked, want);
@@ -218,6 +251,7 @@ for (const theme of THEMES) {
         }) => {
           const label = labelOf(s, checked, 'normal');
           const sw = switchIn(page, label);
+
           await tabTo(page, sw, { from: captionOf(page, label), limit: 3 });
           expect(await outlineOf(sw)).toBe('solid 2px');
           // между рамкой и контуром остаётся просвет в 1 px: точка -0,75 в expectPaint - фон окна
@@ -227,6 +261,7 @@ for (const theme of THEMES) {
             [s.w / 2, -2],
             [s.w / 2, -3.6],
           ]);
+
           expect(ring, 'контур виден').not.toBe(gap);
           expect(out, 'контур кончается на 3 px').toBe(gap);
           // мышь поверх фокуса положение тоже не прячет
@@ -238,12 +273,13 @@ for (const theme of THEMES) {
   });
 }
 
-for (const s of SIZES)
+for (const s of SIZES) {
   test(`S-3 ${s.size}: режим включили на открытой странице - размер, место кружка и зона нажатия прежние`, async ({
     page,
   }) => {
     await openGallery(page, 'dark');
     const sw = switchIn(page, labelOf(s, false, 'normal'));
+
     await sw.scrollIntoViewIfNeeded();
     const knob = s.h - 4;
     const at = (x: number) => ({ track: [s.w, s.h], thumb: [x, 2, knob, knob] });
@@ -251,12 +287,14 @@ for (const s of SIZES)
 
     await expect.poll(() => geometryOf(sw)).toEqual(at(2));
     const before = await place();
+
     await forceColors(page, 'dark');
     await expectPaint(page, sw, s, false, OFF);
     expect(await place()).toEqual(before);
 
     const state = () => sw.getAttribute('aria-checked');
     const grow = s.size === 'малый' ? 4 : 0;
+
     for (const [dy, hits] of [
       [s.h / 2, true],
       [-3.5, grow > 0],
@@ -265,17 +303,26 @@ for (const s of SIZES)
       [s.h + 5.5, false],
     ] as const) {
       const was = await state();
+
       await page.mouse.click(before!.x + s.w / 2, before!.y + dy);
-      if (hits) await expect.poll(state, { message: `щелчок на ${dy} px` }).not.toBe(was);
-      else expect(await state(), `щелчок на ${dy} px`).toBe(was);
+
+      if (hits) {
+        await expect.poll(state, { message: `щелчок на ${dy} px` }).not.toBe(was);
+      } else {
+        expect(await state(), `щелчок на ${dy} px`).toBe(was);
+      }
     }
 
-    if ((await state()) === 'false') await sw.click();
+    if ((await state()) === 'false') {
+      await sw.click();
+    }
+
     await expectPaint(page, sw, s, true, ON);
     await page.emulateMedia({ forcedColors: 'none' });
     await expect.poll(() => geometryOf(sw)).toEqual(at(s.on));
     expect(await place()).toEqual(before);
   });
+}
 
 // Настоящие места: у выключателя другие предки, чем в галерее, и рамка обязана остаться на нём.
 const PLACES: { title: string; place: Place; at: (p: Page) => Locator; s: Size }[] = [
@@ -288,7 +335,8 @@ const PLACES: { title: string; place: Place; at: (p: Page) => Locator; s: Size }
   },
   { title: '«Обяз.» в правке контракта', place: 'edit', at: CONTROLS.required.at, s: SIZES[1] },
 ];
-for (const { title, place, at, s } of PLACES)
+
+for (const { title, place, at, s } of PLACES) {
   test(`в приложении, окно 960 x 600, ${title}: оба положения видны, под мышью тоже`, async ({
     page,
   }) => {
@@ -296,10 +344,12 @@ for (const { title, place, at, s } of PLACES)
     await page.setViewportSize({ width: 960, height: 600 });
     await forceColors(page, 'dark');
     const sw = at(page);
+
     for (let i = 0; i < 2; i++) {
       await sw.scrollIntoViewIfNeeded();
       const checked = (await sw.getAttribute('aria-checked')) === 'true';
       const want = checked ? ON : OFF;
+
       await page.mouse.move(0, 0);
       await expectPaint(page, sw, s, checked, want);
       await sw.hover();
@@ -308,3 +358,4 @@ for (const { title, place, at, s } of PLACES)
       await expect(sw).toHaveAttribute('aria-checked', String(!checked));
     }
   });
+}

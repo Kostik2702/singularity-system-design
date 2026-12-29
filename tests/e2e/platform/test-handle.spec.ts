@@ -11,6 +11,7 @@ const SETTINGS = JSON.stringify({
   autosave: true,
   projectsRoot: null,
 });
+
 type Handle = {
   failNextWrite(s?: string): void;
   putFile(p: string, t: string): Promise<void>;
@@ -21,7 +22,10 @@ type Handle = {
 async function open(page: Page) {
   await page.addInitScript(
     ([key, settings]) => {
-      if (sessionStorage.getItem(key)) return;
+      if (sessionStorage.getItem(key)) {
+        return;
+      }
+
       sessionStorage.setItem(
         key,
         JSON.stringify({
@@ -38,11 +42,13 @@ async function open(page: Page) {
     () => (window as unknown as { __SSD_TEST__?: unknown }).__SSD_TEST__ !== undefined,
   );
 }
+
 const h = <T>(page: Page, fn: (t: Handle) => T | Promise<T>) =>
   page.evaluate(`(${fn.toString()})(window.__SSD_TEST__)`) as Promise<T>;
 const stored = (page: Page) =>
   page.evaluate((key) => {
     const raw = sessionStorage.getItem(key);
+
     return raw === null
       ? []
       : (JSON.parse(raw) as { nodes: { path: string }[] }).nodes.map((n) => n.path).sort();
@@ -52,7 +58,9 @@ const underProjects = (p: string[]) => p.filter((x) => x.startsWith('/projects/'
 async function createProject(page: Page, name: string) {
   await tid(page, 'create-project').click();
   const dialog = page.getByRole('dialog');
+
   await dialog.locator('input').fill(name);
+
   return dialog;
 }
 
@@ -61,6 +69,7 @@ test('H1: у ручки шесть методов', async ({ page }) => {
   const kinds = await h(page, (t) =>
     Object.fromEntries(Object.entries(t).map(([k, v]) => [k, typeof v])),
   );
+
   expect(kinds).toEqual({
     failNextWrite: 'function',
     setDelay: 'function',
@@ -77,6 +86,7 @@ test('H2: журнал пуст, пока не включён; после startL
   await open(page);
   expect(await h(page, (t) => t.takeLog())).toEqual([]);
   const dialog = await createProject(page, 'Log One');
+
   await page.keyboard.press('Enter'); // log was never started: nothing recorded
   await expect(tid(page, 'editor-no-sheet')).toBeVisible();
   expect(await h(page, (t) => t.takeLog())).toEqual([]);
@@ -86,6 +96,7 @@ test('H2: журнал пуст, пока не включён; после startL
   await tid(page, 'btn-back').click();
   await expect(tid(page, 'create-project')).toBeVisible();
   const first = await h(page, (t) => t.takeLog());
+
   expect(first.length).toBeGreaterThan(0); // control: the log records what the app does after startLog
   expect(first.every((e) => typeof e.op === 'string' && e.path.startsWith('/'))).toBe(true);
   expect(await h(page, (t) => t.takeLog())).toEqual([]); // emptied
@@ -93,6 +104,7 @@ test('H2: журнал пуст, пока не включён; после startL
   await page.keyboard.press('Enter');
   await expect(tid(page, 'editor-no-sheet')).toBeVisible();
   const second = await h(page, (t) => t.takeLog());
+
   expect(second.some((e) => e.op === 'writeText' && e.path.endsWith('/project.json'))).toBe(true); // still on
 });
 
@@ -115,6 +127,7 @@ test('H3: putFile не попадает в журнал и снимок, не г
   await page.keyboard.press('Enter');
   await expect(tid(page, 'editor-no-sheet')).toBeVisible();
   const paths = underProjects(await stored(page));
+
   expect(paths).toContain('/projects/chat-app-2/project.json');
   expect(paths).toContain('/projects/chat-app/project.json'); // the snapshot catches up with the file on the next operation
 });
@@ -135,6 +148,7 @@ test('H4: failNextWrite(суффикс) роняет только запись �
   await expect(tid(page, 'create-project')).toBeVisible();
   await h(page, (t) => t.failNextWrite('/project.json'));
   const dialog = await createProject(page, 'Beta');
+
   await page.keyboard.press('Enter');
   await expect(dialog.getByRole('alert')).toBeVisible();
   expect(underProjects(await stored(page)).filter((p) => p.startsWith('/projects/beta'))).toEqual(

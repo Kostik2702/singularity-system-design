@@ -14,12 +14,17 @@ test.use({ locale: 'en-US' });
 
 async function zoomTo(page: Page, atLeast: number): Promise<void> {
   const zin = page.getByRole('button', { name: 'Zoom in', exact: true });
-  for (let i = 0; i < 10 && (await viewOf(page)).zoom < atLeast; i++) await zin.click();
+
+  for (let i = 0; i < 10 && (await viewOf(page)).zoom < atLeast; i++) {
+    await zin.click();
+  }
 }
+
 async function pan(page: Page, dx: number, dy: number): Promise<void> {
   const c = (await canvasOf(page).boundingBox())!;
   const x = c.x + c.width - 120;
   const y = c.y + c.height - 80; // пустое место листа
+
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x + dx, y + dy, { steps: 8 });
@@ -34,9 +39,11 @@ test.describe('вид листа после возврата', () => {
     await zoomTo(page, 1.5);
     await pan(page, -60, -35);
     const before = await viewOf(page);
+
     expect(before.zoom, 'масштаб изменён (не 100 %)').toBeGreaterThan(1.4);
     await selectEdge(page, 'Web App', 'Auth Service');
     const selectedBefore = await viewOf(page);
+
     expect(selectedBefore.x).toBeCloseTo(before.x, 0);
     await enterContracts(page);
     await expect(page.locator('.react-flow')).toHaveCount(0);
@@ -44,14 +51,20 @@ test.describe('вид листа после возврата', () => {
     // наблюдатель за transform области просмотра живёт на документе и переживёт пересоздание листа
     await page.evaluate(() => {
       const w = window as unknown as { __vp: string[] };
+
       w.__vp = [];
       const seen = () => {
         const el = document.querySelector('.react-flow__viewport') as HTMLElement | null;
+
         if (el) {
           const t = el.style.transform;
-          if (w.__vp[w.__vp.length - 1] !== t) w.__vp.push(t);
+
+          if (w.__vp[w.__vp.length - 1] !== t) {
+            w.__vp.push(t);
+          }
         }
       };
+
       new MutationObserver(seen).observe(document.body, {
         subtree: true,
         childList: true,
@@ -63,18 +76,23 @@ test.describe('вид листа после возврата', () => {
     await expect(canvasOf(page)).toBeVisible();
     await expect(tid(page, 'contracts-view')).toHaveCount(0);
     const after = await viewOf(page);
+
     expect(Math.abs(after.x - before.x), 'x').toBeLessThanOrEqual(1);
     expect(Math.abs(after.y - before.y), 'y').toBeLessThanOrEqual(1);
     expect(Math.abs(after.zoom - before.zoom), 'масштаб').toBeLessThan(0.005);
     const seen = await page.evaluate(() => (window as unknown as { __vp: string[] }).__vp);
+
     expect(seen.length, 'контроль: наблюдатель увидел появление листа').toBeGreaterThan(0);
+
     // каждый кадр листа уже в прежнем виде: промежуточного fitView нет
     for (const t of seen) {
       const m = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)\s*scale\((-?[\d.]+)\)/.exec(t)!;
+
       expect(Math.abs(Number(m[1]) - before.x), `кадр ${t}: x`).toBeLessThanOrEqual(1);
       expect(Math.abs(Number(m[2]) - before.y), `кадр ${t}: y`).toBeLessThanOrEqual(1);
       expect(Math.abs(Number(m[3]) - before.zoom), `кадр ${t}: масштаб`).toBeLessThan(0.005);
     }
+
     // выделение и панель
     await expect(page.locator('[data-testid=canvas-edge][data-selected=true]')).toHaveCount(1);
     await expect(page.locator('[data-testid=canvas-edge][data-selected=true]')).toHaveAttribute(
@@ -90,8 +108,10 @@ test.describe('вид листа после возврата', () => {
     await openWorld(page, AUTH_WORLD);
     await zoomTo(page, 1.5);
     const before = await viewOf(page);
+
     await selectEdge(page, 'Web App', 'Auth Service');
     const after = await viewOf(page);
+
     expect(after).toEqual(before);
   });
 });

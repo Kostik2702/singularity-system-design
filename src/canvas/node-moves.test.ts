@@ -36,11 +36,13 @@ function nodeChangeDeps(overrides: Partial<NodeChangeDeps> = {}) {
     },
     dispatch: (command) => {
       commands.push(command);
+
       return { ok: true };
     },
     onRejected,
     ...overrides,
   };
+
   return {
     deps,
     commands,
@@ -53,6 +55,7 @@ function nodeChangeDeps(overrides: Partial<NodeChangeDeps> = {}) {
 describe('handleNodeChanges: selection', () => {
   it('writes the selected nodes into the editor and leaves the selected edges alone', () => {
     const ctx = nodeChangeDeps();
+
     handleNodeChanges([select('n_ui', true), select('n_ext', true)], ctx.deps);
     expect(ctx.selection()).toEqual({ nodes: ['n_ui', 'n_ext'], edges: ['e_1'] });
     expect(ctx.commands).toEqual([]);
@@ -61,6 +64,7 @@ describe('handleNodeChanges: selection', () => {
   it('does not call select when the selection is already what the canvas reports', () => {
     const select_ = vi.fn();
     const ctx = nodeChangeDeps({ select: select_ });
+
     handleNodeChanges([select('n_ui', false)], ctx.deps);
     expect(select_).not.toHaveBeenCalled();
   });
@@ -69,15 +73,18 @@ describe('handleNodeChanges: selection', () => {
 describe('handleNodeChanges: drag', () => {
   it('keeps a stream of positions out of the editor', () => {
     const ctx = nodeChangeDeps();
+
     for (let x = 12; x <= 120; x += 12) {
       handleNodeChanges([position('n_ui', { x, y: x }, true)], ctx.deps);
     }
+
     expect(ctx.commands).toEqual([]);
     expect(ctx.dragged().get('n_ui')).toEqual({ x: 120, y: 120 });
   });
 
   it('sends one moveNodes with the final positions when the drag ends, and drops the held positions', () => {
     const ctx = nodeChangeDeps();
+
     handleNodeChanges([position('n_ui', { x: 12, y: 12 }, true)], ctx.deps);
     handleNodeChanges([position('n_ui', { x: 24, y: 36 }, true)], ctx.deps);
     handleNodeChanges([position('n_ui', { x: 24, y: 36 }, false)], ctx.deps);
@@ -87,6 +94,7 @@ describe('handleNodeChanges: drag', () => {
 
   it('puts all nodes of a multi-selection drag into the same command', () => {
     const ctx = nodeChangeDeps();
+
     handleNodeChanges(
       [position('n_ui', { x: 12, y: 0 }, false), position('n_ext', { x: 252, y: 0 }, false)],
       ctx.deps,
@@ -103,6 +111,7 @@ describe('handleNodeChanges: drag', () => {
 
   it('leaves out a node that ended on its old place, and sends nothing when none moved', () => {
     const ctx = nodeChangeDeps();
+
     handleNodeChanges(
       [position('n_ui', { x: 0, y: 0 }, false), position('n_ext', { x: 252, y: 0 }, false)],
       ctx.deps,
@@ -110,6 +119,7 @@ describe('handleNodeChanges: drag', () => {
     expect(ctx.commands).toEqual([{ type: 'moveNodes', moves: [{ id: 'n_ext', x: 252, y: 0 }] }]);
 
     const back = nodeChangeDeps();
+
     handleNodeChanges([position('n_ui', { x: 36, y: 36 }, true)], back.deps);
     handleNodeChanges([position('n_ui', { x: 0, y: 0 }, false)], back.deps);
     expect(back.commands).toEqual([]);
@@ -118,6 +128,7 @@ describe('handleNodeChanges: drag', () => {
 
   it('skips a node the schema no longer has instead of failing the whole move', () => {
     const ctx = nodeChangeDeps();
+
     handleNodeChanges(
       [position('ghost', { x: 12, y: 12 }, false), position('n_ui', { x: 12, y: 12 }, false)],
       ctx.deps,
@@ -127,14 +138,17 @@ describe('handleNodeChanges: drag', () => {
 
   it('treats a node without a layout entry as standing at the origin', () => {
     const schema = sampleSchema();
+
     delete schema.layout.nodes['n_ui'];
     const ctx = nodeChangeDeps({ getSchema: () => schema });
+
     handleNodeChanges([position('n_ui', { x: 0, y: 0 }, false)], ctx.deps);
     expect(ctx.commands).toEqual([]);
   });
 
   it('ignores a position change that carries no position', () => {
     const ctx = nodeChangeDeps();
+
     handleNodeChanges([{ id: 'n_ui', type: 'position', dragging: false }], ctx.deps);
     expect(ctx.commands).toEqual([]);
   });
@@ -142,6 +156,7 @@ describe('handleNodeChanges: drag', () => {
   it('reports a rejected move and still drops the held positions, so the node returns to the editor state', () => {
     const error = new ModelError('invalid_position', 'bad');
     const ctx = nodeChangeDeps({ dispatch: () => ({ ok: false, error }) });
+
     handleNodeChanges([position('n_ui', { x: 12, y: 12 }, true)], ctx.deps);
     handleNodeChanges([position('n_ui', { x: 24, y: 24 }, false)], ctx.deps);
     expect(ctx.onRejected).toHaveBeenCalledExactlyOnceWith(error);
@@ -150,6 +165,7 @@ describe('handleNodeChanges: drag', () => {
 
   it('reports nothing when the move is accepted', () => {
     const ctx = nodeChangeDeps();
+
     handleNodeChanges([position('n_ui', { x: 24, y: 24 }, false)], ctx.deps);
     expect(ctx.onRejected).not.toHaveBeenCalled();
   });
@@ -185,24 +201,30 @@ describe('handleNodeChanges: arrow keys', () => {
       handleNodeChanges([position(id, { x, y }, true)], deps);
       handleNodeChanges([position(id, { x, y }, false)], deps);
     };
+
     /** Undoes to the bottom of the history; the position of `id` after each step. */
     const undoAll = (id: string) => {
       const steps: (Point | undefined)[] = [];
+
       while (store.getState().canUndo) {
         store.getState().undo();
         steps.push(at(id));
       }
+
       return steps;
     };
+
     return { store, deps, dispatch, at, press, drag, undoAll, wait: (ms: number) => (time += ms) };
   }
 
   it('puts five presses in a row into one history entry: one undo back to the start, one redo to the end', () => {
     const t = setup();
+
     for (let i = 1; i <= 5; i++) {
       t.press('n_ui', 12 * i);
       t.wait(30);
     }
+
     expect(t.at('n_ui')).toEqual({ x: 60, y: 0 });
     t.store.getState().undo();
     expect(t.at('n_ui')).toEqual({ x: 0, y: 0 });
@@ -214,6 +236,7 @@ describe('handleNodeChanges: arrow keys', () => {
 
   it('marks a settled batch that had no stream as keyboard, and a drag end as not', () => {
     const t = setup();
+
     t.press('n_ui', 12);
     expect(t.dispatch).toHaveBeenLastCalledWith(
       { type: 'moveNodes', moves: [{ id: 'n_ui', x: 12, y: 0 }] },
@@ -228,6 +251,7 @@ describe('handleNodeChanges: arrow keys', () => {
 
   it('does not take a batch for a key press when only some of its nodes were being dragged', () => {
     const t = setup();
+
     t.deps.setDragged(() => new Map([['n_ui', { x: 6, y: 0 }]]));
     handleNodeChanges(
       [position('n_ui', { x: 12, y: 0 }, false), position('n_ext', { x: 252, y: 0 }, false)],
@@ -239,6 +263,7 @@ describe('handleNodeChanges: arrow keys', () => {
 
   it('takes a press right after a drag for a key press: the held positions are dropped when the drag ends', () => {
     const t = setup();
+
     t.drag('n_ui', 24);
     t.press('n_ui', 36);
     expect(t.dispatch).toHaveBeenLastCalledWith(expect.anything(), { keyboard: true });
@@ -246,6 +271,7 @@ describe('handleNodeChanges: arrow keys', () => {
 
   it('keeps two mouse drags in a row as two entries, however fast', () => {
     const t = setup();
+
     t.drag('n_ui', 24);
     t.wait(10);
     t.drag('n_ui', 48);
@@ -257,6 +283,7 @@ describe('handleNodeChanges: arrow keys', () => {
 
   it('starts a new entry for another set of nodes', () => {
     const t = setup();
+
     t.press('n_ui', 12);
     t.wait(30);
     t.press('n_ui', 24);
@@ -276,6 +303,7 @@ describe('handleNodeChanges: arrow keys', () => {
 
   it('starts a new entry after a pause longer than the merge window', () => {
     const t = setup();
+
     t.press('n_ui', 12);
     t.wait(MERGE_WINDOW_MS + 1);
     t.press('n_ui', 24);
@@ -287,6 +315,7 @@ describe('handleNodeChanges: arrow keys', () => {
 
   it('presses, a drag, presses: three entries, the drag merges with neither side', () => {
     const t = setup();
+
     t.press('n_ui', 12);
     t.wait(30);
     t.press('n_ui', 24);
@@ -305,6 +334,7 @@ describe('handleNodeChanges: arrow keys', () => {
 
   it('presses, another command, presses: the other command is not merged through', () => {
     const t = setup();
+
     t.press('n_ui', 12);
     t.wait(30);
     t.press('n_ui', 24);
@@ -333,6 +363,7 @@ describe('handleEdgeChanges', () => {
   it('a click on a node and its edge changes, reported one after the other, end in the same selection', () => {
     // what React Flow reports for a plain click on a node while an edge is selected
     const ctx = nodeChangeDeps();
+
     ctx.deps.select({ nodes: ['n_ext'], edges: ['e_1'] });
     handleNodeChanges([select('n_ext', false), select('n_ui', true)], ctx.deps);
     handleEdgeChanges([edgeSelect('e_1', false)], ctx.deps);
@@ -341,12 +372,14 @@ describe('handleEdgeChanges', () => {
 
   it('a click on an edge deselects the nodes, a click with a modifier keeps them', () => {
     const plain = nodeChangeDeps();
+
     plain.deps.select({ nodes: ['n_ui'], edges: [] });
     handleNodeChanges([select('n_ui', false)], plain.deps);
     handleEdgeChanges([edgeSelect('e_1', true)], plain.deps);
     expect(plain.selection()).toEqual({ nodes: [], edges: ['e_1'] });
 
     const modified = nodeChangeDeps();
+
     modified.deps.select({ nodes: ['n_ui'], edges: [] });
     handleEdgeChanges([edgeSelect('e_1', true)], modified.deps);
     expect(modified.selection()).toEqual({ nodes: ['n_ui'], edges: ['e_1'] });
@@ -356,14 +389,17 @@ describe('handleEdgeChanges', () => {
 describe('handleNodeChanges: the limit of the sheet', () => {
   function limited(x: number) {
     const schema = sampleSchema();
+
     schema.layout.nodes.n_ui = { x, y: 0 };
     const resync = vi.fn();
     const ctx = nodeChangeDeps({ getSchema: () => schema, resync });
+
     return { ...ctx, resync };
   }
 
   it('shows a dragged node at the limit, and sends the same place when it is let go', () => {
     const ctx = limited(7800);
+
     handleNodeChanges([position('n_ui', { x: 10800, y: 0 }, true)], ctx.deps);
     expect(ctx.dragged().get('n_ui')).toEqual({ x: 7992, y: 0 });
     handleNodeChanges([position('n_ui', { x: 10800, y: 0 }, false)], ctx.deps);
@@ -372,6 +408,7 @@ describe('handleNodeChanges: the limit of the sheet', () => {
 
   it('brings a node from beyond to the limit when it is put back under the pointer', () => {
     const ctx = limited(20004);
+
     handleNodeChanges([position('n_ui', { x: 20124, y: 0 }, true)], ctx.deps);
     handleNodeChanges([position('n_ui', { x: 20004, y: 0 }, true)], ctx.deps);
     expect(ctx.dragged().get('n_ui')).toEqual({ x: 7992, y: 0 });
@@ -381,12 +418,14 @@ describe('handleNodeChanges: the limit of the sheet', () => {
 
   it('leaves a node beyond the limit that did not move where it is', () => {
     const ctx = limited(20004);
+
     handleNodeChanges([position('n_ui', { x: 20004, y: 0 }, false)], ctx.deps);
     expect(ctx.commands).toEqual([]);
   });
 
   it('sends nothing for a key at the limit, and hands the node to the canvas anew', () => {
     const ctx = limited(7992);
+
     handleNodeChanges([position('n_ui', { x: 8004, y: 0 }, false)], ctx.deps);
     expect(ctx.commands).toEqual([]);
     expect(ctx.resync).toHaveBeenCalledWith(['n_ui']);
@@ -394,6 +433,7 @@ describe('handleNodeChanges: the limit of the sheet', () => {
 
   it('does not hand a node anew when it went where it was asked', () => {
     const ctx = limited(7800);
+
     handleNodeChanges([position('n_ui', { x: 7812, y: 0 }, false)], ctx.deps);
     expect(ctx.resync).not.toHaveBeenCalled();
   });

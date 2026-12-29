@@ -19,18 +19,25 @@ function createLabelHeights(): LabelHeights {
   const heights = new Map<string, number>();
   const listeners = new Set<() => void>();
   const tell = () => listeners.forEach((listener) => listener());
+
   return {
     set(id, height) {
-      if (heights.get(id) === height) return;
+      if (heights.get(id) === height) {
+        return;
+      }
+
       heights.set(id, height);
       tell();
     },
     drop(id) {
-      if (heights.delete(id)) tell();
+      if (heights.delete(id)) {
+        tell();
+      }
     },
     read: (ids) => ids.map((id) => heights.get(id) ?? 0).join(','),
     subscribe(listener) {
       listeners.add(listener);
+
       return () => listeners.delete(listener);
     },
   };
@@ -42,10 +49,12 @@ const sheets = new WeakMap<object, LabelHeights>();
 /** The heights of the sheet that `owner` (an object that lives as long as the sheet does) stands for. */
 export function labelHeightsOf(owner: object): LabelHeights {
   let kept = sheets.get(owner);
+
   if (kept === undefined) {
     kept = createLabelHeights();
     sheets.set(owner, kept);
   }
+
   return kept;
 }
 

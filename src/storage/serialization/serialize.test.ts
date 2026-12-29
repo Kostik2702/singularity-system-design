@@ -128,7 +128,10 @@ const CANONICAL_PROJECT = `{
 `;
 
 function dataOf<T>(r: { ok: true; data: T } | { ok: false; errors: unknown }): T {
-  if (!r.ok) throw new Error(`expected ok, got ${JSON.stringify(r.errors)}`);
+  if (!r.ok) {
+    throw new Error(`expected ok, got ${JSON.stringify(r.errors)}`);
+  }
+
   return r.data;
 }
 
@@ -177,8 +180,10 @@ const SELF_LOOP_SCHEMA = `{
 describe('an edge from a node to itself', () => {
   it('is read and written back byte-for-byte, with both ends on the same node', () => {
     const parsed = parseSchemaFile(SELF_LOOP_SCHEMA);
+
     expect(parsed.ok && parsed.warnings).toEqual([]);
     const model = dataOf(parsed);
+
     expect(model.edges).toEqual([
       {
         id: 'e_retry',
@@ -190,6 +195,7 @@ describe('an edge from a node to itself', () => {
     ]);
     expect(model.layout.edges).toEqual({ e_retry: { waypoints: [] } });
     const written = serializeSchema(model);
+
     expect(written).toBe(SELF_LOOP_SCHEMA);
     expect(dataOf(parseSchemaFile(written))).toEqual(model);
   });
@@ -198,18 +204,21 @@ describe('an edge from a node to itself', () => {
 describe('round trip: parse -> serialize is byte-for-byte', () => {
   it('a canonical schema file with non-ASCII text and unknown fields on every level', () => {
     const parsed = parseSchemaFile(CANONICAL_SCHEMA);
+
     expect(parsed.ok && parsed.warnings).toEqual([]);
     expect(serializeSchema(dataOf(parsed))).toBe(CANONICAL_SCHEMA);
   });
 
   it('a canonical project file', () => {
     const parsed = parseProjectFile(CANONICAL_PROJECT);
+
     expect(parsed.ok && parsed.warnings).toEqual([]);
     expect(serializeProject(dataOf(parsed))).toBe(CANONICAL_PROJECT);
   });
 
   it('ends with exactly one LF, has no CR and does not escape non-ASCII', () => {
     const text = serializeSchema(dataOf(parseSchemaFile(CANONICAL_SCHEMA)));
+
     expect(text.endsWith('}\n')).toBe(true);
     expect(text.endsWith('\n\n')).toBe(false);
     expect(text).not.toContain('\r');
@@ -248,6 +257,7 @@ describe('round trip: parse -> serialize is byte-for-byte', () => {
   "zz": 1
 }
 `;
+
     expect(serializeSchema(dataOf(parseSchemaFile(messy)))).toBe(expected);
   });
 });
@@ -258,8 +268,10 @@ describe('leading BOM (U+FEFF)', () => {
   it('a schema text with a BOM reads the same as without it and is written without it', () => {
     const plain = dataOf(parseSchemaFile(CANONICAL_SCHEMA));
     const withBom = dataOf(parseSchemaFile(BOM + CANONICAL_SCHEMA));
+
     expect(withBom).toEqual(plain);
     const text = serializeSchema(withBom);
+
     expect(text.startsWith(BOM)).toBe(false);
     expect(text).toBe(CANONICAL_SCHEMA);
   });
@@ -267,8 +279,10 @@ describe('leading BOM (U+FEFF)', () => {
   it('a project text with a BOM reads the same as without it and is written without it', () => {
     const plain = dataOf(parseProjectFile(CANONICAL_PROJECT));
     const withBom = dataOf(parseProjectFile(BOM + CANONICAL_PROJECT));
+
     expect(withBom).toEqual(plain);
     const text = serializeProject(withBom);
+
     expect(text.startsWith(BOM)).toBe(false);
     expect(text).toBe(CANONICAL_PROJECT);
   });
@@ -277,14 +291,17 @@ describe('leading BOM (U+FEFF)', () => {
     const inside = CANONICAL_SCHEMA.replace('{\n', `{\n${BOM}`);
     const trailing = CANONICAL_SCHEMA + BOM;
     const texts = [inside, trailing, BOM + BOM + CANONICAL_SCHEMA, BOM];
+
     for (const text of texts) {
       for (const result of [parseSchemaFile(text), parseProjectFile(text)]) {
         expect(result.ok).toBe(false);
         expect(!result.ok && result.errors.map((e) => e.code)).toEqual(['invalid_json']);
       }
     }
+
     const projectInside = CANONICAL_PROJECT.replace('{\n', `{\n${BOM}`);
     const projectResult = parseProjectFile(projectInside);
+
     expect(!projectResult.ok && projectResult.errors.map((e) => e.code)).toEqual(['invalid_json']);
   });
 });
@@ -592,12 +609,14 @@ describe('stable bytes for equal models', () => {
   ]
 }
 `;
+
     expect(serializeProject(a)).toBe(expected);
     expect(serializeProject(b)).toBe(expected);
   });
 
   it('does not change the model it writes', () => {
     const before = JSON.stringify(modelB);
+
     serializeSchema(modelB);
     expect(JSON.stringify(modelB)).toBe(before);
   });
@@ -662,14 +681,22 @@ describe('unknown fields named like Object.prototype members', () => {
   it.each(NAMES)('%s survives parse -> serialize -> parse byte-for-byte', (name) => {
     const text = textFor(name);
     const first = parseSchemaFile(text);
+
     expect(first.ok).toBe(true);
-    if (!first.ok) return;
+
+    if (!first.ok) {
+      return;
+    }
+
     const written = serializeSchema(first.data);
+
     expect(written).toBe(text);
     expect(() => JSON.parse(written)).not.toThrow();
     const second = parseSchemaFile(written);
+
     expect(second.ok && second.data).toEqual(first.data);
     const parsed = JSON.parse(written) as Record<string, unknown>;
+
     expect(Object.hasOwn(parsed, name)).toBe(true);
     expect(parsed[name]).toBe('on schema');
   });
@@ -679,6 +706,7 @@ describe('unknown fields named like Object.prototype members', () => {
       `{"formatVersion":1,"id":"s","kind":"k","name":"n","nodes":[],"edges":[],"layout":{"nodes":{},"edges":{}},"${name}":1}`,
     ) as SchemaFile;
     const written = serializeSchema(model);
+
     expect(JSON.parse(written)).toEqual(JSON.parse(JSON.stringify(model)));
     expect(written.endsWith(`  "${name}": 1\n}\n`)).toBe(true);
   });
@@ -702,9 +730,15 @@ describe('unknown fields named like Object.prototype members', () => {
 }
 `;
     const first = parseProjectFile(text);
+
     expect(first.ok).toBe(true);
-    if (!first.ok) return;
+
+    if (!first.ok) {
+      return;
+    }
+
     const written = serializeProject(first.data);
+
     expect(written).toBe(text);
     expect(() => JSON.parse(written)).not.toThrow();
   });
@@ -713,14 +747,22 @@ describe('unknown fields named like Object.prototype members', () => {
 describe('sparse arrays are written as JSON.stringify does (hole -> null)', () => {
   const sparse = (...parts: [number, unknown][]): unknown[] => {
     const a: unknown[] = [];
-    for (const [i, v] of parts) a[i] = v;
+
+    for (const [i, v] of parts) {
+      a[i] = v;
+    }
+
     return a;
   };
+
   const trailing = (): unknown[] => {
     const a: unknown[] = [1];
+
     a.length = 3;
+
     return a;
   };
+
   const doc = {
     version: 1,
     edges: {
@@ -742,6 +784,7 @@ describe('sparse arrays are written as JSON.stringify does (hole -> null)', () =
 
   it('serializeContracts: parseable, deeply equal to JSON.stringify', () => {
     const text = serializeContracts(doc);
+
     expect(() => JSON.parse(text)).not.toThrow();
     expect(JSON.parse(text)).toEqual(JSON.parse(JSON.stringify(doc)));
     expect(text).not.toMatch(/,\s*,|\[\s*,|,\s*\]/);
@@ -749,6 +792,7 @@ describe('sparse arrays are written as JSON.stringify does (hole -> null)', () =
 
   it('serializeContractsSliced: same bytes as serializeContracts', async () => {
     const text = await serializeContractsSliced(doc, { sliceMs: 0, yieldToMain: async () => {} });
+
     expect(text).toBe(serializeContracts(doc));
     expect(JSON.parse(text)).toEqual(JSON.parse(JSON.stringify(doc)));
   });
@@ -761,8 +805,10 @@ describe('arrays are walked by index, as JSON.stringify does (own Symbol.iterato
         yield 'from-iterator' as unknown as T;
       },
     });
+
     return items;
   };
+
   const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
   const doc = {
     formatVersion: 1,
@@ -804,6 +850,7 @@ describe('arrays are walked by index, as JSON.stringify does (own Symbol.iterato
 
   it('serializeContractsSliced: exact bytes', async () => {
     const text = await serializeContractsSliced(doc, { sliceMs: 0, yieldToMain: async () => {} });
+
     expect(text).toBe(EXPECTED);
   });
 
@@ -823,6 +870,7 @@ describe('arrays are walked by index, as JSON.stringify does (own Symbol.iterato
       },
     } as unknown as SchemaFile;
     const text = serializeSchema(schema);
+
     expect(text).not.toContain('from-iterator');
     expect(text).toBe(serializeSchema(clone(schema)));
     expect(JSON.parse(text).nodes).toHaveLength(2);
@@ -835,6 +883,7 @@ describe('arrays are walked by index, as JSON.stringify does (own Symbol.iterato
       schemas: withIterator([{ id: 's', file: 's.json', name: 'S' }]),
     } as unknown as ProjectFile;
     const text = serializeProject(project);
+
     expect(text).not.toContain('from-iterator');
     expect(text).toBe(serializeProject(clone(project)));
     expect(JSON.parse(text).schemas).toHaveLength(1);

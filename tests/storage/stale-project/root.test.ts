@@ -14,6 +14,7 @@ import type { RawEntry, Window, World } from './support';
 // the fake plugin puts the Tauri commands on window, which the node environment does not have
 vi.hoisted(() => {
   const root = globalThis as { window?: unknown };
+
   root.window ??= globalThis;
 });
 vi.mock(
@@ -23,10 +24,14 @@ vi.mock(
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
 
 const cleanups: (() => Promise<void>)[] = [];
+
 afterEach(async () => {
-  for (const cleanup of cleanups.splice(0)) await cleanup();
+  for (const cleanup of cleanups.splice(0)) {
+    await cleanup();
+  }
 });
 const KINDS = ['memory', 'memory with fileId', 'tauri adapter', 'disk'] as const;
+
 type Kind = (typeof KINDS)[number];
 
 interface Root {
@@ -90,25 +95,35 @@ const inWindow = (root: Root) => ({
 });
 const rootOf = (one: Window): object => {
   const { schemas, ...root } = one.project.manifest;
+
   expect(Array.isArray(schemas)).toBe(true);
+
   return root;
 };
+
 const now = (root: Root): Root => ({ ...root, updatedAt: T9 });
 
 /** The project of the scenarios, open in one window; nothing is changed on the disk yet. */
 async function opened(kind: Kind = 'memory'): Promise<{ w: World; one: Window }> {
   let w: World;
+
   if (kind === 'disk') {
     const b = await createDiskBackend();
+
     cleanups.push(b.cleanup);
     w = await makeWorld(b.adapter, b.root, [X, Z]);
   } else if (kind === 'tauri adapter') {
     fake.reset();
     w = await makeWorld(createTauriStorage(), '/work', [X, Z]);
-  } else w = await memoryWorld([X, Z], kind === 'memory with fileId');
+  } else {
+    w = await memoryWorld([X, Z], kind === 'memory with fileId');
+  }
+
   await w.put('project.json', file(OPENED, BOTH));
+
   return { w, one: await w.open() };
 }
+
 const manifest = (w: World) => w.get('project.json');
 const calls = (w: World, one: Window): string[] =>
   one.st.log.map((c) => `${c.op} ${c.path.slice(w.dir.length + 1)}`);
@@ -119,6 +134,7 @@ const counts = (list: string[]) => [
 
 const MADE = 'made by the action';
 const X9 = { ...ENTRY_X, updatedAt: T9 };
+
 type Act = (one: Window) => Promise<{ ok: boolean }>;
 /** The six actions of the ticket and the entries they leave. */
 const SIX: [string, Act, object[]][] = [
@@ -137,6 +153,7 @@ const SIX: [string, Act, object[]][] = [
 const settled = async (w: World): Promise<string> => {
   const content = await manifest(w);
   const made = (JSON.parse(content) as { schemas: RawEntry[] }).schemas.find((e) => e.name === 'v');
+
   return made === undefined ? content : content.replace(`"${made.id}"`, `"${MADE}"`);
 };
 
@@ -144,6 +161,7 @@ describe('S-1 the action keeps the root of the other program and puts its own da
   describe.each(KINDS)('%s', (kind) => {
     it.each(SIX)('%s', async (_label, act, entries) => {
       const { w, one } = await opened(kind);
+
       await w.put('project.json', file(FOREIGN, BOTH));
       expect(await act(one)).toMatchObject({ ok: true });
       expect(await settled(w)).toBe(file(now(FOREIGN), entries));
@@ -153,6 +171,7 @@ describe('S-1 the action keeps the root of the other program and puts its own da
 
     it('saves X, whose entry the other program took away and whose file it left', async () => {
       const { w, one } = await opened(kind);
+
       await w.put('project.json', file(FOREIGN, [ENTRY_Z]));
       ok(await one.save(X.id, 'edit'));
       expect(await manifest(w)).toBe(file(now(FOREIGN), [ENTRY_Z, X9]));
@@ -162,6 +181,7 @@ describe('S-1 the action keeps the root of the other program and puts its own da
 
   it('an entry that stays only in the window does not keep the root of the window either', async () => {
     const { w, one } = await opened();
+
     await w.remove(X.file);
     await w.put('project.json', file(FOREIGN, [ENTRY_Z]));
     ok(await one.save(Z.id, 'edit'));
@@ -184,8 +204,10 @@ describe('S-5 the file of another project does not become the one that is open',
 
   it.each(SIX)('another id: %s', async (label, act, entries) => {
     const { w, one } = await opened();
+
     await w.put('project.json', file(other, BOTH));
     const before = await w.snap();
+
     expect(await act(one)).toStrictEqual(refused(w, label));
     expect(await w.snap()).toEqual(before);
     expect(rootOf(one)).toStrictEqual(inWindow(OPENED));
@@ -197,8 +219,10 @@ describe('S-5 the file of another project does not become the one that is open',
 
   it('the same id in another case: saves X', async () => {
     const { w, one } = await opened();
+
     await w.put('project.json', file({ ...FOREIGN, id: 'PRJ_1' }, BOTH));
     const before = await w.snap();
+
     expect(await one.save(X.id, 'edit')).toStrictEqual(refused(w, ''));
     expect(await w.snap()).toEqual(before);
     expect(rootOf(one)).toStrictEqual(inWindow(OPENED));
@@ -213,6 +237,7 @@ describe('S-5 the file of another project does not become the one that is open',
     const w = await memoryWorld();
     const st = new Tap(w.inner);
     const path = '/work/chat/project.json';
+
     st.before('readText', 'chat/project.json', 1, () => w.inner.writeText(path, file(other, BOTH)));
     expect(await createProject(st, '/work', 'Chat', at)).toStrictEqual({
       ok: false,
@@ -221,8 +246,10 @@ describe('S-5 the file of another project does not become the one that is open',
     expect(await w.inner.readText(path)).toBe(file(other, BOTH));
     const project = ok(await createProject(st, '/work', 'Chat', at));
     const { id } = project.manifest;
+
     expect(id).not.toBe('prj_2');
     const mine: Root = { id, name: 'Chat', createdAt: T9, updatedAt: T9 };
+
     expect(await w.inner.readText('/work/chat-2/project.json')).toBe(file(mine, []));
     expect(project).toStrictEqual({
       dir: '/work/chat-2',
@@ -234,6 +261,7 @@ describe('S-5 the file of another project does not become the one that is open',
 
 describe('S-6 a root that cannot be taken is neither written nor put right', () => {
   const good = JSON.parse(file({ ...FOREIGN, more: { team: 'new' } }, BOTH)) as object;
+
   it.each<[string, string]>([
     ['name is a number', text({ ...good, name: 7 })],
     ['createdAt is null', text({ ...good, createdAt: null })],
@@ -241,10 +269,15 @@ describe('S-6 a root that cannot be taken is neither written nor put right', () 
     ['schemas is an object', text({ ...good, schemas: {} })],
     ['a key __proto__', text(good).replace('"team": "new"', '"__proto__": { "team": "new" }')],
   ])('%s', async (label, content) => {
-    if (label.includes('__proto__')) expect(content).toContain('"__proto__"');
+    if (label.includes('__proto__')) {
+      expect(content).toContain('"__proto__"');
+    }
+
     const { w, one } = await opened();
+
     await w.put('project.json', content);
     const before = await w.snap();
+
     expect(await one.rename(X.id, 'New')).toMatchObject({
       ok: false,
       error: { code: 'manifest_unreadable', reason: 'corrupt' },
@@ -256,6 +289,7 @@ describe('S-6 a root that cannot be taken is neither written nor put right', () 
 
 describe('S-7 the name and the value of an unknown key do not matter', () => {
   const deep = { list: [{ n: digits('1e400') }] };
+
   it.each<[string, Record<string, unknown>, Record<string, unknown>?]>([
     [
       'names of the prototype are added',
@@ -287,6 +321,7 @@ describe('S-7 the name and the value of an unknown key do not matter', () => {
     for (const kind of ['memory', 'disk'] as const) {
       const { w, one } = await opened(kind);
       const theirs: Root = { ...OPENED, more };
+
       await w.put('project.json', file(theirs, BOTH));
       ok(await one.save(X.id, 'edit'));
       expect(await manifest(w)).toBe(file(now(theirs), [X9, ENTRY_Z]));
@@ -306,6 +341,7 @@ describe('S-8 the name and the date of creation are taken as they are', () => {
   ])('%s', async (_label, change) => {
     const { w, one } = await opened('disk');
     const theirs: Root = { ...OPENED, ...change };
+
     await w.put('project.json', file(theirs, BOTH));
     ok(await one.save(X.id, 'edit'));
     expect(await manifest(w)).toBe(file(now(theirs), [X9, ENTRY_Z]));
@@ -323,12 +359,14 @@ it.each([LATE, 'не дата', ''])(
       createdAt: T0,
       updatedAt: `2027${T0.slice(4)}`,
     };
+
     await w.inner.mkdir('/work/near');
     await w.inner.writeText('/work/near/project.json', file(near, []));
     await w.put('project.json', file({ ...FOREIGN, updatedAt }, BOTH));
     ok(await one.save(X.id, 'edit'));
     expect(await manifest(w)).toBe(file(now(FOREIGN), [X9, ENTRY_Z]));
     const list = ok(await listProjects(new Tap(w.inner), '/work'));
+
     expect(list.map((p) => ('error' in p ? p.dir : p.manifest.name))).toEqual(['Near', 'Chat 2']);
   },
 );
@@ -338,13 +376,16 @@ describe('S-10 the root is changed in the middle of the action: the last one is 
   const last: Root = { ...FOREIGN, name: 'Chat 3', more: rest };
   const MOVED = 'schemas/moved.json';
   const byLabel = (label: string) => SIX.find(([l]) => l === label)!;
+
   it('control: the key taken away is one the first change had', () => expect(added).toBe('yes'));
 
   it.each(['saves X', 'writes the contracts of X', 'creates a schema'])('%s', async (label) => {
     const { w, one } = await opened();
     const [, act, entries] = byLabel(label);
+
     await w.put('project.json', file(FOREIGN, BOTH));
     let mid = false;
+
     one.st.before('readText', 'project.json', 2, async () => {
       mid = one.st.log.some((c) => c.op === 'writeText');
       await w.put('project.json', file(last, BOTH));
@@ -360,6 +401,7 @@ describe('S-10 the root is changed in the middle of the action: the last one is 
     async (label) => {
       const { w, one } = await opened();
       const [, act, entries] = byLabel(label);
+
       await w.put('project.json', file(FOREIGN, BOTH));
       one.st.before('readText', 'project.json', 2, async () => {
         await w.move(X.file, MOVED);
@@ -379,6 +421,7 @@ describe('S-12 project.json is gone: the root is that of the window', () => {
     '%s: the window has written the other root',
     async (kind) => {
       const { w, one } = await opened(kind);
+
       await w.put('project.json', file(FOREIGN, BOTH));
       ok(await one.save(X.id, 'first'));
       await w.remove('project.json');
@@ -392,9 +435,15 @@ describe('S-12 project.json is gone: the root is that of the window', () => {
     'the window has not written yet, the file goes %s: the root of the opening',
     async (when) => {
       const { w, one } = await opened();
+
       await w.put('project.json', file(FOREIGN, BOTH));
-      if (when === 'before the action') await w.remove('project.json');
-      else one.st.before('readText', 'project.json', 2, () => w.remove('project.json'));
+
+      if (when === 'before the action') {
+        await w.remove('project.json');
+      } else {
+        one.st.before('readText', 'project.json', 2, () => w.remove('project.json'));
+      }
+
       ok(await one.save(X.id, 'edit'));
       expect(await manifest(w)).toBe(file(now(OPENED), [X9, ENTRY_Z]));
       expect(rootOf(one)).toStrictEqual(inWindow(now(OPENED)));
@@ -406,19 +455,26 @@ describe('S-13 the calls to the storage are those of a root nobody changed', () 
   // the lists themselves are typed in journal.test.ts, for a root nobody changed
   it.each(SIX)('%s', async (label, act) => {
     const lists: string[][] = [];
+
     for (const root of [OPENED, FOREIGN]) {
       const { w, one } = await opened();
+
       await w.put('project.json', file(root, BOTH));
       expect(await act(one)).toMatchObject({ ok: true });
       lists.push(calls(w, one));
     }
+
     expect(lists[1]).toEqual(lists[0]);
-    for (const list of lists) expect(counts(list)).toEqual(label === 'deletes Z' ? [1, 1] : [2, 1]);
+
+    for (const list of lists) {
+      expect(counts(list)).toEqual(label === 'deletes Z' ? [1, 1] : [2, 1]);
+    }
   });
 
   it('the creation of a project reads project.json once and writes it once', async () => {
     const w = await memoryWorld();
     const st = new Tap(w.inner);
+
     ok(await createProject(st, '/work', 'Chat', at));
     expect(st.log.map((c) => `${c.op} ${c.path}`)).toEqual([
       'mkdir /work',
@@ -435,9 +491,11 @@ it('S-15 one write keeps the change of the root and that of the entries, the key
   const { w, one } = await opened();
   const z = { ...ENTRY_Z, name: 'z2' };
   const other = { id: 'sch_w', file: 'schemas/w.json', name: 'w', note: 'keep' };
+
   await w.put(other.file, (await w.get(Z.file)).replaceAll('sch_z', 'sch_w'));
   const theirs = JSON.parse(file({ ...FOREIGN, more: { ...FOREIGN.more, big: 1 } }, [z, other]));
   const reversed = Object.fromEntries(Object.entries(theirs as object).reverse());
+
   await w.put('project.json', raw({ ...reversed, big: BIG }));
   expect(Object.keys(await w.raw())[0]).toBe('team');
   ok(await one.create('v'));
@@ -461,12 +519,16 @@ describe('two windows of one project: neither brings back the root the other has
 
   it('they save in turn, the root is changed between the saves', async () => {
     const { w, one } = await opened();
+
     await w.put('project.json', file(FOREIGN, BOTH));
     const two = await w.open();
+
     // the first window still holds the root of its opening
     expect(rootOf(one)).toStrictEqual(inWindow(OPENED));
+
     for (const root of [FOREIGN, third, OPENED, FOREIGN]) {
       await w.put('project.json', file(root, await w.entries()));
+
       for (const [who, id] of [
         [two, Z.id],
         [one, X.id],
@@ -478,15 +540,24 @@ describe('two windows of one project: neither brings back the root the other has
         expect(rootOf(who)).toStrictEqual(inWindow(now(root)));
       }
     }
+
     await w.healthy();
   });
 
   it('they save at the same time', async () => {
     const { w, one } = await opened();
+
     await w.put('project.json', file(FOREIGN, BOTH));
     const two = await w.open();
-    for (const r of await Promise.all([one.save(X.id, 'of one'), two.save(Z.id, 'of two')])) ok(r);
+
+    for (const r of await Promise.all([one.save(X.id, 'of one'), two.save(Z.id, 'of two')])) {
+      ok(r);
+    }
+
     expect(await manifest(w)).toBe(file(now(FOREIGN), await w.entries()));
-    for (const who of [one, two]) expect(rootOf(who)).toStrictEqual(inWindow(now(FOREIGN)));
+
+    for (const who of [one, two]) {
+      expect(rootOf(who)).toStrictEqual(inWindow(now(FOREIGN)));
+    }
   });
 });

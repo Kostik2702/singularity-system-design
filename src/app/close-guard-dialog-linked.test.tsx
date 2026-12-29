@@ -33,10 +33,13 @@ function work(halfSaved: boolean, error: Error | null = null): UnsavedWork {
 
 async function open(unsaved: UnsavedWork, autosave = false) {
   const guard = createCloseGuard({ getWork: () => unsaved, getAutosave: () => autosave });
+
   render(<CloseGuardDialog guard={guard} />);
   const request = { preventDefault: vi.fn() };
   const done = guard.onCloseRequest(request);
+
   await screen.findByTestId('close-guard-dialog');
+
   return { guard, request, done };
 }
 
@@ -44,6 +47,7 @@ describe('CloseGuardDialog with half of a linked step on disk', () => {
   it('two buttons, the usual title and text, the explanation under the text', async () => {
     const { guard, done } = await open(work(true));
     const dialog = screen.getByRole('dialog');
+
     expect(
       within(dialog)
         .getAllByRole('button')
@@ -55,6 +59,7 @@ describe('CloseGuardDialog with half of a linked step on disk', () => {
       'You have unsaved changes in the open diagram.',
     );
     const linked = screen.getByTestId('close-guard-linked');
+
     expect(linked.textContent).toBe(EXPLANATION.en);
     expect(
       screen.getByTestId('close-guard-dialog').compareDocumentPosition(linked) &
@@ -62,6 +67,7 @@ describe('CloseGuardDialog with half of a linked step on disk', () => {
     ).toBeTruthy();
     // the explanation is part of the description of the dialog
     const described = document.getElementById(dialog.getAttribute('aria-describedby') ?? '');
+
     expect(described?.contains(linked)).toBe(true);
     expect(described?.contains(screen.getByTestId('close-guard-dialog'))).toBe(true);
     guard.answer('cancel');
@@ -71,6 +77,7 @@ describe('CloseGuardDialog with half of a linked step on disk', () => {
   it.each(['ru', 'uk'] as const)('the text in %s is the one of the mockup', async (language) => {
     await setLanguage(language);
     const { guard, done } = await open(work(true));
+
     expect(screen.getByTestId('close-guard-linked').textContent).toBe(EXPLANATION[language]);
     guard.answer('cancel');
     await done;
@@ -78,6 +85,7 @@ describe('CloseGuardDialog with half of a linked step on disk', () => {
 
   it('the focus is on "Save"', async () => {
     const { guard, done } = await open(work(true));
+
     expect(document.activeElement).toBe(screen.getByTestId('close-guard-save'));
     guard.answer('cancel');
     await done;
@@ -85,6 +93,7 @@ describe('CloseGuardDialog with half of a linked step on disk', () => {
 
   it('Esc is "Cancel": the window stays', async () => {
     const { request, done } = await open(work(true));
+
     await userEvent.keyboard('{Escape}');
     await done;
     expect(request.preventDefault).toHaveBeenCalledTimes(1);
@@ -93,6 +102,7 @@ describe('CloseGuardDialog with half of a linked step on disk', () => {
   it('a "discard" that does not come from the button does not close the window', async () => {
     const unsaved = work(true);
     const { guard, request, done } = await open(unsaved);
+
     act(() => guard.answer('discard'));
     expect(guard.getState().open).toBe(true);
     expect(unsaved.freeze).not.toHaveBeenCalled();
@@ -105,6 +115,7 @@ describe('CloseGuardDialog with half of a linked step on disk', () => {
     const error = new ProjectOpError({ code: 'io', path: '/p/a.json' });
     const { guard, done } = await open(work(true, error), true);
     const alert = screen.getByRole('alert');
+
     expect(alert.textContent).toContain('Could not save the diagram.');
     expect(screen.getByTestId('close-guard-linked').textContent).toBe(EXPLANATION.en);
     expect(screen.queryByTestId('close-guard-discard')).toBeNull();
@@ -116,6 +127,7 @@ describe('CloseGuardDialog with half of a linked step on disk', () => {
 describe('CloseGuardDialog without the flag', () => {
   it('three buttons, no explanation', async () => {
     const { guard, done } = await open(work(false));
+
     expect(
       within(screen.getByRole('dialog'))
         .getAllByRole('button')
@@ -141,12 +153,14 @@ describe('what the window says was not saved (SSD-943)', () => {
   const refused = (contracts: boolean, halfSaved = false): UnsavedWork => {
     const last = at('/p/x.contracts.json');
     const error = contracts ? last : at('/p/x.json');
+
     return { ...work(halfSaved, last), failure: () => ({ error, contracts }) };
   };
 
   it.each(['ru', 'en', 'uk'] as const)('the contracts alone, in %s', async (language) => {
     await setLanguage(language);
     const { guard, done } = await open(refused(true), true);
+
     expect(screen.getByRole('alert').textContent).toContain(`${CONTRACTS[language]} `);
     expect(screen.getByRole('alert').textContent).toContain('/p/x.contracts.json');
     guard.answer('cancel');
@@ -155,6 +169,7 @@ describe('what the window says was not saved (SSD-943)', () => {
 
   it('both files: the diagram and its file', async () => {
     const { guard, done } = await open(refused(false), true);
+
     expect(screen.getByRole('alert').textContent).toContain(`${SCHEMA_EN} `);
     expect(screen.getByRole('alert').textContent).toContain('/p/x.json');
     expect(screen.getByRole('alert').textContent).not.toContain('x.contracts.json');
@@ -165,6 +180,7 @@ describe('what the window says was not saved (SSD-943)', () => {
 
   it('half of a reversal on disk: the words of the diagram, the reason as it is', async () => {
     const { guard, done } = await open(refused(true, true), true);
+
     expect(screen.getByRole('alert').textContent).toContain(`${SCHEMA_EN} `);
     expect(screen.getByRole('alert').textContent).toContain('/p/x.contracts.json');
     guard.answer('cancel');

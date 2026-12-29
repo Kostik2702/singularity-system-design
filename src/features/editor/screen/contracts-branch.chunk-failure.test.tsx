@@ -10,8 +10,10 @@ import { ContractsBranch, type ContractsBranchProps } from './contracts-branch';
 
 // The chunk of the contracts feature fails to load: every `import()` of it rejects.
 const attempts = vi.hoisted(() => ({ count: 0 }));
+
 vi.mock('../../contracts', () => {
   attempts.count += 1;
+
   throw new Error('chunk failed to load');
 });
 vi.mock('./editor-layout', () => ({ EditorLayout: () => null }));
@@ -37,6 +39,7 @@ describe('the draft hook of the contracts view when the chunk fails (SSD-570)', 
   it('no flusher is registered and the rejection does not escape as unhandled', async () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const unhandled = vi.fn();
+
     process.on('unhandledRejection', unhandled);
     const store = createEditorStore(blankSchema({ id: 'sch_1', name: 'Orders' }));
     const setDraftFlusher = vi.fn();
@@ -68,6 +71,7 @@ describe('the draft hook of the contracts view when the chunk fails (SSD-570)', 
         </EditorProvider>
       </AppContextProvider>,
     );
+
     // wait for the event: the factory of the chunk ran and threw (the failure is then cached for every `import()`)
     await vi.waitFor(() => expect(attempts.count).toBeGreaterThanOrEqual(1));
     // `setImmediate` runs after the microtasks drain and Node has processed the rejections of this turn,

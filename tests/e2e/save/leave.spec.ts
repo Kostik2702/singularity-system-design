@@ -70,9 +70,20 @@ test.describe('UX-11 кр. 7: «К проектам» при выключенн�
       await expectState(page, 'dirty');
       await back(page).click();
       await expectAsked(page, FIRST_SCHEMA);
-      if (how === 'cancel') await tid(page, 'leave-cancel').click();
-      if (how === 'esc') await page.keyboard.press('Escape');
-      if (how === 'outside') await page.mouse.click(50, 450); // подложка окна
+
+      if (how === 'cancel') {
+        await tid(page, 'leave-cancel').click();
+      }
+
+      if (how === 'esc') {
+        await page.keyboard.press('Escape');
+      }
+
+      if (how === 'outside') {
+        // подложка окна
+        await page.mouse.click(50, 450);
+      }
+
       await expect(dialog(page)).toHaveCount(0);
       await expect(projectRow(page)).toHaveCount(0);
       await expect(nodeByName(page, 'Kept')).toHaveCount(1);
@@ -242,6 +253,7 @@ async function failAllWrites(page: Page) {
       __SSD_TEST__: { failNextWrite(): void };
       __failId: number;
     };
+
     w.__failId = window.setInterval(() => w.__SSD_TEST__.failNextWrite(), 5);
   });
 }
@@ -320,17 +332,22 @@ test.describe('UX-11, решение владельца C-02: автосохра
 async function pollStatus(page: Page, during: () => Promise<void>, tailMs: number) {
   await page.evaluate(() => {
     const w = window as unknown as { __poll: string[]; __pollId: number };
+
     w.__poll = [];
     w.__pollId = window.setInterval(() => {
       const el = document.querySelector('[data-testid="save-status"]');
+
       w.__poll.push(el?.textContent?.trim() ?? '<none>');
     }, 100);
   });
   await during();
   await page.waitForTimeout(tailMs); // окно наблюдения критерия 9 (3 с), а не ожидание события
+
   return page.evaluate(() => {
     const w = window as unknown as { __poll: string[]; __pollId: number };
+
     window.clearInterval(w.__pollId);
+
     return w.__poll;
   });
 }
@@ -350,6 +367,7 @@ test.describe('UX-11 кр. 9–10: статус сохранения', () => {
       },
       3000,
     );
+
     expect(Date.now() - edited).toBeGreaterThanOrEqual(3000);
     expect(seen.length).toBeGreaterThanOrEqual(25);
     expect(seen).not.toContain('Unsaved');
@@ -363,6 +381,7 @@ test.describe('UX-11 кр. 9–10: статус сохранения', () => {
   }) => {
     await startPersistent(page, false);
     const seen = await pollStatus(page, () => addSelectedNode(page, 'Watched').then(() => {}), 500);
+
     expect(seen).toContain('Unsaved');
   });
 
@@ -381,8 +400,10 @@ test.describe('UX-11 кр. 9–10: статус сохранения', () => {
       await expect(status(page).locator('svg')).toHaveCount(1);
       await expect(status(page).locator('svg')).toBeVisible();
       const label = page.locator('footer label').filter({ hasText: 'Autosave' });
+
       await expect(label).toHaveCount(1);
       const color = (l: typeof label) => l.evaluate((el) => getComputedStyle(el).color);
+
       expect(await color(status(page))).not.toBe(await color(label));
       // контроль: в «Saved» значок другой (галочка), а цвет текста — как у подписи (иначе сравнение ничего не значит)
       await tid(page, 'btn-save').click();
@@ -399,6 +420,7 @@ test.describe('UX-11 кр. 9–10: статус сохранения', () => {
       const ran = [...results.passes, ...results.violations, ...results.incomplete].filter(
         (r) => r.id === 'color-contrast',
       );
+
       expect(ran.flatMap((r) => r.nodes).length).toBeGreaterThan(0);
       expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
       expect(results.incomplete).toEqual([]);

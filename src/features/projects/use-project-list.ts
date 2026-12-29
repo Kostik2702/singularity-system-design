@@ -16,14 +16,19 @@ export function useProjectList(): { list: ListState; reload(): void } {
 
   useEffect(() => {
     let current = true;
+
     void listProjects(storage, projectsRoot).then((result) => {
-      if (!current) return;
+      if (!current) {
+        return;
+      }
+
       setList(
         result.ok
           ? { status: 'ready', listings: result.value }
           : { status: 'failed', error: result.error },
       );
     });
+
     return () => {
       current = false;
     };

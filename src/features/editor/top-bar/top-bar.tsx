@@ -49,6 +49,7 @@ function historyButton(
   onStep: () => void,
 ) {
   const off = !canStep || hint !== undefined || held === true;
+
   return {
     'aria-disabled': off ? true : undefined,
     'aria-description': hint,
@@ -133,9 +134,11 @@ export function TopBar(props: TopBarProps) {
   const { projectName, onOpenSettings, onBack } = props;
   const backRef = useRef<HTMLButtonElement>(null);
   const focusedAt = useRef(0);
+
   // A screen swap removes the focused element; the project button takes the focus over from `body`.
   useEffect(() => {
     const active = document.activeElement;
+
     if (active === null || active === document.body) {
       backRef.current?.focus();
       focusedAt.current = Date.now();
@@ -149,9 +152,11 @@ export function TopBar(props: TopBarProps) {
     if (
       (event.key === 'Enter' || event.key === ' ') &&
       (event.repeat || Date.now() - focusedAt.current < AUTOFOCUS_GRACE_MS)
-    )
+    ) {
       event.preventDefault();
+    }
   };
+
   const { t } = useTranslation();
   const trail = props.trail ?? [];
   const crumbs = breadcrumbs(t, props.schemaName, trail);

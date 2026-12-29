@@ -79,8 +79,13 @@ const readCache = new WeakMap<readonly unknown[], readonly ContractRead[]>();
 /** Чтение записей связи; записи неизменяемы, поэтому результат живёт, пока жив сам массив. */
 export function readEdge(edge: SliceEdge): readonly ContractRead[] {
   const records = edge.contracts;
-  if (records === null) return [];
+
+  if (records === null) {
+    return [];
+  }
+
   let reads = readCache.get(records);
+
   if (reads === undefined) {
     reads = readEdgeContracts(
       { ...emptyContractsFile(''), edges: { [edge.id]: records } },
@@ -88,12 +93,14 @@ export function readEdge(edge: SliceEdge): readonly ContractRead[] {
     );
     readCache.set(records, reads);
   }
+
   return reads;
 }
 
 export function contractIdOf(read: ContractRead, index: number): string {
   const raw = read.known ? read.contract : read.raw;
   const id = typeof raw === 'object' && raw !== null ? (raw as { id?: unknown }).id : undefined;
+
   return typeof id === 'string' && id !== '' ? id : `#${index}`;
 }
 
@@ -101,6 +108,7 @@ export function contractIdOf(read: ContractRead, index: number): string {
 export function hasOwnId(read: ContractRead): boolean {
   const raw = read.known ? read.contract : read.raw;
   const id = typeof raw === 'object' && raw !== null ? (raw as { id?: unknown }).id : undefined;
+
   return typeof id === 'string' && id !== '';
 }
 
@@ -124,6 +132,7 @@ export function isDuplicateIdRead(read: ContractRead): boolean {
  */
 export function rowKeyOf(edgeId: string, read: ContractRead, index: number): string {
   const repeated = !read.known && read.reason === 'duplicate_id';
+
   return hasOwnId(read) && !repeated
     ? `${edgeId}/${contractIdOf(read, index)}`
     : `${edgeId}#${index}`;
@@ -131,7 +140,10 @@ export function rowKeyOf(edgeId: string, read: ContractRead, index: number): str
 
 /** Стрелки строки по `flow`: запрос и до двух стрелок исходов; без `switch` по формам (К-03). */
 export function flowSteps(flow: ContractFlow | null): RowStep[] {
-  if (flow === null) return [];
+  if (flow === null) {
+    return [];
+  }
+
   const at = (dir: 'forward' | 'backward') =>
     dir === 'forward' ? ([0, 1] as const) : ([1, 0] as const);
   const [rf, rt] = at(flow.request.dir);
@@ -147,8 +159,10 @@ export function flowSteps(flow: ContractFlow | null): RowStep[] {
       tags: [],
     },
   ];
+
   flow.arrows.forEach((arrow, i) => {
     const [from, to] = at(arrow.dir);
+
     steps.push({
       key: `outcome-${i}`,
       from,
@@ -160,6 +174,7 @@ export function flowSteps(flow: ContractFlow | null): RowStep[] {
       tags: arrow.tags,
     });
   });
+
   return steps;
 }
 
@@ -169,11 +184,14 @@ const SIDES_FORMS: ReadonlySet<ContractFormKey> = new Set(['async', 'websocket']
 /** Стороны запроса по направлению стрелки: «Orders → Payments»; `null` - у формы сторон нет, строка цепочки или имя узла пусто. */
 export function rowSides(row: ListRow): { from: string; to: string } | null {
   const step = row.steps[0];
+
   if (!row.read.known || !SIDES_FORMS.has(row.read.contract.form) || step?.key !== 'request') {
     return null;
   }
+
   const from = row.lanes[step.from]?.name ?? '';
   const to = row.lanes[step.to]?.name ?? '';
+
   return from === '' || to === '' ? null : { from, to };
 }
 
@@ -185,10 +203,16 @@ export function trimTags(tags: readonly FlowTag[]): { shown: readonly FlowTag[];
 
 /** Места повторяющихся сообщений связи (FR-61); записи неизменяемы - результат живёт с массивом. */
 const duplicateCache = new WeakMap<readonly unknown[], ReadonlySet<number>>();
+
 function duplicatesOf(edge: SliceEdge): ReadonlySet<number> {
   const records = edge.contracts;
-  if (records === null) return new Set();
+
+  if (records === null) {
+    return new Set();
+  }
+
   let places = duplicateCache.get(records);
+
   if (places === undefined) {
     places = duplicateMessageIds(
       { ...emptyContractsFile(''), edges: { [edge.id]: records } },
@@ -196,6 +220,7 @@ function duplicatesOf(edge: SliceEdge): ReadonlySet<number> {
     );
     duplicateCache.set(records, places);
   }
+
   return places;
 }
 
@@ -207,6 +232,7 @@ function edgeRow(
 ): ListRow {
   const description = describeContract(read, edge.type);
   const contractId = contractIdOf(read, index);
+
   return {
     key: rowKeyOf(edge.id, read, index),
     contractId,
@@ -231,16 +257,25 @@ function chainRow(
 ): ListRow | null {
   const [first, second] = slice.edges;
   const pubEdge = slice.edges.find((e) => e.id === item.publisher.edgeId);
-  if (first === undefined || second === undefined || pubEdge === undefined) return null;
+
+  if (first === undefined || second === undefined || pubEdge === undefined) {
+    return null;
+  }
+
   const reads = readEdge(pubEdge);
   // Копия с `index` - повтор id: её запись называет только место.
   const index =
     item.publisher.index ??
     reads.findIndex((r, i) => hasOwnId(r) && contractIdOf(r, i) === item.publisher.contractId);
   const read = reads[index];
-  if (read === undefined) return null;
+
+  if (read === undefined) {
+    return null;
+  }
+
   let description = describeContract(read, pubEdge.type);
   let label = description.flow?.request.label ?? description.signature;
+
   // Повтор id не читается по форме: имя и канал строки - у самого сообщения (SSD-820, G-5).
   if (isDuplicateIdRead(read)) {
     label = CONTRACT_FORMS.async.signature({
@@ -251,6 +286,7 @@ function chainRow(
     });
     description = { ...description, title: description.title ?? label };
   }
+
   const onFirst = pubEdge.id === first.id;
   const [a, b, c] = onFirst ? ([0, 1, 2] as const) : ([2, 1, 0] as const);
   const step = (key: string, from: number, to: number, text: string, role: QueueRole): RowStep => ({
@@ -263,6 +299,7 @@ function chainRow(
     role,
     tags: [],
   });
+
   return {
     key: rowKeyOf(pubEdge.id, read, index),
     contractId: item.publisher.contractId,
@@ -305,6 +342,7 @@ function edgeEntries(slice: ContractsSlice, first: SliceEdge): EdgeEntry[] {
     const copy = slice.queue?.groups
       ?.flatMap((g) => g.copies)
       .find((c) => c.edgeId === first.id && c.contractId === contractId && c.index === place);
+
     return copy?.role ?? null;
   };
 
@@ -324,6 +362,7 @@ function edgeEntries(slice: ContractsSlice, first: SliceEdge): EdgeEntry[] {
   return readEdge(first).map((read, index) => {
     const contractId = contractIdOf(read, index);
     const role = entryRole(read, contractId, index);
+
     return { read, index, key: rowKeyOf(first.id, read, index), contractId, role };
   });
 }
@@ -331,10 +370,18 @@ function edgeEntries(slice: ContractsSlice, first: SliceEdge): EdgeEntry[] {
 /** Строки выборки в порядке показа; `null`, пока контракты не в памяти или связи схемы уже нет. */
 export function buildListModel(slice: ContractsSlice): ListModel | null {
   const first = slice.edges[0];
-  if (first === undefined || slice.edges.some((e) => e.contracts === null)) return null;
+
+  if (first === undefined || slice.edges.some((e) => e.contracts === null)) {
+    return null;
+  }
+
   if (slice.selection.kind === 'chain') {
     const second = slice.edges[1];
-    if (second === undefined || slice.queue === null) return null;
+
+    if (second === undefined || slice.queue === null) {
+      return null;
+    }
+
     const queueEnd: EndInfo = {
       id: slice.queue.id,
       name: slice.queue.name,
@@ -347,18 +394,23 @@ export function buildListModel(slice: ContractsSlice): ListModel | null {
     };
     const { items, conflicts } = chainMessages(slice.graph, doc, slice.selection);
     const rows = items.flatMap((item) => chainRow(slice, item, lanes) ?? []);
+
     return { kind: 'chain', lanes, groups: [{ key: 'all', rows }], rows, conflicts };
   }
+
   const entries = edgeEntries(slice, first);
   const rows = entries.map((e) => edgeRow(first, e.read, e.index, e.role));
   const lanes = [first.from, first.to];
+
   if (first.queueEnd === null) {
     return { kind: 'edge', lanes, groups: [{ key: 'all', rows }], rows, conflicts: 0 };
   }
+
   const groups = GROUPS.map((key) => ({
     key,
     rows: rows.filter((r) => (r.role ?? 'other') === key),
   })).filter((g) => g.rows.length > 0);
+
   return { kind: 'queue', lanes, groups, rows: groups.flatMap((g) => g.rows), conflicts: 0 };
 }
 
@@ -376,16 +428,25 @@ export interface DetailModel {
  */
 export function buildDetailModel(slice: ContractsSlice, rowKey: string): DetailModel | null {
   const first = slice.edges[0];
-  if (first === undefined || slice.edges.some((e) => e.contracts === null)) return null;
+
+  if (first === undefined || slice.edges.some((e) => e.contracts === null)) {
+    return null;
+  }
+
   if (slice.selection.kind === 'chain') {
     const model = buildListModel(slice);
-    if (model === null) return null;
+
+    if (model === null) {
+      return null;
+    }
+
     return {
       kind: model.kind,
       keys: model.rows.map((r) => r.key),
       row: model.rows.find((r) => r.key === rowKey),
     };
   }
+
   const entries = edgeEntries(slice, first);
   const keyOf = (e: EdgeEntry) => e.key;
   const shown =
@@ -393,6 +454,7 @@ export function buildDetailModel(slice: ContractsSlice, rowKey: string): DetailM
       ? entries
       : GROUPS.flatMap((key) => entries.filter((e) => (e.role ?? 'other') === key));
   const hit = entries.find((e) => keyOf(e) === rowKey);
+
   return {
     kind: first.queueEnd === null ? 'edge' : 'queue',
     keys: shown.map(keyOf),
@@ -405,10 +467,13 @@ export function filterModel(model: ListModel, text: string, untitled: string): L
   const needle = text.trim().toLowerCase();
   const keep = (row: ListRow): boolean => {
     const signature = row.description.flow?.request.label ?? row.description.signature;
+
     return `${row.description.title ?? untitled}\n${signature}`.toLowerCase().includes(needle);
   };
+
   const groups = model.groups
     .map((g) => ({ ...g, rows: g.rows.filter(keep) }))
     .filter((g) => g.rows.length > 0);
+
   return { ...model, groups, rows: groups.flatMap((g) => g.rows) };
 }

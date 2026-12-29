@@ -19,10 +19,13 @@ export function dice(seed: number) {
   const next = () => {
     a = (a + 0x6d2b79f5) >>> 0;
     let t = a;
+
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+
   return {
     next,
     upTo: (n: number) => Math.floor(next() * n),
@@ -43,35 +46,60 @@ const LATE = new Set([
 export async function screenWorld(wait: () => number, names = ['Alpha', 'Beta', 'Gamma']) {
   const inner = new MemoryStorage();
   const created = await createProject(inner, '/p', 'Chat');
-  if (!created.ok) throw new Error('setup');
+
+  if (!created.ok) {
+    throw new Error('setup');
+  }
+
   let project: Project = created.value;
+
   for (const name of names) {
     const next = await createSchema(inner, project, name);
-    if (!next.ok) throw new Error('setup');
+
+    if (!next.ok) {
+      throw new Error('setup');
+    }
+
     project = next.value.project;
   }
+
   const log: string[] = [];
   let failing: RegExp | null = null;
   let late = false;
   const storage = new Proxy(inner, {
     get(target, op: string) {
       const real = (target as never as Record<string, unknown>)[op];
-      if (typeof real !== 'function') return real;
-      if (!LATE.has(op)) return real.bind(target);
+
+      if (typeof real !== 'function') {
+        return real;
+      }
+
+      if (!LATE.has(op)) {
+        return real.bind(target);
+      }
+
       return async (...args: unknown[]) => {
         const call = `${op} ${String(args[0])}`;
+
         log.push(call);
         const ms = late ? wait() : 0;
-        if (ms > 0) await new Promise((done) => setTimeout(done, ms));
+
+        if (ms > 0) {
+          await new Promise((done) => setTimeout(done, ms));
+        }
+
         if (failing?.test(call)) {
           failing = null;
+
           throw new Error('the disk is full');
         }
+
         return (real as (...a: unknown[]) => unknown).apply(target, args);
       };
     },
   }) as unknown as StorageAdapter;
   const onBack = vi.fn();
+
   render(
     <StrictMode>
       <AppContextProvider value={fakeAppContext({ storage })}>
@@ -80,6 +108,7 @@ export async function screenWorld(wait: () => number, names = ['Alpha', 'Beta', 
     </StrictMode>,
   );
   const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+
   await pass(50);
   late = true;
   log.length = 0;
@@ -93,6 +122,7 @@ export async function screenWorld(wait: () => number, names = ['Alpha', 'Beta', 
         schemas: { id: string; name: string; file: string }[];
       }
     ).schemas;
+
   return {
     inner,
     log,
@@ -119,9 +149,11 @@ export async function screenWorld(wait: () => number, names = ['Alpha', 'Beta', 
     close: cleanup,
   };
 }
+
 export type ScreenWorld = Awaited<ReturnType<typeof screenWorld>>;
 
 const q = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector);
+
 export const at = {
   rows: () => [...document.querySelectorAll<HTMLElement>('[data-schema-id]')],
   rowButton: (id: string) =>

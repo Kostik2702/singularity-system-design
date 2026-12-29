@@ -37,30 +37,45 @@ describe.each(KINDS)('%s', (kind) => {
     ['the contracts of F, the schema file is broken', FILE_F, true, '{oops'],
   ])('S-12 the place holds %s', async (_l, content, stays, sheet) => {
     const w = await shop(kind, [M, O]);
+
     await putBytes(w, PLACE, content);
-    if (sheet !== undefined) await w.put(SHEET, sheet);
+
+    if (sheet !== undefined) {
+      await w.put(SHEET, sheet);
+    }
+
     const expected = await w.snap();
+
     delete expected[SHEET];
-    if (!stays) delete expected[PLACE];
+
+    if (!stays) {
+      delete expected[PLACE];
+    }
+
     const one = await w.open();
+
     ok(await one.drop(M.id));
     expect(one.fileOf(M.id)).toBeUndefined();
     expect(await w.places()).toEqual([[O.id, O.file]]);
     const after = await w.snap();
+
     expect({ ...after, 'project.json': '' }).toEqual({ ...expected, 'project.json': '' });
     expect(await copyNames(w)).toEqual([]);
   });
 
   it('S-13 an ordinary schema goes with its contracts and nothing else', async () => {
     const w = await shop(kind, [M, O]);
+
     await putBytes(w, PLACE, theirs(M.id));
     await putBytes(w, 'schemas/billing.contracts.20261227T090000Z.bak.json', theirs(M.id));
     await putBytes(w, 'schemas/old.contracts.json', FILE_F);
     const expected = await w.snap();
+
     delete expected[SHEET];
     delete expected[PLACE];
     ok(await (await w.open()).drop(M.id));
     const after = await w.snap();
+
     expect({ ...after, 'project.json': '' }).toEqual({ ...expected, 'project.json': '' });
   });
 });
@@ -77,8 +92,10 @@ describe('every pair of `schemaId` and `id` in the contracts file', () => {
   };
   const names = Object.keys(VALUES);
   const pairs = names.flatMap((s) => names.map((i) => [s, i] as const));
+
   it.each(pairs)('schemaId %s, id %s', async (schemaId, id) => {
     const w = await shop('memory', [M, O]);
+
     await w.put(
       PLACE,
       JSON.stringify({ formatVersion: 1, schemaId: VALUES[schemaId], id: VALUES[id], edges: {} }),
@@ -86,6 +103,7 @@ describe('every pair of `schemaId` and `id` in the contracts file', () => {
     ok(await (await w.open()).drop(M.id));
     // FR-4 for F and O; by the id of a live schema as before (decision of the lead); the rest is named by the file name
     const stays = schemaId === 'F' || schemaId === 'O' || id === 'O';
+
     expect(await w.has(PLACE)).toBe(stays);
     expect(await w.has(SHEET)).toBe(false);
   });
@@ -96,6 +114,7 @@ describe('every pair of `schemaId` and `id` in the contracts file', () => {
     ['of F, the contracts of F', F.id, F.id, false, true],
   ])('the schema file is %s', async (_l, inSheet, inPlace, sheetStays, stays) => {
     const w = await shop('memory', [M, O]);
+
     await w.put(SHEET, text(schemaOf(inSheet, 'x')));
     await w.put(PLACE, text(contractsOf(inPlace)));
     ok(await (await w.open()).drop(M.id));

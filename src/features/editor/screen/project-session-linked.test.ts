@@ -9,22 +9,36 @@ const settleAll = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 const state = (session: ProjectSession) => session.getSnapshot();
 const opened = (session: ProjectSession) => {
   const current = state(session).session;
-  if (current === null) throw new Error('no open schema');
+
+  if (current === null) {
+    throw new Error('no open schema');
+  }
+
   return current;
 };
 
 async function setup({ autosave = false } = {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
   const created = await createProject(storage, '/p', 'Chat', { now: NOW });
-  if (!created.ok) throw new Error('setup');
+
+  if (!created.ok) {
+    throw new Error('setup');
+  }
+
   let project: Project = created.value;
   const ids: string[] = [];
+
   for (const name of ['Alpha', 'Beta']) {
     const next = await createSchema(storage, project, name, { now: NOW });
-    if (!next.ok) throw new Error('setup');
+
+    if (!next.ok) {
+      throw new Error('setup');
+    }
+
     project = next.value.project;
     ids.push(next.value.schema.id);
   }
+
   const onLeave = vi.fn();
   const session = createProjectSession({
     storage,
@@ -32,8 +46,10 @@ async function setup({ autosave = false } = {}) {
     getAutosave: () => autosave,
     onLeave,
   });
+
   session.start();
   await settleAll();
+
   return { storage, session, ids, onLeave };
 }
 
@@ -43,9 +59,11 @@ async function setup({ autosave = false } = {}) {
  */
 const editHalfSaved = (session: ProjectSession) => {
   const { store } = opened(session);
+
   store.getState().dispatch({ type: 'renameSchema', name: 'Edited' });
   store.setState({ linkedHalfSaved: true });
 };
+
 const editPlain = (session: ProjectSession) =>
   opened(session).store.getState().dispatch({ type: 'renameSchema', name: 'Edited' });
 
@@ -75,6 +93,7 @@ describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) =
     it('asks with the flag, and writes nothing and takes nothing', async () => {
       const ctx = await setup();
       const { session, ids, storage } = ctx;
+
       editHalfSaved(session);
       const before = writes(storage);
 
@@ -95,6 +114,7 @@ describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) =
       const ctx = await setup();
       const { session, ids, storage } = ctx;
       const first = opened(session);
+
       editHalfSaved(session);
       ways[way].start(session, ids);
       await settleAll();
@@ -115,6 +135,7 @@ describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) =
       const ctx = await setup();
       const { session, ids, storage } = ctx;
       const first = opened(session);
+
       editHalfSaved(session);
       ways[way].start(session, ids);
       await settleAll();
@@ -134,6 +155,7 @@ describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) =
       const ctx = await setup();
       const { session, ids } = ctx;
       const first = opened(session);
+
       editHalfSaved(session);
       ways[way].start(session, ids);
       await settleAll();
@@ -150,6 +172,7 @@ describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) =
       const ctx = await setup();
       const { session, ids, storage } = ctx;
       const first = opened(session);
+
       editHalfSaved(session);
       ways[way].start(session, ids);
       await settleAll();
@@ -159,6 +182,7 @@ describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) =
       await settleAll();
 
       const question = state(session).leaveQuestion;
+
       expect(question).toMatchObject({ name: 'Alpha', linkedHalfSaved: true });
       expect(question?.error).toBeInstanceOf(Error);
       expect(state(session)).toMatchObject({ busy: false, notice: null });
@@ -169,9 +193,14 @@ describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) =
     it('"save" that fails and then works: the way is taken once, by the answer to the second question', async () => {
       const ctx = await setup();
       const { session, ids, storage } = ctx;
+
       editHalfSaved(session);
       const result = way === 'create' ? session.create('Gamma') : undefined;
-      if (way !== 'create') ways[way].start(session, ids);
+
+      if (way !== 'create') {
+        ways[way].start(session, ids);
+      }
+
       await settleAll();
       storage.failOn('writeText', () => true, 1);
 
@@ -181,6 +210,7 @@ describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) =
       expect(ways[way].taken(ctx, session, ids)).toBe(false);
       // `create` keeps waiting for the answer to the second question
       let settled = false;
+
       void result?.then(() => (settled = true));
       await settleAll();
       expect(settled).toBe(false);
@@ -190,7 +220,10 @@ describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) =
 
       expect(state(session).leaveQuestion).toBeNull();
       expect(ways[way].taken(ctx, session, ids)).toBe(true);
-      if (result !== undefined) expect(await result).toEqual({ ok: true });
+
+      if (result !== undefined) {
+        expect(await result).toEqual({ ok: true });
+      }
     });
   });
 
@@ -199,6 +232,7 @@ describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) =
       const ctx = await setup({ autosave: true });
       const { session, ids, storage } = ctx;
       const first = opened(session);
+
       editHalfSaved(session);
       storage.failOn('writeText', () => true, Infinity);
 
@@ -206,6 +240,7 @@ describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) =
       await settleAll();
 
       const question = state(session).leaveQuestion;
+
       expect(question).toMatchObject({ name: 'Alpha', linkedHalfSaved: true });
       expect(question?.error).toBeInstanceOf(Error);
       expect(opened(session)).toBe(first);
@@ -220,6 +255,7 @@ describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) =
     it('a write that works: no question, the way is taken', async () => {
       const ctx = await setup({ autosave: true });
       const { session, ids } = ctx;
+
       editHalfSaved(session);
 
       ways[way].start(session, ids);
@@ -235,6 +271,7 @@ describe.each(wayNames)('%s without the flag', (way) => {
   it('autosave off: the usual question, without the field, and "discard" takes the way', async () => {
     const ctx = await setup();
     const { session, ids } = ctx;
+
     editPlain(session);
     ways[way].start(session, ids);
     await settleAll();
@@ -250,12 +287,14 @@ describe.each(wayNames)('%s without the flag', (way) => {
   it('autosave on, a write that refuses: the usual question, without the field', async () => {
     const ctx = await setup({ autosave: true });
     const { session, ids, storage } = ctx;
+
     editPlain(session);
     storage.failOn('writeText', () => true, Infinity);
     ways[way].start(session, ids);
     await settleAll();
 
     const question = state(session).leaveQuestion;
+
     expect(question?.error).toBeInstanceOf(Error);
     expect(question).not.toHaveProperty('linkedHalfSaved');
   });

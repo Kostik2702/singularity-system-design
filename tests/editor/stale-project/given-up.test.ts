@@ -18,6 +18,7 @@ const bar = (s: Stage) => barStands(s.session.getSnapshot(), false);
 /** The files named and the entry of X are gone; X is edited, the save is refused, "Don't save" on the way to Z. */
 async function givenUp(files: readonly string[]) {
   const s = await edited({ seeds: [X, Z, D] });
+
   await takeOut(s, files);
   s.move(500);
   s.st.break('writeText', MANIFEST);
@@ -25,9 +26,12 @@ async function givenUp(files: readonly string[]) {
   expect(s.status()).toBe('error');
   s.st.mend();
   const from = s.st.log.length;
+
   await discardBy.select(s);
+
   return { s, from };
 }
+
 async function openX(s: Stage) {
   s.session.select(X.id);
   await until(() => expect(s.open().schemaId).toBe(X.id));
@@ -38,6 +42,7 @@ async function openX(s: Stage) {
 describe('SSD-934 "Don’t save" after a refused save of a schema whose entry is gone', () => {
   it('the entry and x.json were taken: not in the list, the bar stands over X, "Save" returns it', async () => {
     const { s, from } = await givenUp([X.file]);
+
     expect(allWrites(s, from)).toEqual([]);
     expect(listed(s)).toEqual([Z.id, D.id]);
     expect(await s.w.fileOf(X.id)).toBeUndefined();
@@ -59,6 +64,7 @@ describe('SSD-934 "Don’t save" after a refused save of a schema whose entry is
 
   it('the entry alone was taken: the next write of project.json returns it, the sheet is not touched', async () => {
     const { s, from } = await givenUp([]);
+
     expect(allWrites(s, from)).toEqual([]);
     expect(listed(s)).toContain(X.id);
 
@@ -68,6 +74,7 @@ describe('SSD-934 "Don’t save" after a refused save of a schema whose entry is
     expect(await s.w.fileOf(X.id)).toBeUndefined();
 
     const sheet = await s.w.get(X.file);
+
     expect(await s.session.rename(Z.id, 'New')).toEqual({ ok: true });
     expect(await s.w.fileOf(X.id)).toBe(X.file);
     expect(await s.w.get(X.file)).toBe(sheet);
@@ -77,6 +84,7 @@ describe('SSD-934 "Don’t save" after a refused save of a schema whose entry is
 
   it('X is edited anew: "saved" only with its entry in project.json', async () => {
     const { s } = await givenUp([]);
+
     await openX(s);
     s.move(900);
     s.st.break('writeText', MANIFEST);

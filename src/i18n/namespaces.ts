@@ -21,17 +21,23 @@ let settled = false;
 
 /** Загружает пакет языка; `true`, если пакет добавлен этим вызовом, `false`, если уже был. */
 function load(lng: Language): Promise<boolean> {
-  if (i18next.hasResourceBundle(lng, CONTRACTS_NS)) return Promise.resolve(false);
+  if (i18next.hasResourceBundle(lng, CONTRACTS_NS)) {
+    return Promise.resolve(false);
+  }
+
   let pending = loading.get(lng);
+
   if (pending === undefined) {
     pending = LOADERS[lng]()
       .then((module) => {
         i18next.addResourceBundle(lng, CONTRACTS_NS, module.default, true, true);
+
         return true;
       })
       .finally(() => loading.delete(lng));
     loading.set(lng, pending);
   }
+
   return pending;
 }
 
@@ -48,7 +54,10 @@ function refused(lng: Language, reason: unknown): void {
  * есть), иначе обещание прихода файла. Не отклоняется: отказ - одна запись в консоль.
  */
 export function contractsWait(lng: Language): Promise<void> | null {
-  if (!followingLanguage || i18next.hasResourceBundle(lng, CONTRACTS_NS)) return null;
+  if (!followingLanguage || i18next.hasResourceBundle(lng, CONTRACTS_NS)) {
+    return null;
+  }
+
   return load(lng).then(
     () => undefined,
     (reason: unknown) => refused(lng, reason),
@@ -58,6 +67,7 @@ export function contractsWait(lng: Language): Promise<void> | null {
 /** Смена языка, перед которой всё нужное уже дождались (`contractsWait`). */
 export function changeSettled(lng: Language): ReturnType<typeof i18next.changeLanguage> {
   settled = true;
+
   try {
     return i18next.changeLanguage(lng);
   } finally {
@@ -66,15 +76,23 @@ export function changeSettled(lng: Language): ReturnType<typeof i18next.changeLa
 }
 
 function followLanguage(): void {
-  if (followingLanguage) return;
+  if (followingLanguage) {
+    return;
+  }
+
   followingLanguage = true;
   i18next.on('languageChanged', (lng: string) => {
-    if (settled || !isLanguage(lng)) return;
+    if (settled || !isLanguage(lng)) {
+      return;
+    }
+
     void load(lng).then(
       (added) => {
         // Подгруженный пакет сам не перерисовывает экран; повторная смена на тот же язык - перерисовывает.
         // Только если пакет добавлен: иначе повторная смена вызвала бы этот обработчик снова.
-        if (added && i18next.language === lng) void i18next.changeLanguage(lng);
+        if (added && i18next.language === lng) {
+          void i18next.changeLanguage(lng);
+        }
       },
       (reason: unknown) => refused(lng, reason),
     );
@@ -91,7 +109,10 @@ function followLanguage(): void {
 export async function ensureContractsNamespace(language?: string): Promise<void> {
   followLanguage();
   const lng = language !== undefined && isLanguage(language) ? language : currentLanguage();
+
   for (const result of await Promise.allSettled([load(FALLBACK), load(lng)])) {
-    if (result.status === 'rejected') throw result.reason;
+    if (result.status === 'rejected') {
+      throw result.reason;
+    }
   }
 }

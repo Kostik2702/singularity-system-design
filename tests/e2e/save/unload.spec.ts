@@ -17,6 +17,7 @@ test.describe('Предупреждение beforeunload (веб-сборка)',
     page,
   }) => {
     const dialogs = recordDialogs(page);
+
     await startPersistent(page, false);
     await addSelectedNode(page, 'Unsaved');
     await expectState(page, 'dirty');
@@ -26,6 +27,7 @@ test.describe('Предупреждение beforeunload (веб-сборка)',
 
   test('S23a, §9: после сохранения предупреждения нет', async ({ page }) => {
     const dialogs = recordDialogs(page);
+
     await startPersistent(page, false);
     await addSelectedNode(page, 'Saved');
     await saveButton(page).click();
@@ -36,6 +38,7 @@ test.describe('Предупреждение beforeunload (веб-сборка)',
 
   test('S23b, §9: без правок предупреждения нет', async ({ page }) => {
     const dialogs = recordDialogs(page);
+
     await startPersistent(page, false);
     await reloadToProjects(page);
     expect(dialogs).toEqual([]);
@@ -45,6 +48,7 @@ test.describe('Предупреждение beforeunload (веб-сборка)',
     page,
   }) => {
     const dialogs = recordDialogs(page);
+
     await startPersistent(page, true);
     await addSelectedNode(page, 'Auto');
     await expectState(page, 'saved');
@@ -56,6 +60,7 @@ test.describe('Предупреждение beforeunload (веб-сборка)',
     page,
   }) => {
     const dialogs = recordDialogs(page);
+
     await startPersistent(page, false);
     await addSelectedNode(page, 'One');
     await saveButton(page).click();

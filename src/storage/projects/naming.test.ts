@@ -22,6 +22,7 @@ describe('slugify', () => {
   it('transliterates every letter of the Russian and Ukrainian alphabets, in either case', () => {
     const alphabet = 'абвгґдеєёжзиіїйклмнопрстуфхцчшщъыьэюя';
     const expected = 'abvggdeyeezhziiyiyklmnoprstufkhtschshshchyeyuya';
+
     expect(slugify(alphabet, 'project')).toBe(expected);
     expect(slugify(alphabet.toUpperCase(), 'project')).toBe(expected);
   });
@@ -71,11 +72,13 @@ describe('uniqueName', () => {
 
   it('keeps the whole name within 60 characters with the suffix', () => {
     const base = 'a'.repeat(60);
+
     expect(uniqueName(base, '', new Set([base]))).toBe(`${'a'.repeat(58)}-2`);
   });
 
   it('does not leave a hyphen before the suffix', () => {
     const base = `${'a'.repeat(57)}-bb`;
+
     expect(uniqueName(base, '', new Set([base]))).toBe(`${'a'.repeat(57)}-2`);
   });
 

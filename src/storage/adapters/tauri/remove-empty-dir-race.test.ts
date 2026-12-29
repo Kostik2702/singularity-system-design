@@ -9,14 +9,17 @@ vi.mock('@tauri-apps/plugin-fs', async () => (await import('./fake-plugin-fs')).
 
 describe('tauri(fake): removeEmptyDir between the check and the command', () => {
   const storage = createTauriStorage();
+
   beforeEach(() => fake.reset());
 
   /** The next `remove_entry` call first runs `meanwhile`, then goes on to the fake command as it is. */
   function beforeCommand(meanwhile: () => Promise<void>): void {
     const real = ipc.invoke.getMockImplementation();
+
     expect(real).toBeDefined();
     ipc.invoke.mockImplementationOnce(async (...args: Parameters<NonNullable<typeof real>>) => {
       await meanwhile();
+
       return real!(...args);
     });
   }

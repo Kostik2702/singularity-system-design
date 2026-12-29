@@ -12,6 +12,7 @@ describe('Tag', () => {
   it('рисует текст внутри span и по умолчанию нейтральный', () => {
     render(<Tag>POST</Tag>);
     const tag = screen.getByText('POST');
+
     expect(tag.tagName).toBe('SPAN');
     expect(tag.getAttribute('data-tone')).toBe('neutral');
     expect(tag.className).toContain('text-muted');
@@ -20,6 +21,7 @@ describe('Tag', () => {
   it.each(tones.filter((t) => t !== 'neutral'))('тон %s красит текст токеном тона', (tone) => {
     render(<Tag tone={tone}>x</Tag>);
     const tag = screen.getByText('x');
+
     expect(tag.className).toMatch(new RegExp(`text-${tone}(-text)?(\\s|$)`));
     expect(tag.className).toContain(`border-${tone}/45`);
   });
@@ -31,6 +33,7 @@ describe('Tag', () => {
       </Tag>,
     );
     const tag = screen.getByText('200');
+
     expect(tag.className).toContain('extra');
     expect(tag.getAttribute('title')).toBe('код');
     expect(tag.getAttribute('data-x')).toBe('1');
@@ -46,11 +49,13 @@ describe('Tag', () => {
       </>,
     );
     const long = screen.getByText('long').className;
+
     expect(long).toContain('wrap-anywhere');
     expect(long).not.toContain('whitespace-nowrap');
     expect(long).not.toContain('shrink-0');
     expect(screen.getByText('long').hasAttribute('wrap')).toBe(false);
     const short = screen.getByText('short').className;
+
     expect(short).toContain('whitespace-nowrap');
     expect(short).not.toContain('wrap-anywhere');
   });
@@ -80,6 +85,7 @@ function mixOver(fg: string, bg: string, alpha: number): string {
   const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const f = rgb(fg);
   const b = rgb(bg);
+
   return `#${f
     .map((v, i) =>
       Math.round(v * alpha + (b[i] as number) * (1 - alpha))
@@ -94,6 +100,7 @@ describe('Tag: контраст текста тона на поверхност�
     ['light', lightTokens],
     ['dark', darkTokens],
   ];
+
   for (const [theme, tokens] of themes) {
     for (const tone of tones) {
       for (const [surface, expected] of Object.entries(EXPECTED[theme][tone])) {
@@ -109,8 +116,13 @@ describe('Tag: контраст текста тона на поверхност�
             surface === 'selected'
               ? mixOver(tokens['--color-accent'] as string, tokens['--color-panel'] as string, 0.15)
               : tokens[`--color-${surface}`];
-          if (!fg || !bg) throw new Error(`нет токена для ${tone} или ${surface}`);
+
+          if (!fg || !bg) {
+            throw new Error(`нет токена для ${tone} или ${surface}`);
+          }
+
           const ratio = contrastRatio(fg, bg);
+
           expect(ratio).toBeGreaterThanOrEqual(4.5);
           expect(ratio).toBeCloseTo(expected, 2);
         });

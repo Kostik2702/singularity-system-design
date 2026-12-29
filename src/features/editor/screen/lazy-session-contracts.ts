@@ -25,9 +25,11 @@ export function createLazySessionContracts(
       (module) => (loaded = module.createSessionContracts(options)),
       (error: unknown) => {
         loading = null;
+
         throw error;
       },
     );
+
     return loading;
   };
 
@@ -36,12 +38,17 @@ export function createLazySessionContracts(
 
   const enter = (): Promise<void> => {
     wanted = true;
-    if (loaded) return loaded.contracts.enter();
+
+    if (loaded) {
+      return loaded.contracts.enter();
+    }
+
     entering ??= load()
       .then((parts) => (wanted ? parts.contracts.enter() : undefined))
       .finally(() => {
         entering = null;
       });
+
     return entering;
   };
 
@@ -62,11 +69,13 @@ export function createLazySessionContracts(
    */
   const withContracts = async <T>(run: (phase: ContractsPhase) => T): Promise<T | null> => {
     let parts: SessionContractsParts;
+
     try {
       parts = loaded ?? (await load());
     } catch {
       return null;
     }
+
     return parts.contracts.withContracts(run);
   };
 
@@ -75,6 +84,7 @@ export function createLazySessionContracts(
     const { storage, queue, schemaId } = options;
     const project = queue.project();
     const entry = project.manifest.schemas.find((e) => e.id === schemaId);
+
     return storage.join(project.dir, contractsFileOf(entry?.file ?? ''));
   };
 

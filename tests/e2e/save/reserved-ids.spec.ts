@@ -41,8 +41,10 @@ async function seed(page: Page, s: Spec): Promise<string> {
       edges: Object.fromEntries((s.layoutEdges ?? s.edges).map((id) => [id, { waypoints: [] }])),
     },
   };
+
   return replaceEmptySheet(page, JSON.stringify(doc, null, 2) + '\n');
 }
+
 const storedFile = (page: Page): Promise<{ path: string; data: string }> =>
   page.evaluate((key) => {
     const snap = JSON.parse(sessionStorage.getItem(key)!) as {
@@ -51,6 +53,7 @@ const storedFile = (page: Page): Promise<{ path: string; data: string }> =>
     const { path, data } = snap.nodes.find(
       (n) => n.kind === 'file' && /\/schemas\/[^/]+\.json$/.test(n.path),
     )!;
+
     return { path, data: data! };
   }, SNAPSHOT_KEY);
 
@@ -58,9 +61,11 @@ async function prepare(page: Page, spec: Spec): Promise<string> {
   await openEmptySheet(page, 'Chat', PERSIST_URL);
   await expectState(page, 'saved');
   const written = await seed(page, spec);
+
   await page.reload();
   await expect(tid(page, 'project-row').filter({ hasText: 'Chat' })).toHaveCount(1);
   await tid(page, 'project-row').filter({ hasText: 'Chat' }).click();
+
   return written;
 }
 
@@ -70,6 +75,7 @@ for (const id of ['constructor', 'prototype']) {
       page,
     }) => {
       const errors: string[] = [];
+
       page.on('pageerror', (e) => errors.push(String(e)));
       const spec: Spec =
         role === 'node'
@@ -78,6 +84,7 @@ for (const id of ['constructor', 'prototype']) {
       const written = await prepare(page, spec);
       const { path } = await storedFile(page);
       const section = role === 'node' ? 'Nodes' : 'Edges';
+
       // SSD-201: the text is the one the owner approved, typed by hand
       await expect(alerts(page)).toHaveText([
         `Could not open the diagram “${FIRST_SCHEMA}”. The “${section}” section has the id “${id}”, which is a reserved word. Replace it throughout the file and open the diagram again. Path: ${path}`,
@@ -103,6 +110,7 @@ test('lookalikes ("Constructor", " constructor", zero-width) are ordinary ids: o
   page,
 }) => {
   const errors: string[] = [];
+
   page.on('pageerror', (e) => errors.push(String(e)));
   await prepare(page, {
     nodes: ['Constructor', ' constructor', 'constructor​', 'Prototype'],
@@ -117,35 +125,46 @@ test('Object.prototype keys as ids: open, drag, delete + undo + redo, reload kee
   page,
 }) => {
   const errors: string[] = [];
+
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(`console: ${m.text()}`);
+    if (m.type() === 'error') {
+      errors.push(`console: ${m.text()}`);
+    }
   });
   const ids = ['toString', 'hasOwnProperty', '__defineGetter__', 'valueOf'];
+
   await prepare(page, { nodes: ids, edges: ['isPrototypeOf', 'propertyIsEnumerable'] });
   await expect(nodes(page)).toHaveCount(4);
   await expect(edges(page)).toHaveCount(2);
   const byId = (id: string) => page.locator(`[data-testid=canvas-node][data-node-id="${id}"]`);
-  for (const id of ids) await expect(byId(id)).toHaveCount(1);
+
+  for (const id of ids) {
+    await expect(byId(id)).toHaveCount(1);
+  }
 
   // drag one of them
   const target = byId('hasOwnProperty');
   const b0 = (await target.boundingBox())!;
+
   await page.mouse.move(b0.x + b0.width / 2, b0.y + b0.height / 2);
   await page.mouse.down();
   await page.mouse.move(b0.x + b0.width / 2 + 60, b0.y + b0.height / 2 + 40, { steps: 20 });
   await page.mouse.up();
   const b1 = (await target.boundingBox())!;
+
   expect(Math.round(b1.x - b0.x)).toBe(60);
   expect(Math.round(b1.y - b0.y)).toBeGreaterThan(0);
 
   // undo the drag, redo it
   await tid(page, 'btn-undo').click();
   const b2 = (await target.boundingBox())!;
+
   expect(Math.round(b2.x - b0.x)).toBe(0);
   expect(Math.round(b2.y - b0.y)).toBe(0);
   await tid(page, 'btn-redo').click();
   const b3 = (await target.boundingBox())!;
+
   expect(Math.round(b3.x - b0.x)).toBe(60);
   expect(Math.round(b3.y - b0.y)).toBe(Math.round(b1.y - b0.y));
 
@@ -157,6 +176,7 @@ test('Object.prototype keys as ids: open, drag, delete + undo + redo, reload kee
   await expect(nodes(page)).toHaveCount(4);
   await expect(edges(page)).toHaveCount(2);
   const b4 = (await byId('hasOwnProperty').boundingBox())!;
+
   expect(Math.round(b4.x - b0.x)).toBe(60);
   await tid(page, 'btn-redo').click();
   await expect(nodes(page)).toHaveCount(3);
@@ -169,7 +189,11 @@ test('Object.prototype keys as ids: open, drag, delete + undo + redo, reload kee
   await page.reload();
   await tid(page, 'project-row').filter({ hasText: 'Chat' }).click();
   await expect(nodes(page)).toHaveCount(4);
-  for (const id of ids) await expect(byId(id)).toHaveCount(1);
+
+  for (const id of ids) {
+    await expect(byId(id)).toHaveCount(1);
+  }
+
   // SSD-201: no refusal in any words, not only the former ones
   await expect(alerts(page)).toHaveCount(0);
 });

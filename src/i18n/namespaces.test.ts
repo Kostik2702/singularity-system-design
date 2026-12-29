@@ -15,7 +15,10 @@ beforeEach(async () => {
   // Дать слушателю языка (если он уже стоит) дозагрузить и перерисовать, и только потом чистить.
   await mod.ensureContractsNamespace();
   await new Promise((resolve) => setTimeout(resolve, 0));
-  for (const lng of ['en', 'ru', 'uk']) mod.i18n.removeResourceBundle(lng, 'contracts');
+
+  for (const lng of ['en', 'ru', 'uk']) {
+    mod.i18n.removeResourceBundle(lng, 'contracts');
+  }
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -46,6 +49,7 @@ describe('пространство contracts', () => {
   it('смена языка ждёт пакет: подписчики перерисовываются один раз', async () => {
     await mod.ensureContractsNamespace();
     const seen: string[] = [];
+
     mod.i18n.on('languageChanged', (lng) => seen.push(lng));
     await mod.setLanguage('ru');
     await mod.setLanguage('en');
@@ -56,6 +60,7 @@ describe('пространство contracts', () => {
   it('смена в обход setLanguage: после подгрузки приходит ещё один languageChanged', async () => {
     await mod.ensureContractsNamespace();
     const seen: string[] = [];
+
     mod.i18n.on('languageChanged', (lng) => seen.push(lng));
     await mod.i18n.changeLanguage('ru');
     await vi.waitFor(() => expect(seen).toEqual(['ru', 'ru']));
@@ -66,6 +71,7 @@ describe('пространство contracts', () => {
     await Promise.all([mod.ensureContractsNamespace(), mod.ensureContractsNamespace()]);
     await mod.ensureContractsNamespace();
     const seen: string[] = [];
+
     mod.i18n.on('languageChanged', (lng) => seen.push(lng));
     await mod.setLanguage('uk');
     await new Promise((resolve) => setTimeout(resolve, 20));

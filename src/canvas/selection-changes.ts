@@ -7,12 +7,21 @@ export function applySelectionChanges(
   changes: readonly (NodeChange | EdgeChange)[],
 ): readonly string[] {
   const next = new Set(current);
+
   for (const change of changes) {
-    if (change.type !== 'select') continue;
-    if (change.selected) next.add(change.id);
-    else next.delete(change.id);
+    if (change.type !== 'select') {
+      continue;
+    }
+
+    if (change.selected) {
+      next.add(change.id);
+    } else {
+      next.delete(change.id);
+    }
   }
+
   const same = next.size === current.length && current.every((id) => next.has(id));
+
   return same ? current : [...next];
 }
 
@@ -30,5 +39,8 @@ export interface SelectionDeps {
 export function handleEdgeChanges(changes: readonly EdgeChange[], deps: SelectionDeps): void {
   const selection = deps.getSelection();
   const edges = applySelectionChanges(selection.edges, changes);
-  if (edges !== selection.edges) deps.select({ nodes: [...selection.nodes], edges: [...edges] });
+
+  if (edges !== selection.edges) {
+    deps.select({ nodes: [...selection.nodes], edges: [...edges] });
+  }
 }

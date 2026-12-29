@@ -43,6 +43,7 @@ async function expectSpent(el: Locator): Promise<void> {
 
 async function clickAt(page: Page, el: Locator): Promise<void> {
   const box = (await el.boundingBox())!;
+
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 }
 
@@ -61,6 +62,7 @@ const RENAMES = [
 const SCHEMA: View = {
   async make(page, count) {
     await openWorld(page, AUTH_WORLD);
+
     for (const [from, to] of RENAMES.slice(0, count)) {
       await selectNode(page, nodeByName(page, from));
       await setName(page, to);
@@ -69,15 +71,18 @@ const SCHEMA: View = {
   },
   async made(page) {
     const texts = (await nodes(page).allTextContents()).join('|');
+
     return RENAMES.filter(([, to]) => texts.includes(to)).length;
   },
 };
 const CONTRACTS: View = {
   async make(page, count) {
     const contracts = ['A', 'B', 'C', 'D'].map((id) => http(id, { title: id, path: `/${id}` }));
+
     await openWorld(page, { ...AUTH_WORLD, contracts: { e_web_auth: contracts } });
     await selectEdge(page, 'Web App', 'Auth Service');
     await enterContracts(page);
+
     for (let left = 3; left > 3 - count; left -= 1) {
       await rows(page).first().getByRole('button', { name: 'Delete contract' }).click();
       await expect(rows(page)).toHaveCount(left);
@@ -94,28 +99,38 @@ test.describe('S-1: последний шаг не уводит фокус с к
     ['контракты', CONTRACTS, 'Undo', 'Space'],
     ['контракты', CONTRACTS, 'Redo', 'Enter'],
   ];
+
   for (const [label, view, name, way] of ROWS) {
     test(`${label}, ${name}, ${way}`, async ({ page }) => {
       await view.make(page, 2);
       const el = btn(page, name);
       const steps = name === 'Undo' ? [1, 0] : [1, 2];
+
       if (name === 'Redo') {
         await clickAt(page, btn(page, 'Undo'));
         await expect.poll(() => view.made(page)).toBe(1);
         await clickAt(page, btn(page, 'Undo'));
         await expect.poll(() => view.made(page)).toBe(0);
       }
+
       await expect(el).toBeEnabled();
       await el.focus();
       await watchBlur(el);
+
       for (const made of steps) {
-        if (way === 'щелчок') await clickAt(page, el);
-        else await page.keyboard.press(way);
+        if (way === 'щелчок') {
+          await clickAt(page, el);
+        } else {
+          await page.keyboard.press(way);
+        }
+
         await expect.poll(() => view.made(page)).toBe(made);
       }
+
       await expectSpent(el);
       await expect(el).toHaveAttribute('data-blurs', '0');
       const next = page.locator(`[data-testid=${NEXT[name]}]:visible`);
+
       await page.keyboard.press('Tab');
       await expect(next).toBeFocused();
       await page.keyboard.press('Shift+Tab');
@@ -126,17 +141,21 @@ test.describe('S-1: последний шаг не уводит фокус с к
   // G-9: шаг сделан клавишей истории, пока фокус на кнопке
   test('схема, шаги клавишей истории при фокусе на кнопке', async ({ page }) => {
     await SCHEMA.make(page, 2);
+
     for (const [name, combo, made] of [
       ['Undo', UNDO, [1, 0]],
       ['Redo', REDO, [1, 2]],
     ] as const) {
       const el = btn(page, name);
+
       await el.focus();
       await watchBlur(el);
+
       for (const n of made) {
         await page.keyboard.press(combo);
         await expect.poll(() => SCHEMA.made(page)).toBe(n);
       }
+
       await expectSpent(el);
       await expect(el).toHaveAttribute('data-blurs', '0');
     }
@@ -146,6 +165,7 @@ test.describe('S-1: последний шаг не уводит фокус с к
 test('S-3: удержанный Enter проходит все шаги и останавливается', async ({ page }) => {
   await SCHEMA.make(page, 3);
   const undo = btn(page, 'Undo');
+
   await undo.focus();
   await watchBlur(undo);
   await undo.evaluate((n) => {
@@ -157,7 +177,11 @@ test('S-3: удержанный Enter проходит все шаги и ост
       ),
     );
   });
-  for (let i = 0; i < 8; i += 1) await page.keyboard.down('Enter');
+
+  for (let i = 0; i < 8; i += 1) {
+    await page.keyboard.down('Enter');
+  }
+
   await page.keyboard.up('Enter');
   await expect(undo).toHaveAttribute('data-downs', 'drrrrrrr'); // все восемь пришли на эту кнопку
   await expect.poll(() => SCHEMA.made(page)).toBe(0);
@@ -165,11 +189,13 @@ test('S-3: удержанный Enter проходит все шаги и ост
   await expect(undo).toHaveAttribute('data-blurs', '0');
   // «Повторить» хранит ровно три шага
   const redo = btn(page, 'Redo');
+
   for (const made of [1, 2, 3]) {
     await expect(redo).toBeEnabled();
     await clickAt(page, redo);
     await expect.poll(() => SCHEMA.made(page)).toBe(made);
   }
+
   await expect(redo).toHaveAttribute('aria-disabled', 'true');
 });
 
@@ -179,21 +205,26 @@ const look = (el: Locator) =>
     await Promise.all(n.getAnimations({ subtree: true }).map((a) => a.finished));
     const of = (e: Element) => {
       const s = getComputedStyle(e);
+
       return [s.opacity, s.cursor, s.backgroundColor, s.color, s.borderTopColor];
     };
+
     return [of(n), of(n.querySelector('svg')!)];
   });
 const outline = (el: Locator) =>
   el.evaluate((n) => {
     const s = getComputedStyle(n);
+
     return s.outlineStyle === 'none' ? 0 : parseFloat(s.outlineWidth);
   });
 
 async function tipOf(page: Page, el: Locator): Promise<string | null> {
   await el.hover({ force: true });
   await expect(page.getByRole('tooltip')).toHaveCount(1);
+
   return page.getByRole('tooltip').textContent();
 }
+
 async function away(page: Page): Promise<void> {
   await page.mouse.move(5, 400, { steps: 5 });
   await expect(page.getByRole('tooltip')).toHaveCount(0);
@@ -205,12 +236,14 @@ test.describe('S-6: недоступная кнопка выглядит как 
       await openWorld(page, AUTH_WORLD);
       await setTheme(page, theme);
       const undo = btn(page, 'Undo');
+
       await expect(undo).toHaveAttribute('aria-disabled', 'true');
       await away(page);
 
       // образец: та же кнопка с настоящим `disabled`, как рисовалось до правки
       await undo.evaluate((n) => {
         const twin = n.cloneNode(true) as HTMLButtonElement;
+
         twin.removeAttribute('aria-disabled');
         twin.disabled = true;
         twin.dataset['testid'] = 'twin';
@@ -218,14 +251,17 @@ test.describe('S-6: недоступная кнопка выглядит как 
       });
       const twin = page.getByTestId('twin');
       const rest = await look(undo);
+
       expect(rest[0]!.slice(0, 2)).toEqual(['0.5', 'not-allowed']);
       expect(rest).toEqual(await look(twin));
       await twin.hover({ force: true });
       const twinHover = await look(twin);
+
       await twin.evaluate((n) => n.remove());
 
       const tip = await tipOf(page, undo); // подсказка видна - наведение дошло
       const hover = await look(undo);
+
       expect(hover).toEqual(rest);
       expect(hover).toEqual(twinHover);
       await expect(undo).toHaveAccessibleName('Undo');
@@ -241,10 +277,12 @@ test.describe('S-6: недоступная кнопка выглядит как 
 
       const result = await new AxeBuilder({ page }).include('header').analyze();
       const bad = result.violations.filter((v) => ['serious', 'critical'].includes(v.impact ?? ''));
+
       expect(bad.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
       const seen = [...result.passes, ...result.incomplete].flatMap((r) =>
         r.nodes.map((n) => n.html),
       );
+
       expect(seen.some((h) => h.includes('btn-undo') && h.includes('aria-disabled="true"'))).toBe(
         true,
       );
@@ -255,9 +293,11 @@ test.describe('S-6: недоступная кнопка выглядит как 
       await expect(undo).toBeEnabled();
       await away(page);
       const free = await look(undo);
+
       expect(free[0]!.slice(0, 2)).toEqual(['1', 'pointer']);
       expect(await tipOf(page, undo)).toBe(tip);
       const freeHover = await look(undo);
+
       expect(freeHover[0]![2]).not.toBe(free[0]![2]);
       await expect(undo).toHaveAccessibleName('Undo');
     });

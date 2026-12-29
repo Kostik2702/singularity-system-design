@@ -45,6 +45,7 @@ const item = (name: string) =>
 async function start(language: Lang = 'ru') {
   window.history.replaceState({}, '', '/');
   const w = await shop();
+
   await w.inner.mkdir(SETTINGS_DIR);
   await saveSettings(w.inner, SETTINGS_PATH, {
     ...DEFAULT_SETTINGS,
@@ -56,24 +57,33 @@ async function start(language: Lang = 'ru') {
     ...makePlatform(new Tap(w.inner)),
     onCloseRequested: async () => () => undefined,
   };
+
   render(<App platform={async () => platform} />);
   const user = userEvent.setup();
+
   await user.click((await screen.findAllByTestId('project-row'))[0]!);
   await waitFor(() => expect(screen.getByTestId('title-block').textContent).toContain('Заказы'));
+
   return { w, user };
 }
+
 type Stage = Awaited<ReturnType<typeof start>>;
+
 async function remove({ user }: Stage, name: string): Promise<void> {
   await user.click(within(item(name)).getByRole('button', { name: 'Удалить схему' }));
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Удалить' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 }
+
 async function swappedAndDeleted() {
   const s = await start();
+
   await s.w.swap(A.file, B.file);
   const left = await s.w.get(A.file);
+
   await remove(s, 'Заказы');
   await waitFor(() => expect(statuses()).toContain(KEPT('ru')));
+
   return { ...s, left };
 }
 
@@ -89,10 +99,12 @@ describe('S-4: the bar as drawn', () => {
     ['D open', (w) => w.swap(A.file, B.file), 'Склад'],
   ])('%s: one yellow bar, no red one', async (_name, prepare, after) => {
     const s = await start();
+
     if (after === 'Склад') {
       await s.user.click(within(item('Склад')).getByText('Склад'));
       await waitFor(() => expect(screen.getByTestId('title-block').textContent).toContain('Склад'));
     }
+
     await prepare(s.w);
     await remove(s, 'Заказы');
     await waitFor(() => expect(statuses()).toEqual([KEPT('ru')]));
@@ -104,6 +116,7 @@ describe('S-4: the bar as drawn', () => {
 describe('S-6: what happens to the bar afterwards', () => {
   it('Close removes it, with no schema open', async () => {
     const s = await swappedAndDeleted();
+
     await s.user.click(screen.getByRole('button', { name: 'Закрыть' }));
     expect(statuses()).toEqual([]);
     expect(alerts()).toEqual([]);
@@ -111,16 +124,19 @@ describe('S-6: what happens to the bar afterwards', () => {
   });
   it('another language: the same single bar in it', async () => {
     const s = await swappedAndDeleted();
+
     for (const lang of ['en', 'uk'] as const) {
       await act(async () => void (await setLanguage(lang)));
       expect(statuses()).toEqual([KEPT(lang)]);
       expect(alerts()).toEqual([]);
     }
+
     await act(async () => void (await setLanguage('ru')));
     expect(await s.w.get(A.file)).toBe(s.left);
   });
   it('B is chosen: the bar gives way to the refusal of B, which names «Заказы»', async () => {
     const s = await swappedAndDeleted();
+
     await s.user.click(within(item('Оплата')).getByText('Оплата'));
     await waitFor(() =>
       expect(alerts()).toEqual([
@@ -135,6 +151,7 @@ describe('S-6: what happens to the bar afterwards', () => {
   });
   it('B is deleted afterwards: no bar is left', async () => {
     const s = await swappedAndDeleted();
+
     await remove(s, 'Оплата');
     expect(statuses()).toEqual([]);
   });
@@ -178,13 +195,16 @@ describe('S-3: exporting the whole project', () => {
       `Проверьте, что файл на месте и доступен для чтения. Файл: ${PATH}`,
     ],
   ];
+
   it.each(rows)('%s, %s', async (_name, content, format, lang, told) => {
     initI18n(lang);
     const w = await shop();
     const { st, project } = await w.open();
     const current = ok(await loadSchema(st, project, D.id));
+
     await w.put(A.file, content);
     const before = await w.snap();
+
     render(
       <AppContextProvider value={fakeAppContext({ storage: st, projectsRoot: w.root })}>
         <ExportDialog
@@ -197,6 +217,7 @@ describe('S-3: exporting the whole project', () => {
       </AppContextProvider>,
     );
     const user = userEvent.setup();
+
     await user.click(await screen.findByRole('radio', { name: WHOLE[lang] }));
     await user.click(screen.getByTestId(`export-format-${format}`));
     st.log = [];

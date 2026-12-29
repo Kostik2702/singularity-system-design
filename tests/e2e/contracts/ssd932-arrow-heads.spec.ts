@@ -9,6 +9,7 @@ import { tid } from '../editor/support';
 import { clickEdge, enterContracts, http, openWorld, setTheme, type World } from './support/world';
 
 const SCALE = 4;
+
 test.use({ locale: 'en-US', deviceScaleFactor: SCALE });
 
 type Theme = 'dark' | 'light';
@@ -55,23 +56,29 @@ async function openSheet(page: Page, theme: Theme): Promise<void> {
   await setTheme(page, theme);
   await page.emulateMedia({ forcedColors: 'active', colorScheme: theme });
 }
+
 async function openHttp(page: Page, theme: Theme): Promise<Locator> {
   await openSheet(page, theme);
   await clickEdge(page, 'eh');
   await enterContracts(page);
   const row = page.locator('[data-row-key]').first();
+
   await expect(row).toBeVisible();
   await page.mouse.move(0, 0);
+
   return row;
 }
+
 async function openChain(page: Page, theme: Theme): Promise<Locator> {
   await openSheet(page, theme);
   await clickEdge(page, 'e1');
   await clickEdge(page, 'e2', 'Shift');
   await enterContracts(page);
   const row = page.locator('[data-row-key]').first();
+
   await expect(row).toBeVisible();
   await page.mouse.move(0, 0);
+
   return row;
 }
 
@@ -102,14 +109,26 @@ async function arrows(page: Page, root: Locator): Promise<Arrow[]> {
       const r = line.getBoundingClientRect();
       const heads = (['::before', '::after'] as const).flatMap((which) => {
         const s = getComputedStyle(line, which);
-        if (s.content !== '""' || s.position !== 'absolute') return [];
+
+        if (s.content !== '""' || s.position !== 'absolute') {
+          return [];
+        }
+
         // `border-box`: рамки, из которых нарисован наконечник, уже входят в размер
-        if (s.boxSizing !== 'border-box') throw new Error(`box-sizing: ${s.boxSizing}`);
+        if (s.boxSizing !== 'border-box') {
+          throw new Error(`box-sizing: ${s.boxSizing}`);
+        }
+
         const [width, height] = [px(s.width), px(s.height)];
         const x = r.x + px(own.borderLeftWidth) + px(s.left);
+
         return [{ x, y: r.y + px(own.borderTopWidth) + px(s.top), width, height }];
       });
-      if (heads.length === 0 || own.borderTopStyle === 'none') return [];
+
+      if (heads.length === 0 || own.borderTopStyle === 'none') {
+        return [];
+      }
+
       return [
         {
           x: r.x,
@@ -123,6 +142,7 @@ async function arrows(page: Page, root: Locator): Promise<Arrow[]> {
     }),
   );
   const result: Arrow[] = [];
+
   for (const line of found) {
     const clip = {
       x: Math.floor(line.x) - 4,
@@ -131,6 +151,7 @@ async function arrows(page: Page, root: Locator): Promise<Arrow[]> {
       height: 22,
     };
     const png = await page.screenshot({ clip, animations: 'disabled' });
+
     result.push(
       await page.evaluate(
         async ([base64, line, clip, scale]) => {
@@ -138,28 +159,41 @@ async function arrows(page: Page, root: Locator): Promise<Arrow[]> {
           const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
           const canvas = new OffscreenCanvas(image.width, image.height);
           const context = canvas.getContext('2d')!;
+
           context.drawImage(image, 0, 0);
           const { data, width } = context.getImageData(0, 0, image.width, image.height);
+
           type Rgb = [number, number, number];
           const point = (x: number, y: number): Rgb => {
             const k =
               (Math.floor((y - clip.y) * scale) * width + Math.floor((x - clip.x) * scale)) * 4;
+
             return [data[k]!, data[k + 1]!, data[k + 2]!];
           };
+
           const text = (c: Rgb) => `rgb(${c.join(', ')})`;
           const range = (from: number, to: number) => {
             const all: number[] = [];
-            for (let v = from + 0.5 / scale; v < to; v += 1 / scale) all.push(v);
+
+            for (let v = from + 0.5 / scale; v < to; v += 1 / scale) {
+              all.push(v);
+            }
+
             return all;
           };
+
           const common = (all: Rgb[]): Rgb => {
             const count = new Map<string, { n: number; c: Rgb }>();
+
             for (const c of all) {
               const was = count.get(text(c));
+
               count.set(text(c), { n: (was?.n ?? 0) + 1, c });
             }
+
             return [...count.values()].sort((a, b) => b.n - a.n)[0]!.c;
           };
+
           // фон: самый частый цвет вокруг линии вдали от наконечников
           const middle = range(line.x + line.width * 0.3, line.x + line.width * 0.7);
           const background = common(
@@ -178,20 +212,28 @@ async function arrows(page: Page, root: Locator): Promise<Arrow[]> {
               end === 'right' ? h.x + h.width * part : h.x + h.width * (1 - part);
             const column = (part: number) => {
               const ys = range(h.y, h.y + h.height);
+
               return ys.filter((y) => inked(point(at(part), y))).length / ys.length;
             };
+
             const colors = new Set<string>();
+
             for (const part of [0.15, 0.3, 0.45, 0.6]) {
               const half = (h.height / 2) * (1 - part) - 1;
               const mid = h.y + h.height / 2;
-              for (const y of range(mid - half, mid + half)) colors.add(text(point(at(part), y)));
+
+              for (const y of range(mid - half, mid + half)) {
+                colors.add(text(point(at(part), y)));
+              }
             }
+
             return {
               end,
               columns: [column(0.125), column(0.5), column(0.75)] as [number, number, number],
               colors: [...colors],
             };
           });
+
           return {
             dashed: line.dashed,
             // у пунктира часть точек - фон и сглаженные концы штрихов
@@ -204,16 +246,20 @@ async function arrows(page: Page, root: Locator): Promise<Arrow[]> {
       ),
     );
   }
+
   return result;
 }
 
 const colorOf = (page: Page, name: string): Promise<string> =>
   page.evaluate((name) => {
     const i = document.createElement('i');
+
     i.style.cssText = `forced-color-adjust:none;background-color:${name}`;
     document.body.append(i);
     const got = getComputedStyle(i).backgroundColor;
+
     i.remove();
+
     return got;
   }, name);
 
@@ -225,19 +271,23 @@ async function expectArrows(
   want: { ends: End[]; dashed: boolean }[],
 ): Promise<Arrow[]> {
   const got = await arrows(page, root);
+
   expect(
     got.map((a) => ({ ends: a.heads.map((h) => h.end).sort(), dashed: a.dashed })),
     `${name}: стрелки`,
   ).toEqual(want);
   // режим действует в самом снимке: фон системный
   const system = await Promise.all(['Canvas', 'ButtonFace'].map((one) => colorOf(page, one)));
+
   for (const [i, arrow] of got.entries()) {
     expect(system, `${name}, стрелка ${i}: фон в снимке`).toContain(arrow.background);
     expect(arrow.line, `${name}, стрелка ${i}: один цвет линии`).toHaveLength(1);
     expect(arrow.line[0]).not.toBe(arrow.background);
+
     for (const head of arrow.heads) {
       const say = `${name}, стрелка ${i}, наконечник ${head.end}: столбцы ${head.columns.join(' / ')}`;
       const [base, middle, tip] = head.columns;
+
       // треугольник в этих местах закрывает 7/8, 1/2 и 1/4 высоты, квадрат - всю. Самый конец острия не берётся:
       // в полном виде через него идёт линия жизни того же цвета. Допуск - половина пикселя на привязку к точкам
       expect(Math.abs(base - 7 / 8), say).toBeLessThan(0.15);
@@ -246,6 +296,7 @@ async function expectArrows(
       expect(head.colors, `${say}: цвет`).toEqual(arrow.line);
     }
   }
+
   return got;
 }
 
@@ -259,6 +310,7 @@ for (const theme of THEMES) {
     const row = await openHttp(page, theme);
     // отправитель слева, получатель справа
     const cards = tid(page, 'contracts-sides').locator('[data-end]');
+
     expect(await cards.evaluateAll((all) => all.map((e) => e.getAttribute('data-end')))).toEqual([
       'a',
       'b',
@@ -269,6 +321,7 @@ for (const theme of THEMES) {
     await page.addStyleTag({ content: '[data-row-key] { color: LinkText; }' });
     const link = await colorOf(page, 'LinkText');
     const inRow = await expectArrows(page, row, 'строка другого цвета', [RIGHT, LEFT]);
+
     expect(inRow.map((a) => a.line[0])).toEqual([link, link]);
     await row.click();
     await expect(tid(page, 'contract-detail')).toBeVisible();
@@ -277,11 +330,15 @@ for (const theme of THEMES) {
       RIGHT,
       LEFT,
     ]);
-    for (const arrow of inDetail) expect(arrow.line[0]).not.toBe(link);
+
+    for (const arrow of inDetail) {
+      expect(arrow.line[0]).not.toBe(link);
+    }
   });
 
   test(`S-1 цепочка через очередь: шапка и строка, палитра ${theme}`, async ({ page }) => {
     const row = await openChain(page, theme);
+
     await expectArrows(page, row, 'строка', [DASHED_RIGHT, DASHED_RIGHT]);
     await expectArrows(page, tid(page, 'contracts-sides'), 'шапка', [DASHED_RIGHT, DASHED_RIGHT]);
   });
@@ -298,7 +355,9 @@ for (const theme of THEMES) {
   test(`S-1 галерея, полный вид и строка: пунктир влево, палитра ${theme}`, async ({ page }) => {
     await openGallery(page, theme);
     await page.emulateMedia({ forcedColors: 'active', colorScheme: theme });
-    for (const name of ['full / 2 дорожки', 'compact'])
+
+    for (const name of ['full / 2 дорожки', 'compact']) {
       await expectArrows(page, item(page, `Sequence / ${name}`), name, [RIGHT, LEFT, DASHED_LEFT]);
+    }
   });
 }

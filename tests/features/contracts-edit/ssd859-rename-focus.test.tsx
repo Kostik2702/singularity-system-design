@@ -39,10 +39,12 @@ const values = (store: EditorStore, key: 'name' | 'channel') =>
   ['e1', 'e2'].map((id) => (doc(store).edges[id]![0] as unknown as Record<string, unknown>)[key]);
 const steps = (store: EditorStore): number => {
   let count = 0;
+
   while (store.getState().canUndo) {
     act(() => store.getState().undo());
     count++;
   }
+
   return count;
 };
 
@@ -57,6 +59,7 @@ function expectEditing() {
   expect(screen.getByTestId('contracts-view').dataset['level']).toBe('detail');
   expect(screen.getByTestId('contract-detail').dataset['editing']).toBe('true');
 }
+
 /** FR-1: фокус в поле, курсор в конце, ничего не выделено. */
 function expectCaretAtEnd(label: Label, value: string) {
   expect(document.activeElement).toBe(field(label));
@@ -88,11 +91,14 @@ async function open(
     ],
     { e1: [message('m1', own)], e2: copies === 2 ? [message('m2', own)] : [], e3: third },
   );
+
   mount(store, { kind: 'edge', edgeId: 'e1' });
   await user.click(rowButton((await screen.findAllByTestId('contract-row'))[0]!));
   await user.click(await screen.findByRole('button', { name: 'Edit' }));
+
   return { user, store };
 }
+
 /** Дописать в поле и открыть вопрос клавишей Enter: фокус на «Переименовать». */
 async function ask(user: User, label: Label = NAME, text = 'X') {
   await user.type(field(label), text);
@@ -111,10 +117,17 @@ describe('S-1 после «Переименовать» фокус в том п�
   ] as const) {
     it(`${label}, ${how}`, async () => {
       const { user, store } = await open();
+
       await ask(user, label);
-      if (how === 'мышь') await user.click(button('Rename'));
-      else await user.keyboard(how === 'Enter' ? '{Enter}' : ' ');
+
+      if (how === 'мышь') {
+        await user.click(button('Rename'));
+      } else {
+        await user.keyboard(how === 'Enter' ? '{Enter}' : ' ');
+      }
+
       const value = label === NAME ? 'OrderCreatedX' : 'ordersX';
+
       expect(question()).toBeNull();
       expect(values(store, label === NAME ? 'name' : 'channel')).toEqual([value, value]);
       expectCaretAtEnd(label, value);
@@ -132,6 +145,7 @@ describe('S-2 после переименования клавиши дейст�
   ] as const) {
     it(`${label}, ${key}`, async () => {
       const { user, store } = await open();
+
       await ask(user, label);
       await user.keyboard('{Enter}');
       await user.keyboard(`{${key}}`);
@@ -142,6 +156,7 @@ describe('S-2 после переименования клавиши дейст�
           : field(target as Label),
       );
       const value = label === NAME ? 'OrderCreatedX' : 'ordersX';
+
       expect(field(label).value).toBe(value);
       expect(values(store, label === NAME ? 'name' : 'channel')).toEqual([value, value]);
       expect(question()).toBeNull();
@@ -169,6 +184,7 @@ describe('S-4 переименование, которое изменило бо
       const before = doc(store);
       const heard: string[] = [];
       const watch = new MutationObserver(() => heard.push(status() ?? ''));
+
       await user.clear(field(NAME));
       await ask(user, NAME, 'Taken');
       watch.observe(screen.getByRole('status'), {
@@ -193,6 +209,7 @@ describe('S-4 переименование, которое изменило бо
 it('S-5 команда отказала: набранное в поле, уход с поля снова задаёт вопрос', async () => {
   const { user, store } = await open();
   const before = doc(store);
+
   await ask(user);
   act(() =>
     store.setState({
@@ -211,6 +228,7 @@ it('S-5 команда отказала: набранное в поле, ухо�
 describe('S-6 без «Переименовать» фокус ведёт себя по-прежнему', () => {
   it('одна связь: Tab записывает имя и ведёт на роль', async () => {
     const { user, store } = await open(undefined, [], 1);
+
     await user.type(field(NAME), 'X');
     await user.tab();
     expect(doc(store).edges['e1']![0]).toMatchObject({ name: 'OrderCreatedX' });
@@ -219,6 +237,7 @@ describe('S-6 без «Переименовать» фокус ведёт себ
 
   it('щелчок по «Названию» при открытом вопросе', async () => {
     const { user, store } = await open();
+
     await ask(user);
     await user.click(screen.getByLabelText('Title'));
     expect(question()).toBeNull();
@@ -229,6 +248,7 @@ describe('S-6 без «Переименовать» фокус ведёт себ
 
   it('«Вернуть»: прежнее имя выделено целиком', async () => {
     const { user, store } = await open();
+
     await ask(user);
     await user.click(button('Revert'));
     expect(question()).toBeNull();
@@ -241,6 +261,7 @@ describe('S-6 без «Переименовать» фокус ведёт себ
 
 it('S-7 повторный Ctrl+S не спрашивает, отмена не возвращает фокус в поле', async () => {
   const { user, store } = await open();
+
   await user.type(field(NAME), 'X');
   ctrlS();
   await user.click(button('Rename'));
@@ -264,14 +285,22 @@ describe('S-9 Enter в самом поле подтверждает открыт
   ] as const) {
     it(`вопрос открыл ${how}, затем «${extra}»`, async () => {
       const { user, store } = await open();
+
       await user.type(field(NAME), 'X');
-      if (how === 'Ctrl+S') ctrlS();
-      else {
+
+      if (how === 'Ctrl+S') {
+        ctrlS();
+      } else {
         await user.tab();
         await user.tab({ shift: true });
       }
+
       expect(document.activeElement).toBe(field(NAME));
-      if (extra !== '') await user.keyboard(extra);
+
+      if (extra !== '') {
+        await user.keyboard(extra);
+      }
+
       expect(question()).toBeTruthy();
       await user.keyboard('{Enter}');
       expect(question()).toBeNull();
@@ -285,6 +314,7 @@ describe('S-9 Enter в самом поле подтверждает открыт
 
 it('кнопка «Переименовать» при набранном, равном значению: вопрос закрыт, фокус в поле, шагов нет', async () => {
   const { user, store } = await open();
+
   await user.type(field(NAME), 'X');
   ctrlS();
   await user.keyboard('{Backspace}');
@@ -301,12 +331,18 @@ describe('набранное равно значению, а в очереди �
     it(how, async () => {
       const { user, store } = await open({}, [message('m3', { description: 'When paid' })]);
       const before = doc(store);
+
       await user.type(field(NAME), 'X');
       ctrlS();
       await user.keyboard('{Backspace}');
       expect(question()).toBeTruthy();
-      if (how === 'Enter в поле') await user.keyboard('{Enter}');
-      else await user.click(button('Rename'));
+
+      if (how === 'Enter в поле') {
+        await user.keyboard('{Enter}');
+      } else {
+        await user.click(button('Rename'));
+      }
+
       expect(question()).toBeNull();
       expectCaretAtEnd(NAME, 'OrderCreated');
       expect(status()).not.toContain('description filled in');
@@ -318,6 +354,7 @@ describe('набранное равно значению, а в очереди �
 
 it('S-10 автоповтор, пришедший в само поле при открытом вопросе, его не подтверждает', async () => {
   const { user, store } = await open();
+
   await user.click(field(NAME));
   // нажатие началось в поле: правило SSD-830 такой повтор пропускает, решает само поле
   fireEvent.keyDown(field(NAME), { key: 'Enter' });
@@ -339,9 +376,14 @@ describe('S-12 значение сменилось не из поля, вопр�
   ] as const) {
     it(`прежний шаг ${what}`, async () => {
       const { user, store } = await open();
+
       await ask(user, NAME, 'A');
       await user.click(button('Rename'));
-      if (what === 'возвращён') act(() => store.getState().undo());
+
+      if (what === 'возвращён') {
+        act(() => store.getState().undo());
+      }
+
       act(() => field(NAME).focus());
       await user.keyboard('{End}X');
       ctrlS();
@@ -359,16 +401,27 @@ describe('S-12 значение сменилось не из поля, вопр�
 
 const undo = (store: EditorStore) => act(() => store.getState().undo());
 const redo = (store: EditorStore) => act(() => store.getState().redo());
+
 /** Имя уже меняли на «…A» (`undone` - и отменили), открыт вопрос о следующем «X», фокус на кнопке вопроса. */
 async function askAgain(on: 'Rename' | 'Revert', undone = false) {
   const { user, store } = await open();
+
   await ask(user, NAME, 'A');
   await user.keyboard('{Enter}');
-  if (undone) undo(store);
+
+  if (undone) {
+    undo(store);
+  }
+
   await user.keyboard('{End}');
   await ask(user);
-  if (on === 'Revert') await user.tab();
+
+  if (on === 'Revert') {
+    await user.tab();
+  }
+
   expect(document.activeElement).toBe(button(on));
+
   return { user, store };
 }
 
@@ -382,9 +435,12 @@ describe('AC-7 вопрос закрыла смена значения, фоку
     ] as const) {
       it(`«${on}», ${what}: фокус в поле, Esc и Tab действуют в правке`, async () => {
         const { user, store } = await askAgain(on, what === 'повтор');
-        if (what === 'отмена') undo(store);
-        else if (what === 'повтор') redo(store);
-        else {
+
+        if (what === 'отмена') {
+          undo(store);
+        } else if (what === 'повтор') {
+          redo(store);
+        } else {
           act(
             () =>
               void store.getState().dispatch({
@@ -396,6 +452,7 @@ describe('AC-7 вопрос закрыла смена значения, фоку
               }),
           );
         }
+
         expect(question()).toBeNull();
         expectCaretAtEnd(NAME, value);
         await user.keyboard('{Escape}');
@@ -411,6 +468,7 @@ describe('AC-7 вопрос закрыла смена значения, фоку
 
   it('после этого поле фокус больше не забирает: значение сменилось позже', async () => {
     const { user, store } = await askAgain('Rename');
+
     undo(store);
     expectCaretAtEnd(NAME, 'OrderCreated');
     await user.click(screen.getByLabelText('Title'));
@@ -421,6 +479,7 @@ describe('AC-7 вопрос закрыла смена значения, фоку
 
   it('щелчок мимо снял вопрос: фокус в поле не возвращается ни сразу, ни при смене значения', async () => {
     const { store } = await askAgain('Rename');
+
     // только нажатие: фокус, который переводит сам щелчок, скрыл бы возврат в поле
     act(() => void fireEvent.pointerDown(document.body));
     expect(question()).toBeNull();
@@ -432,8 +491,10 @@ describe('AC-7 вопрос закрыла смена значения, фоку
 
   it('Tab с последней кнопки вопроса: «Вернуть», фокус на следующем элементе и там остаётся', async () => {
     const { user, store } = await askAgain('Revert');
+
     await user.tab();
     const next = screen.getByRole('radio', { name: 'publishes' });
+
     expect(question()).toBeNull();
     expect(document.activeElement).toBe(next);
     expect(values(store, 'name')).toEqual(['OrderCreatedA', 'OrderCreatedA']);
@@ -443,6 +504,7 @@ describe('AC-7 вопрос закрыла смена значения, фоку
 
   it('сообщение исчезло вместе с вопросом: показан список, фокус не потерян', async () => {
     const { user, store } = await open();
+
     act(
       () =>
         void store.getState().dispatch({ type: 'removeContract', edgeId: 'e1', contractId: 'm1' }),
@@ -468,6 +530,7 @@ describe('AC-8 клавиша составного ввода (IME) вопрос
 
     it(`${title}: две связи, вопроса нет`, async () => {
       const { user, store } = await open();
+
       await user.type(field(NAME), 'X');
       press('Enter');
       expect(question()).toBeNull();
@@ -480,6 +543,7 @@ describe('AC-8 клавиша составного ввода (IME) вопрос
 
     it(`${title}: две связи, вопрос открыт`, async () => {
       const { user, store } = await open();
+
       await user.type(field(NAME), 'X');
       ctrlS();
       press('Enter');
@@ -494,6 +558,7 @@ describe('AC-8 клавиша составного ввода (IME) вопрос
 
     it(`${title}: одна связь`, async () => {
       const { user, store } = await open(undefined, [], 1);
+
       await user.type(field(NAME), 'X');
       press('Enter');
       press('Escape');
@@ -508,6 +573,7 @@ describe('AC-8 клавиша составного ввода (IME) вопрос
 
 it('AC-9 вопрос открыт, набранное равно значению: Esc в поле закрывает вопрос, правка открыта', async () => {
   const { user, store } = await open();
+
   await user.type(field(NAME), 'X');
   ctrlS();
   await user.keyboard('{Backspace}');

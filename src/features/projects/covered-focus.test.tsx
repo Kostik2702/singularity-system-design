@@ -16,6 +16,7 @@ afterEach(cleanup);
 
 it('takes no focus while a window is above it, and takes it once the window is gone', async () => {
   const storage = new MemoryStorage();
+
   await createProject(storage, ROOT, 'Alpha');
   const value = fakeAppContext({ storage, projectsRoot: ROOT });
   const view = (covered: boolean) => (
@@ -25,6 +26,7 @@ it('takes no focus while a window is above it, and takes it once the window is g
   );
   const { rerender } = render(view(true));
   const row = await screen.findByTestId('project-row');
+
   expect(document.activeElement).toBe(document.body);
   rerender(view(false));
   expect(document.activeElement).toBe(row);

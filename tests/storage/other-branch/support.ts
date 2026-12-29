@@ -49,26 +49,42 @@ export const pathsOf = (doc: { edges: Record<string, unknown> }): string[] =>
   Object.values(doc.edges).flatMap((list) => (list as { path: string }[]).map((c) => c.path));
 
 const roots: string[] = [];
+
 export async function cleanup(): Promise<void> {
-  for (const root of roots.splice(0)) await fs.rm(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    await fs.rm(root, { recursive: true, force: true });
+  }
 }
+
 export async function shop(kind: Kind, seeds: readonly Seed[]): Promise<World> {
   let inner: StorageAdapter = new MemoryStorage();
   let root = '/work';
+
   if (kind === 'disk') {
     inner = new NodeFsAdapter();
     root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ssd-804-')));
     roots.push(root);
-  } else await inner.mkdir(root);
+  } else {
+    await inner.mkdir(root);
+  }
+
   return makeWorld(inner, root, seeds);
 }
+
 export const putBytes = (w: World, rel: string, content: string | Uint8Array): Promise<void> =>
   w.inner.writeBytes(w.path(rel), Buffer.from(content as string));
 /** What `git checkout` does to the files it tracks: project.json and the schema files. The contracts files stay. */
 export async function checkout(w: World, seeds: readonly Seed[]): Promise<void> {
-  for (const name of await w.names())
-    if (!name.includes('.contracts.')) await w.remove(`schemas/${name}`);
-  for (const seed of seeds) await w.put(seed.file, text(schemaOf(seed.id, seed.name)));
+  for (const name of await w.names()) {
+    if (!name.includes('.contracts.')) {
+      await w.remove(`schemas/${name}`);
+    }
+  }
+
+  for (const seed of seeds) {
+    await w.put(seed.file, text(schemaOf(seed.id, seed.name)));
+  }
+
   await w.edit(() => seeds.map(({ id, file, name }) => ({ id, file, name })));
 }
 
@@ -77,20 +93,29 @@ export const copyNames = async (w: World): Promise<string[]> =>
 /** The bytes of every copy, in the order of the names. */
 export async function copies(w: World): Promise<string[]> {
   const snap = await w.snap();
+
   return (await copyNames(w)).map((n) => snap[`schemas/${n}`]!);
 }
+
 export const bytesAt = async (w: World, rel: string): Promise<string | undefined> =>
   (await w.snap())[rel];
 /** The contracts at the place are those of the schema, with the one path the test wrote. */
 export async function expectMine(w: World, id: string, mark: string, rel = PLACE): Promise<void> {
   expect(JSON.parse(await w.get(rel))).toEqual(contractsOf(id, mark));
 }
+
 /** The window reads the contracts of the schema; gives the base of its first write. */
 export async function read(one: Window, id: string) {
   const answer = await one.loadContracts(id);
-  if (!answer.ok) return expect.fail(JSON.stringify(answer.error));
+
+  if (!answer.ok) {
+    return expect.fail(JSON.stringify(answer.error));
+  }
+
   one.st.log = [];
+
   return answer.value;
 }
+
 export const callsOf = (w: World, one: Window): string[] =>
   one.st.log.map((c) => `${c.op} ${c.path.slice(w.dir.length + 1) || '.'}`);

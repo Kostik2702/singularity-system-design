@@ -27,9 +27,13 @@ const NFC = 'café';
 const NFD = 'café';
 
 function ok<T>(r: { ok: true; value: T } | { ok: false; error: unknown }): T {
-  if (!r.ok) throw new Error(`expected ok, got ${JSON.stringify(r.error)}`);
+  if (!r.ok) {
+    throw new Error(`expected ok, got ${JSON.stringify(r.error)}`);
+  }
+
   return r.value;
 }
+
 type Err = {
   code: string;
   path?: string;
@@ -38,10 +42,15 @@ type Err = {
   clash?: string;
   ownerFile?: string;
 };
+
 function err(r: { ok: boolean }): Err {
-  if (r.ok) throw new Error(`expected error, got ${JSON.stringify(r)}`);
+  if (r.ok) {
+    throw new Error(`expected error, got ${JSON.stringify(r)}`);
+  }
+
   return (r as unknown as { error: Err }).error;
 }
+
 const cText = (schemaId: string, tag = '') =>
   `{\n  "formatVersion": 1,\n  "schemaId": ${JSON.stringify(schemaId)},\n  "edges": {\n    "e_1": [\n      {\n        "id": "c_1",\n        "form": "http",\n        "method": "GET",\n        "path": "/x${tag}"\n      }\n    ]\n  }\n}\n`;
 const docOf = (schemaId: string, tag = 'n') =>
@@ -59,36 +68,55 @@ interface World {
   schemas: string;
 }
 const worlds: Backend[] = [];
+
 afterEach(async () => {
-  for (const b of worlds.splice(0)) await b.cleanup();
+  for (const b of worlds.splice(0)) {
+    await b.cleanup();
+  }
 });
+
 async function world(kind: 'memory' | 'disk'): Promise<World> {
   let st!: ScriptedStorage;
   const b = await createBackend(kind, (s) => (st = new ScriptedStorage(s)));
+
   worlds.push(b);
   const p = ok(await createProject(b.adapter, b.root, 'Proj', at(T0)));
+
   return { b, a: b.adapter, st, dir: p.dir, schemas: b.adapter.join(p.dir, 'schemas') };
 }
+
 const pjPath = (w: World) => w.a.join(w.dir, 'project.json');
+
 /** Schemas made through the product (names S0, S1, ...), then their `file` fields rewritten by hand. */
 async function projectWith(w: World, files: string[]): Promise<Project> {
   let p = ok(await openProject(w.a, w.dir));
-  for (let i = 0; i < files.length; i++)
+
+  for (let i = 0; i < files.length; i++) {
     p = ok(await createSchema(w.a, p, `S${i}`, at(T0))).project;
+  }
+
   const m = JSON.parse(await w.a.readText(pjPath(w)));
+
   for (let i = 0; i < files.length; i++) {
     const old = m.schemas[i].file as string;
     const text = await w.a.readText(w.a.join(w.dir, old));
+
     await w.a.remove(w.a.join(w.dir, old));
     m.schemas[i].file = files[i];
     const segs = files[i]!.split('/');
-    if (segs.length > 2 || segs[0] !== 'schemas')
+
+    if (segs.length > 2 || segs[0] !== 'schemas') {
       await w.a.mkdir(w.a.join(w.dir, ...segs.slice(0, -1)));
+    }
+
     await w.a.writeText(w.a.join(w.dir, ...segs), text);
   }
+
   await w.a.writeText(pjPath(w), JSON.stringify(m, null, 2) + '\n');
+
   return ok(await openProject(w.a, w.dir));
 }
+
 /** Every file of the project folder with its text: the oracle of "nothing read into a write, nothing new". */
 const snapshot = (w: World) => w.b.tree(w.dir);
 /** Storage calls that touch the disk (join is not logged). */
@@ -127,10 +155,13 @@ for (const [label, fileA, fileB, kinds] of PAIRS) {
             { id: string; name: string; file: string },
             { id: string; name: string; file: string },
           ];
+
           // C lies on disk under the first entry's name and claims the first entry
           await w.a.writeText(w.a.join(w.dir, ...cOf(ea.file).split('/')), cText(ea.id));
           const before = await snapshot(w);
+
           w.st.log.length = 0;
+
           for (const [own, other] of [
             [ea, eb],
             [eb, ea],
@@ -146,6 +177,7 @@ for (const [label, fileA, fileB, kinds] of PAIRS) {
               });
             }
           }
+
           expect(io(w)).toEqual([]);
           expect(await snapshot(w)).toEqual(before);
         });
@@ -158,14 +190,17 @@ for (const [label, fileA, fileB, kinds] of PAIRS) {
           const dead = p.manifest.schemas[gone]!;
           const live = p.manifest.schemas[1 - gone]!;
           const cPath = w.a.join(w.dir, ...cOf(live.file).split('/'));
+
           await w.a.writeText(cPath, cText(live.id, 'live'));
           expect(err(await loadContracts(w.a, p, live.id)).clash).toBe('contracts');
           expect(err(await loadContracts(w.a, p, dead.id)).clash).toBe('contracts');
           await expectNameKeepsAtDelete(w.a, p, dead.id, cPath);
           const after = ok(await deleteSchema(w.a, p, dead.id, at(T1)));
+
           expect(after.manifest.schemas.map((e) => e.id)).toEqual([live.id]);
           expect(await w.a.readText(cPath)).toBe(cText(live.id, 'live'));
           const read = ok(await loadContracts(w.a, after, live.id));
+
           expect(read.kind).toBe('ours');
           const saved = ok(
             await saveContracts(
@@ -179,6 +214,7 @@ for (const [label, fileA, fileB, kinds] of PAIRS) {
           );
           const reopened = ok(await openProject(w.a, w.dir));
           const again = ok(await loadContracts(w.a, reopened, live.id));
+
           expect(again.kind).toBe('ours');
           expect(again.kind === 'ours' && again.doc.edges).toEqual({
             e_1: [{ id: 'c_1', form: 'http', method: 'GET', path: '/xnew' }],
@@ -198,15 +234,19 @@ for (const kind of ['memory', 'disk'] as const) {
       // on APFS "a" and "A" are one schema file; the manifest still lists three entries
       const p = await projectWith(w, ['schemas/a.json', 'schemas/a', 'schemas/A']);
       const ids = p.manifest.schemas.map((e) => e.id);
+
       w.st.log.length = 0;
+
       for (const id of ids) {
         const e = err(await loadContracts(w.a, p, id));
+
         expect(e.code).toBe('contracts_path_conflict');
         expect(e.clash).toBe('contracts');
         expect(ids.filter((x) => x !== id)).toContain(e.ownerId);
         // ownerFile is the schema file of exactly that owner entry
         expect(e.ownerFile).toBe(p.manifest.schemas.find((x) => x.id === e.ownerId)!.file);
       }
+
       expect(io(w)).toEqual([]);
     });
 
@@ -214,6 +254,7 @@ for (const kind of ['memory', 'disk'] as const) {
       const w = await world(kind);
       const p = await projectWith(w, ['schemas/a.json', 'schemas/b']);
       const [ea, eb] = p.manifest.schemas;
+
       await w.a.writeText(w.a.join(w.schemas, 'a.contracts.json'), cText(ea!.id));
       expect(ok(await loadContracts(w.a, p, ea!.id)).kind).toBe('ours');
       expect(ok(await loadContracts(w.a, p, eb!.id)).kind).toBe('absent');
@@ -230,6 +271,7 @@ for (const kind of ['memory', 'disk'] as const) {
       const w = await world(kind);
       const p = await projectWith(w, ['schemas/a.json']);
       const id = p.manifest.schemas[0]!.id;
+
       await w.a.writeText(w.a.join(w.schemas, 'a.contracts.json'), cText(id));
       expect(ok(await loadContracts(w.a, p, id)).kind).toBe('ours');
       ok(await setAsideContracts(w.a, p, id, at(T1)));
@@ -238,8 +280,10 @@ for (const kind of ['memory', 'disk'] as const) {
     it('N3 schemas/a.json + schemas/sub/a: different folders, different C, no conflict', async () => {
       const w = await world(kind);
       const p = await projectWith(w, ['schemas/a.json', 'schemas/sub/a']);
-      for (const e of p.manifest.schemas)
+
+      for (const e of p.manifest.schemas) {
         expect(ok(await loadContracts(w.a, p, e.id)).kind).toBe('absent');
+      }
     });
 
     it('N4 old conflict (C is the schema file of another entry) has no clash field', async () => {
@@ -247,6 +291,7 @@ for (const kind of ['memory', 'disk'] as const) {
       const p = await projectWith(w, ['schemas/x.json', 'schemas/x.contracts.json']);
       const [ex, ez] = p.manifest.schemas;
       const e = err(await loadContracts(w.a, p, ex!.id));
+
       expect(e).toEqual({
         code: 'contracts_path_conflict',
         path: w.a.join(w.schemas, 'x.contracts.json'),
@@ -259,8 +304,10 @@ for (const kind of ['memory', 'disk'] as const) {
       const w = await world(kind);
       const p = await projectWith(w, ['schemas/x.json', 'schemas/x', 'schemas/x.contracts.json']);
       const [ex, ey, ez] = p.manifest.schemas;
+
       for (const id of [ex!.id, ey!.id]) {
         const e = err(await loadContracts(w.a, p, id));
+
         expect(e.ownerId).toBe(ez!.id);
         expect(e).not.toHaveProperty('clash');
         expect(e).not.toHaveProperty('ownerFile');
@@ -272,8 +319,10 @@ for (const kind of ['memory', 'disk'] as const) {
       const p = await projectWith(w, ['schemas/a.json', 'schemas/a']);
       const id = p.manifest.schemas[0]!.id;
       const before = await snapshot(w);
+
       w.st.log.length = 0;
       const seen = new Set<string>();
+
       for (let i = 0; i < 3; i++) {
         seen.add(
           JSON.stringify(
@@ -282,6 +331,7 @@ for (const kind of ['memory', 'disk'] as const) {
         );
         seen.add(JSON.stringify(err(await loadContracts(w.a, p, id))));
       }
+
       expect(seen.size).toBe(1);
       expect(io(w)).toEqual([]);
       expect(await snapshot(w)).toEqual(before);
@@ -299,8 +349,10 @@ describe('[disk] exploratory: what the disk itself folds', () => {
     '%s: a file written under one name is read under the other as the disk folds them, and stays as it was',
     async (_label, a, b) => {
       const w = await world('disk');
+
       await fs.writeFile(path.join(w.schemas, a), 'x');
       const read = await fs.readFile(path.join(w.schemas, b), 'utf8').catch(() => 'MISSING');
+
       expect(await fs.readdir(w.schemas)).toEqual([a]);
       expect(await fs.readFile(path.join(w.schemas, a), 'utf8')).toBe('x');
       expect(read).toBe((await mustFold(w.schemas, a, b)) ? 'x' : 'MISSING');

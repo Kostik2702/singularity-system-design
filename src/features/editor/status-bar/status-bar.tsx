@@ -58,6 +58,7 @@ export function StatusBar(props: StatusBarProps) {
   const autosaveId = useId();
   // "Unsaved" is the one state that waits for the person: it gets a mark besides the colour
   const needsSave = saveState === 'dirty' && !autosave;
+
   return (
     <footer className="flex min-h-7 flex-wrap items-center gap-4 border-t border-border bg-panel px-3 text-caption text-muted">
       <span

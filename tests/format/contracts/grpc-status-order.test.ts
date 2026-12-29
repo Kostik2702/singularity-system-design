@@ -44,6 +44,7 @@ describe('gRPC statuses: order of the 16 codes', () => {
 
   it('errors in reverse order come out in numeric-code order, in outcomes and in the flow tags', () => {
     const d = grpc([...BY_NUMERIC_CODE].reverse());
+
     expect(d.outcomes.errors).toEqual(BY_NUMERIC_CODE);
     expect(d.flow!.arrows[0]!.tags.map((t) => t.text)).toEqual(BY_NUMERIC_CODE);
     expect(d.flow!.arrows[0]!.tags.every((t) => t.tone === 'danger')).toBe(true);
@@ -52,8 +53,10 @@ describe('gRPC statuses: order of the 16 codes', () => {
   it('INTERNAL (13) goes before UNAVAILABLE (14) whichever way they arrive; and so does every adjacent pair', () => {
     expect(grpc(['UNAVAILABLE', 'INTERNAL']).outcomes.errors).toEqual(['INTERNAL', 'UNAVAILABLE']);
     expect(grpc(['INTERNAL', 'UNAVAILABLE']).outcomes.errors).toEqual(['INTERNAL', 'UNAVAILABLE']);
+
     for (let i = 0; i + 1 < BY_NUMERIC_CODE.length; i++) {
       const pair = [BY_NUMERIC_CODE[i + 1]!, BY_NUMERIC_CODE[i]!];
+
       expect(grpc(pair).outcomes.errors).toEqual([BY_NUMERIC_CODE[i], BY_NUMERIC_CODE[i + 1]]);
     }
   });
@@ -62,6 +65,7 @@ describe('gRPC statuses: order of the 16 codes', () => {
     const shuffled = [13, 2, 15, 0, 9, 4, 11, 6, 1, 14, 7, 3, 12, 5, 10, 8].map(
       (i) => BY_NUMERIC_CODE[i]!,
     );
+
     expect(new Set(shuffled).size).toBe(16);
     expect(grpc(shuffled).outcomes.errors).toEqual(BY_NUMERIC_CODE);
     expect(grpc(['MY_NEW_STATUS', 'UNAVAILABLE', 'CANCELLED']).outcomes.errors).toEqual([

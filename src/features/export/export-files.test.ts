@@ -30,6 +30,7 @@ function manifest(files: string[]): ProjectFile {
 async function namesFor(format: ExportFormat, files: string[], id = 'sch_1') {
   const storage = new MemoryStorage();
   const schema = sampleSchema();
+
   schema.id = id;
   const written = await runExport({
     storage,
@@ -41,6 +42,7 @@ async function namesFor(format: ExportFormat, files: string[], id = 'sch_1') {
     labels: LABELS,
     renderer,
   });
+
   return written;
 }
 
@@ -71,9 +73,11 @@ describe('the names of the exported files', () => {
     const stems = await Promise.all(
       (['markdown', 'png', 'svg'] as const).map(async (format) => {
         const [path] = await namesFor(format, files);
+
         return path?.replace(/\.[^.]+$/, '');
       }),
     );
+
     expect(new Set(stems).size).toBe(1);
   });
 });
@@ -108,6 +112,7 @@ describe('the name of one exported schema is the one the project export gives it
   it('a text that fails to build is a render error with that name, nothing written', async () => {
     const { storage, schemas, request } = await wholeProject('markdown', ['schemas/index.json']);
     const broken = { ...schemas[0]! };
+
     Object.defineProperty(broken, 'nodes', {
       get: () => {
         throw new Error('boom');
@@ -115,6 +120,7 @@ describe('the name of one exported schema is the one the project export gives it
     });
     const one = { ...request, scope: 'currentDiagram' as const, schema: broken };
     const failure = await runExport(one).catch((e: unknown) => e);
+
     expect(failure).toMatchObject({ kind: 'render', path: '/out/index-2.md' });
     expect(await storage.exists('/out')).toBe(false);
   });
@@ -125,12 +131,16 @@ async function wholeProject(format: ExportFormat, files: string[]) {
   const storage = new MemoryStorage();
   const schemas = files.map((_, i): SchemaFile => {
     const node = { id: 'n', type: 'service', name: `node-${i}` };
+
     return { ...sampleSchema(), id: `sch_${i}`, name: `S${i}`, nodes: [node], edges: [] };
   });
+
   await storage.putFile('/p/project.json', JSON.stringify(manifest(files)));
+
   for (const [i, file] of files.entries()) {
     await storage.putFile(`/p/${file}`, JSON.stringify(schemas[i]));
   }
+
   const request = {
     storage,
     project: { dir: '/p', manifest: manifest(files) },
@@ -144,6 +154,7 @@ async function wholeProject(format: ExportFormat, files: string[]) {
       svg: async (job: { schema: SchemaFile }) => job.schema.nodes[0]!.name,
     },
   };
+
   return { storage, schemas, request };
 }
 
@@ -173,10 +184,13 @@ describe('the names of a whole-project export (SSD-809)', () => {
   ])('%j is written as %j, the index linking those names', async (files, names) => {
     const { storage, request } = await wholeProject('markdown', files);
     const written = await runExport(request);
+
     expect(written).toEqual(names.map((name) => `/out/${name}`));
     const index = await storage.readText('/out/index.md');
     const links = [...index.matchAll(/\]\((.*)\)$/gm)].map((m) => decodeURIComponent(m[1]!));
+
     expect(links).toEqual(names.slice(0, -1));
+
     for (const [i, name] of names.slice(0, -1).entries()) {
       expect(await storage.readText(`/out/${name}`)).toContain(`node-${i}`);
     }
@@ -185,6 +199,7 @@ describe('the names of a whole-project export (SSD-809)', () => {
   it('a picture keeps the name index and suffixes only a clash', async () => {
     const files = ['schemas/index.json', 'schemas/a/x.json', 'schemas/b/x.json'];
     const { storage, request } = await wholeProject('svg', files);
+
     expect(await runExport(request)).toEqual(['/out/index.svg', '/out/x.svg', '/out/x-2.svg']);
     expect(await storage.readText('/out/x-2.svg')).toBe('node-2');
   });
@@ -195,12 +210,14 @@ describe('the names of a whole-project export (SSD-809)', () => {
       'schemas/index.json',
     ]);
     const broken = { ...schemas[1]! };
+
     Object.defineProperty(broken, 'nodes', {
       get: () => {
         throw new Error('boom');
       },
     });
     const failure = await runExport({ ...request, schema: broken }).catch((e: unknown) => e);
+
     expect(failure).toMatchObject({ kind: 'render', path: '/out/index-2.md' });
     expect(await storage.exists('/out')).toBe(false);
   });
@@ -232,22 +249,27 @@ describe('the contracts modules of the Markdown export (NFR-08)', () => {
     loads.renderer = loads.labels = loads.namespace = 0;
     vi.doMock('../../export/contracts', async (original) => {
       loads.renderer += 1;
+
       return original();
     });
     vi.doMock('./contracts-labels', async (original) => {
       loads.labels += 1;
+
       return original();
     });
     vi.doMock('../../i18n', async (original) => {
       const actual = await original<typeof import('../../i18n')>();
+
       return {
         ...actual,
         ensureContractsNamespace: () => {
           loads.namespace += 1;
+
           return actual.ensureContractsNamespace();
         },
       };
     });
+
     return (await import('./export-files')).runExport;
   }
 
@@ -255,6 +277,7 @@ describe('the contracts modules of the Markdown export (NFR-08)', () => {
     const run = await freshRunExport();
     const storage = new MemoryStorage();
     const schema = sampleSchema();
+
     schema.id = 'sch_1';
     const written = await run({
       storage,
@@ -267,6 +290,7 @@ describe('the contracts modules of the Markdown export (NFR-08)', () => {
       renderer,
       readContracts: async () => ({ ok: true, value: value as never }),
     });
+
     return storage.readText(written[0]!);
   }
 
@@ -278,12 +302,14 @@ describe('the contracts modules of the Markdown export (NFR-08)', () => {
   it('an empty document loads none either, and gives the same bytes as no document', async () => {
     const bare = await exportWith(null);
     const emptied = await exportWith({ formatVersion: 1, schemaId: 'sch_1', edges: { e_x: [] } });
+
     expect(loads).toEqual({ renderer: 0, labels: 0, namespace: 0 });
     expect(emptied).toBe(bare);
   });
 
   it('a document with a contract loads them once each', async () => {
     const contract = { id: 'c', title: 'T' };
+
     await exportWith({ formatVersion: 1, schemaId: 'sch_1', edges: { e_x: [contract] } });
     expect(loads).toEqual({ renderer: 1, labels: 1, namespace: 1 });
   });
@@ -291,16 +317,25 @@ describe('the contracts modules of the Markdown export (NFR-08)', () => {
   it('a whole project: two schemas with contracts load them once in all, the one without none', async () => {
     const storage = new MemoryStorage();
     const created = await createProject(storage, '/projects', 'Shop');
-    if (!created.ok) throw new Error('createProject');
+
+    if (!created.ok) {
+      throw new Error('createProject');
+    }
+
     let project = created.value;
     const schemas: SchemaFile[] = [];
+
     for (const [name, edges] of [
       ['Alpha', [contractEdge]],
       ['Bare', [{ ...contractEdge, contractCount: undefined }]], // an edge with no contract: foreign ones would show on it
       ['Gamma', [contractEdge]],
     ] as const) {
       const added = await createSchema(storage, project, name);
-      if (!added.ok) throw new Error('createSchema');
+
+      if (!added.ok) {
+        throw new Error('createSchema');
+      }
+
       const onDisk: SchemaFile = {
         ...added.value.schema,
         nodes: [
@@ -311,19 +346,27 @@ describe('the contracts modules of the Markdown export (NFR-08)', () => {
         layout: { nodes: { n_a: { x: 0, y: 0 }, n_b: { x: 200, y: 0 } }, edges: {} },
       };
       const saved = await saveSchema(storage, added.value.project, onDisk);
-      if (!saved.ok) throw new Error('saveSchema');
+
+      if (!saved.ok) {
+        throw new Error('saveSchema');
+      }
+
       project = saved.value;
       schemas.push(onDisk);
     }
+
     const files = project.manifest.schemas.map((e) => e.file);
+
     for (const i of [0, 2]) {
       const doc = {
         formatVersion: 1,
         schemaId: schemas[i]!.id,
         edges: { e1: [{ id: 'c1', form: 'http', title: `T${i}`, method: 'POST', path: '/o' }] },
       };
+
       await storage.putFile(`${project.dir}/${contractsFileOf(files[i]!)}`, JSON.stringify(doc));
     }
+
     const run = await freshRunExport();
     const common = {
       storage,
@@ -334,6 +377,7 @@ describe('the contracts modules of the Markdown export (NFR-08)', () => {
       renderer,
     };
     const written = await run({ ...common, schema: schemas[1]!, folder: '/out' });
+
     expect(loads).toEqual({ renderer: 1, labels: 1, namespace: 1 });
     expect(await storage.readText(written[0]!)).toContain('T0');
     expect(await storage.readText(written[2]!)).toContain('T2');
@@ -342,6 +386,7 @@ describe('the contracts modules of the Markdown export (NFR-08)', () => {
     // without any contracts (the sheet function itself, not the export), as the project without a contracts file gives
     const reference = exportSchemaMarkdown(schemas[1]!, LABELS);
     const bare = await storage.readText(written[1]!);
+
     expect(bare).toBe(reference);
     expect(bare).not.toContain('T0');
 
@@ -349,8 +394,10 @@ describe('the contracts modules of the Markdown export (NFR-08)', () => {
     // file is an empty document, since a missing file reads as `io` here (`resetModules` gives the storage errors
     // a second class that the memory adapter, imported before it, does not throw)
     const emptyDoc = { formatVersion: 1, schemaId: schemas[1]!.id, edges: {} };
+
     await storage.putFile(`${project.dir}/${contractsFileOf(files[1]!)}`, JSON.stringify(emptyDoc));
     const other = await run({ ...common, schema: schemas[0]!, folder: '/out-open-alpha' });
+
     expect(await storage.readText(other[1]!)).toBe(reference);
   });
 });
@@ -364,13 +411,18 @@ describe('a chunk of the contracts export that does not load (SSD-566)', () => {
   it('is an ExportError of kind load, writes nothing, and the next export loads again', async () => {
     vi.resetModules();
     let failing = true;
+
     vi.doMock('./contracts-labels', async (original) => {
-      if (failing) throw new Error('chunk failed');
+      if (failing) {
+        throw new Error('chunk failed');
+      }
+
       return original();
     });
     const { runExport: run, ExportError } = await import('./export-files');
     const storage = new MemoryStorage();
     const schema = sampleSchema();
+
     schema.id = 'sch_1';
     const request = {
       storage,
@@ -393,12 +445,14 @@ describe('a chunk of the contracts export that does not load (SSD-566)', () => {
       }),
     };
     const failure = await run(request).catch((e: unknown) => e);
+
     expect(failure).toBeInstanceOf(ExportError);
     expect((failure as InstanceType<typeof ExportError>).kind).toBe('load');
     expect(await storage.exists('/out')).toBe(false);
 
     failing = false;
     const written = await run(request);
+
     expect(written).toHaveLength(1);
     expect(await storage.readText(written[0]!)).toContain('## Contracts');
   });
@@ -419,6 +473,7 @@ describe('the language of the export (SSD-964)', () => {
   async function markdownWith(language: string, then: 'en' | 'uk') {
     const storage = new MemoryStorage();
     const schema = sampleSchema();
+
     schema.id = 'sch_1';
     const written = await runExport({
       storage,
@@ -432,9 +487,11 @@ describe('the language of the export (SSD-964)', () => {
       renderer,
       readContracts: async () => {
         await setLanguage(then);
+
         return { ok: true, value: doc };
       },
     });
+
     return storage.readText(written[0]!);
   }
 
@@ -450,6 +507,7 @@ describe('the language of the export (SSD-964)', () => {
       // the strings of the language switched to are there, so the labels could be taken from them
       await ensureContractsNamespace(then);
       const text = await markdownWith(language, then);
+
       expect(text).toContain(expected);
       expect(text).not.toContain(other);
     },
@@ -460,16 +518,27 @@ describe('the language of the export (SSD-964)', () => {
     async (format) => {
       const storage = new MemoryStorage();
       const created = await createProject(storage, '/projects', 'Chat');
-      if (!created.ok) throw new Error('createProject');
+
+      if (!created.ok) {
+        throw new Error('createProject');
+      }
+
       let project = created.value;
       let schema: SchemaFile | undefined;
+
       for (const name of ['One', 'Two']) {
         const added = await createSchema(storage, project, name);
-        if (!added.ok) throw new Error('createSchema');
+
+        if (!added.ok) {
+          throw new Error('createSchema');
+        }
+
         project = added.value.project;
         schema = added.value.schema;
       }
+
       const asked: (string | undefined)[] = [];
+
       await runExport({
         storage,
         project,
@@ -482,10 +551,12 @@ describe('the language of the export (SSD-964)', () => {
         renderer: {
           png: async (job) => {
             asked.push(job.language);
+
             return new Uint8Array([1]);
           },
           svg: async (job) => {
             asked.push(job.language);
+
             return '<svg/>';
           },
         },

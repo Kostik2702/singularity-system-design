@@ -14,11 +14,17 @@ const FORMS = {
 
 function flatten(obj: object, prefix = ''): Record<string, unknown> {
   const out: Record<string, unknown> = {};
+
   for (const [k, v] of Object.entries(obj)) {
     const key = prefix ? `${prefix}.${k}` : k;
-    if (v !== null && typeof v === 'object') Object.assign(out, flatten(v, key));
-    else out[key] = v;
+
+    if (v !== null && typeof v === 'object') {
+      Object.assign(out, flatten(v, key));
+    } else {
+      out[key] = v;
+    }
   }
+
   return out;
 }
 
@@ -45,6 +51,7 @@ describe('пространство contracts: паритет языков', () =
           .map(baseOf),
       ),
     );
+
     for (const lang of ['en', 'ru', 'uk'] as const) {
       for (const base of pluralBases) {
         expect(formsOf(lang, base), `${lang}: ${base}`).toEqual([...FORMS[lang]].sort());
@@ -60,13 +67,16 @@ describe('пространство contracts: паритет языков', () =
         .filter((k) => baseOf(k) === base)
         .flatMap((k) => namesOf(flat[lang][k]));
     let seen = 0;
+
     for (const lang of ['en', 'ru', 'uk'] as const) {
       for (const [key, value] of Object.entries(flat[lang])) {
         const want = [...new Set(namesByBase('en', baseOf(key)))].sort();
+
         expect([...new Set(namesOf(value))].sort(), `${lang}: ${key}`).toEqual(want);
         seen += want.length;
       }
     }
+
     // контроль: разбор подстановки находит
     expect(seen).toBeGreaterThan(100);
   });
@@ -99,9 +109,11 @@ describe('пространство contracts: подписи экспорта (C
       for (const key of EXPORT_LABEL_KEYS) {
         expect(typeof flat[lang][`export.${key}`], `${lang}: export.${key}`).toBe('string');
       }
+
       const extra = Object.keys(flat[lang]).filter(
         (k) => k.startsWith('export.') && !EXPORT_LABEL_KEYS.includes(k.slice(7)),
       );
+
       expect(extra, `${lang}: лишние ключи export.*`).toEqual([]);
     }
   });

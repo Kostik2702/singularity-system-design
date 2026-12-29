@@ -106,7 +106,11 @@ const HAND = `{
 
 const parse = () => {
   const r = parseSchemaFile(HAND);
-  if (!r.ok) throw new Error(JSON.stringify(r.errors));
+
+  if (!r.ok) {
+    throw new Error(JSON.stringify(r.errors));
+  }
+
   return r.data;
 };
 
@@ -118,14 +122,18 @@ describe('SSD-175: ключи из Object.prototype', () => {
   it('модель держит незнакомые поля как собственные свойства', () => {
     const m = parse();
     const rec = m.layout.edges['toString'] as Record<string, unknown>;
-    for (const k of ['constructor', 'hasOwnProperty', 'toString', 'valueOf', '__defineGetter__'])
+
+    for (const k of ['constructor', 'hasOwnProperty', 'toString', 'valueOf', '__defineGetter__']) {
       expect(Object.hasOwn(rec, k)).toBe(true);
+    }
+
     expect(Object.hasOwn(m.layout.edges, 'hasOwnProperty')).toBe(true);
   });
 
   it('setEdgeWaypoints на связи toString с записью: незнакомые поля те же, изломы заменены', () => {
     const next = produce(parse(), (d) => setEdgeWaypoints(d, 'toString', [{ x: 9, y: 9 }]));
     const out = serializeSchema(next);
+
     expect(out).toBe(
       HAND.replace('"x": 1,\n            "y": 2,', '"x": 9,\n            "y": 9,').replace(
         /,\n {12}"constructor": 1,\n {12}"toString": \{\n {14}"a": 1\n {12}\}/,
@@ -140,13 +148,17 @@ describe('SSD-175: ключи из Object.prototype', () => {
     const noEntry = produce(base, (d) => {
       delete d.layout.edges['hasOwnProperty'];
     });
+
     expect(Object.hasOwn(noEntry.layout.edges, 'hasOwnProperty')).toBe(false);
     const empty = produce(noEntry, (d) => setEdgeWaypoints(d, 'hasOwnProperty', []));
+
     expect(Object.hasOwn(empty.layout.edges, 'hasOwnProperty')).toBe(false);
     const made = produce(noEntry, (d) => setEdgeWaypoints(d, 'hasOwnProperty', [{ x: 3, y: 4 }]));
+
     expect(Object.hasOwn(made.layout.edges, 'hasOwnProperty')).toBe(true);
     expect(made.layout.edges['hasOwnProperty']).toEqual({ waypoints: [{ x: 3, y: 4 }] });
     const out = JSON.parse(serializeSchema(made));
+
     expect(out.layout.edges.hasOwnProperty).toEqual({ waypoints: [{ x: 3, y: 4 }] });
     expect(({} as Record<string, unknown>)['waypoints']).toBeUndefined();
     // второй круг
@@ -157,6 +169,7 @@ describe('SSD-175: ключи из Object.prototype', () => {
     const out = JSON.parse(
       serializeSchema(produce(parse(), (d) => setEdgeWaypoints(d, 'toString', []))),
     );
+
     expect(out.layout.edges.toString.waypoints).toEqual([]);
     expect(out.layout.edges.toString.constructor).toBe('c');
   });
@@ -164,27 +177,40 @@ describe('SSD-175: ключи из Object.prototype', () => {
   it('контроль: __proto__ как незнакомый ключ записи отклоняется (решение формата), а не теряется молча', () => {
     const doc = JSON.parse(HAND);
     const text = JSON.stringify(doc).replace('"__defineGetter__":1', '"__proto__":1');
+
     expect(text).toContain('"__proto__"');
     const r = parseSchemaFile(text);
+
     expect(r.ok).toBe(false);
   });
 
   it('SSD-190: id связи constructor и prototype отклоняются (reserved_id), а те же имена как незнакомые поля записи проходят', () => {
     for (const id of ['constructor', 'prototype']) {
       const bad = HAND.replace('"id": "hasOwnProperty"', `"id": ${JSON.stringify(id)}`);
+
       expect(bad).not.toBe(HAND);
       const r = parseSchemaFile(bad);
+
       expect(r.ok).toBe(false);
-      if (r.ok) continue;
+
+      if (r.ok) {
+        continue;
+      }
+
       expect(r.errors.some((e) => e.code === 'reserved_id' && e.path === 'edges[2].id')).toBe(true);
     }
+
     expect(parseSchemaFile(HAND).ok).toBe(true);
   });
 });
 
 function parseOk(text: string) {
   const r = parseSchemaFile(text);
-  if (!r.ok) throw new Error(JSON.stringify(r.errors));
+
+  if (!r.ok) {
+    throw new Error(JSON.stringify(r.errors));
+  }
+
   return r.data;
 }
 
@@ -234,12 +260,14 @@ describe('SSD-175: числа и юникод в изломах и незнак�
       { x: 0.1, y: -0.000001 },
       { x: 9007199254740991, y: -9007199254740991 },
     ]);
+
     expect(serializeSchema(parseOk(t))).toBe(t);
   });
 
   it('юникод в ключах и значениях незнакомых полей: одиночный суррогат, управляющие, U+2028, эмодзи', () => {
     // порядок вставки = ожидаемый порядок по кодовым единицам
     const extra: Record<string, unknown> = {};
+
     for (const k of [
       '\u0001',
       'a"b\\c',
@@ -249,10 +277,13 @@ describe('SSD-175: числа и юникод в изломах и незнак�
       '\ud800',
       '\ud83d\ude00',
       '\uff5e',
-    ])
+    ]) {
       extra[k] = 'v';
+    }
+
     expect(Object.keys(extra)).toHaveLength(8);
     const t = doc([{ x: 1, y: 2 }], extra);
+
     expect(serializeSchema(parseOk(t))).toBe(t);
   });
 });

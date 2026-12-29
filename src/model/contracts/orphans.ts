@@ -6,7 +6,11 @@ import type { ContractsFile } from './file';
  */
 export function dropOrphans(doc: ContractsFile, known: ReadonlySet<string>): ContractsFile {
   const kept = Object.entries(doc.edges).filter(([id]) => known.has(id));
-  if (kept.length === Object.keys(doc.edges).length) return doc;
+
+  if (kept.length === Object.keys(doc.edges).length) {
+    return doc;
+  }
+
   return { ...doc, edges: Object.fromEntries(kept) };
 }
 

@@ -6,6 +6,7 @@ import { useTranslation } from '../i18n';
 /** With `onBack` a screen failed (the app runs, go back); without it the app itself did not start. */
 export function ErrorPanel({ onRetry, onBack }: { onRetry(): void; onBack?: () => void }) {
   const { t } = useTranslation();
+
   return (
     <main
       role="alert"
@@ -45,7 +46,10 @@ export class ScreenBoundary extends Component<Props, { failed: boolean }> {
   };
 
   override render() {
-    if (this.state.failed) return <ErrorPanel onRetry={this.retry} onBack={this.back} />;
+    if (this.state.failed) {
+      return <ErrorPanel onRetry={this.retry} onBack={this.back} />;
+    }
+
     return this.props.children;
   }
 }

@@ -22,8 +22,16 @@ const nodes = Array.from({ length: NODES }, (_, i) => ({
 
 // Связи: сначала по строке (i -> i+1, 480 штук), затем по столбцу (i -> i+COLS), всего EDGES.
 const pairs: Array<[number, number]> = [];
-for (let i = 0; i < NODES; i++) if (i % COLS !== COLS - 1) pairs.push([i, i + 1]);
-for (let i = 0; i + COLS < NODES && pairs.length < EDGES; i++) pairs.push([i, i + COLS]);
+
+for (let i = 0; i < NODES; i++) {
+  if (i % COLS !== COLS - 1) {
+    pairs.push([i, i + 1]);
+  }
+}
+
+for (let i = 0; i + COLS < NODES && pairs.length < EDGES; i++) {
+  pairs.push([i, i + COLS]);
+}
 
 const edges = pairs.map(([a, b], k) => ({
   id: `e_${pad(k)}`,

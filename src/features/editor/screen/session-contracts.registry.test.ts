@@ -12,8 +12,12 @@ it('evaluating the chunk of the session registers the contract commands of the s
   const command = { type: 'addContract', edgeId: 'web', contract: support.http('h3') } as const;
 
   const refused = store.getState().dispatch(command);
+
   expect(refused.ok).toBe(false);
-  if (!refused.ok) expect(refused.error.code).toBe('contracts_unavailable');
+
+  if (!refused.ok) {
+    expect(refused.error.code).toBe('contracts_unavailable');
+  }
 
   await import('./session-contracts');
   expect(store.getState().dispatch(command).ok).toBe(true);

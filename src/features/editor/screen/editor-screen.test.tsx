@@ -27,15 +27,21 @@ const registry: { work: UnsavedWork | null; calls: (UnsavedWork | null)[] } = {
   work: null,
   calls: [],
 };
+
 vi.mock('../../../canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../canvas')>();
+
   function Canvas(props: CanvasProps) {
     useEffect(() => {
       probe.props = props;
     });
     const schema = useEditor((state) => state.schema);
     const select = useEditor((state) => state.select);
-    if (probe.crashWhenNodes && schema.nodes.length > 0) throw new Error('canvas crashed');
+
+    if (probe.crashWhenNodes && schema.nodes.length > 0) {
+      throw new Error('canvas crashed');
+    }
+
     return (
       <div data-testid="canvas">
         {schema.nodes.map((node) => (
@@ -50,6 +56,7 @@ vi.mock('../../../canvas', async (importOriginal) => {
       </div>
     );
   }
+
   return { ...original, Canvas };
 });
 
@@ -81,13 +88,23 @@ const OLD_DATE = () => new Date(2020, 0, 2, 12);
 
 async function makeProject(storage: TestStorage, names: string[]): Promise<Project> {
   const created = await createProject(storage, '/p', 'Chat', { now: OLD_DATE });
-  if (!created.ok) throw new Error('setup');
+
+  if (!created.ok) {
+    throw new Error('setup');
+  }
+
   let project = created.value;
+
   for (const name of names) {
     const next = await createSchema(storage, project, name, { now: OLD_DATE });
-    if (!next.ok) throw new Error('setup');
+
+    if (!next.ok) {
+      throw new Error('setup');
+    }
+
     project = next.value.project;
   }
+
   return project;
 }
 
@@ -116,12 +133,14 @@ function Host({
     updateSettings: fakeUpdateSettings({
       apply: (patch) => {
         const next = { ...settings, ...patch };
+
         setSettings(next);
         onSettings(next);
       },
     }),
     setUnsavedWork: register,
   });
+
   return (
     <AppContextProvider value={value}>
       <EditorScreen dir={project.dir} onBack={onBack} />
@@ -134,6 +153,7 @@ async function open(names: string[] = ['Alpha', 'Beta'], autosave = true) {
   const project = await makeProject(storage, names);
   const onBack = vi.fn();
   const onSettings = vi.fn();
+
   render(
     <Host
       storage={storage}
@@ -146,6 +166,7 @@ async function open(names: string[] = ['Alpha', 'Beta'], autosave = true) {
   await screen.findByTestId(names.length > 0 ? 'title-block' : 'create-first-schema');
   // what the setup and the first load did is not what the tests look at
   storage.log.length = 0;
+
   return { storage, project, onBack, onSettings, user: userEvent.setup() };
 }
 
@@ -164,6 +185,7 @@ const indexOfLog = (storage: TestStorage, op: StorageOp, name: string) =>
 /** The node count of a schema file as the storage holds it (not the editor state). */
 const nodesInSchemaFile = async (storage: TestStorage, project: Project, name: string) => {
   const file = await storage.readText(storage.join(project.dir, `schemas/${name}.json`));
+
   return (JSON.parse(file) as { nodes: unknown[] }).nodes.length;
 };
 
@@ -176,6 +198,7 @@ async function addNode(user: ReturnType<typeof userEvent.setup>, type = 'service
   const palette = screen
     .getAllByTestId('palette-item')
     .find((el) => el.getAttribute('data-node-type') === type) as HTMLElement;
+
   palette.focus();
   await user.keyboard('{Enter}');
 }
@@ -197,7 +220,11 @@ describe('EditorScreen: the project is read from the disk at every mount', () =>
     const storage = newStorage();
     const stale = await makeProject(storage, []);
     const current = await createSchema(storage, stale, 'Alpha', { now: OLD_DATE });
-    if (!current.ok) throw new Error('setup');
+
+    if (!current.ok) {
+      throw new Error('setup');
+    }
+
     await mount(storage, stale);
     await screen.findByTestId('title-block');
     expect(screen.getAllByTestId('schema-item').map((el) => el.textContent?.trim())).toEqual([
@@ -210,10 +237,16 @@ describe('EditorScreen: the project is read from the disk at every mount', () =>
     const storage = newStorage();
     const stale = await makeProject(storage, []);
     const current = await createSchema(storage, stale, 'Alpha', { now: OLD_DATE });
-    if (!current.ok) throw new Error('setup');
+
+    if (!current.ok) {
+      throw new Error('setup');
+    }
+
     const gate = storage.hold('readText', isManifest);
+
     await mount(storage, stale);
     const sheetless = await screen.findByTestId('editor-no-sheet');
+
     expect(sheetless.getAttribute('data-kind')).toBe('loading');
     expect(sheetless.textContent).toContain('Opening the project…');
     expect(sheetless.textContent).not.toContain('Opening the diagram…');
@@ -228,6 +261,7 @@ describe('EditorScreen: the project is read from the disk at every mount', () =>
   it('shows the failure, not an empty project, when project.json cannot be read', async () => {
     const storage = newStorage();
     const stale = await makeProject(storage, ['Alpha']);
+
     failManifestReads(storage);
     await mount(storage, stale);
     expect((await screen.findByRole('alert')).textContent).toContain(
@@ -235,6 +269,7 @@ describe('EditorScreen: the project is read from the disk at every mount', () =>
     );
     expect(screen.getByTestId('editor-no-sheet').getAttribute('data-kind')).toBe('failed');
     const failedBar = within(screen.getByRole('banner'));
+
     expect(failedBar.getByTestId('btn-back')).toBeTruthy();
     expect(failedBar.getByTestId('btn-settings')).toBeTruthy();
     expect(failedBar.queryByTestId('btn-save')).toBeNull();
@@ -246,6 +281,7 @@ describe('EditorScreen: the project is read from the disk at every mount', () =>
   it('shows a damaged project.json as damaged', async () => {
     const storage = newStorage();
     const stale = await makeProject(storage, ['Alpha']);
+
     await storage.writeText('/p/chat/project.json', '{ not json');
     await mount(storage, stale);
     expect((await screen.findByRole('alert')).textContent).toContain('The file is damaged');
@@ -255,6 +291,7 @@ describe('EditorScreen: the project is read from the disk at every mount', () =>
   it('survives the double mount of StrictMode: one list, no second sheet', async () => {
     const storage = newStorage();
     const project = await makeProject(storage, ['Alpha']);
+
     render(
       <StrictMode>
         <Host
@@ -274,8 +311,10 @@ describe('EditorScreen: the project is read from the disk at every mount', () =>
   it('lets the user go back while the read runs and after it failed', async () => {
     const storage = newStorage();
     const stale = await makeProject(storage, ['Alpha']);
+
     failManifestReads(storage);
     const onBack = vi.fn();
+
     render(
       <Host
         storage={storage}
@@ -287,6 +326,7 @@ describe('EditorScreen: the project is read from the disk at every mount', () =>
     );
     await screen.findByRole('alert');
     const user = userEvent.setup();
+
     await user.click(screen.getByTestId('btn-back'));
     expect(onBack).toHaveBeenCalledTimes(1);
     await user.click(screen.getByTestId('no-session-back'));
@@ -296,13 +336,15 @@ describe('EditorScreen: the project is read from the disk at every mount', () =>
 
 describe('EditorScreen: the frame without a sheet (UX-07)', () => {
   const noEditButtons = () => {
-    for (const id of ['btn-undo', 'btn-redo', 'btn-save', 'btn-export'])
+    for (const id of ['btn-undo', 'btn-redo', 'btn-save', 'btn-export']) {
       expect(screen.queryByTestId(id)).toBeNull();
+    }
   };
 
   it('an empty project has the bar with the project name and Settings, and no edit buttons', async () => {
     const { user } = await open([]);
     const bar = within(screen.getByRole('banner'));
+
     expect(bar.getByTestId('btn-back').textContent).toContain('Chat');
     expect(bar.getByRole('button', { name: /Back to projects/ })).toBeTruthy();
     expect(bar.getByRole('heading', { level: 1 }).textContent).toBe('Chat');
@@ -323,6 +365,7 @@ describe('EditorScreen: the frame without a sheet (UX-07)', () => {
     const { storage, project } = await open(['Alpha', 'Beta']);
     const [a, b] = project.manifest.schemas.map((e) => storage.join(project.dir, e.file));
     const [textA, textB] = [await storage.readText(a!), await storage.readText(b!)];
+
     await storage.writeText(a!, textB);
     await storage.writeText(b!, textA);
 
@@ -333,6 +376,7 @@ describe('EditorScreen: the frame without a sheet (UX-07)', () => {
       expect(screen.getByTestId('editor-no-sheet').getAttribute('data-kind')).toBe('none-open'),
     );
     const bars = screen.getByTestId('warning-bars');
+
     expect(bars.textContent).toContain('it holds the diagram “Beta”');
     expect(screen.queryByText(/Could not open/)).toBeNull();
     await user.click(within(bars).getByRole('button'));
@@ -342,6 +386,7 @@ describe('EditorScreen: the frame without a sheet (UX-07)', () => {
   it('schemas exist but none could be opened: the bar stays', async () => {
     const storage = newStorage();
     const project = await makeProject(storage, ['Alpha']);
+
     storage.failOn('readText', isSchemaFile, Infinity, new Error('disk gone'));
     render(
       <Host
@@ -356,6 +401,7 @@ describe('EditorScreen: the frame without a sheet (UX-07)', () => {
       expect(screen.getByTestId('editor-no-sheet').getAttribute('data-kind')).toBe('none-open'),
     );
     const bar = within(screen.getByRole('banner'));
+
     expect(bar.getByTestId('btn-back').textContent).toContain('Chat');
     expect(bar.getByTestId('btn-settings')).toBeTruthy();
     noEditButtons();
@@ -366,6 +412,7 @@ describe('EditorScreen: the frame without a sheet (UX-07)', () => {
     expect(screen.getByRole('complementary', { name: 'Project diagrams' })).toBeTruthy();
     expect(screen.getByRole('complementary', { name: 'Properties' })).toBeTruthy();
     const h1 = screen.getAllByRole('heading', { level: 1 });
+
     expect(h1).toHaveLength(1);
     expect(h1[0]?.textContent).toBe('Diagram “Alpha”, project “Chat”');
   });
@@ -386,6 +433,7 @@ describe('EditorScreen: assembly', () => {
 
   it('shows an added node in the counter and the dirty state', async () => {
     const { user } = await open(['Alpha'], false);
+
     await addNode(user);
     expect(nodeCount()).toBe('1 node');
     expect(screen.getByTestId('save-status').getAttribute('data-state')).toBe('dirty');
@@ -395,12 +443,14 @@ describe('EditorScreen: assembly', () => {
 describe('EditorScreen: switching schemas (decision 1)', () => {
   it('flushes the old schema before it reads the next one', async () => {
     const { storage, project, user } = await open(['Alpha', 'Beta'], true);
+
     await addNode(user);
     storage.log.length = 0;
     await user.click(within(item('Beta')).getByRole('button', { name: 'Beta' }));
     await waitFor(() => expect(activeName()).toBe('Beta'));
     const write = indexOfLog(storage, 'writeText', 'alpha');
     const read = indexOfLog(storage, 'readText', 'beta');
+
     expect(write).toBeGreaterThanOrEqual(0);
     expect(read).toBeGreaterThan(write);
     expect(await nodesInSchemaFile(storage, project, 'alpha')).toBe(1);
@@ -408,6 +458,7 @@ describe('EditorScreen: switching schemas (decision 1)', () => {
 
   it('does not lose unsaved changes with autosave off', async () => {
     const { storage, user } = await open(['Alpha', 'Beta'], false);
+
     await addNode(user);
     // nothing was written yet: the switch itself has to do it
     expect(
@@ -424,6 +475,7 @@ describe('EditorScreen: switching schemas (decision 1)', () => {
 
   it('stays on the current schema and says so when the write fails', async () => {
     const { storage, user } = await open(['Alpha', 'Beta'], false);
+
     await addNode(user);
     failSchemaWrites(storage);
     storage.log.length = 0;
@@ -438,6 +490,7 @@ describe('EditorScreen: switching schemas (decision 1)', () => {
 
   it('gives every schema its own history', async () => {
     const { user } = await open(['Alpha', 'Beta'], true);
+
     await addNode(user);
     expect(screen.getByTestId('btn-undo').getAttribute('aria-disabled')).toBeNull();
     await user.click(within(item('Beta')).getByRole('button', { name: 'Beta' }));
@@ -453,6 +506,7 @@ describe('EditorScreen: switching schemas (decision 1)', () => {
 describe('EditorScreen: leaving (decision 2)', () => {
   it('saves before it goes back to the projects', async () => {
     const { storage, project, user, onBack } = await open(['Alpha'], false);
+
     await addNode(user);
     await user.click(screen.getByRole('button', { name: /Chat/ }));
     await answer(user, 'save');
@@ -462,6 +516,7 @@ describe('EditorScreen: leaving (decision 2)', () => {
 
   it('stays and reports when saving fails', async () => {
     const { storage, user, onBack } = await open(['Alpha'], false);
+
     await addNode(user);
     failSchemaWrites(storage);
     await user.click(screen.getByRole('button', { name: /Chat/ }));
@@ -473,6 +528,7 @@ describe('EditorScreen: leaving (decision 2)', () => {
 
   it('goes back at once when nothing is unsaved', async () => {
     const { user, onBack } = await open(['Alpha'], false);
+
     await user.click(screen.getByRole('button', { name: /Chat/ }));
     await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
   });
@@ -485,10 +541,12 @@ describe('EditorScreen: the question before the schema is left', () => {
 
   it('autosave off, an edit, "to the projects": a dialog with three buttons, nothing written, nothing left', async () => {
     const { storage, user, onBack } = await open(['Alpha'], false);
+
     await addNode(user);
     await user.click(screen.getByRole('button', { name: /Chat/ }));
 
     const dialog = await screen.findByTestId('leave-dialog');
+
     expect(within(dialog).getByText('Save changes?')).toBeTruthy();
     expect(screen.getByTestId('leave-dialog-text').textContent).toBe(
       'Diagram “Alpha” has unsaved changes.',
@@ -504,6 +562,7 @@ describe('EditorScreen: the question before the schema is left', () => {
 
   it('"Cancel", also Esc: the screen and the edit stay, nothing is written', async () => {
     const { storage, user, onBack } = await open(['Alpha'], false);
+
     await addNode(user);
     await user.click(screen.getByRole('button', { name: /Chat/ }));
     await answer(user, 'cancel');
@@ -523,6 +582,7 @@ describe('EditorScreen: the question before the schema is left', () => {
 
   it('"Don’t save": leaves, and the disk never gets the edit (also after the screen is gone)', async () => {
     const { storage, project, user, onBack } = await open(['Alpha'], false);
+
     await addNode(user);
     await user.click(screen.getByRole('button', { name: /Chat/ }));
     await answer(user, 'discard');
@@ -536,6 +596,7 @@ describe('EditorScreen: the question before the schema is left', () => {
 
   it('a switch and a new schema ask the same way; "Don’t save" opens the other one without writing', async () => {
     const { storage, user } = await open(['Alpha', 'Beta'], false);
+
     await addNode(user);
     await user.click(within(item('Beta')).getByRole('button', { name: 'Beta' }));
     await answer(user, 'discard');
@@ -553,17 +614,20 @@ describe('EditorScreen: the question before the schema is left', () => {
 
   it('autosave on, the write failed: the dialog carries the error; "Don’t save" leaves without a retry', async () => {
     const { storage, user, onBack } = await open(['Alpha'], true);
+
     await addNode(user);
     failSchemaWrites(storage);
     await user.click(screen.getByRole('button', { name: /Chat/ }));
 
     const dialog = await screen.findByTestId('leave-dialog');
+
     expect(within(dialog).getByRole('alert').textContent).toContain('Could not save the diagram');
     expect(screen.queryByText(/Unsaved changes could not be saved/)).toBeNull();
     expect(onBack).not.toHaveBeenCalled();
 
     // every call is logged at its start, also a failing one: a retry would show
     const before = writesOf(storage);
+
     await answer(user, 'discard');
     await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
     cleanup();
@@ -573,6 +637,7 @@ describe('EditorScreen: the question before the schema is left', () => {
 
   it('autosave on, the write works: no question, it saves and leaves', async () => {
     const { user, onBack } = await open(['Alpha'], true);
+
     await addNode(user);
     await user.click(screen.getByRole('button', { name: /Chat/ }));
     await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
@@ -581,6 +646,7 @@ describe('EditorScreen: the question before the schema is left', () => {
 
   it('a window close while the question is open closes the question and leaves the guard to ask', async () => {
     const { user, onBack } = await open(['Alpha'], false);
+
     await addNode(user);
     await user.click(screen.getByRole('button', { name: /Chat/ }));
     await screen.findByTestId('leave-dialog');
@@ -600,8 +666,10 @@ describe('EditorScreen: the screen goes away with unsaved changes', () => {
   const nodesInFile = async (storage: TestStorage, project: Project) => {
     const path = storage.join(project.dir, project.manifest.schemas[0]!.file);
     const file = await storage.readText(path);
+
     return (JSON.parse(file) as { nodes: unknown[] }).nodes.length;
   };
+
   /** Same contract as `ScreenBoundary` (`features` may not import `app`): an error panel with a way back. */
   class Boundary extends Component<{ children: ReactNode; onBack(): void }, { failed: boolean }> {
     override state = { failed: false };
@@ -609,7 +677,10 @@ describe('EditorScreen: the screen goes away with unsaved changes', () => {
       return { failed: true };
     }
     override render() {
-      if (!this.state.failed) return this.props.children;
+      if (!this.state.failed) {
+        return this.props.children;
+      }
+
       return (
         <main role="alert">
           <button onClick={this.props.onBack}>to projects</button>
@@ -617,11 +688,13 @@ describe('EditorScreen: the screen goes away with unsaved changes', () => {
       );
     }
   }
+
   const schemaWrites = (storage: TestStorage) =>
     storage.log.filter((call) => call.op === 'writeText' && isSchemaFile(call.path));
 
   it('writes them with autosave on', async () => {
     const { storage, project, user } = await open(['Alpha'], true);
+
     await addNode(user);
     cleanup(); // well before the autosave timer
     await waitFor(() => expect(schemaWrites(storage)).toHaveLength(1));
@@ -630,7 +703,9 @@ describe('EditorScreen: the screen goes away with unsaved changes', () => {
 
   it('writes nothing with autosave off', async () => {
     const { storage, project } = await open(['Alpha'], false);
+
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
     try {
       // not userEvent: its waits run on the timers that are faked here
       fireEvent.keyDown(
@@ -646,6 +721,7 @@ describe('EditorScreen: the screen goes away with unsaved changes', () => {
     } finally {
       vi.useRealTimers();
     }
+
     expect(schemaWrites(storage)).toEqual([]);
     expect(await nodesInFile(storage, project)).toBe(0);
   });
@@ -655,6 +731,7 @@ describe('EditorScreen: the screen goes away with unsaved changes', () => {
     const storage = newStorage();
     const project = await makeProject(storage, ['Alpha']);
     const onBack = vi.fn();
+
     render(
       <Boundary onBack={onBack}>
         <Host
@@ -669,6 +746,7 @@ describe('EditorScreen: the screen goes away with unsaved changes', () => {
     await screen.findByTestId('title-block');
     storage.log.length = 0;
     probe.crashWhenNodes = true;
+
     try {
       await addNode(userEvent.setup());
       await screen.findByRole('alert');
@@ -686,10 +764,13 @@ describe('EditorScreen: the screen goes away with unsaved changes', () => {
 describe('EditorScreen: the screen goes away while a write is running', () => {
   const nodesOnDisk = async (storage: TestStorage, project: Project) => {
     const path = storage.join(project.dir, project.manifest.schemas[0]!.file);
+
     return (JSON.parse(await storage.readText(path)) as { nodes: unknown[] }).nodes.length;
   };
+
   const schemaWrites = (storage: TestStorage) =>
     storage.log.filter((call) => call.op === 'writeText' && isSchemaFile(call.path));
+
   /** The autosave timer fires and the (held) write of the first edit starts. */
   async function startHeldWrite(held: HeldCall) {
     await act(async () => {
@@ -701,6 +782,7 @@ describe('EditorScreen: the screen goes away while a write is running', () => {
   it('edit A, write A running, edit B, unmount: both are on the disk (autosave on)', async () => {
     const { storage, project, user } = await open(['Alpha'], true);
     const held = storage.hold('writeText', isSchemaFile);
+
     await addNode(user);
     await startHeldWrite(held);
     await addNode(user); // while the write of the first edit runs
@@ -712,8 +794,10 @@ describe('EditorScreen: the screen goes away while a write is running', () => {
 
   it('the final write fails: the error is reported, not lost', async () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+
     try {
       const { storage, project, user } = await open(['Alpha'], true);
+
       await addNode(user);
       failSchemaWrites(storage);
       cleanup();
@@ -732,6 +816,7 @@ describe('EditorScreen: the screen goes away while a write is running', () => {
   it('autosave off: as before, a running write ends and nothing more is written', async () => {
     const { storage, project, user } = await open(['Alpha'], false);
     const held = storage.hold('writeText', isSchemaFile);
+
     await addNode(user);
     void registry.work!.save();
     await held.reached;
@@ -750,6 +835,7 @@ describe('EditorScreen: unsaved work for the close guard of the window', () => {
   it('registers one stable object that sees the unsaved changes and writes them', async () => {
     const { storage, project, user } = await open(['Alpha'], false);
     const work = registry.work!;
+
     expect(work).not.toBeNull();
     expect(work.hasUnsavedChanges()).toBe(false);
     await addNode(user);
@@ -766,6 +852,7 @@ describe('EditorScreen: unsaved work for the close guard of the window', () => {
 
   it('reports the error of a failed write', async () => {
     const { storage, user } = await open(['Alpha'], false);
+
     await addNode(user);
     failSchemaWrites(storage);
     await registry.work!.save();
@@ -776,6 +863,7 @@ describe('EditorScreen: unsaved work for the close guard of the window', () => {
   it('after a switch of the schema the same object answers for the new schema', async () => {
     const { storage, project, user } = await open(['Alpha', 'Beta'], false);
     const work = registry.work!;
+
     await user.click(within(item('Beta')).getByRole('button', { name: 'Beta' }));
     await waitFor(() => expect(activeName()).toBe('Beta'));
     expect(registry.work).toBe(work);
@@ -791,6 +879,7 @@ describe('EditorScreen: unsaved work for the close guard of the window', () => {
 
   it('with autosave on, flush waits for the write', async () => {
     const { storage, project, user } = await open(['Alpha'], true);
+
     await addNode(user);
     storage.log.length = 0;
     await registry.work!.flush();
@@ -814,6 +903,7 @@ describe('EditorScreen: creating, renaming, deleting', () => {
 
   it('opens the next schema when the active one is deleted', async () => {
     const { user } = await open(['Alpha', 'Beta', 'Gamma'], true);
+
     await user.click(within(item('Beta')).getByRole('button', { name: 'Beta' }));
     await waitFor(() => expect(activeName()).toBe('Beta'));
     await remove(user, 'Beta');
@@ -824,6 +914,7 @@ describe('EditorScreen: creating, renaming, deleting', () => {
 
   it('opens the previous schema when the last one is deleted', async () => {
     const { user } = await open(['Alpha', 'Beta'], true);
+
     await user.click(within(item('Beta')).getByRole('button', { name: 'Beta' }));
     await waitFor(() => expect(activeName()).toBe('Beta'));
     await remove(user, 'Beta');
@@ -833,6 +924,7 @@ describe('EditorScreen: creating, renaming, deleting', () => {
 
   it('keeps the open schema when another one is deleted', async () => {
     const { user } = await open(['Alpha', 'Beta'], true);
+
     await remove(user, 'Beta');
     await waitFor(() => expect(screen.getAllByTestId('schema-item')).toHaveLength(1));
     expect(activeName()).toBe('Alpha');
@@ -840,8 +932,10 @@ describe('EditorScreen: creating, renaming, deleting', () => {
 
   it('invites to create a first schema when the last one is deleted, and opens it', async () => {
     const { user } = await open(['Alpha'], true);
+
     await remove(user, 'Alpha');
     const create = await screen.findByTestId('create-first-schema');
+
     expect(screen.queryByTestId('title-block')).toBeNull();
     await user.click(create);
     await screen.findByTestId('title-block');
@@ -858,6 +952,7 @@ describe('EditorScreen: creating, renaming, deleting', () => {
 
   it('creates a schema from the list and opens it', async () => {
     const { user } = await open(['Alpha'], true);
+
     await user.click(screen.getByTestId('create-schema'));
     await user.keyboard('Beta{Enter}');
     await waitFor(() => expect(activeName()).toBe('Beta'));
@@ -866,38 +961,45 @@ describe('EditorScreen: creating, renaming, deleting', () => {
 
   it('saves the open schema before it creates a new one (autosave off)', async () => {
     const { storage, user } = await open(['Alpha'], false);
+
     await addNode(user);
     await user.click(screen.getByTestId('create-schema'));
     await user.keyboard('Beta{Enter}');
     await answer(user, 'save');
     await waitFor(() => expect(activeName()).toBe('Beta'));
     const saved = JSON.parse(await storage.readText('/p/chat/schemas/alpha.json'));
+
     expect(saved.nodes).toHaveLength(1);
     expect(screen.getByTestId('title-block-sheet').textContent).toBe('2 of 2');
   });
 
   it('creates nothing and stays when the open schema cannot be saved first', async () => {
     const { storage, user } = await open(['Alpha'], false);
+
     await addNode(user);
     failSchemaWrites(storage);
     await user.click(screen.getByTestId('create-schema'));
     await user.keyboard('Beta{Enter}');
     await answer(user, 'save');
     const message = await screen.findByText(/Unsaved changes could not be saved/);
+
     expect(message.closest('[role="alert"]')).not.toBeNull();
     expect(activeName()).toBe('Alpha');
     expect(nodeCount()).toBe('1 node');
     const manifest = JSON.parse(await storage.readText('/p/chat/project.json'));
+
     expect(manifest.schemas.map((e: { name: string }) => e.name)).toEqual(['Alpha']);
     expect(screen.getAllByTestId('schema-item')).toHaveLength(1);
   });
 
   it('shows the new name and a new date in the stamp after a rename', async () => {
     const { user } = await open(['Alpha', 'Beta'], true);
+
     expect(screen.getByTestId('title-block-schema').textContent).toBe('Alpha');
     expect(screen.getByTestId('title-block-modified').textContent).toBe('January 2, 2020');
     await user.click(within(item('Alpha')).getByRole('button', { name: 'Rename' }));
     const field = screen.getByLabelText('Diagram name');
+
     await user.clear(field);
     await user.type(field, 'Overview{Enter}');
     await waitFor(() =>
@@ -909,9 +1011,11 @@ describe('EditorScreen: creating, renaming, deleting', () => {
 
   it('does not take the old name back when an unsaved schema is saved after a rename', async () => {
     const { storage, user } = await open(['Alpha'], false);
+
     await addNode(user);
     await user.click(within(item('Alpha')).getByRole('button', { name: 'Rename' }));
     const field = screen.getByLabelText('Diagram name');
+
     await user.clear(field);
     await user.type(field, 'Overview{Enter}');
     await waitFor(() =>
@@ -923,6 +1027,7 @@ describe('EditorScreen: creating, renaming, deleting', () => {
     );
     const files = await storage.list('/p/chat/schemas');
     const text = await storage.readText(`/p/chat/schemas/${files[0]?.name}`);
+
     expect(JSON.parse(text).name).toBe('Overview');
     expect(JSON.parse(text).nodes).toHaveLength(1);
     expect(screen.getByTestId('title-block-schema').textContent).toBe('Overview');
@@ -944,13 +1049,25 @@ describe('EditorScreen: the date in the stamp', () => {
   it('saving schema A leaves the date of schema B alone', async () => {
     const storage = newStorage();
     const created = await createProject(storage, '/p', 'Chat', { now: OLD_DATE });
-    if (!created.ok) throw new Error('setup');
+
+    if (!created.ok) {
+      throw new Error('setup');
+    }
+
     const a = await createSchema(storage, created.value, 'Alpha', { now: OLD_DATE });
-    if (!a.ok) throw new Error('setup');
+
+    if (!a.ok) {
+      throw new Error('setup');
+    }
+
     const b = await createSchema(storage, a.value.project, 'Beta', {
       now: () => new Date(2021, 2, 5, 12),
     });
-    if (!b.ok) throw new Error('setup');
+
+    if (!b.ok) {
+      throw new Error('setup');
+    }
+
     renderProject(storage, b.value.project);
     await screen.findByTestId('title-block');
     const user = userEvent.setup();
@@ -972,15 +1089,31 @@ describe('EditorScreen: the date in the stamp', () => {
   it('a project written before the field existed shows the date of the project', async () => {
     const storage = newStorage();
     const created = await createProject(storage, '/p', 'Chat', { now: OLD_DATE });
-    if (!created.ok) throw new Error('setup');
+
+    if (!created.ok) {
+      throw new Error('setup');
+    }
+
     const a = await createSchema(storage, created.value, 'Alpha', { now: OLD_DATE });
-    if (!a.ok) throw new Error('setup');
+
+    if (!a.ok) {
+      throw new Error('setup');
+    }
+
     const manifest = JSON.parse(await storage.readText('/p/chat/project.json'));
+
     manifest.updatedAt = '2019-07-04T12:00:00.000Z';
-    for (const entry of manifest.schemas) delete entry.updatedAt;
+
+    for (const entry of manifest.schemas) {
+      delete entry.updatedAt;
+    }
+
     await storage.writeText('/p/chat/project.json', JSON.stringify(manifest));
     const opened = await openProject(storage, '/p/chat');
-    if (!opened.ok) throw new Error('setup');
+
+    if (!opened.ok) {
+      throw new Error('setup');
+    }
 
     renderProject(storage, opened.value);
 
@@ -1001,6 +1134,7 @@ describe('EditorScreen: messages', () => {
 
   it('tells the user when the write of the schema fails', async () => {
     const { storage, user } = await open(['Alpha'], false);
+
     await addNode(user);
     failSchemaWrites(storage);
     await user.click(screen.getByTestId('btn-save'));
@@ -1013,6 +1147,7 @@ describe('EditorScreen: messages', () => {
 
   it('says which schema could not be opened and stays on the current one', async () => {
     const { storage, user } = await open(['Alpha', 'Beta']);
+
     await storage.writeText('/p/chat/schemas/beta.json', '{ not json');
     await user.click(within(item('Beta')).getByRole('button', { name: 'Beta' }));
     expect((await screen.findByRole('alert')).textContent).toContain('“Beta”');
@@ -1023,6 +1158,7 @@ describe('EditorScreen: messages', () => {
 describe('EditorScreen: autosave switch', () => {
   it('writes at once after it is switched on, not when an old timer fires', async () => {
     const { storage, project, user, onSettings } = await open(['Alpha'], false);
+
     await addNode(user);
     storage.log.length = 0;
     // the autosave timer of the edit fires with autosave off and writes nothing
@@ -1047,6 +1183,7 @@ describe('EditorScreen: shortcuts (decision 5)', () => {
 
   it('undo, redo and save work with the focus outside a field', async () => {
     const { storage, project, user } = await open(['Alpha'], false);
+
     await addNode(user);
     (document.activeElement as HTMLElement).blur();
     expect(nodeCount()).toBe('1 node');
@@ -1070,15 +1207,18 @@ describe('EditorScreen: shortcuts (decision 5)', () => {
 
   it('leaves undo and redo to the field, but still saves, while the focus is in a field', async () => {
     const { storage, project, user } = await open(['Alpha'], false);
+
     await addNode(user);
     await user.click(screen.getByTestId('canvas-node'));
     const field = screen.getByTestId('inspector-name');
+
     field.focus();
 
     expect(key({ key: 'z', ctrlKey: true }, field)).toBe(true);
     expect(key({ key: 'z', metaKey: true, shiftKey: true }, field)).toBe(true);
     expect(nodeCount()).toBe('1 node');
     const description = screen.getByTestId('inspector-description');
+
     expect(key({ key: 'z', ctrlKey: true }, description)).toBe(true);
     expect(nodeCount()).toBe('1 node');
     expect(screen.getByTestId('btn-undo').getAttribute('aria-disabled')).toBeNull();
@@ -1093,9 +1233,11 @@ describe('EditorScreen: shortcuts (decision 5)', () => {
 
   it('saves the text typed into the properties field right before Ctrl+S', async () => {
     const { storage, user } = await open(['Alpha'], false);
+
     await addNode(user);
     await user.click(screen.getByTestId('canvas-node'));
     const field = screen.getByTestId('inspector-name');
+
     await user.clear(field);
     await user.type(field, 'Chat Server');
     // the field still has the focus: no blur has happened
@@ -1106,6 +1248,7 @@ describe('EditorScreen: shortcuts (decision 5)', () => {
     );
     const files = await storage.list('/p/chat/schemas');
     const saved = JSON.parse(await storage.readText(`/p/chat/schemas/${files[0]?.name}`));
+
     expect(saved.nodes.map((n: { name: string }) => n.name)).toEqual(['Chat Server']);
   });
 });

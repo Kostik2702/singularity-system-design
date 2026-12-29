@@ -56,10 +56,13 @@ async function openWith(page: Page, contracts: readonly unknown[]) {
   const { cPath } = await openWorld(page, promised());
   const id = await schemaIdOf(page, cPath);
   const file = (list: readonly unknown[]) => fileOf(id, { e_web_auth: [...list] });
+
   await put(page, cPath, file(contracts));
   await enterAuth(page);
+
   return { cPath, id, file };
 }
+
 const row = (page: Page, name: string) => rows(page).filter({ hasText: name });
 const openRow = (page: Page, name: string) =>
   row(page, name).first().locator('[data-row-key]').click();
@@ -71,8 +74,12 @@ const article = (page: Page) => page.getByRole('article');
 /** Nothing of the mark on the page: neither its key nor an object turned into a text. */
 async function expectNoMark(page: Page): Promise<void> {
   const html = await page.content();
-  for (const trace of ['\\u0000', '\u0000', '[object Object]']) expect(html).not.toContain(trace);
+
+  for (const trace of ['\\u0000', '\u0000', '[object Object]']) {
+    expect(html).not.toContain(trace);
+  }
 }
+
 async function setTitle(page: Page, from: string, to: string): Promise<void> {
   await openRow(page, from);
   await page.getByRole('button', { name: 'Edit' }).click();
@@ -88,10 +95,12 @@ test('S-7, S-1, S-4, S-5: the detail and the clipboard have the numbers of the f
 }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const { cPath, file } = await openWith(page, [NEIGHBOUR, SOAP]);
+
   await setAutosave(page, true);
   await expect(row(page, 'Soap call')).toContainText('unknown form');
   await openRow(page, 'Soap call');
   const block = article(page).locator('pre');
+
   await expect(block).toHaveText(pretty(SOAP));
   expect(await block.textContent()).toBe(pretty(SOAP));
   await article(page).getByRole('button', { name: /^Copy/ }).click();
@@ -103,18 +112,22 @@ test('S-7, S-1, S-4, S-5: the detail and the clipboard have the numbers of the f
 
   await setTitle(page, 'Neighbour', 'Neighbour 2');
   const renamed = { ...NEIGHBOUR, title: 'Neighbour 2' };
+
   expect(await diskText(page, cPath, (t) => t === file([renamed, SOAP]))).not.toBeNull();
 
   await row(page, 'Soap call').getByRole('button', { name: 'Duplicate' }).click();
   await backToList(page); // the copy is opened
   await expect(rows(page)).toHaveCount(3);
   const doubled = await diskText(page, cPath, (t) => t?.split('"form": "soap"').length === 3);
+
   for (const line of [
     '"limit": 12345678901234567890,',
     '"one": 9007199254740993,',
     '"tiny": 1e-400,',
-  ])
+  ]) {
     expect(doubled!.split(`        ${line}\n`)).toHaveLength(3);
+  }
+
   expect(doubled).not.toContain('u0000');
 
   // both soap contracts go, both come back
@@ -156,8 +169,10 @@ test('S-2: a number in the place of a known part: «unknown form», no «Edit»,
     },
   ];
   const { cPath, file } = await openWith(page, [NEIGHBOUR, ...damaged]);
+
   for (const contract of damaged) {
     const name = contract['title'] as string;
+
     await expect(row(page, name)).toContainText('unknown form');
     await openRow(page, name);
     await expect(article(page).locator('pre')).toBeVisible();
@@ -167,6 +182,7 @@ test('S-2: a number in the place of a known part: «unknown form», no «Edit»,
     await expectNoMark(page);
     await backToList(page);
   }
+
   // control of «no Edit»: the neighbour has it
   await setAutosave(page, true);
   await setTitle(page, 'Neighbour', 'Neighbour 2');
@@ -187,6 +203,7 @@ test('S-13: numbers in the place of the texts: «New contract», the filter and 
     responsibility: { from: n('-0'), to: 'Auth answers for it' },
     title: n('12345678901234567890'),
   };
+
   await openWith(page, [NEIGHBOUR, soap, n('1e400')]);
   await expect(row(page, 'New contract')).toHaveCount(2);
   await expect(row(page, 'New contract').first()).toContainText('unknown form');
@@ -197,8 +214,10 @@ test('S-13: numbers in the place of the texts: «New contract», the filter and 
   await expectNoMark(page);
   await backToList(page);
   const out = await exportVia(page, 'currentDiagram');
+
   expect(out.error).toBeNull();
   const spec = asText((await writtenFiles(page, '.md'))[0]!);
+
   expect(spec).toContain('Neighbour');
   expect(spec).toContain('Auth answers for it');
   expect(spec).toContain('unknown form');
@@ -219,6 +238,7 @@ test('a reversed edge, a deleted node and undo keep the numbers of a known form'
     future: { deep: [[n('12345678901234567890')]] },
   };
   const { cPath, file } = await openWith(page, [known]);
+
   await openRow(page, 'Known');
   await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(1);
   await expect(article(page).getByRole('img').or(article(page)).first()).toBeVisible();
@@ -231,6 +251,7 @@ test('a reversed edge, a deleted node and undo keep the numbers of a known form'
     .getByRole('button', { name: /Reverse/ })
     .click();
   const turned = { ...known, responsibility: { from: 'auth', to: 'web', future: n('-0') } };
+
   await diskText(page, cPath, (t) => t === file([turned]));
   await saved(page);
   await tid(page, 'canvas-node').filter({ hasText: 'Web App' }).click();
@@ -253,6 +274,7 @@ test('S-11: a file with the key of the mark: the panel of a damaged file without
   const { cPath } = await openWorld(page, promised());
   const id = await schemaIdOf(page, cPath);
   const own = `{"formatVersion":1,"schemaId":"${id}","edges":{"e_web_auth":[{"form":"soap","id":"s","x":{"\\u0000n":"1e400"},"y":-0}]}}`;
+
   await put(page, cPath, own);
   await enterAuth(page);
   await expect(page.getByRole('heading', { name: 'Contracts file is damaged' })).toBeVisible();
@@ -267,6 +289,7 @@ test('S-11: a file with the key of the mark: the panel of a damaged file without
   await page.getByRole('dialog').getByRole('button', { name: 'Start over', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Add contract' })).toBeVisible();
   const copies = await writtenFiles(page, '.bak.json');
+
   expect(copies.map(asText)).toEqual([own]);
   expect(await fileText(page, cPath)).toBe(fileOf(id, {}));
 });
@@ -277,6 +300,7 @@ test('S-10: a version of 20 digits is a newer version: no «Start over», the by
   const { cPath } = await openWorld(page, promised());
   const id = await schemaIdOf(page, cPath);
   const newer = `{"formatVersion":12345678901234567890,"schemaId":"${id}","edges":{}}`;
+
   await put(page, cPath, newer);
   await enterAuth(page);
   await expect(

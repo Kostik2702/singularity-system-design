@@ -15,8 +15,13 @@ export function dropNoteEdges(schema: SchemaFile): { schema: SchemaFile; removed
   const doomed = new Set(
     schema.edges.filter((e) => closed.has(e.from.node) || closed.has(e.to.node)).map((e) => e.id),
   );
-  if (doomed.size === 0) return { schema, removed: 0 };
+
+  if (doomed.size === 0) {
+    return { schema, removed: 0 };
+  }
+
   const edges = schema.edges.filter((e) => !doomed.has(e.id));
+
   return {
     schema: {
       ...schema,

@@ -56,19 +56,34 @@ async function enter(page: Page, language: Lang, a: string, b: string): Promise<
     [PATH]: a,
     [`${DIR}/schemas/b.json`]: b,
   };
+
   await page.addInitScript(
     ([key, all]) => {
-      if (sessionStorage.getItem(key as string)) return;
+      if (sessionStorage.getItem(key as string)) {
+        return;
+      }
+
       const dirs = new Set<string>();
       const nodes: { path: string; kind: string; data?: string }[] = [];
+
       for (const [path, text] of Object.entries(all as Record<string, string>)) {
         const parts = path.split('/');
-        for (let i = 2; i < parts.length; i++) dirs.add(parts.slice(0, i).join('/'));
+
+        for (let i = 2; i < parts.length; i++) {
+          dirs.add(parts.slice(0, i).join('/'));
+        }
+
         let bin = '';
-        for (const byte of new TextEncoder().encode(text)) bin += String.fromCharCode(byte);
+
+        for (const byte of new TextEncoder().encode(text)) {
+          bin += String.fromCharCode(byte);
+        }
+
         nodes.push({ path, kind: 'file', data: btoa(bin) });
       }
+
       const folders = [...dirs].map((path) => ({ path, kind: 'dir' }));
+
       sessionStorage.setItem(
         key as string,
         JSON.stringify({ version: 1, nodes: [...folders, ...nodes] }),
@@ -106,10 +121,12 @@ test('S-4 swapped files, the diagram deleted: one yellow bar, closed by its butt
   await enter(page, 'ru', B, A);
   await expect(page.getByRole('alert')).toBeVisible();
   const item = tid(page, 'schema-item').filter({ hasText: 'Заказы' });
+
   await item.hover();
   await item.getByRole('button', { name: 'Удалить схему' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Удалить', exact: true }).click();
   const bar = tid(page, 'warning-bars').getByRole('status');
+
   await expect(bar).toHaveText(
     say('deletedFileKept', 'ru', { name: 'Заказы', owner: 'Оплата', path: PATH, file: 'b.json' }),
   );

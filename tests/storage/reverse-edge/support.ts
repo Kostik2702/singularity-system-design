@@ -27,9 +27,13 @@ import { NodeFsAdapter } from '../node-fs-adapter';
 export const T0 = '2026-01-01T00:00:00.000Z';
 export const at = (iso: string) => ({ now: () => new Date(iso) });
 export function ok<T>(r: { ok: true; value: T } | { ok: false; error: unknown }): T {
-  if (!r.ok) throw new Error(`expected ok, got ${JSON.stringify(r.error)}`);
+  if (!r.ok) {
+    throw new Error(`expected ok, got ${JSON.stringify(r.error)}`);
+  }
+
   return r.value;
 }
+
 export const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 /** Bounded wait for a condition (no fixed sleep). */
 export const until = (fn: () => void | Promise<void>, timeout = 5000) =>
@@ -46,23 +50,38 @@ export class Switched extends NodeFsAdapter {
   beforeRead: ((p: string) => Promise<void>) | null = null;
   readonly writes: string[] = [];
   override async writeText(p: string, text: string): Promise<void> {
-    if (this.beforeWrite) await this.beforeWrite(p);
+    if (this.beforeWrite) {
+      await this.beforeWrite(p);
+    }
+
     if (this.failWrite?.(p)) {
       this.writes.push(`FAIL ${p}`);
+
       throw new StorageError('io', `io: ${p}`, { path: p });
     }
+
     await super.writeText(p, text);
     this.writes.push(p);
-    if (this.afterWrite) await this.afterWrite(p);
+
+    if (this.afterWrite) {
+      await this.afterWrite(p);
+    }
   }
   override async readText(p: string): Promise<string> {
-    if (this.beforeRead) await this.beforeRead(p);
-    if (this.failRead?.(p)) throw new StorageError('io', `io: ${p}`, { path: p });
+    if (this.beforeRead) {
+      await this.beforeRead(p);
+    }
+
+    if (this.failRead?.(p)) {
+      throw new StorageError('io', `io: ${p}`, { path: p });
+    }
+
     return super.readText(p);
   }
 }
 
 const roots: string[] = [];
+
 afterEach(async () => {
   // the retries: a write that is still under way may put a file into the folder while it is removed
   for (const r of roots.splice(0)) {
@@ -72,8 +91,10 @@ afterEach(async () => {
 
 /** contractsSchema() reuses the id `pay` for a node and an edge, which loadSchema refuses: rename the edge. */
 const ren = (k: string) => (k === 'pay' ? 'e_pay' : k);
+
 export function baseSchema(id: string): SchemaFile {
   const raw = contractsSchema();
+
   return {
     ...raw,
     id,
@@ -85,8 +106,10 @@ export function baseSchema(id: string): SchemaFile {
     },
   };
 }
+
 export function baseDoc(id: string): ContractsFile {
   const raw = contractsDoc();
+
   return {
     ...raw,
     schemaId: id,
@@ -114,30 +137,46 @@ export interface WorldOptions {
 export async function world(o: WorldOptions = {}) {
   const { autosave = false, enter = true } = o;
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ssd733-'));
+
   roots.push(root);
   const a = new Switched();
   const p0 = ok(await createProject(a, root, 'Proj', at(T0)));
   const created = ok(await createSchema(a, p0, 'Orders', at(T0)));
   const id = created.schema.id;
   let otherId: string | null = null;
-  if (o.other) otherId = ok(await createSchema(a, created.project, 'Other', at(T0))).schema.id;
+
+  if (o.other) {
+    otherId = ok(await createSchema(a, created.project, 'Other', at(T0))).schema.id;
+  }
+
   let thirdId: string | null = null;
+
   if (o.third) {
     const now = ok(await openProject(a, p0.dir));
+
     thirdId = ok(await createSchema(a, now, 'Third', at(T0))).schema.id;
   }
+
   let project: Project = ok(await openProject(a, p0.dir));
   const schema = (o.schema ?? ((s) => s))(baseSchema(id));
+
   project = ok(await saveSchema(a, project, schema, at(T0)));
+
   if (o.doc !== null) {
     const doc = (o.doc ?? ((d) => d))(baseDoc(id));
+
     project = ok(await saveContracts(a, project, id, doc, { kind: 'absent' }, at(T0))).project;
   }
+
   const entry = project.manifest.schemas.find((e) => e.id === id)!;
   const sAbs = path.join(project.dir, entry.file);
   const cAbs = path.join(project.dir, entry.file.replace(/\.json$/, '') + '.contracts.json');
   const mAbs = path.join(project.dir, 'project.json');
-  if (o.before) await o.before({ sAbs, cAbs, mAbs, a });
+
+  if (o.before) {
+    await o.before({ sAbs, cAbs, mAbs, a });
+  }
+
   const onLeave = vi.fn();
   // read at every decision, so a test may switch autosave in the middle of a run
   const settings = { autosave };
@@ -147,19 +186,24 @@ export async function world(o: WorldOptions = {}) {
     getAutosave: () => settings.autosave,
     onLeave,
   });
+
   session.start();
   await settle();
   await until(() => expect(!!session.getSnapshot().session).toBe(true));
   const open = () => session.getSnapshot().session!;
+
   if (open().schemaId !== id) {
     session.select(id);
     await until(() => expect(open().schemaId).toBe(id));
   }
+
   if (enter) {
     await open().contracts.enter();
     expect(open().store.getState().contracts.kind).toBe('ready');
   }
+
   a.writes.length = 0;
+
   return {
     a,
     session,
@@ -175,6 +219,7 @@ export async function world(o: WorldOptions = {}) {
     dir: project.dir,
   };
 }
+
 export type World = Awaited<ReturnType<typeof world>>;
 
 export async function direction(w: World) {
@@ -182,14 +227,17 @@ export async function direction(w: World) {
   const c = JSON.parse(await fs.readFile(w.cAbs, 'utf8')) as ContractsFile;
   const from = s.edges.find((e) => e.id === 'in')!.from.node;
   const dir = (c.edges.in![0] as { direction: string }).direction;
+
   return { from, dir, agree: (from === 'orders') === (dir === 'forward') };
 }
+
 export const bytes = async (w: World) => ({
   s: await fs.readFile(w.sAbs, 'utf8'),
   c: await fs.readFile(w.cAbs, 'utf8'),
 });
 export const flags = (w: World) => {
   const s = w.open().store.getState();
+
   return {
     linkedHalfSaved: s.linkedHalfSaved,
     linkedUnsaved: s.linkedUnsaved,
@@ -197,6 +245,7 @@ export const flags = (w: World) => {
     contractsDirty: s.contractsDirty,
   };
 };
+
 export const half = (w: World) => w.open().store.getState().linkedHalfSaved;
 export const reverse = (w: World, id = 'in') =>
   expect(w.open().store.getState().dispatch({ type: 'reverseEdge', id })).toEqual({ ok: true });
@@ -204,17 +253,24 @@ export const reverse = (w: World, id = 'in') =>
 export const failStampOnce = (w: World) => {
   let armed = false;
   let done = false;
+
   w.a.afterWrite = (p) => {
-    if (p === w.cAbs && !done) armed = true;
+    if (p === w.cAbs && !done) {
+      armed = true;
+    }
   };
+
   w.a.failWrite = (p) => {
     if (p === w.mAbs && armed && !done) {
       done = true;
+
       return true;
     }
+
     return false;
   };
 };
+
 export const rel = (w: World, list: string[]) =>
   list.map((p) =>
     p
@@ -254,27 +310,46 @@ export function diskOf(w: World) {
   const written: string[] = [];
   let current: Point | null = null;
   const pointOf = (p: string): Point | null => {
-    if (p === w.cAbs) return 'C';
-    if (p === w.sAbs) return 'S';
-    if (p === w.mAbs && last !== null) return `${last}-stamp`;
+    if (p === w.cAbs) {
+      return 'C';
+    }
+
+    if (p === w.sAbs) {
+      return 'S';
+    }
+
+    if (p === w.mAbs && last !== null) {
+      return `${last}-stamp`;
+    }
+
     return null;
   };
+
   w.a.beforeWrite = async (p) => {
     const point = pointOf(p);
     const at = holds.findIndex((h) => h.point === point);
+
     if (at >= 0) {
       const [held] = holds.splice(at, 1);
+
       held!.reach();
       await held!.gate;
     }
+
     current = point;
   };
+
   w.a.failWrite = () => current !== null && failing.has(current);
   w.a.afterWrite = (p) => {
     const point = pointOf(p);
-    if (point === 'C' || point === 'S') last = point;
+
+    if (point === 'C' || point === 'S') {
+      last = point;
+    }
+
     written.push(point ?? path.basename(p));
   };
+
   return {
     written,
     failing,
@@ -283,7 +358,9 @@ export function diskOf(w: World) {
       let release = () => {};
       const reached = new Promise<void>((resolve) => (reach = resolve));
       const gate = new Promise<void>((resolve) => (release = resolve));
+
       holds.push({ point, reach, gate });
+
       return { reached, release };
     },
   };
@@ -291,6 +368,7 @@ export function diskOf(w: World) {
 
 // kept from before any `vi.useFakeTimers()`: the files are real, so waiting for them takes real time
 const realTimeout = globalThis.setTimeout;
+
 export const realTick = (ms = 1) => new Promise<void>((resolve) => realTimeout(resolve, ms));
 
 /** `until` that leaves a fake clock alone (`vi.waitFor` would move it). */
@@ -298,9 +376,13 @@ export async function untilReal(fn: () => void | Promise<void>, tries = 2000): P
   for (let i = 1; ; i += 1) {
     try {
       await fn();
+
       return;
     } catch (error) {
-      if (i >= tries) throw error;
+      if (i >= tries) {
+        throw error;
+      }
+
       await realTick();
     }
   }
@@ -308,7 +390,9 @@ export async function untilReal(fn: () => void | Promise<void>, tries = 2000): P
 
 /** Real time enough for the reads and writes that are not held to come to their end. */
 export async function calm(): Promise<void> {
-  for (let i = 0; i < 25; i += 1) await realTick();
+  for (let i = 0; i < 25; i += 1) {
+    await realTick();
+  }
 }
 
 export const WAYS = ['leave', 'select', 'create'] as const;
@@ -317,17 +401,29 @@ export const NEW_NAME = 'New one';
 
 /** Takes one of the three ways out: to the projects, to the other schema, to a new schema. */
 export const go = (w: World, way: Way): void => {
-  if (way === 'leave') w.session.leave();
-  else if (way === 'select') w.session.select(w.otherId!);
-  else void w.session.create(NEW_NAME);
+  if (way === 'leave') {
+    w.session.leave();
+  } else if (way === 'select') {
+    w.session.select(w.otherId!);
+  } else {
+    void w.session.create(NEW_NAME);
+  }
 };
 
 /** How many times the way out was done, by what it leaves behind. */
 export const timesDone = (w: World, way: Way): number => {
-  if (way === 'leave') return w.onLeave.mock.calls.length;
+  if (way === 'leave') {
+    return w.onLeave.mock.calls.length;
+  }
+
   const { schemas } = w.session.getSnapshot().project.manifest;
-  if (way === 'select') return w.open().schemaId === w.otherId ? 1 : 0;
+
+  if (way === 'select') {
+    return w.open().schemaId === w.otherId ? 1 : 0;
+  }
+
   const made = schemas.filter((e) => e.name === NEW_NAME);
+
   return made.some((e) => e.id === w.open().schemaId) ? made.length : 0;
 };
 
@@ -335,11 +431,17 @@ export const timesDone = (w: World, way: Way): number => {
 export function countQuestions(w: World) {
   let open = leaveQ(w) !== null;
   const seen = { asked: 0 };
+
   w.session.subscribe(() => {
     const now = leaveQ(w) !== null;
-    if (now && !open) seen.asked += 1;
+
+    if (now && !open) {
+      seen.asked += 1;
+    }
+
     open = now;
   });
+
   return seen;
 }
 
@@ -352,14 +454,19 @@ export function closeWindow(w: World) {
   const event = { preventDefault: vi.fn() };
   const run = { decided: false };
   const kinds: string[] = [];
+
   guard.subscribe(() => {
     const s = guard.getState();
     const kind = s.open && !s.busy ? (s.kind ?? 'unsaved') : null;
-    if (kind !== null && kinds.at(-1) !== kind) kinds.push(kind);
+
+    if (kind !== null && kinds.at(-1) !== kind) {
+      kinds.push(kind);
+    }
   });
   const done = guard.onCloseRequest(event).then(() => {
     run.decided = true;
   });
+
   return {
     guard,
     done,

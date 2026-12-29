@@ -33,14 +33,18 @@ async function world(options: { second?: boolean; c?: string | null } = {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
   let project: Project = unwrap(await createProject(storage, '/p', 'Chat', { now: NOW }));
   const first = unwrap(await createSchema(storage, project, 'Alpha', { now: NOW }));
+
   project = first.project;
   const alphaId = first.schema.id;
   let betaId = '';
+
   if (options.second) {
     const next = unwrap(await createSchema(storage, project, 'Beta', { now: NOW }));
+
     project = next.project;
     betaId = next.schema.id;
   }
+
   const schema = blankSchema({
     id: alphaId,
     name: 'Alpha',
@@ -54,20 +58,27 @@ async function world(options: { second?: boolean; c?: string | null } = {}) {
       edges: { e1: { waypoints: [] } },
     },
   });
+
   project = unwrap(await saveSchema(storage, project, schema, { now: NOW }));
   const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
   const given = options.c === undefined ? serializeContracts(DOC(alphaId)) : options.c;
-  if (given !== null) await storage.writeText(cPath, given);
+
+  if (given !== null) {
+    await storage.writeText(cPath, given);
+  }
+
   const session = createProjectSession({
     storage,
     initial: project,
     getAutosave: () => false,
     onLeave: vi.fn(),
   });
+
   session.start();
   await settleAll();
   const open = () => session.getSnapshot().session!;
   const mark = storage.log.length;
+
   return {
     storage,
     session,
@@ -107,8 +118,10 @@ describe('withContracts: the load and the phase it hands to run', () => {
     const seen: string[] = [];
     const result = await w.open().contracts.withContracts((phase) => {
       seen.push(phase.kind);
+
       return 'done';
     });
+
     expect(result).toBe('done');
     expect(seen).toEqual(['ready']);
     expect(w.reads()).toBe(1);
@@ -118,19 +131,23 @@ describe('withContracts: the load and the phase it hands to run', () => {
     const w = await world();
     const result = await w.open().contracts.withContracts((phase) => {
       expect(w.phase()).toBe(phase);
+
       return phase.kind === 'ready' ? Object.keys(phase.doc.edges) : null;
     });
+
     expect(result).toEqual(['e1']);
   });
 
   it('a blocked file: run gets blocked; a later call reads again (blocked -> loading)', async () => {
     const w = await world({ c: '{ not json' });
     const first = await w.open().contracts.withContracts((phase) => phase.kind);
+
     expect(first).toBe('blocked');
     expect(w.reads()).toBe(1);
     expect(w.phase().kind).toBe('blocked');
     await w.storage.writeText(w.cPath, serializeContracts(DOC(w.alphaId)));
     const second = await w.open().contracts.withContracts((phase) => phase.kind);
+
     expect(second).toBe('ready');
     expect(w.reads()).toBe(2);
   });
@@ -140,11 +157,13 @@ describe('withContracts: the load and the phase it hands to run', () => {
     const block = await w
       .open()
       .contracts.withContracts((phase) => (phase.kind === 'blocked' ? phase.block.code : null));
+
     expect(block).toBe('missing');
   });
 
   it('a throw of run is passed on, and the document is still handled after it', async () => {
     const w = await world();
+
     await expect(
       w.open().contracts.withContracts(() => {
         throw new Error('boom');
@@ -157,6 +176,7 @@ describe('withContracts: the load and the phase it hands to run', () => {
 describe('withContracts: what happens to the document after run', () => {
   it('settled, no step of the contracts: released (unloaded); inView was never set', async () => {
     const w = await world();
+
     await w.open().contracts.withContracts(() => undefined);
     expect(w.phase().kind).toBe('unloaded');
     // control: the document was loaded, so "unloaded" is a release and not "never loaded"
@@ -166,6 +186,7 @@ describe('withContracts: what happens to the document after run', () => {
   it('a step of the contracts written by run: the document is held (FR-134), saved or not', async () => {
     const w = await world();
     const { contracts, persistence } = w.open();
+
     await contracts.withContracts(() => editTitle(w));
     expect(w.phase().kind).toBe('ready');
     await persistence.save();
@@ -179,6 +200,7 @@ describe('withContracts: what happens to the document after run', () => {
   it('while the view is entered nothing is released', async () => {
     const w = await world();
     const { contracts } = w.open();
+
     await contracts.enter();
     await contracts.withContracts(() => undefined);
     expect(w.phase().kind).toBe('ready');
@@ -190,6 +212,7 @@ describe('withContracts: what happens to the document after run', () => {
   async function unsettled() {
     const w = await world();
     const { contracts, persistence, store } = w.open();
+
     await contracts.withContracts(() => editTitle(w));
     await persistence.save();
     store.getState().undo();
@@ -197,14 +220,17 @@ describe('withContracts: what happens to the document after run', () => {
     expect(store.getState().contractsDirty).toBe(true);
     const held = w.storage.hold('writeText', (path) => isC(path));
     const saving = persistence.save();
+
     await held.reached;
     expect(persistence.contractsSettled()).toBe(false);
     expect(w.phase().kind).toBe('ready');
+
     return { w, contracts, held, saving };
   }
 
   it('unsettled: the release is armed and happens when the write settles', async () => {
     const { w, contracts, held, saving } = await unsettled();
+
     await contracts.withContracts(() => undefined);
     expect(w.phase().kind).toBe('ready');
     held.release();
@@ -215,6 +241,7 @@ describe('withContracts: what happens to the document after run', () => {
 
   it('control: without the loader the same settled write releases nothing', async () => {
     const { w, held, saving } = await unsettled();
+
     held.release();
     await saving;
     await settleAll();
@@ -223,6 +250,7 @@ describe('withContracts: what happens to the document after run', () => {
 
   it('unsettled, then the entry before the write ends: the document in the view is not released', async () => {
     const { w, contracts, held, saving } = await unsettled();
+
     await contracts.withContracts(() => undefined);
     await contracts.enter();
     held.release();
@@ -239,9 +267,11 @@ describe('withContracts and the entry share one load; the leave cancels only the
     const { contracts } = w.open();
     const kinds: string[] = [];
     const linked = contracts.withContracts((phase) => kinds.push(phase.kind));
+
     await held.reached;
     expect(w.phase().kind).toBe('loading');
     const entering = contracts.enter();
+
     held.release();
     await Promise.all([linked, entering]);
     expect(w.reads()).toBe(1);
@@ -255,8 +285,10 @@ describe('withContracts and the entry share one load; the leave cancels only the
     const held = w.storage.hold('readText', (path) => isC(path));
     const { contracts } = w.open();
     const entering = contracts.enter();
+
     await held.reached;
     const linked = contracts.withContracts((phase) => phase.kind);
+
     held.release();
     await expect(linked).resolves.toBe('ready');
     await entering;
@@ -269,6 +301,7 @@ describe('withContracts and the entry share one load; the leave cancels only the
     const held = w.storage.hold('readText', (path) => isC(path));
     const { contracts } = w.open();
     const linked = contracts.withContracts((phase) => phase.kind);
+
     await held.reached;
     contracts.leave();
     expect(w.phase().kind).toBe('loading');
@@ -283,8 +316,10 @@ describe('withContracts and the entry share one load; the leave cancels only the
     const held = w.storage.hold('readText', (path) => isC(path));
     const { contracts } = w.open();
     const entering = contracts.enter();
+
     await held.reached;
     const linked = contracts.withContracts((phase) => phase.kind);
+
     contracts.leave();
     held.release();
     await expect(linked).resolves.toBe('ready');
@@ -298,6 +333,7 @@ describe('withContracts and the entry share one load; the leave cancels only the
     const held = w.storage.hold('readText', (path) => isC(path));
     const { contracts } = w.open();
     const entering = contracts.enter();
+
     await held.reached;
     contracts.leave();
     expect(w.phase().kind).toBe('unloaded');
@@ -313,8 +349,10 @@ describe('withContracts and the entry share one load; the leave cancels only the
     const { contracts } = w.open();
     const seen: string[] = [];
     const first = contracts.withContracts((phase) => seen.push(`1:${phase.kind}`));
+
     await held.reached;
     const second = contracts.withContracts((phase) => seen.push(`2:${phase.kind}`));
+
     held.release();
     await Promise.all([first, second]);
     expect(seen).toEqual(['1:ready', '2:ready']);
@@ -330,6 +368,7 @@ describe('withContracts: no result', () => {
     const old = w.open();
     const run = vi.fn();
     const linked = old.contracts.withContracts(run);
+
     await held.reached;
     w.session.select(w.betaId);
     await settleAll();
@@ -344,9 +383,11 @@ describe('withContracts: no result', () => {
   it('a stale handle starts nothing: null and no read', async () => {
     const w = await world({ second: true });
     const old = w.open();
+
     w.session.select(w.betaId);
     await settleAll();
     const run = vi.fn();
+
     await expect(old.contracts.withContracts(run)).resolves.toBeNull();
     expect(run).not.toHaveBeenCalled();
     expect(w.reads()).toBe(0);
@@ -354,13 +395,16 @@ describe('withContracts: no result', () => {
 
   it('a "Start over" that is writing: null, no second read', async () => {
     const w = await world({ c: '{ not json' });
+
     await w.open().contracts.enter();
     expect(w.phase().kind).toBe('blocked');
     const reads = w.reads();
     const held = w.storage.hold('writeText', (path) => isC(path));
     const starting = w.open().contracts.startOver();
+
     await held.reached;
     const run = vi.fn();
+
     await expect(w.open().contracts.withContracts(run)).resolves.toBeNull();
     expect(run).not.toHaveBeenCalled();
     held.release();

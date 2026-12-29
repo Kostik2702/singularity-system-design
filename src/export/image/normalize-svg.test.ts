@@ -12,6 +12,7 @@ interface RunShape {
 // Written by hand after a real export: the same tree, two runs.
 function sheet({ before, after, custom }: RunShape): string {
   const customTail = custom.join('; ');
+
   return (
     '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100">' +
     '<foreignObject width="100%" height="100%">' +
@@ -34,12 +35,14 @@ describe('normalizeSvg', () => {
       after: 'uzz9k43',
       custom: [CUSTOM[2] ?? '', CUSTOM[0] ?? '', CUSTOM[1] ?? ''],
     });
+
     expect(first).not.toBe(second);
     expect(normalizeSvg(first)).toBe(normalizeSvg(second));
   });
 
   it('names pseudo classes by first appearance, consistently in class attributes and selectors', () => {
     const result = normalizeSvg(sheet({ before: 'ubd1h16', after: 'ubd1h17', custom: CUSTOM }));
+
     expect(result).toContain('class="react-flow__pane draggable pseudo-0"');
     expect(result).toContain('<style>.pseudo-0::before{');
     expect(result).toContain('class="node pseudo-1"');
@@ -49,6 +52,7 @@ describe('normalizeSvg', () => {
 
   it('moves custom properties last, sorted by name, and keeps ordinary declarations in place', () => {
     const result = normalizeSvg(sheet({ before: 'ubd1h16', after: 'ubd1h17', custom: CUSTOM }));
+
     expect(result).toContain(
       'style="color: red; display: block; --color-edge: #8d96a5; --default-font: \'A;B\', monospace; --radius-lg: 8px;"',
     );
@@ -64,6 +68,7 @@ describe('normalizeSvg', () => {
       '<svg xmlns="http://www.w3.org/2000/svg"><foreignObject>' +
       '<div xmlns="http://www.w3.org/1999/xhtml" class="relative bg-canvas text-body u12ab34 uniform1 data-x">x</div>' +
       '</foreignObject></svg>';
+
     expect(normalizeSvg(svg)).toBe(svg);
   });
 
@@ -80,6 +85,7 @@ describe('normalizeSvg', () => {
       .join('');
     const withText = run.replace('</foreignObject>', `${text}</foreignObject>`);
     const result = normalizeSvg(withText);
+
     // The same user text, byte for byte, in the output...
     expect(result).toContain(text);
     // ...while the generated class next to it was still renamed.
@@ -93,6 +99,7 @@ describe('normalizeSvg', () => {
       `<div aria-label="Связь от a class=" class="pane ${cls}" style="${custom};">y<style>.${cls}::before{content: '';}</style></div>` +
       '</foreignObject></svg>';
     const first = normalizeSvg(run('uabcd7', '--b: 1; --a: 2'));
+
     expect(first).toBe(normalizeSvg(run('uzzzz9', '--a: 2; --b: 1')));
     // The label values are byte-for-byte the user's text; the real attributes were normalized.
     expect(first).toContain('aria-label="Узел ширина style="');
@@ -110,6 +117,7 @@ describe('normalizeSvg', () => {
       `<div aria-label="${label}" class="x ubd1h16" style="--b: 1; --a: 2;">n<style>.ubd1h16::before{content: '';}</style></div>` +
       '</foreignObject></svg>';
     const result = normalizeSvg(svg);
+
     expect(result).toContain(`aria-label="${label}"`);
     expect(result).toContain('class="x pseudo-0" style="--a: 2; --b: 1;"');
   });
@@ -126,6 +134,7 @@ describe('normalizeSvg', () => {
       "<style>.ubd1h16::after{content: ''; --b: 1; --a: 2;}</style></div>" +
       '</foreignObject></svg>';
     const result = normalizeSvg(svg);
+
     // Generated class and custom properties are rewritten where they belong...
     expect(result).toContain('class="k pseudo-0" style="color: red; --a: 2; --b: 1;"');
     expect(result).toContain("<style>.pseudo-0::after{content: ''; --a: 2; --b: 1;}</style>");
@@ -139,6 +148,7 @@ describe('normalizeSvg', () => {
     const urlDeclaration = '--bg: url(a;b)';
     const varDeclaration = '--x: var(--y, a;b)';
     const first = normalizeSvg(run([varDeclaration, urlDeclaration, '--a: 1']));
+
     expect(first).toBe(normalizeSvg(run(['--a: 1', urlDeclaration, varDeclaration])));
     expect(first).toContain(`--a: 1; ${urlDeclaration}; ${varDeclaration};`);
   });
@@ -148,6 +158,7 @@ describe('normalizeSvg', () => {
       `<svg><div style="color: red; ${custom.join('; ')};"></div></svg>`;
     const quoted = '--font: &quot;A;B&quot;, sans-serif';
     const first = normalizeSvg(run(['--z: 1', quoted]));
+
     expect(first).toBe(normalizeSvg(run([quoted, '--z: 1'])));
     expect(first).toContain(`${quoted}; --z: 1;`);
   });
@@ -156,16 +167,19 @@ describe('normalizeSvg', () => {
     const fontFace =
       '<style>@font-face { font-family: "IBM Plex Sans"; src: url("data:font/woff;base64,d09GMgABAAA="); }</style>';
     const svg = `<svg xmlns="http://www.w3.org/2000/svg">${fontFace}</svg>`;
+
     expect(normalizeSvg(svg)).toBe(svg);
   });
 
   it('is idempotent', () => {
     const once = normalizeSvg(sheet({ before: 'ubd1h16', after: 'ubd1h17', custom: CUSTOM }));
+
     expect(normalizeSvg(once)).toBe(once);
   });
 
   it('returns a document without pseudo classes or custom properties unchanged', () => {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><text>—</text></svg>';
+
     expect(normalizeSvg(svg)).toBe(svg);
     expect(normalizeSvg('')).toBe('');
   });
@@ -177,6 +191,7 @@ describe('normalizeSvg', () => {
       after: 'uzz9k43',
       custom: CUSTOM.map((d) => d.replace('8px', '9px')),
     });
+
     expect(normalizeSvg(first)).not.toBe(normalizeSvg(changed));
   });
 });

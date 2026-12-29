@@ -44,6 +44,7 @@ async function openChain(page: Page) {
 for (const theme of ['light', 'dark'] as const) {
   test(`layout of the warning, ${theme}`, async ({ page }) => {
     const logs: string[] = [];
+
     page.on('console', (m) => m.type() === 'error' && logs.push(m.text()));
     page.on('pageerror', (e) => logs.push(e.message));
     await openWorld(page, WORLD);
@@ -57,6 +58,7 @@ for (const theme of ['light', 'dark'] as const) {
         .closest('.border') as HTMLElement;
       const r = (e: Element) => {
         const b = e.getBoundingClientRect();
+
         return {
           x: Math.round(b.x),
           y: Math.round(b.y),
@@ -64,7 +66,9 @@ for (const theme of ['light', 'dark'] as const) {
           h: Math.round(b.height),
         };
       };
+
       const view = document.querySelector('[data-testid=contracts-view]')!;
+
       return {
         view: r(view),
         empty: r(empty),
@@ -76,15 +80,18 @@ for (const theme of ['light', 'dark'] as const) {
         overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       };
     });
+
     // Under the explanation, a sibling of the empty block, over its whole width, no horizontal overflow.
     expect(g.notice.y).toBeGreaterThanOrEqual(g.empty.y + g.empty.h);
     expect(Math.abs(g.notice.x - g.empty.x)).toBeLessThanOrEqual(1);
     expect(Math.abs(g.notice.w - g.empty.w)).toBeLessThanOrEqual(1);
     expect(g.overflow).toBe(0);
+
     for (const b of g.buttons) {
       expect(b.x).toBeGreaterThanOrEqual(g.notice.x);
       expect(b.x + b.w).toBeLessThanOrEqual(g.notice.x + g.notice.w);
     }
+
     expect(logs).toEqual([]);
   });
 }

@@ -17,6 +17,7 @@ describe('Palette', () => {
   it('восемь пунктов в порядке реестра, подписи английские', () => {
     render(<Palette onAdd={vi.fn()} />);
     const items = screen.getAllByTestId('palette-item');
+
     expect(items.map((i) => i.getAttribute('data-node-type'))).toEqual(ORDER);
     expect(items.map((i) => i.textContent)).toEqual(LABELS);
   });
@@ -34,12 +35,14 @@ describe('Palette', () => {
       setData: (type: string, value: string) => store.set(type, value),
       effectAllowed: '',
     };
+
     fireEvent.dragStart(screen.getAllByTestId('palette-item')[2]!, { dataTransfer });
     expect([...store.entries()]).toEqual([['application/x-ssd-node-type', 'database']]);
   });
 
   it('пункты перетаскиваемые', () => {
     render(<Palette onAdd={vi.fn()} />);
+
     for (const item of screen.getAllByTestId('palette-item')) {
       expect(item.getAttribute('draggable')).toBe('true');
     }
@@ -47,6 +50,7 @@ describe('Palette', () => {
 
   it('Enter на пункте вызывает onAdd с ключом типа, один раз', async () => {
     const onAdd = vi.fn();
+
     render(<Palette onAdd={onAdd} />);
     screen.getAllByTestId('palette-item')[4]!.focus();
     await userEvent.keyboard('{Enter}');
@@ -55,6 +59,7 @@ describe('Palette', () => {
 
   it('щелчок мышью вызывает onAdd с ключом типа, один раз', async () => {
     const onAdd = vi.fn();
+
     render(<Palette onAdd={onAdd} />);
     await userEvent.click(screen.getAllByTestId('palette-item')[3]!);
     expect(onAdd.mock.calls).toEqual([['cache']]);
@@ -62,8 +67,10 @@ describe('Palette', () => {
 
   it('начало перетаскивания узел не добавляет', () => {
     const onAdd = vi.fn();
+
     render(<Palette onAdd={onAdd} />);
     const dataTransfer = { setData: vi.fn(), effectAllowed: '' };
+
     fireEvent.dragStart(screen.getAllByTestId('palette-item')[0]!, { dataTransfer });
     fireEvent.dragEnd(screen.getAllByTestId('palette-item')[0]!, { dataTransfer });
     expect(onAdd).not.toHaveBeenCalled();
@@ -71,6 +78,7 @@ describe('Palette', () => {
 
   it('другие клавиши onAdd не вызывают', async () => {
     const onAdd = vi.fn();
+
     render(<Palette onAdd={onAdd} />);
     screen.getAllByTestId('palette-item')[0]!.focus();
     await userEvent.keyboard('a{Escape}');

@@ -61,7 +61,9 @@ const isInside = (folder: string, dir: string) =>
 
 // The key still held down after it pressed Export must not press the button that takes the focus.
 const ignoreRepeat = (event: KeyboardEvent) => {
-  if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
+  if (event.repeat && (event.key === 'Enter' || event.key === ' ')) {
+    event.preventDefault();
+  }
 };
 
 export function ExportDialog({
@@ -99,16 +101,24 @@ export function ExportDialog({
   // Reads only: `openProject` would also remove the temporary files in another project's folder.
   const holdsForeignProject = useCallback(async () => {
     const read = await readManifestOnDisk(storage, project.dir, project.manifest.id);
+
     return !read.ok && read.error.code === 'project_mismatch';
   }, [storage, project.dir, project.manifest.id]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      return;
+    }
+
     let live = true;
+
     // only raises the warning: a late answer cannot take away the one found by the click
     void holdsForeignProject().then((found) => {
-      if (live && found) setForeign(true);
+      if (live && found) {
+        setForeign(true);
+      }
     });
+
     return () => {
       live = false;
       setForeign(false);
@@ -117,7 +127,10 @@ export function ExportDialog({
 
   // the button can take the focus only once it is enabled again
   useEffect(() => {
-    if (busy || !focusChoose.current) return;
+    if (busy || !focusChoose.current) {
+      return;
+    }
+
     focusChoose.current = false;
     chooseButton.current?.focus();
   }, [busy]);
@@ -135,17 +148,24 @@ export function ExportDialog({
 
   const chooseFolder = async () => {
     setBusy(true);
+
     try {
       const picked = await platform.pickDirectory();
+
       if (picked !== null) {
         setChosen(picked);
-        if (withheld || trusted !== undefined) setTrusted(picked);
+
+        if (withheld || trusted !== undefined) {
+          setTrusted(picked);
+        }
+
         setFiles(null);
         setError(null);
         // A failed write does not stop the export: the folder applies to this one, the user is told.
         const saved = await updateSettings({
           exportFolders: { ...settings.exportFolders, [project.dir]: picked },
         });
+
         setUnsaved(!saved.ok);
       }
     } catch (cause) {
@@ -159,12 +179,15 @@ export function ExportDialog({
     setBusy(true);
     setFiles(null);
     setError(null);
+
     try {
       if (doubtful && (await holdsForeignProject())) {
         focusChoose.current = true;
         setForeign(true);
+
         return;
       }
+
       setFiles(
         await runExport({
           storage,
@@ -200,24 +223,34 @@ export function ExportDialog({
         schema: cause.contracts.schemaName,
         path: cause.path,
       });
+
       return `${t('export.result.failure')} ${blocked}`;
     }
+
     if (cause instanceof ExportError) {
       if (cause.kind === 'load') {
         return `${t('export.result.failure')} ${t('export.result.loadFailed')}`;
       }
-      if (cause.kind === 'render') return `${t('export.result.failure')} ${cause.path}`;
+
+      if (cause.kind === 'render') {
+        return `${t('export.result.failure')} ${cause.path}`;
+      }
+
       // another project in the folder (SSD-799), reserved words in a schema file (SSD-201) or a file that holds
       // something else (SSD-790): the file is not damaged, the reason is told in its own words
       const refused = cause.cause instanceof ProjectOpError ? cause.cause.projectError : null;
+
       if (
         refused?.code === 'project_mismatch' ||
         refused?.holds !== undefined ||
         refused?.formatErrors?.every((e) => e.reserved)
-      )
+      ) {
         return `${t('export.result.failure')} ${errorReason(t, cause.cause)}`;
+      }
+
       return `${t('export.result.failure')} ${failedPathText(t, cause.kind, cause.path)}`;
     }
+
     return t('export.result.failure');
   };
 
@@ -227,7 +260,9 @@ export function ExportDialog({
       size="lg"
       data-testid="export-panel"
       onOpenChange={(next) => {
-        if (!next && !busy) dismiss();
+        if (!next && !busy) {
+          dismiss();
+        }
       }}
       title={t('export.title')}
       actions={

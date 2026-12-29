@@ -27,6 +27,7 @@ function fakeWriter() {
     afterWrite?.(ok);
     resolve?.(ok);
   };
+
   return { writer, finish, starts: () => vi.mocked(writer.start).mock.calls.length };
 }
 
@@ -41,6 +42,7 @@ function setup(dirty = true, autosave = true) {
     getAutosave: () => flags.autosave,
     onChange,
   });
+
   return { ...w, flags, onChange, scheduler };
 }
 
@@ -54,6 +56,7 @@ afterEach(() => {
 describe('scheduler timer', () => {
   it('writes once after the quiet period, not before', () => {
     const { scheduler, starts, onChange } = setup();
+
     scheduler.schemaChanged();
     vi.advanceTimersByTime(DELAY - 1);
     expect(starts()).toBe(0);
@@ -64,6 +67,7 @@ describe('scheduler timer', () => {
 
   it('every schema change restarts the quiet period', () => {
     const { scheduler, starts } = setup();
+
     scheduler.schemaChanged();
     vi.advanceTimersByTime(DELAY - 1);
     scheduler.schemaChanged();
@@ -75,11 +79,13 @@ describe('scheduler timer', () => {
 
   it('begin arms the timer only when something is unsaved', () => {
     const clean = setup(false);
+
     clean.scheduler.begin();
     vi.advanceTimersByTime(DELAY * 2);
     expect(clean.starts()).toBe(0);
 
     const dirty = setup(true);
+
     dirty.scheduler.begin();
     vi.advanceTimersByTime(DELAY);
     expect(dirty.starts()).toBe(1);
@@ -87,6 +93,7 @@ describe('scheduler timer', () => {
 
   it('a clean store with no write running arms nothing', () => {
     const { scheduler, starts } = setup(false);
+
     scheduler.schemaChanged();
     vi.advanceTimersByTime(DELAY * 2);
     expect(starts()).toBe(0);
@@ -94,6 +101,7 @@ describe('scheduler timer', () => {
 
   it('autosave is read when the timer fires', () => {
     const { scheduler, flags, starts } = setup();
+
     scheduler.schemaChanged();
     flags.autosave = false;
     vi.advanceTimersByTime(DELAY);
@@ -102,6 +110,7 @@ describe('scheduler timer', () => {
 
   it('a timer firing during a write makes one repeat after it, while still unsaved', () => {
     const { scheduler, finish, starts } = setup();
+
     scheduler.schemaChanged();
     vi.advanceTimersByTime(DELAY);
     expect(starts()).toBe(1);
@@ -114,6 +123,7 @@ describe('scheduler timer', () => {
 
   it('no repeat when the write failed, or nothing is unsaved any more', () => {
     const failed = setup();
+
     failed.scheduler.schemaChanged();
     vi.advanceTimersByTime(DELAY);
     failed.scheduler.schemaChanged();
@@ -122,6 +132,7 @@ describe('scheduler timer', () => {
     expect(failed.starts()).toBe(1);
 
     const clean = setup();
+
     clean.scheduler.schemaChanged();
     vi.advanceTimersByTime(DELAY);
     clean.scheduler.schemaChanged();
@@ -133,6 +144,7 @@ describe('scheduler timer', () => {
 
   it('no repeat after a timer fired during the write when autosave was switched off meanwhile', () => {
     const { scheduler, flags, finish, starts } = setup();
+
     scheduler.schemaChanged();
     vi.advanceTimersByTime(DELAY);
     scheduler.schemaChanged();
@@ -145,6 +157,7 @@ describe('scheduler timer', () => {
 
   it('a write running when the schema changes keeps the timer armed even if the store looks clean', () => {
     const { scheduler, flags, finish, starts } = setup();
+
     scheduler.schemaChanged();
     vi.advanceTimersByTime(DELAY);
     flags.dirty = false;
@@ -160,6 +173,7 @@ describe('scheduler settle and detach', () => {
   it('settle writes while unsaved and stops when clean', async () => {
     const { scheduler, flags, finish, starts } = setup();
     const done = scheduler.settle(() => true);
+
     expect(starts()).toBe(1);
     finish(true);
     await Promise.resolve();
@@ -174,6 +188,7 @@ describe('scheduler settle and detach', () => {
   it('settle stops at the first failed write', async () => {
     const { scheduler, finish, starts } = setup();
     const done = scheduler.settle(() => true);
+
     finish(false);
     await done;
     expect(starts()).toBe(1);
@@ -181,16 +196,19 @@ describe('scheduler settle and detach', () => {
 
   it('settle starts nothing when mayStart says no, or when nothing is unsaved', async () => {
     const no = setup();
+
     await no.scheduler.settle(() => false);
     expect(no.starts()).toBe(0);
 
     const clean = setup(false);
+
     await clean.scheduler.settle(() => true);
     expect(clean.starts()).toBe(0);
   });
 
   it('after detach the timer and settle start nothing, unless afterDetach', async () => {
     const { scheduler, starts, finish } = setup();
+
     scheduler.schemaChanged();
     scheduler.detach();
     expect(scheduler.disposed).toBe(true);
@@ -201,6 +219,7 @@ describe('scheduler settle and detach', () => {
     expect(starts()).toBe(0);
 
     const done = scheduler.settle(() => true, true);
+
     expect(starts()).toBe(1);
     finish(false);
     await done;
@@ -208,6 +227,7 @@ describe('scheduler settle and detach', () => {
 
   it('schemaChanged after detach arms no timer and starts no write', () => {
     const { scheduler, starts } = setup();
+
     scheduler.detach();
     scheduler.schemaChanged();
     vi.advanceTimersByTime(DELAY * 2);
@@ -216,6 +236,7 @@ describe('scheduler settle and detach', () => {
 
   it('detach drops a pending repeat', () => {
     const { scheduler, finish, starts } = setup();
+
     scheduler.schemaChanged();
     vi.advanceTimersByTime(DELAY);
     scheduler.schemaChanged();

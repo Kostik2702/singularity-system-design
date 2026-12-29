@@ -11,6 +11,7 @@ export { X, Y as A, arrive, calm };
 
 export async function world({ autosave = true }: { autosave?: boolean } = {}) {
   const disk = new TempDisk();
+
   await putProject(disk.inner, DIR);
   const made = ok(await createSchema(disk.inner, ok(await openProject(disk.inner, DIR)), 'Beta'));
   const b = made.project.manifest.schemas.at(-1)!;
@@ -22,17 +23,21 @@ export async function world({ autosave = true }: { autosave?: boolean } = {}) {
     getAutosave: () => settings.autosave,
     onLeave,
   });
+
   session.start();
   await calm();
   const now = () => session.getSnapshot();
+
   expect(now().session?.schemaId).toBe(X.id);
   const files = folder(disk.inner, DIR);
   const nameOf = (id?: string) => now().project.manifest.schemas.find((e) => e.id === id)?.name;
+
   disk.log.length = 0;
   const guard = createCloseGuard({
     getWork: () => session.unsavedWork,
     getAutosave: () => settings.autosave,
   });
+
   return {
     disk,
     session,
@@ -62,11 +67,14 @@ export async function world({ autosave = true }: { autosave?: boolean } = {}) {
     close: () => {
       let stopped = false;
       let done = false;
+
       void guard
         .onCloseRequest({ preventDefault: () => (stopped = true) } as never)
         .then(() => (done = true));
+
       return { done: () => done, stopped: () => stopped };
     },
   };
 }
+
 export type World = Awaited<ReturnType<typeof world>>;

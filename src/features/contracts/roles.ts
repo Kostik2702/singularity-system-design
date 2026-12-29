@@ -14,5 +14,6 @@ export function rolesOf(edge: SliceEdge): readonly [string, string] {
   if (edge.queueEnd !== null) {
     return edge.queueEnd === 'from' ? ['queue', 'participant'] : ['participant', 'queue'];
   }
+
   return Object.hasOwn(ROLES, edge.type) ? ROLES[edge.type]! : ROLES['generic']!;
 }

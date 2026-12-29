@@ -11,10 +11,15 @@ export const PROTO_KEYS: readonly string[] = Object.getOwnPropertyNames(Object.p
 
 function targets(): object[] {
   const list: object[] = [Object, Object.prototype, Function.prototype, Array.prototype];
+
   for (const k of PROTO_KEYS) {
     const v = Object.getOwnPropertyDescriptor(Object.prototype, k)?.value;
-    if (typeof v === 'function') list.push(v as object);
+
+    if (typeof v === 'function') {
+      list.push(v as object);
+    }
   }
+
   return list;
 }
 
@@ -30,7 +35,9 @@ export function globalsSnapshot(): string[] {
 export function cleanGlobals(): void {
   TARGETS.forEach((t, i) => {
     for (const k of Reflect.ownKeys(t)) {
-      if (!INITIAL[i]!.has(k)) delete (t as Record<PropertyKey, unknown>)[k];
+      if (!INITIAL[i]!.has(k)) {
+        delete (t as Record<PropertyKey, unknown>)[k];
+      }
     }
   });
 }

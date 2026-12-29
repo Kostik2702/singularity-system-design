@@ -41,9 +41,11 @@ function applyContractCommandBody(
   switch (command.type) {
     case CONTRACT_COMMAND.addContract:
       checkContract(graph, command);
+
       return addContract(draft, graph, command);
     case CONTRACT_COMMAND.setContractValue:
       checkContractValue(draft, graph, command);
+
       return setContractValue(draft, graph, command);
     case CONTRACT_COMMAND.removeContract:
       return removeContract(draft, graph, command);
@@ -53,6 +55,7 @@ function applyContractCommandBody(
       return moveContract(draft, graph, command);
     case CONTRACT_COMMAND.addContractPart:
       checkContractPart(draft, graph, command);
+
       return addContractPart(draft, graph, command);
     case CONTRACT_COMMAND.removeContractPart:
       return removeContractPart(draft, graph, command);
@@ -62,6 +65,7 @@ function applyContractCommandBody(
       if (command.path !== undefined) {
         checkContractValue(draft, graph, { ...command, path: command.path });
       }
+
       return joinQueueMessage(draft, graph, command);
     case CONTRACT_COMMAND.attachQueueMessage:
       return attachQueueMessage(draft, graph, command);
@@ -87,10 +91,14 @@ function commandContract(
   graph: SchemaGraph,
   { edgeId, contractId }: { edgeId: string; contractId: string },
 ): { form?: string } | undefined {
-  if (!graph.edges.some((e) => e.id === edgeId)) return undefined;
+  if (!graph.edges.some((e) => e.id === edgeId)) {
+    return undefined;
+  }
+
   const list = Object.hasOwn(draft.edges, edgeId)
     ? (draft.edges[edgeId] as { id?: unknown; form?: string }[])
     : undefined;
+
   return list?.find((c) => typeof c === 'object' && c !== null && c.id === contractId);
 }
 
@@ -104,8 +112,12 @@ function checkContractValue(
   command: { edgeId: string; contractId: string; path: ContractPath; value?: unknown },
 ): void {
   const contract = commandContract(draft, graph, command);
-  if (contract === undefined) assertContractValueType(command.path, command.value);
-  else assertContractValue(command.path, command.value, contract.form);
+
+  if (contract === undefined) {
+    assertContractValueType(command.path, command.value);
+  } else {
+    assertContractValue(command.path, command.value, contract.form);
+  }
 }
 
 /** A new part and its path are judged only in a contract that is found, as the contents of a value are. */
@@ -115,7 +127,10 @@ function checkContractPart(
   command: AddContractPartCommand,
 ): void {
   const contract = commandContract(draft, graph, command);
-  if (contract !== undefined) assertContractPart(command.path, command.part, contract.form);
+
+  if (contract !== undefined) {
+    assertContractPart(command.path, command.part, contract.form);
+  }
 }
 
 // Registration is the effect of loading this module: the contracts chunk of the session imports it first.

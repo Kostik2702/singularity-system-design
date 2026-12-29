@@ -56,6 +56,7 @@ export function Sequence({ lanes, steps, mode = 'full', label, className }: Sequ
     '--lw': full ? '160px' : '0px',
   } as CSSProperties;
   const grid = 'grid [grid-template-columns:var(--cols)]';
+
   return (
     <div data-mode={mode} style={style} className={cx('relative', className)}>
       {full ? (
@@ -90,6 +91,7 @@ export function Sequence({ lanes, steps, mode = 'full', label, className }: Sequ
           const lo = Math.min(step.from, step.to);
           const hi = Math.max(step.from, step.to);
           const rtl = step.from > step.to;
+
           return (
             <li
               key={step.key}

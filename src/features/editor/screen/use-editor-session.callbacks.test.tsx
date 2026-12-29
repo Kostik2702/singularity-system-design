@@ -19,23 +19,42 @@ const NOW = () => new Date(2020, 0, 2, 12);
 async function makeProject() {
   const storage = new ScriptedStorage(new MemoryStorage());
   const created = await createProject(storage, '/p', 'Chat', { now: NOW });
-  if (!created.ok) throw new Error('setup');
+
+  if (!created.ok) {
+    throw new Error('setup');
+  }
+
   let project: Project = created.value;
   const ids: string[] = [];
+
   for (const name of ['Alpha', 'Beta']) {
     const next = await createSchema(storage, project, name, { now: NOW });
-    if (!next.ok) throw new Error('setup');
+
+    if (!next.ok) {
+      throw new Error('setup');
+    }
+
     project = next.value.project;
     ids.push(next.value.schema.id);
   }
+
   /** The nodes the schema file of the first schema holds on the disk. */
   const nodesOnDisk = async () => {
     const opened = await openProject(storage, project.dir);
-    if (!opened.ok) throw new Error('reopen');
+
+    if (!opened.ok) {
+      throw new Error('reopen');
+    }
+
     const loaded = await loadSchema(storage, opened.value, ids[0]!);
-    if (!loaded.ok) throw new Error('reload');
+
+    if (!loaded.ok) {
+      throw new Error('reload');
+    }
+
     return loaded.value.nodes.map((n) => n.id).join(',');
   };
+
   return { storage, project, nodesOnDisk };
 }
 
@@ -50,6 +69,7 @@ describe('the callbacks given on a later render', () => {
         useEditorSession({ storage, initial: project, getAutosave, onLeave }),
       { initialProps: { onLeave: first } },
     );
+
     await waitFor(() => expect(hook.result.current.session).not.toBeNull());
 
     hook.rerender({ onLeave: second });
@@ -68,6 +88,7 @@ describe('the callbacks given on a later render', () => {
         useEditorSession({ storage, initial: project, getAutosave, onLeave }),
       { initialProps: { getAutosave: (): boolean => false } },
     );
+
     await waitFor(() => expect(hook.result.current.session).not.toBeNull());
     act(() =>
       hook.result.current.session!.store.getState().dispatch({
@@ -76,6 +97,7 @@ describe('the callbacks given on a later render', () => {
       }),
     );
     const key = hook.result.current.session!.key;
+
     expect(await nodesOnDisk()).toBe(''); // autosave is off: nothing written yet
 
     hook.rerender({ getAutosave: () => true });
@@ -92,6 +114,7 @@ describe('the callbacks given on a later render', () => {
     const hook = renderHook(() =>
       useEditorSession({ storage, initial: project, getAutosave: () => false, onLeave }),
     );
+
     await waitFor(() => expect(hook.result.current.session).not.toBeNull());
     act(() =>
       hook.result.current.session!.store.getState().dispatch({

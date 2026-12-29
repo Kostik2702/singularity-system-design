@@ -24,21 +24,31 @@ function setup(storage: MemoryStorage) {
     projectsRoot: ROOT,
     platform: { kind: 'web', pickDirectory: async () => null, defaultProjectsRoot: ROOT },
   });
+
   render(
     <AppContextProvider value={value}>
       <ProjectsScreen onOpen={onOpen} />
     </AppContextProvider>,
   );
+
   return onOpen;
 }
 
 async function projectFolders(storage: MemoryStorage): Promise<string[]> {
   storage.setDelay(0);
-  if (!(await storage.exists(ROOT))) return [];
-  const out: string[] = [];
-  for (const e of await storage.list(ROOT)) {
-    if (await storage.exists(storage.join(ROOT, e.name, 'project.json'))) out.push(e.name);
+
+  if (!(await storage.exists(ROOT))) {
+    return [];
   }
+
+  const out: string[] = [];
+
+  for (const e of await storage.list(ROOT)) {
+    if (await storage.exists(storage.join(ROOT, e.name, 'project.json'))) {
+      out.push(e.name);
+    }
+  }
+
   return out.sort();
 }
 
@@ -46,7 +56,9 @@ async function openDialogWith(name: string) {
   await screen.findByTestId('projects-empty');
   await userEvent.click(screen.getByTestId('create-project'));
   const dialog = screen.getByRole('dialog');
+
   await userEvent.type(within(dialog).getByLabelText('Project name'), name);
+
   return dialog;
 }
 
@@ -56,6 +68,7 @@ describe('SSD-361: repeated create trigger (race)', () => {
     const onOpen = setup(storage);
     const dialog = await openDialogWith('Race');
     const field = within(dialog).getByLabelText('Project name');
+
     storage.setDelay(30);
     fireEvent.keyDown(field, { key: 'Enter' });
     fireEvent.keyDown(field, { key: 'Enter' });
@@ -70,6 +83,7 @@ describe('SSD-361: repeated create trigger (race)', () => {
     const onOpen = setup(storage);
     const dialog = await openDialogWith('Race');
     const create = within(dialog).getByRole('button', { name: 'Create' });
+
     storage.setDelay(30);
     fireEvent.click(create);
     fireEvent.click(create);
@@ -83,6 +97,7 @@ describe('SSD-361: repeated create trigger (race)', () => {
     const storage = new MemoryStorage();
     const onOpen = setup(storage);
     const dialog = await openDialogWith('Race');
+
     storage.setDelay(30);
     fireEvent.keyDown(within(dialog).getByLabelText('Project name'), { key: 'Enter' });
     await waitFor(() => expect(onOpen).toHaveBeenCalled(), { timeout: 3000 });
@@ -97,6 +112,7 @@ describe('SSD-361: repeated create trigger (race)', () => {
     const dialog = await openDialogWith('Race');
     const field = within(dialog).getByLabelText('Project name');
     const create = within(dialog).getByRole('button', { name: 'Create' }) as HTMLButtonElement;
+
     storage.setDelay(30);
     storage.failNextWrite();
     fireEvent.keyDown(field, { key: 'Enter' });
@@ -119,10 +135,15 @@ describe('SSD-361: second trigger after the first create has listed the folder',
     const onOpen = setup(storage);
     const dialog = await openDialogWith('Race');
     const field = within(dialog).getByLabelText('Project name');
+
     storage.setDelay(30);
     fireEvent.keyDown(field, { key: 'Enter' });
     await new Promise((r) => setTimeout(r, 75));
-    if (screen.queryByRole('dialog')) fireEvent.keyDown(field, { key: 'Enter' });
+
+    if (screen.queryByRole('dialog')) {
+      fireEvent.keyDown(field, { key: 'Enter' });
+    }
+
     await waitFor(() => expect(onOpen).toHaveBeenCalled(), { timeout: 3000 });
     await new Promise((r) => setTimeout(r, 600));
     expect(await projectFolders(storage)).toEqual(['race']);

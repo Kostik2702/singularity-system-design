@@ -40,6 +40,7 @@ export function useReversalGate(): ReversalGate {
     held.current = next;
     setPending(next);
   }, []);
+
   return { pending, isHeld, hold };
 }
 
@@ -92,8 +93,10 @@ export function useSessionCommands({
   const ownGate = useReversalGate();
   const { pending: reversePending, isHeld, hold } = reversal ?? ownGate;
   const mounted = useRef(true);
+
   useEffect(() => {
     mounted.current = true;
+
     return () => {
       mounted.current = false;
     };
@@ -103,20 +106,32 @@ export function useSessionCommands({
   // A reversal that waits for the contracts keeps the history still, as a switch of the sheet does.
   // Whether the step was made, so that the caller does not announce one that was not.
   const undo = () => {
-    if (busy || isHeld()) return false;
+    if (busy || isHeld()) {
+      return false;
+    }
+
     store.getState().undo();
+
     return true;
   };
+
   const redo = () => {
-    if (busy || isHeld()) return false;
+    if (busy || isHeld()) {
+      return false;
+    }
+
     store.getState().redo();
+
     return true;
   };
 
   /** Adds a node centred on the point of the screen `at`; without it, in the middle of the visible part of the sheet. */
   const addNode = (type: string, at?: Point) => {
     // the palette is not under the `inert` of the sheet: nothing is added while the screen is busy
-    if (busy) return;
+    if (busy) {
+      return;
+    }
+
     const rect = sheetRef.current?.getBoundingClientRect();
     const center = canvas.screenToSheet(
       at ?? {
@@ -132,6 +147,7 @@ export function useSessionCommands({
         ? undefined
         : { left: topLeft.x, top: topLeft.y, right: bottomRight.x, bottom: bottomRight.y };
     const command = addNodeCommand(store.getState().schema, center, type, measureCorner(), view);
+
     if (command !== null && send(command) && command.type === SCHEMA_COMMAND.addNode) {
       store.getState().select({ nodes: [command.args.id], edges: [] });
     }
@@ -144,9 +160,15 @@ export function useSessionCommands({
   const updateEdge = useCallback(
     (id: string, patch: EdgePatch) => {
       // a change of type that makes the edge a copy of another is not refused: only said
-      if (!send({ type: SCHEMA_COMMAND.updateEdge, id, patch }) || patch.type === undefined) return;
+      if (!send({ type: SCHEMA_COMMAND.updateEdge, id, patch }) || patch.type === undefined) {
+        return;
+      }
+
       const twin = duplicateOfEdge(store.getState().schema, id);
-      if (twin !== null) report({ kind: 'duplicateEdgeRetyped', ...twin });
+
+      if (twin !== null) {
+        report({ kind: 'duplicateEdgeRetyped', ...twin });
+      }
     },
     [send, store, report],
   );
@@ -158,25 +180,37 @@ export function useSessionCommands({
    */
   const reverseEdge = useCallback(
     (id: string): Promise<void> | undefined => {
-      if (isHeld()) return undefined;
+      if (isHeld()) {
+        return undefined;
+      }
+
       const step = (phase: ContractsPhase): ReversalEnd => {
         const refusal = reversalRefusal(store.getState().dispatch, phase, id);
         const twin = refusal === null ? duplicateOfEdge(store.getState().schema, id) : null;
         const notice: Notice | null =
           twin === null ? refusal : { kind: 'duplicateEdgeRetyped', ...twin };
-        if (notice !== null) report(notice);
+
+        if (notice !== null) {
+          report(notice);
+        }
+
         // an edge that is gone was removed by the user: nothing to keep them here for
         const gone = refusal?.kind === 'rejected' && refusal.error.code === 'not_found';
+
         return { notice, refused: refusal !== null && !gone, untold: false };
       };
+
       const phase = store.getState().contracts;
+
       if (
         phase.kind === 'ready' ||
         (phase.kind === 'blocked' && phase.block.code === 'newer_version')
       ) {
         step(phase);
+
         return undefined;
       }
+
       hold(true);
       const lost: Notice = {
         kind: 'rejected',
@@ -185,14 +219,22 @@ export function useSessionCommands({
       const read = session.contracts
         .withContracts(step)
         .then((done): ReversalEnd => {
-          if (done) return done;
+          if (done) {
+            return done;
+          }
+
           // no result: the chunk of the contracts did not come, or the session is gone and the notice would be a stranger's
-          if (mounted.current) report(lost);
+          if (mounted.current) {
+            report(lost);
+          }
+
           return { notice: lost, refused: true, untold: !mounted.current };
         })
         .finally(() => hold(false));
+
       // a thrown read is a refusal that nothing has told
       session.trackReversal?.(read.catch(() => ({ notice: lost, refused: true, untold: true })));
+
       return read.then(() => undefined);
     },
     [store, session, report, isHeld, hold],
@@ -237,8 +279,13 @@ function reversalRefusal(
       ? { kind: 'reverseNewerVersion' }
       : { kind: 'reverseBlocked', path: phase.block.path };
   }
+
   const result = dispatch({ type: LINKED_COMMAND.reverseEdge, id });
-  if (result.ok) return null;
+
+  if (result.ok) {
+    return null;
+  }
+
   return result.error.code === 'unknown_form'
     ? { kind: 'reverseUnknownForm' }
     : { kind: 'rejected', error: result.error };

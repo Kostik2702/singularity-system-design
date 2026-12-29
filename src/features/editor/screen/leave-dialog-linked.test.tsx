@@ -14,7 +14,9 @@ const setup = async (
   await initI18n(language);
   await setLanguage(language);
   const onAnswer = vi.fn();
+
   render(<LeaveDialog question={question} onAnswer={onAnswer} />);
+
   return { onAnswer, user: userEvent.setup() };
 };
 
@@ -28,6 +30,7 @@ describe('LeaveDialog with half of a linked step on disk', () => {
   it('two buttons, the usual title and text, the explanation under the text', async () => {
     await setup({ name: 'Alpha', error: null, linkedHalfSaved: true });
     const dialog = screen.getByTestId('leave-dialog');
+
     expect(
       within(dialog)
         .getAllByRole('button')
@@ -39,6 +42,7 @@ describe('LeaveDialog with half of a linked step on disk', () => {
       'В схеме «Alpha» есть несохранённые правки.',
     );
     const linked = screen.getByTestId('leave-dialog-linked');
+
     expect(linked.textContent).toBe(EXPLANATION.ru);
     expect(
       screen.getByTestId('leave-dialog-text').compareDocumentPosition(linked) &
@@ -50,6 +54,7 @@ describe('LeaveDialog with half of a linked step on disk', () => {
     await setup({ name: 'Alpha', error: null, linkedHalfSaved: true });
     const dialog = screen.getByRole('dialog');
     const described = document.getElementById(dialog.getAttribute('aria-describedby') ?? '');
+
     expect(described).not.toBeNull();
     expect(described?.contains(screen.getByTestId('leave-dialog-linked'))).toBe(true);
     expect(described?.contains(screen.getByTestId('leave-dialog-text'))).toBe(true);
@@ -71,6 +76,7 @@ describe('LeaveDialog with half of a linked step on disk', () => {
 
   it('Esc is "Cancel", "Save" is "save", and nothing else is answered', async () => {
     const { onAnswer, user } = await setup({ name: 'Alpha', error: null, linkedHalfSaved: true });
+
     await user.click(screen.getByTestId('leave-save'));
     expect(onAnswer).toHaveBeenLastCalledWith('save');
     await user.keyboard('{Escape}');
@@ -85,6 +91,7 @@ describe('LeaveDialog with half of a linked step on disk', () => {
       linkedHalfSaved: true,
     });
     const dialog = screen.getByTestId('leave-dialog');
+
     expect(within(dialog).getByRole('alert').textContent).toContain('Не удалось сохранить схему.');
     expect(screen.getByTestId('leave-dialog-linked').textContent).toBe(EXPLANATION.ru);
     expect(screen.queryByTestId('leave-discard')).toBeNull();

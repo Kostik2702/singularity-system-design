@@ -27,6 +27,7 @@ describe('DataTable', () => {
   it('область прокрутки в порядке табуляции и прокручивается по горизонтали', () => {
     render(<DataTable label="Fields" columns={columns} rows={rows} />);
     const region = screen.getByRole('region', { name: 'Fields' });
+
     expect(region.tabIndex).toBe(0);
     expect(region.className).toContain('overflow-x-auto');
   });
@@ -34,6 +35,7 @@ describe('DataTable', () => {
   it('скрытый заголовок остаётся доступным именем, но sr-only', () => {
     render(<DataTable label="Fields" columns={columns} rows={rows} />);
     const header = screen.getByRole('columnheader', { name: 'Actions' });
+
     expect(within(header).getByText('Actions').className).toContain('sr-only');
   });
 
@@ -41,6 +43,7 @@ describe('DataTable', () => {
     render(<DataTable label="Fields" columns={columns} rows={rows} />);
     const [flat, nested] = screen.getAllByRole('row').slice(1);
     const cells = (row: HTMLElement | undefined) => within(row as HTMLElement).getAllByRole('cell');
+
     expect(cells(flat)[0]?.getAttribute('style')).toBeNull();
     expect(cells(nested)[0]?.getAttribute('style')).toContain('calc(var(--spacing) * 10.5)');
     expect(cells(nested)[1]?.getAttribute('style')).toBeNull();
@@ -48,6 +51,7 @@ describe('DataTable', () => {
 
   it('ширина колонки идёт на заголовок, отсутствующая ячейка пуста, пустая таблица не падает', () => {
     const { unmount } = render(<DataTable label="Fields" columns={columns} rows={rows} />);
+
     expect(screen.getByRole('columnheader', { name: 'Type' }).getAttribute('style')).toContain(
       '120px',
     );

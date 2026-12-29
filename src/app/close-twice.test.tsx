@@ -41,9 +41,14 @@ vi.mock('@tauri-apps/api/window', () => ({
     onCloseRequested: async (handler: (event: CloseEvent) => Promise<void>) => {
       const listener = async (event: CloseEvent) => {
         await handler(event);
-        if (!event.isPreventDefault()) await tauri.destroy();
+
+        if (!event.isPreventDefault()) {
+          await tauri.destroy();
+        }
       };
+
       tauri.listeners.add(listener);
+
       return () => tauri.listeners.delete(listener);
     },
     destroy: () => tauri.destroy(),
@@ -57,12 +62,17 @@ vi.mock('../storage/adapters/tauri', () => ({ createTauriStorage: () => tauri.st
 
 // The sheet fails on demand: the error screen of the app is one of the ways out of a frozen screen.
 const sheet = { crash: false };
+
 vi.mock('../canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('../canvas')>();
+
   return {
     ...original,
     Canvas: (props: CanvasProps) => {
-      if (sheet.crash) throw new Error('sheet crashed');
+      if (sheet.crash) {
+        throw new Error('sheet crashed');
+      }
+
       return <original.Canvas {...props} />;
     },
   };
@@ -113,24 +123,30 @@ function ask() {
     },
     isPreventDefault: () => prevented > 0,
   };
+
   expect(tauri.listeners.size).toBeGreaterThan(0);
   const done = Promise.all([...tauri.listeners].map((listener) => listener(event)));
+
   return { done, prevented: () => prevented };
 }
+
 /** Everything that is ready to run has run. */
 const quiet = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 /** A small seeded generator: a failing run is named by its seed. */
 function random(seed: number) {
   let state = seed + 1;
+
   return (below: number) => {
     state = (Math.imul(state, 1103515245) + 12345) >>> 0;
+
     return Math.floor((state / 2 ** 32) * below);
   };
 }
 
 describe('the platform counts the commands to close the window', () => {
   type Handler = (request: CloseRequest) => Promise<void>;
+
   /** The platform with a handler that lets every request through. */
   async function subscribed(handler: Handler = async () => {}) {
     const platform = await loadPlatform();
@@ -139,10 +155,13 @@ describe('the platform counts the commands to close the window', () => {
     const off = await platform.onCloseRequested!(asked, failed);
     const request = async () => {
       const made = ask();
+
       made.done.catch(() => {});
       await quiet();
+
       return made;
     };
+
     return { platform, asked, failed, off, request };
   }
 
@@ -160,7 +179,11 @@ describe('the platform counts the commands to close the window', () => {
     },
   ])('S-2: $was: a new request sends exactly one more', async ({ before, prepare }) => {
     const { asked, failed, request } = await subscribed();
-    for (let i = 0; i < before; i += 1) await request();
+
+    for (let i = 0; i < before; i += 1) {
+      await request();
+    }
+
     prepare();
     await quiet();
     expect(commands).toHaveLength(before);
@@ -175,6 +198,7 @@ describe('the platform counts the commands to close the window', () => {
 
   it('S-4: a refusal after an accepted command is not reported', async () => {
     const { failed, request } = await subscribed();
+
     await request();
     await request();
     commands[0]!.accept();
@@ -188,12 +212,17 @@ describe('the platform counts the commands to close the window', () => {
     'S-5: refused in the order $order: reported once, with the last one',
     async ({ order }) => {
       const { failed, request } = await subscribed();
-      for (let i = 0; i < order.length; i += 1) await request();
+
+      for (let i = 0; i < order.length; i += 1) {
+        await request();
+      }
+
       for (const number of order) {
         expect(failed).not.toHaveBeenCalled();
         commands[number - 1]!.refuse(`refusal ${number}`);
         await quiet();
       }
+
       expect(failed.mock.calls).toEqual([[`refusal ${order.at(-1)}`]]);
     },
   );
@@ -204,11 +233,13 @@ describe('the platform counts the commands to close the window', () => {
     { kind: 'an exception of the call itself', refuse: null },
   ])('S-7: a command refused with $kind leaves nothing counted', async ({ refuse }) => {
     const { asked, failed, request } = await subscribed();
+
     if (refuse === null) {
       tauri.destroy.mockImplementationOnce(() => {
         throw new Error('thrown');
       });
     }
+
     await request();
     refuse?.();
     await quiet();
@@ -223,6 +254,7 @@ describe('the platform counts the commands to close the window', () => {
 
   it('S-9: a report that throws leaves nothing counted', async () => {
     const { asked, failed, request } = await subscribed();
+
     failed.mockImplementationOnce(() => {
       throw new Error('the report failed');
     });
@@ -240,8 +272,10 @@ describe('the platform counts the commands to close the window', () => {
 
   it('S-12: a command without an answer is not reported, however long it takes', async () => {
     const { failed, request } = await subscribed();
+
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
     const made = request();
+
     await vi.advanceTimersByTimeAsync(600_000);
     await made;
     expect(commands).toHaveLength(1);
@@ -250,9 +284,11 @@ describe('the platform counts the commands to close the window', () => {
 
   it('S-11: the command of a removed subscription counts for the next one', async () => {
     const first = await subscribed();
+
     await first.request();
     first.off();
     const later = vi.fn();
+
     await first.platform.onCloseRequested!(async () => {}, later);
     await first.request();
     expect(commands).toHaveLength(2);
@@ -293,6 +329,7 @@ describe('the platform with the real guard', () => {
       },
       holdWrites: () => {
         seen.held += 1;
+
         return {
           done: null,
           release: () => {
@@ -302,10 +339,14 @@ describe('the platform with the real guard', () => {
       },
     };
     const edit = () => {
-      if (!seen.frozen) seen.dirty = true;
+      if (!seen.frozen) {
+        seen.dirty = true;
+      }
     };
+
     return { work, seen, edit };
   }
+
   type Rig = ReturnType<typeof makeWork>;
 
   async function guarded() {
@@ -316,13 +357,16 @@ describe('the platform with the real guard', () => {
     });
     const failed = vi.fn(guard.onCloseFailed);
     const platform = await loadPlatform();
+
     await platform.onCloseRequested!(guard.onCloseRequest, failed);
+
     return { open, guard, failed };
   }
 
   it('S-6: a draft is held once and let go once, by the last refusal', async () => {
     const { open, guard } = await guarded();
     const rig = (open.current = makeWork());
+
     rig.edit();
     ask();
     await quiet();
@@ -343,19 +387,26 @@ describe('the platform with the real guard', () => {
 
   it('between the decision and its command, at any microtask, a request neither asks nor loses the freeze', async () => {
     const met = new Set<number>();
+
     for (let after = 0; after < 16; after += 1) {
       const at = `${after} microtasks after the answer`;
+
       commands = [];
       tauri.listeners.clear();
       const { open, guard, failed } = await guarded();
       const rig = (open.current = makeWork());
+
       rig.edit();
       ask();
       await quiet();
       guard.answer('discard');
-      for (let i = 0; i < after; i += 1) await Promise.resolve();
+
+      for (let i = 0; i < after; i += 1) {
+        await Promise.resolve();
+      }
 
       const second = ask();
+
       await quiet();
 
       expect(guard.getState().open, at).toBe(false);
@@ -363,19 +414,26 @@ describe('the platform with the real guard', () => {
       expect(rig.seen, at).toMatchObject({ frozen: true, held: 1 });
       expect(failed, at).not.toHaveBeenCalled();
       met.add(commands.length);
-      for (const command of commands) command.refuse();
+
+      for (const command of commands) {
+        command.refuse();
+      }
+
       await quiet();
       expect(failed, at).toHaveBeenCalledTimes(1);
       expect(rig.seen, at).toMatchObject({ frozen: false, held: 0 });
     }
+
     // before the decision is over the request is dropped, after it it is a command of its own; nothing else
     expect([...met]).toEqual([1, 2]);
   });
 
   it('any sequence of requests, answers, refusals and changes of the screen follows the rule', async () => {
     const met = { again: 0, asked: 0, partial: 0, reported: 0, afterAccepted: 0, newScreen: 0 };
+
     for (let seed = 0; seed < 150; seed += 1) {
       const pick = random(seed);
+
       commands = [];
       tauri.listeners.clear();
       const { open, guard, failed } = await guarded();
@@ -391,50 +449,85 @@ describe('the platform with the real guard', () => {
       const screens: { rig: Rig; dirty: boolean; frozen: boolean; held: boolean }[] = [];
       let current: (typeof screens)[number] | null = null;
       const send = () => {
-        if (current !== null) current.frozen = true;
+        if (current !== null) {
+          current.frozen = true;
+        }
+
         model.alive.add(model.sent);
         model.waiting.push(model.sent);
         model.sent += 1;
       };
+
       const trail: string[] = [];
+
       for (let step = 0; step < 40; step += 1) {
         const action = pick(10);
+
         if (action < 3) {
           trail.push('request');
+
           if (!model.question) {
-            if (current?.frozen) met.again += 1;
-            if (current === null || current.frozen || !current.dirty) send();
-            else {
+            if (current?.frozen) {
+              met.again += 1;
+            }
+
+            if (current === null || current.frozen || !current.dirty) {
+              send();
+            } else {
               model.question = true;
               met.asked += 1;
-              if (model.alive.size > 0) met.newScreen += 1;
+
+              if (model.alive.size > 0) {
+                met.newScreen += 1;
+              }
             }
           }
+
           ask();
         } else if (action < 5 && model.question) {
           const answer = (['save', 'discard', 'cancel'] as const)[pick(3)]!;
+
           trail.push(answer);
           model.question = false;
-          if (answer === 'save') current!.dirty = false;
-          if (answer === 'discard') current!.held = true;
-          if (answer !== 'cancel') send();
+
+          if (answer === 'save') {
+            current!.dirty = false;
+          }
+
+          if (answer === 'discard') {
+            current!.held = true;
+          }
+
+          if (answer !== 'cancel') {
+            send();
+          }
+
           guard.answer(answer);
         } else if (action < 7 && model.waiting.length > 0) {
           const [index] = model.waiting.splice(pick(model.waiting.length), 1);
+
           if (pick(6) === 0) {
             trail.push(`accept ${index}`);
             commands[index!]!.accept();
           } else {
             trail.push(`refuse ${index}`);
             model.alive.delete(index!);
+
             if (model.alive.size > 0) {
               met.partial += 1;
-              if (model.waiting.length === 0) met.afterAccepted += 1;
+
+              if (model.waiting.length === 0) {
+                met.afterAccepted += 1;
+              }
             } else {
               model.reports += 1;
               met.reported += 1;
-              for (const one of screens) Object.assign(one, { frozen: false, held: false });
+
+              for (const one of screens) {
+                Object.assign(one, { frozen: false, held: false });
+              }
             }
+
             commands[index!]!.refuse();
           }
         } else if (action === 7 && !model.question) {
@@ -442,13 +535,22 @@ describe('the platform with the real guard', () => {
           current =
             current === null ? { rig: makeWork(), dirty: false, frozen: false, held: false } : null;
           trail.push(current === null ? 'leave' : 'open');
-          if (current !== null) screens.push(current);
+
+          if (current !== null) {
+            screens.push(current);
+          }
+
           open.current = current?.rig ?? null;
         } else if (current !== null) {
           trail.push('edit');
-          if (!current.frozen) current.dirty = true;
+
+          if (!current.frozen) {
+            current.dirty = true;
+          }
+
           current.rig.edit();
         }
+
         await drain();
         expect(
           {
@@ -466,8 +568,11 @@ describe('the platform with the real guard', () => {
         });
       }
     }
+
     // the sequences met every case the rule is about
-    for (const [name, times] of Object.entries(met)) expect(times, name).toBeGreaterThan(5);
+    for (const [name, times] of Object.entries(met)) {
+      expect(times, name).toBeGreaterThan(5);
+    }
   });
 });
 
@@ -484,36 +589,48 @@ describe('the whole app, autosave off', () => {
 
   async function addProject(root: string, name: string, schemas: string[]) {
     let project = unwrap(await createProject(storage, root, name));
+
     for (const title of schemas) {
       const made = unwrap(await createSchema(storage, project, title));
       const schema = { ...sampleSchema(), id: made.schema.id, name: title };
+
       schema.layout.edges['e_1'] = { waypoints: BENDS.map((p) => ({ ...p })) };
       project = unwrap(await saveSchema(storage, made.project, schema));
     }
+
     const bends = async (index = 0): Promise<Point[]> => {
       const text = await storage.readText(
         storage.join(project.dir, project.manifest.schemas[index]!.file),
       );
+
       return JSON.parse(text).layout.edges.e_1.waypoints;
     };
+
     return { project, bends };
   }
+
   async function configure() {
     const platform = await loadPlatform();
+
     await storage.mkdir('/config/app');
     await saveSettings(storage, platform.settingsPath, { ...DEFAULT_SETTINGS, autosave: false });
+
     return platform.defaultProjectsRoot;
   }
+
   async function start(strict = false) {
     render(strict ? <StrictMode children={<App />} /> : <App />);
     await screen.findAllByTestId('project-row');
     await vi.waitFor(() => expect(tauri.listeners.size).toBe(1));
   }
+
   const openProject = async (name: string) => {
     const rows = await screen.findAllByTestId('project-row');
+
     await userEvent.click(rows.find((row) => row.textContent?.includes(name))!);
     await screen.findByTestId('canvas-edge');
   };
+
   const back = () => userEvent.click(screen.getByRole('button', { name: /Back to projects/ }));
   /** The screen is drawn with everything that is ready. */
   const settled = () => act(quiet);
@@ -522,6 +639,7 @@ describe('the whole app, autosave off', () => {
     await settled();
     expect(commands).toHaveLength(count);
   };
+
   const question = () => screen.queryByTestId('close-guard-dialog');
   const answer = async (id: 'save' | 'discard' | 'cancel') => {
     await screen.findByTestId('close-guard-dialog');
@@ -534,27 +652,34 @@ describe('the whole app, autosave off', () => {
     const found = /translate\((-?[\d.]+) (-?[\d.]+)\)/.exec(
       handle().getAttribute('transform') ?? '',
     );
+
     return { x: Number(found?.[1]), y: Number(found?.[2]) };
   };
+
   const client = (p: Point) => {
     const [x = 0, y = 0, zoom = 1] = (
       document.querySelector('[data-canvas-viewport]')?.getAttribute('data-canvas-viewport') ?? ''
     )
       .split(',')
       .map(Number);
+
     return { clientX: p.x * zoom + x, clientY: p.y * zoom + y };
   };
+
   /** One whole drag of the first bend; says where the bend is after it. */
   const dragBend = async (to: Point) => {
     if (screen.queryAllByTestId('canvas-waypoint').length === 0) {
       fireEvent.click(screen.getByTestId('canvas-edge'));
     }
+
     const pointer = { pointerId: 1, button: 0 };
+
     fireEvent.pointerDown(handle(), { ...pointer, buttons: 1, ...client(bend()) });
     fireEvent.pointerMove(handle(), { pointerId: 1, buttons: 1, ...client({ x: 90, y: 110 }) });
     fireEvent.pointerMove(handle(), { pointerId: 1, buttons: 1, ...client(to) });
     fireEvent.pointerUp(handle(), { ...pointer, buttons: 0, ...client(to) });
     await settled();
+
     return bend();
   };
 
@@ -563,15 +688,22 @@ describe('the whole app, autosave off', () => {
     async (from) => {
       const root = await configure();
       const { bends } = await addProject(root, 'Alpha', ['Main']);
+
       await addProject(root, 'Beta', ['Main']);
       await start();
-      if (from !== 'the list of projects') await openProject('Beta');
+
+      if (from !== 'the list of projects') {
+        await openProject('Beta');
+      }
+
       ask();
       await sent(1);
+
       if (from !== 'the list of projects') {
         expect(await dragBend(A)).toEqual(BENDS[0]);
         await back();
       }
+
       await openProject('Alpha');
       expect(await dragBend(A)).toEqual(A);
 
@@ -588,6 +720,7 @@ describe('the whole app, autosave off', () => {
 
   it('the same project closed and opened again is new work: it takes edits and is asked about', async () => {
     const { bends } = await addProject(await configure(), 'Alpha', ['Main']);
+
     await start();
     await openProject('Alpha');
     await dragBend(A);
@@ -617,6 +750,7 @@ describe('the whole app, autosave off', () => {
     const root = await configure();
     const alpha = await addProject(root, 'Alpha', ['Main']);
     const beta = await addProject(root, 'Beta', ['Main']);
+
     await start();
     await openProject('Alpha');
     await dragBend(A);
@@ -630,7 +764,10 @@ describe('the whole app, autosave off', () => {
     await openProject('Beta');
     expect(await dragBend(B)).toEqual(B);
 
-    for (const command of commands) command.refuse();
+    for (const command of commands) {
+      command.refuse();
+    }
+
     await settled();
 
     expect(bend()).toEqual(B);
@@ -646,6 +783,7 @@ describe('the whole app, autosave off', () => {
 
   it('another schema of the same screen, opened after the decision, takes no edit until the last refusal', async () => {
     const { bends } = await addProject(await configure(), 'Alpha', ['Main', 'Extra']);
+
     await start();
     await openProject('Alpha');
     ask();
@@ -677,6 +815,7 @@ describe('the whole app, autosave off', () => {
 
   it('the question about leaving is open: a request to close asks its own instead, and only once', async () => {
     const { bends } = await addProject(await configure(), 'Alpha', ['Main']);
+
     await start();
     await openProject('Alpha');
     await dragBend(A);
@@ -701,6 +840,7 @@ describe('the whole app, autosave off', () => {
 
   it('the screen failed after the decision: "Try again" opens new work, and it is asked about', async () => {
     const { bends } = await addProject(await configure(), 'Alpha', ['Main', 'Extra']);
+
     await start();
     await openProject('Alpha');
     ask();
@@ -746,6 +886,7 @@ describe('the whole app, autosave off', () => {
       Alpha: { ...(await addProject(root, 'Alpha', ['Main'])), saved: BENDS[0]! },
       Beta: { ...(await addProject(root, 'Beta', ['Main'])), saved: BENDS[0]! },
     };
+
     await start();
     const pick = random(330);
     const model = { question: false, sent: 0, alive: new Set<number>(), waiting: [] as number[] };
@@ -756,81 +897,126 @@ describe('the whole app, autosave off', () => {
       frozen: boolean;
     } | null = null;
     const send = () => {
-      if (current !== null) current.frozen = true;
+      if (current !== null) {
+        current.frozen = true;
+      }
+
       model.alive.add(model.sent);
       model.waiting.push(model.sent);
       model.sent += 1;
     };
+
     const met = { again: 0, askedWithCommands: 0, refusedEdits: 0, takenAfterRefusal: 0 };
     const trail: string[] = [];
+
     for (let step = 0; step < 70; step += 1) {
       const action = pick(10);
+
       if (model.question) {
         if (action < 2) {
           trail.push('request');
           ask();
         } else {
           const given = (['save', 'discard', 'cancel'] as const)[pick(3)]!;
+
           trail.push(given);
           model.question = false;
+
           if (given === 'save') {
             projects[current!.project].saved = current!.bend;
             current!.dirty = false;
           }
-          if (given !== 'cancel') send();
+
+          if (given !== 'cancel') {
+            send();
+          }
+
           await answer(given);
         }
       } else if (action < 2) {
         trail.push('request');
-        if (current?.frozen) met.again += 1;
-        if (current === null || current.frozen || !current.dirty) send();
-        else {
-          model.question = true;
-          if (model.alive.size > 0) met.askedWithCommands += 1;
+
+        if (current?.frozen) {
+          met.again += 1;
         }
+
+        if (current === null || current.frozen || !current.dirty) {
+          send();
+        } else {
+          model.question = true;
+
+          if (model.alive.size > 0) {
+            met.askedWithCommands += 1;
+          }
+        }
+
         ask();
       } else if (action < 3 && model.waiting.length > 0) {
         const [index] = model.waiting.splice(pick(model.waiting.length), 1);
+
         trail.push(`refuse ${index}`);
         model.alive.delete(index!);
-        if (model.alive.size === 0 && current !== null) current.frozen = false;
+
+        if (model.alive.size === 0 && current !== null) {
+          current.frozen = false;
+        }
+
         commands[index!]!.refuse();
       } else if (current === null) {
         const project = (['Alpha', 'Beta'] as const)[pick(2)]!;
+
         trail.push(`open ${project}`);
         await openProject(project);
         current = { project, bend: projects[project].saved, dirty: false, frozen: false };
       } else if (action < 5) {
         trail.push('leave');
         await back();
-        if (current.dirty) await userEvent.click(await screen.findByTestId('leave-discard'));
+
+        if (current.dirty) {
+          await userEvent.click(await screen.findByTestId('leave-discard'));
+        }
+
         await screen.findAllByTestId('project-row');
         current = null;
       } else {
         const to = [A, B, C].filter(({ x }) => x !== current!.bend.x)[pick(2)]!;
+
         trail.push(`edit ${to.x}`);
         await dragBend(to);
-        if (current.frozen) met.refusedEdits += 1;
-        else {
-          if (model.sent > 0) met.takenAfterRefusal += 1;
+
+        if (current.frozen) {
+          met.refusedEdits += 1;
+        } else {
+          if (model.sent > 0) {
+            met.takenAfterRefusal += 1;
+          }
+
           Object.assign(current, { bend: to, dirty: true });
         }
       }
+
       await settled();
       const at = `step ${step}: ${trail.join(', ')}`;
+
       expect(question() !== null, at).toBe(model.question);
       expect(commands.length, at).toBe(model.sent);
+
       if (current !== null) {
         if (screen.queryAllByTestId('canvas-waypoint').length === 0) {
           fireEvent.click(screen.getByTestId('canvas-edge'));
         }
+
         expect(bend(), at).toEqual(current.bend);
       }
+
       for (const { bends, saved } of Object.values(projects)) {
         expect((await bends())[0], at).toEqual(saved);
       }
     }
-    for (const [name, times] of Object.entries(met)) expect(times, name).toBeGreaterThan(0);
+
+    for (const [name, times] of Object.entries(met)) {
+      expect(times, name).toBeGreaterThan(0);
+    }
   }, 30_000);
 
   it('the text of a contract typed on the frozen screen does not reach the document or the disk', async () => {
@@ -852,6 +1038,7 @@ describe('the whole app, autosave off', () => {
         edges: { e2: { waypoints: [] } },
       },
     });
+
     project = unwrap(await saveSchema(storage, added.project, schema));
     const file = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
     const text = serializeContracts({
@@ -861,16 +1048,19 @@ describe('the whole app, autosave off', () => {
         e2: [{ id: 'm1', form: 'async', name: 'Created', channel: 'orders', direction: 'forward' }],
       },
     } as never);
+
     await storage.writeText(file, text);
     await start();
     await openProject('Alpha');
     fireEvent.click(screen.getByTestId('canvas-edge'));
     await userEvent.click(await screen.findByTestId('contracts-entry'));
     const row = await screen.findByTestId('contract-row');
+
     await userEvent.click(row.querySelector<HTMLElement>('[data-row-key]')!);
     await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
     const name = () => screen.getByLabelText<HTMLInputElement>('Message name');
     const nameOnDisk = async () => JSON.parse(await storage.readText(file)).edges.e2[0].name;
+
     await userEvent.type(name(), 'X');
     ask();
     await answer('save');
@@ -886,6 +1076,7 @@ describe('the whole app, autosave off', () => {
       await settled();
       await settled();
     };
+
     await typeAndSave('Late');
     expect(await nameOnDisk()).toBe('CreatedX');
     ask();

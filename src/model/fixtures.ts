@@ -76,6 +76,7 @@ export function bigSchema(
 ): SchemaFile {
   const linked = nodeCount - 2;
   const schema = blankSchema({ id: 'sch_big', name: 'Big' });
+
   for (let i = 0; i < nodeCount; i++) {
     schema.nodes.push({
       id: idOf(i),
@@ -84,8 +85,10 @@ export function bigSchema(
     });
     schema.layout.nodes[idOf(i)] = { x: (i % 25) * 240, y: Math.floor(i / 25) * 160 };
   }
+
   for (let j = 0; j < edgeCount; j++) {
     const to = j === 0 ? 0 : (j * 7 + 13) % linked;
+
     schema.edges.push({
       id: `e${j}`,
       type: 'http',
@@ -94,5 +97,6 @@ export function bigSchema(
     });
     schema.layout.edges[`e${j}`] = { waypoints: [] };
   }
+
   return schema;
 }

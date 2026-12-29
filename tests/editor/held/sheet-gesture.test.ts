@@ -7,6 +7,7 @@ import { DIR } from '../reopen/support';
 import { mouse, type Mouse } from './sheet-press';
 
 let m: Mouse;
+
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   m = mouse();
@@ -31,21 +32,27 @@ const live = (w: World): boolean =>
 const free = (w: World) => {
   expect([w.now().busy, w.now().unlocked === true]).toEqual([false, false]);
 };
+
 /** The end of the gesture; a sheet that is not there takes nothing. */
 const drop =
   (w: World, name = 'moved') =>
   () => {
-    if (live(w)) w.addNode(name);
+    if (live(w)) {
+      w.addNode(name);
+    }
   };
 
 describe('S-3: every write of X after the release is refused', () => {
   it('X stays with the change, the question names the reason, Y is not read', async () => {
     const w = await world();
     const before = await inFile(w);
+
     w.disk.before = (op, path, stage) => {
-      if (stage === 'call' && op === 'writeText' && path.endsWith(X.file))
+      if (stage === 'call' && op === 'writeText' && path.endsWith(X.file)) {
         throw new StorageError('io', 'refused', { path });
+      }
     };
+
     await m.down('node');
     w.session.select(A.id);
     await calm();
@@ -72,12 +79,15 @@ describe('S-3: every write of X after the release is refused', () => {
 describe('S-5: the release ends the wait, not the time and not another button', () => {
   const held = async () => {
     const w = await world();
+
     await m.down('node');
     w.session.select(A.id);
     await calm();
     expect(live(w)).toBe(true);
+
     return w;
   };
+
   const arrived = async (w: World) => {
     await calm();
     expect(w.open()).toBe('Y');
@@ -87,6 +97,7 @@ describe('S-5: the release ends the wait, not the time and not another button', 
 
   it.each([1_100, 5_000, 600_000])('held still for %i ms', async (ms) => {
     const w = await world();
+
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     void m.down('node');
     await vi.advanceTimersByTimeAsync(1);
@@ -101,6 +112,7 @@ describe('S-5: the release ends the wait, not the time and not another button', 
 
   it('the right one pressed too and let go first', async () => {
     const w = await held();
+
     await m.down('node', 'right');
     await m.up(undefined, 'right');
     await calm();
@@ -111,6 +123,7 @@ describe('S-5: the release ends the wait, not the time and not another button', 
 
   it('the right one pressed too and let go last', async () => {
     const w = await held();
+
     await m.down('node', 'right');
     await m.up(drop(w));
     await calm();
@@ -123,6 +136,7 @@ describe('S-5: the release ends the wait, not the time and not another button', 
     'the right one pressed over the %s before the choice',
     async (place) => {
       const w = await world();
+
       await m.down('node');
       await m.down(place, 'right');
       w.session.select(A.id);
@@ -139,6 +153,7 @@ describe('S-5: the release ends the wait, not the time and not another button', 
 
   it('a release that never came: the first move without a button', async () => {
     const w = await held();
+
     m.lose();
     await calm();
     expect(w.open()).toBe('X');
@@ -150,6 +165,7 @@ describe('S-5: the release ends the wait, not the time and not another button', 
 
   it('let go and pressed again at once: the second press is waited for too', async () => {
     const w = await held();
+
     void m.up(drop(w));
     await m.down('node');
     await calm();
@@ -163,15 +179,19 @@ describe('S-5: the release ends the wait, not the time and not another button', 
 describe('S-6: the question about earlier changes, the node still in hand', () => {
   const asked = async () => {
     const w = await world({ autosave: false });
+
     w.addNode('earlier');
     await m.down('node');
     w.session.select(A.id);
     await calm();
     expect(w.now().leaveQuestion?.name).toBe('X');
+
     return w;
   };
+
   it('"Save" takes the end of the gesture with it', async () => {
     const w = await asked();
+
     w.session.answerLeave('save');
     await calm();
     expect(live(w)).toBe(true);
@@ -185,6 +205,7 @@ describe('S-6: the question about earlier changes, the node still in hand', () =
   it('"Do not save" gives the end of the gesture up too', async () => {
     const w = await asked();
     const before = await inFile(w);
+
     w.session.answerLeave('discard');
     await calm();
     await m.up(drop(w));
@@ -196,6 +217,7 @@ describe('S-6: the question about earlier changes, the node still in hand', () =
   });
   it('"Cancel" leaves X with both', async () => {
     const w = await asked();
+
     w.session.answerLeave('cancel');
     await calm();
     await m.up(drop(w));
@@ -215,8 +237,10 @@ describe('S-7: another choice while the node is held', () => {
     ['the projects', (w: World) => w.session.leave(), 'projects'],
     ['Y gets another name', (w: World) => void w.session.rename(A.id, 'Zed'), 'Zed'],
   ];
+
   it.each(choices)('%s', async (_, choose, end) => {
     const w = await world();
+
     await m.down('node');
     w.session.select(A.id);
     await calm();
@@ -226,11 +250,14 @@ describe('S-7: another choice while the node is held', () => {
     expect(w.onLeave).not.toHaveBeenCalled();
     await m.up(drop(w));
     await calm();
-    if (end === 'projects') expect(w.onLeave).toHaveBeenCalledTimes(1);
-    else {
+
+    if (end === 'projects') {
+      expect(w.onLeave).toHaveBeenCalledTimes(1);
+    } else {
       expect(w.open()).toBe(end);
       expect(w.onLeave).not.toHaveBeenCalled();
     }
+
     expect(w.now().leaveQuestion).toBeNull();
     expect(w.now().notice).toBeNull();
     expect(await inFile(w)).toContain('moved');
@@ -241,8 +268,10 @@ describe('S-7: another choice while the node is held', () => {
 describe('S-8: the way out meets another work with the disk', () => {
   it('an earlier change of X is being written', async () => {
     const w = await world();
+
     w.addNode('earlier');
     const gate = w.stop('writeText', X.file);
+
     void w.session.unsavedWork.save();
     await calm();
     expect(gate.reached()).toBe(true);
@@ -260,8 +289,10 @@ describe('S-8: the way out meets another work with the disk', () => {
   });
   it('another schema is being renamed', async () => {
     const w = await world();
+
     await m.down('node');
     const gate = w.stop('writeText', 'project.json');
+
     void w.session.rename(w.b.id, 'Zed');
     await calm();
     expect(gate.reached()).toBe(true);
@@ -280,6 +311,7 @@ describe('S-8: the way out meets another work with the disk', () => {
     const w = await world();
     const list = w.disk.inner.join(DIR, 'project.json');
     const manifest = JSON.parse(await w.disk.inner.readText(list)) as { schemas: { id: string }[] };
+
     manifest.schemas = manifest.schemas.filter((e) => e.id !== X.id);
     await w.disk.inner.writeText(list, JSON.stringify(manifest));
     await w.disk.inner.remove(w.disk.inner.join(DIR, X.file));
@@ -291,6 +323,7 @@ describe('S-8: the way out meets another work with the disk', () => {
     await calm();
     expect(w.open()).toBe('Y');
     const kept = (await w.files.manifest()).schemas.filter((e) => e.name === 'X');
+
     expect(kept).toHaveLength(1);
     expect(await inFile(w, kept[0]!.file)).toContain('moved');
     // the window "brought back" names it
@@ -304,6 +337,7 @@ describe('beside the scenarios', () => {
     'a button held on the %s keeps nobody',
     async (place) => {
       const w = await world();
+
       w.addNode('earlier');
       await m.down(place);
       w.session.select(A.id);
@@ -316,10 +350,12 @@ describe('beside the scenarios', () => {
   );
   it('the sheet is closed again as soon as the button is up', async () => {
     const w = await world();
+
     await m.down('node');
     w.session.select(A.id);
     await calm();
     const gate = w.stop('writeText', X.file);
+
     await m.up(drop(w));
     await calm();
     expect(gate.reached()).toBe(true);
@@ -331,10 +367,12 @@ describe('beside the scenarios', () => {
   });
   it('the window is closed during the wait: it goes after the release, with the change', async () => {
     const w = await world();
+
     await m.down('node');
     w.session.select(A.id);
     await calm();
     const closing = w.close();
+
     await calm();
     expect(closing.done()).toBe(false);
     await m.up(drop(w));
@@ -349,25 +387,35 @@ describe('a write started during the wait', () => {
   const ways = ['Y', 'projects'] as const;
   const begun = async (autosave: boolean, to: (typeof ways)[number]) => {
     const w = await world({ autosave });
+
     await m.down('pane');
-    if (to === 'Y') w.session.select(A.id);
-    else w.session.leave();
+
+    if (to === 'Y') {
+      w.session.select(A.id);
+    } else {
+      w.session.leave();
+    }
+
     await calm();
     w.addNode('by a key');
     const gate = w.stop('writeText', X.file);
+
     void w.session.unsavedWork.save();
     await calm();
     expect(gate.reached()).toBe(true);
+
     return {
       w,
       gate,
       gone: () => (to === 'Y' ? w.open() === 'Y' : w.onLeave.mock.calls.length > 0),
     };
   };
+
   const cases = [true, false].flatMap((autosave) => ways.map((to) => [autosave, to] as const));
 
   it.each(cases)('it passes: autosave %s, %s', async (autosave, to) => {
     const { w, gate, gone } = await begun(autosave, to);
+
     await m.up();
     await calm();
     expect([w.now().leaveQuestion, gone()]).toEqual([null, false]);
@@ -381,6 +429,7 @@ describe('a write started during the wait', () => {
   it.each(cases)('every write is refused: autosave %s, %s', async (autosave, to) => {
     const { w, gate, gone } = await begun(autosave, to);
     const before = await inFile(w);
+
     await m.up();
     await calm();
     expect([w.now().leaveQuestion, gone()]).toEqual([null, false]);
@@ -401,6 +450,7 @@ describe('a write started during the wait', () => {
   });
   it('the gesture ends while it runs: both changes are on the disk, nothing is asked', async () => {
     const { w, gate, gone } = await begun(false, 'Y');
+
     await m.up(drop(w));
     await calm();
     gate.release();
@@ -411,6 +461,7 @@ describe('a write started during the wait', () => {
   });
   it('it is over before the gesture ends: the question is about the gesture only', async () => {
     const { w, gate, gone } = await begun(false, 'Y');
+
     gate.release();
     await calm();
     expect(live(w)).toBe(true);
@@ -422,6 +473,7 @@ describe('a write started during the wait', () => {
   });
   it('"Save" is the answer about earlier changes, then a write is started', async () => {
     const w = await world({ autosave: false });
+
     w.addNode('earlier');
     await m.down('pane');
     w.session.select(A.id);
@@ -429,6 +481,7 @@ describe('a write started during the wait', () => {
     w.session.answerLeave('save');
     await calm();
     const gate = w.stop('writeText', X.file);
+
     void w.session.unsavedWork.save();
     await calm();
     expect(gate.reached()).toBe(true);
@@ -453,25 +506,37 @@ describe('NFR-2: a name is confirmed, the button is held on the node and never l
     ['a renaming of another one', 'Zed', (w) => w.session.rename(A.id, 'Zed')],
   ];
   const by = ['the press itself', 'Enter'] as const;
+
   it.each(acts.flatMap(([what, name, act]) => by.map((how) => [what, how, name, act] as const)))(
     '%s by %s',
     async (what, how, name, act) => {
       const w = await world();
+
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
       void m.down('node');
+
       // Enter comes in a later task than the press
-      if (how === 'Enter') await vi.advanceTimersByTimeAsync(50);
+      if (how === 'Enter') {
+        await vi.advanceTimersByTimeAsync(50);
+      }
+
       const end = vi.fn();
+
       void act(w).then(end);
       await vi.advanceTimersByTimeAsync(500);
       expect(m.held()).toBe(true);
       const entry = (await w.files.manifest()).schemas.find((e) => e.name === name);
+
       expect(entry).toBeDefined();
       expect(await w.files.json(entry!.file)).toMatchObject({ name });
-      if (how === 'the press itself') expect(w.now().busy).toBe(true);
+
+      if (how === 'the press itself') {
+        expect(w.now().busy).toBe(true);
+      }
 
       await vi.advanceTimersByTimeAsync(600);
       expect(m.held()).toBe(true);
+
       // SSD-958, G-7: a creation confirmed by a key shows the new schema at the release only, however late
       if (what === 'a creation' && how === 'Enter') {
         await vi.advanceTimersByTimeAsync(600_000);
@@ -480,6 +545,7 @@ describe('NFR-2: a name is confirmed, the button is held on the node and never l
         void m.up();
         await vi.advanceTimersByTimeAsync(50);
       }
+
       expect(end).toHaveBeenCalledWith({ ok: true });
       free(w);
       expect(w.open()).toBe(what === 'a renaming of another one' ? 'X' : name);
@@ -491,10 +557,12 @@ describe('NFR-2: a name is confirmed, the button is held on the node and never l
 describe('NFR-2 and SSD-958: a button held beside the sheet holds a creation by Enter 1 s at most', () => {
   it.each(['header', 'list', 'inspector'] as const)('held on the %s', async (place) => {
     const w = await world();
+
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     void m.down(place);
     await vi.advanceTimersByTimeAsync(50);
     const end = vi.fn();
+
     void w.session.create('Zulu').then(end);
     await vi.advanceTimersByTimeAsync(1100);
     expect(m.held()).toBe(true);

@@ -10,12 +10,17 @@ import { createProject } from '../storage/projects';
 import { App } from './App';
 
 const broken = vi.hoisted(() => ({ editor: false }));
+
 vi.mock('../features/editor', async (original) => {
   const real = await original<typeof import('../features/editor')>();
+
   return {
     ...real,
     EditorScreen: (props: Parameters<typeof real.EditorScreen>[0]) => {
-      if (broken.editor) throw new Error('the screen broke');
+      if (broken.editor) {
+        throw new Error('the screen broke');
+      }
+
       return <real.EditorScreen {...props} />;
     },
   };
@@ -54,8 +59,13 @@ afterEach(() => {
 async function app() {
   const storage = new MemoryStorage();
   const created = await createProject(storage, ROOT, 'Alpha');
-  if (!created.ok) throw new Error('seed failed');
+
+  if (!created.ok) {
+    throw new Error('seed failed');
+  }
+
   const platform = makePlatform(storage);
+
   return (load = async () => platform) =>
     render(
       <StrictMode>
@@ -63,14 +73,17 @@ async function app() {
       </StrictMode>,
     );
 }
+
 const open = async () => userEvent.click(await screen.findByTestId('project-row'));
 
 describe('SSD-852', () => {
   it('S-6: leaving from the error screen of the project erases the record', async () => {
     const load = await app();
+
     vi.spyOn(console, 'error').mockImplementation(() => {});
     broken.editor = true;
     const first = load();
+
     await open();
     await screen.findByRole('alert');
     expect(stored(), 'until the list is shown the project is open').not.toBeNull();
@@ -86,11 +99,16 @@ describe('SSD-852', () => {
   it('S-9: a start that failed keeps the record; after "Retry" the message is shown once', async () => {
     const load = await app();
     const platform = makePlatform(new MemoryStorage());
+
     vi.spyOn(console, 'error').mockImplementation(() => {});
     window.sessionStorage.setItem(KEY, `${ROOT}/Alpha`);
     let fail = true;
+
     load(async () => {
-      if (fail) throw new Error('no settings');
+      if (fail) {
+        throw new Error('no settings');
+      }
+
       return platform;
     });
     await screen.findByRole('alert');
@@ -109,6 +127,7 @@ describe('SSD-852', () => {
     const refused = vi.fn(() => {
       throw new DOMException('refused', 'SecurityError');
     });
+
     vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(refused);
     load();
     await open();

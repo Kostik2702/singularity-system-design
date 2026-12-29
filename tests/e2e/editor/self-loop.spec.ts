@@ -32,7 +32,11 @@ const loopLine = (page: Page) => edges(page).first().locator('.react-flow__edge-
 
 async function box(l: Locator): Promise<Box> {
   const b = await l.boundingBox();
-  if (!b) throw new Error('no bounding box');
+
+  if (!b) {
+    throw new Error('no bounding box');
+  }
+
   return b;
 }
 
@@ -40,6 +44,7 @@ async function box(l: Locator): Promise<Box> {
 async function expectLoopOutside(page: Page, node: Locator): Promise<void> {
   const n = await box(node);
   const l = await box(loopLine(page));
+
   expect(l.width, 'линия имеет ширину').toBeGreaterThan(10);
   expect(l.height, 'линия имеет высоту').toBeGreaterThan(10);
   expect(l.x + l.width, 'линия уходит правее правой стороны узла').toBeGreaterThan(
@@ -63,6 +68,7 @@ async function dragBetween(
 
 async function handleCentre(node: Locator, side: Side) {
   const b = await box(node.locator(`.react-flow__handle-${side}`).first());
+
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 }
 
@@ -72,6 +78,7 @@ async function pointOnLine(line: Locator, fraction: number): Promise<{ x: number
     const p = el as unknown as SVGPathElement;
     const pt = p.getPointAtLength(p.getTotalLength() * f);
     const m = p.getScreenCTM()!;
+
     return { x: pt.x * m.a + pt.y * m.c + m.e, y: pt.x * m.b + pt.y * m.d + m.f };
   }, fraction);
 }
@@ -79,6 +86,7 @@ async function pointOnLine(line: Locator, fraction: number): Promise<{ x: number
 /** Клик по линии связи (по участку вне подписи). */
 async function clickLoop(page: Page): Promise<void> {
   const p = await pointOnLine(loopLine(page), 0.15);
+
   await page.mouse.click(p.x, p.y);
 }
 
@@ -88,6 +96,7 @@ test.describe('Редактор: связь узла с самим собой', 
   }) => {
     await openEmptySheet(page);
     const a = await place(page, 'client', 200, 300, 'Alpha');
+
     await expect(edges(page)).toHaveCount(0);
     const before = await snapshot(page);
 
@@ -100,6 +109,7 @@ test.describe('Редактор: связь узла с самим собой', 
 
     // у связи один и тот же узел на обоих концах: инспектор узла показывает её в строках связей
     const created = await snapshot(page);
+
     expect(created.edges).toHaveLength(1);
     expect(created.edges[0]!.type).toBeTruthy();
     expect(created.edges[0]!.path).not.toBe('');
@@ -111,6 +121,7 @@ test.describe('Редактор: связь узла с самим собой', 
     await expectLoopOutside(page, a);
     // подпись видна и лежит выше узла (на верхнем участке)
     const label = edgeLabel(page, created.edges[0]!.id);
+
     await expect(label).toBeVisible();
     expect((await box(label)).y + (await box(label)).height).toBeLessThan((await box(a)).y + 4);
 
@@ -153,7 +164,10 @@ test.describe('Редактор: связь узла с самим собой', 
     // 12 упорядоченных пар разных точек: каждая даёт ровно одну связь, отмена убирает её
     for (const from of SIDES) {
       for (const to of SIDES) {
-        if (from === to) continue;
+        if (from === to) {
+          continue;
+        }
+
         await connect(page, a, from, a, to);
         await expect(edges(page), `${from}→${to}`).toHaveCount(1);
         await page.waitForTimeout(100);
@@ -169,6 +183,7 @@ test.describe('Редактор: связь узла с самим собой', 
   }) => {
     await openEmptySheet(page);
     const a = await place(page, 'client', 200, 300, 'Alpha');
+
     await connect(page, a, 'right', a, 'top');
     await expect(edges(page)).toHaveCount(1);
     await blank(page);
@@ -183,8 +198,10 @@ test.describe('Редактор: связь узла с самим собой', 
     await setType(page, EDGE_LABEL.async);
     await expect(edges(page).first()).toHaveAttribute('data-edge-type', 'async');
     const loopId = (await edges(page).first().getAttribute('data-edge-id'))!;
+
     await expect(edgeLabel(page, loopId)).toHaveText(EDGE_LABEL.async);
     const dash = await loopLine(page).evaluate((el) => getComputedStyle(el).strokeDasharray);
+
     expect(dash).not.toBe('none');
     await setType(page, EDGE_LABEL.http);
     await expect(edges(page).first()).toHaveAttribute('data-edge-type', 'http');
@@ -213,6 +230,7 @@ test.describe('Редактор: связь узла с самим собой', 
   test('E7d, П6: удаление узла удаляет его петлю; отмена возвращает обоих', async ({ page }) => {
     await openEmptySheet(page);
     const a = await place(page, 'client', 200, 300, 'Alpha');
+
     await place(page, 'service', 700, 300, 'Beta');
     await connect(page, a, 'right', a, 'top');
     await expect(edges(page)).toHaveCount(1);
@@ -236,14 +254,17 @@ test.describe('Редактор: связь узла с самим собой', 
     await openEmptySheet(page);
     const a = await place(page, 'client', 150, 300, 'Alpha');
     const b = await place(page, 'service', 650, 300, 'Beta');
+
     await connect(page, a, 'right', b, 'left');
     await expect(edges(page)).toHaveCount(1);
     const withOrdinary = await snapshot(page);
+
     await connect(page, a, 'right', a, 'top');
     await expect(edges(page)).toHaveCount(2);
     await page.waitForTimeout(150);
     expect((await counts(page)).edges).toBe(2);
     const both = await snapshot(page);
+
     expect(new Set(both.edges.map((e) => e.path)).size).toBe(2); // разные линии
     await undo(page).click();
     await expect(edges(page)).toHaveCount(1);
@@ -261,6 +282,7 @@ test.describe('Редактор: связь узла с самим собой', 
     const note = page.locator(`[data-testid=canvas-node][data-node-id="${noteId}"]`);
     const a = await place(page, 'client', 150, 420, 'Alpha');
     const b = await place(page, 'service', 650, 420, 'Beta');
+
     await blank(page);
     await expectNodesApart(page);
     const aStart = await box(a);
@@ -275,6 +297,7 @@ test.describe('Редактор: связь узла с самим собой', 
     // Рамка заметки измеряется перед каждым жестом: тяга за заметку её двигает, а не соединяет.
     const spots = async () => {
       const nb = await box(note);
+
       return {
         mid: { x: nb.x + nb.width / 2, y: nb.y + nb.height / 2 },
         right: { x: nb.x + nb.width - 1, y: nb.y + nb.height / 2 },
@@ -286,8 +309,10 @@ test.describe('Редактор: связь узла с самим собой', 
     // заметка → сама (от края к краю, от края к середине)
     await dragBetween(page, (await spots()).right, (await spots()).left);
     const s1 = await spots();
+
     await dragBetween(page, s1.right, s1.top);
     const s2 = await spots();
+
     await dragBetween(page, s2.mid, s2.right);
     // узел → заметка (на середину и на край)
     await dragBetween(page, await handleCentre(b, 'top'), (await spots()).mid);

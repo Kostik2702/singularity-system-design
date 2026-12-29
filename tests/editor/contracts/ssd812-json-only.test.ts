@@ -34,10 +34,16 @@ const add = (contract: unknown, edgeId = 'web') =>
 /** `ok` or the refusal; an exception of `dispatch` fails the test by itself. */
 function run(store: EditorStore, command: EditorCommand): ModelError | null {
   const result = store.getState().dispatch(command);
-  if (result.ok) return null;
+
+  if (result.ok) {
+    return null;
+  }
+
   expect(result.error).toBeInstanceOf(ModelError);
+
   return result.error as ModelError;
 }
+
 const answer = (store: EditorStore, command: EditorCommand): string =>
   run(store, command)?.code ?? 'ok';
 
@@ -46,6 +52,7 @@ function refused(store: EditorStore, command: EditorCommand, code = 'invalid_pat
   const state = store.getState();
   const doc = readyDoc(store);
   const error = run(store, command);
+
   expect(error?.code).toBe(code);
   expect(store.getState()).toBe(state);
   expect(readyDoc(store)).toBe(doc);
@@ -55,49 +62,79 @@ function refused(store: EditorStore, command: EditorCommand, code = 'invalid_pat
     isDirty: false,
     contractsDirty: false,
   });
+
   return error!;
 }
 
 /** The document after the writing of the file and the reading of it. */
 function reread(store: EditorStore): Raw {
   const parsed = parseContractsFile(serializeContracts(readyDoc(store)));
-  if (!parsed.ok) throw new Error(`the file is not read: ${JSON.stringify(parsed)}`);
+
+  if (!parsed.ok) {
+    throw new Error(`the file is not read: ${JSON.stringify(parsed)}`);
+  }
+
   return parsed.data as unknown as Raw;
 }
+
 /** What JSON holds of a document: a key with `undefined` is left out, `-0` is `0`; anything else stays as it is. */
 function held(value: unknown): unknown {
-  if (Object.is(value, -0)) return 0;
-  if (Array.isArray(value)) return value.map(held);
-  if (typeof value !== 'object' || value === null) return value;
+  if (Object.is(value, -0)) {
+    return 0;
+  }
+
+  if (Array.isArray(value)) {
+    return value.map(held);
+  }
+
+  if (typeof value !== 'object' || value === null) {
+    return value;
+  }
+
   const proto = Object.getPrototypeOf(value) as unknown;
-  if (proto !== Object.prototype && proto !== null) return value;
+
+  if (proto !== Object.prototype && proto !== null) {
+    return value;
+  }
+
   return Object.fromEntries(
     Object.entries(value)
       .filter(([, v]) => v !== undefined)
       .map(([k, v]) => [k, held(v)]),
   );
 }
+
 const survives = (store: EditorStore) =>
   expect(isDeepStrictEqual(held(reread(store)), held(readyDoc(store)))).toBe(true);
 
 const proto = () => JSON.parse('{"__proto__": {"a": 1}}') as unknown;
 const nested = (levels: number): unknown => {
   let value: unknown = {};
-  for (let i = 1; i < levels; i += 1) value = { a: value };
+
+  for (let i = 1; i < levels; i += 1) {
+    value = { a: value };
+  }
+
   return value;
 };
+
 const cycle = () => {
   const value: Raw = {};
+
   value['self'] = value;
+
   return value;
 };
 
 describe('S-1 an own key __proto__ is refused wherever it stands', () => {
   const bare = () => {
     const value = Object.create(null) as Raw;
+
     Object.defineProperty(value, '__proto__', { value: 1, enumerable: true });
+
     return value;
   };
+
   const whole = (json: string) => JSON.parse(json) as unknown;
   const soap = { id: 'n1', form: 'soap' };
 
@@ -137,6 +174,7 @@ describe('S-1 an own key __proto__ is refused wherever it stands', () => {
 
 describe('S-2 keys and texts that only look like __proto__ are taken and read back', () => {
   const names = { constructor: 1, prototype: 2, toString: 'x' };
+
   it.each<[string, EditorCommand, (s: EditorStore) => unknown, unknown]>([
     ['x-note with the names of Object', set(['x-note'], names), (s) => first(s)['x-note'], names],
     [
@@ -159,6 +197,7 @@ describe('S-2 keys and texts that only look like __proto__ are taken and read ba
     ],
   ])('%s', (_n, command, at, data) => {
     const store = storeWith();
+
     expect(answer(store, command)).toBe('ok');
     expect(at(store)).toEqual(data);
     survives(store);
@@ -168,6 +207,7 @@ describe('S-2 keys and texts that only look like __proto__ are taken and read ba
 class Own {
   a = 1;
 }
+
 const NOT_JSON: [string, () => unknown][] = [
   ['a function', () => () => 1],
   ['a symbol', () => Symbol('s')],
@@ -183,6 +223,7 @@ const NOT_JSON: [string, () => unknown][] = [
 describe('S-3 a value that is not JSON inside an object, at depth 1 and 3, by the three commands', () => {
   it.each(NOT_JSON)('%s', (_n, make) => {
     const got: string[] = [];
+
     for (const value of [{ a: make() }, { a: [{ b: make() }] }]) {
       for (const command of [
         set(['x-note'], value),
@@ -190,9 +231,11 @@ describe('S-3 a value that is not JSON inside an object, at depth 1 and 3, by th
         add({ ...http('n1'), 'x-note': value }),
       ]) {
         const store = storeWith();
+
         got.push(refused(store, command).code);
       }
     }
+
     expect(got).toEqual(Array(6).fill('invalid_path'));
   });
 });
@@ -213,6 +256,7 @@ describe('S-4 the same value right in a key', () => {
 describe('S-5 unusual data of JSON is taken', () => {
   const shared = { a: 1 };
   const many = [null, false, 0, '', [], {}];
+
   it.each<[string, unknown, unknown]>([
     [
       'one object in two keys',
@@ -229,8 +273,10 @@ describe('S-5 unusual data of JSON is taken', () => {
     ['null, false, 0, blanks', many, many],
   ])('%s', (_n, value, inFile) => {
     const store = storeWith();
+
     expect(answer(store, set(['x-note'], value))).toBe('ok');
     const [contract] = (reread(store)['edges'] as Record<string, Raw[]>)['web']!;
+
     expect(contract!['x-note']).toStrictEqual(inFile);
   });
 });
@@ -239,10 +285,12 @@ describe('S-6 a contract of a newer form', () => {
   it('is added as it is, and refused with a function inside', () => {
     const store = storeWith([]);
     const soap = { id: 'n1', form: 'soap', title: 5, extra: { list: [{ deep: [1, 'x', null] }] } };
+
     expect(answer(store, add(soap))).toBe('ok');
     const bad = { ...soap, id: 'n2', extra: { list: [{ deep: [() => 1] }] } };
     const state = store.getState();
     const error = run(store, add(bad));
+
     expect(error?.code).toBe('invalid_path');
     expect(error?.message).toContain('"deep"');
     expect(error?.message).toContain('"extra"');
@@ -254,6 +302,7 @@ describe('S-6 a contract of a newer form', () => {
 
 describe('S-7 a target that is not found keeps its code', () => {
   const x = { a: () => 1 };
+
   it.each<[string, EditorCommand, string]>([
     ['addContract, no edge', add({ ...http('n1'), 'x-note': x }, 'no'), 'not_found'],
     [
@@ -283,9 +332,11 @@ describe('S-8 after a refusal the autosave works', () => {
       autosave: true,
       c: ({ alpha }) => docOf(alpha, { e1: [http('c1')] }),
     });
+
     await w.open().contracts.enter();
     const { store } = w.open();
     const state = store.getState();
+
     expect(answer(store, set(['x-note'], 1n, { edgeId: 'e1', contractId: 'c1' }))).toBe(
       'invalid_path',
     );
@@ -295,6 +346,7 @@ describe('S-8 after a refusal the autosave works', () => {
     await settleAll();
     expect(w.writesOfC()).toHaveLength(1);
     const text = await w.storage.readText(w.cPath);
+
     expect(text).toContain('after');
     expect(text).not.toContain('x-note');
     const again = createProjectSession({
@@ -303,9 +355,11 @@ describe('S-8 after a refusal the autosave works', () => {
       getAutosave: () => false,
       onLeave: () => undefined,
     });
+
     again.start();
     await settleAll();
     const opened = again.getSnapshot().session!;
+
     await opened.contracts.enter();
     expect(opened.store.getState().contracts.kind).toBe('ready');
     expect(listOf(opened.store, 'e1')[0]!['title']).toBe('after');
@@ -320,9 +374,11 @@ describe('S-9 a shared message of a queue lies on three edges', () => {
       edges: { out: [message('a')], in: [message('b')], pay: [message('c')] },
     });
     const at = { edgeId: 'out', contractId: 'a' };
+
     refused(store, part(F('p1', { x: [proto()] }), ['payload'], at));
     expect(answer(store, part(F('p1', { x: [1] }), ['payload'], at))).toBe('ok');
     const payloads = () => ['out', 'in', 'pay'].map((e) => listOf(store, e)[0]!['payload']);
+
     expect(payloads()).toEqual(Array(3).fill([F('p1', { x: [1] })]));
     store.getState().undo();
     expect(payloads()).toEqual([undefined, undefined, undefined]);
@@ -339,19 +395,41 @@ describe('S-10 random commands give a document that is read back', () => {
     let seed = SEED;
     const random = (n: number) => {
       seed = (seed * 48271) % 2147483647;
+
       return seed % n;
     };
+
     const pick = <T>(list: readonly T[]): T => list[random(list.length)]!;
     const good = (depth: number): unknown => {
       const k = random(depth > 2 ? 4 : 7);
-      if (k === 0) return pick(['', 'a', '__proto__', 'é']);
-      if (k === 1) return pick([0, -0, 7, -1.5]);
-      if (k === 2) return pick([true, null]);
-      if (k === 3) return pick(['x', 1]);
-      if (k === 4) return [good(depth + 1), good(depth + 1)];
-      if (k === 5) return { [pick(['a', 'constructor', 'toString'])]: good(depth + 1) };
+
+      if (k === 0) {
+        return pick(['', 'a', '__proto__', 'é']);
+      }
+
+      if (k === 1) {
+        return pick([0, -0, 7, -1.5]);
+      }
+
+      if (k === 2) {
+        return pick([true, null]);
+      }
+
+      if (k === 3) {
+        return pick(['x', 1]);
+      }
+
+      if (k === 4) {
+        return [good(depth + 1), good(depth + 1)];
+      }
+
+      if (k === 5) {
+        return { [pick(['a', 'constructor', 'toString'])]: good(depth + 1) };
+      }
+
       return { a: good(depth + 1), b: undefined };
     };
+
     const BAD: [string, () => unknown][] = [
       ['__proto__', proto],
       ['a function', () => () => 1],
@@ -367,6 +445,7 @@ describe('S-10 random commands give a document that is read back', () => {
     for (let s = 0; s < SEQUENCES; s += 1) {
       const store = storeWith();
       let parts = 0;
+
       for (let i = 0; i < LENGTH; i += 1) {
         const bad = random(4) === 0 ? pick(BAD) : null;
         const inner = () => (bad === null ? good(0) : bad[1]());
@@ -383,6 +462,7 @@ describe('S-10 random commands give a document that is read back', () => {
 
           return { k: [{ j: inner() }] };
         };
+
         parts += 1;
         const command = pick<() => EditorCommand>([
           () => set([pick(['x-note', 'x-other'])], wrapped()),
@@ -393,17 +473,31 @@ describe('S-10 random commands give a document that is read back', () => {
           () => add({ id: `n${parts}`, form: 'soap', 'x-note': wrapped() }),
         ])();
         const error = run(store, command);
+
         if (error === null) {
           accepted.set(command.type, (accepted.get(command.type) ?? 0) + 1);
-          if (bad !== null) badTaken.push(`${s}.${i} ${command.type} ${bad[0]}`);
-        } else if (bad !== null) refusals.set(bad[0], refusals.get(bad[0])! + 1);
+
+          if (bad !== null) {
+            badTaken.push(`${s}.${i} ${command.type} ${bad[0]}`);
+          }
+        } else if (bad !== null) {
+          refusals.set(bad[0], refusals.get(bad[0])! + 1);
+        }
       }
-      if (!isDeepStrictEqual(held(reread(store)), held(readyDoc(store)))) differ += 1;
+
+      if (!isDeepStrictEqual(held(reread(store)), held(readyDoc(store)))) {
+        differ += 1;
+      }
     }
+
     console.log('S-10', JSON.stringify({ accepted: [...accepted], refusals: [...refusals] }));
     expect(badTaken).toEqual([]);
     expect(differ).toBe(0);
-    for (const count of refusals.values()) expect(count).toBeGreaterThan(100);
+
+    for (const count of refusals.values()) {
+      expect(count).toBeGreaterThan(100);
+    }
+
     for (const type of ['setContractValue', 'addContractPart', 'addContract']) {
       expect(accepted.get(type)).toBeGreaterThan(500);
     }
@@ -428,9 +522,11 @@ describe('S-11 the edges a copy in memory hides', () => {
       enumerable: true,
       get: () => {
         calls += 1;
+
         throw new Error('called');
       },
     });
+
     refused(storeWith(), set(['x-note'], value));
     expect(calls).toBe(0);
   });
@@ -445,8 +541,10 @@ describe('S-11 the edges a copy in memory hides', () => {
     ],
   ])('%s is taken and read back', (_n, make, inFile) => {
     const store = storeWith();
+
     expect(answer(store, set(['x-note'], make()))).toBe('ok');
     const [contract] = (reread(store)['edges'] as Record<string, Raw[]>)['web']!;
+
     expect(contract!['x-note']).toStrictEqual(inFile);
   });
 });
@@ -491,7 +589,10 @@ describe('a refusal names the key that holds the value', () => {
     ],
   ])('%s', (_n, command, keys) => {
     const { message } = refused(storeWith(), command);
-    for (const key of keys) expect(message).toContain(key);
+
+    for (const key of keys) {
+      expect(message).toContain(key);
+    }
   });
 });
 
@@ -502,19 +603,27 @@ describe('a file with a value deeper than 200 levels in an unknown key', () => {
       index: { e1: 1 },
       c: ({ alpha }) => docOf(alpha, { e1: [http('c1', { body: [F('f1')], 'x-deep': deep })] }),
     });
+
     await w.open().contracts.enter();
     const { store } = w.open();
     const at = { edgeId: 'e1', contractId: 'c1' };
+
     expect(answer(store, set(['title'], 't', at))).toBe('ok');
     expect(answer(store, part(F('f2'), ['body'], at))).toBe('ok');
     const state = store.getState();
+
     expect(answer(store, set(['x-deep'], structuredClone(deep), at))).toBe('invalid_path');
     expect(store.getState()).toBe(state);
     await w.open().persistence.save();
     expect(w.writesOfC()).toHaveLength(1);
     const parsed = parseContractsFile(await w.storage.readText(w.cPath));
-    if (!parsed.ok) throw new Error('not read');
+
+    if (!parsed.ok) {
+      throw new Error('not read');
+    }
+
     const [contract] = parsed.data.edges['e1'] as Raw[];
+
     expect(contract!['x-deep']).toEqual(deep);
     expect(contract!['title']).toBe('t');
     expect(answer(store, set(['x-deep'], 'flat', at))).toBe('ok');
@@ -525,11 +634,15 @@ describe('a proxy that throws, as a whole part, contract or value', () => {
   const trap = () => {
     throw new Error('trap');
   };
+
   const revoke = (target: object): unknown => {
     const revocable = Proxy.revocable(target, {});
+
     revocable.revoke();
+
     return revocable.proxy;
   };
+
   const PART = () => F('f2');
   const CONTRACT = () => ({ ...http('n1') }) as Raw;
   const PROXIES: [string, (target: object) => unknown][] = [
@@ -567,6 +680,7 @@ describe('a proxy that throws, as a whole part, contract or value', () => {
     it.each(ROLES)('as %s', (_role, target, command, code) => {
       const store = storeWith();
       const argument = command(make(target()));
+
       expect(() => refused(store, argument, code)).not.toThrow();
     });
 
@@ -579,6 +693,7 @@ describe('a proxy that throws, as a whole part, contract or value', () => {
       const state = store.getState();
       const argument = set([key], make(target()), ghost);
       let code = '';
+
       expect(() => (code = answer(store, argument))).not.toThrow();
       expect(['invalid_path', 'contract_not_found']).toContain(code);
       expect(store.getState()).toBe(state);
@@ -608,15 +723,19 @@ describe('a list with a hole, at its end too', () => {
 
   describe.each(HOLES)('%s', (_name, holes, nulls) => {
     it.each(INTO)('in an unknown key of %s is refused', (_role, command) => {
-      for (const value of [holes(), { a: [holes()] }]) refused(storeWith(), command(value));
+      for (const value of [holes(), { a: [holes()] }]) {
+        refused(storeWith(), command(value));
+      }
     });
     it.each(INTO)('with null instead, in %s, is taken and read back', (_role, command, index) => {
       const store = storeWith();
+
       expect(answer(store, command(nulls))).toBe('ok');
       survives(store);
       const contracts = (reread(store)['edges'] as Record<string, Raw[]>)['web']!;
       const contract = contracts[index]!;
       const holder = (contract['x-list'] as Raw[] | undefined)?.[0] ?? contract;
+
       expect(holder['x-note']).toStrictEqual(nulls);
     });
   });
@@ -624,6 +743,7 @@ describe('a list with a hole, at its end too', () => {
 
 describe('one more refusal each', () => {
   class OwnList extends Array<number> {}
+
   const tall = nested(199);
 
   it.each<[string, () => unknown]>([
@@ -642,6 +762,7 @@ describe('one more refusal each', () => {
       'a shared object whose tallest child is not the last, met again deeper',
       () => {
         const wide = { high: nested(198), low: 1 };
+
         return { a: wide, b: { c: wide } };
       },
     ],
@@ -655,9 +776,14 @@ describe('one more refusal each', () => {
 
   it('a shared object is walked once, not once for every way to it', () => {
     let value: unknown = { a: 1 };
-    for (let i = 0; i < 14; i += 1) value = { l: value, r: value };
+
+    for (let i = 0; i < 14; i += 1) {
+      value = { l: value, r: value };
+    }
+
     const read = vi.spyOn(Object, 'getOwnPropertyDescriptor');
     const store = storeWith();
+
     read.mockClear();
     expect(answer(store, set(['x-note'], value))).toBe('ok');
     // 29 properties are there to read; a walk of every way reads more than 30 000
@@ -667,6 +793,7 @@ describe('one more refusal each', () => {
 
   it('undefined as the value itself clears the key', () => {
     const store = storeWith([http('h1', { title: 't' })]);
+
     expect(answer(store, set(['title'], undefined))).toBe('ok');
     expect(first(store)).not.toHaveProperty('title');
   });

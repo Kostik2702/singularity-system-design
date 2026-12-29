@@ -76,7 +76,11 @@ test.describe('строки списка по формам и счётчик', (
       await selectEdge(page, `A ${key}`, `B ${key}`);
       await enterContracts(page);
       await expect(rows(page)).toHaveCount(1);
-      for (const t of texts) await expect(rows(page).first()).toContainText(t);
+
+      for (const t of texts) {
+        await expect(rows(page).first()).toContainText(t);
+      }
+
       // негатив: текст чужой формы в строке отсутствует
       await expect(rows(page).first()).not.toContainText(key === 'grpc' ? 'orders' : 'LoginReply');
     });
@@ -91,11 +95,13 @@ test.describe('строки списка по формам и счётчик', (
     ['uk-UA', 3, '3 контракти'],
     ['uk-UA', 11, '11 контрактів'],
   ];
+
   for (const [locale, n, text] of COUNTS) {
     test(`S-02.7 склонение счётчика: ${locale} n=${n} → «${text}»`, async ({ browser }) => {
       const ctx = await browser.newContext({ locale });
       const page = await ctx.newPage();
       const list = Array.from({ length: n }, (_, i) => http(`c${i + 1}`, { path: `/p${i + 1}` }));
+
       await openWorld(page, { ...AUTH_WORLD, contracts: { e_web_auth: list } });
       await selectEdge(page, 'Web App', 'Auth Service');
       await enterContracts(page);
@@ -128,7 +134,11 @@ test.describe('деталь, дополнение', () => {
     await enterContracts(page);
     await rowTarget(page, 0).click();
     const article = page.getByRole('article');
-    for (const code of ['200', '400', '401']) await expect(article).toContainText(code);
+
+    for (const code of ['200', '400', '401']) {
+      await expect(article).toContainText(code);
+    }
+
     await expect(article).not.toContainText('404'); // негатив: чужого исхода нет
     await expect(article).toContainText('Auth Service');
     await expect(article).toContainText('Web App');
@@ -158,15 +168,19 @@ test.describe('деталь, дополнение', () => {
     await enterContracts(page);
     await rowTarget(page, 0).click();
     const steps = page.getByRole('list', { name: 'Interaction' }).getByRole('listitem');
+
     await expect(steps).toHaveCount(2); // запрос и ответ; исходы — метки в одной стрелке ответа
     const request = steps.filter({ hasText: 'Web App → Auth Service:' });
     const back = steps.filter({ hasText: 'Auth Service → Web App:' });
+
     await expect(request).toHaveCount(1);
     await expect(back).toHaveCount(1);
+
     for (const code of ['200', '400', '401']) {
       await expect(back).toContainText(code);
       await expect(request).not.toContainText(code); // исход не на стрелке запроса
     }
+
     await expect(back).not.toContainText('404'); // негатив: чужого исхода нет
   });
 
@@ -192,6 +206,7 @@ test.describe('клавиатура, дополнение', () => {
     await rowTarget(page, 0).click();
     await page.getByRole('button', { name: 'Edit' }).click();
     const method = page.getByRole('combobox', { name: 'Method' });
+
     await method.click();
     await expect(page.getByRole('listbox')).toBeVisible();
     await page.keyboard.press('Escape');
@@ -204,6 +219,7 @@ test.describe('клавиатура, дополнение', () => {
     await openAuth(page);
     await rows(page).first().getByRole('button', { name: 'Delete contract' }).click();
     const ann = tid(page, 'contracts-announcement');
+
     await expect(ann).toContainText('Contract deleted');
     await expect(ann.getByRole('button', { name: 'Undo' })).toBeVisible();
     await ann.getByRole('button', { name: 'Undo' }).click();

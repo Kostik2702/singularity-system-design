@@ -4,14 +4,18 @@ import { shortcutFor, useEditorShortcuts } from './shortcuts';
 
 function press(init: KeyboardEventInit, target: Element = document.body): KeyboardEvent {
   const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+
   Object.defineProperty(event, 'target', { value: target });
+
   return event;
 }
 
 const field = (html: string) => {
   const host = document.createElement('div');
+
   host.innerHTML = html;
   document.body.append(host);
+
   return host.firstElementChild as Element;
 };
 
@@ -47,6 +51,7 @@ describe('shortcutFor', () => {
   ])('leaves undo and redo to a field (%s), save stays the editor’s', (html) => {
     const target = field(html);
     const inner = target.querySelector('b') ?? target;
+
     expect(shortcutFor(press({ key: 'z', ctrlKey: true }, inner))).toBeNull();
     expect(shortcutFor(press({ key: 'z', ctrlKey: true, shiftKey: true }, inner))).toBeNull();
     expect(shortcutFor(press({ key: 's', ctrlKey: true }, inner))).toBe('save');
@@ -54,6 +59,7 @@ describe('shortcutFor', () => {
 
   it('does not take contenteditable="false" for a field', () => {
     const target = field('<div contenteditable="false"></div>');
+
     expect(shortcutFor(press({ key: 'z', ctrlKey: true }, target))).toBe('undo');
   });
 
@@ -65,21 +71,28 @@ describe('shortcutFor', () => {
       '<div inert></div>',
     ];
     const added: Element[] = [];
+
     afterEach(() => {
       added.splice(0).forEach((element) => element.remove());
     });
     const open = (html: string) => {
       const host = document.createElement('div');
+
       host.innerHTML = html;
       const element = host.firstElementChild as Element;
+
       document.body.append(element);
       added.push(element);
+
       return element;
     };
+
     const outside = () => {
       const button = document.createElement('button');
+
       document.body.append(button);
       added.push(button);
+
       return button;
     };
 
@@ -88,6 +101,7 @@ describe('shortcutFor', () => {
       (html) => {
         const cover = open(html);
         const targets = [cover.querySelector('button') ?? cover, document.body, outside()];
+
         for (const target of targets) {
           expect(shortcutFor(press({ key: 'z', ctrlKey: true }, target))).toBeNull();
           expect(shortcutFor(press({ key: 'z', metaKey: true }, target))).toBeNull();
@@ -102,6 +116,7 @@ describe('shortcutFor', () => {
 
     it('keeps undo and redo when the overlay is gone, and for a decorative aria-hidden inside the page', () => {
       const root = open('<div><svg aria-hidden="true"></svg><span role="dialog"></span></div>');
+
       root.querySelector('[role="dialog"]')?.remove();
       expect(shortcutFor(press({ key: 'z', ctrlKey: true }, outside()))).toBe('undo');
       expect(shortcutFor(press({ key: 'z', ctrlKey: true, shiftKey: true }, outside()))).toBe(
@@ -211,6 +226,7 @@ describe('shortcutFor', () => {
 
     it('leaves the keys to a field (it types them)', () => {
       const input = field('<input />');
+
       expect(shortcutFor(press({ key: '=', code: 'Equal', ctrlKey: true }, input))).toBeNull();
       expect(shortcutFor(press({ key: '-', code: 'Minus', ctrlKey: true }, input))).toBeNull();
       expect(shortcutFor(press({ key: '0', code: 'Digit0', ctrlKey: true }, input))).toBeNull();
@@ -220,12 +236,14 @@ describe('shortcutFor', () => {
 
   describe('under an overlay', () => {
     const added: Element[] = [];
+
     afterEach(() => {
       added.splice(0).forEach((element) => element.remove());
     });
 
     it('select all and zoom are not the sheet’s while a dialog is open', () => {
       const dialog = document.createElement('div');
+
       dialog.setAttribute('role', 'dialog');
       document.body.append(dialog);
       added.push(dialog);
@@ -255,14 +273,18 @@ describe('useEditorShortcuts', () => {
   });
   const key = (init: KeyboardEventInit) => {
     const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+
     window.dispatchEvent(event);
+
     return event;
   };
 
   it('calls the handler of the key and cancels its default action', () => {
     const h = handlers();
+
     renderHook(() => useEditorShortcuts(h));
     const event = key({ key: 'z', ctrlKey: true });
+
     expect(h.undo).toHaveBeenCalledTimes(1);
     expect(h.redo).not.toHaveBeenCalled();
     expect(event.defaultPrevented).toBe(true);
@@ -279,9 +301,12 @@ describe('useEditorShortcuts', () => {
     '%s calls its handler once and cancels the page’s own action',
     (_name, init, action) => {
       const h = handlers();
+
       renderHook(() => useEditorShortcuts(h));
       const event = key(init);
+
       expect(event.defaultPrevented).toBe(true);
+
       for (const [name, handler] of Object.entries(h)) {
         expect(handler).toHaveBeenCalledTimes(name === action ? 1 : 0);
       }
@@ -290,16 +315,20 @@ describe('useEditorShortcuts', () => {
 
   it('does not cancel select-all in a field, nor take Shift+1 there', () => {
     const h = handlers();
+
     renderHook(() => useEditorShortcuts(h));
     const input = field('<input />') as HTMLInputElement;
+
     for (const init of [
       { key: 'a', ctrlKey: true },
       { key: '!', code: 'Digit1', shiftKey: true },
     ]) {
       const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+
       input.dispatchEvent(event);
       expect(event.defaultPrevented).toBe(false);
     }
+
     expect(h.selectAll).not.toHaveBeenCalled();
     expect(h.zoomFit).not.toHaveBeenCalled();
   });
@@ -319,8 +348,10 @@ describe('useEditorShortcuts', () => {
 
     it.each(zoomKeys)('in a field: %o', (init) => {
       const h = handlers();
+
       renderHook(() => useEditorShortcuts(h));
       const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+
       (field('<input />') as HTMLInputElement).dispatchEvent(event);
       expect(event.defaultPrevented).toBe(true);
       noneCalled(h);
@@ -328,8 +359,10 @@ describe('useEditorShortcuts', () => {
 
     it.each(zoomKeys)('under a dialog: %o', (init) => {
       const h = handlers();
+
       renderHook(() => useEditorShortcuts(h));
       const dialog = field('<div role="dialog"><button></button></div>');
+
       try {
         expect(key(init).defaultPrevented).toBe(true);
         noneCalled(h);
@@ -340,6 +373,7 @@ describe('useEditorShortcuts', () => {
 
     it('still leaves Ctrl+Shift+0 and Alt+= alone', () => {
       const h = handlers();
+
       renderHook(() => useEditorShortcuts(h));
       expect(
         key({ key: '0', code: 'Digit0', ctrlKey: true, shiftKey: true }).defaultPrevented,
@@ -351,8 +385,10 @@ describe('useEditorShortcuts', () => {
 
     it('Shift+1 in a field or under a dialog is plain typing', () => {
       const h = handlers();
+
       renderHook(() => useEditorShortcuts(h));
       const dialog = field('<div role="dialog"></div>');
+
       try {
         expect(key({ key: '!', code: 'Digit1', shiftKey: true }).defaultPrevented).toBe(false);
       } finally {
@@ -380,27 +416,37 @@ describe('useEditorShortcuts', () => {
     ];
     const mount = (html: string) => {
       const host = document.createElement('div');
+
       host.innerHTML = html;
       const element = host.firstElementChild as Element;
+
       document.body.append(element);
+
       return element;
     };
+
     const dispatchOn = (target: Element, init: KeyboardEventInit) => {
       const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+
       target.dispatchEvent(event);
+
       return event;
     };
 
     it.each(covers)('is cancelled when the focus is on a button (%s)', (html) => {
       const h = handlers();
+
       renderHook(() => useEditorShortcuts(h));
       const cover = mount(html);
+
       try {
         const button = cover.querySelector('button') as Element;
+
         for (const init of history) {
           expect(dispatchOn(button, init).defaultPrevented).toBe(true);
           expect(dispatchOn(document.body, init).defaultPrevented).toBe(true);
         }
+
         expect(h.undo).not.toHaveBeenCalled();
         expect(h.redo).not.toHaveBeenCalled();
       } finally {
@@ -410,11 +456,15 @@ describe('useEditorShortcuts', () => {
 
     it.each(covers)('is left to a field inside the window (%s)', (html) => {
       const h = handlers();
+
       renderHook(() => useEditorShortcuts(h));
       const cover = mount(html);
+
       try {
         const input = document.createElement('input');
+
         cover.append(input);
+
         for (const init of history) {
           expect(dispatchOn(input, init).defaultPrevented).toBe(false);
         }
@@ -425,6 +475,7 @@ describe('useEditorShortcuts', () => {
 
     it('is not cancelled without a window: undo and redo of the sheet run as before', () => {
       const h = handlers();
+
       renderHook(() => useEditorShortcuts(h));
       expect(key({ key: 'z', ctrlKey: true }).defaultPrevented).toBe(true);
       expect(h.undo).toHaveBeenCalledTimes(1);
@@ -437,6 +488,7 @@ describe('useEditorShortcuts', () => {
 
     it('does not cancel the history keys the sheet does not take (Cmd+Y, Shift+Y) outside a field without a window', () => {
       const h = handlers();
+
       renderHook(() => useEditorShortcuts(h));
       const notTaken = [
         { key: 'y', metaKey: true },
@@ -444,16 +496,21 @@ describe('useEditorShortcuts', () => {
         { key: 'Y', metaKey: true, shiftKey: true },
         { key: 'н', code: 'KeyY', metaKey: true },
       ];
+
       for (const init of notTaken) {
         expect(key(init).defaultPrevented).toBe(false);
         expect(dispatchOn(document.body, init).defaultPrevented).toBe(false);
       }
+
       expect(h.undo).not.toHaveBeenCalled();
       expect(h.redo).not.toHaveBeenCalled();
       // control: the same keys do reach the cancelling branch once a window is open
       const cover = mount('<div role="dialog"></div>');
+
       try {
-        for (const init of notTaken) expect(key(init).defaultPrevented).toBe(true);
+        for (const init of notTaken) {
+          expect(key(init).defaultPrevented).toBe(true);
+        }
       } finally {
         cover.remove();
       }
@@ -461,8 +518,10 @@ describe('useEditorShortcuts', () => {
 
     it('does not cancel Alt+Z, plain Z or other letters under a window', () => {
       const h = handlers();
+
       renderHook(() => useEditorShortcuts(h));
       const cover = mount('<div role="dialog"></div>');
+
       try {
         expect(key({ key: 'z', ctrlKey: true, altKey: true }).defaultPrevented).toBe(false);
         expect(key({ key: 'z' }).defaultPrevented).toBe(false);
@@ -474,8 +533,10 @@ describe('useEditorShortcuts', () => {
 
     it('leaves Save to the editor under a window', () => {
       const h = handlers();
+
       renderHook(() => useEditorShortcuts(h));
       const cover = mount('<div role="dialog"></div>');
+
       try {
         expect(key({ key: 's', ctrlKey: true }).defaultPrevented).toBe(true);
         expect(h.save).toHaveBeenCalledTimes(1);
@@ -487,8 +548,10 @@ describe('useEditorShortcuts', () => {
 
   it('leaves a key that is not the editor’s to the system', () => {
     const h = handlers();
+
     renderHook(() => useEditorShortcuts(h));
     const event = key({ key: 'q', ctrlKey: true });
+
     expect(event.defaultPrevented).toBe(false);
     expect(h.undo).not.toHaveBeenCalled();
     expect(h.save).not.toHaveBeenCalled();
@@ -500,6 +563,7 @@ describe('useEditorShortcuts', () => {
     const { rerender } = renderHook(({ h }) => useEditorShortcuts(h), {
       initialProps: { h: first },
     });
+
     rerender({ h: second });
     key({ key: 's', metaKey: true });
     expect(first.save).not.toHaveBeenCalled();
@@ -509,8 +573,10 @@ describe('useEditorShortcuts', () => {
   it('stops listening when the screen is gone', () => {
     const h = handlers();
     const { unmount } = renderHook(() => useEditorShortcuts(h));
+
     unmount();
     const event = key({ key: 's', ctrlKey: true });
+
     expect(h.save).not.toHaveBeenCalled();
     expect(event.defaultPrevented).toBe(false);
   });
@@ -528,16 +594,23 @@ describe('useEditorShortcuts: native history aimed at another field', () => {
     zoomReset: noop,
     zoomFit: noop,
   };
+
   function input() {
     const input = document.createElement('input');
+
     document.body.append(input);
+
     return input;
   }
+
   function beforeInput(target: Element, inputType: string): InputEvent {
     const event = new InputEvent('beforeinput', { inputType, bubbles: true, cancelable: true });
+
     target.dispatchEvent(event);
+
     return event;
   }
+
   afterEach(() => {
     cleanup();
     document.body.replaceChildren();
@@ -548,6 +621,7 @@ describe('useEditorShortcuts: native history aimed at another field', () => {
     (type) => {
       renderHook(() => useEditorShortcuts(handlers));
       const name = input();
+
       input().focus();
       expect(beforeInput(name, type).defaultPrevented).toBe(true);
     },
@@ -556,6 +630,7 @@ describe('useEditorShortcuts: native history aimed at another field', () => {
   it.each(['historyUndo', 'historyRedo'])('leaves %s aimed at the focused field', (type) => {
     renderHook(() => useEditorShortcuts(handlers));
     const description = input();
+
     description.focus();
     expect(beforeInput(description, type).defaultPrevented).toBe(false);
   });
@@ -563,14 +638,17 @@ describe('useEditorShortcuts: native history aimed at another field', () => {
   it.each(['insertText', 'insertCompositionText'])('does not touch %s', (type) => {
     renderHook(() => useEditorShortcuts(handlers));
     const name = input();
+
     input().focus();
     expect(beforeInput(name, type).defaultPrevented).toBe(false);
   });
 
   it('stops listening when the screen is gone', () => {
     const { unmount } = renderHook(() => useEditorShortcuts(handlers));
+
     unmount();
     const name = input();
+
     input().focus();
     expect(beforeInput(name, 'historyUndo').defaultPrevented).toBe(false);
   });
@@ -578,12 +656,15 @@ describe('useEditorShortcuts: native history aimed at another field', () => {
   // a panel that stops the bubbling hides the event from a listener on the bubbling phase only
   function fieldsUnderStoppingParent() {
     const panel = document.createElement('div');
+
     panel.addEventListener('beforeinput', (event) => event.stopPropagation());
     const name = document.createElement('input');
     const description = document.createElement('input');
+
     panel.append(name, description);
     document.body.append(panel);
     description.focus();
+
     return name;
   }
 
@@ -597,6 +678,7 @@ describe('useEditorShortcuts: native history aimed at another field', () => {
 
   it('leaves no listener behind on the capture phase when the screen is gone', () => {
     const { unmount } = renderHook(() => useEditorShortcuts(handlers));
+
     unmount();
     expect(beforeInput(fieldsUnderStoppingParent(), 'historyUndo').defaultPrevented).toBe(false);
   });
@@ -607,13 +689,16 @@ describe('useEditorShortcuts: the contracts view has no sheet', () => {
 
   const key = (init: KeyboardEventInit) => {
     const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+
     window.dispatchEvent(event);
+
     return event;
   };
 
   it('an action without a handler is left to the system, one with a handler is taken', () => {
     const undo = vi.fn();
     const save = vi.fn();
+
     renderHook(() => useEditorShortcuts({ undo, save }));
     expect(key({ key: 'a', ctrlKey: true }).defaultPrevented).toBe(false);
     expect(key({ key: '=', code: 'Equal', ctrlKey: true }).defaultPrevented).toBe(false);
@@ -638,6 +723,7 @@ describe('useEditorShortcuts: the contracts view has no sheet', () => {
     const { rerender } = renderHook(({ h }) => useEditorShortcuts(h), {
       initialProps: { h: { undo: first } as Partial<Record<'undo', () => void>> },
     });
+
     rerender({ h: { undo: second } });
     key({ key: 'z', ctrlKey: true });
     expect(first).not.toHaveBeenCalled();

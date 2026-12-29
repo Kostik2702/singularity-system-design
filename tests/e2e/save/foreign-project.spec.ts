@@ -68,12 +68,18 @@ async function moveNode(page: Page, name = 'Web App'): Promise<void> {
   await tid(page, 'canvas-node').filter({ hasText: name }).click();
   await page.keyboard.press('ArrowRight');
 }
+
 /** The red strip says the reason in the words of the owner and nothing of the usual advice. */
 async function told(page: Page, lang: Lang): Promise<void> {
   const strip = alerts(page).filter({ hasText: T[lang].reason! });
+
   await expect(strip.first()).toBeVisible({ timeout: 10_000 });
-  for (const text of await alerts(page).allInnerTexts()) expect(text).not.toMatch(WRONG);
+
+  for (const text of await alerts(page).allInnerTexts()) {
+    expect(text).not.toMatch(WRONG);
+  }
 }
+
 const destroyed = (page: Page) =>
   page.evaluate(() => (window as unknown as Fake).__FAKE_TAURI__.destroyed);
 
@@ -104,6 +110,7 @@ const ACTIONS: Record<string, (page: Page) => Promise<void>> = {
     await schemaItem(page, 'Zulu').click();
   },
 };
+
 for (const [lang, action] of [
   ...Object.keys(ACTIONS).map((a) => ['ru', a] as const),
   ['en', 'двигает узел и ждёт автосохранения'] as const,
@@ -115,8 +122,12 @@ for (const [lang, action] of [
     await ACTIONS[action]!(page);
     await told(page, lang);
     expect(await folder(page)).toEqual(NEW);
+
     // a refused rename leaves the field open with what was typed; the name behind it is the former one
-    if (action === 'переименовывает схему') await page.keyboard.press('Escape');
+    if (action === 'переименовывает схему') {
+      await page.keyboard.press('Escape');
+    }
+
     await expect(schemaItem(page, 'Xray')).toHaveCount(1);
     await expect(schemaItem(page, 'Zulu')).toHaveCount(1);
     await expect(tid(page, 'schema-item')).toHaveCount(2);
@@ -133,10 +144,12 @@ for (const lang of LANGS) {
     await moveNode(page);
     await tid(page, 'btn-back').click();
     const dialog = page.getByRole('dialog');
+
     await expect(dialog.getByRole('alert')).toHaveText(`${T[lang].failed} ${T[lang].reason}`);
     await expect(tid(page, 'leave-discard')).toHaveText(T[lang].discard!);
     await tid(page, 'leave-discard').click();
     const row = tid(page, 'project-row').filter({ hasText: 'Chat' });
+
     await expect(row).toHaveCount(1);
     await page.clock.install();
     await page.clock.runFor(3000);
@@ -154,11 +167,14 @@ for (const lang of LANGS) {
         id: string;
         layout: { nodes: { n_1: { x: number } } };
       };
+
       return { id: doc.id, moved: doc.layout.nodes.n_1.x > 120 };
     };
+
     await expect.poll(x).toEqual({ id: 'sch_y', moved: true });
     await expectState(page, 'saved');
     const files = await folder(page);
+
     expect(Object.keys(files).sort()).toEqual(Object.keys(NEW).sort());
     expect(JSON.parse(files[MANIFEST]!)).toMatchObject({
       id: 'prj_new',
@@ -174,6 +190,7 @@ for (const lang of LANGS) {
     await requestClose(page);
     await expect(tid(page, 'close-guard-dialog')).toBeVisible();
     const alert = page.getByRole('dialog').getByRole('alert');
+
     await expect(alert).toHaveText(`${T[lang].failed} ${T[lang].reason}`);
     expect(await destroyed(page)).toBe(0);
     await tid(page, 'close-guard-discard').click();
@@ -189,6 +206,7 @@ for (const lang of LANGS) {
     await enterContracts(page);
     await expect(tid(page, 'contracts-block-text')).toBeVisible();
     const view = tid(page, 'contracts-view');
+
     await expect(view).not.toContainText(T[lang].reason!);
     await view.getByRole('button', { name: T[lang].startOver!, exact: true }).click();
     await page
@@ -214,6 +232,7 @@ for (const lang of LANGS) {
     await expect(tid(page, 'contracts-view')).toContainText('/mine');
     await swap(page, NEW);
     const before = await diskFiles(page);
+
     // SSD-904: the folder inside the other project is not offered; the person names one of their own
     await answerPicker(page, OUT);
     await tid(page, 'btn-export').first().click();
@@ -231,6 +250,7 @@ for (const lang of LANGS) {
       await tid(page, 'export-format-markdown').click();
       await tid(page, 'export-run').click();
     };
+
     await run('whole');
     await expect(tid(page, 'export-error')).toContainText(
       `${T[lang].exportFailed} ${T[lang].reason}`,
@@ -240,12 +260,14 @@ for (const lang of LANGS) {
     expect(await folder(page)).toEqual(NEW);
     const added = async () =>
       Object.keys(await diskFiles(page)).filter((p) => !(p in before) && p.endsWith('.md'));
+
     expect(await added()).toEqual([]);
     await tid(page, 'export-cancel').click();
     await run('current');
     await expect(tid(page, 'export-result')).toBeVisible({ timeout: 30_000 });
     await expect(tid(page, 'export-error')).toHaveCount(0);
     const [file, ...rest] = await added();
+
     expect(rest).toEqual([]);
     expect((await diskFiles(page))[file!]).toContain('/mine');
     expect(file!.startsWith(`${OUT}/`)).toBe(true);
@@ -259,6 +281,7 @@ for (const lang of LANGS) {
   }) => {
     await openOld(page, lang, false);
     const was = await swap(page, NEW);
+
     await moveNode(page);
     await expectState(page, 'dirty');
     await tid(page, 'btn-back').click();
@@ -274,12 +297,14 @@ for (const lang of LANGS) {
     await expectState(page, 'saved');
     await expect(alerts(page).filter({ hasText: T[lang].reason! })).toHaveCount(0);
     const files = await folder(page);
+
     expect(Object.keys(files).sort()).toEqual(Object.keys(OLD).sort());
     expect(JSON.parse(files[MANIFEST]!)).toMatchObject({ id: 'prj_old' });
     const doc = JSON.parse(files[`${DIR}/schemas/x.json`]!) as {
       id: string;
       layout: { nodes: { n_1: { x: number } } };
     };
+
     expect(doc.id).toBe('sch_x');
     expect(doc.layout.nodes.n_1.x).toBeGreaterThan(120);
     await expectFakeComplete(page);

@@ -43,7 +43,11 @@ async function saveOnLeave(page: import('@playwright/test').Page) {
 /** Уход со схемы с правкой: при выключенном автосохранении — вопрос и ответ «Сохранить». */
 async function leaveEdited(page: import('@playwright/test').Page, autosave: boolean, name: string) {
   await schemaItem(page, name).click();
-  if (!autosave) await saveOnLeave(page);
+
+  if (!autosave) {
+    await saveOnLeave(page);
+  }
+
   await expect(schemaItem(page, name)).toHaveAttribute('data-active', 'true');
 }
 
@@ -55,9 +59,14 @@ async function createAfterEdit(
   await tid(page, 'create-schema').click();
   await page.getByRole('textbox', { name: 'Diagram name' }).fill(name);
   await page.keyboard.press('Enter');
-  if (!autosave) await saveOnLeave(page);
+
+  if (!autosave) {
+    await saveOnLeave(page);
+  }
+
   await expect(schemaItem(page, name)).toHaveAttribute('data-active', 'true');
 }
+
 for (const autosave of [false, true]) {
   const mode = autosave ? 'автосохранение включено' : 'автосохранение выключено';
 

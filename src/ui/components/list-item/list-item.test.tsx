@@ -30,6 +30,7 @@ describe('ListItem', () => {
     );
     const chosen = screen.getByRole('button', { name: 'Chosen' });
     const plain = screen.getByRole('button', { name: 'Plain' });
+
     expect(chosen.classList.contains('bg-accent/15')).toBe(true);
     expect(chosen.classList.contains('font-semibold')).toBe(true);
     expect(plain.classList.contains('bg-accent/15')).toBe(false);
@@ -45,14 +46,18 @@ describe('ListItem', () => {
     );
     await userEvent.tab();
     const el = screen.getByRole('button', { name: 'On' });
+
     expect(document.activeElement).toBe(el);
     expect(el.matches(':focus-visible')).toBe(true);
-    for (const token of focusRing.split(' '))
+
+    for (const token of focusRing.split(' ')) {
       expect(el.classList.contains(token), token).toBe(true);
+    }
   });
 
   it('вызывает обработчик по клику и по Enter', async () => {
     const onClick = vi.fn();
+
     render(<ListItem onClick={onClick}>Item</ListItem>);
     await userEvent.click(screen.getByRole('button'));
     await userEvent.keyboard('{Enter}');
@@ -61,12 +66,14 @@ describe('ListItem', () => {
 
   it('выключенный элемент не зовёт обработчик', async () => {
     const onClick = vi.fn();
+
     render(
       <ListItem disabled onClick={onClick}>
         Item
       </ListItem>,
     );
     const el = screen.getByRole('button');
+
     await userEvent.click(el);
     el.focus();
     await userEvent.keyboard('{Enter}');
@@ -75,6 +82,7 @@ describe('ListItem', () => {
 
   it('по умолчанию type=button: клик в форме её не отправляет, явный submit отправляет', async () => {
     const onSubmit = vi.fn((event: { preventDefault: () => void }) => event.preventDefault());
+
     render(
       <form onSubmit={onSubmit}>
         <ListItem>Plain</ListItem>
@@ -97,11 +105,14 @@ describe('ListItem', () => {
     );
     const fixed = screen.getByRole('button', { name: 'Fixed' });
     const auto = screen.getByRole('button', { name: 'Grows' });
+
     expect(fixed.className).toContain('h-control-md');
     expect(auto.className).not.toMatch(/(^| )h-control-md/);
     expect(auto.className).toContain('min-h-control-md');
-    for (const token of focusRing.split(' '))
+
+    for (const token of focusRing.split(' ')) {
       expect(auto.classList.contains(token), token).toBe(true);
+    }
   });
 });
 

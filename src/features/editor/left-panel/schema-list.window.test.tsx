@@ -19,7 +19,11 @@ beforeAll(async () => {
   // the pointer is watched from the first session on
   const storage = new MemoryStorage();
   const created = await createProject(storage, '/p', 'Chat');
-  if (!created.ok) throw new Error('setup');
+
+  if (!created.ok) {
+    throw new Error('setup');
+  }
+
   createProjectSession({ storage, initial: created.value, getAutosave: () => true, onLeave() {} });
   // what Radix Select asks of an element and jsdom has not
   Element.prototype.scrollIntoView ??= () => {};
@@ -53,10 +57,12 @@ function show() {
   );
   const view = render(screenWith(false));
   const window = (open: boolean) => view.rerender(screenWith(open));
+
   return { onCreate, onRename, window, user: userEvent.setup() };
 }
 
 const field = () => document.querySelector<HTMLInputElement>('input')!;
+
 type World = ReturnType<typeof show>;
 const newField = (world: World) => world.user.click(screen.getByTestId('create-schema'));
 const renameField = (world: World) =>
@@ -68,6 +74,7 @@ describe('a window that comes up over a name field (SSD-905, G-39)', () => {
     ['of a renaming', renameField],
   ])('the field %s writes nothing and gets its letters and caret back', async (_, begin) => {
     const world = show();
+
     await begin(world);
     await world.user.keyboard('New');
     field().setSelectionRange(1, 1);
@@ -95,6 +102,7 @@ describe('a window that comes up over a name field (SSD-905, G-39)', () => {
     ['of a renaming', renameField],
   ])('a press held in the field %s confirms nothing', async (_, begin) => {
     const world = show();
+
     await begin(world);
     await world.user.keyboard('New');
     await world.user.pointer({ keys: '[MouseLeft>]', target: field() });
@@ -112,6 +120,7 @@ describe('a window that comes up over a name field (SSD-905, G-39)', () => {
   ])('a window right after a click on %s leaves the field', async (_, name) => {
     const world = show();
     const button = screen.getByRole('button', { name });
+
     // no tick between the release and the window: the press still counts as under way
     fireEvent.pointerDown(button);
     fireEvent.mouseDown(button);
@@ -127,6 +136,7 @@ describe('a window that comes up over a name field (SSD-905, G-39)', () => {
 
   it('a field with nothing to write is not cancelled either', async () => {
     const world = show();
+
     await renameField(world);
     act(() => world.window(true));
     await settle();
@@ -142,6 +152,7 @@ describe('a window that comes up over a name field (SSD-905, G-39)', () => {
     ['of a renaming', renameField, 'onRename' as const],
   ])('a press that opens a list confirms the field %s as before', async (_, begin, called) => {
     const world = show();
+
     await begin(world);
     await world.user.keyboard('New');
     await world.user.pointer({ keys: '[MouseLeft>]', target: screen.getByRole('combobox') });
@@ -158,6 +169,7 @@ describe('the second "+" at the close of the window (SSD-905)', () => {
     const holdOpen = vi.fn<(newer: (closing?: true) => void) => () => void>(() => release);
     let answer!: (ok: boolean) => void;
     const onCreate = () => new Promise<boolean>((resolve) => (answer = resolve));
+
     render(
       <SchemaList
         schemas={SCHEMAS}
@@ -171,6 +183,7 @@ describe('the second "+" at the close of the window (SSD-905)', () => {
     );
     const user = userEvent.setup();
     const plus = () => user.click(screen.getByTestId('create-schema'));
+
     await plus();
     await user.keyboard('{Enter}');
     await plus();

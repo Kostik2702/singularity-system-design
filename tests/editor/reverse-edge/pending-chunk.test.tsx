@@ -30,6 +30,7 @@ import { EditorScreen } from '../../../src/features/editor/screen/editor-screen'
 
 // far above any real load of a lazy chunk, and under the limit of a test: an event that never comes still says so
 const WAIT_LIMIT_MS = 15_000;
+
 configure({ asyncUtilTimeout: WAIT_LIMIT_MS });
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -37,8 +38,10 @@ const probe: { store: EditorStore | null } = { store: null };
 
 vi.mock('../../../src/canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../src/canvas')>();
+
   function Canvas() {
     const select = useEditor((state) => state.select);
+
     return (
       <div data-testid="canvas" className="react-flow">
         {['e1', 'e4'].map((id) => (
@@ -51,6 +54,7 @@ vi.mock('../../../src/canvas', async (importOriginal) => {
       </div>
     );
   }
+
   return {
     ...original,
     Canvas,
@@ -62,21 +66,26 @@ vi.mock('../../../src/canvas', async (importOriginal) => {
 });
 vi.mock('../../../src/editor', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../src/editor')>();
+
   return {
     ...original,
     EditorProvider: (props: Parameters<typeof EditorProvider>[0]) => {
       probe.store = props.store;
+
       return original.EditorProvider(props);
     },
   };
 });
 
 const chunk = vi.hoisted(() => ({ fail: false, gate: Promise.resolve() }));
+
 vi.mock('../../../src/features/editor/screen/session-contracts', async (importOriginal) => {
   if (chunk.fail) {
     await chunk.gate;
+
     throw new Error('chunk failed');
   }
+
   return importOriginal();
 });
 beforeAll(() => initI18n('ru'));
@@ -116,6 +125,7 @@ async function open() {
       e1: [{ id: 'c1', form: 'http', method: 'GET', path: '/x', responsibility: { from: 'A' } }],
     },
   } as ContractsFile;
+
   await storage.writeText(
     storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file)),
     serializeContracts(file),
@@ -125,6 +135,7 @@ async function open() {
       <EditorScreen dir={project.dir} onBack={vi.fn()} />
     </AppContextProvider>
   );
+
   render(app);
   await screen.findByTestId('title-block');
 }
@@ -138,8 +149,10 @@ const pressRedo = () =>
   fireEvent.keyDown(document, { key: 'Z', code: 'KeyZ', ctrlKey: true, shiftKey: true });
 
 const text = () => document.body.textContent ?? '';
+
 it('SessionView: the chunk of the contracts fails while the user enters the view during a reversal', async () => {
   let go!: () => void;
+
   chunk.gate = new Promise<void>((r) => (go = r));
   chunk.fail = true;
   // the rest of the code of the view is here already: only the chunk that waits can keep the sheet up

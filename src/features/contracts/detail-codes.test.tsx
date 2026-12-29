@@ -6,6 +6,7 @@ import { detailSections } from './detail-model';
 const shown = (form: string, errors: readonly Record<string, unknown>[]): unknown[] => {
   // the websocket builder reads `message`; the other forms ignore it here
   const contract = { id: 'c', form, message: { name: 'ping', direction: 'forward' }, errors };
+
   return detailSections(contract as unknown as Contract)
     .flatMap((s) => s.items)
     .flatMap((i) => (i.kind === 'codes' ? i.rows.map((r) => r.code) : []));
@@ -51,6 +52,7 @@ describe('HTTP responses in the detail (SSD-814)', () => {
 
   it('are ascending by code, the one without a code last; errors apart; the contract is not sorted', () => {
     const contract = { form: 'http', responses: [...responses] };
+
     expect(outcomes(contract, 'responses')).toEqual(['200 первый', '200 второй', ' прочее']);
     expect(outcomes(contract, 'errors')).toEqual(['400 ', '401 ']);
     expect(contract.responses).toEqual(responses);
@@ -60,15 +62,19 @@ describe('HTTP responses in the detail (SSD-814)', () => {
 describe('empty rows in the detail (SSD-833)', () => {
   it('a response with nothing filled in is not shown, any one filled part keeps it', () => {
     const blank = { id: 'x', description: ' \n ', headers: [], body: [], example: '  ' };
+
     expect(sectionsOf({ form: 'http', responses: [{ id: 'y' }, blank] })).toEqual([]);
+
     for (const part of [{ status: 0 }, { headers: [{ id: 'f' }] }, { example: '1' }]) {
       const contract = { form: 'http', responses: [{ id: 'x', ...part }] };
+
       expect(sectionsOf(contract)).toHaveLength(1);
     }
   });
 
   it('an error row with only an id or blanks is not shown, and no heading is left', () => {
     const errors = [{ id: 'e1' }, { id: 'e2', code: ' ', description: '  ' }];
+
     expect(sectionsOf({ form: 'data', errors })).toEqual([]);
     expect(shown('data', [...errors, { id: 'e3', description: 'сбой' }])).toEqual(['']);
     expect(shown('grpc', [{ id: 'e1', code: '5' }])).toEqual([]);

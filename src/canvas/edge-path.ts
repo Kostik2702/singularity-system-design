@@ -67,6 +67,7 @@ export function orthogonalPath(
       routed(source, target, waypoints, true, true, spent, MORE_STEPS) ??
       (spent.exhausted ? spent.plain : null) ??
       withoutRings(direct, source, target, waypoints, spent));
+
   return { path: toPath(points, cornerRadius), points, ...middle(points) };
 }
 
@@ -85,17 +86,30 @@ function withoutRings(
   spent: Spent,
 ): Point[] {
   const open = routed(source, target, waypoints, false, true, spent, MOST_STEPS) ?? direct;
-  if (!goesThroughNode(open, source, target)) return open;
+
+  if (!goesThroughNode(open, source, target)) {
+    return open;
+  }
+
   // the steps this line has left of what one line may take; the way found stays out of `spent`
   const left = MOST_LINE_STEPS - spent.total;
-  if (left <= 0) return open;
+
+  if (left <= 0) {
+    return open;
+  }
+
   const round: Spent = { exhausted: false, plain: null, total: 0 };
   const plain = routed(source, target, waypoints, true, false, round, left, true);
-  if (plain !== null) return plain;
+
+  if (plain !== null) {
+    return plain;
+  }
+
   const lanes =
     left > round.total
       ? routed(source, target, waypoints, true, true, round, left - round.total, true)
       : null;
+
   return lanes ?? round.plain ?? open;
 }
 
@@ -111,6 +125,7 @@ export function plainPath(
   cornerRadius = 0,
 ): OrthogonalPath {
   const points = directRoute(source, target, waypoints);
+
   return { path: toPath(points, cornerRadius), points, ...middle(points) };
 }
 
@@ -129,16 +144,22 @@ export function parallelPath(
 ): OrthogonalPath | null {
   const points = simplify(shifted);
   const was = ruleBreaks(base, source, target);
+
   if (points.length < 2 || ruleBreaks(points, source, target).some((n, i) => n > was[i]!)) {
     return null;
   }
+
   return { path: toPath(points, cornerRadius), points, ...middle(points) };
 }
 
 /** How many times the line breaks each rule of `orthogonalPath`: leaving, entering, going through a node, running over itself, hairpins. */
 function ruleBreaks(points: readonly Point[], source: PathAnchor, target: PathAnchor): number[] {
   const n = points.length;
-  if (n < 2) return [1, 1, 0, 0, 0];
+
+  if (n < 2) {
+    return [1, 1, 0, 0, 0];
+  }
+
   return [
     heads(points[0]!, points[1]!, OUT[source.side]) ? 0 : 1,
     heads(points[n - 2]!, points[n - 1]!, (OUT[target.side] + 2) % 4) ? 0 : 1,
@@ -166,24 +187,41 @@ function directRoute(source: PathAnchor, target: PathAnchor, waypoints: readonly
   // whether the leg that has just been drawn was horizontal; the source side stands in for the first
   let horizontal = isHorizontalSide(source.side);
   let first = true;
+
   for (let i = 1; i < stops.length; i++) {
     const a = stops[i - 1];
     const b = stops[i];
-    if (a === undefined || b === undefined) continue;
+
+    if (a === undefined || b === undefined) {
+      continue;
+    }
+
     const last = i === stops.length - 1;
+
     if (a.x !== b.x && a.y !== b.y) {
       // true: the first leg is horizontal, to (b.x, a.y)
       let horizontalFirst: boolean;
-      if (last) horizontalFirst = !isHorizontalSide(target.side);
-      else if (first) horizontalFirst = isHorizontalSide(source.side);
-      else horizontalFirst = !horizontal;
+
+      if (last) {
+        horizontalFirst = !isHorizontalSide(target.side);
+      } else if (first) {
+        horizontalFirst = isHorizontalSide(source.side);
+      } else {
+        horizontalFirst = !horizontal;
+      }
+
       raw.push(horizontalFirst ? { x: b.x, y: a.y } : { x: a.x, y: b.y });
       horizontal = !horizontalFirst;
-    } else if (a.y === b.y && a.x !== b.x) horizontal = true;
-    else if (a.x === b.x && a.y !== b.y) horizontal = false;
+    } else if (a.y === b.y && a.x !== b.x) {
+      horizontal = true;
+    } else if (a.x === b.x && a.y !== b.y) {
+      horizontal = false;
+    }
+
     raw.push({ x: b.x, y: b.y });
     first = false;
   }
+
   return simplify(raw);
 }
 
@@ -215,6 +253,7 @@ const OUT: Record<PathAnchor['side'], number> = { right: 0, bottom: 1, left: 2, 
 function boxBehind(a: PathAnchor): Box {
   const w = NODE_WIDTH + HANDLE_SIZE;
   const h = NODE_HEIGHT + HANDLE_SIZE;
+
   switch (a.side) {
     case 'right':
       return { left: a.x - w, right: a.x, top: a.y - h / 2, bottom: a.y + h / 2 };
@@ -237,6 +276,7 @@ function crosses(box: Box, a: Point, b: Point): boolean {
       Math.min(a.x, b.x) < box.right
     );
   }
+
   return (
     box.left < a.x &&
     a.x < box.right &&
@@ -256,9 +296,19 @@ const heads = (a: Point, b: Point, d: number) =>
 /** Whether the line leaves the source and enters the target straight and from outside, keeps out of the bodies of both nodes and never runs over itself. */
 function keepsRules(points: readonly Point[], source: PathAnchor, target: PathAnchor): boolean {
   const n = points.length;
-  if (n < 2) return false;
-  if (!heads(points[0]!, points[1]!, OUT[source.side])) return false;
-  if (!heads(points[n - 2]!, points[n - 1]!, (OUT[target.side] + 2) % 4)) return false;
+
+  if (n < 2) {
+    return false;
+  }
+
+  if (!heads(points[0]!, points[1]!, OUT[source.side])) {
+    return false;
+  }
+
+  if (!heads(points[n - 2]!, points[n - 1]!, (OUT[target.side] + 2) % 4)) {
+    return false;
+  }
+
   return !goesThroughNode(points, source, target) && !runsOverItself(points);
 }
 
@@ -267,6 +317,7 @@ function bodiesOf(source: PathAnchor, target: PathAnchor): [Box, Box] {
   const half = HANDLE_SIZE / 2;
   const body = (a: PathAnchor): Box => {
     const b = boxBehind(a);
+
     return {
       left: b.left + half,
       top: b.top + half,
@@ -274,6 +325,7 @@ function bodiesOf(source: PathAnchor, target: PathAnchor): [Box, Box] {
       bottom: b.bottom - half,
     };
   };
+
   return [body(source), body(target)];
 }
 
@@ -284,13 +336,20 @@ function goesThroughNode(
   target: PathAnchor,
 ): boolean {
   const boxes = bodiesOf(source, target);
+
   return points.some((b, i) => i > 0 && boxes.some((box) => crosses(box, points[i - 1]!, b)));
 }
 
 /** The middle line of the gap between two boxes on one axis, when they do not overlap on it (it may be the border they share). */
 const between = (a: Box, b: Box, low: 'left' | 'top', high: 'right' | 'bottom'): number[] => {
-  if (b[low] >= a[high]) return [(a[high] + b[low]) / 2];
-  if (a[low] >= b[high]) return [(b[high] + a[low]) / 2];
+  if (b[low] >= a[high]) {
+    return [(a[high] + b[low]) / 2];
+  }
+
+  if (a[low] >= b[high]) {
+    return [(b[high] + a[low]) / 2];
+  }
+
   return [];
 };
 
@@ -325,18 +384,31 @@ class Frontier {
 
   private cheaper(a: number, b: number): boolean {
     const { ahead, corners, off, late } = this;
-    if (Math.abs(ahead[a]! - ahead[b]!) > EPSILON) return ahead[a]! < ahead[b]!;
-    if (corners[a] !== corners[b]) return corners[a]! < corners[b]!;
-    if (Math.abs(off[a]! - off[b]!) > EPSILON) return off[a]! < off[b]!;
+
+    if (Math.abs(ahead[a]! - ahead[b]!) > EPSILON) {
+      return ahead[a]! < ahead[b]!;
+    }
+
+    if (corners[a] !== corners[b]) {
+      return corners[a]! < corners[b]!;
+    }
+
+    if (Math.abs(off[a]! - off[b]!) > EPSILON) {
+      return off[a]! < off[b]!;
+    }
+
     return late[a]! < late[b]! - EPSILON;
   }
 
   private grow(): void {
     const more = <T extends Float64Array | Int32Array>(a: T): T => {
       const b = new (a.constructor as new (n: number) => T)(a.length * 2);
+
       b.set(a);
+
       return b;
     };
+
     this.ahead = more(this.ahead);
     this.length = more(this.length);
     this.corners = more(this.corners);
@@ -355,13 +427,19 @@ class Frontier {
     state: number,
     from: number,
   ): void {
-    if (this.count === this.ahead.length) this.grow();
+    if (this.count === this.ahead.length) {
+      this.grow();
+    }
+
     if (this.size === this.heap.length) {
       const heap = new Int32Array(this.heap.length * 2);
+
       heap.set(this.heap);
       this.heap = heap;
     }
+
     const id = this.count++;
+
     this.ahead[id] = ahead;
     this.length[id] = length;
     this.corners[id] = corners;
@@ -371,12 +449,18 @@ class Frontier {
     this.from[id] = from;
     const heap = this.heap;
     let i = this.size++;
+
     while (i > 0) {
       const parent = (i - 1) >> 1;
-      if (!this.cheaper(id, heap[parent]!)) break;
+
+      if (!this.cheaper(id, heap[parent]!)) {
+        break;
+      }
+
       heap[i] = heap[parent]!;
       i = parent;
     }
+
     heap[i] = id;
   }
 
@@ -386,16 +470,27 @@ class Frontier {
     const top = heap[0]!;
     const last = heap[--this.size]!;
     let i = 0;
+
     for (;;) {
       const l = 2 * i + 1;
-      if (l >= this.size) break;
+
+      if (l >= this.size) {
+        break;
+      }
+
       const r = l + 1;
       const least = r < this.size && this.cheaper(heap[r]!, heap[l]!) ? r : l;
-      if (!this.cheaper(heap[least]!, last)) break;
+
+      if (!this.cheaper(heap[least]!, last)) {
+        break;
+      }
+
       heap[i] = heap[least]!;
       i = least;
     }
+
     heap[i] = last;
+
     return top;
   }
 }
@@ -452,16 +547,25 @@ function routed(
   bodiesOnly = false,
 ): Point[] | null {
   const bends: Point[] = [];
+
   for (const p of waypoints) {
     const prev = bends[bends.length - 1] ?? source;
     const same = (q: Point) => q.x === p.x && q.y === p.y;
-    if (!same(prev) && !same(target) && !same(source)) bends.push(p);
+
+    if (!same(prev) && !same(target) && !same(source)) {
+      bends.push(p);
+    }
   }
+
   const boxes = bodiesOnly
     ? bodiesOf(source, target)
     : ([boxBehind(source), boxBehind(target)] as const);
+
   // a bend inside a node cannot be reached from outside it
-  if (solid && bends.some((p) => boxes.some((b) => inside(b, p)))) return null;
+  if (solid && bends.some((p) => boxes.some((b) => inside(b, p)))) {
+    return null;
+  }
+
   // with only the bodies in the way, the line may also run in the gap of less than a ring between a
   // handle and the body of the other node, so there is a line halfway across it
   const narrow = (values: number[]) =>
@@ -510,37 +614,56 @@ function routed(
   const at = (v: number): Point => ({ x: xs[Math.floor(v / ny)]!, y: ys[v % ny]! });
   const start = vertex(source);
   const goal = vertex(target);
-  if (start === goal) return null;
+
+  if (start === goal) {
+    return null;
+  }
+
   const stops = bends.map(vertex);
   const last = bends.length;
   const arrival = (OUT[target.side] + 2) % 4;
   const step = [ny, 1, -ny, -1] as const;
   // open[v * 4 + d]: the move from v in direction d stays on the grid and, when solid, out of the nodes
   const open = new Uint8Array(total * 4);
+
   for (let v = 0; v < total; v++) {
     const ix = Math.floor(v / ny);
     const iy = v % ny;
+
     for (let d = 0; d < 4; d++) {
       const jx = ix + DX[d]!;
       const jy = iy + DY[d]!;
-      if (jx < 0 || jy < 0 || jx >= nx || jy >= ny) continue;
-      if (solid && boxes.some((b) => crosses(b, at(v), at(v + step[d]!)))) continue;
+
+      if (jx < 0 || jy < 0 || jx >= nx || jy >= ny) {
+        continue;
+      }
+
+      if (solid && boxes.some((b) => crosses(b, at(v), at(v + step[d]!)))) {
+        continue;
+      }
+
       open[v * 4 + d] = 1;
     }
   }
+
   const states = (last + 1) * total * 4;
 
   // the least length left from a vertex, `passed` bends passed: to the next bend, then from bend to bend
   // and on to the target (A*: never more than the way really has to go)
   const aims = [...stops, goal];
   const rest = aims.map(() => 0);
-  for (let k = aims.length - 2; k >= 0; k--) rest[k] = rest[k + 1]! + apart(aims[k]!, aims[k + 1]!);
+
+  for (let k = aims.length - 2; k >= 0; k--) {
+    rest[k] = rest[k + 1]! + apart(aims[k]!, aims[k + 1]!);
+  }
+
   function apart(v: number, w: number): number {
     return (
       Math.abs(xs[Math.floor(v / ny)]! - xs[Math.floor(w / ny)]!) +
       Math.abs(ys[v % ny]! - ys[w % ny]!)
     );
   }
+
   const beyond = Math.max(...xs.map(Math.abs), ...ys.map(Math.abs));
 
   let steps = 0;
@@ -551,40 +674,71 @@ function routed(
     const from = new Int32Array(states);
     const queue = new Frontier();
     const startState = start * 4 + OUT[source.side];
+
     queue.push(apart(start, aims[0]!) + rest[0]!, 0, 0, 0, 0, startState, -1);
+
     while (!queue.empty) {
       const item = queue.pop();
       const state = queue.state[item]!;
-      if (done[state] === 1) continue;
-      if (++steps > most) return null;
+
+      if (done[state] === 1) {
+        continue;
+      }
+
+      if (++steps > most) {
+        return null;
+      }
+
       spent.total++;
       done[state] = 1;
       from[state] = queue.from[item]!;
       const d = state % 4;
       const v = Math.floor(state / 4) % total;
       const passed = Math.floor(state / 4 / total);
+
       if (v === goal && d === arrival && passed === last) {
         const way: number[] = [];
-        for (let s = state; s !== -1; s = from[s]!) way.push(s);
+
+        for (let s = state; s !== -1; s = from[s]!) {
+          way.push(s);
+        }
+
         return way.reverse();
       }
+
       const hx = xs[Math.floor(v / ny)]!;
       const hy = ys[v % ny]!;
       const length = queue.length[item]!;
       const corners = queue.corners[item]!;
       const off = queue.off[item]!;
       const late = queue.late[item]!;
+
       // straight on; a turn is made at once together with the first step after it, so it can never be a U-turn
       for (let turn = 0; turn < (v === start ? 1 : 3); turn++) {
         const nd = (d + TURNS[turn]!) % 4;
-        if (open[v * 4 + nd] !== 1 || closed.has((passed * total + v) * 4 + nd)) continue;
+
+        if (open[v * 4 + nd] !== 1 || closed.has((passed * total + v) * 4 + nd)) {
+          continue;
+        }
+
         const next = v + step[nd]!;
-        if (next === start) continue;
+
+        if (next === start) {
+          continue;
+        }
+
         // the target is entered once, from outside, when every bend has been passed
-        if (next === goal && (nd !== arrival || passed !== last)) continue;
+        if (next === goal && (nd !== arrival || passed !== last)) {
+          continue;
+        }
+
         const reached = passed < last && next === stops[passed] ? passed + 1 : passed;
         const nextState = (reached * total + next) * 4 + nd;
-        if (done[nextState] === 1) continue;
+
+        if (done[nextState] === 1) {
+          continue;
+        }
+
         const further =
           length + Math.abs(xs[Math.floor(next / ny)]! - hx) + Math.abs(ys[next % ny]! - hy);
         const turned = turn !== 0;
@@ -605,10 +759,12 @@ function routed(
         );
       }
     }
+
     return null;
   }
 
   let searches = 0;
+
   /**
    * The cheapest way without the moves in `closed`. When it runs over a piece of the grid twice, the
    * pieces the first two stretches that share one run over again are closed to one of them, the later
@@ -616,18 +772,28 @@ function routed(
    */
   function untangled(closed: ReadonlySet<number>): number[] | null {
     if (++searches > (lanes ? MOST_SEARCHES : FIRST_SEARCHES)) {
-      if (solid && lanes) spent.exhausted = true;
+      if (solid && lanes) {
+        spent.exhausted = true;
+      }
+
       return null;
     }
+
     const way = search(closed);
-    if (way === null) return null;
+
+    if (way === null) {
+      return null;
+    }
+
     if (solid && closed.size === 0) {
       spent.plain = simplify(way.map((s) => at(Math.floor(s / 4) % total)));
     }
+
     // the stretch that went along each piece of the grid first, and the moves of the first two
     // stretches found to share pieces
     const first = new Map<number, number>();
     let shared: { earlier: number; later: number; moves: [number, number, number][] } | null = null;
+
     for (let i = 1; i < way.length; i++) {
       const s = way[i - 1]!;
       const v = Math.floor(s / 4) % total;
@@ -636,34 +802,55 @@ function routed(
       const w = v + step[d]!;
       const piece = Math.min(v, w) * total + Math.max(v, w);
       const before = first.get(piece);
+
       if (before === undefined) {
         first.set(piece, passed);
         continue;
       }
+
       shared ??= { earlier: before, later: passed, moves: [] };
-      if (shared.earlier === before && shared.later === passed) shared.moves.push([v, w, d]);
+
+      if (shared.earlier === before && shared.later === passed) {
+        shared.moves.push([v, w, d]);
+      }
     }
-    if (shared === null) return way;
+
+    if (shared === null) {
+      return way;
+    }
+
     const { earlier, later, moves } = shared;
+
     for (const stretch of earlier === later ? [later] : [later, earlier]) {
       const more = new Set(closed);
+
       for (const [v, w, d] of moves) {
         more.add((stretch * total + v) * 4 + d);
         more.add((stretch * total + w) * 4 + ((d + 2) % 4));
       }
+
       const found = untangled(more);
-      if (found !== null) return found;
+
+      if (found !== null) {
+        return found;
+      }
     }
+
     return null;
   }
 
   const way = untangled(new Set());
+
   if (way === null) {
     // after more than `MOST_STEPS` (a search that stopped at its limit, here or on the grid without
     // lanes) it is not shown that there is no line: the other grids have no more steps to give
-    if (solid && steps > MOST_STEPS) spent.exhausted = true;
+    if (solid && steps > MOST_STEPS) {
+      spent.exhausted = true;
+    }
+
     return null;
   }
+
   return separated(
     simplify(way.map((s) => at(Math.floor(s / 4) % total))),
     bends,
@@ -695,6 +882,7 @@ function acrossAxis(a: Point, b: Point, c: Point, d: Point): 'x' | 'y' | null {
  */
 function hairpins(points: readonly Point[]): [number, number][] {
   const found: [number, number][] = [];
+
   for (let i = 0; i + 1 < points.length; i++) {
     for (let j = i + 1; j + 1 < points.length; j++) {
       const a = points[i]!;
@@ -702,18 +890,28 @@ function hairpins(points: readonly Point[]): [number, number][] {
       const c = points[j]!;
       const d = points[j + 1]!;
       const across = acrossAxis(a, b, c, d);
-      if (across === null) continue;
+
+      if (across === null) {
+        continue;
+      }
+
       const along = across === 'y' ? 'x' : 'y';
       const gap = Math.abs(a[across] - c[across]);
-      if (gap === 0 || gap >= SNAP_STEP) continue;
+
+      if (gap === 0 || gap >= SNAP_STEP) {
+        continue;
+      }
+
       const shared =
         Math.min(Math.max(a[along], b[along]), Math.max(c[along], d[along])) -
         Math.max(Math.min(a[along], b[along]), Math.min(c[along], d[along]));
+
       if (shared > 0 && Math.sign(b[along] - a[along]) === -Math.sign(d[along] - c[along])) {
         found.push([i, j]);
       }
     }
   }
+
   return found;
 }
 
@@ -721,19 +919,25 @@ function hairpins(points: readonly Point[]): [number, number][] {
 function shifted(points: readonly Point[], k: number, to: number): Point[] | null {
   // the first and the last leg start and end on a handle, and the legs next to the moved one are
   // stretched or shortened: they stay, with their direction
-  if (k < 1 || k + 3 > points.length) return null;
+  if (k < 1 || k + 3 > points.length) {
+    return null;
+  }
+
   const a = points[k]!;
   const b = points[k + 1]!;
   const vertical = a.x === b.x;
   const across = vertical ? 'x' : 'y';
   const out = points.slice();
+
   out[k] = { ...a, [across]: to };
   out[k + 1] = { ...b, [across]: to };
   const before = points[k - 1]![across];
   const after = points[k + 2]![across];
+
   if ((a[across] - before) * (to - before) <= 0 || (after - b[across]) * (after - to) <= 0) {
     return null;
   }
+
   return out;
 }
 
@@ -751,11 +955,16 @@ const lies = (points: readonly Point[], p: Point) =>
 /** How many corners of the line lie on a leg that does not end in them: the line touches itself there. */
 function touches(points: readonly Point[]): number {
   let count = 0;
+
   points.forEach((p, v) => {
     for (let l = 1; l < points.length; l++) {
-      if (l === v || l - 1 === v) continue;
+      if (l === v || l - 1 === v) {
+        continue;
+      }
+
       const a = points[l - 1]!;
       const b = points[l]!;
+
       if (
         p.x >= Math.min(a.x, b.x) &&
         p.x <= Math.max(a.x, b.x) &&
@@ -766,12 +975,14 @@ function touches(points: readonly Point[]): number {
       }
     }
   });
+
   return count;
 }
 
 /** How many pairs of legs that do not follow one another cross at a point inside both of them. */
 function crossings(points: readonly Point[]): number {
   let count = 0;
+
   for (let i = 1; i < points.length; i++) {
     for (let j = i + 2; j < points.length; j++) {
       const a = points[i - 1]!;
@@ -779,6 +990,7 @@ function crossings(points: readonly Point[]): number {
       const c = points[j - 1]!;
       const d = points[j]!;
       const [h0, h1, v0, v1] = a.y === b.y ? [a, b, c, d] : [c, d, a, b];
+
       if (
         h0.y === h1.y &&
         v0.x === v1.x &&
@@ -791,6 +1003,7 @@ function crossings(points: readonly Point[]): number {
       }
     }
   }
+
   return count;
 }
 
@@ -822,12 +1035,18 @@ const MOST_MOVES = 8;
  */
 function separated(points: Point[], bends: readonly Point[], boxes: readonly Box[]): Point[] {
   let line = points;
+
   for (let move = 0; move < MOST_MOVES; move++) {
     const pairs = hairpins(line);
     const first = pairs[0];
-    if (first === undefined) return line;
+
+    if (first === undefined) {
+      return line;
+    }
+
     const worse = flaws(line, bends, boxes);
     let best: { line: Point[]; left: number; length: number } | null = null;
+
     for (const [k, other] of [
       [first[0], first[1]],
       [first[1], first[0]],
@@ -837,17 +1056,31 @@ function separated(points: Point[], bends: readonly Point[], boxes: readonly Box
       const from = vertical ? a.x : a.y;
       const side = vertical ? line[other]!.x : line[other]!.y;
       const moved = shifted(line, k, side + Math.sign(from - side) * SNAP_STEP);
-      if (moved === null || flaws(moved, bends, boxes).some((n, i) => n > worse[i]!)) continue;
+
+      if (moved === null || flaws(moved, bends, boxes).some((n, i) => n > worse[i]!)) {
+        continue;
+      }
+
       const left = hairpins(moved).length;
-      if (left >= pairs.length) continue;
+
+      if (left >= pairs.length) {
+        continue;
+      }
+
       const length = polylineLength(moved);
+
       if (best === null || left < best.left || (left === best.left && length < best.length)) {
         best = { line: moved, left, length };
       }
     }
-    if (best === null) return line;
+
+    if (best === null) {
+      return line;
+    }
+
     line = best.line;
   }
+
   return line;
 }
 
@@ -861,34 +1094,49 @@ function runsOverItself(points: readonly Point[]): boolean {
       const d = points[j]!;
       const horizontal = a.y === b.y && c.y === d.y && a.y === c.y;
       const vertical = a.x === b.x && c.x === d.x && a.x === c.x;
+
       if (
         horizontal &&
         Math.min(Math.max(a.x, b.x), Math.max(c.x, d.x)) >
           Math.max(Math.min(a.x, b.x), Math.min(c.x, d.x))
-      )
+      ) {
         return true;
+      }
+
       if (
         vertical &&
         Math.min(Math.max(a.y, b.y), Math.max(c.y, d.y)) >
           Math.max(Math.min(a.y, b.y), Math.min(c.y, d.y))
-      )
+      ) {
         return true;
+      }
     }
   }
+
   return false;
 }
 
 /** Drops repeated points, then the points that sit on a straight run (same x or same y on both sides). */
 function simplify(raw: readonly Point[]): Point[] {
   const distinct: Point[] = [];
+
   for (const p of raw) {
     const prev = distinct[distinct.length - 1];
-    if (prev === undefined || prev.x !== p.x || prev.y !== p.y) distinct.push(p);
+
+    if (prev === undefined || prev.x !== p.x || prev.y !== p.y) {
+      distinct.push(p);
+    }
   }
+
   const out: Point[] = [];
+
   for (let i = 0; i < distinct.length; i++) {
     const p = distinct[i];
-    if (p === undefined) continue;
+
+    if (p === undefined) {
+      continue;
+    }
+
     const prev = out[out.length - 1];
     const next = distinct[i + 1];
     // on a straight run in the same direction; a point where the line turns back on itself stays,
@@ -898,60 +1146,92 @@ function simplify(raw: readonly Point[]): Point[] {
       next !== undefined &&
       ((prev.x === p.x && p.x === next.x && (p.y - prev.y) * (next.y - p.y) > 0) ||
         (prev.y === p.y && p.y === next.y && (p.x - prev.x) * (next.x - p.x) > 0));
-    if (!straight) out.push(p);
+
+    if (!straight) {
+      out.push(p);
+    }
   }
+
   return out;
 }
 
 function toPath(points: readonly Point[], radius: number): string {
   const first = points[0];
-  if (first === undefined) return '';
+
+  if (first === undefined) {
+    return '';
+  }
+
   let path = `M ${first.x} ${first.y}`;
+
   for (let i = 1; i < points.length; i++) {
     const p = points[i];
-    if (p === undefined) continue;
+
+    if (p === undefined) {
+      continue;
+    }
+
     const prev = points[i - 1];
     const next = points[i + 1];
+
     if (prev === undefined || next === undefined || !(radius > 0)) {
       path += ` L ${p.x} ${p.y}`;
       continue;
     }
+
     const turnsRight = (prev.x === p.x) !== (p.x === next.x);
+
     if (!turnsRight) {
       path += ` L ${p.x} ${p.y}`;
       continue;
     }
+
     const size = Math.min(legLength(prev, p) / 2, legLength(p, next) / 2, radius);
     const inX = Math.sign(p.x - prev.x);
     const inY = Math.sign(p.y - prev.y);
     const outX = Math.sign(next.x - p.x);
     const outY = Math.sign(next.y - p.y);
+
     path += ` L ${p.x - inX * size} ${p.y - inY * size} Q ${p.x} ${p.y} ${p.x + outX * size} ${p.y + outY * size}`;
   }
+
   return path;
 }
 
 /** The point halfway along the polyline by length. */
 export function middle(points: readonly Point[]): { labelX: number; labelY: number } {
   let rest = polylineLength(points) / 2;
+
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1];
     const b = points[i];
-    if (a === undefined || b === undefined) continue;
+
+    if (a === undefined || b === undefined) {
+      continue;
+    }
+
     const length = legLength(a, b);
+
     if (rest <= length && length > 0) {
       const t = rest / length;
+
       return { labelX: a.x + (b.x - a.x) * t, labelY: a.y + (b.y - a.y) * t };
     }
+
     rest -= length;
   }
+
   return { labelX: points[0]?.x ?? 0, labelY: points[0]?.y ?? 0 };
 }
 
 /** The length of the polyline through the points, its horizontal and vertical legs added up. */
 export function polylineLength(points: readonly Point[]): number {
   let total = 0;
-  for (let i = 1; i < points.length; i++) total += legLength(points[i - 1], points[i]);
+
+  for (let i = 1; i < points.length; i++) {
+    total += legLength(points[i - 1], points[i]);
+  }
+
   return total;
 }
 

@@ -35,6 +35,7 @@ const base64Of = (bytes: ArrayLike<number>): string =>
 function echoSvg(): void {
   vi.mocked(toSvg).mockImplementation(async (node, options) => {
     const echo = `<svg>${JSON.stringify({ sameElement: node === element, options })}</svg>`;
+
     return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(echo)}`;
   });
 }
@@ -87,6 +88,7 @@ function echoPng(): void {
   echoSvg();
   toDataUrl.mockImplementation(() => {
     const picture = decodeURIComponent(drawnUrl.slice(drawnUrl.indexOf(',') + 1));
+
     return `data:image/png;base64,${base64Of([...PNG_SIGNATURE, ...new TextEncoder().encode(picture)])}`;
   });
 }
@@ -111,6 +113,7 @@ beforeEach(() => {
     ...args: unknown[]
   ) {
     canvasCalls.push(['toDataURL', this.width, this.height, ...args]);
+
     return `data:image/png;base64,${PNG_BASE64}`;
   });
   vi.mocked(toSvg).mockResolvedValue(
@@ -131,6 +134,7 @@ describe('exportElementToPng', () => {
   it('draws the element at pixelRatio 2 on the passed color, and the result is what the library drew', async () => {
     echoPng();
     const bytes = await exportElementToPng(element, { backgroundColor: '#ffffff' });
+
     expect(decodeEcho(bytes)).toEqual({
       sameElement: true,
       options: { backgroundColor: '#ffffff', fontEmbedCSS: EMBED_CSS },
@@ -148,6 +152,7 @@ describe('exportElementToPng', () => {
   it('takes the sheet color from --color-canvas when no color is passed', async () => {
     echoPng();
     const bytes = await exportElementToPng(element);
+
     expect(decodeEcho(bytes)).toEqual({
       sameElement: true,
       options: { backgroundColor: '#1a1d22', fontEmbedCSS: EMBED_CSS },
@@ -161,6 +166,7 @@ describe('exportElementToPng', () => {
     document.documentElement.style.removeProperty('--color-canvas');
     echoPng();
     const bytes = await exportElementToPng(element);
+
     // JSON drops undefined values, so a stray `backgroundColor: undefined` would not show here;
     // the exact call arguments are checked below.
     expect(decodeEcho(bytes)).toEqual({
@@ -175,6 +181,7 @@ describe('exportElementToPng', () => {
   it('prefers the passed color over --color-canvas', async () => {
     echoPng();
     const bytes = await exportElementToPng(element, { backgroundColor: 'rgb(1, 2, 3)' });
+
     expect(decodeEcho(bytes)).toMatchObject({ options: { backgroundColor: 'rgb(1, 2, 3)' } });
     expect(fills()).toEqual(['rgb(1, 2, 3)']);
   });
@@ -224,14 +231,17 @@ describe('exportElementToPng', () => {
 
   it('returns the decoded PNG bytes', async () => {
     const bytes = await exportElementToPng(element);
+
     expect(bytes).toBeInstanceOf(Uint8Array);
     expect(Array.from(bytes)).toEqual(PNG_BYTES);
   });
 
   it('wraps a library rejection with the original error as cause', async () => {
     const original = new Error('boom');
+
     vi.mocked(toSvg).mockRejectedValue(original);
     const error = await exportElementToPng(element).catch((e: unknown) => e);
+
     expect(error).toBeInstanceOf(Error);
     expect((error as Error).message).toMatch(/PNG/);
     expect((error as Error).cause).toBe(original);
@@ -267,14 +277,18 @@ describe('exportElementToPng', () => {
 describe('the answers of the browser about the picture', () => {
   const settledFlag = (promise: Promise<unknown>): (() => boolean) => {
     let settled = false;
+
     void promise.finally(() => (settled = true)).catch(() => {});
+
     return () => settled;
   };
 
   it('a refusal to decode is an export error with the cause, and nothing is drawn', async () => {
     const refusal = new DOMException('The source image cannot be decoded.', 'EncodingError');
+
     decodePicture = () => Promise.reject(refusal);
     const error = await exportElementToPng(element).catch((e: unknown) => e);
+
     expect((error as Error).message).toMatch(/PNG/);
     expect((error as Error).cause).toBe(refusal);
     expect(canvasCalls).toEqual([]);
@@ -284,6 +298,7 @@ describe('the answers of the browser about the picture', () => {
     loadPicture = (picture) => queueMicrotask(() => picture.onerror?.());
     decodePicture = vi.fn(() => Promise.resolve());
     const error = await exportElementToPng(element).catch((e: unknown) => e);
+
     expect((error as Error).message).toMatch(/PNG/);
     expect(decodePicture).not.toHaveBeenCalled();
     expect(canvasCalls).toEqual([]);
@@ -295,6 +310,7 @@ describe('the answers of the browser about the picture', () => {
     decodePicture = () => new Promise((resolve) => setTimeout(resolve, 40_000));
     const result = exportElementToPng(element);
     const settled = settledFlag(result);
+
     await vi.advanceTimersByTimeAsync(79_999);
     expect(settled()).toBe(false);
     await vi.runAllTimersAsync();
@@ -304,8 +320,10 @@ describe('the answers of the browser about the picture', () => {
   it('draws after the next frame, and leaves no timer behind', async () => {
     vi.useFakeTimers();
     const frames: Array<() => void> = [];
+
     vi.stubGlobal('requestAnimationFrame', (frame: () => void) => frames.push(frame));
     const result = exportElementToPng(element);
+
     await vi.advanceTimersByTimeAsync(0);
     expect(frames).toHaveLength(1);
     expect(canvasCalls).toEqual([]);
@@ -319,6 +337,7 @@ describe('the answers of the browser about the picture', () => {
     vi.stubGlobal('requestAnimationFrame', () => 1);
     const result = exportElementToPng(element);
     const settled = settledFlag(result);
+
     await vi.advanceTimersByTimeAsync(999);
     expect(settled()).toBe(false);
     expect(canvasCalls).toEqual([]);
@@ -361,6 +380,7 @@ describe('the picture follows the theme', () => {
   it('the color of the nested element is the one the theme sets on <html>', async () => {
     echoPng();
     const inner = document.createElement('div');
+
     element.appendChild(inner);
     document.documentElement.style.setProperty('--color-canvas', LIGHT);
     expect(decodeEcho(await exportElementToPng(inner))).toMatchObject({
@@ -388,6 +408,7 @@ describe('the ellipsis of a clamped text in the picture', () => {
     await exportElementToPng(element);
     expect(getFontEmbedCSS).toHaveBeenCalledWith(element, expect.any(Object));
     const css = vi.mocked(toSvg).mock.calls[0]?.[1]?.fontEmbedCSS;
+
     expect(css).toBe(EMBED_CSS);
     expect(css).toContain('display:-webkit-box!important');
   });
@@ -399,8 +420,10 @@ describe('the ellipsis of a clamped text in the picture', () => {
 
   it('a failure while collecting the fonts is an export error with the cause', async () => {
     const original = new Error('fonts');
+
     vi.mocked(getFontEmbedCSS).mockRejectedValue(original);
     const error = await exportElementToPng(element).catch((e: unknown) => e);
+
     expect((error as Error).message).toMatch(/PNG/);
     expect((error as Error).cause).toBe(original);
     expect(toSvg).not.toHaveBeenCalled();
@@ -411,6 +434,7 @@ describe('exportElementToSvg', () => {
   it('draws the element on the passed color without pixelRatio, and the result is what the library drew', async () => {
     echoSvg();
     const svg = await exportElementToSvg(element, { backgroundColor: '#ffffff' });
+
     expect(decodeSvgEcho(svg)).toEqual({
       sameElement: true,
       options: { backgroundColor: '#ffffff', fontEmbedCSS: EMBED_CSS },
@@ -421,6 +445,7 @@ describe('exportElementToSvg', () => {
   it('takes the sheet color from --color-canvas when no color is passed', async () => {
     echoSvg();
     const svg = await exportElementToSvg(element);
+
     expect(decodeSvgEcho(svg)).toEqual({
       sameElement: true,
       options: { backgroundColor: '#1a1d22', fontEmbedCSS: EMBED_CSS },
@@ -432,6 +457,7 @@ describe('exportElementToSvg', () => {
     document.documentElement.style.removeProperty('--color-canvas');
     echoSvg();
     const svg = await exportElementToSvg(element);
+
     expect(decodeSvgEcho(svg)).toEqual({
       sameElement: true,
       options: { fontEmbedCSS: EMBED_CSS },
@@ -446,6 +472,7 @@ describe('exportElementToSvg', () => {
 
   it('decodes a base64 data URL as UTF-8', async () => {
     const base64 = btoa(String.fromCharCode(...new TextEncoder().encode(SVG_TEXT)));
+
     vi.mocked(toSvg).mockResolvedValue(`data:image/svg+xml;base64,${base64}`);
     expect(await exportElementToSvg(element)).toBe(SVG_TEXT);
   });
@@ -455,18 +482,22 @@ describe('exportElementToSvg', () => {
       `<svg><div class="a ${cls}" style="color: red; ${custom};"></div><style>.${cls}::before{content: ''; ${custom};}</style></svg>`;
     const dataUrl = (svg: string): string =>
       `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+
     vi.mocked(toSvg).mockResolvedValueOnce(dataUrl(run('ubd1h16', '--a: 1; --b: 2')));
     vi.mocked(toSvg).mockResolvedValueOnce(dataUrl(run('uq0z917', '--b: 2; --a: 1')));
     const first = await exportElementToSvg(element);
     const second = await exportElementToSvg(element);
+
     expect(first).toBe(second);
     expect(first).not.toContain('ubd1h16');
   });
 
   it('wraps a library rejection with the original error as cause', async () => {
     const original = new Error('boom');
+
     vi.mocked(toSvg).mockRejectedValue(original);
     const error = await exportElementToSvg(element).catch((e: unknown) => e);
+
     expect(error).toBeInstanceOf(Error);
     expect((error as Error).message).toMatch(/SVG/);
     expect((error as Error).cause).toBe(original);
@@ -495,8 +526,10 @@ describe('the paint of shapes inside an SVG pattern', () => {
 
   it('PNG: the dot has its resolved fill inline at capture time, and the element is left as it was', async () => {
     const seen: string[] = [];
+
     vi.mocked(toSvg).mockImplementation(async () => {
       seen.push(dot.style.getPropertyValue('fill'));
+
       return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(SVG_TEXT)}`;
     });
     await exportElementToPng(element);
@@ -506,8 +539,10 @@ describe('the paint of shapes inside an SVG pattern', () => {
 
   it('SVG: the same', async () => {
     const seen: string[] = [];
+
     vi.mocked(toSvg).mockImplementation(async () => {
       seen.push(dot.style.getPropertyValue('fill'));
+
       return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(SVG_TEXT)}`;
     });
     await exportElementToSvg(element);
@@ -518,8 +553,10 @@ describe('the paint of shapes inside an SVG pattern', () => {
   it('a shape outside a pattern is not touched; an own inline fill comes back after a failed capture', async () => {
     dot.style.setProperty('fill', 'red');
     const seen: string[] = [];
+
     vi.mocked(toSvg).mockImplementation(async () => {
       seen.push(outside.style.getPropertyValue('fill'));
+
       throw new Error('boom');
     });
     await expect(exportElementToPng(element)).rejects.toThrow(/PNG/);

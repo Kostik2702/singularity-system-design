@@ -25,8 +25,13 @@ const beforeUnload = (page: Page) =>
 const storedC = (page: Page) =>
   page.evaluate(() => {
     const raw = sessionStorage.getItem('ssd.web-storage.v1');
-    if (raw === null) return '';
+
+    if (raw === null) {
+      return '';
+    }
+
     const snap = JSON.parse(raw) as { nodes: { path: string; data?: string }[] };
+
     return snap.nodes
       .filter((n) => n.path.endsWith('.contracts.json') && typeof n.data === 'string')
       .map((n) => new TextDecoder().decode(Uint8Array.from(atob(n.data!), (c) => c.charCodeAt(0))))
@@ -41,6 +46,7 @@ test('S-16.5 / FR-98 черновик имени сообщения (групп�
   await openEmptySheet(page, 'Chat', '/?storage=session');
   const a = await place(page, 'service', 300, 300, 'Orders');
   const q = await place(page, 'queue', 700, 300, 'Bus');
+
   await connect(page, a, 'right', q, 'left');
   await selectEdgeVia(page, a, 'Bus');
   await setType(page, EDGE_LABEL.async);
@@ -48,6 +54,7 @@ test('S-16.5 / FR-98 черновик имени сообщения (групп�
   await page.getByRole('button', { name: 'Add message' }).first().click();
   await page.getByRole('dialog').getByRole('button', { name: 'Add' }).click();
   const name = page.getByLabel('Message name');
+
   await expect(name).toBeFocused();
   await page.keyboard.type('OrderYak');
   // черновик ещё не в файле: поле не покидали

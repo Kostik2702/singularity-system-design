@@ -38,8 +38,10 @@ const said = (answer: unknown): Said => answer as Said;
 const goneIn = (answer: unknown): string[] | undefined => {
   const it = said(answer);
   const list = it.ok ? it.gone : it.error!.gone;
+
   return list && [...list].sort();
 };
+
 const idsOf = (...seeds: Seed[]) => seeds.map((s) => s.id).sort();
 const inWindow = (one: Window) => one.project.manifest.schemas.map((e) => e.id);
 const manifestReads = (one: Window) =>
@@ -59,20 +61,28 @@ describe.each(KINDS)('S-14 every write names the lost schemas: %s', (kind) => {
     const act = WRITES[label]!;
     const w = await world(kind);
     const one = await w.open();
+
     expect('gone' in said(await act(one)), 'nothing is lost: no sign').toBe(false);
-    if (label === 'deletes Z') return void (await deleting(w));
+
+    if (label === 'deletes Z') {
+      return void (await deleting(w));
+    }
+
     await take(w, Y, V);
     expect(goneIn(await act(one))).toEqual(idsOf(Y, V));
     // the window keeps them, project.json does not have them
     expect(inWindow(one)).toEqual(expect.arrayContaining([Y.id, V.id]));
     const left = await idsOnDisk(w);
+
     expect(left).not.toContain(Y.id);
     expect(left).not.toContain(V.id);
     // the next one says it again: the answer is complete, not a change
     expect(goneIn(await act(one))).toEqual(idsOf(Y, V));
   });
+
   async function deleting(w: World) {
     const one = await w.open();
+
     await take(w, Y);
     expect(goneIn(await one.drop(V.id))).toEqual([Y.id]);
     expect(goneIn(await one.drop(X.id))).toEqual([Y.id]);
@@ -82,8 +92,10 @@ describe.each(KINDS)('S-14 every write names the lost schemas: %s', (kind) => {
   it('another schema has the file of Y', async () => {
     const w = await world(kind);
     const one = await w.open();
+
     await occupy(w, Y);
     const theirs = await w.get(Y.file);
+
     expect(goneIn(await one.save(X.id, 'edit'))).toEqual([Y.id]);
     expect(await idsOnDisk(w)).toEqual([X.id, Z.id, V.id, Q.id]);
     expect(await w.get(Y.file)).toBe(theirs);
@@ -92,9 +104,11 @@ describe.each(KINDS)('S-14 every write names the lost schemas: %s', (kind) => {
   it('project.json could not be written: the refusal names them too', async () => {
     const w = await world(kind);
     const one = await w.open();
+
     await take(w, Y);
     one.st.break('writeText', MANIFEST);
     const answer = said(await one.rename(Z.id, 'Новая'));
+
     expect(answer.ok).toBe(false);
     expect(goneIn(answer)).toEqual([Y.id]);
     expect(answer.error!.removed).toBeUndefined();
@@ -138,18 +152,22 @@ const KEPT: Record<string, { does: (w: World, one: Window) => Promise<unknown>; 
     },
     'nothing at all': { does: async () => undefined },
   };
+
 describe.each(KINDS)('S-17 what is on the disk or cannot be judged is not lost: %s', (kind) => {
   it.each(Object.keys(KEPT))('%s', async (label) => {
     const { does, back } = KEPT[label]!;
     const w = await world(kind);
     const one = await w.open();
+
     await does(w, one);
     const file = (await w.has(Y.file)) ? await w.get(Y.file) : null;
     // the refusal to open, where there is one, does not say it either
     const opened = said(await one.load(Y.id));
+
     expect(opened.error?.removed).toBeUndefined();
     expect(goneIn(opened)).toBeUndefined();
     const answer = said(await one.rename(Z.id, 'Новая'));
+
     expect(answer.ok).toBe(true);
     expect(goneIn(answer)).toBeUndefined();
     expect(answer.restored).toEqual(back ? [Y.id] : undefined);
@@ -162,23 +180,34 @@ describe.each(KINDS)('S-17 what is on the disk or cannot be judged is not lost: 
     async (how) => {
       const w = await world(kind);
       const one = await w.open();
+
       await take(w, Y);
       const whole = await w.get(MANIFEST);
-      if (how === 'is damaged') await w.put(MANIFEST, '<<<<<<< HEAD');
-      else if (how === 'cannot be read') one.st.break('readText', MANIFEST);
-      else await w.put(MANIFEST, whole.slice(0, whole.length / 2));
+
+      if (how === 'is damaged') {
+        await w.put(MANIFEST, '<<<<<<< HEAD');
+      } else if (how === 'cannot be read') {
+        one.st.break('readText', MANIFEST);
+      } else {
+        await w.put(MANIFEST, whole.slice(0, whole.length / 2));
+      }
+
       const before = await w.snap();
+
       for (const act of [
         () => one.load(Y.id),
         () => one.rename(Y.id, 'Новая'),
         ...Object.values(WRITES).map((write) => () => write(one)),
       ]) {
         const answer = said(await act());
+
         expect(answer.ok).toBe(false);
         expect(goneIn(answer)).toBeUndefined();
         expect(answer.error!.removed).toBeUndefined();
       }
+
       const after = await w.snap();
+
       expect(after[MANIFEST]).toBe(before[MANIFEST]);
     },
   );
@@ -186,10 +215,13 @@ describe.each(KINDS)('S-17 what is on the disk or cannot be judged is not lost: 
   it('project.json was erased: every entry comes back', async () => {
     const w = await world(kind);
     const one = await w.open();
+
     await w.remove(MANIFEST);
     const opened = said(await one.load(Y.id));
+
     expect(opened.ok).toBe(true);
     const answer = said(await one.rename(Z.id, 'Новая'));
+
     expect(answer).toMatchObject({ ok: true, restored: [X.id, Y.id, Z.id, V.id] });
     expect(goneIn(answer)).toBeUndefined();
     expect(await idsOnDisk(w)).toEqual([X.id, Y.id, Z.id, V.id]);
@@ -205,22 +237,28 @@ describe.each(KINDS)('S-20 the refusal says that the schema was removed: %s', (k
       await occupy(w, Y, Q, false);
     },
   };
+
   it.each(Object.keys(LOST))('Y %s: opened, renamed, its contracts started over', async (label) => {
     const w = await world(kind);
     const one = await w.open();
+
     await LOST[label]!(w);
     await take(w, V);
     const before = await w.snap();
+
     one.st.log = [];
     const opened = said(await one.load(Y.id));
+
     expect(opened).toMatchObject({ ok: false, error: { removed: true } });
     expect(goneIn(opened)).toEqual(idsOf(Y, V));
     // FR-9: one reading, the one SSD-799 brought
     expect(manifestReads(one)).toBe(1);
     const renamed = said(await one.rename(Y.id, 'Новая'));
+
     expect(renamed).toMatchObject({ ok: false, error: { removed: true } });
     expect(goneIn(renamed)).toEqual(idsOf(Y, V));
     const restarted = said(await one.startOver(Y.id));
+
     expect(restarted).toMatchObject({ ok: false, error: { schemaLost: true } });
     expect(goneIn(restarted)).toEqual(idsOf(Y, V));
     expect(await w.snap()).toEqual(before);
@@ -234,13 +272,16 @@ describe.each(KINDS)('S-21 another refusal is not told as a removal: %s', (kind)
   ] as const)('the file of Y %s, V is lost at the same time', async (_label, does, code) => {
     const w = await world(kind);
     const one = await w.open();
+
     await does(w);
     await take(w, V);
+
     for (const answer of [await one.load(Y.id), await one.rename(Y.id, 'Новая')].map(said)) {
       expect(answer.error).toMatchObject({ code, path: w.path(Y.file) });
       expect(answer.error!.removed).toBeUndefined();
       expect(answer.error!.gone ?? []).not.toContain(Y.id);
     }
+
     // the entry is whole: also the write that follows keeps Y
     expect(goneIn(await one.rename(Z.id, 'Новая'))).toEqual([V.id]);
     expect(await w.fileOf(Y.id)).toBe(Y.file);
@@ -249,10 +290,12 @@ describe.each(KINDS)('S-21 another refusal is not told as a removal: %s', (kind)
   it('S-20 row 6: the file alone is erased, "Start over" says schemaLost and does not call it lost', async () => {
     const w = await world(kind);
     const one = await w.open();
+
     await w.put(contractsAt(X), 'not json');
     await w.remove(X.file);
     const before = await w.snap();
     const answer = said(await one.startOver(X.id));
+
     expect(answer).toMatchObject({ ok: false, error: { schemaLost: true } });
     expect(goneIn(answer) ?? []).not.toContain(X.id);
     expect(await w.snap()).toEqual(before);
@@ -262,9 +305,11 @@ describe.each(KINDS)('S-21 another refusal is not told as a removal: %s', (kind)
 describe.each(KINDS)('S-23 the folder holds another project: nobody is lost: %s', (kind) => {
   it.each([...Object.keys(ACTS), 'opens Z'])('%s', async (label) => {
     const s = await scene(kind);
+
     await s.swap();
     // Z of the window has no entry there and no file: only the id of the project tells it is not lost
     const answer = said(await (label === 'opens Z' ? s.one.load('sch_z') : ACTS[label]!(s.one)));
+
     expect(answer.ok).toBe(false);
     expect(answer.error!.code).toBe('project_mismatch');
     expect(goneIn(answer)).toBeUndefined();
@@ -280,14 +325,22 @@ describe.each(KINDS)(
     const pointed = async (sheetOfY: boolean) => {
       const w = await world(kind, [X, Y, Z]);
       const one = await w.open();
+
       await w.edit((all) => all.map((e) => (e.id === Y.id ? { ...e, file: X.file } : e)));
-      if (!sheetOfY) await w.remove(Y.file);
+
+      if (!sheetOfY) {
+        await w.remove(Y.file);
+      }
+
       return { w, one, x: await w.get(X.file) };
     };
+
     it('y.json is in its place: Y opens, is not lost, and its entry names y.json again', async () => {
       const { w, one, x } = await pointed(true);
+
       expect(ok(await one.load(Y.id)).id).toBe(Y.id);
       const answer = said(await one.rename(Z.id, 'Новая'));
+
       expect(goneIn(answer)).toBeUndefined();
       expect(Object.fromEntries(await w.places())).toEqual({
         [X.id]: X.file,
@@ -299,6 +352,7 @@ describe.each(KINDS)(
     });
     it('y.json is not there: Y is lost, X is not, and the file of X is whole', async () => {
       const { w, one, x } = await pointed(false);
+
       expect(said(await one.load(Y.id))).toMatchObject({ error: { removed: true, gone: [Y.id] } });
       expect(goneIn(await one.rename(Z.id, 'Новая'))).toEqual([Y.id]);
       expect(await idsOnDisk(w)).toEqual([X.id, Z.id]);
@@ -310,6 +364,7 @@ describe.each(KINDS)(
       async (there) => {
         const { w, one, x } = await pointed(there);
         const saved = said(await one.save(Y.id, 'edit of Y'));
+
         expect(saved.ok).toBe(true);
         expect(goneIn(saved)).toBeUndefined();
         expect(await w.get(X.file)).toBe(x);
@@ -321,6 +376,7 @@ describe.each(KINDS)(
     it('x.json holds Y: X is lost, Y is read from there', async () => {
       const w = await world(kind, [X, Y, Z]);
       const one = await w.open();
+
       await w.edit((all) => all.map((e) => (e.id === Y.id ? { ...e, file: X.file } : e)));
       await w.move(Y.file, X.file);
       expect(goneIn(await one.rename(Z.id, 'Новая'))).toEqual([X.id]);
@@ -336,6 +392,7 @@ describe('ids that are names of Object or have a quote in them', () => {
     const odd: Seed = { id, name: 'Odd', file: 'schemas/odd.json' };
     const w = await world('memory', [X, odd, Z]);
     const one = await w.open();
+
     expect(goneIn(await one.rename(Z.id, 'Раз'))).toBeUndefined();
     await take(w, odd);
     expect(goneIn(await one.rename(Z.id, 'Два'))).toEqual([id]);
@@ -348,11 +405,13 @@ it('Y was lost and is back under another file: the next write says nothing of it
   const w = await world('memory');
   const one = await w.open();
   const sheet = await w.get(Y.file);
+
   await take(w, Y);
   expect(goneIn(await one.rename(Z.id, 'Раз'))).toEqual([Y.id]);
   await w.put('schemas/y-2.json', sheet);
   await w.edit((all) => [{ id: Y.id, name: 'Оплата 2', file: 'schemas/y-2.json' }, ...all]);
   const answer = said(await one.rename(Z.id, 'Два'));
+
   expect(goneIn(answer)).toBeUndefined();
   expect(answer.restored).toBeUndefined();
   expect(one.project.manifest.schemas.filter((e) => e.id === Y.id)).toEqual([

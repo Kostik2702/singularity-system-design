@@ -15,12 +15,16 @@ import { EDGE, bodyOf, descriptionAt, editFirst, fieldRow, openEdit } from './su
 test.use({ locale: 'en-US' });
 
 const bodyIn = (c: CFile, edge = EDGE, key = 'body') => (c.edges[edge]?.[0]?.[key] ?? []) as Rec[];
+
 /** Описание поля `id` в файле, когда файл дошёл до `until`. */
 async function fileAfter(page: Page, cPath: string, until: (body: Rec[]) => boolean) {
   const c = await diskC(page, cPath, (f) => until(bodyIn(f)));
+
   await saved(page);
+
   return Object.fromEntries(bodyIn(c).map((f) => [f.id, f.description]));
 }
+
 const nameIs = (id: string, name: string) => (body: Rec[]) =>
   body.some((f) => f.id === id && f.name === name);
 
@@ -33,23 +37,31 @@ test.describe('S-7 переносы доходят до файла', () => {
     await editFirst(page);
     await expect(descriptionAt(page, 0)).toHaveValue(want);
   };
+
   for (const [name, enters, want] of [
     ['Enter и two', 1, 'one\ntwo'],
     ['Enter дважды и two', 2, 'one\n\ntwo'],
-  ] as const)
+  ] as const) {
     test(name, async ({ page }) => {
       const cPath = await openEdit(page, bodyOf(['one']));
+
       await descriptionAt(page, 0).click();
       await page.keyboard.press('End');
-      for (let i = 0; i < enters; i++) await page.keyboard.press('Enter');
+
+      for (let i = 0; i < enters; i++) {
+        await page.keyboard.press('Enter');
+      }
+
       await page.keyboard.type('two');
       await diskC(page, cPath, (f) => bodyIn(f)[0]?.description === want);
       await reopened(page, want);
     });
+  }
 
   test('вставка трёх строк из буфера', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     const cPath = await openEdit(page, bodyOf(['one']));
+
     await page.evaluate(() => navigator.clipboard.writeText('+a\r\nb\r\nc'));
     await descriptionAt(page, 0).click();
     await page.keyboard.press('End');
@@ -62,6 +74,7 @@ test.describe('S-7 переносы доходят до файла', () => {
 test.describe('S-8 описание, которого не касались, прежнее', () => {
   test('one\\ntwo: правят имя и тип этого поля и описание соседнего', async ({ page }) => {
     const cPath = await openEdit(page, bodyOf(['one\ntwo', 'x']));
+
     await box(fieldRow(page, 0), 'Field').fill('renamed');
     await fieldRow(page, 0).getByRole('combobox', { name: 'Type' }).click();
     await page.getByRole('option', { name: 'number', exact: true }).click();
@@ -71,24 +84,29 @@ test.describe('S-8 описание, которого не касались, п�
       cPath,
       (b) => nameIs('p1', 'renamed')(b) && b[0]?.type === 'number' && b[1]?.description === 'near',
     );
+
     expect(got).toEqual({ p1: 'one\ntwo', p2: 'near' });
   });
 
   test('one\\ntwo: переставляют поле вниз и удаляют другое', async ({ page }) => {
     const cPath = await openEdit(page, bodyOf(['one\ntwo', 'x', 'y']));
+
     await fieldRow(page, 0).getByRole('button', { name: 'Move down' }).click();
     await page.getByRole('button', { name: 'Delete field f3' }).click();
     const got = await fileAfter(page, cPath, (b) => b.map((f) => f.id).join() === 'p2,p1');
+
     expect(got).toEqual({ p2: 'x', p1: 'one\ntwo' });
   });
 
   test('one\\r\\ntwo: заходят в описание, уходят по Tab и правят имя', async ({ page }) => {
     const cPath = await openEdit(page, bodyOf(['one\r\ntwo', 'x']));
+
     await descriptionAt(page, 0).click();
     await page.keyboard.press('End');
     await page.keyboard.press('Tab');
     await box(fieldRow(page, 0), 'Field').fill('renamed');
     const got = await fileAfter(page, cPath, nameIs('p1', 'renamed'));
+
     expect(got).toEqual({ p1: 'one\r\ntwo', p2: 'x' });
   });
 });
@@ -96,10 +114,11 @@ test.describe('S-8 описание, которого не касались, п�
 for (const [name, text] of [
   ['one\\ntwo', 'one\ntwo'],
   ['one\\r\\ntwo', 'one\r\ntwo'],
-] as const)
+] as const) {
   test(`S-9 ${name}: дописали «!», отмена и возврат`, async ({ page }) => {
     const cPath = await openEdit(page, bodyOf([text]));
     const field = descriptionAt(page, 0);
+
     await field.click();
     await page.keyboard.press('ControlOrMeta+ArrowDown');
     await page.keyboard.press('End');
@@ -111,6 +130,7 @@ for (const [name, text] of [
     await tid(page, 'btn-redo').click();
     await diskC(page, cPath, (f) => bodyIn(f)[0]?.description === 'one\ntwo!');
   });
+}
 
 test.describe('сообщение очереди на двух связях', () => {
   const shared = (id: string, description: string): Rec => ({
@@ -126,11 +146,14 @@ test.describe('сообщение очереди на двух связях', ()
       ...QUEUE_WORLD,
       contracts: { e_oq: [shared('m1', text)], e_qb: [shared('m3', text)] },
     });
+
     await clickEdge(page, 'e_oq');
     await enterContracts(page);
     await editFirst(page);
+
     return cPath;
   };
+
   const both = (c: CFile) =>
     ['e_oq', 'e_qb'].map((edge) => bodyIn(c, edge, 'payload')[0]?.description);
 
@@ -139,6 +162,7 @@ test.describe('сообщение очереди на двух связях', ()
   }) => {
     const cPath = await openQueue(page, 'old');
     const field = descriptionAt(page, 0, 'payload');
+
     // правка имени: файл записан, дальше виден любой уход описания в него
     await box(fieldRow(page, 0, 'payload'), 'Field').fill('orderKey');
     await page.keyboard.press('Tab');
@@ -165,11 +189,13 @@ test.describe('сообщение очереди на двух связях', ()
     page,
   }) => {
     const cPath = await openQueue(page, 'one\r\ntwo');
+
     await descriptionAt(page, 0, 'payload').click();
     await page.keyboard.press('Tab');
     await box(fieldRow(page, 0, 'payload'), 'Field').fill('renamed');
     await page.keyboard.press('Tab');
     const c = await diskC(page, cPath, (f) => bodyIn(f, 'e_oq', 'payload')[0]?.name === 'renamed');
+
     expect(both(c)).toEqual(['one\r\ntwo', 'one\r\ntwo']);
   });
 
@@ -177,6 +203,7 @@ test.describe('сообщение очереди на двух связях', ()
     page,
   }) => {
     const cPath = await openQueue(page, 'one\r\ntwo');
+
     await descriptionAt(page, 0, 'payload').click();
     await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.press('ArrowRight');
@@ -196,6 +223,7 @@ test('S-11 клавиатура, диктор и число шагов отме�
     await expect(undo).toBeDisabled();
     await page.getByRole('button', { name: 'Add field: Request body' }).click();
     const row = fieldRow(page, 1);
+
     await expect(box(row, 'Field')).toBeFocused();
     await page.keyboard.type('note');
     await page.keyboard.press('Tab');
@@ -204,28 +232,40 @@ test('S-11 клавиатура, диктор и число шагов отме�
     await expect(row.getByRole('switch', { name: 'Req.' })).toBeFocused();
     await page.keyboard.press('Tab');
     const field = box(row, 'Description');
+
     await expect(field).toBeFocused();
     await expect(field).toHaveCount(1);
+
     for (const [i, line] of lines.entries()) {
-      if (i > 0) await page.keyboard.press('Enter');
+      if (i > 0) {
+        await page.keyboard.press('Enter');
+      }
+
       await page.keyboard.type(line);
     }
+
     await page.keyboard.press('Tab');
     await expect(row.getByRole('button', { name: 'Move up' })).toBeFocused();
     await expect(field).toHaveValue(lines.join('\n'));
     // у диктора текст описания один раз: невидимая копия в имя ячейки не попадает
     const cell = await row.getByRole('cell').nth(3).ariaSnapshot();
+
     expect(cell).toContain(`cell "Description ${lines.join(' ')}"`);
     let n = 0;
+
     while (await undo.isEnabled()) {
       await undo.click();
       n++;
     }
+
     await expect(editor(page).locator('[data-block="body"] tbody tr')).toHaveCount(1);
+
     return n;
   };
+
   const one = await steps(['zebra']);
   const two = await steps(['zebra', 'two']);
+
   expect(one).toBeGreaterThan(0);
   expect(two).toBe(one);
 });
@@ -254,7 +294,8 @@ test.describe('S-12 остальные поля прежние', () => {
       'onetwo',
     ],
   ];
-  for (const [name, at, height, resize, want] of REST)
+
+  for (const [name, at, height, resize, want] of REST) {
     test(name, async ({ page }) => {
       await openEdit(page, bodyOf(['x']));
       const field = at(page);
@@ -264,6 +305,7 @@ test.describe('S-12 остальные поля прежние', () => {
           resize: getComputedStyle(el).resize,
         }));
       const before = await look();
+
       expect(before.height).toBeCloseTo(height, 0);
       expect(before.resize).toBe(resize);
       await field.fill('one');
@@ -272,4 +314,5 @@ test.describe('S-12 остальные поля прежние', () => {
       await expect(field).toHaveValue(want);
       expect(await look()).toEqual(before);
     });
+  }
 });

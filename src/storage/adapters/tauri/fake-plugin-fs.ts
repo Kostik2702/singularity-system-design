@@ -40,47 +40,78 @@ function enoent(path: string): Error {
 
 function checkInjected(fn: string, path: string): void {
   const hit = failures.find((f) => f.fn === fn && f.match(path));
-  if (hit) throw hit.error;
+
+  if (hit) {
+    throw hit.error;
+  }
 }
 
 function lookup(path: string): Node | undefined {
   const k = key(path);
-  if (k === '/') return { kind: 'dir' };
+
+  if (k === '/') {
+    return { kind: 'dir' };
+  }
+
   const parts = k.slice(1).split('/');
   let ancestor = '';
+
   for (const part of parts.slice(0, -1)) {
     ancestor += `/${part}`;
-    if (nodes.get(ancestor)?.kind !== 'dir') return undefined;
+
+    if (nodes.get(ancestor)?.kind !== 'dir') {
+      return undefined;
+    }
   }
+
   return nodes.get(k);
 }
 
 function requireParentDir(path: string): void {
   const parts = key(path).slice(1).split('/');
   let ancestor = '';
+
   for (const part of parts.slice(0, -1)) {
     ancestor += `/${part}`;
     const node = nodes.get(ancestor);
-    if (node === undefined) throw enoent(path);
-    if (node.kind === 'file') throw new Error(`Not a directory (os error 20): ${path}`);
+
+    if (node === undefined) {
+      throw enoent(path);
+    }
+
+    if (node.kind === 'file') {
+      throw new Error(`Not a directory (os error 20): ${path}`);
+    }
   }
 }
 
 function children(path: string): [string, Node][] {
   const prefix = key(path) === '/' ? '/' : `${key(path)}/`;
   const result: [string, Node][] = [];
+
   for (const [k, node] of nodes) {
-    if (!k.startsWith(prefix)) continue;
+    if (!k.startsWith(prefix)) {
+      continue;
+    }
+
     const name = k.slice(prefix.length);
-    if (name !== '' && !name.includes('/')) result.push([name, node]);
+
+    if (name !== '' && !name.includes('/')) {
+      result.push([name, node]);
+    }
   }
+
   return result;
 }
 
 function put(path: string, bytes: Uint8Array, fn: string): void {
   checkInjected(fn, path);
   requireParentDir(path);
-  if (lookup(path)?.kind === 'dir') throw new Error(`Is a directory (os error 21): ${path}`);
+
+  if (lookup(path)?.kind === 'dir') {
+    throw new Error(`Is a directory (os error 21): ${path}`);
+  }
+
   nodes.set(key(path), { kind: 'file', bytes: bytes.slice() });
 }
 
@@ -90,19 +121,31 @@ const encoder = new TextEncoder();
 export const fsModule = {
   exists: vi.fn(async (path: string) => {
     checkInjected('exists', path);
+
     return lookup(path) !== undefined;
   }),
   stat: vi.fn(async (path: string) => {
     checkInjected('stat', path);
     const node = lookup(path);
-    if (node === undefined) throw enoent(path);
+
+    if (node === undefined) {
+      throw enoent(path);
+    }
+
     return { isFile: node.kind === 'file', isDirectory: node.kind === 'dir', isSymlink: false };
   }),
   readDir: vi.fn(async (path: string) => {
     checkInjected('readDir', path);
     const node = lookup(path);
-    if (node === undefined) throw enoent(path);
-    if (node.kind === 'file') throw new Error(`Not a directory (os error 20): ${path}`);
+
+    if (node === undefined) {
+      throw enoent(path);
+    }
+
+    if (node.kind === 'file') {
+      throw new Error(`Not a directory (os error 20): ${path}`);
+    }
+
     // Real readDir order is unspecified; reverse so that sorting must be done by the adapter.
     return children(path)
       .map(([name, child]) => ({
@@ -116,15 +159,29 @@ export const fsModule = {
   readTextFile: vi.fn(async (path: string) => {
     checkInjected('readTextFile', path);
     const node = lookup(path);
-    if (node === undefined) throw enoent(path);
-    if (node.kind === 'dir') throw new Error(`Is a directory (os error 21): ${path}`);
+
+    if (node === undefined) {
+      throw enoent(path);
+    }
+
+    if (node.kind === 'dir') {
+      throw new Error(`Is a directory (os error 21): ${path}`);
+    }
+
     return decoder.decode(node.bytes);
   }),
   readFile: vi.fn(async (path: string) => {
     checkInjected('readFile', path);
     const node = lookup(path);
-    if (node === undefined) throw enoent(path);
-    if (node.kind === 'dir') throw new Error(`Is a directory (os error 21): ${path}`);
+
+    if (node === undefined) {
+      throw enoent(path);
+    }
+
+    if (node.kind === 'dir') {
+      throw new Error(`Is a directory (os error 21): ${path}`);
+    }
+
     return node.bytes.slice();
   }),
   writeTextFile: vi.fn(async (path: string, data: string) => {
@@ -136,25 +193,48 @@ export const fsModule = {
   rename: vi.fn(async (from: string, to: string) => {
     checkInjected('rename', from);
     const node = lookup(from);
-    if (node === undefined) throw enoent(from);
+
+    if (node === undefined) {
+      throw enoent(from);
+    }
+
     requireParentDir(to);
-    if (lookup(to)?.kind === 'dir') throw new Error(`Is a directory (os error 21): ${to}`);
+
+    if (lookup(to)?.kind === 'dir') {
+      throw new Error(`Is a directory (os error 21): ${to}`);
+    }
+
     nodes.delete(key(from));
     nodes.set(key(to), node);
   }),
   mkdir: vi.fn(async (path: string, options?: { recursive?: boolean }) => {
     checkInjected('mkdir', path);
     const existing = lookup(path);
-    if (existing?.kind === 'dir' && options?.recursive === true) return;
-    if (existing !== undefined) throw new Error(`File exists (os error 17): ${path}`);
+
+    if (existing?.kind === 'dir' && options?.recursive === true) {
+      return;
+    }
+
+    if (existing !== undefined) {
+      throw new Error(`File exists (os error 17): ${path}`);
+    }
+
     const parts = key(path).slice(1).split('/');
     let current = '';
+
     for (const [index, part] of parts.entries()) {
       current += `/${part}`;
       const node = nodes.get(current);
-      if (node?.kind === 'file') throw new Error(`Not a directory (os error 20): ${path}`);
+
+      if (node?.kind === 'file') {
+        throw new Error(`Not a directory (os error 20): ${path}`);
+      }
+
       if (node === undefined) {
-        if (options?.recursive !== true && index < parts.length - 1) throw enoent(path);
+        if (options?.recursive !== true && index < parts.length - 1) {
+          throw enoent(path);
+        }
+
         nodes.set(current, { kind: 'dir' });
       }
     }
@@ -162,13 +242,21 @@ export const fsModule = {
   remove: vi.fn(async (path: string, options?: { recursive?: boolean }) => {
     checkInjected('remove', path);
     const node = lookup(path);
-    if (node === undefined) throw enoent(path);
+
+    if (node === undefined) {
+      throw enoent(path);
+    }
+
     if (node.kind === 'dir' && children(path).length > 0 && options?.recursive !== true) {
       throw new Error(`Directory not empty (os error 39): ${path}`);
     }
+
     const prefix = `${key(path)}/`;
+
     for (const k of [...nodes.keys()]) {
-      if (k === key(path) || k.startsWith(prefix)) nodes.delete(k);
+      if (k === key(path) || k.startsWith(prefix)) {
+        nodes.delete(k);
+      }
     }
   }),
 };
@@ -176,18 +264,35 @@ export const fsModule = {
 /** `remove_entry` with `emptyOnly`: `fs::remove_dir`, which fails on a folder with anything in it. */
 function removeEmptyDir(path: string): void {
   const node = lookup(path);
-  if (node === undefined) throw enoent(path);
-  if (node.kind !== 'dir') throw new Error(`Not a directory (os error 20): ${path}`);
-  if (children(path).length > 0) throw { code: 'not_empty', message: 'directory is not empty' };
+
+  if (node === undefined) {
+    throw enoent(path);
+  }
+
+  if (node.kind !== 'dir') {
+    throw new Error(`Not a directory (os error 20): ${path}`);
+  }
+
+  if (children(path).length > 0) {
+    throw { code: 'not_empty', message: 'directory is not empty' };
+  }
+
   nodes.delete(key(path));
 }
 
 function removeTree(path: string): void {
   const node = lookup(path);
-  if (node === undefined) throw enoent(path);
+
+  if (node === undefined) {
+    throw enoent(path);
+  }
+
   const prefix = `${key(path)}/`;
+
   for (const k of [...nodes.keys()]) {
-    if (k === key(path) || k.startsWith(prefix)) nodes.delete(k);
+    if (k === key(path) || k.startsWith(prefix)) {
+      nodes.delete(k);
+    }
   }
 }
 
@@ -195,6 +300,7 @@ function removeTree(path: string): void {
 function misspellsEmptyOnly(keyName: string): boolean {
   const plain = (text: string) =>
     text.replace(/[_-]/g, '').replace(/[A-Z]/g, (c) => c.toLowerCase());
+
   return keyName !== 'emptyOnly' && plain(keyName) === plain('emptyOnly');
 }
 
@@ -203,20 +309,36 @@ export const ipc = {
     async (command: string, args?: unknown, options?: { headers?: Record<string, string> }) => {
       if (command === 'remove_entry') {
         const path = (args as { path?: unknown } | undefined)?.path;
-        if (typeof path !== 'string') throw new Error('remove_entry: a path is required');
+
+        if (typeof path !== 'string') {
+          throw new Error('remove_entry: a path is required');
+        }
+
         if (Object.keys(args as object).some((k) => misspellsEmptyOnly(k))) {
           throw 'emptyOnly must be spelled exactly emptyOnly';
         }
+
         checkInjected('remove_entry', path);
-        if ((args as { emptyOnly?: unknown }).emptyOnly === true) removeEmptyDir(path);
-        else removeTree(path);
+
+        if ((args as { emptyOnly?: unknown }).emptyOnly === true) {
+          removeEmptyDir(path);
+        } else {
+          removeTree(path);
+        }
+
         return;
       }
-      if (command !== 'write_file_atomic') throw new Error(`Command ${command} not found`);
+
+      if (command !== 'write_file_atomic') {
+        throw new Error(`Command ${command} not found`);
+      }
+
       const encodedPath = options?.headers?.['path'];
+
       if (encodedPath === undefined || !ArrayBuffer.isView(args)) {
         throw new Error('write_file_atomic: a raw body and a path header are required');
       }
+
       put(
         decodeURIComponent(encodedPath),
         new Uint8Array(args.buffer, args.byteOffset, args.byteLength),
@@ -236,7 +358,11 @@ export const fake = {
     nodes.clear();
     failures.length = 0;
     nodes.set('/work', { kind: 'dir' });
-    for (const mock of Object.values(fsModule)) mock.mockClear();
+
+    for (const mock of Object.values(fsModule)) {
+      mock.mockClear();
+    }
+
     ipc.invoke.mockClear();
   },
   /** Makes plugin function `fn` reject for paths accepted by `match`; returns the error it will throw. */
@@ -245,7 +371,9 @@ export const fake = {
     match: (path: string) => boolean = () => true,
   ): Error {
     const error = new Error(`injected ${fn} failure`);
+
     failures.push({ fn, match, error });
+
     return error;
   },
   /** Sorted names of the direct children of `dir`, straight from the fake (bypasses the adapter). */

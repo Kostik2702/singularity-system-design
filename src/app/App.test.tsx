@@ -20,11 +20,14 @@ const loader =
     platform;
 
 let captured: AppContextValue | null = null;
+
 function Capture() {
   const value = useAppContext();
+
   useEffect(() => {
     captured = value;
   });
+
   return null;
 }
 
@@ -32,6 +35,7 @@ function Capture() {
 // because it is the placeholder ProjectsScreen's neighbour: we reach the value through a screen.
 vi.mock('../features/projects', async (importOriginal) => {
   const original = await importOriginal<typeof import('../features/projects')>();
+
   return {
     ...original,
     ProjectsScreen: (props: Parameters<typeof original.ProjectsScreen>[0]) => (
@@ -45,12 +49,17 @@ vi.mock('../features/projects', async (importOriginal) => {
 
 // The sheet of the open schema fails on demand: the error screen of the app is what the retry tests need.
 const sheet = { crash: false };
+
 vi.mock('../canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('../canvas')>();
+
   return {
     ...original,
     Canvas: (props: CanvasProps) => {
-      if (sheet.crash) throw new Error('sheet crashed');
+      if (sheet.crash) {
+        throw new Error('sheet crashed');
+      }
+
       return <original.Canvas {...props} />;
     },
   };
@@ -66,6 +75,7 @@ afterEach(cleanup);
 async function seed(settings: Partial<Settings>, storage = new MemoryStorage()) {
   await storage.mkdir('/config/app');
   await saveSettings(storage, SETTINGS_PATH, { ...DEFAULT_SETTINGS, ...settings });
+
   return storage;
 }
 
@@ -81,6 +91,7 @@ describe('App startup', () => {
 
   it('applies the theme and language from the settings file', async () => {
     const storage = await seed({ theme: 'light', language: 'ru' });
+
     render(<App platform={loader(makePlatform(storage))} />);
     expect(await screen.findByRole('heading', { name: 'Проекты' })).toBeTruthy();
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
@@ -89,6 +100,7 @@ describe('App startup', () => {
 
   it('starts with defaults when the settings file is missing or damaged, without writing', async () => {
     const storage = new MemoryStorage();
+
     await storage.mkdir('/config/app');
     await storage.writeText(SETTINGS_PATH, '{ not json');
     render(<App platform={loader(makePlatform(storage))} />);
@@ -102,9 +114,13 @@ describe('App startup', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     let fail = true;
     const platform: PlatformLoader = async () => {
-      if (fail) throw new Error('disk gone');
+      if (fail) {
+        throw new Error('disk gone');
+      }
+
       return makePlatform();
     };
+
     render(<App platform={platform} />);
     expect((await screen.findByRole('alert')).textContent).toContain('Something went wrong');
     fail = false;
@@ -116,9 +132,11 @@ describe('App startup', () => {
   it('fails visibly when the settings folder cannot be created', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const storage = new MemoryStorage();
+
     storage.mkdir = async () => {
       throw new Error('read-only');
     };
+
     render(<App platform={loader(makePlatform(storage))} />);
     expect(await screen.findByRole('alert')).toBeTruthy();
     vi.restoreAllMocks();
@@ -147,6 +165,7 @@ describe('navigation', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
     const dialog = await screen.findByRole('dialog', { name: 'Settings' });
+
     expect(within(dialog).getByTestId('settings-projects-folder').textContent).toBe(DEFAULT_ROOT);
     expect(
       within(within(dialog).getByTestId('settings-theme'))
@@ -169,6 +188,7 @@ describe('navigation', () => {
     // A sheet makes the top bar show the project name: it is the editor of THIS project.
     await userEvent.click(screen.getByTestId('create-first-schema'));
     const back = await screen.findByRole('button', { name: /Alpha\s+Back to projects/ });
+
     expect(screen.getByTestId('title-block')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Projects' })).toBeNull();
     await userEvent.click(back);
@@ -186,6 +206,7 @@ describe('navigation', () => {
   it('opens and closes the settings dialog after returning from the editor to the list', async () => {
     const storage = new MemoryStorage();
     const created = await createProject(storage, DEFAULT_ROOT, 'Beta');
+
     expect(created.ok).toBe(true);
     render(<App platform={loader(makePlatform(storage))} />);
     await userEvent.click(await screen.findByTestId('project-row'));
@@ -220,12 +241,14 @@ describe('settings dialog wired through the app', () => {
     render(<App platform={loader(makePlatform(storage))} />);
     await screen.findByRole('heading', { name: /Projects|Проекты/ });
     await userEvent.click(screen.getByRole('button', { name: /Settings|Настройки/ }));
+
     return screen.findByRole('dialog', { name: /Settings|Настройки/ });
   }
 
   it('choosing a theme repaints the app at once and the settings file holds it', async () => {
     const storage = new MemoryStorage();
     const dialog = await startAndOpen(storage);
+
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Light' }));
     await waitFor(() => expect(document.documentElement.getAttribute('data-theme')).toBe('light'));
@@ -239,6 +262,7 @@ describe('settings dialog wired through the app', () => {
   it('choosing a language relabels the window and the screen behind it, and the file holds it', async () => {
     const storage = new MemoryStorage();
     const dialog = await startAndOpen(storage);
+
     await userEvent.click(within(dialog).getByTestId('settings-language'));
     await userEvent.click(await screen.findByRole('option', { name: 'Русский' }));
     expect(await screen.findByRole('dialog', { name: 'Настройки' })).toBeTruthy();
@@ -249,6 +273,7 @@ describe('settings dialog wired through the app', () => {
   it('a failed write shows the error in the window; the chosen theme stays applied, the file keeps the old one', async () => {
     const storage = new MemoryStorage();
     const dialog = await startAndOpen(storage);
+
     storage.failNextWrite();
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Light' }));
     expect((await within(dialog).findByTestId('settings-error')).textContent).toBe(
@@ -268,6 +293,7 @@ describe('settings dialog wired through the app', () => {
     const storage = await seed({ theme: 'light', autosave: false });
     const before = await storage.readText(SETTINGS_PATH);
     const write = vi.spyOn(storage, 'writeText');
+
     await startAndOpen(storage);
     await close();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -279,9 +305,11 @@ describe('settings dialog wired through the app', () => {
 
   it('closing the window returns the focus to the button that opened it', async () => {
     const storage = new MemoryStorage();
+
     render(<App platform={loader(makePlatform(storage))} />);
     await screen.findByRole('heading', { name: 'Projects' });
     const button = screen.getByRole('button', { name: 'Settings' });
+
     await userEvent.click(button);
     await screen.findByRole('dialog', { name: 'Settings' });
     await userEvent.keyboard('{Escape}');
@@ -294,6 +322,7 @@ describe('context', () => {
   it('resolves projectsRoot from the setting or the platform default', async () => {
     const storage = await seed({ projectsRoot: '/mine' });
     const { unmount } = render(<App platform={loader(makePlatform(storage))} />);
+
     await screen.findByRole('heading', { name: 'Projects' });
     expect(captured?.projectsRoot).toBe('/mine');
     unmount();
@@ -305,6 +334,7 @@ describe('context', () => {
 
   it('updateSettings applies theme and language at once and the file holds the new values', async () => {
     const storage = new MemoryStorage();
+
     render(<App platform={loader(makePlatform(storage))} />);
     await screen.findByRole('heading', { name: 'Projects' });
     // The config folder did not exist before the start: startup created it.
@@ -314,6 +344,7 @@ describe('context', () => {
       autosave: false,
       projectsRoot: '/elsewhere',
     });
+
     expect(result).toEqual({ ok: true });
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
     expect(i18n.language).toBe('uk');
@@ -329,10 +360,12 @@ describe('context', () => {
 
   it('a failed write is returned, does not roll back and does not crash', async () => {
     const storage = new MemoryStorage();
+
     render(<App platform={loader(makePlatform(storage))} />);
     await screen.findByRole('heading', { name: 'Projects' });
     storage.failNextWrite();
     const result = await captured!.updateSettings({ theme: 'light' });
+
     expect(result.ok).toBe(false);
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
     expect(screen.getByRole('heading', { name: 'Projects' })).toBeTruthy();
@@ -341,10 +374,12 @@ describe('context', () => {
 
   it('keeps the last of several quick updates in the file', async () => {
     const storage = new MemoryStorage({ delayMs: 1 });
+
     render(<App platform={loader(makePlatform(storage))} />);
     await screen.findByRole('heading', { name: 'Projects' });
     const first = captured!.updateSettings({ theme: 'light' });
     const second = captured!.updateSettings({ autosave: false });
+
     await Promise.all([first, second]);
     expect(await reread(storage)).toMatchObject({ theme: 'light', autosave: false });
   });
@@ -371,45 +406,69 @@ describe('closing the window with unsaved work', () => {
   async function openDirty(autosave: boolean) {
     const storage = await seed({ autosave });
     const created = await createProject(storage, ROOT, 'Alpha');
-    if (!created.ok) throw new Error('setup');
+
+    if (!created.ok) {
+      throw new Error('setup');
+    }
+
     const made = await createSchema(storage, created.value, 'Main');
-    if (!made.ok) throw new Error('setup');
+
+    if (!made.ok) {
+      throw new Error('setup');
+    }
+
     let handler: CloseRequestHandler | null = null;
     const unlisten = vi.fn();
     const platform: Platform = {
       ...makePlatform(storage),
       onCloseRequested: async (h) => {
         handler = h;
+
         return unlisten;
       },
     };
+
     render(<App platform={loader(platform)} />);
     await userEvent.click(await screen.findByTestId('project-row'));
     await screen.findByTestId('title-block');
     const palette = screen
       .getAllByTestId('palette-item')
       .find((el) => el.getAttribute('data-node-type') === 'service') as HTMLElement;
+
     palette.focus();
     await userEvent.keyboard('{Enter}');
     const close = async () => {
       const request = { preventDefault: vi.fn() };
       const done = handler!(request);
+
       return { request, done };
     };
+
     const savedNodes = async () => {
       const opened = await openProject(storage, created.value.dir);
-      if (!opened.ok) throw new Error('reopen');
+
+      if (!opened.ok) {
+        throw new Error('reopen');
+      }
+
       const loaded = await loadSchema(storage, opened.value, made.value.schema.id);
-      if (!loaded.ok) throw new Error('reload');
+
+      if (!loaded.ok) {
+        throw new Error('reload');
+      }
+
       return loaded.value.nodes.length;
     };
+
     return { close, savedNodes, unlisten };
   }
 
   it('autosave off: asks, "Save" writes the schema and lets the window close', async () => {
     const { close, savedNodes } = await openDirty(false);
+
     expect(await savedNodes()).toBe(0);
     const { request, done } = await close();
+
     expect(await screen.findByTestId('close-guard-dialog')).toBeTruthy();
     await userEvent.click(screen.getByTestId('close-guard-save'));
     await done;
@@ -421,6 +480,7 @@ describe('closing the window with unsaved work', () => {
   it('autosave off: "Cancel" keeps the window and writes nothing', async () => {
     const { close, savedNodes } = await openDirty(false);
     const { request, done } = await close();
+
     await screen.findByTestId('close-guard-dialog');
     await userEvent.click(screen.getByTestId('close-guard-cancel'));
     await done;
@@ -432,6 +492,7 @@ describe('closing the window with unsaved work', () => {
   it('autosave off: "Don\'t save" lets the window close and leaves the stored schema as it was', async () => {
     const { close, savedNodes } = await openDirty(false);
     const { request, done } = await close();
+
     await screen.findByTestId('close-guard-dialog');
     await userEvent.click(screen.getByTestId('close-guard-discard'));
     await done;
@@ -443,6 +504,7 @@ describe('closing the window with unsaved work', () => {
   it('autosave on: writes without a question and lets the window close', async () => {
     const { close, savedNodes } = await openDirty(true);
     const { request, done } = await close();
+
     await done;
     expect(request.preventDefault).not.toHaveBeenCalled();
     expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
@@ -451,9 +513,11 @@ describe('closing the window with unsaved work', () => {
 
   it('after going back to the project list nothing is asked', async () => {
     const { close } = await openDirty(true);
+
     await userEvent.click(screen.getByRole('button', { name: /Alpha\s+Back to projects/ }));
     await screen.findByRole('heading', { name: 'Projects' });
     const { request, done } = await close();
+
     await done;
     expect(request.preventDefault).not.toHaveBeenCalled();
     expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
@@ -462,17 +526,28 @@ describe('closing the window with unsaved work', () => {
   describe('in the browser (no window events)', () => {
     const unload = () => {
       const event = new Event('beforeunload', { cancelable: true });
+
       window.dispatchEvent(event);
+
       return event.defaultPrevented;
     };
 
     it('warns on beforeunload only while changes are unsaved, and stops after unmount', async () => {
       const storage = await seed({ autosave: false });
       const created = await createProject(storage, ROOT, 'Alpha');
-      if (!created.ok) throw new Error('setup');
+
+      if (!created.ok) {
+        throw new Error('setup');
+      }
+
       const made = await createSchema(storage, created.value, 'Main');
-      if (!made.ok) throw new Error('setup');
+
+      if (!made.ok) {
+        throw new Error('setup');
+      }
+
       const { unmount } = render(<App platform={loader(makePlatform(storage))} />);
+
       // the browser platform has no onCloseRequested
       await userEvent.click(await screen.findByTestId('project-row'));
       await screen.findByTestId('title-block');
@@ -480,6 +555,7 @@ describe('closing the window with unsaved work', () => {
       const palette = screen
         .getAllByTestId('palette-item')
         .find((el) => el.getAttribute('data-node-type') === 'service') as HTMLElement;
+
       palette.focus();
       await userEvent.keyboard('{Enter}');
       expect(unload()).toBe(true);
@@ -497,9 +573,11 @@ describe('closing the window waits for the settings write', () => {
       ...makePlatform(storage),
       onCloseRequested: async (h) => {
         handler = h;
+
         return () => {};
       },
     };
+
     render(<App platform={loader(platform)} />);
     await screen.findByRole('heading', { name: 'Projects' });
     await waitFor(() => expect(handler).not.toBeNull());
@@ -509,8 +587,10 @@ describe('closing the window waits for the settings write', () => {
       const done = handler!(request).then(() => {
         settled = true;
       });
+
       return { request, done, settled: () => settled };
     };
+
     /** The next write of the settings file starts, reports it, and ends when `release()` is called. */
     const holdSettingsWrite = () => {
       let release = () => {};
@@ -528,11 +608,15 @@ describe('closing the window waits for the settings write', () => {
           reached();
           await open;
         }
+
         return original(path, text);
       });
+
       return { started, release };
     };
+
     const drain = drainInAct;
+
     return { storage, close, holdSettingsWrite, drain };
   }
 
@@ -540,11 +624,13 @@ describe('closing the window waits for the settings write', () => {
     const { storage, close, holdSettingsWrite, drain } = await openList();
     const write = holdSettingsWrite();
     let saved!: Promise<unknown>;
+
     act(() => {
       saved = captured!.updateSettings({ theme: 'light' });
     });
     await write.started;
     const request = close();
+
     await drain();
     expect(request.settled()).toBe(false);
     expect(request.request.preventDefault).not.toHaveBeenCalled();
@@ -562,12 +648,14 @@ describe('closing the window waits for the settings write', () => {
   it('several quick changes: the close waits for the last one', async () => {
     const { storage, close, holdSettingsWrite, drain } = await openList();
     const write = holdSettingsWrite();
+
     act(() => {
       void captured!.updateSettings({ theme: 'light' });
       void captured!.updateSettings({ autosave: false });
     });
     await write.started;
     const request = close();
+
     await drain();
     expect(request.settled()).toBe(false);
     await act(async () => {
@@ -582,8 +670,12 @@ describe('closing the window waits for the settings write', () => {
     // every write of the settings file stops at a gate of its own
     const gates: Array<() => void> = [];
     const original = storage.writeText.bind(storage);
+
     vi.spyOn(storage, 'writeText').mockImplementation(async (path, text) => {
-      if (path === SETTINGS_PATH) await new Promise<void>((resolve) => gates.push(resolve));
+      if (path === SETTINGS_PATH) {
+        await new Promise<void>((resolve) => gates.push(resolve));
+      }
+
       return original(path, text);
     });
     act(() => {
@@ -591,6 +683,7 @@ describe('closing the window waits for the settings write', () => {
     });
     await waitFor(() => expect(gates).toHaveLength(1));
     const request = close();
+
     await drain();
     expect(request.settled()).toBe(false);
 
@@ -617,13 +710,16 @@ describe('closing the window waits for the settings write', () => {
 
   it('a failed settings write does not hold the window back', async () => {
     const { storage, close, drain } = await openList();
+
     storage.failNextWrite();
     let result: { ok: boolean } | undefined;
+
     await act(async () => {
       result = await captured!.updateSettings({ theme: 'light' });
     });
     expect(result?.ok).toBe(false);
     const request = close();
+
     await drain();
     expect(request.settled()).toBe(true);
     expect(request.request.preventDefault).not.toHaveBeenCalled();
@@ -633,6 +729,7 @@ describe('closing the window waits for the settings write', () => {
     const { storage, close, drain } = await openList();
     const write = vi.spyOn(storage, 'writeText');
     const request = close();
+
     await drain();
     expect(request.settled()).toBe(true);
     expect(request.request.preventDefault).not.toHaveBeenCalled();
@@ -661,17 +758,27 @@ describe('closing the window during a rename of a schema', () => {
   it('waits for the write of project.json, and the rename on disk is whole', async () => {
     const storage = await seed({ autosave: false });
     const created = await createProject(storage, ROOT, 'Alpha');
-    if (!created.ok) throw new Error('setup');
+
+    if (!created.ok) {
+      throw new Error('setup');
+    }
+
     const made = await createSchema(storage, created.value, 'Main');
-    if (!made.ok) throw new Error('setup');
+
+    if (!made.ok) {
+      throw new Error('setup');
+    }
+
     let handler: CloseRequestHandler | null = null;
     const platform: Platform = {
       ...makePlatform(storage),
       onCloseRequested: async (h) => {
         handler = h;
+
         return () => {};
       },
     };
+
     render(<App platform={loader(platform)} />);
     await userEvent.click(await screen.findByTestId('project-row'));
     await screen.findByTestId('title-block');
@@ -692,10 +799,13 @@ describe('closing the window during a rename of a schema', () => {
         reached();
         await open;
       }
+
       return original(path, text);
     });
+
     await userEvent.click(screen.getByRole('button', { name: 'Rename' }));
     const field = screen.getByLabelText('Diagram name');
+
     await userEvent.clear(field);
     await userEvent.type(field, 'Overview{Enter}');
     await started;
@@ -705,6 +815,7 @@ describe('closing the window during a rename of a schema', () => {
     const done = handler!(request).then(() => {
       settled = true;
     });
+
     await drainInAct();
     expect(settled).toBe(false);
     expect(request.preventDefault).not.toHaveBeenCalled();
@@ -716,10 +827,18 @@ describe('closing the window during a rename of a schema', () => {
     });
     expect(request.preventDefault).not.toHaveBeenCalled();
     const opened = await openProject(storage, created.value.dir);
-    if (!opened.ok) throw new Error('reopen');
+
+    if (!opened.ok) {
+      throw new Error('reopen');
+    }
+
     expect(opened.value.manifest.schemas.map((e) => e.name)).toEqual(['Overview']);
     const loaded = await loadSchema(storage, opened.value, made.value.schema.id);
-    if (!loaded.ok) throw new Error('reload');
+
+    if (!loaded.ok) {
+      throw new Error('reload');
+    }
+
     expect(loaded.value.name).toBe('Overview');
   });
 });
@@ -747,17 +866,27 @@ describe('closing the window around the end of an editor screen', () => {
   async function openEditor(settings: Partial<Settings>) {
     const storage = await seed(settings);
     const created = await createProject(storage, ROOT, 'Alpha');
-    if (!created.ok) throw new Error('setup');
+
+    if (!created.ok) {
+      throw new Error('setup');
+    }
+
     const made = await createSchema(storage, created.value, 'Main');
-    if (!made.ok) throw new Error('setup');
+
+    if (!made.ok) {
+      throw new Error('setup');
+    }
+
     let handler: CloseRequestHandler | null = null;
     const platform: Platform = {
       ...makePlatform(storage),
       onCloseRequested: async (h) => {
         handler = h;
+
         return () => {};
       },
     };
+
     render(<App platform={loader(platform)} />);
     await userEvent.click(await screen.findByTestId('project-row'));
     await screen.findByTestId('title-block');
@@ -768,15 +897,19 @@ describe('closing the window around the end of an editor screen', () => {
       const done = handler!(request).then(() => {
         settled = true;
       });
+
       return { request, done, settled: () => settled };
     };
+
     const drain = drainInAct;
     const savedNodes = async () => {
       const manifest = JSON.parse(await storage.readText(`${created.value.dir}/project.json`));
       const entry = manifest.schemas.find((e: { id: string }) => e.id === made.value.schema.id);
       const file = JSON.parse(await storage.readText(`${created.value.dir}/${entry.file}`));
+
       return file.nodes.length as number;
     };
+
     return { storage, close, drain, savedNodes };
   }
 
@@ -787,6 +920,7 @@ describe('closing the window around the end of an editor screen', () => {
     const palette = screen
       .getAllByTestId('palette-item')
       .find((el) => el.getAttribute('data-node-type') === 'service') as HTMLElement;
+
     palette.focus();
     await userEvent.keyboard('{Enter}');
     await screen.findByRole('alert');
@@ -809,12 +943,15 @@ describe('closing the window around the end of an editor screen', () => {
         reached();
         await open;
       }
+
       return original(path, text);
     });
+
     await crashWithNode();
     await started;
 
     const request = close();
+
     await drain();
     expect(request.settled()).toBe(false);
     expect(await savedNodes()).toBe(0);
@@ -830,9 +967,11 @@ describe('closing the window around the end of an editor screen', () => {
   describe.each(['en', 'ru'] as const)('a failed final write, language %s', (language) => {
     it('is shown after the screen has gone, and "Done" dismisses it', async () => {
       const { storage } = await openEditor({ autosave: true, language });
+
       storage.failNextWrite();
       await crashWithNode();
       const description = await screen.findByTestId('left-unsaved-dialog');
+
       expect(description.textContent).toBe(i18n.t('closing.leftDescription'));
       expect(screen.getByRole('dialog').textContent).toContain(i18n.t('closing.leftTitle'));
       expect(screen.getByRole('dialog').textContent).toContain(
@@ -846,6 +985,7 @@ describe('closing the window around the end of an editor screen', () => {
   describe('a registered work with a failed write, handed over through the app context', () => {
     async function withFailedWork() {
       const storage = await seed({ autosave: true });
+
       render(<App platform={loader(makePlatform(storage))} />);
       await screen.findByRole('heading', { name: 'Projects' });
       let release = () => {};
@@ -863,14 +1003,19 @@ describe('closing the window around the end of an editor screen', () => {
       const finish = async () => {
         await act(async () => {
           release();
-          for (let i = 0; i < 50; i += 1) await Promise.resolve();
+
+          for (let i = 0; i < 50; i += 1) {
+            await Promise.resolve();
+          }
         });
       };
+
       return { work, finish };
     }
 
     it('the screen is gone and the work is not registered again: the dialog is shown', async () => {
       const { work, finish } = await withFailedWork();
+
       act(() => captured!.setUnsavedWork(work));
       act(() => captured!.setUnsavedWork(null));
       await finish();
@@ -879,6 +1024,7 @@ describe('closing the window around the end of an editor screen', () => {
 
     it('the same work is registered again at once (StrictMode): no dialog', async () => {
       const { work, finish } = await withFailedWork();
+
       act(() => captured!.setUnsavedWork(work));
       act(() => {
         captured!.setUnsavedWork(null);
@@ -892,6 +1038,7 @@ describe('closing the window around the end of an editor screen', () => {
 
   it('nothing is shown when the screen went away without a failed write', async () => {
     const { drain } = await openEditor({ autosave: false });
+
     await crashWithNode();
     await drain();
     expect(screen.queryByTestId('left-unsaved-dialog')).toBeNull();
@@ -916,15 +1063,19 @@ describe('closing the window around the end of an editor screen', () => {
         await open;
         storage.failNextWrite(); // the write the rename is waiting for fails
       }
+
       return original(path, text);
     });
+
     await userEvent.click(screen.getByRole('button', { name: 'Rename' }));
     const field = screen.getByLabelText('Diagram name');
+
     await userEvent.clear(field);
     await userEvent.type(field, 'Overview{Enter}');
     await started;
 
     const request = close();
+
     await drain();
     expect(request.settled()).toBe(false);
 
@@ -968,15 +1119,26 @@ describe('retry after the editor screen failed', () => {
   async function openProjectOf(schemaNames: string[]) {
     const storage = await seed({ autosave: false });
     const created = await createProject(storage, ROOT, 'Alpha');
-    if (!created.ok) throw new Error('setup');
+
+    if (!created.ok) {
+      throw new Error('setup');
+    }
+
     let project = created.value;
+
     for (const name of schemaNames) {
       const made = await createSchema(storage, project, name);
-      if (!made.ok) throw new Error('setup');
+
+      if (!made.ok) {
+        throw new Error('setup');
+      }
+
       project = made.value.project;
     }
+
     render(<App platform={loader(makePlatform(storage))} />);
     await userEvent.click(await screen.findByTestId('project-row'));
+
     return { storage, dir: project.dir };
   }
 
@@ -987,6 +1149,7 @@ describe('retry after the editor screen failed', () => {
     const palette = screen
       .getAllByTestId('palette-item')
       .find((el) => el.getAttribute('data-node-type') === 'service') as HTMLElement;
+
     palette.focus();
     await userEvent.keyboard('{Enter}');
   }
@@ -1010,7 +1173,11 @@ describe('retry after the editor screen failed', () => {
 
   const manifestOf = async (storage: MemoryStorage, dir: string) => {
     const opened = await openProject(storage, dir);
-    if (!opened.ok) throw new Error('reopen');
+
+    if (!opened.ok) {
+      throw new Error('reopen');
+    }
+
     return opened.value.manifest;
   };
 
@@ -1029,6 +1196,7 @@ describe('retry after the editor screen failed', () => {
 
   it('keeps both schemas in project.json when another one is created after the retry', async () => {
     const { storage, dir } = await openProjectOf([]);
+
     await userEvent.click(await screen.findByTestId('create-first-schema'));
     await screen.findByTestId('title-block');
     await addServiceNode();
@@ -1039,18 +1207,22 @@ describe('retry after the editor screen failed', () => {
     await userEvent.keyboard('Second{Enter}');
     await waitFor(() => expect(schemaNames()).toHaveLength(2));
     const manifest = await manifestOf(storage, dir);
+
     expect(manifest.schemas.map((e) => e.name)).toEqual(['Diagram 1', 'Second']);
   });
 
   it('shows a rename and a deletion made before the failure', async () => {
     const { storage, dir } = await openProjectOf(['Alpha', 'Beta', 'Gamma']);
+
     await screen.findByTestId('title-block');
     const row = (name: string) =>
       screen
         .getAllByTestId('schema-item')
         .find((el) => el.textContent?.includes(name)) as HTMLElement;
+
     await userEvent.click(within(row('Alpha')).getByRole('button', { name: 'Rename' }));
     const field = screen.getByLabelText('Diagram name');
+
     await userEvent.clear(field);
     await userEvent.type(field, 'Overview{Enter}');
     await waitFor(() => expect(schemaNames()).toContain('Overview'));

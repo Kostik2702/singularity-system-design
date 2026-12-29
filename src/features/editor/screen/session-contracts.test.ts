@@ -63,14 +63,18 @@ async function world(options: Options = {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
   let project: Project = unwrap(await createProject(storage, '/p', 'Chat', { now: NOW }));
   const first = unwrap(await createSchema(storage, project, 'Alpha', { now: NOW }));
+
   project = first.project;
   const alphaId = first.schema.id;
   let betaId = '';
+
   if (second || conflict) {
     const next = unwrap(await createSchema(storage, project, 'Beta', { now: NOW }));
+
     project = next.project;
     betaId = next.schema.id;
   }
+
   const schema: SchemaFile = blankSchema({
     id: alphaId,
     name: 'Alpha',
@@ -89,22 +93,27 @@ async function world(options: Options = {}) {
       edges: { e1: { waypoints: [] }, e2: { waypoints: [] }, e3: { waypoints: [] } },
     },
   });
+
   project = unwrap(await saveSchema(storage, project, schema, { now: NOW }));
+
   if (conflict) {
     const entries = project.manifest.schemas.map((entry) =>
       entry.id === betaId
         ? { ...entry, file: contractsFileOf(project.manifest.schemas[0]!.file) }
         : entry,
     );
+
     project = { ...project, manifest: { ...project.manifest, schemas: entries } };
     await storage.writeText(
       storage.join(project.dir, 'project.json'),
       JSON.stringify(project.manifest),
     );
   }
+
   const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
   const given = options.c === undefined ? DOC(alphaId) : options.c;
   const c = typeof given === 'function' ? given({ alpha: alphaId, beta: betaId }) : given;
+
   if (c !== null) {
     await storage.writeText(cPath, typeof c === 'string' ? c : serializeContracts(c));
   }
@@ -116,6 +125,7 @@ async function world(options: Options = {}) {
     getAutosave: () => autosave,
     onLeave,
   });
+
   session.start();
   await settleAll();
   const open = () => session.getSnapshot().session!;
@@ -125,6 +135,7 @@ async function world(options: Options = {}) {
     storage.log.slice(mark).filter((call) => call.op === op && call.path.endsWith(suffix));
   const fileNames = async () =>
     (await storage.list(storage.join(project.dir, 'schemas'))).map((entry) => entry.name);
+
   return {
     storage,
     session,
@@ -170,6 +181,7 @@ describe('a session that does not enter the contracts (NFR-23)', () => {
     const w = await world({ autosave: true });
     const mark = w.storage.log.length;
     const { store, persistence } = w.open();
+
     moveNode(w);
     store.getState().dispatch({ type: 'removeEdges', ids: ['e1'] });
     store.getState().undo();
@@ -177,6 +189,7 @@ describe('a session that does not enter the contracts (NFR-23)', () => {
     await persistence.save();
     await w.session.unsavedWork.flush();
     const log = w.storage.log.slice(mark);
+
     // control: the log does see the schema file written, so the filter is not looking at nothing
     expect(log.some((call) => call.op === 'writeText' && call.path.endsWith('/alpha.json'))).toBe(
       true,
@@ -187,6 +200,7 @@ describe('a session that does not enter the contracts (NFR-23)', () => {
 
   it('control: entering is what reads the file', async () => {
     const w = await world();
+
     await w.open().contracts.enter();
     expect(w.calls('readText', '.contracts.json')).toHaveLength(1);
   });
@@ -196,6 +210,7 @@ describe('enter and leave', () => {
   it('enter when ready reads nothing', async () => {
     const w = await world();
     const { contracts } = w.open();
+
     await contracts.enter();
     expect(w.phase().kind).toBe('ready');
     await contracts.enter();
@@ -208,6 +223,7 @@ describe('enter and leave', () => {
     const { contracts } = w.open();
     const first = contracts.enter();
     const second = contracts.enter();
+
     await held.reached;
     expect(w.phase().kind).toBe('loading');
     held.release();
@@ -222,6 +238,7 @@ describe('enter and leave', () => {
     const held = w.storage.hold('readText', (path) => path.endsWith('.contracts.json'));
     const { contracts, store } = w.open();
     const entering = contracts.enter();
+
     await held.reached;
     contracts.leave();
     expect(w.phase().kind).toBe('unloaded');
@@ -240,6 +257,7 @@ describe('enter and leave', () => {
     const held = w.storage.hold('readText', (path) => path.endsWith('.contracts.json'));
     const old = w.open();
     const entering = old.contracts.enter();
+
     await held.reached;
     w.session.select(w.betaId);
     await settleAll();
@@ -251,6 +269,7 @@ describe('enter and leave', () => {
     expect(w.phase().kind).toBe('unloaded');
     // a stale handle starts nothing
     const reads = w.calls('readText', '.contracts.json').length;
+
     await old.contracts.enter();
     expect(w.calls('readText', '.contracts.json')).toHaveLength(reads);
   });
@@ -260,12 +279,14 @@ describe('enter and leave', () => {
     const held = w.storage.hold('readText', (path) => path.endsWith('.contracts.json'));
     const { contracts, persistence, store } = w.open();
     const first = contracts.enter();
+
     await held.reached;
     contracts.leave();
     // the second entry finds no file: the base is `absent`
     await contracts.enter();
     // a file appears; the first read, which is still parked, will see it as the file of this schema
     const planted = serializeContracts(DOC(w.alphaId, { e3: [http('z')] }));
+
     await w.storage.writeText(w.cPath, planted);
     held.release();
     await first;
@@ -274,6 +295,7 @@ describe('enter and leave', () => {
     await persistence.save();
     // the base is still `absent`: the file that appeared is copied before it is replaced
     const copies = (await w.fileNames()).filter((name) => name.endsWith('.bak.json'));
+
     expect(copies).toHaveLength(1);
     expect(await w.storage.readText(w.storage.join(w.project.dir, 'schemas', copies[0]!))).toBe(
       planted,
@@ -283,6 +305,7 @@ describe('enter and leave', () => {
   it('leave when ready without edits releases the document', async () => {
     const w = await world();
     const { contracts } = w.open();
+
     await contracts.enter();
     contracts.leave();
     expect(w.phase().kind).toBe('unloaded');
@@ -291,6 +314,7 @@ describe('enter and leave', () => {
   it('leave keeps the document with a step of the contracts, saved or not', async () => {
     const w = await world();
     const { contracts, persistence } = w.open();
+
     await contracts.enter();
     expect(editTitle(w, 'T')).toEqual({ ok: true });
     contracts.leave();
@@ -306,10 +330,12 @@ describe('enter and leave', () => {
     const w = await world();
     const original = await w.onDisk();
     const { contracts, persistence, store } = w.open();
+
     await contracts.enter();
     editTitle(w, 'T');
     const held = w.storage.hold('writeText', (path) => path.endsWith('.contracts.json'));
     const saving = persistence.save();
+
     await held.reached;
     // back to the saved state during the write, then a step of the schema cuts the redo: no step of the
     // contracts is left and the part is clean for the store, while the disk is about to hold the edit
@@ -339,6 +365,7 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
     const w = await world(options);
     const original = await w.onDisk();
     const { contracts, persistence, store } = w.open();
+
     await contracts.enter();
     editTitle(w, 'T');
     await persistence.save();
@@ -347,13 +374,16 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
     expect(store.getState().contractsDirty).toBe(true);
     const held = w.storage.hold('writeText', (path) => path.endsWith('.contracts.json'));
     const saving = persistence.save();
+
     await held.reached;
     expect(persistence.contractsSettled()).toBe(false);
+
     return { w, original, contracts, persistence, store, held, saving };
   }
 
   it('the leave during the write, then its success: the document is released without another leave', async () => {
     const { w, original, contracts, held, saving } = await writing();
+
     contracts.leave();
     expect(w.phase().kind).toBe('ready');
     held.release();
@@ -365,6 +395,7 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
 
   it('a change of the schema while the write runs does not cancel the release', async () => {
     const { w, contracts, store, held, saving } = await writing();
+
     contracts.leave();
     store.getState().dispatch({ type: 'moveNodes', moves: [{ id: 'b', x: 9, y: 9 }] });
     await settleAll();
@@ -377,6 +408,7 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
 
   it('what is released is on disk: the read for the export sees it', async () => {
     const { w, original, contracts, held, saving } = await writing();
+
     contracts.leave();
     held.release();
     await saving;
@@ -387,6 +419,7 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
 
   it('control: the write that ends while the user is in the view releases nothing', async () => {
     const { w, held, saving } = await writing();
+
     held.release();
     await saving;
     await settleAll();
@@ -396,6 +429,7 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
   it('the entry before the end of the write: the document is not released, nor re-read', async () => {
     const { w, contracts, held, saving } = await writing();
     const reads = w.calls('readText', '.contracts.json').length;
+
     contracts.leave();
     await contracts.enter();
     held.release();
@@ -410,6 +444,7 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
 
   it('the write fails: the document stays with its edits; the repeat that succeeds releases it', async () => {
     const { w, original, contracts, persistence, store, held, saving } = await writing();
+
     contracts.leave();
     held.fail();
     await saving.catch(() => undefined);
@@ -426,10 +461,12 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
   it('a step of the contracts that is left: the store holds the document, as at an ordinary leave', async () => {
     const w = await world();
     const { contracts, persistence } = w.open();
+
     await contracts.enter();
     editTitle(w, 'T');
     const held = w.storage.hold('writeText', (path) => path.endsWith('.contracts.json'));
     const saving = persistence.save();
+
     await held.reached;
     contracts.leave();
     held.release();
@@ -441,6 +478,7 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
 
   it('an edit made after the leave, before the end of the write: kept, and written by the next write', async () => {
     const { w, contracts, persistence, held, saving } = await writing();
+
     contracts.leave();
     // from the schema view: the contracts part changes again, and this change is a step the store keeps
     editTitle(w, 'U');
@@ -458,6 +496,7 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
   it('a session that went away while the release was armed: what settles in its store is not released (С-16)', async () => {
     const w = await world({ second: true });
     const { contracts, persistence, store } = w.open();
+
     await contracts.enter();
     editTitle(w, 'T');
     await persistence.save();
@@ -467,6 +506,7 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
     contracts.leave();
     expect(w.phase().kind).toBe('ready');
     const old = w.open();
+
     w.session.select(w.betaId);
     w.session.answerLeave('discard');
     await settleAll();
@@ -482,20 +522,24 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
   const countSubscriptions = (store: ReturnType<World['open']>['store']) => {
     const counts = { made: 0, off: 0 };
     const real = store.subscribe.bind(store);
+
     vi.spyOn(store, 'subscribe').mockImplementation((listener) => {
       counts.made += 1;
       const un = real(listener);
+
       return () => {
         counts.off += 1;
         un();
       };
     });
+
     return counts;
   };
 
   it('a double leave during the write subscribes once, and the subscription is gone after the release', async () => {
     const { w, contracts, store, held, saving } = await writing();
     const counts = countSubscriptions(store);
+
     contracts.leave();
     contracts.leave();
     expect(counts.made).toBe(1);
@@ -508,8 +552,10 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
 
   it('the entry in the same task as the settling write: the document in the view is not released', async () => {
     const { w, contracts, store, held, saving } = await writing();
+
     contracts.leave();
     let entered = false;
+
     // subscribed AFTER the arming listener: that one has queued its microtask when this one enters
     store.subscribe((s, prev) => {
       if (!entered && prev.contractsDirty && !s.contractsDirty) {
@@ -527,15 +573,18 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
   it('a session that went away while armed: the next notification of its store removes the subscription', async () => {
     const w = await world({ second: true });
     const { contracts, persistence, store } = w.open();
+
     await contracts.enter();
     editTitle(w, 'T');
     await persistence.save();
     store.getState().undo();
     moveNode(w);
     const counts = countSubscriptions(store);
+
     contracts.leave();
     expect(counts.made).toBe(1);
     const old = w.open();
+
     w.session.select(w.betaId);
     w.session.answerLeave('discard');
     await settleAll();
@@ -552,6 +601,7 @@ describe('the reasons of a block (3.2.9, К-17)', () => {
 
   it('conflict: the path is the file of another schema; its id is the owner', async () => {
     const w = await world({ conflict: true, c: null });
+
     await w.open().contracts.enter();
     expect(w.phase()).toEqual({
       kind: 'blocked',
@@ -562,18 +612,26 @@ describe('the reasons of a block (3.2.9, К-17)', () => {
 
   it('corrupt: the first error of the format is the reason', async () => {
     const w = await world({ c: 'not json' });
+
     await w.open().contracts.enter();
     const phase = w.phase();
+
     expect(phase.kind).toBe('blocked');
-    if (phase.kind !== 'blocked') return;
+
+    if (phase.kind !== 'blocked') {
+      return;
+    }
+
     expect(phase.block).toMatchObject({ code: 'corrupt', path: w.cPath });
     const reason: CorruptReason = { kind: 'json', line: 1 };
+
     expect(phase.block).toMatchObject({ reason });
     expectNoWrite(w);
   });
 
   it('newer_version', async () => {
     const w = await world({ c: JSON.stringify({ ...DOC('x'), formatVersion: 99 }) });
+
     await w.open().contracts.enter();
     expect(w.phase()).toEqual({
       kind: 'blocked',
@@ -584,6 +642,7 @@ describe('the reasons of a block (3.2.9, К-17)', () => {
 
   it('io: a failed read', async () => {
     const w = await world();
+
     w.storage.failOn('readText', (path) => path.endsWith('.contracts.json'));
     await w.open().contracts.enter();
     expect(w.phase()).toEqual({ kind: 'blocked', block: { code: 'io', path: w.cPath } });
@@ -592,6 +651,7 @@ describe('the reasons of a block (3.2.9, К-17)', () => {
 
   it('foreign: the file of another live schema', async () => {
     const w = await world({ second: true, c: ({ beta }) => DOC(beta) });
+
     await w.open().contracts.enter();
     expect(w.phase()).toEqual({
       kind: 'blocked',
@@ -602,6 +662,7 @@ describe('the reasons of a block (3.2.9, К-17)', () => {
 
   it('missing: no file while the index promises contracts (С-07)', async () => {
     const w = await world({ c: null });
+
     await w.open().contracts.enter();
     expect(w.phase()).toEqual({
       kind: 'blocked',
@@ -613,6 +674,7 @@ describe('the reasons of a block (3.2.9, К-17)', () => {
   it('retry reads again and gets ready once the file is back', async () => {
     const w = await world({ c: 'not json' });
     const { contracts } = w.open();
+
     await contracts.enter();
     expect(w.phase().kind).toBe('blocked');
     await w.storage.writeText(w.cPath, serializeContracts(DOC(w.alphaId)));
@@ -626,16 +688,19 @@ describe('startOver', () => {
   it('copy and an empty file through the queue; ready with an empty document, the index in 0, no step', async () => {
     const w = await world({ c: 'not json' });
     const { contracts, store } = w.open();
+
     await contracts.enter();
     const stamped = w.session.getSnapshot().project.manifest.schemas[0]!.updatedAt;
     const started = await contracts.startOver();
     const state = store.getState();
+
     expect(state.contracts).toEqual({ kind: 'ready', doc: DOC(w.alphaId, {}) });
     expect(state.schema.edges.map((edge) => edge.contractCount ?? 0)).toEqual([0, 0, 0]);
     expect(state.canUndo).toBe(false);
     expect(state.isDirty).toBe(false);
     const names = await w.fileNames();
     const copy = names.filter((name) => name.endsWith('.bak.json'));
+
     expect(copy).toHaveLength(1);
     // the caller gets the path of the copy
     expect(started).toEqual({ copy: w.storage.join(w.project.dir, 'schemas', copy[0]!) });
@@ -655,9 +720,11 @@ describe('startOver', () => {
   it('a file of another schema: the same message with the path of the copy (С-21)', async () => {
     const w = await world({ second: true, c: ({ beta }) => DOC(beta) });
     const { contracts } = w.open();
+
     await contracts.enter();
     expect(w.phase()).toMatchObject({ kind: 'blocked', block: { code: 'foreign' } });
     const started = await contracts.startOver();
+
     expect(started!.copy).toMatch(/\.bak\.json$/);
     expect(w.session.getSnapshot().notice).toEqual({
       kind: 'contractsStartedOver',
@@ -669,6 +736,7 @@ describe('startOver', () => {
   it('after it the base is ours: the first edit makes no copy of the file just written', async () => {
     const w = await world({ c: null });
     const { contracts, persistence, store } = w.open();
+
     await contracts.enter();
     expect(w.phase()).toMatchObject({ kind: 'blocked', block: { code: 'missing' } });
     // nothing was on disk: no copy
@@ -684,6 +752,7 @@ describe('startOver', () => {
   it('the file the block told about is another by now: refused, nothing written (SSD-829)', async () => {
     const w = await world({ second: true, c: 'not json' });
     const { contracts } = w.open();
+
     await contracts.enter();
     // another window moved Alpha; a rename of Beta brings the new path into the copy of this one
     const manifest = w.storage.join(w.project.dir, 'project.json');
@@ -691,6 +760,7 @@ describe('startOver', () => {
       schemas: { id: string; file: string }[];
     };
     const entry = raw.schemas.find((e) => e.id === w.alphaId)!;
+
     await w.storage.writeText(
       w.storage.join(w.project.dir, 'schemas/moved.json'),
       await w.storage.readText(w.storage.join(w.project.dir, entry.file)),
@@ -699,6 +769,7 @@ describe('startOver', () => {
     await w.storage.writeText(manifest, JSON.stringify(raw));
     await w.session.rename(w.betaId, 'Gamma');
     const moved = w.session.getSnapshot().project.manifest.schemas.find((e) => e.id === w.alphaId);
+
     expect(moved!.file).toBe('schemas/moved.json');
     const names = await w.fileNames();
 
@@ -714,8 +785,10 @@ describe('startOver', () => {
   it('a failed copy: the phase and the file are as they were, null', async () => {
     const w = await world({ c: 'not json' });
     const { contracts } = w.open();
+
     await contracts.enter();
     const before = w.phase();
+
     w.storage.failOn('writeBytes', (path) => path.endsWith('.bak.json'));
     expect(await contracts.startOver()).toBeNull();
     expect(w.phase()).toBe(before);
@@ -726,10 +799,12 @@ describe('startOver', () => {
   it('refused outside a block, and for a path taken by a schema', async () => {
     const w = await world();
     const { contracts } = w.open();
+
     expect(await contracts.startOver()).toBeNull();
     await contracts.enter();
     expect(await contracts.startOver()).toBeNull();
     const taken = await world({ conflict: true, c: null });
+
     await taken.open().contracts.enter();
     expect(await taken.open().contracts.startOver()).toBeNull();
     expect(taken.phase().kind).toBe('blocked');
@@ -738,13 +813,16 @@ describe('startOver', () => {
   it('for "not found" with a file that appeared: the copy is made and the frame is told once (С-21)', async () => {
     const w = await world({ c: null });
     const { contracts } = w.open();
+
     await contracts.enter();
     expect(w.phase()).toMatchObject({ kind: 'blocked', block: { code: 'missing' } });
     await w.storage.writeText(w.cPath, serializeContracts(DOC(w.alphaId)));
     const started = await contracts.startOver();
     const notice = w.session.getSnapshot().notice;
+
     expect(notice).toMatchObject({ kind: 'contractsAside' });
     const copy = (await w.fileNames()).filter((name) => name.endsWith('.bak.json'));
+
     expect(copy).toHaveLength(1);
     expect(notice).toEqual({
       kind: 'contractsAside',
@@ -756,12 +834,15 @@ describe('startOver', () => {
   it('only the stamp failed: the disk is changed, so it is done by the disk: ready, empty, the copy named, the next edit makes no copy (R1-2)', async () => {
     const w = await world({ c: 'not json' });
     const { contracts, persistence, store } = w.open();
+
     await contracts.enter();
     w.storage.failOn('writeText', (path) => path.endsWith('/project.json'));
     const started = await contracts.startOver();
     const copies = (await w.fileNames()).filter((name) => name.endsWith('.bak.json'));
+
     expect(copies).toHaveLength(1);
     const copy = w.storage.join(w.project.dir, 'schemas', copies[0]!);
+
     expect(started).toEqual({ copy });
     expect(w.session.getSnapshot().notice).toEqual({ kind: 'contractsStartedOver', path: copy });
     expect(await w.storage.readText(copy)).toBe('not json');
@@ -776,12 +857,14 @@ describe('startOver', () => {
   it('only the stamp failed on "not found" with a file that appeared: the copy is named and the frame is told (R1-2, С-21)', async () => {
     const w = await world({ c: null });
     const { contracts } = w.open();
+
     await contracts.enter();
     await w.storage.writeText(w.cPath, serializeContracts(DOC(w.alphaId)));
     w.storage.failOn('writeText', (path) => path.endsWith('/project.json'));
     const started = await contracts.startOver();
     const copies = (await w.fileNames()).filter((name) => name.endsWith('.bak.json'));
     const copy = w.storage.join(w.project.dir, 'schemas', copies[0]!);
+
     expect(started).toEqual({ copy });
     expect(w.session.getSnapshot().notice).toEqual({ kind: 'contractsAside', path: copy });
     expect(w.phase()).toEqual({ kind: 'ready', doc: DOC(w.alphaId, {}) });
@@ -790,8 +873,10 @@ describe('startOver', () => {
   it('the empty file failed after the copy: null and the phase stays blocked (R1-2)', async () => {
     const w = await world({ c: 'not json' });
     const { contracts } = w.open();
+
     await contracts.enter();
     const before = w.phase();
+
     w.storage.failOn('writeText', w.cPath);
     expect(await contracts.startOver()).toBeNull();
     expect(w.phase()).toBe(before);
@@ -803,14 +888,17 @@ describe('startOver', () => {
   it('the empty file failed after the copy twice, then passed: one copy, the one the caller gets (SSD-597)', async () => {
     const w = await world({ c: 'not json' });
     const { contracts } = w.open();
+
     await contracts.enter();
     w.storage.failOn('writeText', w.cPath, 2);
     expect(await contracts.startOver()).toBeNull();
     expect(await contracts.startOver()).toBeNull();
     expect(w.session.getSnapshot().notice).toBeNull();
     const copies = (await w.fileNames()).filter((name) => name.endsWith('.bak.json'));
+
     expect(copies).toHaveLength(1);
     const copy = w.storage.join(w.project.dir, 'schemas', copies[0]!);
+
     expect(await contracts.startOver()).toEqual({ copy });
     expect(w.session.getSnapshot().notice).toEqual({ kind: 'contractsStartedOver', path: copy });
     expect((await w.fileNames()).filter((name) => name.endsWith('.bak.json'))).toEqual(copies);
@@ -821,12 +909,14 @@ describe('startOver', () => {
   it('the file changed between the failed start and the repeat: a copy of the new bytes too (SSD-597)', async () => {
     const w = await world({ c: 'not json' });
     const { contracts } = w.open();
+
     await contracts.enter();
     w.storage.failOn('writeText', w.cPath);
     expect(await contracts.startOver()).toBeNull();
     await w.storage.writeText(w.cPath, 'not json either');
     const started = await contracts.startOver();
     const copies = (await w.fileNames()).filter((name) => name.endsWith('.bak.json'));
+
     expect(copies).toHaveLength(2);
     expect(await w.storage.readText(started!.copy!)).toBe('not json either');
   });
@@ -834,9 +924,11 @@ describe('startOver', () => {
   it('the user went back meanwhile: the disk is written, the store is not changed, the next entry reads it', async () => {
     const w = await world({ c: 'not json' });
     const { contracts } = w.open();
+
     await contracts.enter();
     const held = w.storage.hold('writeText', (path) => path.endsWith('.contracts.json'));
     const starting = contracts.startOver();
+
     await held.reached;
     contracts.leave();
     held.release();
@@ -849,10 +941,12 @@ describe('startOver', () => {
   it('while it writes, enter and retry start no read', async () => {
     const w = await world({ c: 'not json' });
     const { contracts } = w.open();
+
     await contracts.enter();
     const reads = w.calls('readText', '.contracts.json').length;
     const held = w.storage.hold('writeText', (path) => path.endsWith('.contracts.json'));
     const starting = contracts.startOver();
+
     await held.reached;
     await contracts.enter();
     await contracts.retry();
@@ -872,15 +966,18 @@ describe('the first write of the contracts (С-21)', () => {
   it('base absent, the file appeared: a copy next to it, the path once, then the base is ours', async () => {
     const w = await world({ c: null, index: noIndex });
     const { contracts, persistence } = w.open();
+
     await contracts.enter();
     expect(w.phase().kind).toBe('ready');
     const planted = serializeContracts(DOC(w.alphaId, { e3: [http('z')] }));
+
     await w.storage.writeText(w.cPath, planted);
     w.open()
       .store.getState()
       .dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
     await persistence.save();
     const copies = (await w.fileNames()).filter((name) => name.endsWith('.bak.json'));
+
     expect(copies).toHaveLength(1);
     expect(await w.storage.readText(w.storage.join(w.project.dir, 'schemas', copies[0]!))).toBe(
       planted,
@@ -904,6 +1001,7 @@ describe('the first write of the contracts (С-21)', () => {
     const other = DOC('sch_deleted', { e1: [http('old')] });
     const w = await world({ index: noIndex, c: other });
     const { contracts, persistence } = w.open();
+
     await contracts.enter();
     expect(w.phase()).toEqual({ kind: 'ready', doc: DOC(w.alphaId, {}) });
     w.open()
@@ -911,8 +1009,10 @@ describe('the first write of the contracts (С-21)', () => {
       .dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
     await persistence.save();
     const copies = (await w.fileNames()).filter((name) => name.endsWith('.bak.json'));
+
     expect(copies).toHaveLength(1);
     const copy = w.storage.join(w.project.dir, 'schemas', copies[0]!);
+
     expect(await w.storage.readText(copy)).toBe(serializeContracts(other));
     expect(JSON.parse(await w.onDisk()).schemaId).toBe(w.alphaId);
     expect(w.session.getSnapshot().notice).toEqual({
@@ -925,6 +1025,7 @@ describe('the first write of the contracts (С-21)', () => {
   it('the file was written and only project.json failed: the repeat makes no copy of our own file', async () => {
     const w = await world({ c: null, index: noIndex });
     const { contracts, persistence } = w.open();
+
     await contracts.enter();
     w.open()
       .store.getState()
@@ -932,11 +1033,16 @@ describe('the first write of the contracts (С-21)', () => {
     // the manifest is written first by the schema part (the index changed), then by the stamp of C: fail the second
     let manifestWrites = 0;
     const original = w.storage.writeText.bind(w.storage);
+
     vi.spyOn(w.storage, 'writeText').mockImplementation(async (path, text) => {
       if (path.endsWith('/project.json')) {
         manifestWrites += 1;
-        if (manifestWrites === 2) throw new Error('boom');
+
+        if (manifestWrites === 2) {
+          throw new Error('boom');
+        }
       }
+
       return original(path, text);
     });
     await persistence.save();
@@ -953,11 +1059,16 @@ describe('the first write of the contracts (С-21)', () => {
   const failStamp = (w: World, error?: Error) => {
     let manifestWrites = 0;
     const original = w.storage.writeText.bind(w.storage);
+
     vi.spyOn(w.storage, 'writeText').mockImplementation(async (path, text) => {
       if (path.endsWith('/project.json')) {
         manifestWrites += 1;
-        if (manifestWrites === 2) throw error ?? new Error('boom');
+
+        if (manifestWrites === 2) {
+          throw error ?? new Error('boom');
+        }
       }
+
       return original(path, text);
     });
   };
@@ -965,16 +1076,20 @@ describe('the first write of the contracts (С-21)', () => {
   it('a file appeared and only the stamp failed: the copy is told at once and the repeat keeps it, no second copy (R1-2)', async () => {
     const w = await world({ c: null, index: noIndex });
     const { contracts, persistence, store } = w.open();
+
     await contracts.enter();
     const planted = serializeContracts(DOC(w.alphaId, { e3: [http('z')] }));
+
     await w.storage.writeText(w.cPath, planted);
     store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
     failStamp(w);
     await persistence.save();
     expect(persistence.lastError).toBeInstanceOf(ProjectOpError);
     const copies = (await w.fileNames()).filter((name) => name.endsWith('.bak.json'));
+
     expect(copies).toHaveLength(1);
     const copy = w.storage.join(w.project.dir, 'schemas', copies[0]!);
+
     expect(await w.storage.readText(copy)).toBe(planted);
     expect(w.session.getSnapshot().notice).toEqual({ kind: 'contractsAside', path: copy });
     expect(JSON.parse(await w.onDisk()).edges).toHaveProperty('e1');
@@ -987,6 +1102,7 @@ describe('the first write of the contracts (С-21)', () => {
   it('the stamp error names the folder, not project.json: C still counts as written, the repeat makes no copy (R1-2)', async () => {
     const w = await world({ c: null, index: noIndex });
     const { contracts, persistence, store } = w.open();
+
     await contracts.enter();
     store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
     failStamp(w, new StorageError('io', 'boom', { path: w.project.dir }));
@@ -1001,8 +1117,10 @@ describe('the first write of the contracts (С-21)', () => {
   it('the file failed after the copy: the base stays, the repeat keeps that copy and tells its path (the message is not lost)', async () => {
     const w = await world({ c: null, index: noIndex });
     const { contracts, persistence, store } = w.open();
+
     await contracts.enter();
     const planted = serializeContracts(DOC(w.alphaId, { e3: [http('z')] }));
+
     await w.storage.writeText(w.cPath, planted);
     store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
     w.storage.failOn('writeText', w.cPath);
@@ -1011,6 +1129,7 @@ describe('the first write of the contracts (С-21)', () => {
     expect(persistence.lastError).toMatchObject({ contractsWritten: false });
     expect(w.session.getSnapshot().notice).toBeNull();
     const copies = (await w.fileNames()).filter((name) => name.endsWith('.bak.json'));
+
     expect(copies).toHaveLength(1);
     await persistence.save();
     expect(persistence.lastError).toBeNull();
@@ -1024,8 +1143,10 @@ describe('the first write of the contracts (С-21)', () => {
   it('the file failed after the copy twice, then passed: one copy, named once the write passes (SSD-597)', async () => {
     const w = await world({ c: null, index: noIndex });
     const { contracts, persistence, store } = w.open();
+
     await contracts.enter();
     const planted = serializeContracts(DOC(w.alphaId, { e3: [http('z')] }));
+
     await w.storage.writeText(w.cPath, planted);
     store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
     w.storage.failOn('writeText', w.cPath, 2);
@@ -1036,8 +1157,10 @@ describe('the first write of the contracts (С-21)', () => {
     await persistence.save();
     expect(persistence.lastError).toBeNull();
     const copies = (await w.fileNames()).filter((name) => name.endsWith('.bak.json'));
+
     expect(copies).toHaveLength(1);
     const copy = w.storage.join(w.project.dir, 'schemas', copies[0]!);
+
     expect(await w.storage.readText(copy)).toBe(planted);
     expect(w.session.getSnapshot().notice).toEqual({ kind: 'contractsAside', path: copy });
     // after the good write the base is ours and nothing is remembered: no more copies
@@ -1049,32 +1172,40 @@ describe('the first write of the contracts (С-21)', () => {
   it('the file changed between the failed write and the repeat: a copy of the new bytes too, the notice names the last (SSD-597)', async () => {
     const w = await world({ c: null, index: noIndex });
     const { contracts, persistence, store } = w.open();
+
     await contracts.enter();
     await w.storage.writeText(w.cPath, serializeContracts(DOC(w.alphaId, { e3: [http('z')] })));
     store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
     w.storage.failOn('writeText', w.cPath);
     await persistence.save();
     const changed = serializeContracts(DOC(w.alphaId, { e3: [http('y')] }));
+
     await w.storage.writeText(w.cPath, changed);
     await persistence.save();
     expect(persistence.lastError).toBeNull();
     const copies = (await w.fileNames()).filter((name) => name.endsWith('.bak.json'));
+
     expect(copies).toHaveLength(2);
     const texts = await Promise.all(
       copies.map((name) => w.storage.readText(w.storage.join(w.project.dir, 'schemas', name))),
     );
+
     expect(texts).toContain(changed);
     const notice = w.session.getSnapshot().notice;
+
     expect(notice).toMatchObject({ kind: 'contractsAside' });
     const named = (notice as { path: string }).path;
+
     expect(await w.storage.readText(named)).toBe(changed);
   });
 
   it('a failed copy: C is not written, the error is the error of the write, the edit stays in memory', async () => {
     const w = await world({ c: null, index: noIndex });
     const { contracts, persistence, store } = w.open();
+
     await contracts.enter();
     const planted = serializeContracts(DOC(w.alphaId, { e3: [http('z')] }));
+
     await w.storage.writeText(w.cPath, planted);
     store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n1') as never });
     w.storage.failOn('writeBytes', (path) => path.endsWith('.bak.json'));
@@ -1088,6 +1219,7 @@ describe('the first write of the contracts (С-21)', () => {
 describe('both parts at leaving and closing (С-15)', () => {
   it('unsavedWork and the question see an unsaved contracts part alone', async () => {
     const w = await world();
+
     await w.open().contracts.enter();
     editTitle(w, 'T');
     expect(w.open().store.getState().schemaDirty).toBe(false);
@@ -1099,8 +1231,10 @@ describe('both parts at leaving and closing (С-15)', () => {
 
   it('"Save" writes the contracts part, then leaves', async () => {
     const w = await world();
+
     await w.open().contracts.enter();
     const stamped = w.session.getSnapshot().project.manifest.schemas[0]!.updatedAt;
+
     editTitle(w, 'Saved title');
     w.session.leave();
     w.session.answerLeave('save');
@@ -1114,10 +1248,12 @@ describe('both parts at leaving and closing (С-15)', () => {
   it('"Don\'t save" drops both parts: nothing is written, nothing counts as unsaved', async () => {
     const w = await world();
     const before = await w.onDisk();
+
     await w.open().contracts.enter();
     editTitle(w, 'T');
     moveNode(w);
     const schemaWrites = w.calls('writeText', '/alpha.json').length;
+
     w.session.leave();
     w.session.answerLeave('discard');
     await settleAll();
@@ -1130,6 +1266,7 @@ describe('both parts at leaving and closing (С-15)', () => {
 
   it('the close of the window writes the contracts with autosave on', async () => {
     const w = await world({ autosave: true });
+
     await w.open().contracts.enter();
     editTitle(w, 'Closed');
     await w.session.unsavedWork.flush();
@@ -1139,6 +1276,7 @@ describe('both parts at leaving and closing (С-15)', () => {
 
   it('dispose writes the contracts part as well (the final flush of the session)', async () => {
     const w = await world({ autosave: true });
+
     await w.open().contracts.enter();
     editTitle(w, 'Disposed');
     w.session.dispose();
@@ -1154,11 +1292,14 @@ describe('entering right after Ctrl+S while S is written (К-08)', () => {
       c: ({ alpha }) => DOC(alpha, { e1: [http('c1'), http('c9')], e2: [http('c2'), http('c3')] }),
     });
     const { persistence, contracts, store } = w.open();
+
     moveNode(w);
     const held = w.storage.hold('writeText', (path) => path.endsWith('/alpha.json'));
     const saving = persistence.save();
+
     await held.reached;
     const entering = contracts.enter();
+
     await settleAll();
     held.release();
     await Promise.all([saving, entering]);
@@ -1177,10 +1318,12 @@ describe('readForExport', () => {
   it('ready: the document of the store, with its unsaved edits, no read', async () => {
     const w = await world();
     const { contracts } = w.open();
+
     await contracts.enter();
     editTitle(w, 'Draft');
     const reads = w.calls('readText', '.contracts.json').length;
     const result = await contracts.readForExport();
+
     expect(result.ok && result.value).toBe((w.phase() as { doc: ContractsFile }).doc);
     expect(w.calls('readText', '.contracts.json')).toHaveLength(reads);
   });
@@ -1188,14 +1331,17 @@ describe('readForExport', () => {
   it('not loaded: reads around the store and leaves the phase alone', async () => {
     const w = await world();
     const result = await w.open().contracts.readForExport();
+
     expect(result).toEqual({ ok: true, value: DOC(w.alphaId) });
     expect(w.phase().kind).toBe('unloaded');
   });
 
   it('no file and no promise: null; no file while the index promises: not_found with the path', async () => {
     const none = await world({ c: null, index: { e1: 0, e2: 0 } });
+
     expect(await none.open().contracts.readForExport()).toEqual({ ok: true, value: null });
     const promised = await world({ c: null });
+
     expect(await promised.open().contracts.readForExport()).toEqual({
       ok: false,
       error: { code: 'not_found', path: promised.cPath },
@@ -1205,18 +1351,22 @@ describe('readForExport', () => {
   it('the blocking outcomes are errors with the path', async () => {
     const corrupt = await world({ c: 'not json' });
     const bad = await corrupt.open().contracts.readForExport();
+
     expect(!bad.ok && bad.error).toMatchObject({ code: 'corrupt', path: corrupt.cPath });
     const newer = await world({ c: JSON.stringify({ ...DOC('x'), formatVersion: 99 }) });
     const tooNew = await newer.open().contracts.readForExport();
+
     expect(!tooNew.ok && tooNew.error).toMatchObject({ code: 'newer_version', path: newer.cPath });
     const taken = await world({ conflict: true, c: null });
     const conflict = await taken.open().contracts.readForExport();
+
     expect(!conflict.ok && conflict.error).toMatchObject({
       code: 'contracts_path_conflict',
       path: taken.cPath,
     });
     const foreign = await world({ second: true, c: ({ beta }) => DOC(beta) });
     const other = await foreign.open().contracts.readForExport();
+
     expect(!other.ok && other.error).toMatchObject({
       code: 'schema_mismatch',
       path: foreign.cPath,
@@ -1229,6 +1379,7 @@ describe('the fixture', () => {
   it('control: the file the tests plant is a document of this schema for `loadContracts`', async () => {
     const w = await world();
     const loaded = unwrap(await loadContracts(w.storage, w.project, w.alphaId));
+
     expect(loaded.kind).toBe('ours');
   });
 });
@@ -1237,6 +1388,7 @@ describe('the base `ours` remembers its file (SSD-789)', () => {
   it('the path of the schema was corrected onto the contracts of another schema: the write is refused', async () => {
     const w = await world({ second: true });
     const { contracts, persistence } = w.open();
+
     await contracts.enter();
     const schemas = (name: string) => w.storage.join(w.project.dir, 'schemas', name);
     const manifest = w.storage.join(w.project.dir, 'project.json');
@@ -1244,6 +1396,7 @@ describe('the base `ours` remembers its file (SSD-789)', () => {
     // elsewhere: the schema files were swapped and project.json corrected, the contracts files stayed
     const raw = JSON.parse(await w.storage.readText(manifest)) as { schemas: { file: string }[] };
     const [alpha, beta] = raw.schemas;
+
     [alpha!.file, beta!.file] = [beta!.file, alpha!.file];
     await w.storage.writeText(manifest, JSON.stringify(raw));
     await w.storage.writeText(schemas('beta.contracts.json'), theirs);
@@ -1261,34 +1414,43 @@ describe('the base `ours` remembers its file (SSD-789)', () => {
 describe('after a refusal the file is read before every write until one passes (G-39)', () => {
   const entered = async () => {
     const w = await world({ second: true });
+
     await w.open().contracts.enter();
     const theirs = serializeContracts(DOC(w.betaId));
     const manifest = w.storage.join(w.project.dir, 'project.json');
+
     return { w, theirs, manifest };
   };
+
   /** Runs `act` right after each of the next `times` writes of the contracts of Alpha. */
   const afterWrites = (w: World, times: number, act: () => Promise<void>) => {
     const real = w.storage.writeText.bind(w.storage);
     let left = times;
+
     w.storage.writeText = async (path, text) => {
       await real(path, text);
+
       if (path === w.cPath && left > 0) {
         left -= 1;
         await act();
       }
     };
   };
+
   const dropEntry = async (w: World, manifest: string) => {
     const raw = JSON.parse(await w.storage.readText(manifest)) as { schemas: { id: string }[] };
+
     raw.schemas = raw.schemas.filter((entry) => entry.id !== w.alphaId);
     await w.storage.inner.writeText(manifest, JSON.stringify(raw));
   };
+
   const readsOfC = (w: World, from: number) =>
     w.storage.log.slice(from).filter((c) => c.path === w.cPath && c.op.startsWith('read')).length;
 
   it('schema_mismatch: the next save does not write over the file either', async () => {
     const { w, theirs, manifest } = await entered();
     const { persistence } = w.open();
+
     afterWrites(w, 1, async () => {
       await dropEntry(w, manifest);
       await w.storage.inner.writeText(w.cPath, theirs);
@@ -1306,6 +1468,7 @@ describe('after a refusal the file is read before every write until one passes (
     await persistence.save();
     expect(persistence.lastError).toBeNull();
     const mark = w.storage.log.length;
+
     editTitle(w, 'Newer');
     await persistence.save();
     expect(persistence.lastError).toBeNull();
@@ -1315,6 +1478,7 @@ describe('after a refusal the file is read before every write until one passes (
   it('io on project.json with nothing written: what appeared meanwhile is read, not written over', async () => {
     const { w, theirs, manifest } = await entered();
     const { persistence } = w.open();
+
     afterWrites(w, 2, async () => {
       await dropEntry(w, manifest);
       await w.storage.inner.remove(w.cPath);
@@ -1336,6 +1500,7 @@ describe('after a refusal the file is read before every write until one passes (
     const { w, manifest } = await entered();
     const { persistence } = w.open();
     const newer = JSON.stringify({ formatVersion: 99, schemaId: 'sch_gone', edges: {} });
+
     afterWrites(w, 1, async () => {
       await dropEntry(w, manifest);
       await w.storage.inner.writeText(w.cPath, newer);
@@ -1354,6 +1519,7 @@ describe('after a refusal the file is read before every write until one passes (
   const failReadOfRepeat = (w: World, manifest: string) => {
     const real = w.storage.readText.bind(w.storage);
     let reads = 0;
+
     w.storage.readText = (path) =>
       path === manifest && ++reads === 2
         ? Promise.reject(new StorageError('io', 'Injected readText failure', { path }))
@@ -1369,6 +1535,7 @@ describe('after a refusal the file is read before every write until one passes (
       const { w, manifest } = await entered();
       const { persistence } = w.open();
       const other = serializeContracts(DOC(live ? w.betaId : 'sch_gone'));
+
       afterWrites(w, 1, async () => {
         await dropEntry(w, manifest);
         await w.storage.inner.writeText(w.cPath, other);
@@ -1389,14 +1556,19 @@ describe('after a refusal the file is read before every write until one passes (
       const texts = await Promise.all(
         names.map((name) => w.storage.readText(w.storage.join(w.project.dir, 'schemas', name))),
       );
+
       expect(texts).toContain(other);
-      if (live) expect(await w.onDisk()).toBe(other);
+
+      if (live) {
+        expect(await w.onDisk()).toBe(other);
+      }
     },
   );
 
   it('no space on the repeat: the next save reads the file before it writes', async () => {
     const { w, manifest } = await entered();
     const { persistence } = w.open();
+
     afterWrites(w, 1, async () => {
       await dropEntry(w, manifest);
       await w.storage.inner.remove(w.cPath);
@@ -1407,6 +1579,7 @@ describe('after a refusal the file is read before every write until one passes (
     expect(persistence.lastError).toMatchObject({ projectError: { code: 'io', path: w.cPath } });
 
     const mark = w.storage.log.length;
+
     await persistence.save();
 
     expect(persistence.lastError).toBeNull();
@@ -1419,12 +1592,14 @@ describe('after a refusal the file is read before every write until one passes (
   ] as const)('an ordinary refusal (%s) leaves the base: nothing is read', async (_title, op) => {
     const { w, manifest } = await entered();
     const { persistence } = w.open();
+
     w.storage.failOn(op, op === 'writeText' ? w.cPath : manifest);
     editTitle(w, 'New');
     await persistence.save();
     expect(persistence.lastError).toBeInstanceOf(ProjectOpError);
 
     const mark = w.storage.log.length;
+
     await persistence.save();
 
     expect(persistence.lastError).toBeNull();
@@ -1443,14 +1618,17 @@ describe('after a repeat that was refused (SSD-864)', () => {
   const afterWrite = (w: World, act: () => Promise<void>) => {
     const real = w.storage.writeText.bind(w.storage);
     let armed = true;
+
     w.storage.writeText = async (path, text) => {
       await real(path, text);
+
       if (path === w.cPath && armed) {
         armed = false;
         await act();
       }
     };
   };
+
   const readEntries = async (w: World) =>
     JSON.parse(await w.storage.inner.readText(manifestOf(w))) as Project['manifest'];
   /** Another program takes the entry of Alpha and its schema file away; the answer puts both back. */
@@ -1459,27 +1637,33 @@ describe('after a repeat that was refused (SSD-864)', () => {
     const manifest = await inner.readText(manifestOf(w));
     const schema = await inner.readText(schemaFile(w, 'alpha.json'));
     const raw = await readEntries(w);
+
     raw.schemas = raw.schemas.filter((entry) => entry.id !== w.alphaId);
     await inner.writeText(manifestOf(w), JSON.stringify(raw));
     await inner.remove(schemaFile(w, 'alpha.json'));
+
     return async () => {
       await inner.writeText(manifestOf(w), manifest);
       await inner.writeText(schemaFile(w, 'alpha.json'), schema);
     };
   };
+
   /** The schema file alone goes under a new name, where the contracts cannot be written. */
   const moveSchema = async (w: World) => {
     const { inner } = w.storage;
     const moved = schemaFile(w, 'moved.json');
+
     await inner.writeText(moved, await inner.readText(schemaFile(w, 'alpha.json')));
     await inner.remove(schemaFile(w, 'alpha.json'));
     const raw = await readEntries(w);
+
     raw.schemas = raw.schemas.map((entry) =>
       entry.id === w.alphaId ? { ...entry, file: 'schemas/moved.json' } : entry,
     );
     await inner.writeText(manifestOf(w), JSON.stringify(raw));
     w.storage.failOn('writeText', schemaFile(w, 'moved.contracts.json'));
   };
+
   const addContract = (w: World, id: string) =>
     w
       .open()
@@ -1493,12 +1677,15 @@ describe('after a repeat that was refused (SSD-864)', () => {
     ])('%s: the next write does not overwrite a file %s put at the path', async (code) => {
       const w = await world({ second: true, ...(operation === 'a write' ? {} : { c: 'x' }) });
       const { contracts, persistence } = w.open();
+
       await contracts.enter();
       let restore = async () => {};
+
       afterWrite(w, async () => {
         restore = await takeAway(w);
         w.storage.failOn('writeText', w.cPath);
       });
+
       if (operation === 'a write') {
         editTitle(w, 'New');
         await persistence.save();
@@ -1506,12 +1693,14 @@ describe('after a repeat that was refused (SSD-864)', () => {
       } else {
         expect(await contracts.startOver()).not.toBeNull();
       }
+
       w.storage.clearFailures();
       await restore();
       const theirs =
         code === 'schema_mismatch'
           ? serializeContracts(DOC(w.betaId))
           : JSON.stringify({ formatVersion: 99, schemaId: w.betaId, edges: {} });
+
       await w.storage.inner.writeText(w.cPath, theirs);
 
       addContract(w, 'n1');
@@ -1527,6 +1716,7 @@ describe('after a repeat that was refused (SSD-864)', () => {
     async (next) => {
       const w = await world({ c: null, index: { e1: 0, e2: 0 } });
       const { contracts, persistence } = w.open();
+
       await contracts.enter();
       await w.storage.writeText(w.cPath, 'not json');
       addContract(w, 'n1');
@@ -1535,9 +1725,13 @@ describe('after a repeat that was refused (SSD-864)', () => {
       expect(persistence.lastError).toMatchObject({ contractsWritten: false });
       expect(w.session.getSnapshot().notice).toBeNull();
       const copies = await copiesOf(w);
+
       expect(copies).toHaveLength(1);
 
-      if (next !== 'passes') w.storage.failOn('writeText', manifestOf(w));
+      if (next !== 'passes') {
+        w.storage.failOn('writeText', manifestOf(w));
+      }
+
       await persistence.save();
 
       expect(await copiesOf(w)).toEqual(copies);
@@ -1557,8 +1751,10 @@ describe('after a repeat that was refused (SSD-864)', () => {
   it('"Start over" answered "not written" after a copy: the next one makes none and names that copy, once', async () => {
     const w = await world({ c: 'not json' });
     const { contracts, persistence } = w.open();
+
     await contracts.enter();
     let restore = async () => {};
+
     afterWrite(w, async () => {
       restore = await takeAway(w);
       await w.storage.inner.remove(w.cPath);
@@ -1566,6 +1762,7 @@ describe('after a repeat that was refused (SSD-864)', () => {
     expect(await contracts.startOver()).toBeNull();
     expect(w.session.getSnapshot().notice).toBeNull();
     const copies = await copiesOf(w);
+
     expect(copies).toHaveLength(1);
     await restore();
 
@@ -1586,10 +1783,12 @@ describe('after a repeat that was refused (SSD-864)', () => {
   it('the next write takes the same copy for the same bytes: one message, and none after it', async () => {
     const w = await world({ c: null, index: { e1: 0, e2: 0 } });
     const { contracts, persistence } = w.open();
+
     await contracts.enter();
     await w.storage.writeText(w.cPath, 'not json');
     addContract(w, 'n1');
     let restore = async () => {};
+
     afterWrite(w, async () => {
       restore = await takeAway(w);
       await w.storage.inner.writeText(w.cPath, 'not json');
@@ -1599,6 +1798,7 @@ describe('after a repeat that was refused (SSD-864)', () => {
     expect(persistence.lastError).toMatchObject({ contractsWritten: false });
     expect(w.session.getSnapshot().notice).toBeNull();
     const copies = await copiesOf(w);
+
     expect(copies).toHaveLength(1);
     w.storage.clearFailures();
     await restore();
@@ -1626,10 +1826,13 @@ describe('startOver: a refused read is told, a refused write is left to the pane
   ])('%s cannot be read: told with its path', async (_label, pathOf) => {
     const w = await world({ c: 'not json' });
     const { contracts } = w.open();
+
     await contracts.enter();
     const path = pathOf(w);
+
     w.storage.failOn('readBytes', path);
     const refused = vi.fn();
+
     expect(await contracts.startOver(refused)).toBeNull();
     expect(refused).toHaveBeenCalledWith(
       expect.objectContaining({ code: 'io', reading: true, path }),
@@ -1639,9 +1842,11 @@ describe('startOver: a refused read is told, a refused write is left to the pane
   it('the copy cannot be written: nothing is told', async () => {
     const w = await world({ c: 'not json' });
     const { contracts } = w.open();
+
     await contracts.enter();
     w.storage.failOn('writeBytes', (path) => path.endsWith('.bak.json'));
     const refused = vi.fn();
+
     expect(await contracts.startOver(refused)).toBeNull();
     expect(refused).not.toHaveBeenCalled();
   });
@@ -1661,11 +1866,14 @@ describe('the save of a removed schema with nothing edited only adds what the di
     const manifest = await disk.readText(path.manifest);
     const sheet = await disk.readText(path.sheet);
     const contracts = await disk.readText(path.contracts);
+
     if (loaded) {
       await w.open().contracts.enter();
       expect(w.phase().kind).toBe('ready');
     }
+
     const raw = JSON.parse(manifest) as { schemas: { id: string }[] };
+
     raw.schemas = raw.schemas.filter((e) => e.id !== w.alphaId);
     await disk.writeText(path.manifest, JSON.stringify(raw));
     await disk.remove(path.sheet);
@@ -1684,15 +1892,23 @@ describe('the save of a removed schema with nothing edited only adds what the di
       await press();
       expect(status()).toBe('error');
     };
+
     const bring = async (files: ('sheet' | 'contracts')[], record = false) => {
-      for (const file of files) await disk.writeText(path[file], other[file]);
-      if (record) await disk.writeText(path.manifest, manifest);
+      for (const file of files) {
+        await disk.writeText(path[file], other[file]);
+      }
+
+      if (record) {
+        await disk.writeText(path.manifest, manifest);
+      }
     };
+
     const read = (file: keyof typeof path) => disk.readText(path[file]);
     const listed = async () =>
       (JSON.parse(await read('manifest')) as { schemas: { id: string }[] }).schemas.some(
         (e) => e.id === w.alphaId,
       );
+
     return { w, disk, path, other, press, refused, bring, read, listed, status };
   }
 
@@ -1700,9 +1916,11 @@ describe('the save of a removed schema with nothing edited only adds what the di
     'refused half way, then all of it came back: nothing changes (contracts loaded: %s)',
     async (loaded) => {
       const s = await lost(loaded);
+
       await s.refused();
       await s.bring(['sheet', 'contracts'], true);
       const record = await s.read('manifest');
+
       await s.press();
       expect(await s.read('sheet')).toBe(s.other.sheet);
       expect(await s.read('contracts')).toBe(s.other.contracts);
@@ -1717,6 +1935,7 @@ describe('the save of a removed schema with nothing edited only adds what the di
 
   it('the files alone came back: the record is written, they stay', async () => {
     const s = await lost(true);
+
     await s.bring(['sheet', 'contracts']);
     await s.press();
     expect(await s.listed()).toBe(true);
@@ -1729,6 +1948,7 @@ describe('the save of a removed schema with nothing edited only adds what the di
 
   it('the sheet alone came back: the loaded contracts are written beside it', async () => {
     const s = await lost(true);
+
     await s.bring(['sheet']);
     await s.press();
     expect(await s.listed()).toBe(true);
@@ -1739,6 +1959,7 @@ describe('the save of a removed schema with nothing edited only adds what the di
 
   it('refused and nothing came back: the next press adds the rest and keeps the written sheet', async () => {
     const s = await lost(true);
+
     await s.refused();
     await s.press();
     expect(await s.listed()).toBe(true);
@@ -1751,6 +1972,7 @@ describe('the save of a removed schema with nothing edited only adds what the di
 
   it('refused on the record alone: no file is touched, and the next press writes it', async () => {
     const s = await lost(true);
+
     await s.bring(['sheet', 'contracts']);
     await s.refused();
     expect(await s.listed()).toBe(false);
@@ -1763,6 +1985,7 @@ describe('the save of a removed schema with nothing edited only adds what the di
 
   it('edited between the presses: the save is the usual one', async () => {
     const s = await lost(true);
+
     await s.refused();
     await s.bring(['sheet', 'contracts'], true);
     moveNode(s.w);
@@ -1775,9 +1998,11 @@ describe('the save of a removed schema with nothing edited only adds what the di
 
   it('an edit undone to the pressed state is no edit', async () => {
     const s = await lost(true);
+
     await s.refused();
     await s.bring(['sheet', 'contracts'], true);
     const store = s.w.open().store;
+
     moveNode(s.w);
     store.getState().undo();
     await s.press();
@@ -1795,17 +2020,23 @@ describe('the save of a removed schema with nothing edited only adds what the di
     const { log } = s.w.storage;
     const from = log.length;
     const push = log.push.bind(log);
+
     log.push = (...calls) => {
-      if (log.length - from > 300) throw new Error('more than 300 calls');
+      if (log.length - from > 300) {
+        throw new Error('more than 300 calls');
+      }
+
       return push(...calls);
     };
   };
+
   /** The sheet that the project names for Alpha. */
   const named = async (s: Awaited<ReturnType<typeof lost>>) => {
     const raw = JSON.parse(await s.read('manifest')) as {
       schemas: { id: string; file: string }[];
     };
     const { file } = raw.schemas.find((e) => e.id === s.w.alphaId)!;
+
     return s.disk.readText(`${s.w.session.getSnapshot().project.dir}/${file}`);
   };
 
@@ -1813,19 +2044,28 @@ describe('the save of a removed schema with nothing edited only adds what the di
     'a sheet file that does not say whose it is is not X (G-57): %s',
     async (how) => {
       const s = await lost(true);
+
       await s.disk.writeText(s.path.sheet, DAMAGED);
       await s.bring(['contracts'], how === 'entry');
-      if (how === 'no project.json') await s.disk.remove(s.path.manifest);
+
+      if (how === 'no project.json') {
+        await s.disk.remove(s.path.manifest);
+      }
+
       guard(s);
       await s.press();
       expect(s.status()).toBe('saved');
       expect(JSON.parse(await named(s))).toMatchObject({ id: s.w.alphaId });
-      if (how === 'no entry') expect(await s.read('sheet')).toBe(DAMAGED);
+
+      if (how === 'no entry') {
+        expect(await s.read('sheet')).toBe(DAMAGED);
+      }
     },
   );
 
   it('a damaged sheet, project.json refused: the next press passes', async () => {
     const s = await lost(true);
+
     await s.disk.writeText(s.path.sheet, DAMAGED);
     await s.bring(['contracts'], true);
     guard(s);
@@ -1838,18 +2078,22 @@ describe('the save of a removed schema with nothing edited only adds what the di
 
   it('no sheet, other contracts beside: they are copied, then written from the window (G-56)', async () => {
     const s = await lost(true);
+
     await s.bring(['contracts']);
     await s.press();
     expect(s.status()).toBe('saved');
     expect(await s.read('contracts')).not.toContain('/returned');
     const [copy, ...more] = await copies(s);
+
     expect(more).toEqual([]);
     const dir = s.w.session.getSnapshot().project.dir;
+
     expect(await s.disk.readText(`${dir}/schemas/${copy}`)).toBe(s.other.contracts);
   });
 
   it('the write of those contracts refused: the next press makes no second copy', async () => {
     const s = await lost(true);
+
     await s.bring(['contracts']);
     s.w.storage.failOn('writeText', s.path.contracts);
     await s.press();
@@ -1870,22 +2114,27 @@ describe('the contracts of an edge that is not in the schema (SSD-893)', () => {
       c: ({ alpha }) => DOC(alpha, list),
     });
     const there = await w.storage.inner.readText(w.cPath);
+
     await w.open().contracts.enter();
     const copies = async () => (await w.fileNames()).filter((n) => n.endsWith('.bak.json'));
     const save = async (title: string) => {
       editTitle(w, title);
       await w.open().persistence.save();
     };
+
     return { w, there, copies, save };
   };
+
   const path = (w: World, name: string) => w.storage.join(w.project.dir, 'schemas', name);
   const reads = (w: World) =>
     w.calls('readText', '.contracts.json').length + w.calls('readBytes', '.contracts.json').length;
 
   it('the first write copies the file and tells it once; later writes read and copy nothing', async () => {
     const { w, there, copies, save } = await entered();
+
     await save('one');
     const [copy] = await copies();
+
     expect(await w.storage.readText(path(w, copy!))).toBe(there);
     expect(w.session.getSnapshot().notice).toEqual({
       kind: 'contractsAside',
@@ -1903,6 +2152,7 @@ describe('the contracts of an edge that is not in the schema (SSD-893)', () => {
 
   it('the copy put back over the file is copied again before the next write', async () => {
     const { w, there, copies, save } = await entered();
+
     await save('one');
     await w.storage.inner.writeText(w.cPath, there);
     await save('two');
@@ -1912,6 +2162,7 @@ describe('the contracts of an edge that is not in the schema (SSD-893)', () => {
 
   it('a copy that fails keeps the file; the repeat makes it', async () => {
     const { w, there, copies, save } = await entered();
+
     w.storage.failOn('writeBytes', (p) => p.endsWith('.bak.json'));
     await save('one');
     expect(await w.storage.inner.readText(w.cPath)).toBe(there);
@@ -1923,6 +2174,7 @@ describe('the contracts of an edge that is not in the schema (SSD-893)', () => {
 
   it('a write that fails after the copy tells it, with its reason, when the repeat lands', async () => {
     const { w, copies, save } = await entered();
+
     w.storage.failOn('writeText', (p) => p === w.cPath);
     await save('one');
     expect(w.session.getSnapshot().notice).toBeNull();
@@ -1933,6 +2185,7 @@ describe('the contracts of an edge that is not in the schema (SSD-893)', () => {
 
   it('nothing to lose: one read, one write per save, no copy', async () => {
     const { w, copies, save } = await entered({ e1: [http('c1')], gone: [] });
+
     await save('one');
     await save('two');
     expect(await copies()).toEqual([]);
@@ -1945,6 +2198,7 @@ describe('the contracts of an edge that is not in the schema (SSD-893)', () => {
       e2: [http('c2')],
       gone: [http('g')],
     });
+
     await save('one');
     w.session.report(null);
     w.open()
@@ -1958,6 +2212,7 @@ describe('the contracts of an edge that is not in the schema (SSD-893)', () => {
 describe('whose the copied file was (SSD-968)', () => {
   const beta = { owner: 'Beta', file: 'beta.contracts.json' };
   const noIndex = { e1: 0, e2: 0 };
+
   type World = Awaited<ReturnType<typeof world>>;
   const copiesOf = async (w: World) =>
     (await w.fileNames())
@@ -1988,12 +2243,15 @@ describe('whose the copied file was (SSD-968)', () => {
     async (_, there, other) => {
       const w = await world({ second: true, c: null, index: noIndex });
       const { contracts, persistence } = w.open();
+
       await contracts.enter();
       const text = there(w);
+
       await w.storage.writeText(w.cPath, text);
       addContract(w, 'n1');
       await persistence.save();
       const [copy] = await copiesOf(w);
+
       expect(await w.storage.readText(copy!)).toBe(text);
       expect(w.session.getSnapshot().notice).toEqual({
         kind: 'contractsAside',
@@ -2006,6 +2264,7 @@ describe('whose the copied file was (SSD-968)', () => {
   it('the write failed after the copy: the owner waits with the path, the file gone by then', async () => {
     const w = await world({ second: true, c: null, index: noIndex });
     const { contracts, persistence } = w.open();
+
     await contracts.enter();
     await w.storage.writeText(w.cPath, serializeContracts(DOC(w.betaId)));
     addContract(w, 'n1');
@@ -2016,6 +2275,7 @@ describe('whose the copied file was (SSD-968)', () => {
     await w.storage.remove(w.cPath);
     await persistence.save();
     const copies = await copiesOf(w);
+
     expect(copies).toHaveLength(1);
     expect(w.session.getSnapshot().notice).toEqual({
       kind: 'contractsAside',
@@ -2031,13 +2291,18 @@ describe('whose the copied file was (SSD-968)', () => {
   ] as const)('"Start over" on %s', async (_, c, appears, kind) => {
     const w = await world({ second: true, c });
     const { contracts } = w.open();
+
     await contracts.enter();
-    if (appears !== null)
+
+    if (appears !== null) {
       await w.storage.writeText(
         w.cPath,
         serializeContracts(DOC(appears === 'beta' ? w.betaId : 'sch_gone')),
       );
+    }
+
     const started = await contracts.startOver();
+
     expect(w.session.getSnapshot().notice).toEqual({
       kind,
       path: started!.copy,
@@ -2048,9 +2313,11 @@ describe('whose the copied file was (SSD-968)', () => {
   it('"Start over" on its own file with an edge the schema does not have: the plain message (G-12)', async () => {
     const w = await world({ c: 'not json' });
     const { contracts } = w.open();
+
     await contracts.enter();
     await w.storage.writeText(w.cPath, serializeContracts(DOC(w.alphaId, { gone: [http('x')] })));
     const started = await contracts.startOver();
+
     expect(w.session.getSnapshot().notice).toEqual({
       kind: 'contractsStartedOver',
       path: started!.copy,

@@ -56,25 +56,46 @@ async function leaveOwners(
   damaged: ProjectError,
 ): Promise<ManifestRead> {
   const byFile = new Map<string, Entry[]>();
-  for (const entry of manifest.schemas)
+
+  for (const entry of manifest.schemas) {
     byFile.set(entry.file, [...(byFile.get(entry.file) ?? []), entry]);
+  }
+
   const groups = [...byFile].filter(([, entries]) => entries.length > 1);
-  if (!groups.every(([file]) => isSchemaPath(file))) return fail(damaged);
+
+  if (!groups.every(([file]) => isSchemaPath(file))) {
+    return fail(damaged);
+  }
 
   const removed = new Set<Entry>();
   const shared: SharedFile[] = [];
+
   for (const [file, entries] of groups) {
     const first = entries[0]!;
     const read = await schemaFileOwner(adapter, adapter.join(dir, file), first.id);
-    if (!read.ok) return read;
+
+    if (!read.ok) {
+      return read;
+    }
+
     const owner = read.value;
     const kept = keptEntry(owner, entries);
-    if (kept === undefined) return fail(damaged);
+
+    if (kept === undefined) {
+      return fail(damaged);
+    }
+
     const others = entries.filter((entry) => entry !== kept);
-    for (const entry of others) removed.add(entry);
+
+    for (const entry of others) {
+      removed.add(entry);
+    }
+
     shared.push({ file, kept: kept.name, removed: others.map((entry) => entry.name) });
   }
+
   const schemas = manifest.schemas.filter((entry) => !removed.has(entry));
+
   return { ok: true, value: { ...manifest, schemas }, shared };
 }
 
@@ -90,15 +111,27 @@ async function parseManifest(
   id?: string,
 ): Promise<ManifestRead> {
   const text = await attempt(path, () => adapter.readText(path));
-  if (!text.ok) return text;
+
+  if (!text.ok) {
+    return text;
+  }
+
   let parsed = parseProjectFile(text.value);
   let damaged: ProjectError | undefined;
+
   if (!parsed.ok && parsed.errors.every((error) => error.code === 'duplicate_file')) {
     damaged = fromFormat(parsed, path);
     parsed = parseProjectFile(text.value, undefined, true);
   }
-  if (!parsed.ok) return fail(fromFormat(parsed, path));
-  if (id !== undefined && parsed.data.id !== id) return fail({ code: 'project_mismatch', path });
+
+  if (!parsed.ok) {
+    return fail(fromFormat(parsed, path));
+  }
+
+  if (id !== undefined && parsed.data.id !== id) {
+    return fail({ code: 'project_mismatch', path });
+  }
+
   return damaged ? leaveOwners(adapter, dir, parsed.data, damaged) : ok(parsed.data);
 }
 
@@ -118,11 +151,21 @@ export async function readManifestOnDisk(
 ): Promise<ProjectResult<ProjectFile | null>> {
   const path = manifestPath(adapter, dir);
   const read = await parseManifest(adapter, path, dir, id);
-  if (read.ok) return ok(read.value);
+
+  if (read.ok) {
+    return ok(read.value);
+  }
+
   const { code } = read.error;
-  if (code === 'not_found') return ok(null);
-  if (code === 'corrupt' || code === 'newer_version' || code === 'io')
+
+  if (code === 'not_found') {
+    return ok(null);
+  }
+
+  if (code === 'corrupt' || code === 'newer_version' || code === 'io') {
     return fail({ code: 'manifest_unreadable', reason: code, path });
+  }
+
   return read;
 }
 
@@ -191,13 +234,26 @@ async function missingEntry(
   entry: Entry,
 ): Promise<'back' | 'gone' | 'foreign'> {
   // nothing outside schemas/ is ever read
-  if (!isSchemaPath(entry.file)) return 'back';
+  if (!isSchemaPath(entry.file)) {
+    return 'back';
+  }
+
   const owner = await schemaFileOwner(adapter, adapter.join(dir, entry.file), entry.id);
   // a name given by the id proves nothing: the entry comes back only with its own file
   const byId = namedByOwnId(entry);
-  if (!owner.ok) return byId ? 'gone' : 'back';
-  if (owner.value.kind === 'absent') return 'gone';
-  if (byId && owner.value.kind === 'unknown') return 'foreign';
+
+  if (!owner.ok) {
+    return byId ? 'gone' : 'back';
+  }
+
+  if (owner.value.kind === 'absent') {
+    return 'gone';
+  }
+
+  if (byId && owner.value.kind === 'unknown') {
+    return 'foreign';
+  }
+
   return owner.value.kind === 'foreign' ? 'foreign' : 'back';
 }
 
@@ -215,12 +271,18 @@ export function mergeDiskEntries(
   removedId?: string,
   own?: ManifestChange['own'],
 ): ProjectFile {
-  if (disk === null) return manifest;
+  if (disk === null) {
+    return manifest;
+  }
+
   const mine = manifest.schemas.find((entry) => entry.id === own?.id);
   const fromDisk = disk.schemas
     .filter((entry) => entry.id !== removedId)
     .map((entry) => {
-      if (mine === undefined || entry.id !== mine.id) return entry;
+      if (mine === undefined || entry.id !== mine.id) {
+        return entry;
+      }
+
       return { ...entry, ...Object.fromEntries((own?.sets ?? []).map((key) => [key, mine[key]])) };
     });
   const known = new Set(fromDisk.map((entry) => entry.id));
@@ -228,6 +290,7 @@ export function mergeDiskEntries(
     (entry) => !known.has(entry.id) && entry.id !== removedId,
   );
   const root = disk.id === manifest.id ? { ...disk, updatedAt: manifest.updatedAt } : manifest;
+
   return { ...root, schemas: [...fromDisk, ...missing] };
 }
 
@@ -255,8 +318,11 @@ async function merge(
   const others = disk.schemas.filter((entry) => entry.id !== removedId);
   const copy = manifest.schemas.find((entry) => entry.id === own?.id);
   const theirs = others.find((entry) => entry.id === own?.id);
-  if (own?.moved && copy && theirs && theirs.file !== copy.file)
+
+  if (own?.moved && copy && theirs && theirs.file !== copy.file) {
     return own.moved(copy.file, theirs.file);
+  }
+
   const merged = mergeDiskEntries(manifest, disk, removedId, own);
   const all = merged.schemas;
   const fromDisk = all.slice(0, others.length);
@@ -268,16 +334,25 @@ async function merge(
   // the files of the missing entries that are written: no second entry gets one
   const claimed = new Set<string>();
   let mine = missing.find((entry) => entry.id === own?.id);
+
   if (mine !== undefined) {
     if (onTaken && (held(mine.file) || (!own?.fileAlone && contractsHeld(mine.file)))) {
       const file = await onTaken(disk);
-      if (!file.ok) return file;
+
+      if (!file.ok) {
+        return file;
+      }
+
       mine = { ...mine, file: file.value };
     } else if (own?.moved) {
       // lost since the first read, and the file the operation wrote with it: no entry comes back without it (G-57)
       const gone = own.seen && (await missingEntry(adapter, dir, mine)) !== 'back';
-      if (gone || (own.stillThere && !(await own.stillThere()))) return own.moved(mine.file);
+
+      if (gone || (own.stillThere && !(await own.stillThere()))) {
+        return own.moved(mine.file);
+      }
     }
+
     claimed.add(mine.file);
   }
 
@@ -286,33 +361,49 @@ async function merge(
   const gone: string[] = [];
   // every name in use: a free name for an entry that stays in memory is none of these
   const named: { file: string }[] = [...disk.schemas, ...manifest.schemas];
-  if (mine !== undefined) named.push(mine);
+
+  if (mine !== undefined) {
+    named.push(mine);
+  }
+
   for (const entry of missing) {
     if (mine !== undefined && entry.id === mine.id) {
       written.push(mine);
       kept.push(mine);
       continue;
     }
+
     let state =
       held(entry.file) || claimed.has(entry.file)
         ? 'foreign'
         : await missingEntry(adapter, dir, entry);
-    if (state === 'gone' && contractsHeld(entry.file)) state = 'foreign';
-    if (state !== 'back') gone.push(entry.id);
+
+    if (state === 'gone' && contractsHeld(entry.file)) {
+      state = 'foreign';
+    }
+
+    if (state !== 'back') {
+      gone.push(entry.id);
+    }
+
     if (state === 'back') {
       claimed.add(entry.file);
       written.push(entry);
     }
+
     if (state !== 'foreign') {
       kept.push(entry);
       continue;
     }
+
     // when no name could be looked for on disk, it is one that is the entry's own by its id
     const free = await nextFreeFile(adapter, dir, entry.file, named, entry.id);
     const moved = { ...entry, file: free.ok ? free.value : fileByOwnId(entry, named) };
+
     named.push(moved);
     kept.push(moved);
   }
+
   return ok({
     written: { ...merged, schemas: written },
     kept: { ...merged, schemas: kept },
@@ -334,11 +425,17 @@ export async function lostSchemas(
   const held = heldBySchema(disk.schemas);
   const known = new Set(disk.schemas.map((entry) => entry.id));
   const lost: string[] = [];
+
   for (const entry of manifest.schemas) {
-    if (known.has(entry.id)) continue;
-    if (held(entry.file) || (await missingEntry(adapter, dir, entry)) !== 'back')
+    if (known.has(entry.id)) {
+      continue;
+    }
+
+    if (held(entry.file) || (await missingEntry(adapter, dir, entry)) !== 'back') {
       lost.push(entry.id);
+    }
   }
+
   return lost;
 }
 
@@ -348,8 +445,12 @@ export function withLost<R extends ProjectResult<unknown>>(
   gone: readonly string[],
   asked?: string,
 ): R | ProjectResult<never> {
-  if (result.ok || gone.length === 0) return result;
+  if (result.ok || gone.length === 0) {
+    return result;
+  }
+
   const removed = asked !== undefined && gone.includes(asked);
+
   return fail({ ...result.error, gone, ...(removed ? { removed: true as const } : {}) });
 }
 
@@ -373,28 +474,45 @@ export async function writeManifest(
 ): Promise<ProjectResult<Project>> {
   const path = manifestPath(adapter, dir);
   const onDisk = await readManifestOnDisk(adapter, dir, manifest.id);
-  if (!onDisk.ok) return onDisk;
+
+  if (!onDisk.ok) {
+    return onDisk;
+  }
+
   // without `project.json` every entry comes back with this write
   const all = manifest.schemas.map((entry) => entry.id);
   let next = { written: manifest, kept: manifest, restored: all, gone: [] as string[] };
+
   if (onDisk.value !== null) {
     const removed = onDisk.value.schemas.find((entry) => entry.id === removedId);
+
     // the files of this entry are removed next: its path passes the check of `locate`
-    if (removed !== undefined && !isSchemaPath(removed.file))
+    if (removed !== undefined && !isSchemaPath(removed.file)) {
       return fail({
         code: 'unsafe_path',
         path: adapter.join(dir, removed.file),
         schemaId: removed.id,
       });
+    }
+
     change.onRemoved?.(removed?.file ?? null);
     const merged = await merge(adapter, dir, manifest, onDisk.value, removedId, change);
-    if (!merged.ok) return merged;
+
+    if (!merged.ok) {
+      return merged;
+    }
+
     next = merged.value;
   }
+
   const text = serializeProject(next.written);
   const written = await attempt(path, () => adapter.writeText(path, text));
   const { kept, restored, gone } = next;
-  if (!written.ok) return withLost(written, gone);
+
+  if (!written.ok) {
+    return withLost(written, gone);
+  }
+
   return {
     ok: true,
     value: { dir, manifest: kept },
@@ -423,25 +541,39 @@ export async function repeatIfMoved<R>(
   const refuse = () => fail({ code: 'io', path: manifestPath(adapter, dir) });
   const first = await run((wrote) => {
     left.file = wrote;
+
     return refuse();
   });
-  if (left.file === undefined) return { result: first };
+
+  if (left.file === undefined) {
+    return { result: first };
+  }
+
   const result = await run(refuse);
   const project = done(result);
+
   if (project !== null) {
     const fileOf = key === 'id' ? (file: string) => file : contractsFileOf;
     const old = fileOf(left.file);
     const now = fileOf(project.manifest.schemas.find((entry) => entry.id === schemaId)!.file);
-    if (pathKey(old) !== pathKey(now))
+
+    if (pathKey(old) !== pathKey(now)) {
       await removeIfOwnedBy(adapter, adapter.join(dir, old), key, schemaId);
+    }
   }
+
   return { result, first };
 }
 
 export async function readProject(adapter: StorageAdapter, dir: string): Promise<OpenResult> {
   const read = await parseManifest(adapter, manifestPath(adapter, dir), dir);
-  if (!read.ok) return read;
+
+  if (!read.ok) {
+    return read;
+  }
+
   const opened = ok({ dir, manifest: read.value });
+
   return read.shared ? { ...opened, shared: read.shared } : opened;
 }
 

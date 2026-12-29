@@ -7,6 +7,7 @@ import { P1, X, busy, listed, mouse, openName, place, shift } from './create-edi
 import type { Stage } from './create-edit';
 
 const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+
 /** A move of the last press of a test must not reach the next one. */
 afterEach(() => {
   mouse.cancel();
@@ -15,19 +16,24 @@ afterEach(() => {
 
 const pressed = async (act: (s: Stage) => Promise<unknown>) => {
   const s = await edited();
+
   vi.useFakeTimers();
   mouse.press();
   const done = act(s);
+
   await pass(20);
   mouse.move();
+
   return { s, done };
 };
+
 const create = (s: Stage) => s.session.create('new');
 const waits = async (s: Stage) => {
   await pass(5000);
   expect(busy(s)).toBe(true);
   expect(openName(s)).toBe('x');
 };
+
 const ended = async (s: Stage, done: Promise<unknown>) => {
   await pass(50);
   expect(busy(s)).toBe(false);
@@ -42,6 +48,7 @@ describe('S-3 the release is lost after a move', () => {
     ['pointercancel', () => mouse.cancel()],
   ])('%s ends the wait', async (_, event) => {
     const { s, done } = await pressed(create);
+
     await waits(s);
     event();
     await ended(s, done);
@@ -49,6 +56,7 @@ describe('S-3 the release is lost after a move', () => {
     // the gesture leaves nothing behind: a renaming by Enter does not wait at all
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     const renaming = s.session.rename(X.id, 'renamed');
+
     await pass(0);
     expect(busy(s)).toBe(false);
     expect(await renaming).toEqual({ ok: true });
@@ -58,6 +66,7 @@ describe('S-3 the release is lost after a move', () => {
 describe('S-16 another button and another press while it waits', () => {
   it('the right one is pressed, the mouse stands still; both are released', async () => {
     const { s, done } = await pressed(create);
+
     mouse.more(3);
     await waits(s);
     mouse.less(1);
@@ -67,6 +76,7 @@ describe('S-16 another button and another press while it waits', () => {
   });
   it('the right one is pressed and released, the left one is still down', async () => {
     const { s, done } = await pressed(create);
+
     mouse.more(3);
     mouse.less(1);
     await waits(s);
@@ -75,6 +85,7 @@ describe('S-16 another button and another press while it waits', () => {
   });
   it('the left one is released first, the right one is still down', async () => {
     const { s, done } = await pressed(create);
+
     mouse.more(3);
     mouse.less(2);
     await waits(s);
@@ -83,6 +94,7 @@ describe('S-16 another button and another press while it waits', () => {
   });
   it('the release is lost and a new press came: Z does not open under it', async () => {
     const { s, done } = await pressed(create);
+
     mouse.press();
     await waits(s);
     mouse.release();
@@ -96,6 +108,7 @@ describe('several pointers: the release is told by the pointer of the latest pre
 
   it('a pen that hovers beside a drag of the mouse does not end the wait', async () => {
     const { s, done } = await pressed(create); // the mouse is the pointer 1
+
     pointer('pointermove', 2, 0);
     await waits(s);
     shift(s);
@@ -109,12 +122,14 @@ describe('several pointers: the release is told by the pointer of the latest pre
 
   it('a pen has a new number at every press: the lost release of the second one is noticed', async () => {
     const s = await edited();
+
     vi.useFakeTimers();
     pointer('pointerdown', 7, 1);
     pointer('pointerup', 7, 0);
     await pass(20);
     pointer('pointerdown', 8, 1);
     const done = create(s);
+
     pointer('pointermove', 8, 1);
     await waits(s);
     pointer('pointermove', 8, 0);
@@ -124,6 +139,7 @@ describe('several pointers: the release is told by the pointer of the latest pre
 
 it('S-17 a renaming waits in the same way, the name is written once', async () => {
   const { s, done } = await pressed((stage) => stage.session.rename(X.id, 'renamed'));
+
   await pass(5000);
   expect(busy(s)).toBe(true);
   mouse.move(0);
@@ -136,9 +152,11 @@ it('S-17 a renaming waits in the same way, the name is written once', async () =
 
 it('a press without a move is waited for no longer than 1 s', async () => {
   const s = await edited();
+
   vi.useFakeTimers();
   mouse.press();
   const done = create(s);
+
   await pass(950);
   expect(busy(s)).toBe(true);
   await pass(100);
@@ -149,6 +167,7 @@ it('the window is closed while a long drag is waited for: the question of the wi
   const { s, done } = await pressed(create);
   const { guard, close } = guardOf(s);
   const closing = close();
+
   await pass(4000);
   expect(guard.getState().open).toBe(false);
   await pass(1500);

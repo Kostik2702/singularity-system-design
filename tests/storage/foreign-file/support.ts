@@ -14,24 +14,33 @@ export async function shop(
   on?: { inner: StorageAdapter; root: string },
 ): Promise<World> {
   let at = on;
+
   if (at === undefined) {
     const inner = new MemoryStorage();
+
     await inner.mkdir('/work');
     at = { inner, root: '/work' };
   }
+
   const w = await makeWorld(at.inner, at.root, seeds);
+
   await w.put('project.json', text({ ...(await w.raw()), name: 'Магазин' }));
+
   return w;
 }
 
 /** A link to a node that is not there: whole JSON with its own id and name, and it does not parse as a schema. */
 export const broken = (id: string, name: string): string => {
   const schema = schemaOf(id, name) as unknown as { edges: { to: { node: string } }[] };
+
   schema.edges[0]!.to.node = 'n_nowhere';
+
   return text(schema);
 };
+
 export const reserved = (id: string, name: string): string => {
   const schema = schemaOf(id, name) as unknown as { nodes: { id: string }[] };
+
   return text({
     ...schema,
     nodes: [...schema.nodes, { id: 'constructor', type: 'service', name: 'x' }],
@@ -41,6 +50,7 @@ export const reserved = (id: string, name: string): string => {
     },
   });
 };
+
 export const whole = (id: string, name: string, more: object = {}): string =>
   text({ ...schemaOf(id, name), ...more });
 export const contracts = (schemaId: string): string => text(contractsOf(schemaId));

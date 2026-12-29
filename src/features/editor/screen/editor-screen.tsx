@@ -47,30 +47,38 @@ export function EditorScreen({ dir, onBack }: EditorScreenProps) {
   const { t } = useTranslation();
   const { storage, openSettings } = useAppContext();
   const [read, setRead] = useState<ProjectRead>({ status: 'loading' });
+
   // the whole screen, its windows and lists: a held key acts only where it was pressed
   useHeldKeyGuard();
 
   useEffect(() => {
     let cancelled = false;
+
     void openProject(storage, dir).then((result) => {
-      if (cancelled) return;
+      if (cancelled) {
+        return;
+      }
+
       setRead(
         result.ok
           ? { status: 'ready', project: result.value, shared: result.shared }
           : { status: 'failed', error: result.error },
       );
     });
+
     return () => {
       cancelled = true;
     };
   }, [storage, dir]);
 
-  if (read.status === 'ready')
+  if (read.status === 'ready') {
     return (
       <SharedFilesProvider initial={read.shared}>
         <LoadedEditorScreen project={read.project} onBack={onBack} />
       </SharedFilesProvider>
     );
+  }
+
   return (
     <EditorLayout
       top={<TopBar projectName="" onOpenSettings={openSettings} onBack={onBack} />}
@@ -91,6 +99,7 @@ function LoadedEditorScreen({ project: initial, onBack }: { project: Project; on
 
   // Read by the persistence when it decides; set at once on a toggle, before the settings re-render.
   const autosave = useRef(settings.autosave);
+
   useEffect(() => {
     autosave.current = settings.autosave;
   }, [settings.autosave]);
@@ -102,6 +111,7 @@ function LoadedEditorScreen({ project: initial, onBack }: { project: Project; on
   // The guard of the window flushes by itself: unmounting the screen only disposes the persistence.
   useEffect(() => {
     setUnsavedWork(unsavedWork);
+
     return () => setUnsavedWork(null);
   }, [setUnsavedWork, unsavedWork]);
   const persistence = session?.persistence;
@@ -109,10 +119,17 @@ function LoadedEditorScreen({ project: initial, onBack }: { project: Project; on
 
   const toggleAutosave = useCallback(async () => {
     const next = !autosave.current;
+
     autosave.current = next;
     const saved = updateSettings({ autosave: next });
-    if (next) void persistence?.flush();
-    if (!(await saved).ok) report({ kind: 'settings' });
+
+    if (next) {
+      void persistence?.flush();
+    }
+
+    if (!(await saved).ok) {
+      report({ kind: 'settings' });
+    }
   }, [updateSettings, persistence, report]);
 
   const withLost = (screen: ReactNode) => (
@@ -127,6 +144,7 @@ function LoadedEditorScreen({ project: initial, onBack }: { project: Project; on
 
   // one `SessionView` with a schema open and without one: its left column stays the same (SSD-924)
   const schemas = model.project.manifest.schemas;
+
   return withLost(
     <>
       <SessionView

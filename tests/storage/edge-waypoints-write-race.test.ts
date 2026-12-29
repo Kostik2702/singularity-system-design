@@ -19,6 +19,7 @@ const P = (i: number): Pt[] => [
   { x: 0.1 + 0.2, y: 1e-7 },
 ];
 const opened: Backend[] = [];
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 });
@@ -27,13 +28,19 @@ afterEach(async () => {
   await Promise.all(opened.splice(0).map((b) => b.cleanup()));
 });
 const tick = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+
 async function until(c: () => boolean, what: string) {
   const end = Date.now() + 5000;
+
   while (!c()) {
-    if (Date.now() > end) throw new Error(`timeout: ${what}`);
+    if (Date.now() > end) {
+      throw new Error(`timeout: ${what}`);
+    }
+
     await new Promise<void>((r) => setImmediate(r));
   }
 }
+
 const bends = (t: string, id = EDGE) =>
   (JSON.parse(t) as { layout: { edges: Record<string, { waypoints: unknown }> } }).layout.edges[id]!
     .waypoints;
@@ -41,11 +48,13 @@ const bends = (t: string, id = EDGE) =>
 async function setup(name: 'memory' | 'disk') {
   let gate!: SchemaWriteGate;
   const b = await createBackend(name, (inner) => (gate = new SchemaWriteGate(inner)));
+
   opened.push(b);
   const root = gate.join(b.root, 'projects');
   let project = unwrap(await createProject(gate, root, 'P', CLOCK_1));
   const created = unwrap(await createSchema(gate, project, 'S', CLOCK_1));
   const seeded = { ...mustParseSchema(FIXTURE), id: created.schema.id };
+
   project = unwrap(await saveSchema(gate, created.project, seeded, CLOCK_1));
   const schemaPath = gate.join(project.dir, project.manifest.schemas[0]!.file);
   const loaded = unwrap(await loadSchema(gate, project, seeded.id));
@@ -55,22 +64,29 @@ async function setup(name: 'memory' | 'disk') {
     store,
     saveSchema: async (schema) => {
       const r = await saveSchema(gate, project, schema, CLOCK_1);
-      if (!r.ok) throw new Error(`save failed: ${r.error.code}`);
+
+      if (!r.ok) {
+        throw new Error(`save failed: ${r.error.code}`);
+      }
+
       project = r.value;
     },
     // документ контрактов в этих сценариях не открывается (фаза unloaded): писать нечего, запись не вызывается
     saveContracts: () => Promise.resolve(),
     getAutosave: () => true,
   });
+
   gate.watch(schemaPath);
   gate.attempts = [];
   gate.maxActive = 0;
   const drag = (points: Pt[], gesture = 'g1') => {
     clock.t += MERGE_WINDOW_MS * 3;
+
     return store
       .getState()
       .dispatch({ type: 'setEdgeWaypoints', id: EDGE, waypoints: points }, { gesture });
   };
+
   return {
     b,
     gate,
@@ -92,6 +108,7 @@ describe.each(['memory', 'disk'] as const)(
     it('два жеста подряд, запись первого ещё идёт: итог второго на диске, порядок записей не нарушен, два шага истории', async () => {
       const w = await setup(backend);
       const original = await w.raw();
+
       w.gate.holding = true;
       w.drag(P(1), 'g1');
       await tick(AUTOSAVE_DELAY_MS);
@@ -121,6 +138,7 @@ describe.each(['memory', 'disk'] as const)(
     it('отмена посреди записи (хранилище выглядит чистым): на диск всё равно уходит состояние до жеста', async () => {
       const w = await setup(backend);
       const original = await w.raw();
+
       w.gate.holding = true;
       w.drag(P(1));
       await tick(AUTOSAVE_DELAY_MS);
@@ -139,6 +157,7 @@ describe.each(['memory', 'disk'] as const)(
 
     it('отказ записи project.json посреди жеста: изломы в памяти целы, статус error, схема на диске новая, следующий шаг восстанавливает', async () => {
       const w = await setup(backend);
+
       w.gate.failOn('writeText', (p) => p.endsWith('project.json'));
       w.drag(P(1));
       await tick(AUTOSAVE_DELAY_MS);
@@ -156,6 +175,7 @@ describe.each(['memory', 'disk'] as const)(
 
     it('отклонённая команда (NaN, бесконечность, нет связи) посреди жеста: ничего не меняется и ничего не пишется', async () => {
       const w = await setup(backend);
+
       w.drag(P(1));
       await tick(AUTOSAVE_DELAY_MS);
       await until(() => w.persistence.status === 'saved', 'saved');
@@ -168,7 +188,11 @@ describe.each(['memory', 'disk'] as const)(
           .getState()
           .dispatch({ type: 'setEdgeWaypoints', id: 'nope', waypoints: [] }, { gesture: 'g1' }),
       ];
-      for (const r of bad) expect(r.ok).toBe(false);
+
+      for (const r of bad) {
+        expect(r.ok).toBe(false);
+      }
+
       expect(w.store.getState().schema).toBe(before);
       expect(w.store.getState().isDirty).toBe(false);
       await tick(AUTOSAVE_DELAY_MS * 5);
@@ -178,6 +202,7 @@ describe.each(['memory', 'disk'] as const)(
 
     it('падает повторная запись (вторая), пока в памяти уже третий шаг: правка цела, следующий шаг пишет итог', async () => {
       const w = await setup(backend);
+
       w.gate.holding = true;
       w.drag(P(1));
       await tick(AUTOSAVE_DELAY_MS);
@@ -204,6 +229,7 @@ describe.each(['memory', 'disk'] as const)(
 
     it('чтение проекта во время записи ждёт её и видит итог, а не старое', async () => {
       const w = await setup(backend);
+
       w.gate.holding = true;
       w.drag(P(1));
       await tick(AUTOSAVE_DELAY_MS);
@@ -212,6 +238,7 @@ describe.each(['memory', 'disk'] as const)(
       const reading = loadSchema(w.gate, w.project, w.seeded.id).then((r) => {
         read = unwrap(r).layout.edges[EDGE]!.waypoints;
       });
+
       await tick(0);
       await new Promise<void>((r) => setImmediate(r));
       expect(read).toBeNull();

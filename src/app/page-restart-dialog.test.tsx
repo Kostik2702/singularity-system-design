@@ -29,12 +29,15 @@ describe('PageRestartDialog', () => {
   const setup = () => {
     const onBack = vi.fn();
     const onOpen = vi.fn();
+
     render(<PageRestartDialog open onBack={onBack} onOpen={onOpen} />);
+
     return { onBack, onOpen };
   };
 
   it('has the focus on "Open project", which opens', async () => {
     const { onBack, onOpen } = setup();
+
     expect(document.activeElement).toBe(button('Open project'));
     await userEvent.keyboard('{Enter}');
     expect(onOpen).toHaveBeenCalledTimes(1);
@@ -43,6 +46,7 @@ describe('PageRestartDialog', () => {
 
   it('goes back by the quiet button and by Esc, without opening', async () => {
     const { onBack, onOpen } = setup();
+
     await userEvent.click(button('Back to projects'));
     await userEvent.keyboard('{Escape}');
     expect(onBack).toHaveBeenCalledTimes(2);
@@ -66,7 +70,11 @@ describe('the app after a crashed page', () => {
     );
     const storage = new MemoryStorage();
     const created = await createProject(storage, ROOT, 'Alpha');
-    if (!created.ok) throw new Error('seed failed');
+
+    if (!created.ok) {
+      throw new Error('seed failed');
+    }
+
     const platform = makePlatform(storage);
     const load = () =>
       render(
@@ -74,11 +82,13 @@ describe('the app after a crashed page', () => {
           <App platform={async () => platform} />
         </StrictMode>,
       );
+
     return { load, storage };
   }
 
   it('records the project on opening it and erases the record on the list', async () => {
     const { load } = await start();
+
     load();
     await userEvent.click(await screen.findByTestId('project-row'));
     expect(stored()).toContain(ROOT);
@@ -91,11 +101,14 @@ describe('the app after a crashed page', () => {
   it('tells once, and "Open project" returns to the project', async () => {
     const { load } = await start();
     const first = load();
+
     await userEvent.click(await screen.findByTestId('project-row'));
     const dir = stored();
+
     first.unmount();
 
     const second = load();
+
     expect(await screen.findByRole('dialog', { name: TITLE })).toBeTruthy();
     expect(stored()).toBeNull();
     await userEvent.click(button('Open project'));
@@ -117,6 +130,7 @@ describe('the app after a crashed page', () => {
     'keeps the focus when the list arrives under it; %s gives it to the list',
     async (_n, close) => {
       const { load, storage } = await start();
+
       window.sessionStorage.setItem(OPEN_PROJECT_KEY, `${ROOT}/Alpha`);
       // Slow enough for the window to be there first.
       storage.setDelay(30);
@@ -125,6 +139,7 @@ describe('the app after a crashed page', () => {
       // The list arrives after the window is open.
       expect(screen.queryByTestId('project-row')).toBeNull();
       const row = await screen.findByTestId('project-row');
+
       expect(document.activeElement).toBe(button('Open project'));
       await close();
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -136,8 +151,10 @@ describe('the app after a crashed page', () => {
 
   it('does not come back after "Back to projects"', async () => {
     const { load } = await start();
+
     window.sessionStorage.setItem(OPEN_PROJECT_KEY, `${ROOT}/Alpha`);
     const first = load();
+
     await userEvent.click(await screen.findByRole('button', { name: 'Back to projects' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     first.unmount();

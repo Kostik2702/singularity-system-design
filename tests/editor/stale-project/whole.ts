@@ -45,13 +45,26 @@ export async function mishap(
 ) {
   const { loaded = true, autosave = false, lying = {}, trouble = 'once' } = options;
   const s = loaded ? await edited({ autosave }) : await stage({ autosave });
+
   await namesake(s.w);
-  for (const [file, content] of Object.entries(lying)) await s.w.put(file, content);
+
+  for (const [file, content] of Object.entries(lying)) {
+    await s.w.put(file, content);
+  }
+
   const yours = await filesOfY(s);
-  if (trouble === 'once') failOnce(s, 'list', 'schemas');
-  if (trouble === 'forever') s.st.break('list', 'schemas');
+
+  if (trouble === 'once') {
+    failOnce(s, 'list', 'schemas');
+  }
+
+  if (trouble === 'forever') {
+    s.st.break('list', 'schemas');
+  }
+
   expect(await s.session.rename(Z.id, 'New')).toEqual({ ok: true });
   expect(await s.w.fileOf(X.id)).toBeUndefined();
+
   return { s, yours };
 }
 
@@ -60,35 +73,47 @@ export async function isWhole(s: Stage, file = X.file): Promise<void> {
   expect(s.status()).toBe('saved');
   await liesWhole(s, file);
 }
+
 export async function liesWhole(s: Stage, file = X.file): Promise<void> {
   expect(await s.w.fileOf(X.id)).toBe(file);
   const { schema } = s.editor();
   const sheet = await jsonAt(s, file);
+
   expect(sheet.id).toBe(X.id);
   expect(sheet.edges[0]!.from).toEqual(schema.edges[0]!.from);
   expect(sheet.layout.nodes.n_1).toEqual(schema.layout.nodes.n_1);
   const doc = docOf(s);
+
   expect(doc).not.toBeNull();
   const contracts = await jsonAt(s, contractsFileOf(file));
+
   expect(contracts).toEqual(doc);
   // the arrow and the responsible end look one way
   const forward = sheet.edges[0]!.from.node === 'n_1';
+
   expect(contracts.edges.e_1[0]!.responsibility).toEqual(forward ? { from: 'A' } : { to: 'A' });
   expect(await s.copies()).toEqual([]);
 }
+
 /** The project opened by a new start: X and its contracts load. Asked last: the opening tidies the folder. */
 export async function opensAnew(s: Stage): Promise<void> {
   const doc = docOf(s);
   const again = await reopened(s);
+
   expect(again.schema).toMatchObject({ ok: true, value: { id: X.id } });
   expect(again.contracts).toMatchObject({ ok: true, value: { kind: 'ours', doc } });
 }
+
 export async function erase(s: Stage, files: readonly string[]): Promise<void> {
-  for (const file of files) await s.w.remove(file);
+  for (const file of files) {
+    await s.w.remove(file);
+  }
 }
+
 /** `edited` with every call of the window numbered. */
 export async function counted(autosave = false) {
   let m!: Meddler;
   const s = await edited({ autosave, wrap: (tap, w) => (m = new Meddler(tap, w.dir)) });
+
   return { s, m };
 }

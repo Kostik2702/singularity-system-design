@@ -27,12 +27,17 @@ const send = (type: string) => document.dispatchEvent(new Event(type, { bubbles:
 /** A type is taken from the palette, as Chromium tells it: the pointer is cancelled at once, the drag goes on. */
 const take = () => {
   mouse.press();
+
   return { dragged: () => (mouse.move(), send('dragstart'), mouse.cancel()) };
 };
+
 const dropped = () => (send('drop'), send('dragend'));
 
 afterEach(async () => {
-  if (!vi.isFakeTimers()) vi.useFakeTimers();
+  if (!vi.isFakeTimers()) {
+    vi.useFakeTimers();
+  }
+
   dropped();
   mouse.move(0);
   mouse.release();
@@ -43,9 +48,14 @@ afterEach(async () => {
 /** What the screen does with the kept types: once nothing runs, those of the open session go onto its sheet. */
 function drawn(s: Stage): Stage {
   let n = 0;
+
   s.session.subscribe(() => {
     const now = s.session.getSnapshot();
-    if (now.busy || now.session === null) return;
+
+    if (now.busy || now.session === null) {
+      return;
+    }
+
     for (const { type, at } of s.session.takeLater?.(now.session.key) ?? []) {
       n += 1;
       s.dispatch({
@@ -54,13 +64,18 @@ function drawn(s: Stage): Stage {
       });
     }
   });
+
   return s;
 }
+
 const world = async (options: Parameters<typeof edited>[0] = {}) => {
   const s = drawn(await edited(options));
+
   vi.useFakeTimers();
+
   return s;
 };
+
 /** A press on a type while something runs; `false`: the screen would add it to the open schema at once. */
 const choose = (s: Stage) => s.session.addLater?.({ type: 'queue' }) ?? false;
 const types = (s: Stage) => s.editor().schema.nodes.map((n) => n.type);
@@ -74,6 +89,7 @@ describe('S-9 the end of the drag got lost', () => {
     const s = await world();
     const press = take();
     const done = s.session.create('new');
+
     press.dragged();
     await pass(3000);
     expect(await s.w.has(NEW), 'Z is on the disk already').toBe(true);
@@ -91,6 +107,7 @@ describe('S-9 the end of the drag got lost', () => {
   it('a key does not end it, and the way out chosen meanwhile goes once, after it', async () => {
     const s = await world();
     const press = take();
+
     void s.session.create('new');
     press.dragged();
     await pass(50);
@@ -106,6 +123,7 @@ describe('S-9 the end of the drag got lost', () => {
   it('`drop` came, `dragend` did not: the type is kept, the first move opens Z with it', async () => {
     const s = await world();
     const press = take();
+
     void s.session.create('new');
     press.dragged();
     await pass(1500);
@@ -120,11 +138,13 @@ describe('S-9 the end of the drag got lost', () => {
   it('the window is closed meanwhile: its question comes after 5 s, and it waits no longer than the drag', async () => {
     const s = await world();
     const press = take();
+
     void s.session.create('new');
     press.dragged();
     await pass(50);
     const { guard, close } = guardOf(s);
     const closing = close();
+
     await pass(5500);
     expect(guard.getState().open).toBe(true);
     guard.answer('wait');
@@ -142,6 +162,7 @@ describe('S-9 the end of the drag got lost', () => {
     async (next) => {
       const s = await world();
       const press = take();
+
       void s.session.create('new');
       press.dragged();
       await pass(50);
@@ -150,6 +171,7 @@ describe('S-9 the end of the drag got lost', () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
       const done =
         next === 'create' ? s.session.create('next') : s.session.rename(s.open().schemaId, 'next');
+
       await pass(10);
       expect(await done).toEqual({ ok: true });
       expect([busy(s), types(s)]).toEqual([false, []]);
@@ -161,6 +183,7 @@ describe('S-9 the end of the drag got lost', () => {
 describe('the press that is held while the creation or the renaming goes on', () => {
   it('a second press during the creation is let go outside the window: Z opens within 1 s', async () => {
     const s = await world();
+
     mouse.press();
     void s.session.create('new');
     mouse.release();
@@ -172,8 +195,10 @@ describe('the press that is held while the creation or the renaming goes on', ()
   });
   it('a second press after the first is let go: Z does not open under it, however fast the disk is', async () => {
     const s = drawn(await edited());
+
     mouse.press();
     const { go } = await creating(s);
+
     vi.useFakeTimers();
     mouse.release();
     await pass(10);
@@ -189,6 +214,7 @@ describe('the press that is held while the creation or the renaming goes on', ()
   });
   it('the right button pressed beside the left one: Z waits for both', async () => {
     const s = await world();
+
     mouse.press();
     void s.session.create('new');
     mouse.move();
@@ -204,6 +230,7 @@ describe('the press that is held while the creation or the renaming goes on', ()
   it('a renaming by a press outside: the drag is waited for, the type goes to X once', async () => {
     const s = await world();
     const press = take();
+
     void s.session.rename(X.id, 'renamed');
     press.dragged();
     await pass(4000);
@@ -219,8 +246,10 @@ describe('the press that is held while the creation or the renaming goes on', ()
 
 it('S-5 a type chosen while X is written before the creation goes to Z', async () => {
   const s = await world({ autosave: true });
+
   shift(s);
   let kept = false;
+
   s.st.before('writeText', X.file, 1, () => void (kept = choose(s)));
   void s.session.create('new');
   await pass(50);
@@ -232,11 +261,13 @@ it('S-5 a type chosen while X is written before the creation goes to Z', async (
 
 it('S-15 autosave, every write of X is refused: asked once, at the release; "Save" puts the type into Z', async () => {
   const s = await world({ autosave: true });
+
   shift(s);
   s.st.break('writeText', X.file);
   const asked = questions(s);
   const press = take();
   const done = s.session.create('new');
+
   press.dragged();
   await pass(1200);
   expect([asked(), openName(s)]).toEqual([0, 'x']);
@@ -258,17 +289,24 @@ it.each([
   ['the refused write', () => {}],
 ])('FR-7 every write of X is refused and X stays by %s', async (_, act) => {
   const s = await world({ autosave: true });
+
   s.dispatch({ type: 'updateNode', id: 'n_1', patch: { name: 'Edited' } });
   s.st.break('writeText', X.file);
   const asked = questions(s);
+
   mouse.press();
   void s.session.create('new');
   act(s);
   mouse.release();
   await pass(10);
   const stays = _ === 'an edit of the sheet';
+
   expect(asked()).toBe(stays ? 0 : 1);
-  if (!stays) return s.session.answerLeave('cancel');
+
+  if (!stays) {
+    return s.session.answerLeave('cancel');
+  }
+
   expect([openName(s), busy(s), unsaved(s)]).toEqual(['x', false, true]);
   expect(await listed(s)).toContain('new');
   await pass(5000);
@@ -321,34 +359,50 @@ describe('S-17 Z did not open: the type is nowhere and does not come up at the n
       mend: (s) => s.st.mend(),
     },
   };
+
   it.each(Object.keys(ROWS))('%s', async (name) => {
     const row = ROWS[name]!;
     const s = await world({ autosave: row.autosave });
     const x = s.open();
     const manifest = await s.w.get(MANIFEST);
     const files = await s.w.names();
+
     await row.hinder(s);
     mouse.press();
     const done = s.session.create('new');
+
     expect(choose(s)).toBe(true);
     mouse.release();
     await pass(10);
-    if (row.reply) s.session.answerLeave(row.reply);
+
+    if (row.reply) {
+      s.session.answerLeave(row.reply);
+    }
+
     await pass(50);
     expect((await done).ok).toBe(false);
     expect(s.open()).toBe(x);
     expect(types(s)).toEqual(OF_X);
     expect(await typesIn(s, X.file)).toEqual(OF_X);
     expect(await s.w.names()).toEqual(files);
-    if (row.notice === null) expect(notice(s)).toBeNull();
-    else expect(notice(s)).toMatchObject(row.notice as object);
+
+    if (row.notice === null) {
+      expect(notice(s)).toBeNull();
+    } else {
+      expect(notice(s)).toMatchObject(row.notice as object);
+    }
+
     expect(unsaved(s)).toBe(!row.autosave);
 
     await row.mend(s);
     await s.w.put(MANIFEST, manifest);
     void s.session.create('new');
     await pass(10);
-    if (s.question()) s.session.answerLeave('discard');
+
+    if (s.question()) {
+      s.session.answerLeave('discard');
+    }
+
     await pass(50);
     expect([openName(s), types(s)]).toEqual(['new', []]);
   });
@@ -357,6 +411,7 @@ describe('S-17 Z did not open: the type is nowhere and does not come up at the n
 it('S-19 Z is made, X stays because its contracts are not written: the type is nowhere', async () => {
   const s = await world();
   const x = s.open();
+
   await takeOut(s, [XC]);
   s.st.break('writeText', XC);
   mouse.press();
@@ -373,7 +428,11 @@ it('S-19 Z is made, X stays because its contracts are not written: the type is n
   s.st.mend();
   void s.session.create('next');
   await pass(10);
-  if (s.question()) s.session.answerLeave('save');
+
+  if (s.question()) {
+    s.session.answerLeave('save');
+  }
+
   await pass(50);
   expect([openName(s), types(s)]).toEqual(['next', []]);
 });
@@ -381,11 +440,14 @@ it('S-19 Z is made, X stays because its contracts are not written: the type is n
 describe('S-22 the window is closed right after the drop, autosave', () => {
   it('the window closes, the node is in the file of Z', async () => {
     const s = await edited({ autosave: true });
+
     drawn(s);
     const { done, go } = await creating(s);
+
     expect(choose(s)).toBe(true);
     const { guard, close } = guardOf(s, true);
     const closing = close();
+
     go();
     await done;
     await closing.done;
@@ -433,9 +495,11 @@ describe('S-26, S-30 the journal of the storage', () => {
       OF_X,
     ],
   };
+
   it.each(Object.keys(ROWS))('%s', async (name) => {
     const [act, calls, shown] = ROWS[name]!;
     const s = await edited({ autosave: true });
+
     vi.useFakeTimers();
     act(s);
     await pass(3000);
@@ -448,8 +512,13 @@ describe('S-26, S-30 the journal of the storage', () => {
       const s = await world({ autosave: true });
       const other = name !== 'X is saved';
       const x = await s.w.get(X.file);
-      if (other) shift(s);
+
+      if (other) {
+        shift(s);
+      }
+
       const press = take();
+
       void s.session.create('new');
       press.dragged();
       await pass(500);
@@ -461,7 +530,11 @@ describe('S-26, S-30 the journal of the storage', () => {
       expect(await typesIn(s, NEW)).toEqual(['queue']);
       expect(await typesIn(s, X.file)).toEqual(OF_X);
       expect((await onDisk(s)).place).toEqual(other ? P1 : P0);
-      if (!other) expect(await s.w.get(X.file)).toBe(x);
+
+      if (!other) {
+        expect(await s.w.get(X.file)).toBe(x);
+      }
+
       expect((await listed(s)).filter((n) => n === 'new')).toHaveLength(1);
       expect(await s.w.has(OF_Z[0])).toBe(true);
     },
@@ -475,18 +548,26 @@ describe('FR-1, FR-2, FR-8, FR-11 a type accepted at any moment', () => {
   const offering = (s: Stage) => {
     let accepted = 0;
     const offer = () => {
-      if (busy(s) && choose(s)) accepted += 1;
+      if (busy(s) && choose(s)) {
+        accepted += 1;
+      }
     };
+
     s.session.subscribe(offer);
-    for (const file of [X.file, NEW, MANIFEST])
-      for (const nth of [1, 2])
+
+    for (const file of [X.file, NEW, MANIFEST]) {
+      for (const nth of [1, 2]) {
         s.st.before('writeText', file, nth, async () => {
           offer();
           await new Promise((resolve) => setTimeout(resolve, 20));
           offer();
         });
+      }
+    }
+
     return () => accepted;
   };
+
   const queues = (n: number) => Array<string>(n).fill('queue');
 
   it.each([
@@ -496,8 +577,10 @@ describe('FR-1, FR-2, FR-8, FR-11 a type accepted at any moment', () => {
   ])('a renaming by a press outside, %s: all are in X', async (_name, ms) => {
     const s = await world();
     const count = offering(s);
+
     mouse.press();
     const done = s.session.rename(X.id, 'renamed');
+
     await pass(ms);
     mouse.release();
     await pass(1500);
@@ -511,6 +594,7 @@ describe('FR-1, FR-2, FR-8, FR-11 a type accepted at any moment', () => {
   it('a creation: all are in Z, none in X', async () => {
     const s = await world();
     const count = offering(s);
+
     mouse.press();
     void s.session.create('new');
     await pass(5);
@@ -525,13 +609,18 @@ describe('FR-1, FR-2, FR-8, FR-11 a type accepted at any moment', () => {
     'a creation that failed: none anywhere, and the next %s does not bring them back',
     async (next) => {
       const s = await world();
+
       s.st.break('writeText', NEW);
       let accepted = 0;
       const stop = s.session.subscribe(() => {
-        if (busy(s) && choose(s)) accepted += 1;
+        if (busy(s) && choose(s)) {
+          accepted += 1;
+        }
       });
+
       mouse.press();
       const done = s.session.create('new');
+
       choose(s);
       mouse.release();
       await pass(100);
@@ -542,13 +631,19 @@ describe('FR-1, FR-2, FR-8, FR-11 a type accepted at any moment', () => {
 
       s.st.mend();
       const other = s.session.getSnapshot().project.manifest.schemas.find((e) => e.id !== X.id)!;
+
       if (next === 'rename') {
         mouse.press();
         void s.session.rename(X.id, 'renamed');
         mouse.release();
-      } else if (next === 'remove') void s.session.remove(other.id);
-      else if (next === 'select') s.session.select(other.id);
-      else void s.session.create('new');
+      } else if (next === 'remove') {
+        void s.session.remove(other.id);
+      } else if (next === 'select') {
+        s.session.select(other.id);
+      } else {
+        void s.session.create('new');
+      }
+
       await pass(200);
       expect(busy(s)).toBe(false);
       expect(types(s)).not.toContain('queue');
@@ -561,19 +656,23 @@ describe('FR-11 the window is closed right after a renaming by a press outside',
   it.each([true, false])('autosave %s: the node is written, or it is asked about', async (auto) => {
     const s = await world({ autosave: auto });
     const { guard, close } = guardOf(s, auto);
+
     mouse.press();
     void s.session.rename(X.id, 'renamed');
     await pass(100);
     expect(choose(s), 'the write is over, the button is still down').toBe(true);
     const closing = close();
+
     mouse.release();
     await pass(100);
+
     if (!auto) {
       expect(guard.getState().open).toBe(true);
       expect(types(s)).toEqual([...OF_X, 'queue']);
       guard.answer('save');
       await pass(100);
     }
+
     await closing.done;
     expect(closing.stopped()).toBe(false);
     expect(await typesIn(s, X.file)).toEqual([...OF_X, 'queue']);
@@ -588,14 +687,22 @@ describe('FR-7 no autosave, the press that began the creation went to "Save"', (
     ['is refused after 3 s', 3000, true, 1],
   ])('X %s', async (_name, ms, refused, questionsAsked) => {
     const s = await world({ autosave: false });
+
     shift(s);
     const asked = questions(s);
     let first = true;
+
     s.st.before('writeText', X.file, 1, async () => {
-      if (!first) return;
+      if (!first) {
+        return;
+      }
+
       first = false;
       await new Promise((resolve) => setTimeout(resolve, ms));
-      if (refused) throw new Error('full');
+
+      if (refused) {
+        throw new Error('full');
+      }
     });
     mouse.press();
     void s.session.create('new');
@@ -605,12 +712,16 @@ describe('FR-7 no autosave, the press that began the creation went to "Save"', (
     void s.open().persistence.save();
     await pass(ms + 500);
     expect(asked()).toBe(questionsAsked);
+
     if (refused) {
       expect([openName(s), unsaved(s)]).toEqual(['x', true]);
       s.session.answerLeave('discard');
       await pass(100);
       expect((await onDisk(s)).place).toEqual(P0);
-    } else expect((await onDisk(s)).place).toEqual(P1);
+    } else {
+      expect((await onDisk(s)).place).toEqual(P1);
+    }
+
     expect([openName(s), busy(s)]).toEqual(['new', false]);
     expect(asked()).toBe(questionsAsked);
   });

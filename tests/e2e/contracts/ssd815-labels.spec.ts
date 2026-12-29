@@ -41,12 +41,15 @@ const edit = async (page: Page, i = 0) => {
   await page.getByRole('button', { name: 'Изменить', exact: true }).click();
   await expect(editor(page)).toBeVisible();
 };
+
 /** Правка первого сообщения связи Order Service → Orders Queue. */
 const openMessage = async (page: Page, contracts: Record<string, Rec[]>) => {
   const { cPath } = await openWorld(page, queue(contracts));
+
   await clickEdge(page, 'e_oq');
   await enterContracts(page);
   await edit(page);
+
   return cPath;
 };
 
@@ -66,6 +69,7 @@ for (const [name, trail] of [
     await clickEdge(page, 'e_qb', 'Shift');
     await tid(page, 'contracts-entry').click();
     const note = tid(page, 'contracts-chain-conflicts');
+
     await expect(note.getByRole('button')).toHaveText([
       'Открыть на связи Order Service — Orders Queue',
       'Открыть на связи Orders Queue — Billing',
@@ -88,6 +92,7 @@ for (const [type, arrow] of [
       contracts: { [id]: [{ id: 'g', form: 'generic', operation: 'op' }] },
     });
     const label = `A ${type} ${arrow} B ${type}`;
+
     await selectEdge(page, `A ${type}`, `B ${type}`);
     await enterContracts(page);
     await expect(path(page)).toContainText(`${label} · `);
@@ -129,12 +134,18 @@ test('S-13 одна связь: удержание Enter меняет имя у 
     e_oq: [msg('m1', 'Paid', 'forward'), msg('m2', 'Paid', 'backward')],
   });
   const name = box(editor(page), 'Имя сообщения');
+
   await name.fill('Settled');
-  for (let i = 0; i < 5; i++) await page.keyboard.down('Enter');
+
+  for (let i = 0; i < 5; i++) {
+    await page.keyboard.down('Enter');
+  }
+
   await page.keyboard.up('Enter');
   await expect(page.getByText(/Переименовать сообщение/)).toHaveCount(0);
   const namesAre = (value: string) =>
     diskC(page, cPath, (c) => (c.edges['e_oq'] ?? []).map((r) => r['name']).join() === value);
+
   await namesAre('Settled,Settled');
   await blurField(page);
   await page.keyboard.press(UNDO);
@@ -147,15 +158,18 @@ test('S-13 две связи: вопрос о двух, после подтве�
     e_oq: [msg('m1', 'Paid', 'forward'), msg('m2', 'Paid', 'backward')],
     e_qb: [msg('m3', 'Paid', 'forward')],
   });
+
   await box(editor(page), 'Имя сообщения').fill('Settled');
   await page.keyboard.press('Tab');
   const question = page.getByRole('group', { name: 'Переименовать сообщение на 2 связях?' });
+
   await expect(question).toBeVisible();
   await question.getByRole('button', { name: 'Переименовать' }).click();
   const all = (value: string) =>
     diskC(page, cPath, (c) =>
       [...(c.edges['e_oq'] ?? []), ...(c.edges['e_qb'] ?? [])].every((r) => r['name'] === value),
     );
+
   expect((await all('Settled')).edges['e_oq']).toHaveLength(2);
   await blurField(page);
   await page.keyboard.press(UNDO);

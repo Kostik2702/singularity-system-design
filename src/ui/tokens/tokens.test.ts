@@ -38,20 +38,27 @@ describe('tokens: the same keys in both themes', () => {
   });
 
   it.each(Object.entries(themes))('%s: every colour is #rrggbb', (_name, tokens) => {
-    for (const k of colorKeys(tokens)) expect(tokens[k], k).toMatch(hex);
+    for (const k of colorKeys(tokens)) {
+      expect(tokens[k], k).toMatch(hex);
+    }
   });
 });
 
 describe('tokens: contrast of text on surfaces is at least 4.5:1', () => {
   const texts = ['text', 'muted', 'faint'];
   const surfaces = ['canvas', 'panel', 'field', 'node'];
+
   for (const [name, tokens] of Object.entries(themes)) {
     for (const t of texts) {
       for (const s of surfaces) {
         it(`${name}: ${t} on ${s}`, () => {
           const fg = tokens[`--color-${t}`];
           const bg = tokens[`--color-${s}`];
-          if (!fg || !bg) throw new Error(`missing token for ${t} or ${s}`);
+
+          if (!fg || !bg) {
+            throw new Error(`missing token for ${t} or ${s}`);
+          }
+
           expect(contrastRatio(fg, bg)).toBeGreaterThanOrEqual(4.5);
         });
       }
@@ -61,18 +68,25 @@ describe('tokens: contrast of text on surfaces is at least 4.5:1', () => {
 
 describe('tokens: contrast of the remaining pairs used by components', () => {
   const surfaces = ['canvas', 'panel', 'field', 'node'];
+
   for (const [name, tokens] of Object.entries(themes)) {
     const ratio = (fg: string, bg: string) => {
       const a = tokens[`--color-${fg}`];
       const b = tokens[`--color-${bg}`];
-      if (!a || !b) throw new Error(`missing token for ${fg} or ${bg}`);
+
+      if (!a || !b) {
+        throw new Error(`missing token for ${fg} or ${bg}`);
+      }
+
       return contrastRatio(a, b);
     };
+
     for (const bg of ['accent', 'accent-hover']) {
       it(`${name}: on-accent text on ${bg} is at least 4.5:1`, () => {
         expect(ratio('on-accent', bg)).toBeGreaterThanOrEqual(4.5);
       });
     }
+
     for (const s of surfaces) {
       it(`${name}: danger text on ${s} is at least 4.5:1`, () => {
         expect(ratio('danger', s)).toBeGreaterThanOrEqual(4.5);
@@ -82,12 +96,14 @@ describe('tokens: contrast of the remaining pairs used by components', () => {
         expect(ratio('accent', s)).toBeGreaterThanOrEqual(3);
       });
     }
+
     for (const s of surfaces) {
       // Галочка «Сохранено» - значок, не текст: порог 3:1 (WCAG 1.4.11); строка состояния лежит на panel.
       it(`${name}: success icon on ${s} is at least 3:1`, () => {
         expect(ratio('success', s)).toBeGreaterThanOrEqual(3);
       });
     }
+
     for (const s of ['canvas', 'panel']) {
       it(`${name}: warning text on ${s} is at least 4.5:1`, () => {
         expect(ratio('warning', s)).toBeGreaterThanOrEqual(4.5);
@@ -97,12 +113,14 @@ describe('tokens: contrast of the remaining pairs used by components', () => {
         expect(ratio('warning', s)).toBeGreaterThanOrEqual(3);
       });
     }
+
     // Рамка элемента ввода - не текст: порог 3:1 (WCAG 1.4.11); лежит на поле, панели и листе (canvas).
     for (const s of ['field', 'panel', 'canvas']) {
       it(`${name}: input control border on ${s} is at least 3:1`, () => {
         expect(ratio('control', s)).toBeGreaterThanOrEqual(3);
       });
     }
+
     it(`${name}: note text on note background is at least 4.5:1`, () => {
       expect(ratio('note-text', 'note-bg')).toBeGreaterThanOrEqual(4.5);
     });
@@ -117,8 +135,10 @@ describe('tokens: new contract components use tokens only', () => {
     'sequence/sequence.tsx',
     'notice/notice.tsx',
   ];
+
   it.each(files)('%s: no hex or rgb() colour literals', (file) => {
     const source = readUiFile(`../components/${file}`);
+
     expect(source.length).toBeGreaterThan(0);
     expect(source).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(/);
   });
@@ -157,6 +177,7 @@ describe('styles wiring', () => {
 
   it('fonts: Sans 400/600 and Mono 400, latin and cyrillic, all from @fontsource', () => {
     const imports = [...fontsCss.matchAll(/@import '([^']+)'/g)].map((m) => m[1]);
+
     expect(imports.sort()).toEqual(
       [
         '@fontsource/ibm-plex-mono/cyrillic-400.css',

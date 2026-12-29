@@ -21,12 +21,14 @@ const WINS: Win[] = [
 const active = (page: Page) =>
   page.evaluate(() => {
     const a = document.activeElement as HTMLElement | null;
+
     return a ? `${a.tagName}#${a.getAttribute('data-testid') ?? ''}` : 'none';
   });
 
 async function setup(page: Page) {
   await startPersistent(page, false);
   const node = await addSelectedNode(page, NAME);
+
   await blank(page);
   await node.click();
   await name(page).click();
@@ -54,14 +56,23 @@ for (const w of WINS) {
     }) => {
       await setup(page);
       const op = tid(page, w.opener);
-      if (mode === 'mouse') await op.click();
-      else await op.evaluate((el) => (el as HTMLElement).click());
+
+      if (mode === 'mouse') {
+        await op.click();
+      } else {
+        await op.evaluate((el) => (el as HTMLElement).click());
+      }
+
       await expect(tid(page, w.dialog)).toBeVisible();
       // К1: поле не в фокусе
       expect(await active(page)).not.toBe('INPUT#inspector-name');
       await expect(nodeByName(page, NAME + 'Q')).toHaveCount(1);
+
       // К2: отмена под окном не меняет модель
-      for (let i = 0; i < 3; i++) await page.keyboard.press(UNDO);
+      for (let i = 0; i < 3; i++) {
+        await page.keyboard.press(UNDO);
+      }
+
       await expect(nodeByName(page, NAME + 'Q')).toHaveCount(1);
       await tid(page, w.closer).click();
       await expect(tid(page, w.dialog)).toBeHidden();
@@ -91,6 +102,7 @@ test('окно без забора фокуса: поле теряет фоку�
   await setup(page);
   await page.evaluate(() => {
     const host = document.createElement('div');
+
     host.id = 'acc-host';
     host.setAttribute('role', 'dialog');
     host.setAttribute('aria-modal', 'true');
@@ -101,7 +113,11 @@ test('окно без забора фокуса: поле теряет фоку�
   await expect(name(page)).toHaveAttribute('readonly');
   expect(await active(page)).not.toBe('INPUT#inspector-name');
   await expect(nodeByName(page, NAME + 'Q')).toHaveCount(1);
-  for (let i = 0; i < 3; i++) await page.keyboard.press(UNDO);
+
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.press(UNDO);
+  }
+
   await expect(nodeByName(page, NAME + 'Q')).toHaveCount(1);
   await page.evaluate(() => {
     document.getElementById('acc-host')!.remove();

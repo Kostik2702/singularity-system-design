@@ -26,12 +26,14 @@ const snapshotOf = (page: Page) => page.evaluate((k) => sessionStorage.getItem(k
 async function describe(page: Page, name: string, length: number): Promise<void> {
   await selectNode(page, nodeByName(page, name));
   const field = tid(page, 'inspector-description');
+
   await field.fill('d'.repeat(length));
   await field.blur();
 }
 
 async function descriptionLength(page: Page, name: string): Promise<number> {
   await selectNode(page, nodeByName(page, name));
+
   return (await tid(page, 'inspector-description').inputValue()).length;
 }
 
@@ -48,6 +50,7 @@ test.describe('a snapshot that does not fit', () => {
     await describe(page, 'Alpha', BIG);
     await expectState(page, 'saved', 30_000);
     const fitted = await snapshotOf(page);
+
     expect(fitted).not.toBeNull();
 
     await addSelectedNode(page, 'Beta', 360, 160);
@@ -101,6 +104,7 @@ test.describe('a snapshot that does not fit', () => {
     await addSelectedNode(page, 'Before', 160, 160);
     await expectState(page, 'saved');
     const fitted = await snapshotOf(page);
+
     await page.evaluate(
       (n) =>
         (

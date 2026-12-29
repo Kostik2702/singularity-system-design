@@ -12,6 +12,7 @@ import { useBlurOnOverlayOpen, useOverlayOpen } from './use-overlay-open';
  */
 export function useDraft(value: string) {
   const [draft, setDraft] = useState<string | null>(null);
+
   return {
     value: draft ?? value,
     onChange: setDraft,
@@ -36,6 +37,7 @@ export function TextField({
   const draft = useDraft(value);
   const overlayOpen = useOverlayOpen();
   const ref = useBlurOnOverlayOpen<HTMLInputElement>();
+
   return (
     <Input
       ref={ref}
@@ -46,7 +48,10 @@ export function TextField({
       onBlur={draft.onBlur}
       onChange={(e) => {
         draft.onChange(e.target.value);
-        if (allowEmpty || e.target.value.trim() !== '') onCommit(e.target.value);
+
+        if (allowEmpty || e.target.value.trim() !== '') {
+          onCommit(e.target.value);
+        }
       }}
     />
   );
@@ -66,6 +71,7 @@ export function AreaField({
   const draft = useDraft(value);
   const overlayOpen = useOverlayOpen();
   const ref = useBlurOnOverlayOpen<HTMLTextAreaElement>();
+
   return (
     <Textarea
       ref={ref}
@@ -87,13 +93,18 @@ export function typeOptions(
   current: string,
 ): SelectOption[] {
   const options = defs.map((d) => ({ value: d.key, label: d.label }));
+
   // Незнакомый тип остаётся в списке, чтобы выбор показывал его, а не пустое место.
-  if (!defs.some((d) => d.key === current)) options.push({ value: current, label: current });
+  if (!defs.some((d) => d.key === current)) {
+    options.push({ value: current, label: current });
+  }
+
   return options;
 }
 
 function readProp(props: SchemaNode['props'], key: string): string {
   const value = props?.[key];
+
   return typeof value === 'string' ? value : '';
 }
 
@@ -107,6 +118,7 @@ export function TypeFields({
   onChange(props: Record<string, unknown>): void;
 }) {
   const { t } = useTranslation();
+
   return (
     <>
       {fields.map((field) => (

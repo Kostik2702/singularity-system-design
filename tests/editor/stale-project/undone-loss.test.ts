@@ -37,8 +37,10 @@ afterEach(() => vi.useRealTimers());
 
 const shown = (s: Stage) => {
   const { returned, notice, removed } = s.session.getSnapshot();
+
   return { returned: [...returned], notice: notice?.kind ?? null, removed: [...removed] };
 };
+
 const lie = async (s: Stage) => ({ names: await s.w.names(), places: await s.w.places() });
 
 describe('S-1: «Отменить» while the contracts are written does not keep X from coming back', () => {
@@ -53,6 +55,7 @@ describe('S-1: «Отменить» while the contracts are written does not kee
       s.move(50);
     },
   };
+
   it.each([
     ['undone', 'files', false, 'loaded', 0],
     ['undone', 'whole', false, 'loaded', 0],
@@ -63,22 +66,28 @@ describe('S-1: «Отменить» while the contracts are written does not kee
   ] as const)('%s, %s gone, autosave %s: «%s»', async (what, loss, autosave, title, x) => {
     const go = async (act: (s: Stage) => void) => {
       const s = await room({ autosave });
+
       s.retitle('t1');
       const hook = atLook(s, async () => {
         await lose(s, loss);
         act(s);
       });
       const told = savedAfter(s);
+
       await s.save();
       await until(() => expect(s.status()).toBe('saved'));
       expect(hook.fired()).toBe(true);
+
       return { s, told };
     };
+
     const { s, told } = await go(ACTS[what]!);
+
     // «Сохранено» came once, after the last write of X
     expect(told.at).toEqual([s.st.log.length]);
     await whole(s, { title, x });
     const again = await reopened(s);
+
     expect(again.schema).toMatchObject({ ok: true, value: { id: X.id } });
     expect(again.contracts).toMatchObject({
       ok: true,
@@ -86,6 +95,7 @@ describe('S-1: «Отменить» while the contracts are written does not kee
     });
     // the files, the entries and what the person is told are those of the same save without «Отменить»
     const { s: plain } = await go(() => {});
+
     expect(await lie(s)).toEqual(await lie(plain));
     expect(shown(s)).toEqual(shown(plain));
     expect(shown(s).returned).toEqual(loss === 'whole' ? [X.id] : []);
@@ -100,28 +110,48 @@ describe('S-2: Y has taken the place of X, the edit is undone', () => {
   ])('%s: X lies beside it', async (_n, early) => {
     const run = async (undone: boolean) => {
       const s = await room();
+
       s.retitle('t1');
       let put: Record<string, string> = {};
       const come = async () => {
         await namesake(s.w);
         put = await s.w.snap();
-        if (undone) undo(s);
+
+        if (undone) {
+          undo(s);
+        }
       };
-      if (early) atLook(s, come);
-      else s.st.before('writeText', XC, 1, come);
+
+      if (early) {
+        atLook(s, come);
+      } else {
+        s.st.before('writeText', XC, 1, come);
+      }
+
       await s.save();
       expect(put[X.file]).toBeDefined();
+
       return { s, put };
     };
+
     const { s, put } = await run(true);
+
     await whole(s, { file: 'schemas/x-2.json' });
     const now = await s.w.snap();
+
     expect(now[X.file]).toBe(put[X.file]);
-    if (early) expect(now[XC]).toBe(put[XC]);
-    else expect(now[XC], 'the limit Р-23').toBeUndefined();
+
+    if (early) {
+      expect(now[XC]).toBe(put[XC]);
+    } else {
+      expect(now[XC], 'the limit Р-23').toBeUndefined();
+    }
+
     const y = (JSON.parse(put[X.file]!) as { id: string }).id;
+
     expect(await s.w.fileOf(y)).toBe(X.file);
     const { s: plain } = await run(false);
+
     expect(await s.w.names()).toEqual(await plain.w.names());
     expect(shown(s).returned).toEqual(shown(plain).returned);
   });
@@ -137,19 +167,23 @@ const ROWS = [
 describe('S-5: X could not be put back, the edit is undone', () => {
   it.each(ROWS)('%s gone, undone: %s: the error stands, both ways out ask', async (loss, when) => {
     const s = await room();
+
     await refused(s, loss, when);
     owes(s);
     expect(s.open().persistence.contractsRefused).toBe(false);
     await s.leave();
     await cancelQuestion(s);
+
     for (const autosave of [false, true]) {
       const { guard, close } = guardOf(s, autosave);
       const closing = close();
+
       await until(() => expect(guard.getState()).toMatchObject({ open: true, busy: false }));
       guard.answer('cancel');
       await closing.done;
       expect(closing.stopped()).toBe(true);
     }
+
     owes(s);
     s.st.mend();
     await s.save();
@@ -158,9 +192,11 @@ describe('S-5: X could not be put back, the edit is undone', () => {
   });
   it.each(ROWS)('the autosave is on, %s gone, undone: %s', async (loss, when) => {
     const s = await room({ autosave: true });
+
     await refused(s, loss, when);
     owes(s);
     const question = await s.leave();
+
     expect(question.error).not.toBeNull();
     await cancelQuestion(s);
     s.st.mend();
@@ -173,11 +209,13 @@ describe('S-5: X could not be put back, the edit is undone', () => {
     ),
   )('%s gone, undone: %s; «Не сохранять» by %s writes nothing', async (loss, when, by) => {
     const s = await room();
+
     await refused(s, loss, when);
     owes(s);
     s.st.mend();
     const before = await s.w.snap();
     const from = s.st.log.length;
+
     await discardBy[by](s);
     expect(await s.w.snap()).toEqual(before);
     expect(allWrites(s, from)).toEqual([]);
@@ -193,10 +231,13 @@ describe('S-6: refused, undone, and X came back from outside with another sheet'
     ['whole', 'after the refusal'],
   ] as const)('%s gone, undone: %s: both files stay byte for byte', async (loss, when) => {
     const s = await room();
+
     await refused(s, loss, when);
     const told = s.status();
+
     await comesBack(s);
     const before = part(await s.w.snap(), [X.file, XC]);
+
     s.st.mend();
     await s.save();
     expect(part(await s.w.snap(), [X.file, XC])).toEqual(before);
@@ -209,9 +250,11 @@ describe('S-6: refused, undone, and X came back from outside with another sheet'
     '%s gone: the sheet alone came back: the contracts of the window go beside it',
     async (loss) => {
       const s = await room();
+
       await refused(s, loss, 'the contracts are written');
       await comesBack(s, null);
       const sheet = await s.w.get(X.file);
+
       s.st.mend();
       await s.save();
       expect(await s.w.get(X.file)).toBe(sheet);
@@ -224,10 +267,12 @@ describe('S-6: refused, undone, and X came back from outside with another sheet'
 describe('S-11: refused, the edit of the contract stands, X came back from outside with another sheet', () => {
   it.each(LOSSES)('%s gone: the sheet stays, the edited contracts lie beside it', async (loss) => {
     const s = await room();
+
     await refused(s, loss, null);
     owes(s);
     await comesBack(s);
     const sheet = await s.w.get(X.file);
+
     s.st.mend();
     await s.save();
     expect(await s.w.get(X.file)).toBe(sheet);
@@ -245,6 +290,7 @@ describe('S-12: the sheet of the cycle is written, X is erased before its contra
     ['nothing done', 0, 'files', 50, 't1'],
   ] as const)('%s (%i), %s gone', async (_n, times, loss, x, title) => {
     const s = await room();
+
     s.move(50);
     s.retitle('t1');
     let sheet: number | null = null;
@@ -254,10 +300,14 @@ describe('S-12: the sheet of the cycle is written, X is erased before its contra
       async () => {
         sheet = (await s.nodeOnDisk()).x;
         await lose(s, loss);
-        for (let i = 0; i < times; i += 1) undo(s);
+
+        for (let i = 0; i < times; i += 1) {
+          undo(s);
+        }
       },
       3,
     );
+
     await s.save();
     expect(hook.fired()).toBe(true);
     expect(sheet, 'the sheet of this cycle was written').toBe(50);
@@ -277,13 +327,16 @@ describe('S-7: X is gone and nothing was written: it does not come back by itsel
   ] as const)('autosave %s, %s gone, edited and undone: %s', async (autosave, loss, touched) => {
     vi.useFakeTimers();
     const s = await room({ autosave });
+
     await lose(s, loss);
     const before = await s.w.snap();
+
     if (touched) {
       s.retitle('t1');
       await vi.advanceTimersByTimeAsync(100);
       undo(s);
     }
+
     await vi.advanceTimersByTimeAsync(3000);
     expect(s.calls()).toEqual([]);
     expect(await s.w.snap()).toEqual(before);
@@ -292,6 +345,7 @@ describe('S-7: X is gone and nothing was written: it does not come back by itsel
   it('the control: an edit that stands is written by the timer', async () => {
     vi.useFakeTimers();
     const s = await room({ autosave: true });
+
     await lose(s, 'files');
     s.retitle('t1');
     await vi.advanceTimersByTimeAsync(3000);
@@ -302,11 +356,13 @@ describe('S-7: X is gone and nothing was written: it does not come back by itsel
 describe('S-8: a write of another order finds the loss', () => {
   it.each(LOSSES)('a reversal, the contracts go first; %s gone, undone', async (loss) => {
     const s = await room();
+
     s.reverse();
     const hook = atLook(s, async () => {
       await lose(s, loss);
       undo(s);
     });
+
     await s.save();
     expect(hook.fired()).toBe(true);
     await whole(s);
@@ -315,6 +371,7 @@ describe('S-8: a write of another order finds the loss', () => {
     'the quiet write after a rename of Z; %s gone, edited and undone',
     async (loss) => {
       const s = await room();
+
       await takeOut(s, [XC]);
       const hook = atLook(
         s,
@@ -327,6 +384,7 @@ describe('S-8: a write of another order finds the loss', () => {
         },
         3,
       );
+
       expect(await s.session.rename(Z.id, 'New')).toEqual({ ok: true });
       await until(() => expect(s.open().persistence.underWay()).toBeNull());
       expect(hook.fired()).toBe(true);

@@ -27,13 +27,18 @@ function isCustomProperty(declaration: string): boolean {
 
 function propertyName(declaration: string): string {
   const colon = declaration.indexOf(':');
+
   return (colon === -1 ? declaration : declaration.slice(0, colon)).trim();
 }
 
 function compareNames(a: string, b: string): number {
   const nameA = propertyName(a);
   const nameB = propertyName(b);
-  if (nameA < nameB) return -1;
+
+  if (nameA < nameB) {
+    return -1;
+  }
+
   return nameA > nameB ? 1 : 0;
 }
 
@@ -46,28 +51,40 @@ function splitDeclarations(text: string): string[] {
   let start = 0;
   let depth = 0;
   let quote = '';
+
   for (let i = 0; i < text.length; i += 1) {
     let ch = text.charAt(i);
+
     if (ch === '&') {
       ENTITY.lastIndex = i;
       const entity = ENTITY.exec(text)?.[0];
+
       if (entity !== undefined) {
         i += entity.length - 1;
         ch = QUOTE_ENTITIES[entity] ?? '';
       }
     }
+
     if (quote !== '') {
-      if (ch === '\\') i += 1;
-      else if (ch === quote) quote = '';
-    } else if (ch === '"' || ch === "'") quote = ch;
-    else if (ch === '(') depth += 1;
-    else if (ch === ')') depth = Math.max(0, depth - 1);
-    else if (ch === ';' && depth === 0) {
+      if (ch === '\\') {
+        i += 1;
+      } else if (ch === quote) {
+        quote = '';
+      }
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (ch === '(') {
+      depth += 1;
+    } else if (ch === ')') {
+      depth = Math.max(0, depth - 1);
+    } else if (ch === ';' && depth === 0) {
       parts.push(text.slice(start, i));
       start = i + 1;
     }
   }
+
   parts.push(text.slice(start));
+
   return parts.map((part) => part.trim()).filter((part) => part !== '');
 }
 
@@ -76,25 +93,38 @@ function splitDeclarations(text: string): string[] {
  * matter to rendering (they only feed var() at computed-value time); the order among ordinary ones is kept.
  */
 function sortCustomProperties(declarations: string): string {
-  if (!declarations.includes('--')) return declarations;
+  if (!declarations.includes('--')) {
+    return declarations;
+  }
+
   const parts = splitDeclarations(declarations);
   const custom = parts.filter(isCustomProperty);
-  if (custom.length === 0) return declarations;
+
+  if (custom.length === 0) {
+    return declarations;
+  }
+
   const ordinary = parts.filter((part) => !isCustomProperty(part));
+
   custom.sort(compareNames);
   const lead = /^\s*/.exec(declarations)?.[0] ?? '';
   const tail = /\s*$/.exec(declarations)?.[0] ?? '';
   const terminator = declarations.trimEnd().endsWith(';') ? ';' : '';
+
   return `${lead}${[...ordinary, ...custom].join('; ')}${terminator}${tail}`;
 }
 
 function collectGeneratedClasses(svg: string): Set<string> {
   const found = new Set<string>();
+
   for (const [, body] of svg.matchAll(STYLE_ELEMENT)) {
     for (const [, name] of (body ?? '').matchAll(PSEUDO_SELECTOR)) {
-      if (name !== undefined && GENERATED_CLASS.test(name)) found.add(name);
+      if (name !== undefined && GENERATED_CLASS.test(name)) {
+        found.add(name);
+      }
     }
   }
+
   return found;
 }
 
@@ -109,12 +139,15 @@ export function normalizeSvg(svg: string): string {
   const names = new Map<string, string>();
   const rename = (name: string): string => {
     let stable = names.get(name);
+
     if (stable === undefined) {
       stable = `${GENERATED_CLASS_PREFIX}${names.size}`;
       names.set(name, stable);
     }
+
     return stable;
   };
+
   const renameIfGenerated = (name: string): string => (generated.has(name) ? rename(name) : name);
 
   return svg.replace(
@@ -124,14 +157,17 @@ export function normalizeSvg(svg: string): string {
         const selectors = body.replace(PSEUDO_SELECTOR, (_match, name: string) =>
           generated.has(name) ? `.${rename(name)}` : `.${name}`,
         );
+
         return `${open}${selectors.replace(RULE_BLOCK, (_block, declarations: string) => `{${sortCustomProperties(declarations)}}`)}${close}`;
       }
+
       return markup.replace(
         ATTRIBUTE,
         (attribute: string, space: string, name: string, value: string) => {
           if (name === 'class') {
             return `${space}class="${value.replace(/[^\s]+/g, renameIfGenerated)}"`;
           }
+
           return name === 'style' ? `${space}style="${sortCustomProperties(value)}"` : attribute;
         },
       );

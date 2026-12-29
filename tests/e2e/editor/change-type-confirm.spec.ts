@@ -36,6 +36,7 @@ async function sheetWithEdges(page: Page, url = '/') {
   const s = await place(page, 'service', 420, 120, 'Sigma');
   const c = await place(page, 'database', 780, 120, 'Gamma');
   const d = await place(page, 'cache', 60, 420, 'Delta');
+
   await connect(page, a, 'right', s, 'left');
   await expect(edges(page)).toHaveCount(1);
   await connect(page, s, 'right', c, 'left');
@@ -45,6 +46,7 @@ async function sheetWithEdges(page: Page, url = '/') {
   await blank(page);
   const sigmaId = (await s.getAttribute('data-node-id'))!;
   const sigma = page.locator(`[data-testid=canvas-node][data-node-id="${sigmaId}"]`);
+
   return { a, sigma, c, d };
 }
 
@@ -59,6 +61,7 @@ test.describe('SSD-267: вопрос перед сменой типа на ти�
   test('C1: вопрос называет число связей; пока ответа нет, лист не меняется', async ({ page }) => {
     const { sigma } = await sheetWithEdges(page);
     const before = await snapshot(page);
+
     await askNote(page, sigma);
     await expect(confirm(page)).toContainText('2 edges of this node will be removed');
     await expect(sigma).toHaveAttribute('data-node-type', 'service');
@@ -71,6 +74,7 @@ test.describe('SSD-267: вопрос перед сменой типа на ти�
   }) => {
     const { sigma } = await sheetWithEdges(page);
     const before = await snapshot(page);
+
     await askNote(page, sigma);
     await tid(page, 'change-type-confirm-ok').click();
     await expect(confirm(page)).toHaveCount(0);
@@ -96,9 +100,15 @@ test.describe('SSD-267: вопрос перед сменой типа на ти�
     }) => {
       const { sigma } = await sheetWithEdges(page);
       const before = await snapshot(page);
+
       await askNote(page, sigma);
-      if (answer === 'Cancel') await tid(page, 'change-type-confirm-cancel').click();
-      else await page.keyboard.press('Escape');
+
+      if (answer === 'Cancel') {
+        await tid(page, 'change-type-confirm-cancel').click();
+      } else {
+        await page.keyboard.press('Escape');
+      }
+
       await expect(confirm(page)).toHaveCount(0);
       await expect(typeSelect(page)).toHaveText('Service');
       await expect(sigma).toHaveAttribute('data-node-type', 'service');
@@ -116,11 +126,14 @@ test.describe('SSD-267: вопрос перед сменой типа на ти�
     page,
   }) => {
     const { sigma } = await sheetWithEdges(page);
+
     // в истории есть что отменить и что повторить: связь Alpha → Delta отменена
     await page.keyboard.press('ControlOrMeta+z');
     await expect(edges(page)).toHaveCount(2);
     const before = await snapshot(page);
+
     await askNote(page, sigma);
+
     for (const key of ['Delete', 'Backspace', 'ControlOrMeta+z', 'ControlOrMeta+Shift+z']) {
       await page.keyboard.press(key);
       await expect
@@ -128,6 +141,7 @@ test.describe('SSD-267: вопрос перед сменой типа на ти�
         .toEqual(before);
       await expect(confirm(page)).toBeVisible();
     }
+
     await tid(page, 'change-type-confirm-cancel').click();
     await expect(confirm(page)).toHaveCount(0);
     expect(await snapshot(page)).toEqual(before);
@@ -145,12 +159,14 @@ test.describe('SSD-267: вопрос перед сменой типа на ти�
     page,
   }) => {
     const { sigma, d } = await sheetWithEdges(page);
+
     // контроль запроса: у узла со связями тот же выбор Note открывает вопрос
     await askNote(page, sigma);
     await tid(page, 'change-type-confirm-cancel').click();
     await expect(confirm(page)).toHaveCount(0);
 
     const g = await place(page, 'gateway', 780, 420, 'Lone');
+
     await selectNode(page, g);
     await setType(page, 'Note');
     await expect(g).toHaveAttribute('data-node-type', 'note');
@@ -171,6 +187,7 @@ test.describe('SSD-267: вопрос перед сменой типа на ти�
   }) => {
     recordDialogs(page);
     const { sigma } = await sheetWithEdges(page, PERSIST_URL);
+
     await setAutosave(page, true);
     await askNote(page, sigma);
     await tid(page, 'change-type-confirm-ok').click();

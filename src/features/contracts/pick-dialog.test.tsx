@@ -23,12 +23,14 @@ const open = (names: string[]) => {
       onClose={vi.fn()}
     />,
   );
+
   return screen.getByRole('radiogroup').parentElement!;
 };
 
 describe('PickDialog', () => {
   it.each([1, 3])('чужих сообщений %i: прокручивается только список', (n) => {
     const body = open(['a', 'b', 'c'].slice(0, n));
+
     expect(body).not.toBe(screen.getByTestId('pick-message-dialog'));
     expect(body.className.split(' ')).toContain('overflow-y-auto');
     expect(body.contains(screen.getByRole('button', { name: 'queue.pickConfirm' }))).toBe(false);

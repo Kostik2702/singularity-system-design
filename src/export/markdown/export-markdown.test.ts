@@ -104,6 +104,7 @@ describe('exportSchemaMarkdown', () => {
     };
     const before = structuredClone(CHAT);
     const first = exportSchemaMarkdown(CHAT, LABELS);
+
     expect(first).toBe(CHAT_EXPECTED);
     expect(exportSchemaMarkdown(CHAT, LABELS)).toBe(CHAT_EXPECTED);
     expect(exportSchemaMarkdown(shuffled, LABELS)).toBe(CHAT_EXPECTED);
@@ -122,6 +123,7 @@ describe('exportSchemaMarkdown', () => {
       node('a', 'note', 'Первая'),
       node('b', 'note', 'Вторая', { description: 'Текст' }),
     ]);
+
     expect(exportSchemaMarkdown(s, LABELS)).toBe(
       '# Заметки\n\n## Заметки\n- **Первая**\n- **Вторая** — Текст.\n',
     );
@@ -133,6 +135,7 @@ describe('exportSchemaMarkdown', () => {
       [node('a', 'client', 'A'), node('b', 'service', 'B')],
       [edge('e1', 'websocket', 'a', 'b'), edge('e2', 'http', 'a', 'b')],
     );
+
     expect(exportSchemaMarkdown(s, LABELS)).toBe(
       '# S\n\n## Узлы\n- **A** (client)\n- **B** (service)\n\n## Связи\n- A ↔ B, WebSocket.\n- A → B, HTTP.\n',
     );
@@ -148,6 +151,7 @@ describe('exportSchemaMarkdown', () => {
         edge('e3', 'websocket', 'b', 'b'),
       ],
     );
+
     expect(exportSchemaMarkdown(s, LABELS)).toBe(
       '# S\n\n## Узлы\n- **Chat Server** (service)\n- **DB** (database)\n\n## Связи\n' +
         '- Chat Server → DB, HTTP.\n' +
@@ -162,6 +166,7 @@ describe('exportSchemaMarkdown', () => {
       [node('a', 'mainframe', 'A'), node('b', 'service', 'B')],
       [edge('e1', 'carrier-pigeon', 'a', 'b', { name: 'Письмо' })],
     );
+
     expect(exportSchemaMarkdown(s, LABELS)).toBe(
       '# S\n\n## Узлы\n- **A** (mainframe)\n- **B** (service)\n\n## Связи\n- A → B, carrier-pigeon: Письмо.\n',
     );
@@ -173,6 +178,7 @@ describe('exportSchemaMarkdown', () => {
       [node('a', 'service', 'a_b [x] `c` <d> e|f \\g', { description: '# not *a* heading_' })],
       [edge('e1', 'http', 'a', 'a', { name: '*bold*', description: '[link](u)' })],
     );
+
     expect(exportSchemaMarkdown(s, LABELS)).toBe(
       [
         '# \\#1 \\*Title\\*',
@@ -191,6 +197,7 @@ describe('exportSchemaMarkdown', () => {
     const s = schema('Two\nlines', [
       node('a', 'service', 'Chat\r\nServer', { description: 'Первая строка.\n\nВторая\nстрока' }),
     ]);
+
     expect(exportSchemaMarkdown(s, LABELS)).toBe(
       '# Two lines\n\n## Узлы\n- **Chat Server** (service) — Первая строка. Вторая строка.\n',
     );
@@ -211,6 +218,7 @@ describe('exportSchemaMarkdown', () => {
         },
       }),
     ]);
+
     expect(exportSchemaMarkdown(s, LABELS)).toBe(
       '# S\n\n## Узлы\n- **A** (service). Технология: Go. owner: team\\_x. n: 3. flag: false.\n',
     );
@@ -222,6 +230,7 @@ describe('exportSchemaMarkdown', () => {
       [node('a', 'mainframe', 'A', { props: { tech: 'COBOL' } }), node('b', 'service', 'B')],
       [edge('e1', 'http', 'a', 'b', { props: { timeout: '5s' } })],
     );
+
     expect(exportSchemaMarkdown(s, LABELS)).toBe(
       '# S\n\n## Узлы\n- **A** (mainframe). tech: COBOL.\n- **B** (service)\n\n## Связи\n- A → B, HTTP. timeout: 5s.\n',
     );
@@ -229,6 +238,7 @@ describe('exportSchemaMarkdown', () => {
 
   it('falls back to the field key when labels have no caption for it', () => {
     const s = schema('S', [node('a', 'service', 'A', { props: { tech: 'Go' } })]);
+
     expect(exportSchemaMarkdown(s, { ...LABELS, fields: {} })).toBe(
       '# S\n\n## Узлы\n- **A** (service). tech: Go.\n',
     );
@@ -236,6 +246,7 @@ describe('exportSchemaMarkdown', () => {
 
   it('does not fail on an edge to a missing node and prints its id', () => {
     const s = schema('S', [node('a', 'service', 'A')], [edge('e1', 'http', 'a', 'n_gone')]);
+
     expect(exportSchemaMarkdown(s, LABELS)).toBe(
       '# S\n\n## Узлы\n- **A** (service)\n\n## Связи\n- A → n\\_gone, HTTP.\n',
     );
@@ -247,6 +258,7 @@ describe('exportSchemaMarkdown', () => {
       [node('n_1', 'service', ''), node('n_2', 'note', '  ', { description: 'x' })],
       [edge('e1', 'async', 'n_1', 'n_1')],
     );
+
     expect(exportSchemaMarkdown(s, LABELS)).toBe(
       '# sch\\_1\n\n## Узлы\n- **n\\_1** (service)\n\n## Связи\n- n\\_1 → n\\_1, Async.\n\n## Заметки\n- **n\\_2** — x.\n',
     );
@@ -256,6 +268,7 @@ describe('exportSchemaMarkdown', () => {
     const s = schema('S', [
       node('a', 'constructor', 'toString', { props: { constructor: 'c', tech: 'T' } }),
     ]);
+
     expect(exportSchemaMarkdown(s, { ...LABELS, fields: {} })).toBe(
       '# S\n\n## Узлы\n- **toString** (constructor). constructor: c. tech: T.\n',
     );
@@ -309,6 +322,7 @@ describe('schemaFileStem', () => {
 
   it('is the markdown name without its extension', () => {
     const file = 'schemas/a.b.json';
+
     expect(schemaMarkdownFileName({ file })).toBe(`${schemaFileStem({ file })}.md`);
   });
 });
@@ -356,6 +370,7 @@ describe('exportSchemaMarkdown: layout is not meaning', () => {
       ...bent,
       edges: bent.edges.map((e, i) => (i === 0 ? { ...e, name: 'other' } : e)),
     };
+
     expect(exportSchemaMarkdown(renamed, LABELS)).not.toBe(exportSchemaMarkdown(bent, LABELS));
   });
 });
@@ -373,6 +388,7 @@ describe('exportSchemaMarkdown: contracts (FR-102, FR-110)', () => {
 
   it('S-17.2: an empty document and no third parameter give the same bytes', () => {
     const plain = exportSchemaMarkdown(CHAT, LABELS);
+
     expect(plain).toBe(CHAT_EXPECTED);
     expect(exportSchemaMarkdown(CHAT, LABELS, { doc: emptyContractsFile(CHAT.id), renderer })).toBe(
       plain,
@@ -393,6 +409,7 @@ describe('exportSchemaMarkdown: contracts (FR-102, FR-110)', () => {
       renderer,
     });
     const at = (heading: string): number => out.indexOf(`## ${heading}`);
+
     expect(at('Связи')).toBeGreaterThan(-1);
     expect(at('Связи')).toBeLessThan(at('Контракты'));
     expect(at('Контракты')).toBeLessThan(at('Заметки'));
@@ -409,6 +426,7 @@ describe('exportSchemaMarkdown: contracts (FR-102, FR-110)', () => {
 
   it('two exports of one model give the same bytes', () => {
     const a = exportSchemaMarkdown(CHAT, LABELS, { doc, renderer });
+
     expect(a).toContain('## Контракты');
     expect(exportSchemaMarkdown(CHAT, LABELS, { doc, renderer })).toBe(a);
   });
@@ -429,11 +447,14 @@ describe('SSD-809', () => {
     const spaced = schema('S', [{ id: 'n', type: 'service', name }]);
     let best = Infinity;
     let text = '';
+
     for (let i = 0; i < 3 && best > 50; i += 1) {
       const start = performance.now();
+
       text = exportSchemaMarkdown(spaced, LABELS);
       best = Math.min(best, performance.now() - start);
     }
+
     expect(text).toContain(name);
     expect(best).toBeLessThanOrEqual(50);
   }, 60_000);
@@ -445,6 +466,7 @@ describe('SSD-809', () => {
       LABELS,
       () => 'index-2.md',
     );
+
     expect(text).toContain('- [index-2.md](index-2.md)');
   });
 });

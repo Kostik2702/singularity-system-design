@@ -29,22 +29,34 @@ const build = spawnSync(process.execPath, [vite, 'build', '--manifest'], {
   maxBuffer: 64 * 1024 * 1024,
   env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' },
 });
+
 process.stdout.write(build.stdout ?? '');
 process.stderr.write(build.stderr ?? '');
-if (build.status !== 0) fail(2, `vite build завершился с кодом ${build.status}`);
+
+if (build.status !== 0) {
+  fail(2, `vite build завершился с кодом ${build.status}`);
+}
+
 const report = build.stdout;
 
 const html = readFileSync(join(root, 'dist', 'index.html'), 'utf8');
 const tag = html.match(/<script\b[^>]*\btype="module"[^>]*>/);
 const src = tag?.[0].match(/\bsrc="([^"]+)"/)?.[1];
-if (!src) fail(2, 'в dist/index.html нет <script type="module" src=...>');
+
+if (!src) {
+  fail(2, 'в dist/index.html нет <script type="module" src=...>');
+}
 
 /** Размеры файла сборки из её отчёта; `file` - путь внутри dist. */
 function sizeOf(file) {
   const escaped = file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const line = report.split('\n').find((l) => new RegExp(`dist/${escaped}\\s`).test(l));
   const m = line?.match(/([\d,.]+) kB\s*│\s*gzip:\s*([\d,.]+) kB/);
-  if (!m) fail(2, `в отчёте сборки нет строки с размером ${file}`);
+
+  if (!m) {
+    fail(2, `в отчёте сборки нет строки с размером ${file}`);
+  }
+
   return {
     file,
     rawKb: Number(m[1].replaceAll(',', '')),
@@ -57,18 +69,25 @@ const manifest = JSON.parse(readFileSync(join(root, 'dist', '.vite', 'manifest.j
 const packs = PACKS.map((lang) => {
   const source = `src/i18n/locales/${lang}.json`;
   const file = manifest[source]?.file;
-  if (!file) fail(2, `в сборке нет отдельного файла перевода ${source}`);
+
+  if (!file) {
+    fail(2, `в сборке нет отдельного файла перевода ${source}`);
+  }
+
   return { lang, ...sizeOf(file) };
 });
 const pack = packs.reduce((a, b) => (b.gzipKb > a.gzipKb ? b : a));
 
 const totalKb = index.gzipKb + pack.gzipKb;
 const margin = LIMIT_GZIP_KB - totalKb;
+
 console.log(
   `index ${index.file}: raw ${index.rawKb.toFixed(2)} КБ, gzip ${index.gzipKb.toFixed(2)} КБ; перевод ${pack.lang} ${pack.file}: gzip ${pack.gzipKb.toFixed(2)} КБ; сумма ${totalKb.toFixed(2)} КБ, порог ${LIMIT_GZIP_KB.toFixed(2)} КБ, запас ${margin.toFixed(2)} КБ`,
 );
-if (totalKb > LIMIT_GZIP_KB)
+
+if (totalKb > LIMIT_GZIP_KB) {
   fail(
     1,
     `index с переводом ${pack.lang}: gzip ${totalKb.toFixed(2)} КБ выше порога NFR-07 ${LIMIT_GZIP_KB.toFixed(2)} КБ`,
   );
+}

@@ -36,13 +36,20 @@ const SECTION_ORDER = Object.keys(SECTIONS);
  * by element number, the id of an element before its keys. Null: the file has another error too.
  */
 function reservedText(t: TFunction, { formatErrors, path }: ProjectError): string | null {
-  if (!formatErrors?.every((e) => e.reserved)) return null;
+  if (!formatErrors?.every((e) => e.reserved)) {
+    return null;
+  }
+
   const rank = (e: (typeof formatErrors)[number]) =>
     SECTION_ORDER.indexOf(e.reserved!.section) * 1e9 +
     e.reserved!.at * 2 +
     (e.code === 'reserved_id' ? 0 : 1);
   const first = [...formatErrors].sort((a, b) => rank(a) - rank(b))[0]?.reserved;
-  if (!first) return null;
+
+  if (!first) {
+    return null;
+  }
+
   return t('errors.reservedId', { section: t(SECTIONS[first.section]), id: first.word, path });
 }
 
@@ -53,36 +60,58 @@ export function projectErrorText(
   phase: ProjectErrorPhase,
 ): string {
   const path = error.path;
+
   if (phase === 'list') {
     // io / not_found: the file may be intact, so it is never called damaged.
-    if (error.code === 'corrupt') return t('projects.corrupted');
+    if (error.code === 'corrupt') {
+      return t('projects.corrupted');
+    }
+
     return error.code === 'newer_version' ? t('projects.newerVersion') : t('projects.unreadable');
   }
+
   // whatever the storage said of the file: there is nothing to check, the schema was removed (SSD-835)
-  if (error.removed) return t('errors.schemaRemoved');
+  if (error.removed) {
+    return t('errors.schemaRemoved');
+  }
+
   switch (error.code) {
     case 'corrupt': {
       // a file that holds something else is not one to delete, whatever else is wrong with it (SSD-790)
       const { holds } = error;
-      if (holds === undefined) return reservedText(t, error) ?? t('errors.fileCorrupted', { path });
-      if (holds.name === '') return t('errors.schemaFileNotThis', { path });
+
+      if (holds === undefined) {
+        return reservedText(t, error) ?? t('errors.fileCorrupted', { path });
+      }
+
+      if (holds.name === '') {
+        return t('errors.schemaFileNotThis', { path });
+      }
+
       const key = holds.listed ? 'errors.schemaFileForeign' : 'errors.schemaFileOutsider';
+
       return t(key, { path, owner: holds.name });
     }
+
     case 'newer_version':
       return t('errors.fileTooNew', { path });
     case 'manifest_unreadable':
       // the file is named by the key, so a text that says "the file was not overwritten" never says "damaged"
-      if (error.schemaWritten) return t('errors.manifestSchemaSaved', { path });
+      if (error.schemaWritten) {
+        return t('errors.manifestSchemaSaved', { path });
+      }
+
       return t(MANIFEST_TEXT[error.reason ?? 'io'], { path });
     case 'contracts_path_conflict':
-      if (error.clash === 'contracts' && error.ownerName && error.ownerFile)
+      if (error.clash === 'contracts' && error.ownerName && error.ownerFile) {
         return t('errors.contractsPathConflictContracts', {
           path,
           owner: error.ownerName,
           // the file name without the folder, as the blocked panel shows it
           file: error.ownerFile.split('/').pop(),
         });
+      }
+
       return error.ownerName
         ? t('errors.contractsPathConflict', { path, owner: error.ownerName })
         : t('errors.contractsPathConflictNoOwner', { path });

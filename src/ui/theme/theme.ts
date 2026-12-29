@@ -25,13 +25,17 @@ export function applyTheme(mode: ThemeMode): void {
 
   if (mode !== 'system') {
     setAttribute(mode);
+
     return;
   }
 
   const apply = () => setAttribute(systemPrefersLight() ? 'light' : 'dark');
+
   apply();
+
   if (typeof window.matchMedia === 'function') {
     const query = window.matchMedia(LIGHT_QUERY);
+
     query.addEventListener('change', apply);
     stopWatchingSystem = () => query.removeEventListener('change', apply);
   }

@@ -37,8 +37,13 @@ const NOTHING: InspectorSchema = { nodes: [], edges: [] };
 /** Own property only: an id like `constructor` must not read what the prototype has. */
 function hasBends(schema: SchemaFile, edgeId: string): boolean {
   const { edges } = schema.layout;
-  if (!Object.hasOwn(edges, edgeId)) return false;
+
+  if (!Object.hasOwn(edges, edgeId)) {
+    return false;
+  }
+
   const waypoints = edges[edgeId]?.waypoints;
+
   return waypoints !== undefined && waypoints.length > 0;
 }
 
@@ -52,6 +57,7 @@ function sameItems<T>(a: readonly T[], b: readonly T[]): boolean {
  */
 function endNode(real: SchemaNode, previous: InspectorSchema | undefined): SchemaNode {
   const old = previous?.nodes.find((n) => n.id === real.id);
+
   return old !== undefined && old.name === real.name && old.type === real.type ? old : real;
 }
 
@@ -65,24 +71,38 @@ function sliceOf(
   selection: EditorSelection,
   previous: InspectorSchema | undefined,
 ): InspectorSchema {
-  if (selection.nodes.length + selection.edges.length !== 1) return NOTHING;
+  if (selection.nodes.length + selection.edges.length !== 1) {
+    return NOTHING;
+  }
 
   const ends = (ids: readonly string[], skip: string | undefined): SchemaNode[] =>
     [...new Set(ids)].flatMap((id) => {
       const real = id === skip ? undefined : schema.nodes.find((n) => n.id === id);
+
       return real ? [endNode(real, previous)] : [];
     });
 
   const nodeId = selection.nodes[0];
+
   if (nodeId !== undefined) {
     const node = schema.nodes.find((n) => n.id === nodeId);
-    if (node === undefined) return NOTHING;
+
+    if (node === undefined) {
+      return NOTHING;
+    }
+
     const edges = schema.edges.filter((e) => e.from.node === nodeId || e.to.node === nodeId);
     const others = edges.map((e) => (e.from.node === nodeId ? e.to.node : e.from.node));
+
     return { nodes: [node, ...ends(others, nodeId)], edges };
   }
+
   const edge = schema.edges.find((e) => e.id === selection.edges[0]);
-  if (edge === undefined) return NOTHING;
+
+  if (edge === undefined) {
+    return NOTHING;
+  }
+
   return {
     nodes: ends([edge.from.node, edge.to.node], undefined),
     edges: [edge],
@@ -97,8 +117,10 @@ function entryOf(
 ): InspectorEntry {
   const found = contractEntry(schema, selection);
   let next: InspectorEntry;
-  if (found.kind !== 'chain') next = found;
-  else {
+
+  if (found.kind !== 'chain') {
+    next = found;
+  } else {
     const name = (id: string) => schema.nodes.find((n) => n.id === id)?.name ?? id;
     const [first, second] = found.selection.edges.map((id) =>
       schema.edges.find((e) => e.id === id),
@@ -107,6 +129,7 @@ function entryOf(
       edge === undefined || edge.from.node === found.selection.queueId
         ? edge?.to.node
         : edge.from.node;
+
     next = {
       ...found,
       names: {
@@ -116,11 +139,15 @@ function entryOf(
       },
     };
   }
+
   return previous !== undefined && sameEntry(previous, next) ? previous : next;
 }
 
 function sameEntry(a: InspectorEntry, b: InspectorEntry): boolean {
-  if (a.kind !== b.kind) return false;
+  if (a.kind !== b.kind) {
+    return false;
+  }
+
   switch (b.kind) {
     case 'none':
       return true;
@@ -163,6 +190,7 @@ export function inspectorView(
     sameItems(previous.schema.nodes, slice.nodes) &&
     sameItems(previous.schema.edges, slice.edges) &&
     previous.schema.bends === slice.bends;
+
   if (
     previous !== undefined &&
     sameSlice &&
@@ -171,15 +199,21 @@ export function inspectorView(
   ) {
     return previous;
   }
+
   return { schema: sameSlice ? previous.schema : slice, selection: nextSelection, entry };
 }
 
 /** A `getSnapshot` for `useSyncExternalStore`: the same object until the view of the store changes. */
 export function createInspectorSnapshot(store: EditorStore): () => InspectorView {
   let last: { schema: SchemaFile; selection: EditorSelection; view: InspectorView } | null = null;
+
   return () => {
     const { schema, selection } = store.getState();
-    if (last !== null && last.schema === schema && last.selection === selection) return last.view;
+
+    if (last !== null && last.schema === schema && last.selection === selection) {
+      return last.view;
+    }
+
     // an edit that left the nodes and links alone (a move: it writes the layout) changes nothing here
     if (
       last !== null &&
@@ -189,15 +223,20 @@ export function createInspectorSnapshot(store: EditorStore): () => InspectorView
       last.schema.layout.edges === schema.layout.edges
     ) {
       last = { schema, selection, view: last.view };
+
       return last.view;
     }
+
     const view = inspectorView(schema, selection, last?.view);
+
     last = { schema, selection, view };
+
     return view;
   };
 }
 
 export function useInspectorView(store: EditorStore): InspectorView {
   const getSnapshot = useMemo(() => createInspectorSnapshot(store), [store]);
+
   return useSyncExternalStore(store.subscribe, getSnapshot);
 }

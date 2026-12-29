@@ -24,6 +24,7 @@ async function installProbe(page: Page): Promise<void> {
       keys: [] as unknown[],
       backFocusedAt: null as number | null,
     };
+
     (window as unknown as { __probe: typeof probe }).__probe = probe;
 
     const screen = () => {
@@ -37,16 +38,25 @@ async function installProbe(page: Page): Promise<void> {
 
       return null;
     };
+
     const note = () => {
       const s = screen();
-      if (s !== null && probe.screens[probe.screens.length - 1] !== s) probe.screens.push(s);
+
+      if (s !== null && probe.screens[probe.screens.length - 1] !== s) {
+        probe.screens.push(s);
+      }
     };
+
     new MutationObserver(note).observe(document, { childList: true, subtree: true });
     document.addEventListener(
       'keydown',
       (e) => {
-        if (e.key !== 'Enter') return;
+        if (e.key !== 'Enter') {
+          return;
+        }
+
         const target = (e.target as HTMLElement | null)?.getAttribute?.('data-testid') ?? null;
+
         probe.keys.push({ repeat: e.repeat, target, t: performance.now() });
       },
       true,
@@ -54,8 +64,9 @@ async function installProbe(page: Page): Promise<void> {
     document.addEventListener(
       'focusin',
       (e) => {
-        if ((e.target as HTMLElement).getAttribute?.('data-testid') === 'btn-back')
+        if ((e.target as HTMLElement).getAttribute?.('data-testid') === 'btn-back') {
           probe.backFocusedAt ??= performance.now();
+        }
       },
       true,
     );
@@ -68,11 +79,14 @@ const probe = (page: Page): Promise<Probe> =>
 /** Удерживает Enter `ms` миллисекунд: первый keydown с repeat=false, дальше автоповтор каждые ~33 мс. */
 async function holdEnter(page: Page, ms: number): Promise<void> {
   const start = Date.now();
+
   await page.keyboard.down('Enter');
+
   while (Date.now() - start < ms) {
     await page.evaluate(() => new Promise((r) => setTimeout(r, 33)));
     await page.keyboard.down('Enter');
   }
+
   await page.keyboard.up('Enter');
 }
 
@@ -102,6 +116,7 @@ test.describe('SSD-377: удержание Enter при создании про�
           p.backFocusedAt !== null &&
           k.t - p.backFocusedAt > 450,
       );
+
       expect(lateRepeats.length).toBeGreaterThan(0);
       // Оракул: список проектов после редактора не появлялся ни разу.
       expect(p.screens).toEqual(['projects', 'editor']);
@@ -121,6 +136,7 @@ test.describe('SSD-377: удержание Enter при создании про�
     await page.keyboard.press('Enter');
     await expect(tid(page, 'create-project')).toBeVisible();
     const p = await probe(page);
+
     expect(p.screens).toEqual(['projects', 'editor', 'projects']);
     await expect(rows(page)).toHaveCount(1);
     await expect(row(page, 'Held-Then-Press')).toHaveCount(1);
@@ -136,6 +152,7 @@ test.describe('SSD-377: удержание Enter при создании про�
     await expect(tid(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
     await backToProjects(page);
     const p = await probe(page);
+
     expect(p.screens).toEqual(['projects', 'editor', 'projects']);
   });
 });

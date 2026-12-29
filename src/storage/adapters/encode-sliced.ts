@@ -41,26 +41,37 @@ export async function encodeTextSliced(
     chunkChars = CHUNK_CHARS,
     slicedAboveChars = SLICED_ABOVE_CHARS,
   } = options;
-  if (text.length <= slicedAboveChars) return encoder.encode(text);
+
+  if (text.length <= slicedAboveChars) {
+    return encoder.encode(text);
+  }
 
   let sliceStart = performance.now();
   const giveBackWhenDue = async (): Promise<void> => {
-    if (performance.now() - sliceStart < sliceMs) return;
+    if (performance.now() - sliceStart < sliceMs) {
+      return;
+    }
+
     await yieldToMain();
     sliceStart = performance.now();
   };
 
   const pieces: Uint8Array[] = [];
   let total = 0;
+
   for (let start = 0; start < text.length;) {
     let end = Math.min(start + chunkChars, text.length);
+
     if (
       end < text.length &&
       isHighSurrogate(text.charCodeAt(end - 1)) &&
       isLowSurrogate(text.charCodeAt(end))
-    )
+    ) {
       end += 1;
+    }
+
     const piece = encoder.encode(text.slice(start, end));
+
     pieces.push(piece);
     total += piece.length;
     start = end;
@@ -69,11 +80,13 @@ export async function encodeTextSliced(
 
   const bytes = new Uint8Array(total);
   let offset = 0;
+
   for (const piece of pieces) {
     bytes.set(piece, offset);
     offset += piece.length;
     await giveBackWhenDue();
   }
+
   return bytes;
 }
 
@@ -111,11 +124,16 @@ export function orderedByKey(): OrderedByKey {
       () => undefined,
       () => undefined,
     );
+
     tails.set(key, tail);
     void tail.then(() => {
-      if (tails.get(key) === tail) tails.delete(key);
+      if (tails.get(key) === tail) {
+        tails.delete(key);
+      }
     });
+
     return run;
   };
+
   return Object.assign(ordered, { settled: (key: string) => tails.get(key) });
 }

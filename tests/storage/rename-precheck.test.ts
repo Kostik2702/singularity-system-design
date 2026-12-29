@@ -41,6 +41,7 @@ beforeEach(async () => {
   const made = unwrap(await createProject(inner, backend.root, 'Chat', CLOCK_1));
   const a = unwrap(await createSchema(inner, made, 'Alpha', CLOCK_1));
   const b = unwrap(await createSchema(inner, a.project, 'Beta', CLOCK_1));
+
   idA = a.schema.id;
   idB = b.schema.id;
   manifest = path.join(made.dir, 'project.json');
@@ -51,6 +52,7 @@ beforeEach(async () => {
   textB = handMade(json(await fs.readFile(fileB, 'utf8')));
   const raw = json(await fs.readFile(manifest, 'utf8'));
   const entries = raw['schemas'] as Record<string, unknown>[];
+
   goodManifest = handMade({
     ...raw,
     xProject: { keep: true },
@@ -85,23 +87,34 @@ async function marks(): Promise<Record<string, Mark>> {
       mtimeNs: s.mtimeNs,
       dir: s.isDirectory(),
     }));
+
     if (stat.dir) {
       const names = (await fs.readdir(at)).sort();
+
       out[path.relative(project.dir, at) || '.'] = { ino, mtimeNs, bytes: names.join('|') };
-      for (const name of names) await walk(path.join(at, name));
+
+      for (const name of names) {
+        await walk(path.join(at, name));
+      }
+
       return;
     }
+
     const bytes = await fs.readFile(at, 'latin1').catch((e: { code: string }) => e.code);
+
     out[path.relative(project.dir, at)] = { ino, mtimeNs, bytes };
   };
+
   await walk(project.dir);
+
   return out;
 }
 
 /** Старит всё дерево: запись в тот же тик часов тоже видна по mtime. */
 async function age(): Promise<void> {
-  for (const name of Object.keys(await marks()))
+  for (const name of Object.keys(await marks())) {
     await fs.utimes(path.join(project.dir, name), LONG_AGO, LONG_AGO);
+  }
 }
 
 const mutations = () => storage.log.filter(({ op }) => MUTATIONS.includes(op));
@@ -173,6 +186,7 @@ describe.each(BREAKAGES)('renameSchema, project.json is $name', ({ reason, apply
   it('the same rename goes through once project.json is repaired', async () => {
     await apply();
     const refused = rename(idA, 'Renamed');
+
     expect((await refused).ok).toBe(false);
     await repair();
 
@@ -184,15 +198,18 @@ describe.each(BREAKAGES)('renameSchema, project.json is $name', ({ reason, apply
       [idB, 'Beta'],
     ]);
     const reopened = unwrap(await openProject(storage, project.dir));
+
     expect(unwrap(await loadSchema(storage, reopened, idA)).name).toBe('Renamed');
   });
 
   it('breaks after the check, before the write: the schema file is put back byte for byte', async () => {
     const parked = storage.hold('writeText', fileA);
     const renaming = rename(idA, 'Renamed');
+
     await parked.reached;
     await apply();
     const broken = (await marks())['project.json'];
+
     parked.release();
 
     expect(await renaming).toEqual({
@@ -202,6 +219,7 @@ describe.each(BREAKAGES)('renameSchema, project.json is $name', ({ reason, apply
     expect(mutations().map((call) => call.path)).toEqual([fileA, fileA]);
     expect(await fs.readFile(fileA, 'utf8')).toBe(textA);
     const after = await marks();
+
     expect(after['project.json']).toEqual(broken);
     expect(after['schemas']?.bytes).toBe('alpha.json|beta.json');
   });
@@ -209,6 +227,7 @@ describe.each(BREAKAGES)('renameSchema, project.json is $name', ({ reason, apply
   it('breaks after the check and the rollback fails too: the original error, no exception', async () => {
     const parked = storage.hold('writeText', fileA);
     const renaming = rename(idA, 'Renamed');
+
     await parked.reached;
     await apply();
     storage.failOn('writeBytes', fileA); // откат пишет байты, а не текст (SSD-762)
@@ -237,10 +256,12 @@ describe('renameSchema, project.json is readable or absent', () => {
 
     expect(mutations().map((call) => call.path)).toEqual([fileA, manifest]);
     const after = await marks();
+
     for (const file of ['schemas/alpha.json', 'project.json']) {
       expect(after[file]?.ino).not.toBe(before[file]?.ino);
       expect(after[file]?.mtimeNs).not.toBe(before[file]?.mtimeNs);
     }
+
     expect(after['schemas']?.mtimeNs).not.toBe(before['schemas']?.mtimeNs);
     expect(after['schemas/beta.json']).toEqual(before['schemas/beta.json']);
     expect(Object.keys(after)).toEqual(Object.keys(before));
@@ -253,6 +274,7 @@ describe('renameSchema, project.json is readable or absent', () => {
       updatedAt: ISO_2,
       schemas: [{ ...entryA, name: 'Renamed', updatedAt: ISO_2 }, entryB],
     };
+
     expect(expected).toMatchObject({ xProject: { keep: true }, schemas: [{ xEntry: 'keep' }, {}] });
     expect(json(await fs.readFile(manifest, 'utf8'))).toEqual(expected);
     expect(renamed.manifest).toEqual(expected);
@@ -269,15 +291,25 @@ describe('renameSchema, project.json is readable or absent', () => {
       schemas: [...(good['schemas'] as unknown[]), theirs],
     });
     const parked = storage.hold('writeText', fileA);
-    if (!late) await fs.writeFile(manifest, withTheirs);
+
+    if (!late) {
+      await fs.writeFile(manifest, withTheirs);
+    }
+
     const renaming = rename(idA, 'Renamed');
+
     await parked.reached;
-    if (late) await fs.writeFile(manifest, withTheirs);
+
+    if (late) {
+      await fs.writeFile(manifest, withTheirs);
+    }
+
     parked.release();
 
     unwrap(await renaming);
 
     const entries = await entriesOnDisk();
+
     expect(entries.map((e) => e['name'])).toEqual(['Renamed', 'Beta', 'Theirs']);
     expect(entries[2]).toEqual(theirs);
   });
@@ -306,8 +338,10 @@ describe('renameSchema, project.json is readable or absent', () => {
     const parked = storage.hold('writeText', fileA);
     const first = rename(idA, 'One');
     const second = rename(idA, 'Two');
+
     await parked.reached;
     const calls = storage.log.length;
+
     await new Promise((resolve) => setImmediate(resolve));
     expect(storage.log.length).toBe(calls);
     parked.release();

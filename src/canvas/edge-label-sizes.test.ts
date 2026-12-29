@@ -4,6 +4,7 @@ import { labelHeightsOf, parseHeights } from './edge-label-sizes';
 describe('LabelHeights: the measured heights of the names of a sheet (SSD-355)', () => {
   it('reads the heights of the ids asked for, in their order, 0 for a name not measured', () => {
     const heights = labelHeightsOf({});
+
     heights.set('e2', 44);
     heights.set('e1', 27);
     expect(heights.read(['e1', 'e2', 'e3'])).toBe('27,44,0');
@@ -15,6 +16,7 @@ describe('LabelHeights: the measured heights of the names of a sheet (SSD-355)',
     const heights = labelHeightsOf({});
     const listener = vi.fn();
     const stop = heights.subscribe(listener);
+
     heights.set('e1', 27);
     heights.set('e1', 27);
     expect(listener).toHaveBeenCalledTimes(1);
@@ -31,6 +33,7 @@ describe('LabelHeights: the measured heights of the names of a sheet (SSD-355)',
 
   it('keeps the sheets apart: the same ids on two sheets do not share heights', () => {
     const [one, other] = [{}, {}];
+
     labelHeightsOf(one).set('e1', 60);
     expect(labelHeightsOf(one)).toBe(labelHeightsOf(one));
     expect(labelHeightsOf(other).read(['e1'])).toBe('0');

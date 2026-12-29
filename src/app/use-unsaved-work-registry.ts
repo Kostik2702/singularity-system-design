@@ -20,17 +20,27 @@ export function useUnsavedWorkRegistry(): UnsavedWorkRegistry {
 
   const setUnsavedWork = useCallback((work: UnsavedWork | null) => {
     const gone = unsavedWork.current;
+
     unsavedWork.current = work;
-    if (work !== null || gone === null) return;
+
+    if (work !== null || gone === null) {
+      return;
+    }
+
     // The screen is unmounting and its final write is already under way: wait for it here, and
     // report a failure afterwards (the screen that could show it no longer exists). Unsaved changes
     // without a failed write (autosave off, a crashed screen) are not this dialog's business.
     const final = (async () => {
       await gone.flush();
       const error = gone.lastError();
-      if (unsavedWork.current === gone || error === null || !gone.hasUnsavedChanges()) return;
+
+      if (unsavedWork.current === gone || error === null || !gone.hasUnsavedChanges()) {
+        return;
+      }
+
       setLeftover({ error: gone.failure?.()?.error ?? error });
     })();
+
     departing.current.add(final);
     void final.finally(() => departing.current.delete(final));
   }, []);

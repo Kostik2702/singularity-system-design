@@ -60,7 +60,11 @@ const FORMS: [string, number, string[], Raw][] = [
 
 const contractOf = (open: Open): Raw => {
   const phase = open.store.getState().contracts;
-  if (phase.kind !== 'ready') throw new Error(`The contracts are ${phase.kind}`);
+
+  if (phase.kind !== 'ready') {
+    throw new Error(`The contracts are ${phase.kind}`);
+  }
+
   return phase.doc.edges['e1']![0] as unknown as Raw;
 };
 
@@ -68,22 +72,31 @@ it.each(FORMS)('S-6 %s: every «Add» adds one part', async (form, blocks, cards
   const user = userEvent.setup();
   const w = await world({ index: {}, c: ({ alpha }) => docOf(alpha, {}) });
   const { store } = w.open();
+
   await w.open().contracts.enter();
   const typed = store.getState().dispatch({ type: 'updateEdge', id: 'e1', patch: { type: form } });
+
   expect(typed).toEqual({ ok: true });
   mount(store, { kind: 'edge', edgeId: 'e1' });
   await user.click(await screen.findByRole('button', { name: 'Add contract' }));
   expect(contractOf(w.open())['form']).toBe(form);
 
-  for (const name of cards) await user.click(screen.getByRole('button', { name }));
+  for (const name of cards) {
+    await user.click(screen.getByRole('button', { name }));
+  }
+
   const count = screen.getAllByRole('button', { name: /^Add field: / }).length;
+
   expect(count).toBe(blocks);
+
   for (let i = 0; i < count; i += 1) {
     await user.click(screen.getAllByRole('button', { name: /^Add field: / })[i]!);
   }
+
   expect(contractOf(w.open())).toMatchObject(expected);
   expect(within(screen.getByRole('status')).queryByText(/could not be applied/)).toBeNull();
   const made = structuredClone(contractOf(w.open()));
+
   await w.open().persistence.save();
   expect(w.writesOfC()).toHaveLength(1);
   cleanup();
@@ -94,9 +107,11 @@ it.each(FORMS)('S-6 %s: every «Add» adds one part', async (form, blocks, cards
     getAutosave: () => false,
     onLeave: () => undefined,
   });
+
   again.start();
   await settleAll();
   const opened = again.getSnapshot().session!;
+
   expect(opened.store).not.toBe(store);
   await opened.contracts.enter();
   expect(contractOf(opened)).toEqual(made);

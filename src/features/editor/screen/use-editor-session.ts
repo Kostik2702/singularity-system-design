@@ -34,16 +34,19 @@ export function useEditorSession({
   const [controller] = useState(() =>
     createProjectSession({ storage, initial, getAutosave, onLeave }),
   );
+
   useEffect(() => {
     controller.setCallbacks({ getAutosave, onLeave });
   });
 
   useEffect(() => {
     controller.start();
+
     return () => controller.dispose();
   }, [controller]);
 
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
+
   return useMemo(
     () => ({
       ...state,

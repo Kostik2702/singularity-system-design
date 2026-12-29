@@ -26,7 +26,9 @@ function track<T>(promise: Promise<T>): { promise: Promise<T>; isSettled: () => 
   const watched = promise.finally(() => {
     settled = true;
   });
+
   watched.catch(() => undefined);
+
   return { promise: watched, isSettled: () => settled };
 }
 
@@ -36,6 +38,7 @@ const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 async function setup(storage: ScriptedStorage, name = 'Chat') {
   const created = unwrap(await createProject(storage, '/projects', name, NOW));
   const first = unwrap(await createSchema(storage, created, 'Sheet', NOW));
+
   return { project: first.project, schema: first.schema };
 }
 
@@ -48,9 +51,11 @@ describe('the write queue of a project', () => {
     const gate = storage.hold('writeText', `${project.dir}/schemas/`);
 
     const saving = saveSchema(storage, project, renamed(schema, 'Written'), NOW);
+
     await gate.reached;
     const opening = track(openProject(storage, project.dir));
     const loading = track(loadSchema(storage, project, schema.id));
+
     await tick();
     expect(opening.isSettled()).toBe(false);
     expect(loading.isSettled()).toBe(false);
@@ -58,6 +63,7 @@ describe('the write queue of a project', () => {
     gate.release();
     unwrap(await saving);
     const opened = unwrap(await opening.promise);
+
     expect(opened.manifest.schemas[0]?.name).toBe('Written');
     expect(unwrap(await loading.promise).name).toBe('Written');
   });
@@ -68,8 +74,10 @@ describe('the write queue of a project', () => {
     const gate = storage.hold('writeText', `${project.dir}/schemas/`);
 
     const first = saveSchema(storage, project, renamed(schema, 'First'), NOW);
+
     await gate.reached;
     const second = saveSchema(storage, project, renamed(schema, 'Second'), NOW);
+
     gate.release();
     unwrap(await first);
     unwrap(await second);
@@ -86,14 +94,17 @@ describe('the write queue of a project', () => {
     const gate = storage.hold('writeText', `${project.dir}/schemas/`);
 
     const saving = saveSchema(storage, project, renamed(schema, 'Saved'), NOW);
+
     await gate.reached;
     const creating = createSchema(storage, project, 'Second sheet', NOW);
     const renaming = renameSchema(storage, project, schema.id, 'Renamed', NOW);
     const reading = openProject(storage, project.dir);
+
     gate.release();
     await Promise.all([saving, creating, renaming]);
 
     const manifest = unwrap(await reading).manifest;
+
     expect(manifest.schemas.map((entry) => entry.name)).toEqual(['Renamed', 'Second sheet']);
   });
 
@@ -103,9 +114,11 @@ describe('the write queue of a project', () => {
     const gate = storage.hold('writeText', `${project.dir}/schemas/`);
 
     const saving = saveSchema(storage, project, renamed(schema, 'Saved'), NOW);
+
     await gate.reached;
     const deleting = deleteSchema(storage, project, schema.id, NOW);
     const reading = openProject(storage, project.dir);
+
     gate.release();
     await Promise.all([saving, deleting]);
 
@@ -119,6 +132,7 @@ describe('the write queue of a project', () => {
     const gate = storage.hold('writeText', `${a.project.dir}/schemas/`);
 
     const hungWrite = track(saveSchema(storage, a.project, renamed(a.schema, 'Hung'), NOW));
+
     await gate.reached;
     const hungRead = track(openProject(storage, a.project.dir));
 
@@ -141,17 +155,24 @@ describe('the write queue of a project', () => {
     const gate = storage.hold('writeText', `${project.dir}/schemas/`);
 
     const holder = saveSchema(storage, project, renamed(schema, 'Held'), NOW);
+
     await gate.reached;
     // queued behind the held write; its schema file write is the next one in the folder and fails
     storage.failOn('writeText', `${project.dir}/schemas/`);
     const failing = saveSchema(storage, project, renamed(schema, 'Failing'), NOW);
     const next = saveSchema(storage, project, renamed(schema, 'Next'), NOW);
+
     gate.release();
 
     unwrap(await holder);
     const failed = await failing;
+
     expect(failed.ok).toBe(false);
-    if (!failed.ok) expect(failed.error.code).toBe('io');
+
+    if (!failed.ok) {
+      expect(failed.error.code).toBe('io');
+    }
+
     unwrap(await next);
     expect(unwrap(await loadSchema(storage, project, schema.id)).name).toBe('Next');
   });
@@ -180,6 +201,7 @@ describe('the write queue of a project', () => {
 
     const reading = loadSchema(storage, project, schema.id);
     const later = saveSchema(storage, project, renamed(schema, 'Later'), NOW);
+
     await gate.reached; // the later write is held now
     const read = unwrap(await reading); // and the read still came back
 
@@ -196,6 +218,7 @@ describe('the write queue of a project', () => {
     const gate = one.hold('writeText', `${a.project.dir}/schemas/`);
 
     const hung = saveSchema(one, a.project, renamed(a.schema, 'Hung'), NOW);
+
     await gate.reached;
     expect(a.project.dir).toBe(b.project.dir);
     unwrap(await openProject(two, b.project.dir));
@@ -210,9 +233,11 @@ describe('the write queue of a project', () => {
     const gate = storage.hold('writeText', `${project.dir}/schemas/`);
 
     const saving = saveSchema(storage, project, renamed(schema, 'Written'), NOW);
+
     await gate.reached;
     const aliased: Project = { ...project, dir: `${project.dir}//` };
     const loading = track(loadSchema(storage, aliased, schema.id));
+
     await tick();
     expect(loading.isSettled()).toBe(false);
 
@@ -233,9 +258,11 @@ describe('the write queue of a project', () => {
     const outside = later.then(() =>
       saveSchema(storage, a.project, renamed(a.schema, 'Late'), NOW),
     );
+
     trackProjectWrite(storage, a.project.dir, outside);
 
     const reading = track(openProject(storage, a.project.dir));
+
     unwrap(await openProject(storage, b.project.dir));
     await tick();
     expect(reading.isSettled()).toBe(false);
@@ -248,6 +275,7 @@ describe('the write queue of a project', () => {
     const storage = scripted();
     const { project, schema } = await setup(storage);
     const failed = Promise.reject(new Error('the caller gave up'));
+
     trackProjectWrite(storage, project.dir, failed);
     failed.catch(() => undefined);
 

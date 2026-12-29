@@ -5,8 +5,10 @@ import { unwrap } from '../testing/results';
 // NFR-07: `./contracts` (reading and writing the contracts file) is not part of the first load. The factory runs
 // when the module is evaluated for the first time, so the counter says whether anything imported it.
 const evaluated = vi.hoisted(() => ({ count: 0 }));
+
 vi.mock('./contracts', async (importOriginal) => {
   evaluated.count += 1;
+
   return importOriginal<typeof import('./contracts')>();
 });
 
@@ -24,9 +26,11 @@ function watched(storage: MemoryStorage): { adapter: MemoryStorage; taken: strin
     get(target, key) {
       taken.push(String(key));
       const value: unknown = Reflect.get(target, key);
+
       return typeof value === 'function' ? value.bind(target) : value;
     },
   });
+
   return { adapter, taken };
 }
 
@@ -37,6 +41,7 @@ describe('the storage of contracts is loaded on the first call', () => {
     const storage = new MemoryStorage();
     const created = unwrap(await createProject(storage, ROOT, 'Chat', at));
     const made = unwrap(await createSchema(storage, created, 'A', at));
+
     await storage.writeText(
       `${created.dir}/schemas/gone.contracts.json`,
       '{"schemaId":"sch_gone"}',
@@ -44,6 +49,7 @@ describe('the storage of contracts is loaded on the first call', () => {
     unwrap(await saveSchema(storage, made.project, made.schema, at));
     unwrap(await renameSchema(storage, made.project, made.schema.id, 'B', at));
     const opened = unwrap(await openProject(storage, created.dir));
+
     unwrap(await deleteSchema(storage, opened, made.schema.id, at));
 
     expect((await storage.list(`${created.dir}/schemas`)).map((entry) => entry.name)).toEqual([
@@ -59,12 +65,14 @@ describe('the storage of contracts is loaded on the first call', () => {
     const created = unwrap(await createProject(storage, ROOT, 'Chat', at));
     const made = unwrap(await createSchema(storage, created, 'A', at));
     const id = made.schema.id;
+
     expect(evaluated.count).toBe(0);
 
     expect(unwrap(await loadContracts(storage, made.project, id))).toEqual({ kind: 'absent' });
     expect(evaluated.count).toBe(1);
 
     const doc = { formatVersion: 1, schemaId: id, edges: {} } as never;
+
     unwrap(await saveContracts(storage, made.project, id, doc, { kind: 'absent' }, at));
     unwrap(await setAsideContracts(storage, made.project, id, at));
     expect(evaluated.count).toBe(1);
@@ -80,13 +88,16 @@ describe('the loaded code is called at once', () => {
     const made = unwrap(await createSchema(storage, created, 'A', at));
     const id = made.schema.id;
     const doc = { formatVersion: 1, schemaId: id, edges: {} } as never;
+
     unwrap(await loadContracts(storage, made.project, id));
     const { adapter, taken } = watched(storage);
     // no `await` between the call and the check: an `import()` of any kind would leave `taken` empty
     const reached = async <T>(call: () => Promise<T>): Promise<T> => {
       taken.length = 0;
       const pending = call();
+
       expect(taken).not.toEqual([]);
+
       return pending;
     };
 
@@ -101,9 +112,14 @@ describe('the loaded code is called at once', () => {
     // a fresh registry, where nothing is loaded yet and the first load of the code fails
     vi.resetModules();
     let attempts = 0;
+
     vi.doMock('./contracts', async () => {
       attempts += 1;
-      if (attempts === 1) throw new Error('chunk not loaded');
+
+      if (attempts === 1) {
+        throw new Error('chunk not loaded');
+      }
+
       return vi.importActual<typeof import('./contracts')>('./contracts');
     });
     const { createProject, createSchema, loadContracts } = await import('./index');

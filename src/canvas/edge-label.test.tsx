@@ -18,13 +18,16 @@ const LONG = 'Synchronous request to reconcile the payment ledger with the bank'
 describe('EdgeLabel: a long name', () => {
   function label() {
     const schema = sampleSchema();
+
     schema.edges[0]!.name = LONG;
     mountSheet(createEditorStore(schema));
+
     return screen.getByTestId('canvas-edge-label');
   }
 
   it('is held to 240 px of the sheet and wraps instead of running on one line', () => {
     const el = label();
+
     expect(EDGE_LABEL_MAX_WIDTH).toBe(240);
     expect(el.style.maxWidth).toBe('240px');
     expect(el.className).toContain('wrap-anywhere');
@@ -33,6 +36,7 @@ describe('EdgeLabel: a long name', () => {
 
   it('carries the whole text in a title', () => {
     const el = label();
+
     expect(el.textContent).toBe(LONG);
     expect(el.getAttribute('title')).toBe(LONG);
   });
@@ -40,6 +44,7 @@ describe('EdgeLabel: a long name', () => {
 
 describe('EdgeLabel: its size is watched only where somebody reads it (SSD-427)', () => {
   const watched = new Set<Element>();
+
   beforeEach(() => {
     watched.clear();
     vi.stubGlobal(
@@ -52,7 +57,10 @@ describe('EdgeLabel: its size is watched only where somebody reads it (SSD-427)'
         }
         unobserve() {}
         disconnect() {
-          for (const el of this.own) watched.delete(el);
+          for (const el of this.own) {
+            watched.delete(el);
+          }
+
           this.own.clear();
         }
       },
@@ -93,9 +101,11 @@ describe('EdgeLabel: its size is watched only where somebody reads it (SSD-427)'
 
   it('leaves the name of an edge that is alone and not selected unwatched, and watches it while it is selected', () => {
     const schema = sampleSchema();
+
     schema.edges[0]!.name = 'ships';
     const store = mountSheet(createEditorStore(schema));
     const el = screen.getByTestId('canvas-edge-label');
+
     expect(watched.has(el)).toBe(false);
     act(() => store.getState().select({ nodes: [], edges: [schema.edges[0]!.id] }));
     expect(watched.has(screen.getByTestId('canvas-edge-label'))).toBe(true);

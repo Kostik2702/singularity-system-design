@@ -17,10 +17,12 @@ const lang = (u: string) => /contracts\/(en|ru|uk)\.json/.exec(u)![1]!;
 
 async function setup(page: Page) {
   const urls: string[] = [];
+
   page.on('request', (r) => urls.push(r.url()));
   await page.goto('/');
   await expect(page.getByTestId('create-project')).toBeVisible();
   await page.waitForLoadState('networkidle');
+
   return urls;
 }
 
@@ -28,6 +30,7 @@ test('список проектов не запрашивает простран
   page,
 }) => {
   const urls = await setup(page);
+
   expect(urls.some((u) => /\/i18n\/locales\/(en|ru|uk)\.json/.test(u))).toBe(true); // control: the same query finds a specimen
   expect(contractsRequests(urls)).toEqual([]);
 });
@@ -36,6 +39,7 @@ const I18N = '/src/i18n/index.ts';
 const bundles = (page: Page) =>
   page.evaluate(async (path) => {
     const { i18n } = await import(/* @vite-ignore */ path);
+
     return Object.fromEntries(
       (['en', 'ru', 'uk'] as const).map((l) => [
         l,
@@ -46,12 +50,14 @@ const bundles = (page: Page) =>
 const ensure = (page: Page) =>
   page.evaluate(async (path) => {
     const { ensureContractsNamespace } = await import(/* @vite-ignore */ path);
+
     await ensureContractsNamespace();
   }, I18N);
 const change = (page: Page, lng: string) =>
   page.evaluate(
     async ([path, l]) => {
       const { i18n } = await import(/* @vite-ignore */ path);
+
       await i18n.changeLanguage(l);
     },
     [I18N, lng] as const,
@@ -61,6 +67,7 @@ test('смена языка без загрузчика пространство
   page,
 }) => {
   const urls = await setup(page);
+
   expect(await bundles(page)).toEqual({ en: null, ru: null, uk: null });
   await change(page, 'uk');
   await page.waitForLoadState('networkidle');
@@ -80,6 +87,7 @@ test('после загрузки пространство следует за �
   page,
 }) => {
   const urls = await setup(page);
+
   await ensure(page);
   expect(contractsRequests(urls).map(lang)).toEqual(['en']);
   await change(page, 'ru');

@@ -46,6 +46,7 @@ test.describe('Редактор: операции на листе', () => {
     node: Locator,
   ) {
     const box = await boxOf(node);
+
     expect(canvas.x + d.x, `x ${JSON.stringify(d)}`).toBeGreaterThanOrEqual(box.x - 8);
     expect(canvas.x + d.x, `x ${JSON.stringify(d)}`).toBeLessThanOrEqual(box.x + box.width + 8);
     expect(canvas.y + d.y, `y ${JSON.stringify(d)}`).toBeGreaterThanOrEqual(box.y - 8);
@@ -57,19 +58,24 @@ test.describe('Редактор: операции на листе', () => {
   }) => {
     await openEmptySheet(page);
     const canvas = (await canvasOf(page).boundingBox())!;
+
     // положение первого узла на пустом листе проверяет E4d; здесь он только занимает лист
     await dropNode(page, 'cache', 40, 40);
     const centres: { x: number; y: number }[] = [];
+
     for (const d of [
       { x: 120, y: 140 },
       { x: 520, y: 300 },
       { x: 300, y: 500 },
     ]) {
       const node = await dropNode(page, 'service', d.x, d.y);
+
       await expectDropInside(canvas, d, node);
       const box = await boxOf(node);
+
       centres.push({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
     }
+
     // контроль: места действительно разные
     expect(new Set(centres.map((c) => `${Math.round(c.x)}:${Math.round(c.y)}`)).size).toBe(3);
     expect(centres[1]!.x - centres[0]!.x).toBeGreaterThan(300);
@@ -80,6 +86,7 @@ test.describe('Редактор: операции на листе', () => {
     const canvas = (await canvasOf(page).boundingBox())!;
     const d = { x: 120, y: 140 };
     const node = await dropNode(page, 'service', d.x, d.y);
+
     await expectDropInside(canvas, d, node);
   });
 
@@ -88,8 +95,10 @@ test.describe('Редактор: операции на листе', () => {
     const items = await page
       .locator('[data-testid=palette-item]')
       .evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.nodeType ?? ''));
+
     expect(items).toHaveLength(8);
     let i = 0;
+
     for (const type of items) {
       const node = await dropNode(
         page,
@@ -97,9 +106,11 @@ test.describe('Редактор: операции на листе', () => {
         60 + (i % 4) * 200,
         60 + Math.floor(i / 4) * 200,
       );
+
       await expect(node).toHaveAttribute('data-node-type', type);
       i += 1;
     }
+
     await expect(tid(page, 'node-count')).toContainText('8');
   });
 
@@ -107,6 +118,7 @@ test.describe('Редактор: операции на листе', () => {
     await openEmptySheet(page);
     const a = await place(page, 'client', 100, 200, 'Alpha');
     const b = await place(page, 'service', 500, 200, 'Beta');
+
     expect((await counts(page)).edges).toBe(0);
     await connect(page, a, 'right', b, 'left');
     await expect(edges(page)).toHaveCount(1);
@@ -122,6 +134,7 @@ test.describe('Редактор: операции на листе', () => {
   test('E8, E9, E10, П4: правка в панели свойств сразу видна на листе', async ({ page }) => {
     await openEmptySheet(page);
     const node = await dropNode(page, 'service', 300, 250);
+
     await selectNode(page, node);
     await setName(page, 'Billing API');
     // без потери фокуса и без нажатия Enter
@@ -141,6 +154,7 @@ test.describe('Редактор: операции на листе', () => {
     await expect(tid(page, 'inspector-name')).toHaveValue('Billing API');
     // контроль: у другого узла описание другое
     const other = await dropNode(page, 'cache', 300, 450);
+
     await selectNode(page, other);
     await expect(tid(page, 'inspector-description')).toHaveValue('');
   });
@@ -148,6 +162,7 @@ test.describe('Редактор: операции на листе', () => {
   test('E8b: пустое имя не принимается, лист сохраняет прежнее', async ({ page }) => {
     await openEmptySheet(page);
     const node = await dropNode(page, 'service', 300, 250);
+
     await selectNode(page, node);
     await setName(page, 'Keep me');
     await tid(page, 'inspector-name').fill('');
@@ -160,11 +175,13 @@ test.describe('Редактор: операции на листе', () => {
     await openEmptySheet(page);
     const a = await place(page, 'client', 100, 250, 'Alpha');
     const b = await place(page, 'service', 500, 250, 'Beta');
+
     await connect(page, a, 'right', b, 'left');
     await expect(edges(page)).toHaveCount(1);
 
     const types: EdgeType[] = ['http', 'async', 'websocket', 'grpc', 'data', 'generic'];
     const looks = new Map<EdgeType, { dash: string; start: boolean; end: boolean }>();
+
     for (const type of types) {
       await selectEdgeVia(page, a, 'Beta');
       await setType(page, EDGE_LABEL[type]);
@@ -179,17 +196,25 @@ test.describe('Редактор: операции на листе', () => {
           start: !!el.getAttribute('marker-start'),
           end: !!el.getAttribute('marker-end'),
         }));
+
       looks.set(type, look);
     }
+
     // спецификация §7: пунктир — асинхронное сообщение, сплошная — запрос и ответ
     expect(looks.get('async')!.dash).not.toBe('none');
     expect(looks.get('http')!.dash).toBe('none');
+
     for (const solid of ['http', 'grpc', 'data', 'generic', 'websocket'] as const) {
       expect(looks.get(solid)!.dash, `${solid} сплошная`).toBe('none');
     }
+
     // стрелка на конце есть у всех; на начале (двусторонние) — хотя бы у одного типа, но не у всех
-    for (const type of types) expect(looks.get(type)!.end, `${type} marker-end`).toBe(true);
+    for (const type of types) {
+      expect(looks.get(type)!.end, `${type} marker-end`).toBe(true);
+    }
+
     const both = types.filter((t) => looks.get(t)!.start);
+
     expect(both.length).toBeGreaterThan(0);
     expect(both.length).toBeLessThan(types.length);
     expect(await edgeDash(page, 'generic')).toBe('none');
@@ -203,6 +228,7 @@ test.describe('Редактор: операции на листе', () => {
     const b = await place(page, 'service', 400, 200, 'Beta');
     const c = await place(page, 'database', 740, 200, 'Gamma');
     const d = await place(page, 'queue', 400, 480, 'Delta');
+
     await connect(page, a, 'right', b, 'left'); // A-B
     await connect(page, b, 'right', c, 'left'); // B-C
     await connect(page, d, 'top', a, 'bottom'); // D-A, не касается Beta
@@ -212,6 +238,7 @@ test.describe('Редактор: операции на листе', () => {
     await blank(page);
 
     const before = await snapshot(page);
+
     expect(before.nodes).toHaveLength(4);
     expect(before.edges.map((e) => e.type).sort()).toHaveLength(3);
 
@@ -246,10 +273,12 @@ test.describe('Редактор: операции на листе', () => {
   }) => {
     await openEmptySheet(page);
     const a = await place(page, 'client', 100, 200, 'Alpha');
+
     await place(page, 'service', 500, 200, 'Beta');
     await selectNode(page, a);
     const id = await a.getAttribute('data-node-id');
     const same = page.locator(`[data-testid=canvas-node][data-node-id="${id}"]`);
+
     await tid(page, 'inspector-name').focus();
     await page.keyboard.press('Delete');
     await page.keyboard.press('Backspace');
@@ -268,6 +297,7 @@ test.describe('Редактор: операции на листе', () => {
     await openEmptySheet(page);
     const a = await place(page, 'client', 100, 200, 'Alpha');
     const b = await place(page, 'service', 500, 200, 'Beta');
+
     await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'empty');
     await selectNode(page, a);
     await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'node');
@@ -285,11 +315,13 @@ test.describe('Редактор: операции на листе', () => {
     await openEmptySheet(page);
     const level = tid(page, 'zoom-level');
     const start = await numberIn(level);
+
     expect(start).toBeGreaterThan(10);
     expect(start).toBeLessThan(400);
     await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
     await expect.poll(() => numberIn(level)).toBeGreaterThan(start);
     const zoomed = await numberIn(level);
+
     await page.getByRole('button', { name: 'Zoom out', exact: true }).click();
     await page.getByRole('button', { name: 'Zoom out', exact: true }).click();
     await expect.poll(() => numberIn(level)).toBeLessThan(start);

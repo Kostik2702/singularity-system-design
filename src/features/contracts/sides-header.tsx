@@ -6,6 +6,7 @@ import type { T } from './use-t';
 
 function NodeCard({ end, role, t }: { end: EndInfo; role: string; t: T }) {
   const def = getNodeType(end.type);
+
   return (
     <div
       data-end={end.id}
@@ -30,6 +31,7 @@ const lineClass = (dashed: boolean, both: boolean) =>
 
 function Link({ edge, label }: { edge: SliceEdge; label: string }) {
   const def = getEdgeType(edge.type);
+
   return (
     <div aria-hidden="true" className="flex min-w-16 flex-1 flex-col items-center gap-1 px-1">
       <span className="max-w-full truncate text-caption text-muted">{label}</span>
@@ -49,11 +51,17 @@ export function SidesHeader({
   t: T;
 }) {
   const first = edges[0];
-  if (first === undefined) return null;
+
+  if (first === undefined) {
+    return null;
+  }
+
   const second = edges[1];
+
   if (second !== undefined && queue !== null) {
     const side = (e: SliceEdge) => (e.from.id === queue.id ? e.to : e.from);
     const q: EndInfo = { id: queue.id, name: queue.name, type: 'queue' };
+
     return (
       <div data-testid="contracts-sides" className="flex items-center gap-1">
         <NodeCard end={side(first)} role="participant" t={t} />
@@ -64,8 +72,10 @@ export function SidesHeader({
       </div>
     );
   }
+
   const [fromRole, toRole] = rolesOf(first);
   const typeLabel = getEdgeType(first.type).label;
+
   return (
     <div data-testid="contracts-sides" className="flex items-center gap-1">
       <NodeCard end={first.from} role={fromRole} t={t} />

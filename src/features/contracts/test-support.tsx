@@ -30,19 +30,30 @@ export function newStore(
     edges,
     layout: { nodes: {}, edges: {} },
   });
-  if (contracts === 'unloaded') return store;
+
+  if (contracts === 'unloaded') {
+    return store;
+  }
+
   const token = store.getState().beginContractsLoad();
-  if (contracts === 'loading') return store;
+
+  if (contracts === 'loading') {
+    return store;
+  }
+
   if ('code' in contracts && typeof contracts.code === 'string') {
     store
       .getState()
       .settleContractsLoad(token, { kind: 'blocked', block: contracts as ContractsBlock });
+
     return store;
   }
+
   store.getState().settleContractsLoad(token, {
     kind: 'doc',
     doc: { ...emptyContractsFile('sch_1'), edges: contracts as Record<string, Contract[]> },
   });
+
   return store;
 }
 
@@ -77,6 +88,7 @@ export function mount(
   }> = {},
 ) {
   const { lang = 'en', ...rest } = overrides;
+
   initI18n(lang);
   Element.prototype.scrollIntoView = vi.fn();
   const props = {
@@ -89,6 +101,7 @@ export function mount(
   const view = render(
     <ContractsScreen store={store} selection={selection} renderFrame={frame} {...props} />,
   );
+
   return { ...view, ...props };
 }
 
@@ -102,8 +115,9 @@ export const rowButton = (row: HTMLElement): HTMLElement =>
  */
 export const focusRow = async (row: HTMLElement): Promise<void> => {
   await waitFor(() => {
-    if (document.activeElement?.matches('[data-row-key]') !== true)
+    if (document.activeElement?.matches('[data-row-key]') !== true) {
       throw new Error('no initial focus');
+    }
   });
   rowButton(row).focus();
 };

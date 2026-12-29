@@ -10,6 +10,7 @@ type Located = { path: string; index: number };
 /** Whether a `file` of `project.json` names a file inside `schemas/`: no `..`, no `.`, no empty segment. */
 export function isSchemaPath(file: string): boolean {
   const segments = file.split('/');
+
   return (
     segments.length > 1 &&
     segments[0] === SCHEMAS_DIR &&
@@ -25,8 +26,13 @@ export function locate(
 ): ProjectResult<Located> {
   const index = project.manifest.schemas.findIndex((entry) => entry.id === schemaId);
   const entry = project.manifest.schemas[index];
-  if (entry === undefined) return fail({ code: 'schema_not_found', path: project.dir, schemaId });
+
+  if (entry === undefined) {
+    return fail({ code: 'schema_not_found', path: project.dir, schemaId });
+  }
+
   const path = adapter.join(project.dir, entry.file);
+
   return isSchemaPath(entry.file)
     ? ok({ path, index })
     : fail({ code: 'unsafe_path', path, schemaId });

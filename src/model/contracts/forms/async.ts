@@ -19,6 +19,7 @@ export const AsyncContractSchema = z.looseObject({
 const signature = (c: AsyncContract): string => {
   const name = c.name.trim();
   const channel = c.channel?.trim() ?? '';
+
   return channel === '' ? name : `${name} @ ${channel}`.trim();
 };
 

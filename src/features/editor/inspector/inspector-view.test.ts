@@ -32,6 +32,7 @@ const edgeIds = (view: ReturnType<typeof inspectorView>) => view.schema.edges.ma
 describe('inspectorView: what is in the view', () => {
   it('a node: itself first, its links, and the nodes at the other ends of them', () => {
     const view = inspectorView(schema, node('a'));
+
     expect(nodeIds(view)).toEqual(['a', 'b']);
     expect(edgeIds(view)).toEqual(['ab', 'aa', 'ax']);
     expect(view.schema.nodes[0]).toBe(schema.nodes[0]);
@@ -39,6 +40,7 @@ describe('inspectorView: what is in the view', () => {
 
   it('a link: itself and its two ends', () => {
     const view = inspectorView(schema, edge('ab'));
+
     expect(nodeIds(view)).toEqual(['a', 'b']);
     expect(edgeIds(view)).toEqual(['ab']);
   });
@@ -56,6 +58,7 @@ describe('inspectorView: what is in the view', () => {
       edge('zzz'),
     ]) {
       const view = inspectorView(schema, selection);
+
       expect(view.schema).toEqual({ nodes: [], edges: [] });
       expect(view.selection).toBe(selection);
     }
@@ -72,7 +75,10 @@ describe('inspectorView: the same object while nothing shown has changed', () =>
       { ...schema, nodes: [...schema.nodes, { id: 'e', type: 'cache', name: 'E' }] },
       { ...schema, edges: schema.edges.filter((e) => e.id !== 'cd') },
     ];
-    for (const next of edits) expect(inspectorView(next, node('a'), before)).toBe(before);
+
+    for (const next of edits) {
+      expect(inspectorView(next, node('a'), before)).toBe(before);
+    }
   });
 
   it('a neighbour that changed in a field the panel does not show', () => {
@@ -80,6 +86,7 @@ describe('inspectorView: the same object while nothing shown has changed', () =>
       ...schema,
       nodes: schema.nodes.map((n) => (n.id === 'b' ? { ...n, description: 'text' } : n)),
     };
+
     expect(inspectorView(next, node('a'), before)).toBe(before);
   });
 
@@ -106,11 +113,15 @@ describe('inspectorView: a new object when something shown has changed', () => {
       },
       { ...schema, edges: schema.edges.filter((e) => e.id !== 'ab') },
     ];
-    for (const next of edits) expect(inspectorView(next, node('a'), before)).not.toBe(before);
+
+    for (const next of edits) {
+      expect(inspectorView(next, node('a'), before)).not.toBe(before);
+    }
   });
 
   it('another selection', () => {
     const next = inspectorView(schema, node('b'), before);
+
     expect(next).not.toBe(before);
     expect(next.selection).toEqual(node('b'));
   });
@@ -119,9 +130,11 @@ describe('inspectorView: a new object when something shown has changed', () => {
 describe('createInspectorSnapshot: over a real store', () => {
   it('the same snapshot after a move; a new one after a rename of the selected node and after an undo of it', () => {
     const store = createEditorStore(schema);
+
     store.getState().select(node('a'));
     const snapshot = createInspectorSnapshot(store);
     const first = snapshot();
+
     expect(snapshot()).toBe(first);
 
     store.getState().dispatch({ type: 'moveNodes', moves: [{ id: 'a', x: 5, y: 5 }] });
@@ -131,6 +144,7 @@ describe('createInspectorSnapshot: over a real store', () => {
 
     store.getState().dispatch({ type: 'updateNode', id: 'a', patch: { name: 'A2' } });
     const renamed = snapshot();
+
     expect(renamed).not.toBe(first);
     expect(renamed.schema.nodes[0]?.name).toBe('A2');
 
@@ -165,11 +179,13 @@ describe('inspectorView: bends of the selected link', () => {
       ...schema,
       edges: [{ id: 'constructor', type: 'http', from: { node: 'a' }, to: { node: 'b' } }],
     };
+
     expect(inspectorView(odd, edge('constructor')).schema.bends).toBe(false);
     const own = {
       ...odd,
       layout: { nodes: {}, edges: { constructor: { waypoints: [{ x: 1, y: 1 }] } } },
     };
+
     expect(inspectorView(own, edge('constructor')).schema.bends).toBe(true);
   });
 
@@ -177,14 +193,17 @@ describe('inspectorView: bends of the selected link', () => {
     const before = inspectorView(schema, edge('ab'));
     const bent = withBends('ab', [{ x: 1, y: 2 }]);
     const after = inspectorView(bent, edge('ab'), before);
+
     expect(after).not.toBe(before);
     expect(inspectorView(withBends('ab', [{ x: 9, y: 9 }]), edge('ab'), after)).toBe(after);
   });
 
   it('over a real store: reset is one step, undo brings the bends back, redo resets again', () => {
     const store = createEditorStore(withBends('ab', [{ x: 1, y: 2 }]));
+
     store.getState().select(edge('ab'));
     const snapshot = createInspectorSnapshot(store);
+
     expect(snapshot().schema.bends).toBe(true);
 
     store.getState().dispatch({ type: 'setEdgeWaypoints', id: 'ab', waypoints: [] });
@@ -200,6 +219,7 @@ describe('inspectorView: bends of the selected link', () => {
 
   it('a link without bends: a reset makes no step', () => {
     const store = createEditorStore(schema);
+
     store.getState().select(edge('ab'));
     store.getState().dispatch({ type: 'setEdgeWaypoints', id: 'ab', waypoints: [] });
     expect(store.getState().canUndo).toBe(false);
@@ -265,12 +285,14 @@ describe('inspectorView: the entry to the contracts (FR-01, FR-03, FR-75)', () =
       ...graph,
       nodes: [...graph.nodes, { id: 'z', type: 'service', name: 'Z' }],
     };
+
     expect(inspectorView(renamedOther, edges('qb', 'aq'), before)).toBe(before);
     const renamedEnd: SchemaFile = {
       ...graph,
       nodes: graph.nodes.map((n) => (n.id === 'a' ? { ...n, name: 'Orders 2' } : n)),
     };
     const after = inspectorView(renamedEnd, edges('qb', 'aq'), before);
+
     expect(after.entry).not.toBe(before.entry);
     expect(after.entry).toMatchObject({ names: { a: 'Orders 2' } });
   });
@@ -282,6 +304,7 @@ describe('inspectorView: the entry to the contracts (FR-01, FR-03, FR-75)', () =
       edges: graph.edges.map((e) => (e.id === 'ab' ? { ...e, contractCount: 3 } : e)),
     };
     const after = inspectorView(more, edges('ab'), before);
+
     expect(after.entry).toMatchObject({ count: 3 });
     expect(after).not.toBe(before);
   });

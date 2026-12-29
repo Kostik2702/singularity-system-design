@@ -76,6 +76,7 @@ describe('createContractsMarkdown', () => {
       { id: 'e', status: 200 },
     ];
     const out = run([LOGIN], { e_login: [{ ...TOKEN, responses }] });
+
     expect(out.slice(out.indexOf('**Ответы**'))).toBe(
       [
         '**Ответы**',
@@ -91,6 +92,7 @@ describe('createContractsMarkdown', () => {
     const failed = run([LOGIN], {
       e_login: [{ ...TOKEN, responses: [{ id: 'a', status: 404 }, { id: 'b' }] }],
     });
+
     expect(failed).toContain('**Ошибки**\n\n**Ответ 404**');
     expect(failed).not.toContain('**Ответы**');
   });
@@ -103,6 +105,7 @@ describe('createContractsMarkdown', () => {
         .filter((line) => line.startsWith('- '));
     const from = '- Web App (инициатор';
     const to = '- Auth Service (поставщик';
+
     expect(sides('unary')).toEqual([`${from})`, `${to})`]);
     expect(sides('server-streaming')).toEqual([`${from})`, `${to}, поток ответов)`]);
     expect(sides('client-streaming')).toEqual([`${from}, поток запросов)`, `${to})`]);
@@ -114,17 +117,20 @@ describe('createContractsMarkdown', () => {
     const http = run([LOGIN], {
       e_login: [{ ...TOKEN, description: long, responsibility: { from: long } }],
     });
+
     expect(http.split('конец')).toHaveLength(3);
     const queued = run([edge('e_pub', 'async', 'n_order', 'n_q')], {
       e_pub: [
         { id: 'm', form: 'async', name: 'OrderPaid', direction: 'forward', description: long },
       ],
     });
+
     expect(queued.split('конец')).toHaveLength(2);
   });
 
   it('S-17.1: the section, the edge heading, the contract, the field table and a json example', () => {
     const out = run([LOGIN], { e_login: [TOKEN] });
+
     expect(out).toContain('## Контракты\n\n### Web App → Auth Service, HTTP: Вход.');
     expect(out).toContain('#### Выдача токена');
     expect(out).toContain('**Подпись:** `POST /oauth/token`');
@@ -136,6 +142,7 @@ describe('createContractsMarkdown', () => {
 
   it('FR-105: paragraphs and line breaks survive, the sides and their responsibility are named', () => {
     const out = run([LOGIN], { e_login: [TOKEN] });
+
     expect(out).toContain('- Web App (инициатор)\n- Auth Service (поставщик)');
     expect(out).toContain('Первая строка\\\nвторая строка\n\nНовый абзац');
     expect(out).toContain('**Ответственность: Web App (инициатор)**\n\nНе хранит пароль');
@@ -148,6 +155,7 @@ describe('createContractsMarkdown', () => {
         { id: 'c2', form: 'http', method: 'GET', path: '/b', example: '<login user="a"/>' },
       ],
     });
+
     expect(out).toContain('````\nx\n```\ny\n````');
     expect(out).toContain('```\n<login user="a"/>\n```');
   });
@@ -165,6 +173,7 @@ describe('createContractsMarkdown', () => {
       ],
     });
     const row = out.split('\n').find((l) => l.startsWith('| a'))!;
+
     expect(row.replace(/\\\|/g, '').split('|').length).toBe(6);
     expect(row).toContain('p \\| q<br>r');
   });
@@ -177,6 +186,7 @@ describe('createContractsMarkdown', () => {
         { id: 'c2', form: 'grpc', service: 'Auth', method: '', call: 'unary' },
       ],
     });
+
     expect(out).toContain('#### GET /a (форма HTTP)');
     expect(out).toContain('#### Auth (не заполнен)');
     expect(out).not.toContain('#### GET /a (форма HTTP) (не заполнен)');
@@ -184,6 +194,7 @@ describe('createContractsMarkdown', () => {
 
   it('an unknown form is a heading with a mark and nothing else', () => {
     const out = run([LOGIN], { e_login: [{ id: 'c1', form: 'soap', title: 'Старый' }] });
+
     expect(out).toContain('#### Старый (незнакомая форма)');
   });
 
@@ -205,6 +216,7 @@ describe('createContractsMarkdown', () => {
     const second = edge('e_2', 'http', 'n_auth', 'n_web');
     const body = (id: string) => [{ id, form: 'http', method: 'GET', path: `/${id}` }];
     const out = run([LOGIN, second], { e_2: body('b'), e_login: body('a') });
+
     expect(out.indexOf('Web App → Auth Service')).toBeLessThan(
       out.indexOf('Auth Service → Web App'),
     );
@@ -257,6 +269,7 @@ describe('createContractsMarkdown', () => {
         ],
       },
     );
+
     expect(out).toContain('`ping` — Web App → Auth Service');
     expect(out).toContain('`pong` — Auth Service → Web App');
     expect(out).toContain('**Когда приходит**\n\nсразу');
@@ -270,6 +283,7 @@ describe('createContractsMarkdown', () => {
 
   it('two renders of one model give the same bytes', () => {
     const edges = { e_login: [TOKEN] };
+
     expect(run([LOGIN], edges)).toBe(run([LOGIN], edges));
   });
 });
@@ -303,6 +317,7 @@ describe('queues (FR-106)', () => {
 
   it('S-17.5: a message is described once with all five names; edges link to it', () => {
     const out = run(EDGES, DOC);
+
     expect(out.match(/#### <a id="msg-n_q-a"><\/a>/g)).toHaveLength(1);
     expect(out).toContain('### Очередь Orders Queue');
     expect(out).toContain('#### <a id="msg-n_q-a"></a>OrderCreated @ orders');
@@ -316,6 +331,7 @@ describe('queues (FR-106)', () => {
 
   it('a key with other content is a separate group with a mark and its own anchor', () => {
     const out = run(EDGES, { ...DOC, e_i: [pub('b', { payload: [] })] });
+
     expect(out).toContain(
       'msg-n_q-a"></a>OrderCreated @ orders (то же имя и канал, другое содержимое)',
     );
@@ -330,6 +346,7 @@ describe('queues (FR-106)', () => {
       e_o: [pub('a', { name: '' })],
       e_i: [pub('b', { name: '  ' })],
     });
+
     expect(out).toContain('(#msg-n_q-a)');
     expect(out).toContain('(#msg-n_q-b)');
     expect(out).toContain('Сообщение без имени](#msg-n_q-a) (не заполнен)');
@@ -338,6 +355,7 @@ describe('queues (FR-106)', () => {
 
   it('a queue without messages has no sub-section, a queue edge to a non-queue keeps normal contracts', () => {
     const out = run(EDGES, { e_o: [{ id: 'h', form: 'http', method: 'GET', path: '/x' }] });
+
     expect(out).not.toContain('### Очередь');
     expect(out).toContain('#### GET /x (форма HTTP)');
   });
@@ -346,6 +364,7 @@ describe('queues (FR-106)', () => {
     const q2 = node('n_q2', 'queue', 'Alpha Queue');
     const e2 = edge('e_q2', 'async', 'n_order', 'n_q2');
     const out = run([...EDGES, e2], { ...DOC, e_q2: [pub('z', { name: 'Other' })] }, [q2]);
+
     expect(out.indexOf('### Очередь Orders Queue')).toBeLessThan(
       out.indexOf('### Очередь Alpha Queue'),
     );
@@ -355,6 +374,7 @@ describe('queues (FR-106)', () => {
     const q = node('q"><x', 'queue', 'Weird');
     const e = edge('e_w', 'async', 'n_order', 'q"><x');
     const out = run([e], { e_w: [pub('a')] }, [q]);
+
     expect(out).not.toContain('"><x');
     expect(out).toMatch(/<a id="msg-q\.22\..*-a"><\/a>/);
   });
@@ -367,6 +387,7 @@ describe('queues (FR-106)', () => {
       pub(id, { name, ...extra });
     const E = [...EDGES, edge('e_x', 'async', 'n_order', 'n_q')];
     const before = run(E, { e_o: [pub('a')], e_x: [other('x1', 'Zzz')] });
+
     expect(anchors(before)).toEqual(['msg-n_q-a', 'msg-n_q-x1']);
     // 'OrderCreated' on e_i with other content: a new group of the same key; 'Aaa' appears before in the sort order
     const split = run(E, {
@@ -374,11 +395,13 @@ describe('queues (FR-106)', () => {
       e_i: [pub('b', { payload: [] })],
       e_x: [other('x1', 'Zzz'), other('y1', 'Aaa')],
     });
+
     expect(anchors(split)).toEqual(
       expect.arrayContaining(['msg-n_q-a', 'msg-n_q-x1', 'msg-n_q-b', 'msg-n_q-y1']),
     );
     // the split group merges back with the first one: the others stay
     const merged = run(E, { e_o: [pub('a')], e_i: [pub('b')], e_x: [other('x1', 'Zzz')] });
+
     expect(anchors(merged)).toEqual(['msg-n_q-a', 'msg-n_q-x1']);
     expect(merged).toContain('Публикуют:** Order Service, Inventory');
   });
@@ -396,16 +419,23 @@ describe('queues (FR-106)', () => {
       [q2],
     );
     const ids = anchors(out);
+
     expect(ids.length).toBeGreaterThanOrEqual(4);
     expect(new Set(ids).size).toBe(ids.length);
     const links = [...out.matchAll(/\]\(#(msg-[^)]*)\)/g)].map((m) => m[1]!);
+
     expect(links.length).toBeGreaterThan(0);
-    for (const link of links) expect(ids).toContain(link);
+
+    for (const link of links) {
+      expect(ids).toContain(link);
+    }
+
     expect(out).toContain('[`OrderCreated` @ `orders`](#msg-n_q2-a2)');
   });
 
   it('SSD-533: an unnamed message is titled by the label in the subsection and in the link; the channel is a line', () => {
     const out = run(EDGES, { e_o: [pub('a', { name: '' })] });
+
     expect(out).toContain('#### <a id="msg-n_q-a"></a>Сообщение без имени (не заполнен)');
     expect(out).toContain('- публикует [Сообщение без имени](#msg-n_q-a) (не заполнен)');
     expect(out).toContain('**Подпись:** `@ orders`');
@@ -423,6 +453,7 @@ describe('queues (FR-106)', () => {
       { e_1: [pub('c', { name: 'One' })], e_2: [pub('b-c', { name: 'Two' })] },
       [qa, qb],
     );
+
     expect(anchors(out)).toEqual(['msg-a-b-c', 'msg-a-b-c-2']);
     expect(out).toContain('[`One` @ `orders`](#msg-a-b-c)');
     expect(out).toContain('[`Two` @ `orders`](#msg-a-b-c-2)');
@@ -432,6 +463,7 @@ describe('queues (FR-106)', () => {
 
   it('SSD-533: a duplicate contract id on two edges of one queue gives distinct anchors in document order', () => {
     const out = run(EDGES, { e_o: [pub('d', { name: 'One' })], e_i: [pub('d', { name: 'Two' })] });
+
     expect(anchors(out)).toEqual(['msg-n_q-d', 'msg-n_q-d-2']);
     expect(out).toContain('[`One` @ `orders`](#msg-n_q-d)');
     expect(out).toContain('[`Two` @ `orders`](#msg-n_q-d-2)');
@@ -458,15 +490,20 @@ describe('SSD-718: a contract id that repeats on one edge', () => {
   it('x, y, x: each message has its own heading and content, each link leads to it', () => {
     const out = run([OUT], { e_o: [msg('x', 'One'), msg('y', 'Two'), msg('x', 'Three')] });
     const sections = out.split('#### <a id="').slice(1);
+
     expect(sections).toHaveLength(3);
     const ids = sections.map((s) => s.slice(0, s.indexOf('"')));
+
     expect(new Set(ids).size).toBe(3);
+
     for (const name of ['One', 'Two', 'Three']) {
       const own = sections.filter((s) => s.includes(`</a>${name} @ orders`));
+
       expect(own).toHaveLength(1);
       expect(own[0]).toContain(`field${name}`);
       expect(own[0]!.match(/field[A-Z]/g)).toHaveLength(1);
       const id = own[0]!.slice(0, own[0]!.indexOf('"'));
+
       expect(out).toContain(`- публикует [\`${name}\` @ \`orders\`](#${id})`);
     }
   });
@@ -474,6 +511,7 @@ describe('SSD-718: a contract id that repeats on one edge', () => {
   it('a contract of another form with the id of a queue message is shown as itself', () => {
     const http = (path: string) => ({ id: 'x', form: 'http', method: 'GET', path });
     const out = run([OUT], { e_o: [http('/before'), msg('x', 'One'), http('/after')] });
+
     expect(out).toContain('#### GET /before (форма HTTP)');
     expect(out).toContain('#### GET /after (форма HTTP)');
     expect(out.match(/\]\(#msg-/g)).toHaveLength(1);
@@ -483,6 +521,7 @@ describe('SSD-718: a contract id that repeats on one edge', () => {
     const out = run([OUT], {
       e_o: [msg('x', 'One'), msg('x', 'One', { direction: 'backward' })],
     });
+
     expect(out.match(/<a id="msg-/g)).toHaveLength(1);
     expect(out).toContain(
       '- публикует [`One` @ `orders`](#msg-n_q-x)\n- читает [`One` @ `orders`](#msg-n_q-x)',
@@ -506,7 +545,9 @@ describe('error keys of the form (SSD-803)', () => {
     it(`${form}: a status of any value is not read`, () => {
       const row = { id: 'e1', description: 'нет' };
       const plain = render({ ...base, errors: [row] });
+
       expect(plain).toContain('\n|  | нет |');
+
       for (const status of FOREIGN) {
         expect(render({ ...base, errors: [{ ...row, status }] })).toBe(plain);
       }
@@ -515,15 +556,21 @@ describe('error keys of the form (SSD-803)', () => {
     it(`${form}: the own code is printed, a blank one is not replaced by status`, () => {
       const out = (code: string) =>
         render({ ...base, errors: [{ id: 'e1', code, status: '404', description: 'велик' }] });
+
       expect(out('E_SIZE')).toContain('\n| E\\_SIZE | велик |');
       expect(out('E_SIZE')).not.toContain('404');
-      for (const blank of ['', '  ']) expect(out(blank)).toContain('\n|  | велик |');
+
+      for (const blank of ['', '  ']) {
+        expect(out(blank)).toContain('\n|  | велик |');
+      }
     });
 
     it(`${form}: a row with nothing but a status is not listed`, () => {
       const only = { id: 'e1', status: '404' };
+
       expect(render({ ...base, errors: [only] })).toBe(render(base));
       const two = render({ ...base, errors: [only, { id: 'e2', code: 'DLQ' }] });
+
       expect(two).toContain('| --- | --- |\n| DLQ |  |');
     });
   }
@@ -531,7 +578,9 @@ describe('error keys of the form (SSD-803)', () => {
   it('grpc: the status is printed, a code of any value is not read', () => {
     const row = { id: 'e1', status: 'ABORTED', description: 'сбой' };
     const plain = render({ ...GRPC, errors: [row] });
+
     expect(plain).toContain('| Статус | Описание |\n| --- | --- |\n| ABORTED | сбой |');
+
     for (const code of ['5', 5, '', null, { a: 1 }]) {
       expect(render({ ...GRPC, errors: [{ ...row, code }] })).toBe(plain);
     }
@@ -545,8 +594,10 @@ describe('error keys of the form (SSD-803)', () => {
         replies: [{ id: 'r', name: 'pong', direction: 'backward', when: 'сразу' }],
       });
     const plain = ws({});
+
     expect(plain.match(/\*\*Когда приходит\*\*/g)).toHaveLength(1);
     expect(plain).toContain('**Когда приходит**\n\nсразу');
+
     for (const when of ['потом', 5, null, { a: 1 }]) {
       expect(ws({ when })).toBe(plain);
     }
@@ -571,6 +622,7 @@ describe('a contract the app cannot read (SSD-806)', () => {
     const out = one(
       soap({ description: 'Вход *старый* | до 2027\n\nВторой', responsibility: RESP }),
     );
+
     expect(out).toBe(
       [
         HEAD,
@@ -591,6 +643,7 @@ describe('a contract the app cannot read (SSD-806)', () => {
         [HEAD, '**Ответственность: Auth Service**', 'Да'].join('\n\n'),
       );
     }
+
     for (const responsibility of ['текст', null, 5, ['a'], { from: { a: 1 }, to: '  ' }]) {
       expect(one(soap({ description: 'Есть', responsibility }))).toBe(
         [HEAD, '**Описание**', 'Есть'].join('\n\n'),
@@ -622,6 +675,7 @@ describe('a contract the app cannot read (SSD-806)', () => {
       e_sub: [damaged({ id: 'm2', responsibility: { to: 'Читает всё' } })],
     });
     const link = '[Сообщение без имени](#msg-n_q-m1) (незнакомая форма)';
+
     expect(out).toContain(
       [
         `- публикует ${link}`,
@@ -650,6 +704,7 @@ describe('a contract the app cannot read (SSD-806)', () => {
     const out = run([PUB], {
       e_pub: [damaged({ direction: 'up', responsibility: { from: 'Шлёт' } })],
     });
+
     expect(contractsBlocks(out)).toBe(
       [
         '#### Новый контракт (незнакомая форма)',
@@ -664,12 +719,14 @@ describe('a contract the app cannot read (SSD-806)', () => {
   it('FR-5: the queue subsection is built from the first copy that is read, wherever it stands', () => {
     const good = msg({ payload: [{ id: 'f', name: 'orderId', type: 'string' }] });
     const bad = { ...good, id: 'm2', responsibility: { from: 5 } };
+
     for (const [first, second] of [
       [good, bad],
       [bad, good],
     ]) {
       const out = run([PUB, SUB], { e_pub: [first], e_sub: [second] });
       const queue = out.slice(out.indexOf('### Очередь'));
+
       expect(queue).toContain('| orderId | string | нет |  |');
       expect(queue).not.toContain('незнакомая форма');
       expect(queue.match(/\*\*Описание\*\*/g)).toHaveLength(1);
@@ -688,6 +745,7 @@ describe('SSD-815: the side «to» of a Data contract is a storage', () => {
 
   it('in the list of the sides and in the responsibility', () => {
     const out = run([edge('e', 'data', 'n_web', 'n_auth')], { e: [DATA] });
+
     expect(out).toContain('- Auth Service (хранилище)');
     expect(out).toContain('Auth Service (хранилище)**');
     expect(out).not.toContain('поставщик');
@@ -695,6 +753,7 @@ describe('SSD-815: the side «to» of a Data contract is a storage', () => {
 
   it('the form decides, not the type of the edge', () => {
     const out = run([edge('e', 'data', 'n_web', 'n_auth')], { e: [TOKEN] });
+
     expect(out).toContain('- Auth Service (поставщик)');
     expect(out).not.toContain('хранилище');
   });

@@ -39,31 +39,39 @@ async function timeTo(
     const ok = () =>
       t.all.every(([sel, n]) => {
         const k = document.querySelectorAll(sel).length;
+
         return n === null ? k > 0 : k === n;
       }) && (t.none ?? []).every((sel) => document.querySelector(sel) === null);
+
     w.__nfrDone = new Promise<number>((resolve) => {
       const start = () => {
         const t0 = performance.now();
         const tick = () => {
-          if (ok())
+          if (ok()) {
             requestAnimationFrame(() =>
               requestAnimationFrame(() => resolve(performance.now() - t0)),
             );
-          else requestAnimationFrame(tick);
+          } else {
+            requestAnimationFrame(tick);
+          }
         };
+
         requestAnimationFrame(tick);
       };
+
       document.addEventListener('click', start, { capture: true, once: true });
     });
   }, target);
   await startLongTasks(page);
   const b0 = await busyMs(cdp);
+
   await trigger();
   const ms = await page.evaluate(
     () => (window as unknown as { __nfrDone: Promise<number> }).__nfrDone,
   );
   const busy = (await busyMs(cdp)) - b0;
   const longs = await stopLongTasks(page, 'keep');
+
   return { ms: Math.round(ms), busy, longest: longs.length === 0 ? 0 : Math.max(...longs) };
 }
 
@@ -156,6 +164,7 @@ function print(name: string, n: number, warm: number[], values: number[]): numbe
   console.log(
     `NFR-04 ${name} series=${n} warm=${JSON.stringify(warm)} values=${JSON.stringify(values)}`,
   );
+
   return values;
 }
 
@@ -211,14 +220,18 @@ test('NFR-04 вход с чтением файла C (первый за сесс
       await selectEdge(page, EDGE.node, EDGE.edge);
       await takeLog(page);
       const s = await timeTo(page, CDP, VIEW, () => entry(page));
+
       await viewReady(page, EDGE.rows);
       expect(readsOfC(PLACED, await takeLog(page)), 'вход читает файл C').toBeGreaterThan(0);
       // без правок возврат отпускает C: следующий вход снова с чтением
       await backToSchema(page);
+
       return s.ms;
     });
+
     return print('read', n, warm, values);
   };
+
   await verdict({
     page,
     cdp: CDP,
@@ -241,15 +254,20 @@ test('NFR-04 вход без чтения файла (документ удер�
       await selectEdge(page, EDGE.node, EDGE.edge);
       await takeLog(page);
       const s = await timeTo(page, CDP, VIEW, () => entry(page));
+
       await viewReady(page, EDGE.rows);
       expect(readsOfC(PLACED, await takeLog(page)), 'вход без чтения C').toBe(0);
       longest.push(Math.round(s.longest));
       await backToSchema(page);
+
       return s.ms;
     });
+
     console.log(`NFR-04 no-read longest=${JSON.stringify(longest.splice(0))}`);
+
     return print('no-read', n, warm, values);
   };
+
   await verdict({
     page,
     cdp: CDP,
@@ -274,13 +292,17 @@ test('NFR-04 деталь контракта ≤ 100 мс на PERF500-C50', asy
           .locator('[data-row-key]')
           .click(),
       );
+
       await expect(tid(page, 'contract-detail')).toBeVisible();
       await page.getByRole('button', { name: 'Back to list' }).click();
       await expect(rows(page)).toHaveCount(EDGE.rows);
+
       return s.ms;
     });
+
     return print('detail', n, warm, values);
   };
+
   await verdict({
     page,
     cdp: CDP,
@@ -307,11 +329,15 @@ test('NFR-04 деталь → список ≤ 100 мс на PERF500-C50', async
       const s = await timeTo(page, CDP, LIST, () =>
         page.getByRole('button', { name: 'Back to list' }).click(),
       );
+
       await expect(rows(page)).toHaveCount(EDGE.rows);
+
       return s.ms;
     });
+
     return print('back-to-list', n, warm, values);
   };
+
   await verdict({
     page,
     cdp: CDP,
@@ -334,13 +360,17 @@ test('NFR-04 вход в цепочку через очередь ≤ 200 мс �
       await selectChain(page);
       await takeLog(page);
       const s = await timeTo(page, CDP, CHAIN_VIEW, () => entry(page));
+
       await chainReady(page);
       expect(readsOfC(PLACED, await takeLog(page)), 'вход в цепочку без чтения C').toBe(0);
       await backToSchema(page);
+
       return s.ms;
     });
+
     return print('chain', n, warm, values);
   };
+
   await verdict({
     page,
     cdp: CDP,
@@ -362,14 +392,18 @@ test('NFR-04 вход в цепочку через очередь с чтени�
       await selectChain(page);
       await takeLog(page);
       const s = await timeTo(page, CDP, CHAIN_VIEW, () => entry(page));
+
       await chainReady(page);
       expect(readsOfC(PLACED, await takeLog(page)), 'вход в цепочку читает C').toBeGreaterThan(0);
       // без правок возврат отпускает C: следующий вход снова с чтением
       await backToSchema(page);
+
       return s.ms;
     });
+
     return print('chain-read', n, warm, values);
   };
+
   await verdict({
     page,
     cdp: CDP,

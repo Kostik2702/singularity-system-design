@@ -14,19 +14,33 @@ let holders = 0;
 
 function onKey(event: KeyboardEvent): void {
   const { key } = event;
-  if (key !== 'Enter' && key !== ' ') return;
-  if (event.type === 'keyup') {
-    down.delete(key);
-    if (!holders && !down.size) release();
+
+  if (key !== 'Enter' && key !== ' ') {
     return;
   }
+
+  if (event.type === 'keyup') {
+    down.delete(key);
+
+    if (!holders && !down.size) {
+      release();
+    }
+
+    return;
+  }
+
   if (!event.repeat) {
     pressedOn = event.target;
-    if (!holders) return release(); // новое нажатие после ухода с экрана: отпускание страница не получила
+
+    if (!holders) {
+      // новое нажатие после ухода с экрана: отпускание страница не получила
+      return release();
+    }
   } else if (!event.isComposing && event.target !== pressedOn) {
     event.preventDefault();
     event.stopPropagation();
   }
+
   down.add(key);
 }
 
@@ -44,9 +58,13 @@ export function useHeldKeyGuard(): void {
     // тот же слушатель второй раз не добавляется
     document.addEventListener('keydown', onKey, true);
     document.addEventListener('keyup', onKey, true);
+
     return () => {
       holders -= 1;
-      if (!holders && !down.size) release();
+
+      if (!holders && !down.size) {
+        release();
+      }
     };
   }, []);
 }

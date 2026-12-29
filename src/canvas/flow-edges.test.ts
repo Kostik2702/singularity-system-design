@@ -24,7 +24,9 @@ beforeAll(() => {
 
 function schemaWithEdge(edge: Record<string, unknown>): SchemaFile {
   const schema = sampleSchema();
+
   schema.edges = [{ id: 'e_x', from: { node: 'n_ui' }, to: { node: 'n_ext' }, ...edge } as never];
+
   return schema;
 }
 
@@ -33,7 +35,11 @@ const only = (edge: Record<string, unknown>, selected = false) => {
     schemaWithEdge({ type: 'http', ...edge }),
     new Set(selected ? ['e_x'] : []),
   );
-  if (flow === undefined) throw new Error('no edge');
+
+  if (flow === undefined) {
+    throw new Error('no edge');
+  }
+
   return flow;
 };
 
@@ -48,15 +54,21 @@ describe('toFlowEdges: the line of every type', () => {
     ['generic', 'Generic', 'solid', 'end'],
   ])('%s: label %s, %s line, arrow at %s', (type, label, line, arrows) => {
     const flow = only({ type });
+
     expect(flow.data?.label).toBe(label);
     expect(flow.style?.strokeDasharray).toBe(line === 'dashed' ? EDGE_DASH : undefined);
     expect(flow.markerEnd).toMatchObject({ type: 'arrowclosed' });
-    if (arrows === 'both') expect(flow.markerStart).toMatchObject({ type: 'arrowclosed' });
-    else expect(flow.markerStart).toBeUndefined();
+
+    if (arrows === 'both') {
+      expect(flow.markerStart).toMatchObject({ type: 'arrowclosed' });
+    } else {
+      expect(flow.markerStart).toBeUndefined();
+    }
   });
 
   it('draws an unknown type as a solid line with an arrow at the end, labelled with its key', () => {
     const flow = only({ type: 'carrier-pigeon' });
+
     expect(flow.data?.label).toBe('carrier-pigeon');
     expect(flow.style?.strokeDasharray).toBeUndefined();
     expect(flow.markerEnd).toBeDefined();
@@ -66,12 +78,14 @@ describe('toFlowEdges: the line of every type', () => {
 
   it('does not take an inherited property name for a known type', () => {
     const flow = only({ type: 'constructor' });
+
     expect(flow.data?.label).toBe('constructor');
     expect(flow.style?.strokeDasharray).toBeUndefined();
   });
 
   it('is an orthogonal line with the colours of the tokens only', () => {
     const flow = only({});
+
     expect(flow.type).toBe(FLOW_EDGE_TYPE);
     expect(FLOW_EDGE_TYPE).toBe('smoothstep');
     expect(flow.style?.stroke).toBe('var(--color-edge)');
@@ -102,6 +116,7 @@ describe('edgeLabel', () => {
 
   it('is put on the flow edge as the text of the line and for assistive technology', () => {
     const flow = only({ type: 'async', name: 'Events' });
+
     expect(flow.data?.label).toBe('Events');
     expect(flow.ariaLabel).toBe('Edge Events from Chat UI to Payments');
     expect(flow.data).toEqual({ typeKey: 'async', label: 'Events' });
@@ -109,6 +124,7 @@ describe('edgeLabel', () => {
 
   it('is not drawn by React Flow inside the edge: the layer of names draws it over all the lines', () => {
     const flow = only({ type: 'async', name: 'Events' });
+
     for (const field of [
       'label',
       'labelStyle',
@@ -125,8 +141,10 @@ describe('edgeLabel', () => {
 describe('toFlowEdges: test contract and selection', () => {
   it('maps every schema edge, in order, to the nodes it joins, with the attributes the tests find it by', () => {
     const schema = sampleSchema();
+
     schema.edges.push({ id: 'e_2', type: 'async', from: { node: 'n_ext' }, to: { node: 'n_ui' } });
     const edges = toFlowEdges(schema, none);
+
     expect(edges.map((e) => [e.id, e.source, e.target])).toEqual([
       ['e_1', 'n_ui', 'n_ext'],
       ['e_2', 'n_ext', 'n_ui'],
@@ -149,8 +167,10 @@ describe('toFlowEdges: test contract and selection', () => {
 
   it('marks exactly the selected ids, and draws a selected one differently', () => {
     const schema = sampleSchema();
+
     schema.edges.push({ id: 'e_2', type: 'http', from: { node: 'n_ext' }, to: { node: 'n_ui' } });
     const [plain, picked] = toFlowEdges(schema, new Set(['e_2', 'ghost']));
+
     expect([plain?.selected, picked?.selected]).toEqual([false, true]);
     expect(picked?.domAttributes).toMatchObject({ 'data-selected': 'true' });
     expect(picked?.style?.stroke).toBe('var(--color-accent)');
@@ -164,14 +184,17 @@ describe('toFlowEdges: test contract and selection', () => {
     // n_ui -e_1-> n_ext, n_ext -e_2-> n_odd; n_note has no edge
     const twoEdges = () => {
       const schema = sampleSchema();
+
       schema.edges.push({
         id: 'e_2',
         type: 'http',
         from: { node: 'n_ext' },
         to: { node: 'n_odd' },
       });
+
       return schema;
     };
+
     const layer = (selectedIds: string[], selectedNodeIds: string[] = []) =>
       labelLayer(twoEdges(), new Set(selectedIds), new Set(selectedNodeIds));
 
@@ -205,6 +228,7 @@ describe('toFlowEdges: test contract and selection', () => {
 
   it('returns an empty list for a schema without edges', () => {
     const schema = sampleSchema();
+
     schema.edges = [];
     expect(toFlowEdges(schema, none)).toEqual([]);
   });
@@ -213,9 +237,11 @@ describe('toFlowEdges: test contract and selection', () => {
   // them into the data of the edge, but it still never changes the schema.
   it('reads the waypoints of the layout into the edge, and does not change the schema', () => {
     const schema = sampleSchema();
+
     schema.layout.edges['e_1'] = { waypoints: [{ x: 5, y: 5 }] };
     const before = structuredClone(schema);
     const [withPoints] = toFlowEdges(schema, none);
+
     expect(schema).toEqual(before);
     expect(withPoints?.data?.waypoints).toEqual([{ x: 5, y: 5 }]);
     expect(withPoints?.type).toBe(FLOW_EDGE_TYPE);
@@ -223,8 +249,10 @@ describe('toFlowEdges: test contract and selection', () => {
 
   it('leaves an edge without waypoints as it was: no key in its data', () => {
     const schema = sampleSchema();
+
     schema.layout.edges['e_1'] = { waypoints: [] };
     const [empty] = toFlowEdges(schema, none);
+
     expect(Object.keys(empty?.data ?? {})).toEqual(['typeKey', 'label']);
     expect(empty).toEqual(toFlowEdges(sampleSchema(), none)[0]);
   });
@@ -233,8 +261,10 @@ describe('toFlowEdges: test contract and selection', () => {
     'reads the layout of an edge called %s by its own key only',
     (id) => {
       const schema = sampleSchema();
+
       schema.edges.push({ id, type: 'http', from: { node: 'n_ui' }, to: { node: 'n_ext' } });
       const drawn = () => toFlowEdges(schema, none).find((edge) => edge.id === id);
+
       expect(drawn()?.data?.waypoints).toBeUndefined();
       // a raw `edges[id]` finds nothing on a built-in key (a function has no `waypoints`), so only an
       // inherited entry that carries bends tells a raw read from an own-key one
@@ -247,8 +277,10 @@ describe('toFlowEdges: test contract and selection', () => {
 
   it('does not give a self-loop any waypoints', () => {
     const schema = schemaWithEdge({ to: { node: 'n_ui' } });
+
     schema.layout.edges['e_x'] = { waypoints: [{ x: 5, y: 5 }] };
     const [loop] = toFlowEdges(schema, none);
+
     expect(loop?.type).toBe(LOOP_EDGE_TYPE);
     expect(loop?.data?.waypoints).toBeUndefined();
   });
@@ -257,13 +289,16 @@ describe('toFlowEdges: test contract and selection', () => {
     it('reuses an edge whose waypoints are equal by value, and remakes one whose waypoints moved', () => {
       const flow = createFlowEdges();
       const schema = sampleSchema();
+
       schema.layout.edges['e_1'] = { waypoints: [{ x: 5, y: 5 }] };
       const first = flow(schema, none);
       const copy = sampleSchema();
+
       copy.layout.edges['e_1'] = { waypoints: [{ x: 5, y: 5 }] };
       expect(flow(copy, none)).toBe(first);
       copy.layout.edges['e_1'] = { waypoints: [{ x: 5, y: 6 }] };
       const moved = flow(copy, none);
+
       expect(moved).not.toBe(first);
       expect(moved[0]?.data?.waypoints).toEqual([{ x: 5, y: 6 }]);
       expect(moved.slice(1)).toEqual(first.slice(1));
@@ -274,8 +309,10 @@ describe('toFlowEdges: test contract and selection', () => {
       const flow = createFlowEdges();
       const first = flow(sampleSchema(), none);
       const schema = sampleSchema();
+
       schema.layout.edges['e_1'] = { waypoints: [{ x: 5, y: 5 }] };
       const next = flow(schema, none);
+
       expect(next[0]).not.toBe(first[0]);
       expect(next[1]).toBe(first[1]);
     });
@@ -284,6 +321,7 @@ describe('toFlowEdges: test contract and selection', () => {
 
 describe('nearestSides', () => {
   const at = (x: number, y: number) => ({ x, y });
+
   it.each([
     ['target to the right', at(0, 0), at(240, 0), Position.Right, Position.Left],
     ['target to the left', at(240, 0), at(0, 0), Position.Left, Position.Right],
@@ -318,8 +356,10 @@ describe('nearestSides', () => {
   it('is put on the flow edge, and follows a node that is being dragged', () => {
     const schema = sampleSchema();
     const [rest] = toFlowEdges(schema, none);
+
     expect([rest?.sourceHandle, rest?.targetHandle]).toEqual(['right', 'left']);
     const [dragged] = toFlowEdges(schema, none, new Map([['n_ext', { x: 0, y: 240 }]]));
+
     expect([dragged?.sourceHandle, dragged?.targetHandle]).toEqual(['bottom', 'top']);
   });
 });
@@ -333,12 +373,17 @@ describe('an edge from a node to itself', () => {
       ...edge,
     });
     const [flow] = toFlowEdges(schema, new Set(selected ? ['e_x'] : []));
-    if (flow === undefined) throw new Error('no edge');
+
+    if (flow === undefined) {
+      throw new Error('no edge');
+    }
+
     return flow;
   };
 
   it('is its own kind of line, from the right side of the node to its top side', () => {
     const flow = loop();
+
     expect(flow.type).toBe(LOOP_EDGE_TYPE);
     expect([flow.source, flow.target]).toEqual(['n_ui', 'n_ui']);
     expect([flow.sourceHandle, flow.targetHandle]).toEqual(['right', 'top']);
@@ -346,6 +391,7 @@ describe('an edge from a node to itself', () => {
 
   it('keeps everything an ordinary edge has: attributes, label, dash, arrow, selection colour', () => {
     const flow = loop({ name: 'Retry' });
+
     expect(flow.domAttributes).toEqual({
       'data-testid': 'canvas-edge',
       'data-edge-id': 'e_x',
@@ -371,14 +417,19 @@ describe('selfLoopGeometry', () => {
   const end = { x: NODE_WIDTH / 2, y: 0 };
   const corners = (path: string) =>
     (path.match(/-?\d+(\.\d+)?/g) ?? []).map(Number).reduce<number[][]>((pairs, n, i) => {
-      if (i % 2 === 0) pairs.push([n]);
-      else pairs[pairs.length - 1]?.push(n);
+      if (i % 2 === 0) {
+        pairs.push([n]);
+      } else {
+        pairs[pairs.length - 1]?.push(n);
+      }
+
       return pairs;
     }, []);
 
   it('starts at the right side and ends at the top side', () => {
     const { path } = selfLoopGeometry(start, end);
     const points = corners(path);
+
     expect(points[0]).toEqual([start.x, start.y]);
     expect(points[points.length - 1]).toEqual([end.x, end.y]);
   });
@@ -387,6 +438,7 @@ describe('selfLoopGeometry', () => {
     const points = corners(selfLoopGeometry(start, end).path);
     const xs = points.map(([x]) => x ?? 0);
     const ys = points.map(([, y]) => y ?? 0);
+
     expect(Math.max(...xs)).toBe(NODE_WIDTH + SELF_LOOP_REACH);
     expect(Math.min(...ys)).toBe(-SELF_LOOP_REACH);
     expect(SELF_LOOP_REACH).toBeGreaterThan(0);
@@ -394,6 +446,7 @@ describe('selfLoopGeometry', () => {
 
   it('puts the name on the upper stretch, outside the node, between the two ends of that stretch', () => {
     const { labelX, labelY } = selfLoopGeometry(start, end);
+
     expect(labelY).toBe(-SELF_LOOP_REACH);
     expect(labelX).toBeGreaterThan(end.x);
     expect(labelX).toBeLessThan(NODE_WIDTH + SELF_LOOP_REACH);
@@ -403,6 +456,7 @@ describe('selfLoopGeometry', () => {
 /** The spoken names in one language, as the sheet makes them. */
 function spokenIn(lng: 'en' | 'ru' | 'uk'): SpokenNames {
   const t = i18n.getFixedT(lng);
+
   return {
     node: (name) => t('editor.canvas.node', { name }),
     edge: (name, source, target) =>
@@ -424,6 +478,7 @@ describe('the spoken name of an edge', () => {
 
   it('speaks the id of an end that has no node', () => {
     const schema = schemaWithEdge({ type: 'http', to: { node: 'n_gone' } });
+
     expect(toFlowEdges(schema, none)[0]?.ariaLabel).toBe('Edge from Chat UI to n_gone');
   });
 
@@ -431,8 +486,10 @@ describe('the spoken name of an edge', () => {
     const schema = schemaWithEdge({ type: 'http', name: 'Orders' });
     const named = (lng: 'ru' | 'uk', edgeName?: string) => {
       const s = schemaWithEdge({ type: 'http', name: edgeName });
+
       return createFlowEdges(spokenIn(lng))(s, none)[0]?.ariaLabel;
     };
+
     expect(createFlowEdges(spokenIn('ru'))(schema, none)[0]?.ariaLabel).toBe(
       'Связь Orders от Chat UI к Payments',
     );
@@ -444,6 +501,7 @@ describe('the spoken name of an edge', () => {
   it('follows the name of an end: renaming a node makes its edges anew, and only those', () => {
     const edges = createFlowEdges(currentLanguage);
     const schema = sampleSchema();
+
     schema.edges.push({ id: 'e_2', type: 'http', from: { node: 'n_note' }, to: { node: 'n_odd' } });
     const before = edges(schema, none);
     const renamed = {
@@ -451,6 +509,7 @@ describe('the spoken name of an edge', () => {
       nodes: schema.nodes.map((n) => (n.id === 'n_ui' ? { ...n, name: 'Web' } : n)),
     };
     const after = edges(renamed, none);
+
     expect(after[0]?.ariaLabel).toBe('Edge from Web to Payments');
     expect(after[0]).not.toBe(before[0]);
     expect(after[1]).toBe(before[1]);
@@ -459,6 +518,7 @@ describe('the spoken name of an edge', () => {
   it('is not made anew while the language stays the same', () => {
     const edges = createFlowEdges(spokenIn('ru'));
     const schema = sampleSchema();
+
     expect(edges(schema, none)).toBe(edges(schema, none));
   });
 });

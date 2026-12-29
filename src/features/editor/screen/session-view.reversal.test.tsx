@@ -23,8 +23,10 @@ const probe: { store: EditorStore | null } = { store: null };
 
 vi.mock('../../../canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../canvas')>();
+
   function Canvas() {
     const select = useEditor((state) => state.select);
+
     return (
       <div data-testid="canvas" className="react-flow">
         {['e1', 'e4'].map((id) => (
@@ -37,6 +39,7 @@ vi.mock('../../../canvas', async (importOriginal) => {
       </div>
     );
   }
+
   return {
     ...original,
     Canvas,
@@ -48,10 +51,12 @@ vi.mock('../../../canvas', async (importOriginal) => {
 });
 vi.mock('../../../editor', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../editor')>();
+
   return {
     ...original,
     EditorProvider: (props: Parameters<typeof EditorProvider>[0]) => {
       probe.store = props.store;
+
       return original.EditorProvider(props);
     },
   };
@@ -94,6 +99,7 @@ async function open() {
       e1: [{ id: 'c1', form: 'http', method: 'GET', path: '/x', responsibility: { from: 'A' } }],
     },
   } as ContractsFile;
+
   await storage.writeText(
     storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file)),
     serializeContracts(file),
@@ -105,6 +111,7 @@ async function open() {
   );
   await screen.findByTestId('title-block');
   const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
+
   return { storage, cPath };
 }
 
@@ -120,13 +127,16 @@ const pressRedo = () =>
 /** A step of the schema in the history, then "Reverse" on e1 with the read of the contracts parked. */
 async function reverseWithReadParked() {
   const world = await open();
+
   act(() => {
     probe.store!.getState().dispatch({ type: 'updateNode', id: 'a', patch: { name: 'Z' } });
   });
   const held = world.storage.hold('readText', isC);
+
   fireEvent.click(screen.getByTestId('pick-e1'));
   fireEvent.click(reverseButton());
   await held.reached;
+
   return { ...world, held };
 }
 
@@ -147,6 +157,7 @@ async function reverseThroughView(id: string) {
   await waitFor(() => expect(document.querySelector('.react-flow')).toBeNull());
   await waitFor(() => expect(probe.store!.getState().contracts.kind).toBe('ready'));
   let result: unknown;
+
   act(() => {
     result = probe.store!.getState().dispatch({ type: 'reverseEdge', id } as never);
   });
@@ -183,6 +194,7 @@ describe('SessionView: the history stays still while a reversal waits for the co
   it('contracts view: keys and buttons move nothing; the reversal is the top step after the read', async () => {
     const { storage, cPath, held } = await reverseWithReadParked();
     const before = await storage.readText(cPath);
+
     await enterContracts();
     const schema = probe.store!.getState().schema;
 
@@ -203,6 +215,7 @@ describe('SessionView: the history stays still while a reversal waits for the co
 
   it('back on the schema during the read: the button is busy, no second reversal, undo does nothing', async () => {
     const { storage, held } = await reverseWithReadParked();
+
     await enterContracts();
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(sheetUp()).toBe(true));
@@ -232,6 +245,7 @@ describe('SessionView: the history stays still while a reversal waits for the co
   // why no step of the contracts can be undone in the view during a wait: such a step keeps the document held
   it('a step of the contracts in the history keeps the document: the reversal does not wait', async () => {
     const { storage } = await open();
+
     fireEvent.click(screen.getByTestId('pick-e1'));
     fireEvent.click(screen.getByTestId('contracts-entry'));
     await waitFor(() => expect(probe.store!.getState().contracts.kind).toBe('ready'));
@@ -243,6 +257,7 @@ describe('SessionView: the history stays still while a reversal waits for the co
     await waitFor(() => expect(sheetUp()).toBe(true));
     expect(probe.store!.getState().contracts.kind).toBe('ready');
     const reads = storage.log.length;
+
     fireEvent.click(reverseButton());
     expect(reverseButton().getAttribute('aria-busy')).toBeNull();
     expect(fromOfE1()).toBe('b');

@@ -75,6 +75,7 @@ function setup(selection: EditorSelection, over: Partial<InspectorProps> = {}) {
   };
   const props: InspectorProps = { schema, selection, ...fns, ...over };
   const view = render(<Inspector {...props} />);
+
   return { ...fns, ...view, props };
 }
 
@@ -84,6 +85,7 @@ const mode = () => screen.getByTestId('inspector').getAttribute('data-mode');
 
 async function pickType(label: string) {
   const user = userEvent.setup();
+
   await user.click(screen.getByTestId('inspector-type'));
   await user.click(await screen.findByRole('option', { name: label }));
 }
@@ -100,6 +102,7 @@ describe('Inspector: три состояния выделения', () => {
 
   it('один узел и одна связь дают разные панели', () => {
     const { unmount } = setup(node('n_srv'));
+
     expect(mode()).toBe('node');
     expect(screen.getByText('Выбранный узел')).toBeTruthy();
     unmount();
@@ -111,6 +114,7 @@ describe('Inspector: три состояния выделения', () => {
   it('несколько: число выбранных и удаление всего выделения', async () => {
     const selection = { nodes: ['n_srv', 'n_ui'], edges: ['e_in'] };
     const { onDelete } = setup(selection);
+
     expect(mode()).toBe('multiple');
     expect(screen.getByTestId('inspector-count').textContent).toBe('Выбрано: 2 узла, 1 связь');
     expect(screen.queryByTestId('inspector-name')).toBeNull();
@@ -133,6 +137,7 @@ describe('Inspector: три состояния выделения', () => {
       },
     );
     const button = screen.getByTestId('contracts-entry');
+
     expect(button.getAttribute('aria-label')).toBe(
       'Контракты A ⇄ B через Q: файл контрактов недоступен',
     );
@@ -153,6 +158,7 @@ describe('Inspector: три состояния выделения', () => {
 
   it('только узлы или только связи: одна часть без запятой', () => {
     const { unmount } = setup({ nodes: ['n_srv', 'n_ui'], edges: [] });
+
     expect(screen.getByTestId('inspector-count').textContent).toBe('Выбрано: 2 узла');
     unmount();
     setup({ nodes: [], edges: ['e_in', 'e_out', 'e_both'] });
@@ -190,6 +196,7 @@ describe('Inspector: узел', () => {
 
   it('правка названия: патч только с name', async () => {
     const { onUpdateNode } = setup(node('n_srv'));
+
     await userEvent.type(screen.getByTestId('inspector-name'), '2');
     expect(onUpdateNode).toHaveBeenCalledTimes(1);
     expect(onUpdateNode).toHaveBeenCalledWith('n_srv', { name: 'Chat Server2' });
@@ -198,6 +205,7 @@ describe('Inspector: узел', () => {
   it('пустое название не отправляется, поле остаётся с набранным текстом', async () => {
     const { onUpdateNode } = setup(node('n_srv'));
     const input = screen.getByTestId('inspector-name') as HTMLInputElement;
+
     await userEvent.clear(input);
     expect(onUpdateNode).not.toHaveBeenCalled();
     expect(input.value).toBe('');
@@ -206,6 +214,7 @@ describe('Inspector: узел', () => {
   it('пробел в названии можно набрать, хотя модель обрезает края', async () => {
     const { onUpdateNode } = setup(node('n_srv'));
     const input = screen.getByTestId('inspector-name') as HTMLInputElement;
+
     await userEvent.type(input, ' x');
     expect(input.value).toBe('Chat Server x');
     expect(onUpdateNode).toHaveBeenLastCalledWith('n_srv', { name: 'Chat Server x' });
@@ -213,6 +222,7 @@ describe('Inspector: узел', () => {
 
   it('правка описания: патч только с description; очистка отправляет пустую строку', async () => {
     const { onUpdateNode } = setup(node('n_srv'));
+
     await userEvent.type(screen.getByTestId('inspector-description'), '!');
     expect(onUpdateNode).toHaveBeenLastCalledWith('n_srv', { description: 'Держит соединения!' });
     await userEvent.clear(screen.getByTestId('inspector-description'));
@@ -221,6 +231,7 @@ describe('Inspector: узел', () => {
 
   it('правка поля типа: props целиком, незнакомые ключи props на месте', async () => {
     const { onUpdateNode } = setup(node('n_srv'));
+
     await userEvent.type(screen.getByTestId('inspector-field-tech'), 'x');
     expect(onUpdateNode).toHaveBeenCalledTimes(1);
     expect(onUpdateNode).toHaveBeenCalledWith('n_srv', {
@@ -230,13 +241,16 @@ describe('Inspector: узел', () => {
 
   it('смена типа: патч только с type, совпадающие поля и незнакомые данные сохраняются', async () => {
     const { onUpdateNode } = setup(node('n_srv'));
+
     await pickType('Database');
     expect(onUpdateNode).toHaveBeenCalledTimes(1);
     const [id, patch] = onUpdateNode.mock.calls[0] as [string, object];
+
     expect(id).toBe('n_srv');
     expect(patch).toEqual({ type: 'database' });
 
     const after = structuredClone(schema);
+
     updateNode(after, id, patch);
     expect(after.nodes[0]).toEqual({
       id: 'n_srv',
@@ -252,6 +266,7 @@ describe('Inspector: узел', () => {
     setup(node('n_srv'));
     await userEvent.click(screen.getByTestId('inspector-type'));
     const names = (await screen.findAllByRole('option')).map((o) => o.textContent);
+
     expect(names).toEqual([
       'Client',
       'Service',
@@ -266,6 +281,7 @@ describe('Inspector: узел', () => {
 
   it('незнакомый тип показан как есть и остаётся в списке; правка названия не трогает props', async () => {
     const { onUpdateNode } = setup(node('n_x'));
+
     expect(screen.getByTestId('inspector-type').textContent).toBe('plugin-x');
     await userEvent.type(screen.getByTestId('inspector-name'), '!');
     expect(onUpdateNode).toHaveBeenCalledWith('n_x', { name: 'Mystery!' });
@@ -275,6 +291,7 @@ describe('Inspector: узел', () => {
 
   it('«Удалить узел» отдаёт выделение из одного узла', async () => {
     const { onDelete } = setup(node('n_srv'));
+
     await userEvent.click(screen.getByTestId('inspector-delete'));
     expect(onDelete).toHaveBeenCalledTimes(1);
     expect(onDelete).toHaveBeenCalledWith({ nodes: ['n_srv'], edges: [] });
@@ -286,6 +303,7 @@ describe('Inspector: связи узла', () => {
 
   it('у узла без связей показывает пояснение вместо пустого списка', () => {
     const lonely: SchemaFile = { ...schema, edges: [] };
+
     setup(node('n_srv'), { schema: lonely });
     expect(screen.getByTestId('inspector-no-edges').textContent).toBe(
       'У узла нет связей. Протяните линию от его точки соединения.',
@@ -303,6 +321,7 @@ describe('Inspector: связи узла', () => {
     const byId = Object.fromEntries(
       rows().map((r) => [r.getAttribute('data-edge-id'), r] as const),
     );
+
     expect(rows()).toHaveLength(3);
     expect(byId.e_out?.textContent).toBe('Messages DBData, исходящая');
     expect(byId.e_in?.textContent).toBe('Chat UIHTTP, входящая');
@@ -316,6 +335,7 @@ describe('Inspector: связи узла', () => {
     setup(node('n_db'));
     const row = within(screen.getByTestId('inspector')).getAllByTestId('inspector-edge-row');
     const byId = Object.fromEntries(row.map((r) => [r.getAttribute('data-edge-id'), r] as const));
+
     expect(byId.e_out?.textContent).toBe('Chat ServerData, входящая');
     expect(byId.e_odd?.textContent).toBe('Mysterycarrier-pigeon, исходящая');
   });
@@ -323,6 +343,7 @@ describe('Inspector: связи узла', () => {
   it('щелчок по строке выделяет связь', async () => {
     const { onSelect } = setup(node('n_srv'));
     const row = rows().find((r) => r.getAttribute('data-edge-id') === 'e_in');
+
     await userEvent.click(row!);
     expect(onSelect).toHaveBeenCalledTimes(1);
     expect(onSelect).toHaveBeenCalledWith({ nodes: [], edges: ['e_in'] });
@@ -351,6 +372,7 @@ describe('Inspector: связь', () => {
     setup(edge('e_out'));
     const from = screen.getByTestId('inspector-from');
     const to = screen.getByTestId('inspector-to');
+
     expect(from.textContent).toBe('Chat Server');
     expect(to.textContent).toBe('Messages DB');
     expect(screen.getByText('Откуда').parentElement?.contains(from)).toBe(true);
@@ -359,6 +381,7 @@ describe('Inspector: связь', () => {
 
   it('щелчок по «Откуда» и «Куда» выделяет соответствующий узел', async () => {
     const { onSelect } = setup(edge('e_out'));
+
     await userEvent.click(screen.getByTestId('inspector-from'));
     expect(onSelect).toHaveBeenLastCalledWith({ nodes: ['n_srv'], edges: [] });
     await userEvent.click(screen.getByTestId('inspector-to'));
@@ -368,6 +391,7 @@ describe('Inspector: связь', () => {
 
   it('правка названия и описания: патчи только с изменённым полем', async () => {
     const { onUpdateEdge } = setup(edge('e_in'));
+
     await userEvent.type(screen.getByTestId('inspector-name'), '!');
     expect(onUpdateEdge).toHaveBeenLastCalledWith('e_in', { name: 'Вход!' });
     await userEvent.type(screen.getByTestId('inspector-description'), 'q');
@@ -377,19 +401,23 @@ describe('Inspector: связь', () => {
 
   it('очистка названия связи отправляет пустую строку (имя необязательно)', async () => {
     const { onUpdateEdge } = setup(edge('e_in'));
+
     await userEvent.clear(screen.getByTestId('inspector-name'));
     expect(onUpdateEdge).toHaveBeenLastCalledWith('e_in', { name: '' });
   });
 
   it('смена типа: патч только с type, остальное в связи не меняется', async () => {
     const { onUpdateEdge } = setup(edge('e_both'));
+
     await pickType('gRPC');
     expect(onUpdateEdge).toHaveBeenCalledTimes(1);
     const [id, patch] = onUpdateEdge.mock.calls[0] as [string, object];
+
     expect(id).toBe('e_both');
     expect(patch).toEqual({ type: 'grpc' });
 
     const after = structuredClone(schema);
+
     updateEdge(after, id, patch);
     expect(after.edges[2]).toEqual({
       id: 'e_both',
@@ -406,6 +434,7 @@ describe('Inspector: связь', () => {
     setup(edge('e_in'));
     await userEvent.click(screen.getByTestId('inspector-type'));
     const names = (await screen.findAllByRole('option')).map((o) => o.textContent);
+
     expect(names).toEqual(['HTTP', 'WebSocket', 'gRPC', 'Async', 'Data', 'Generic']);
   });
 
@@ -416,6 +445,7 @@ describe('Inspector: связь', () => {
 
   it('«Удалить связь» отдаёт выделение из одной связи', async () => {
     const { onDelete } = setup(edge('e_in'));
+
     await userEvent.click(screen.getByTestId('inspector-delete'));
     expect(onDelete).toHaveBeenCalledTimes(1);
     expect(onDelete).toHaveBeenCalledWith({ nodes: [], edges: ['e_in'] });
@@ -425,6 +455,7 @@ describe('Inspector: связь', () => {
 describe('Inspector: управление свойствами', () => {
   it('смена выделения показывает данные нового узла, черновик не переходит', async () => {
     const { rerender, props } = setup(node('n_srv'));
+
     await userEvent.type(screen.getByTestId('inspector-name'), 'ZZ');
     rerender(<Inspector {...props} selection={node('n_ui')} />);
     expect((screen.getByTestId('inspector-name') as HTMLInputElement).value).toBe('Chat UI');
@@ -433,6 +464,7 @@ describe('Inspector: управление свойствами', () => {
   it('значение берётся из схемы: после правки извне поле показывает новое', () => {
     const { rerender, props } = setup(node('n_ui'));
     const next = structuredClone(schema);
+
     next.nodes[1]!.name = 'Chat UI v2';
     rerender(<Inspector {...props} schema={next} />);
     expect((screen.getByTestId('inspector-name') as HTMLInputElement).value).toBe('Chat UI v2');
@@ -444,6 +476,7 @@ describe('Inspector: «Сбросить изломы»', () => {
 
   it('у связи с изломами кнопка есть и отдаёт id связи', async () => {
     const onResetBends = vi.fn();
+
     setup(edge('e_in'), { schema: { ...schema, bends: true }, onResetBends });
     await userEvent.click(resetButton()!);
     expect(onResetBends).toHaveBeenCalledTimes(1);
@@ -453,10 +486,12 @@ describe('Inspector: «Сбросить изломы»', () => {
   it('без изломов, у узла и без обработчика кнопки нет', () => {
     const onResetBends = vi.fn();
     const { unmount } = setup(edge('e_in'), { onResetBends });
+
     expect(screen.queryByTestId('inspector-reset-bends')).toBeNull();
     unmount();
     const bent = { ...schema, bends: true };
     const second = setup(node('n_ui'), { schema: bent, onResetBends });
+
     expect(screen.queryByTestId('inspector-reset-bends')).toBeNull();
     second.unmount();
     setup(edge('e_in'), { schema: bent });
@@ -466,8 +501,10 @@ describe('Inspector: «Сбросить изломы»', () => {
   it('доступное имя на en и uk', () => {
     const onResetBends = vi.fn();
     const bent = { ...schema, bends: true };
+
     initI18n('en');
     const first = setup(edge('e_in'), { schema: bent, onResetBends });
+
     expect(screen.getByRole('button', { name: 'Reset bends' })).toBeTruthy();
     first.unmount();
     initI18n('uk');
@@ -485,9 +522,11 @@ describe('Inspector: вход в контракты для нескольких 
 
   it('цепочка: кнопка стоит перед удалением и открывает цепочку', async () => {
     const onOpenContracts = vi.fn();
+
     setup({ nodes: [], edges: ['e_in', 'e_out'] }, { entry: chain, onOpenContracts });
     const button = screen.getByTestId('contracts-entry');
     const del = screen.getByTestId('inspector-delete');
+
     expect(button.compareDocumentPosition(del) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await userEvent.click(button);
     expect(onOpenContracts).toHaveBeenCalledWith(chain.selection);

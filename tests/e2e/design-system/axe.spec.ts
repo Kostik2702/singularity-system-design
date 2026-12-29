@@ -7,6 +7,7 @@ for (const theme of THEMES) {
   test(`axe: галерея, тема ${theme}, нет serious/critical`, async ({ page }, info) => {
     await openGallery(page, theme);
     const { results, blocking } = await axeScan(page);
+
     await info.attach(`axe-${theme}.json`, {
       body: JSON.stringify(results.violations, null, 2),
       contentType: 'application/json',
@@ -15,6 +16,7 @@ for (const theme of THEMES) {
     const contrast = [...results.passes, ...results.violations].find(
       (r) => r.id === 'color-contrast',
     );
+
     expect(contrast, 'правило color-contrast не выполнялось').toBeDefined();
     expect(contrast?.nodes.length).toBeGreaterThan(20);
     expect(blocking.length, describeViolations(blocking)).toBe(0);
@@ -25,6 +27,7 @@ for (const theme of THEMES) {
     await page.getByRole('button', { name: 'Open dialog' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     const withDialog = await axeScan(page);
+
     expect(withDialog.blocking.length, describeViolations(withDialog.blocking)).toBe(0);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toBeHidden();
@@ -32,6 +35,7 @@ for (const theme of THEMES) {
     await page.getByRole('button', { name: 'Undo' }).hover();
     await expect(page.getByRole('tooltip')).toBeVisible();
     const withTooltip = await axeScan(page);
+
     expect(withTooltip.blocking.length, describeViolations(withTooltip.blocking)).toBe(0);
   });
 }
@@ -44,6 +48,7 @@ for (const theme of THEMES) {
     await page.locator('[data-gallery-show="Select / open (list)"]').click();
     await expect(page.getByRole('listbox')).toBeVisible();
     const { blocking } = await axeScan(page);
+
     expect(blocking.length, describeViolations(blocking)).toBe(0);
   });
 }
@@ -53,5 +58,6 @@ test('контроль: axe краснеет на заведомо плохом 
     '<!doctype html><html lang="en"><head><title>t</title></head><body><main><p style="color:#999;background:#aaa">low contrast</p></main></body></html>',
   );
   const { blocking } = await axeScan(page);
+
   expect(blocking.map((v) => v.id)).toContain('color-contrast');
 });

@@ -206,21 +206,29 @@ const sha = (f: Written): string =>
 /** Первое место, где тексты расходятся, с окрестностью: чтобы падение показывало причину. */
 function firstDifference(a: string, b: string): string {
   let i = 0;
-  while (i < a.length && i < b.length && a[i] === b[i]) i += 1;
+
+  while (i < a.length && i < b.length && a[i] === b[i]) {
+    i += 1;
+  }
+
   return `смещение ${i}: «${a.slice(Math.max(0, i - 60), i + 60)}» ≠ «${b.slice(Math.max(0, i - 60), i + 60)}»`;
 }
 
 async function exportSvg(page: Page, scope: Scope): Promise<Written[]> {
   const names = await runExport(page, scope, 'svg');
   const files = await writtenFiles(page, '.svg');
+
   expect(files).toHaveLength(names.length);
+
   return files.sort((a, b) => a.path.localeCompare(b.path));
 }
 
 function expectSameBytes(first: Written[], second: Written[]): void {
   expect(second.map((f) => f.path)).toEqual(first.map((f) => f.path));
+
   for (const [i, a] of first.entries()) {
     const b = second[i]!;
+
     expect(sha(b), `${a.path}: ${firstDifference(asText(a), asText(b))}`).toBe(sha(a));
   }
 }
@@ -231,15 +239,21 @@ test.describe('Экспорт SVG: два экспорта подряд дают
       await seedProjects(page, [PROJECT]);
       await openSeeded(page, 'Повтор', c.name);
       const first = await exportSvg(page, 'Текущая схема');
+
       expect(first).toHaveLength(1);
       // контроль: файл — разбираемый SVG этой схемы, а не пустышка
       const xml = await parseXml(page, asText(first[0]!));
+
       expect(xml.root).toBe('svg');
       expect(xml.stamp, 'в картинке есть штамп листа').not.toBeNull();
       expect(xml.stamp).toContain(c.name);
-      for (const name of c.names) expect(xml.text, `узел «${name}»`).toContain(name);
+
+      for (const name of c.names) {
+        expect(xml.text, `узел «${name}»`).toContain(name);
+      }
 
       const second = await exportSvg(page, 'Текущая схема');
+
       expectSameBytes(first, second);
     });
   }
@@ -249,8 +263,10 @@ test.describe('Экспорт SVG: два экспорта подряд дают
     await seedProjects(page, [SMALL]);
     await openSeeded(page, 'Повтор, три листа', 'Изломы');
     const first = await exportSvg(page, 'Весь проект');
+
     expect(first).toHaveLength(WHOLE.length);
     const second = await exportSvg(page, 'Весь проект');
+
     expectSameBytes(first, second);
   });
 });

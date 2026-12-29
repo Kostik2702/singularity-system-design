@@ -38,6 +38,7 @@ test.beforeEach(() => {
 /** p95 по ближайшему рангу: ceil(0,95·n)-е значение по возрастанию (при n = 20 — 19-е). */
 const p95 = (xs: number[]): number => {
   const s = [...xs].sort((a, b) => a - b);
+
   return s[Math.max(Math.ceil(0.95 * s.length) - 1, 0)] ?? 0;
 };
 
@@ -53,6 +54,7 @@ function printSummary(name: string, out: Runs): void {
 /** Production-сборка, пара `fixture`, список контрактов связи e_000 из `count` строк. */
 async function openList(page: Page, fixture: FixtureName, count: number) {
   const placed = await putPair(page, fixture);
+
   expect(
     await page.evaluate(() => document.querySelector('script[src*="/@vite/client"]') === null),
     'страница из production-сборки (нет клиента dev-сервера Vite)',
@@ -64,6 +66,7 @@ async function openList(page: Page, fixture: FixtureName, count: number) {
   await tid(page, 'contracts-entry').click();
   await expect(tid(page, 'contracts-placeholder')).toHaveCount(0);
   await expect(rows(page)).toHaveCount(count);
+
   return placed;
 }
 
@@ -73,28 +76,37 @@ async function openList(page: Page, fixture: FixtureName, count: number) {
  */
 async function writeRuns(page: Page, fixture: FixtureName, count: number): Promise<Runs> {
   const placed = await openList(page, fixture, count);
+
   await rows(page).first().locator('[data-row-key]').click();
   await page.getByRole('button', { name: 'Edit' }).click();
   const cdp = await openCdp(page);
   const machine = await calibrateClean(page, cdp, { label: 'NFR-21b' });
   const out: Runs = { longest: [], busy: [], wall: [], stretch: machine.stretch };
+
   for (let k = 0; k < WARMUP + RUNS_21B; k++) {
     await takeLog(page);
     await box(editor(page), 'Behavior').fill(`NFR-21b ${fixture} run ${k}`);
     await expect(saveStatus(page)).toHaveAttribute('data-state', 'dirty');
     const s = await measure(page, cdp, () => saved(page));
     const writes = (await takeLog(page)).filter((e) => e.op === 'writeText').map((e) => e.path);
+
     expect(writes, `NFR-21б ${fixture}: записан файл контрактов`).toContain(placed.contractsPath);
     expect(writes, `NFR-21б ${fixture}: файл схемы не пишется`).not.toContain(placed.schemaPath);
     console.log(
       `NFR-21b ${fixture} k=${k}${k < WARMUP ? ' warm' : ''} longest=${Math.round(s.longest)} busy=${Math.round(s.busy)} wall=${s.ms} longs=${JSON.stringify(s.longs.map(Math.round))} writes=${JSON.stringify(writes)}`,
     );
-    if (k < WARMUP) continue;
+
+    if (k < WARMUP) {
+      continue;
+    }
+
     out.longest.push(s.longest);
     out.busy.push(s.busy);
     out.wall.push(s.ms);
   }
+
   printSummary(fixture, out);
+
   return out;
 }
 
@@ -102,6 +114,7 @@ test('NFR-21б правка контракта на PERF500-C (prod): самая
   page,
 }) => {
   const r = await writeRuns(page, 'PERF500-C', 5);
+
   expect(r.longest.length).toBeGreaterThanOrEqual(20);
   expect(p95(r.longest), 'NFR-21б p95 самой длинной задачи, мс').toBeLessThanOrEqual(
     LIMIT.longest * r.stretch,
@@ -112,6 +125,7 @@ test('NFR-21б правка контракта на PERF500-C (prod): busy ок�
   page,
 }) => {
   const r = await writeRuns(page, 'PERF500-C', 5);
+
   expect(r.busy.length).toBeGreaterThanOrEqual(20);
   expect(median(r.busy), 'NFR-21б busy окна записи, медиана, мс').toBeLessThanOrEqual(
     LIMIT.busy * r.stretch,
@@ -125,6 +139,7 @@ test('SSD-893 S-12: первая и вторая запись EDGE200 с кон�
 }) => {
   const placed = await putPair(page, 'EDGE200');
   const doc = JSON.parse(placed.pair.contracts!) as { edges: Record<string, object[]> };
+
   doc.edges.e_lying = [{ id: 'c_lying', form: 'http', method: 'GET', path: '/lying' }];
   const text = `${JSON.stringify(doc, null, 2)}\n`;
   const cdp = await openCdp(page);
@@ -139,6 +154,7 @@ test('SSD-893 S-12: первая и вторая запись EDGE200 с кон�
   const name = placed.contractsPath.split('/').pop()!;
   const bak = name.replace(/json$/, '<time>.bak.json');
   const added = [[`readBytes ${name}`, 'list schemas', `writeBytes ${bak}`], [`readBytes ${name}`]];
+
   for (let k = 0; k < WARMUP + RUNS_21B; k++) {
     await page.evaluate(([path, body]) => window.__SSD_TEST__!.putFile(path!, body!), [
       placed.contractsPath,
@@ -153,6 +169,7 @@ test('SSD-893 S-12: первая и вторая запись EDGE200 с кон�
     await tid(page, 'contracts-entry').click();
     await rows(page).first().locator('[data-row-key]').click();
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
+
     for (const [n, out] of (series as Runs[]).entries()) {
       await takeLog(page);
       await box(editor(page), 'Behavior').fill(`SSD-893 run ${k} ${n}`);
@@ -165,16 +182,22 @@ test('SSD-893 S-12: первая и вторая запись EDGE200 с кон�
             .pop()!
             .replace(/\d{8}T\d{6}Z(-\d+)?/, '<time>')}`,
       );
+
       expect(log.filter((c) => /contracts|^list /.test(c))).toEqual([
         ...added[n]!,
         `writeText ${name}`,
       ]);
-      if (k < WARMUP) continue;
+
+      if (k < WARMUP) {
+        continue;
+      }
+
       out.longest.push(s.longest);
       out.busy.push(s.busy);
       out.wall.push(s.ms);
     }
   }
+
   for (const out of series) {
     printSummary(`EDGE200, an edge the diagram lacks, ${out.name} write`, out);
     expect(out.longest).toHaveLength(RUNS_21B);
@@ -191,6 +214,7 @@ test('NFR-21б замер HEAVY1 (500 контрактов на одной св�
   page,
 }) => {
   const r = await writeRuns(page, 'HEAVY1', 500);
+
   expect(r.longest.length).toBeGreaterThanOrEqual(20);
 });
 
@@ -230,6 +254,7 @@ for (const op of COUNT_OPS) {
     const machine = await calibrateClean(page, cdp, { label: 'NFR-21b' });
     const out: Runs = { longest: [], busy: [], wall: [], stretch: machine.stretch };
     const view = tid(page, 'contracts-view');
+
     for (let k = 0; k < WARMUP + RUNS_21B; k++) {
       await takeLog(page);
       await op.act(page);
@@ -238,10 +263,15 @@ for (const op of COUNT_OPS) {
       expect(await writesOf(page), `NFR-21б ${op.id}: запись до начала окна`).toEqual([]);
       const s = await measure(page, cdp, () => saved(page));
       const writes = await writesOf(page);
+
       expect(writes, `NFR-21б ${op.id}: записан файл контрактов`).toContain(placed.contractsPath);
       expect(writes, `NFR-21б ${op.id}: записан файл схемы`).toContain(placed.schemaPath);
+
       // добавление и дублирование открывают новый контракт, строки списка видны после возврата
-      if (op.id !== 'delete') await page.getByRole('button', { name: 'Back to list' }).click();
+      if (op.id !== 'delete') {
+        await page.getByRole('button', { name: 'Back to list' }).click();
+      }
+
       await expect(rows(page)).toHaveCount(op.rowsAfter);
       console.log(
         `NFR-21b ${op.id} k=${k}${k < WARMUP ? ' warm' : ''} longest=${Math.round(s.longest)} busy=${Math.round(s.busy)} wall=${s.ms} longs=${JSON.stringify(s.longs.map(Math.round))} writes=${JSON.stringify(writes)}`,
@@ -251,11 +281,16 @@ for (const op of COUNT_OPS) {
       await expect(rows(page)).toHaveCount(5);
       await expect(view).toHaveAttribute('data-level', 'list');
       await saved(page);
-      if (k < WARMUP) continue;
+
+      if (k < WARMUP) {
+        continue;
+      }
+
       out.longest.push(s.longest);
       out.busy.push(s.busy);
       out.wall.push(s.ms);
     }
+
     printSummary(op.id, out);
     expect(out.longest.length).toBeGreaterThanOrEqual(20);
     expect

@@ -108,19 +108,31 @@ describe('serializeSchema with the contracts index (FR-95)', () => {
 
   it('writes a schema with the index byte for byte as 0.1.0 does', () => {
     const parsed = parseSchemaFile(INPUT);
-    if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
+
+    if (!parsed.ok) {
+      throw new Error(JSON.stringify(parsed.errors));
+    }
+
     expect(serializeSchema(parsed.data)).toBe(BYTES_OF_0_1_0);
   });
 
   it('a file written by 0.1.0 is read and written again unchanged', () => {
     const parsed = parseSchemaFile(BYTES_OF_0_1_0);
-    if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
+
+    if (!parsed.ok) {
+      throw new Error(JSON.stringify(parsed.errors));
+    }
+
     expect(serializeSchema(parsed.data)).toBe(BYTES_OF_0_1_0);
   });
 
   it('an edge without the index gets no key, a bad index is dropped on read', () => {
     const parsed = parseSchemaFile(INPUT.replace('"contractCount":3', '"contractCount":0'));
-    if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
+
+    if (!parsed.ok) {
+      throw new Error(JSON.stringify(parsed.errors));
+    }
+
     expect(serializeSchema(parsed.data)).not.toContain('contractCount');
   });
 });
@@ -231,16 +243,22 @@ describe('serializeContracts', () => {
   it('is deterministic and reads back into the same text', () => {
     expect(serializeContracts(EXAMPLE)).toBe(serializeContracts(EXAMPLE));
     const read = parseContractsFile(EXAMPLE_TEXT);
-    if (!read.ok) throw new Error(JSON.stringify(read.errors));
+
+    if (!read.ok) {
+      throw new Error(JSON.stringify(read.errors));
+    }
+
     expect(serializeContracts(read.data)).toBe(EXAMPLE_TEXT);
   });
 
   it('does not depend on the order the edges were put into the document', () => {
     const forward = docOf({ e_a: [{ id: 'c_1' }], e_b: [{ id: 'c_2' }], '10': [], '9': [] });
     const backward = docOf({ '9': [], '10': [], e_b: [{ id: 'c_2' }], e_a: [{ id: 'c_1' }] });
+
     expect(serializeContracts(forward)).toBe(serializeContracts(backward));
     // code units, not numbers: "10" before "9"
     const keys = [...serializeContracts(forward).matchAll(/^ {4}"([^"]+)":/gm)].map((m) => m[1]);
+
     expect(keys).toEqual(['10', '9', 'e_a', 'e_b']);
   });
 
@@ -253,6 +271,7 @@ describe('serializeContracts', () => {
   // JSON.parse lists keys in the order they were written (none of these is integer-like)
   const keysOf = (contract: unknown): string[] => {
     const back = JSON.parse(serializeContracts(docOf({ e_1: [contract] }))) as ContractsFile;
+
     return Object.keys((back.edges.e_1 as object[])[0]!);
   };
 
@@ -352,6 +371,7 @@ describe('serializeContracts', () => {
       { request: object; errors: object[] },
       { message: object; replies: object[] },
     ];
+
     expect(Object.keys(grpc.request)).toEqual(['message', 'fields', 'example']);
     expect(Object.keys(grpc.errors[0]!)).toEqual(['id', 'status', 'description']);
     expect(Object.keys(ws.message)).toEqual(['name', 'direction', 'fields', 'example']);
@@ -371,6 +391,7 @@ describe('serializeContracts', () => {
     });
     const text = serializeContracts(doc);
     const back = JSON.parse(text) as ContractsFile;
+
     // equal as data: nothing dropped, arrays stay arrays
     expect(back).toEqual(JSON.parse(JSON.stringify(doc)));
     expect(back.edges.e_1![1]).toEqual([1, 2]);
@@ -384,6 +405,7 @@ describe('serializeContracts', () => {
     const text = serializeContracts(
       docOf({ e_1: [{ id: 'c_1', form: 'generic', operation: 'op', title: undefined }] }),
     );
+
     expect(text).not.toContain('title');
   });
 });
@@ -405,7 +427,11 @@ describe('numbers a JS number cannot hold are written back as they are (SSD-838)
 `;
   const rewrite = (text: string): string => {
     const read = parseContractsFile(text);
-    if (!read.ok) throw new Error(JSON.stringify(read.errors));
+
+    if (!read.ok) {
+      throw new Error(JSON.stringify(read.errors));
+    }
+
     return serializeContracts(read.data);
   };
 
@@ -438,12 +464,14 @@ describe('numbers a JS number cannot hold are written back as they are (SSD-838)
 
   it('a number inside a text is a text, whatever backslashes are around it', () => {
     const text = textOf(String.raw`"a \"1e400\" \\"`);
+
     expect(rewrite(text)).toBe(text);
     const next = textOf(`[
           "\\\\",
           1e400,
           "1e400"
         ]`);
+
     expect(rewrite(next)).toBe(next);
   });
 
@@ -483,7 +511,11 @@ describe('numbers a JS number cannot hold are written back as they are (SSD-838)
 }
 `;
     const read = parseContractsFile(text);
-    if (!read.ok) throw new Error(JSON.stringify(read.errors));
+
+    if (!read.ok) {
+      throw new Error(JSON.stringify(read.errors));
+    }
+
     expect(serializeContracts(read.data)).toBe(text);
     expect(serializeContracts(structuredClone(read.data))).toBe(text);
     await expect(serializeContractsSliced(read.data, { sliceMs: 0 })).resolves.toBe(text);
@@ -494,9 +526,14 @@ describe('numbers a JS number cannot hold are written back as they are (SSD-838)
       '{"formatVersion":1,"id":"s","kind":"architecture","name":"A","nodes":' +
       '[{"id":"n","type":"service","name":"N","props":{"big":12345678901234567890}}],"edges":[],"layout":{"nodes":{},"edges":{}}}';
     const read = parseSchemaFile(text);
-    if (!read.ok) throw new Error(JSON.stringify(read.errors));
+
+    if (!read.ok) {
+      throw new Error(JSON.stringify(read.errors));
+    }
+
     expect(serializeSchema(read.data)).toContain('"big": 12345678901234567890\n');
     const own = text.replace('{"big":', '{"o":{"\\u0000n":"1"},"big":');
+
     expect(parseSchemaFile(own)).toMatchObject({ ok: false, errors: [{ code: 'reserved_key' }] });
   });
 });

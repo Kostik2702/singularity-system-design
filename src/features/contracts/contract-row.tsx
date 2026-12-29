@@ -22,18 +22,33 @@ const sidesText = (sides: { from: string; to: string }): string => `${sides.from
  */
 export function rowVisibleParts(row: ListRow, edge: SliceEdge, t: T): string[] {
   const parts = [rowTitle(row, t)];
-  for (const mark of rowMarks(row, edge, t)) parts.push(mark.text);
+
+  for (const mark of rowMarks(row, edge, t)) {
+    parts.push(mark.text);
+  }
+
   const sides = rowSides(row);
-  if (sides !== null) parts.push(sidesText(sides));
+
+  if (sides !== null) {
+    parts.push(sidesText(sides));
+  }
+
   for (const step of row.steps) {
     if (step.tags.length > 0) {
       const { shown, hidden } = trimTags(step.tags);
-      for (const tag of shown) parts.push(tag.text);
-      if (hidden > 0) parts.push(`+${hidden}`);
+
+      for (const tag of shown) {
+        parts.push(tag.text);
+      }
+
+      if (hidden > 0) {
+        parts.push(`+${hidden}`);
+      }
     } else {
       parts.push(stepLabel(step, t));
     }
   }
+
   return parts.filter((part) => part !== '');
 }
 
@@ -44,21 +59,37 @@ export function rowVisibleParts(row: ListRow, edge: SliceEdge, t: T): string[] {
 export function rowAccessibleName(row: ListRow, edge: SliceEdge, t: T): string {
   const { description } = row;
   const parts = rowVisibleParts(row, edge, t);
-  if (row.steps.length === 0 && description.signature !== '') parts.push(description.signature);
+
+  if (row.steps.length === 0 && description.signature !== '') {
+    parts.push(description.signature);
+  }
+
   if (description.outcomes.ok.length > 0) {
     parts.push(t('outcomes.ok', { list: description.outcomes.ok.join(', ') }));
   }
+
   if (description.outcomes.errors.length > 0) {
     parts.push(t('outcomes.errors', { list: description.outcomes.errors.join(', ') }));
   }
-  for (const mark of rowMarks(row, edge, t)) if (mark.a11y !== mark.text) parts.push(mark.a11y);
+
+  for (const mark of rowMarks(row, edge, t)) {
+    if (mark.a11y !== mark.text) {
+      parts.push(mark.a11y);
+    }
+  }
+
   parts.push(...rowWarningTexts(row, t));
+
   return parts.join(', ');
 }
 
 export function stepLabel(step: RowStep, t: T): string {
-  if (step.role === null) return step.label;
+  if (step.role === null) {
+    return step.label;
+  }
+
   const role = t(`role.${step.role}`);
+
   return step.label === '' ? role : `${step.label} · ${role}`;
 }
 
@@ -73,6 +104,7 @@ export const OutcomeTags = memo(function OutcomeTags({
   t: T;
 }) {
   const { shown, hidden } = all ? { shown: step.tags, hidden: 0 } : trimTags(step.tags);
+
   return (
     <span className="inline-flex items-center gap-1.5">
       {shown.map((tag, i) => (
@@ -136,6 +168,7 @@ export function ContractRow({
   const title = rowTitle(row, t);
   const sides = rowSides(row);
   const titleId = useId();
+
   return (
     <li
       data-testid="contract-row"

@@ -27,6 +27,7 @@ import type { Seed, Window, World } from './support';
 // the fake plugin puts the Tauri commands on window, which the node environment does not have
 vi.hoisted(() => {
   const root = globalThis as { window?: unknown };
+
   root.window ??= globalThis;
 });
 vi.mock(
@@ -36,21 +37,31 @@ vi.mock(
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
 
 const cleanups: (() => Promise<void>)[] = [];
+
 afterEach(async () => {
-  for (const cleanup of cleanups.splice(0)) await cleanup();
+  for (const cleanup of cleanups.splice(0)) {
+    await cleanup();
+  }
 });
 const KINDS = ['memory', 'memory with fileId', 'tauri adapter', 'disk'] as const;
+
 type Kind = (typeof KINDS)[number];
+
 async function world(kind: Kind, seeds: readonly Seed[] = [X, Z]): Promise<World> {
   if (kind === 'disk') {
     const b = await createDiskBackend();
+
     cleanups.push(b.cleanup);
+
     return makeWorld(b.adapter, b.root, seeds);
   }
+
   if (kind === 'tauri adapter') {
     fake.reset();
+
     return makeWorld(createTauriStorage(), '/work', seeds);
   }
+
   return memoryWorld(seeds, kind === 'memory with fileId');
 }
 
@@ -64,16 +75,20 @@ const newerX = text({ ...schemaOf(X.id, X.name), formatVersion: 2 });
 async function refused(w: World, code: string, act: () => Promise<unknown>, more: object = {}) {
   const [before, folders] = [await w.snap(), await w.inner.list(w.dir)];
   const r = await act();
+
   expect(r).toMatchObject({ ok: false, error: { code }, ...more });
   expect(await w.snap()).toEqual(before);
   expect(await w.inner.list(w.dir)).toEqual(folders);
+
   return r as { ok: false; error: Record<string, unknown> };
 }
+
 const NOTHING = { written: false, aside: null };
 const unreadable = (one: Window, file: string) => {
   one.st.break('readBytes', file);
   one.st.break('readText', file);
 };
+
 const swapEntries = (w: World) =>
   w.edit((all) =>
     all.map((e) => {
@@ -116,10 +131,13 @@ describe.each(KINDS)('[%s]', (kind) => {
     const w = await world(kind, [A, B, C]);
     const one = await w.open();
     const own = await w.get(A.file);
+
     await arrange(w);
     const there = JSON.parse(await w.get(A.file)) as { id: string };
+
     expect(there.id).not.toBe(A.id);
     const r = await refused(w, 'schema_mismatch', () => one.save(A.id, 'edit'));
+
     expect(r.error).toMatchObject({ path: w.path(A.file), schemaId: there.id });
     // the file is back: the same edit is saved
     await w.put(A.file, own);
@@ -142,9 +160,11 @@ describe.each(KINDS)('[%s]', (kind) => {
     const Y: Seed = { id: 'sch_y', name: 'x', file: X.file };
     const w = await world(kind, [Y, Z]);
     const one = await w.open();
+
     await w.put(X.file, text(schemaOf(X.id, 'x', 'work of X')));
     await breakIt(w, one, Y);
     const r = await refused(w, 'manifest_unreadable', () => one.save(Y.id, 'edit'));
+
     expect(r.error).not.toHaveProperty('schemaWritten');
     expect(r.error.path).toBe(w.path('project.json'));
   });
@@ -154,9 +174,11 @@ describe.each(KINDS)('[%s]', (kind) => {
     const w = await world(kind, [Y, Z]);
     const one = await w.open();
     const theirs = text(schemaOf(X.id, 'x', 'work of X'));
+
     await w.put(X.file, theirs);
     await w.edit((all) => [{ id: X.id, file: X.file, name: 'x' }, ...all]);
     const before = await w.snap();
+
     expect(await one.save(Y.id, 'edit')).toMatchObject({ ok: true, lost: true });
     expect(await w.places()).toEqual([
       [X.id, X.file],
@@ -166,6 +188,7 @@ describe.each(KINDS)('[%s]', (kind) => {
     expect(await w.markIn(Y.id)).toBe('edit');
     expect(await w.get(X.file)).toBe(theirs);
     const after = await w.snap();
+
     expect(without(after, 'project.json', 'schemas/x-2.json')).toEqual(
       without(before, 'project.json'),
     );
@@ -179,11 +202,13 @@ describe.each(KINDS)('[%s]', (kind) => {
   ])('S-27 the calls of ordinary work: %s', async (_l, reads, writes, act) => {
     const w = await world(kind);
     const one = await w.open();
+
     ok((await act(one)) as never);
     const count = (ops: string[], end: string) =>
       one.st.log.filter((c) => ops.includes(c.op) && c.path.endsWith(end)).length;
     const read = ['readText', 'readBytes'];
     const write = ['writeText', 'writeBytes'];
+
     expect(count(read, 'project.json')).toBe(2);
     expect(count(write, 'project.json')).toBe(1);
     expect(count(read, X.file)).toBe(reads);
@@ -209,30 +234,37 @@ describe.each(KINDS)('[%s]', (kind) => {
       },
     ],
   ];
+
   it.each(
     FILES.flatMap(([l, code, a]) => CONTRACTS.map(([op, act]) => [l, op, code, a, act] as const)),
   )('S-37 the entry is whole, %s: window 1 %s, %s', async (_l, _op, code, arrange, act) => {
     const w = await world(kind);
     const one = await w.open();
+
     expect(ok(await one.loadContracts(X.id)).kind).toBe('ours');
     await arrange(w, one);
     const r = await refused(w, code, () => act(one), NOTHING);
+
     expect(r.error.path).toBe(w.path(X.file));
   });
 
   it.each(FILES)('S-44 the entry is whole, %s: the save is refused, %s', async (_l, code, a) => {
     const w = await world(kind);
     const one = await w.open();
+
     await a(w, one);
     const r = await refused(w, code, () => one.save(X.id, 'edit'));
+
     expect(r.error.path).toBe(w.path(X.file));
   });
 
   it('S-45 a rename does not write into the file of another', async () => {
     const w = await world(kind);
     const one = await w.open();
+
     await w.swap(X.file, Z.file);
     const r = await refused(w, 'schema_mismatch', () => one.rename(X.id, 'New'));
+
     expect(r.error).toMatchObject({ path: w.path(X.file), schemaId: Z.id });
     // FR-3: the same without project.json
     await w.remove('project.json');
@@ -245,10 +277,16 @@ describe.each(KINDS)('[%s]', (kind) => {
       for (const [label, act] of CONTRACTS) {
         const w = await world(kind);
         const one = await w.open();
+
         expect(ok(await one.loadContracts(X.id)).kind).toBe('ours');
         await w.swap(X.file, Z.file);
-        if (!there) await w.remove('project.json');
+
+        if (!there) {
+          await w.remove('project.json');
+        }
+
         const r = await refused(w, 'schema_mismatch', () => act(one), NOTHING);
+
         expect(r.error, label).toMatchObject({ path: w.path(X.file), schemaId: Z.id });
       }
     },
@@ -261,19 +299,24 @@ describe.each(KINDS)('[%s]', (kind) => {
     ['starts the contracts of A over', (one) => one.startOver(A.id), NOTHING],
     ['starts over the contracts of A it was told about', (one) => one.startOver(A.id, AC), NOTHING],
   ];
+
   it.each(OPS.flatMap(([l, act, more]) => [false, true].map((t) => [l, t, act, more] as const)))(
     'S-49 the entries of A and B are swapped, the files are not: window 1 %s (the third renamed before: %s)',
     async (_l, renamed, act, more) => {
       const w = await world(kind, [A, B, D]);
       const one = await w.open();
       const base = one.ours(A.id);
+
       await swapEntries(w);
+
       if (renamed) {
         ok(await one.rename(D.id, 'New'));
         // the copy of the window has the path of the disk by now: a check "only when the paths differ" would pass
         expect(one.fileOf(A.id)).toBe(B.file);
       }
+
       const r = await refused(w, 'schema_mismatch', () => act(one), more);
+
       expect(r.error).toMatchObject({ path: w.path(B.file), schemaId: B.id });
       // the base of the earlier read changes nothing
       await refused(w, 'schema_mismatch', () => one.contracts(A.id, '/edit', base), NOTHING);
@@ -352,13 +395,16 @@ describe.each(KINDS)('[%s]', (kind) => {
   ])('S-56 the entry of X is gone, x.json is %s', async (_l, schema, contracts, stays, staysC) => {
     const w = await world(kind);
     const one = await w.open();
+
     await lose(w);
     await w.put(X.file, schema);
     await w.put(XC, contracts);
     const before = await w.snap();
+
     ok(await one.drop(X.id));
     expect((await w.places()).map(([id]) => id)).toEqual([Z.id]);
     const gone = [...(stays ? [] : [X.file]), ...(staysC ? [] : [XC])];
+
     expect(without(await w.snap(), 'project.json')).toEqual(
       without(before, 'project.json', ...gone),
     );
@@ -366,35 +412,47 @@ describe.each(KINDS)('[%s]', (kind) => {
   });
 
   it('FR-20 a file that is not there or cannot be read, a folder in its place', async () => {
-    for (const file of [X.file, XC])
+    for (const file of [X.file, XC]) {
       for (const what of ['gone', 'unreadable', 'folder'] as const) {
         const w = await world(kind);
         const one = await w.open();
+
         await lose(w);
-        if (what === 'unreadable') one.st.break('readBytes', file);
-        else await w.remove(file);
+
+        if (what === 'unreadable') {
+          one.st.break('readBytes', file);
+        } else {
+          await w.remove(file);
+        }
+
         if (what === 'folder') {
           await w.inner.mkdir(w.path(file));
           await w.put(`${file}/inside.txt`, 'kept');
         }
+
         const before = await w.snap();
+
         ok(await one.drop(X.id));
         const other = file === X.file ? XC : X.file;
+
         expect(without(await w.snap(), 'project.json'), `${file} ${what}`).toEqual(
           without(before, 'project.json', other),
         );
       }
+    }
   });
 
   it('FR-20 the entry goes during the deletion, right before its only read of project.json', async () => {
     const w = await world(kind);
     const one = await w.open();
+
     one.st.before('readText', 'project.json', 1, async () => {
       await lose(w);
       await w.put(X.file, third);
     });
     ok(await one.drop(X.id));
     const after = await w.snap();
+
     expect(after[X.file]).toBe(third);
     expect(after).not.toHaveProperty([XC]);
     expect(one.st.log.filter((c) => c.path.endsWith('project.json')).map((c) => c.op)).toEqual([
@@ -406,9 +464,11 @@ describe.each(KINDS)('[%s]', (kind) => {
   it('FR-20 its files are held by another entry: nothing under them is touched', async () => {
     const w = await world(kind);
     const one = await w.open();
+
     await w.edit((all) => all.map((e) => (e.id === X.id ? { ...e, id: Q.id, name: 'q' } : e)));
     await w.put(X.file, text(schemaOf(Q.id, 'q')));
     const before = await w.snap();
+
     ok(await one.drop(X.id));
     expect(part(await w.snap(), [X.file, XC, Z.file])).toEqual(part(before, [X.file, XC, Z.file]));
   });
@@ -426,9 +486,11 @@ describe.each(KINDS)('[%s]', (kind) => {
       [text(schemaOf(Z.id, 'z')), text(contractsOf(X.id)), true, false],
       ['{oops', text(contractsOf(Z.id)), true, true],
     ];
+
     for (const [schema, contracts, stays, staysC] of rows) {
       const w = await world(kind);
       const one = await w.open();
+
       await w.put(X.file, schema);
       await w.put(XC, contracts);
       await arrange(w);
@@ -440,12 +502,15 @@ describe.each(KINDS)('[%s]', (kind) => {
   it('FR-20 project.json cannot be read: the deletion is refused, nothing goes', async () => {
     const w = await world(kind);
     const one = await w.open();
+
     await w.put('project.json', '{oops');
     await refused(w, 'manifest_unreadable', () => one.drop(X.id));
     const two = await (async () => {
       const again = await world(kind);
+
       return { w: again, one: await again.open() };
     })();
+
     two.one.st.break('readText', 'project.json');
     await refused(two.w, 'manifest_unreadable', () => two.one.drop(X.id));
   });
@@ -453,6 +518,7 @@ describe.each(KINDS)('[%s]', (kind) => {
   describe('G-51 the contracts the user was told about lie elsewhere by now', () => {
     const MOVED = 'schemas/moved.json';
     const MC = 'schemas/moved.contracts.json';
+
     it.each<[string, string, string | null, 'before' | 'after']>([
       ['the own contracts', 'contracts_path_conflict', text(contractsOf(X.id, '/moved')), 'before'],
       ['nothing', 'contracts_path_conflict', null, 'before'],
@@ -471,23 +537,37 @@ describe.each(KINDS)('[%s]', (kind) => {
     ])('%s there: %s (%#)', async (_l, code, there, when) => {
       const w = await world(kind);
       const one = await w.open();
+
       await w.put(XC, '{told');
       await w.move(X.file, MOVED);
-      if (there !== null) await w.put(MC, there);
+
+      if (there !== null) {
+        await w.put(MC, there);
+      }
+
       await w.edit((all) => all.map((e) => (e.id === X.id ? { ...e, file: MOVED } : e)));
+
       // `after`: another operation has brought the path of the disk into the window
       if (when === 'after') {
         ok(await one.rename(Z.id, 'New'));
         expect(one.fileOf(X.id)).toBe(MOVED);
       }
+
       const r = await refused(w, code, () => one.startOver(X.id, XC), NOTHING);
+
       expect(r.error.path).toBe(w.path(MC));
       // the window learns the path, the user is told about the file of now: it goes through, with a copy
       ok(await one.rename(Z.id, 'New'));
       const done = ok(await one.startOver(X.id, MC));
+
       expect(JSON.parse(await w.get(MC))).toMatchObject({ schemaId: X.id, edges: {} });
-      if (there === null) expect(done.aside).toBeNull();
-      else expect(await w.inner.readText(done.aside!)).toBe(there);
+
+      if (there === null) {
+        expect(done.aside).toBeNull();
+      } else {
+        expect(await w.inner.readText(done.aside!)).toBe(there);
+      }
+
       expect(await w.get(XC)).toBe('{told');
     });
   });
@@ -497,6 +577,7 @@ describe.each(KINDS)('[%s]', (kind) => {
     const one = await w.open();
     const { saveContracts } = await import('../../../src/storage/projects');
     const r = await saveContracts(one.st, one.project, X.id, contractsOf(Z.id), one.ours(X.id));
+
     expect(r).toMatchObject({ ok: false, error: { code: 'schema_mismatch' }, ...NOTHING });
     expect(one.st.log).toEqual([]);
   });
@@ -504,12 +585,14 @@ describe.each(KINDS)('[%s]', (kind) => {
 
 it('control: `refused` sees a changed byte, a new file and a new empty folder', async () => {
   const no = { ok: false, error: { code: 'io' } };
+
   for (const act of [
     (w: World) => w.put(X.file, `${text(schemaOf(X.id, 'x'))} `),
     (w: World) => w.put('schemas/x-2.json', '{}'),
     (w: World) => w.inner.mkdir(w.path('new')),
   ]) {
     const w = await memoryWorld();
+
     await expect(refused(w, 'io', async () => (await act(w), no))).rejects.toThrow();
   }
 });

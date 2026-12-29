@@ -15,10 +15,12 @@ const dirKey = (adapter: StorageAdapter, dir: string): string => adapter.join(di
 
 function entriesOf<V>(table: WeakMap<StorageAdapter, Map<string, V>>, adapter: StorageAdapter) {
   let byDir = table.get(adapter);
+
   if (byDir === undefined) {
     byDir = new Map();
     table.set(adapter, byDir);
   }
+
   return byDir;
 }
 
@@ -38,11 +40,15 @@ export function enqueueWrite<T>(
   const key = dirKey(adapter, dir);
   const run = (byDir.get(key) ?? Promise.resolve()).then(task);
   const tail = settledQuietly(run);
+
   byDir.set(key, tail);
   void tail.then(() => {
     // A finished chain is dropped; a newer write has put its own tail in the map.
-    if (byDir.get(key) === tail) byDir.delete(key);
+    if (byDir.get(key) === tail) {
+      byDir.delete(key);
+    }
   });
+
   return run;
 }
 
@@ -61,12 +67,17 @@ export function trackProjectWrite(
   const byDir = entriesOf(tracked, adapter);
   const key = dirKey(adapter, dir);
   const writes = byDir.get(key) ?? new Set<Promise<void>>();
+
   byDir.set(key, writes);
   const done = settledQuietly(write);
+
   writes.add(done);
   void done.then(() => {
     writes.delete(done);
-    if (writes.size === 0 && byDir.get(key) === writes) byDir.delete(key);
+
+    if (writes.size === 0 && byDir.get(key) === writes) {
+      byDir.delete(key);
+    }
   });
 }
 
@@ -78,5 +89,6 @@ export async function writesInProgress(adapter: StorageAdapter, dir: string): Pr
   const key = dirKey(adapter, dir);
   const queued = chains.get(adapter)?.get(key);
   const outside = tracked.get(adapter)?.get(key);
+
   await Promise.all([...(queued === undefined ? [] : [queued]), ...(outside ?? [])]);
 }

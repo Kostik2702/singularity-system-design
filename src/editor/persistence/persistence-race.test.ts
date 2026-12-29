@@ -28,6 +28,7 @@ function saveStub() {
         calls.push({ schema, resolve, reject });
       }),
   );
+
   return { save, calls, names: () => calls.map((c) => c.schema.name) };
 }
 
@@ -40,12 +41,14 @@ function setup() {
     saveContracts: noContracts,
     getAutosave: () => true,
   });
+
   return { store, stub, p };
 }
 
 const edit = (store: EditorStore, name: string) => {
   expect(store.getState().dispatch({ type: 'renameSchema', name })).toEqual({ ok: true });
 };
+
 const tick = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
 beforeEach(() => {
@@ -58,10 +61,12 @@ afterEach(() => {
 describe('a replaced schema against a running write', () => {
   it('close() with a write running, the schema is replaced: the final flush does not write the loaded schema', async () => {
     const { store, stub, p } = setup();
+
     edit(store, 'v1');
     await tick(1000); // write v1 started
     expect(stub.names()).toEqual(['v1']);
     const closing = p.close();
+
     // the subscription is gone now: only the epoch in the store tells the writer about the replacement
     store.getState().replaceSchema({ ...base(), name: 'loaded' });
     stub.calls[0]!.resolve();
@@ -69,6 +74,7 @@ describe('a replaced schema against a running write', () => {
     // the old write ended; a second write would be the loaded schema going through the closed session
     expect(stub.names()).toEqual(['v1']);
     const result = await closing;
+
     await tick(10_000);
 
     expect(result).toEqual({ ok: true });
@@ -79,9 +85,11 @@ describe('a replaced schema against a running write', () => {
 
   it('control: close() with a write running and an edit instead of a replacement writes the edit after it', async () => {
     const { store, stub, p } = setup();
+
     edit(store, 'v1');
     await tick(1000);
     const closing = p.close();
+
     edit(store, 'v2');
     stub.calls[0]!.resolve();
     await tick(0);
@@ -93,6 +101,7 @@ describe('a replaced schema against a running write', () => {
 
   it('an edit in the loaded schema while the old write runs: the old write does not mark it saved, the edit is written', async () => {
     const { store, stub, p } = setup();
+
     edit(store, 'v1');
     await tick(1000);
     store.getState().replaceSchema({ ...base(), name: 'loaded' });
@@ -111,6 +120,7 @@ describe('a replaced schema against a running write', () => {
 
   it('the disk is stale after an undo during a write; a replacement while idle makes the loaded schema saved, nothing is rewritten', async () => {
     const { store, stub, p } = setup();
+
     edit(store, 'v1');
     await tick(1000);
     store.getState().undo(); // the store is clean again (v0), v1 goes to the disk

@@ -38,28 +38,49 @@ const ROWS: Row[] = [
 describe('S-3: X is open, its entry is gone, x.json is changed while it is renamed', () => {
   it.each(ROWS)('after the reading %i: %s', async (nth, what, content, code, stands) => {
     const s = await room();
+
     await s.dropEntry();
     let lay: Record<string, string> = {};
     const hook = afterRead(s.st, X.file, nth, async () => {
-      if (content === null) await s.w.remove(X.file);
-      else await s.w.put(X.file, content);
-      if (what === 'Y with an entry') await listY(s);
+      if (content === null) {
+        await s.w.remove(X.file);
+      } else {
+        await s.w.put(X.file, content);
+      }
+
+      if (what === 'Y with an entry') {
+        await listY(s);
+      }
+
       lay = await s.w.snap();
     });
     const answer = await s.session.rename(X.id, 'New');
+
     expect(hook.fired()).toBe(true);
     expect(await s.w.snap()).toEqual(lay);
     expect(answer).toMatchObject({ ok: false, error: { code } });
     expect(allWrites(s)).toEqual([]);
     expect(bar(s)).toBe(stands);
-    if (!stands) return;
+
+    if (!stands) {
+      return;
+    }
+
     s.session.saveLost();
     const file = content === null ? X.file : 'schemas/x-2.json';
+
     await until(async () => expect(await s.w.fileOf(X.id)).toBe(file));
     await until(() => expect(s.status()).toBe('saved'));
     await whole(s, { file });
-    if (content !== null) expect((await s.w.snap())[X.file]).toBe(lay[X.file]);
-    if (what === 'Y with an entry') expect(await s.w.fileOf('sch_y')).toBe(X.file);
+
+    if (content !== null) {
+      expect((await s.w.snap())[X.file]).toBe(lay[X.file]);
+    }
+
+    if (what === 'Y with an entry') {
+      expect(await s.w.fileOf('sch_y')).toBe(X.file);
+    }
+
     expect(bar(s)).toBe(false);
   });
 });
@@ -67,9 +88,15 @@ describe('S-3: X is open, its entry is gone, x.json is changed while it is renam
 describe('S-4: not X alone is lost, or another schema is renamed', () => {
   it('X, Z and D are lost, Y comes while z.json is looked for', async () => {
     const s = await room();
+
     await s.w.edit(() => []);
-    for (const file of [Z.file, D.file]) await s.w.remove(file);
+
+    for (const file of [Z.file, D.file]) {
+      await s.w.remove(file);
+    }
+
     let lay: Record<string, string> = {};
+
     s.st.before('readBytes', Z.file, 1, async () => {
       await s.w.put(X.file, yOf());
       await s.w.put(XC, text(contractsOf('sch_y')));
@@ -94,12 +121,14 @@ describe('S-4: not X alone is lost, or another schema is renamed', () => {
   });
   it('Z is lost and renamed, X is open and in the project', async () => {
     const s = await room();
+
     await s.w.edit((all) => all.filter((e) => e.id !== Z.id));
     let lay: Record<string, string> = {};
     const hook = afterRead(s.st, Z.file, 2, async () => {
       await s.w.put(Z.file, yOf());
       lay = await s.w.snap();
     });
+
     expect(await s.session.rename(Z.id, 'New')).toMatchObject({
       ok: false,
       error: { code: 'schema_not_found' },
@@ -122,6 +151,7 @@ describe('S-9: X is in its place: the calls are what they were, with «Отме�
   ];
   const S = [look, seen, sheet, look, put];
   const C = [look, seen, contracts, look, put];
+
   it.each<[string, (s: Stage) => void, string[], string[]]>([
     // «Отменить» leaves the disk behind the window, so the same save writes the part once more
     ['the sheet', (s) => s.move(50), [...S, ...S], []],
@@ -129,6 +159,7 @@ describe('S-9: X is in its place: the calls are what they were, with «Отме�
     ['a reversal', (s) => s.reverse(), [...C, ...C], []],
   ])('%s, undone while it is written', async (_n, edit, first, next) => {
     const s = await room();
+
     edit(s);
     s.st.before('readText', 'project.json', 1, () => undo(s));
     await s.save();
@@ -140,6 +171,7 @@ describe('S-9: X is in its place: the calls are what they were, with «Отме�
   });
   it('X is renamed, an edit is undone meanwhile', async () => {
     const s = await room();
+
     s.retitle('t1');
     s.st.before('readText', 'project.json', 1, () => undo(s));
     expect(await s.session.rename(X.id, 'New')).toEqual({ ok: true });

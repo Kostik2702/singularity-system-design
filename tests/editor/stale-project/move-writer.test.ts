@@ -20,18 +20,26 @@ function setup(schema: Answer[], contracts: Answer[]) {
     edges: base.edges.map((e) => ({ ...e, contractCount: 1 })),
   } as never);
   const doc = contractsOf(X.id) as unknown as { edges: { e_1: object[] } };
+
   doc.edges.e_1 = doc.edges.e_1.map((c) => ({ ...c, responsibility: { from: 'A' } }));
   const token = store.getState().beginContractsLoad();
+
   store.getState().settleContractsLoad(token, { kind: 'doc', doc: doc as never });
   expect(store.getState().contracts.kind).toBe('ready');
   const log: string[] = [];
   const answer = (name: string, all: Answer[], part = name) => {
     log.push(name);
     const next = all.shift() ?? {};
+
     next.during?.();
-    if (next.fail) throw Object.assign(new Error(part), next.fail);
+
+    if (next.fail) {
+      throw Object.assign(new Error(part), next.fail);
+    }
+
     return next.ok;
   };
+
   const persistence = createPersistence({
     store,
     getAutosave: () => false,
@@ -43,6 +51,7 @@ function setup(schema: Answer[], contracts: Answer[]) {
   });
   const dispatch = (command: unknown) =>
     expect(store.getState().dispatch(command as never)).toMatchObject({ ok: true });
+
   return {
     store,
     persistence,
@@ -60,6 +69,7 @@ function setup(schema: Answer[], contracts: Answer[]) {
     save: async () => {
       log.length = 0;
       await persistence.save();
+
       return [...log];
     },
     seen: () => ({
@@ -159,6 +169,7 @@ const ROWS: Row[] = [
 describe('the table of K-2: a reversal, and what the answers of the storage make of it', () => {
   it.each(ROWS)('$row', async ({ schema, contracts, writes, then, next }) => {
     const s = setup(schema, contracts);
+
     s.reverse();
     expect(await s.save()).toEqual(writes);
     expect(s.seen()).toEqual({ status: 'error', ...then });
@@ -169,6 +180,7 @@ describe('the table of K-2: a reversal, and what the answers of the storage make
 
   it('6 beside 4: `schemaMoved` is stronger than `schemaLost`, the contracts are not asked for', async () => {
     const s = setup([{ fail: { ...WRITTEN, ...MOVED, ...LOST } }], []);
+
     s.move();
     expect(await s.save()).toEqual(['schema']);
     expect(s.seen()).toEqual({ status: 'error', reason: 'schema', contracts: false, half: false });
@@ -178,8 +190,10 @@ describe('the table of K-2: a reversal, and what the answers of the storage make
 describe('the dangerous places of the plan', () => {
   it('1: a field alone, the contracts are written, x.json is refused: never "saved", not for a moment', async () => {
     const s = setup([{ fail: LOST }], [{ ok: LOST }]);
+
     s.retitle();
     const quiet: boolean[] = [];
+
     s.store.subscribe(() => quiet.push(s.persistence.hasUnsavedChanges()));
     expect(await s.save()).toEqual(['contracts', 'schema']);
     // the listeners of the store hear that the contracts are saved, and the schema is unsaved by then
@@ -193,6 +207,7 @@ describe('the dangerous places of the plan', () => {
 
   it('2: the contracts nobody changed are "untouched" from the refusal of project.json to the write that passes', async () => {
     const s = setup([{ fail: { ...WRITTEN, ...LOST } }, RETURNED], [{ fail: {} }, { fail: {} }]);
+
     s.move();
     expect(await s.save()).toEqual(['schema']);
     expect(await s.save()).toEqual(['schema', 'contracts, untouched']);
@@ -204,6 +219,7 @@ describe('the dangerous places of the plan', () => {
 
   it('2: contracts edited before X came back are not "untouched"', async () => {
     const s = setup([RETURNED], []);
+
     s.move();
     s.retitle();
     expect(await s.save()).toEqual(['schema', 'contracts']);
@@ -215,6 +231,7 @@ describe('the dangerous places of the plan', () => {
       [{ fail: { ...WRITTEN, ...LOST }, during: () => act.during() }],
       [{ fail: LOST }],
     );
+
     act.during = () => s.store.getState().undo();
     s.reverse();
     await s.save();
@@ -227,6 +244,7 @@ describe('the dangerous places of the plan', () => {
   it('3: the same when X came back and the contracts are refused', async () => {
     const act = { during: () => {} };
     const s = setup([{ ...RETURNED, during: () => act.during() }], [{ fail: LOST }, { fail: {} }]);
+
     act.during = () => s.store.getState().undo();
     s.reverse();
     await s.save();
@@ -235,6 +253,7 @@ describe('the dangerous places of the plan', () => {
 
   it('one pass a cycle, whoever began it', async () => {
     const s = setup([RETURNED], [{ fail: LOST }, { fail: LOST }]);
+
     s.retitle();
     expect(await s.save()).toEqual(['contracts', 'schema', 'contracts']);
     expect(s.seen()).toMatchObject({ status: 'error', contracts: true });
@@ -242,6 +261,7 @@ describe('the dangerous places of the plan', () => {
 
   it('one pass a cycle also when the schema of it is written already', async () => {
     const s = setup([RETURNED, RETURNED], [{ fail: LOST }]);
+
     s.move();
     s.retitle();
     expect(await s.save()).toEqual(['schema', 'contracts']);
@@ -253,6 +273,7 @@ describe('the dangerous places of the plan', () => {
 
   it('a refusal without the sign keeps the order: the schema of a reversal waits (FR-4)', async () => {
     const s = setup([], [{ fail: {} }, { fail: { contractsWritten: true } }]);
+
     s.reverse();
     expect(await s.save()).toEqual(['contracts']);
     expect(await s.save()).toEqual(['contracts']);
@@ -261,6 +282,7 @@ describe('the dangerous places of the plan', () => {
 
   it('gone again after the second write of the contracts: unsaved after the cycle, and "Save" goes on by itself', async () => {
     const s = setup([RETURNED, RETURNED], [{ ok: LOST }]);
+
     s.move();
     expect(await s.save()).toEqual([
       'schema',

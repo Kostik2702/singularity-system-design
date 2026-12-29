@@ -56,8 +56,10 @@ async function exportOnce(
   await expect(tid(page, 'export-result').or(tid(page, 'export-error'))).toHaveCount(0);
   await page.evaluate(() => {
     const clock: ExportClock = {};
+
     (window as unknown as { __nfr08: ExportClock }).__nfr08 = clock;
     const done = '[data-testid=export-result],[data-testid=export-error]';
+
     document
       .querySelector('[data-testid=export-run]')!
       .addEventListener('click', () => (clock.t0 = performance.now()), {
@@ -65,10 +67,14 @@ async function exportOnce(
         once: true,
       });
     const observer = new MutationObserver(() => {
-      if (clock.t0 === undefined || !document.querySelector(done)) return;
+      if (clock.t0 === undefined || !document.querySelector(done)) {
+        return;
+      }
+
       clock.t1 = performance.now();
       observer.disconnect();
     });
+
     observer.observe(document.body, { childList: true, subtree: true });
   });
   await measure(page, cdp, async () => {
@@ -78,11 +84,13 @@ async function exportOnce(
     });
   });
   const clock = await page.evaluate(() => (window as unknown as { __nfr08: ExportClock }).__nfr08);
+
   expect(clock.t0, 'часы страницы: нажатие «Экспорт»').toBeDefined();
   expect(clock.t1, 'часы страницы: появление результата').toBeDefined();
   await expect(tid(page, 'export-error')).toHaveCount(0);
   await tid(page, 'export-cancel').click();
   await expect(tid(page, 'export-dialog')).toHaveCount(0);
+
   return Math.round((clock.t1! - clock.t0!) * 10) / 10;
 }
 
@@ -91,8 +99,10 @@ test('NFR-08 экспорт Markdown всего проекта PERF500-C ≤ 2 �
   const placed = await putPair(page, 'PERF500-C');
   const cdp = await openCdp(page);
   const machine = await calibrateClean(page, cdp, { label: 'NFR-08' });
+
   await takeLog(page);
   const seen: number[][] = [];
+
   await verdict({
     page,
     cdp,
@@ -103,13 +113,16 @@ test('NFR-08 экспорт Markdown всего проекта PERF500-C ≤ 2 �
     label: 'NFR-08',
     series: async () => {
       const { warm, values } = await runSeries(() => exportOnce(page, cdp, 'Whole project'));
+
       console.log(`NFR-08 whole-project warm=${warm} values=[${values.join(', ')}]`);
       seen.push(values);
+
       return values;
     },
   });
   // контроль: экспорт читал C (иначе мерили бы экспорт без контрактов)
   const log = await takeLog(page);
+
   expect(log.some((e) => e.op === 'readText' && e.path === placed.contractsPath)).toBe(true);
   expect(seen.flat().length).toBeGreaterThanOrEqual(5);
 });
@@ -120,25 +133,39 @@ test('NFR-08 экспорт Markdown всего проекта PERF500-C ≤ 2 �
 
 const workDir = () => join(test.info().project.outputDir, 'nfr-export');
 const dists = new Map<string, string>();
+
 async function dist(rev: string): Promise<string> {
   const known = dists.get(rev);
-  if (known) return known;
+
+  if (known) {
+    return known;
+  }
+
   let src = ROOT;
+
   if (rev !== 'tree') {
     src = join(workDir(), `src-${rev}`);
+
     if (!existsSync(join(src, 'package.json'))) {
       mkdirSync(src, { recursive: true });
       const r = spawnSync('bash', [
         '-c',
         `git -C "${GIT_DIR}" archive "${rev}" | tar -x -C "${src}"`,
       ]);
-      if (r.status !== 0) throw new Error(`git archive ${rev}: ${String(r.stderr)}`);
+
+      if (r.status !== 0) {
+        throw new Error(`git archive ${rev}: ${String(r.stderr)}`);
+      }
+
       symlinkSync(join(ROOT, 'node_modules'), join(src, 'node_modules'));
     }
   }
+
   const out = join(workDir(), `dist-${rev}`);
+
   await viteBuild(src, out);
   dists.set(rev, out);
+
   return out;
 }
 
@@ -155,10 +182,15 @@ const TYPES: Record<string, string> = {
 /** Страница со сборкой `dir` на адресе http://nfr08.test и открытым листом PERF500 (снимок sessionStorage). */
 async function openBuild(browser: Browser, dir: string): Promise<{ page: Page; cdp: CDPSession }> {
   const context = await browser.newContext({ locale: 'en-US' });
+
   await context.route('http://nfr08.test/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     const file = join(dir, path === '/' ? 'index.html' : path);
-    if (!existsSync(file)) return route.fulfill({ status: 404, body: '' });
+
+    if (!existsSync(file)) {
+      return route.fulfill({ status: 404, body: '' });
+    }
+
     return route.fulfill({
       status: 200,
       contentType: TYPES[extname(file)] ?? 'application/octet-stream',
@@ -166,11 +198,13 @@ async function openBuild(browser: Browser, dir: string): Promise<{ page: Page; c
     });
   });
   const page = await context.newPage();
+
   await openEmptySheet(page, 'Big', 'http://nfr08.test/?storage=session');
   await replaceEmptySheet(page, BIG);
   await page.reload();
   await tid(page, 'project-row').filter({ hasText: 'Big' }).click();
   await expect(nodes(page)).toHaveCount(500, { timeout: 30_000 });
+
   return { page, cdp: await openCdp(page) };
 }
 
@@ -179,35 +213,45 @@ test('NFR-08 экспорт схемы без контрактов (PERF500) ≤
   const old = await openBuild(browser, await dist(V010));
   const now = await openBuild(browser, await dist('tree'));
   const machine = await calibrateClean(old.page, old.cdp, { label: 'NFR-08-010' });
+
   await now.cdp.send('Emulation.setCPUThrottlingRate', { rate: machine.applied });
   // 18 пар и вторая серия 27; после двух серий — медиана отношений соседних замеров. Перевыборка 28 серий GitHub
   // (SSD-894): ложное красное 0,011 % на прогон (было 0,63 % при 9+9), +6 мс красные в 82 % прогонов (было 80 %).
   const series = async (pairs: number) => {
     const a: number[] = [];
     const b: number[] = [];
+
     await exportOnce(old.page, old.cdp, 'Current diagram');
     await exportOnce(now.page, now.cdp, 'Current diagram');
+
     // не меньше 9 замеров на сборку: медиана из 5 переключалась между уровнями времени (серия 3 SSD-610)
     for (let k = 0; k < pairs; k++) {
       a.push(await exportOnce(old.page, old.cdp, 'Current diagram'));
       b.push(await exportOnce(now.page, now.cdp, 'Current diagram'));
     }
+
     return { a, b };
   };
+
   const first = await series(18);
+
   console.log(
     `NFR-08 vs-0.1.0 series=1 v010=[${first.a.join(', ')}] now=[${first.b.join(', ')}] median ${median(first.a)} / ${median(first.b)}`,
   );
+
   if (median(first.b) <= VS_010 * median(first.a)) {
     expect(median(first.b), 'NFR-08: экспорт без контрактов к 0.1.0').toBeLessThanOrEqual(
       VS_010 * median(first.a),
     );
+
     return;
   }
+
   const second = await series(27);
   const a = [...first.a, ...second.a];
   const b = [...first.b, ...second.b];
   const ratio = pooledMedian(b.map((t, k) => t / a[k]!));
+
   console.log(
     `NFR-08 vs-0.1.0 series=2 v010=[${second.a.join(', ')}] now=[${second.b.join(', ')}] pair-ratio ${ratio.toFixed(3)}`,
   );

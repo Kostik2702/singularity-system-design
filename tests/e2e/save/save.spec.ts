@@ -69,11 +69,13 @@ test.describe('Сохранение: состояния и кнопки', () => 
   }) => {
     await startPersistent(page, false);
     const one = await addSelectedNode(page, 'One', 140, 140);
+
     await expectState(page, 'dirty');
     const checkpoint = async () => {
       await saveButton(page).click();
       await expectState(page, 'saved');
     };
+
     await checkpoint();
 
     await setName(page, 'One renamed'); // правка в панели свойств
@@ -85,6 +87,7 @@ test.describe('Сохранение: состояния и кнопки', () => 
     await checkpoint();
 
     const two = await dropNode(page, 'cache', 520, 300); // второй узел
+
     await expectState(page, 'dirty');
     await checkpoint();
 
@@ -94,6 +97,7 @@ test.describe('Сохранение: состояния и кнопки', () => 
     await checkpoint();
 
     const box = (await two.boundingBox())!; // перемещение
+
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
     await page.mouse.move(box.x + box.width / 2 + 60, box.y + box.height / 2 + 60, { steps: 8 });
@@ -329,9 +333,11 @@ test.describe('Сохранение: медленная запись и гонк
       .poll(() => status(page).getAttribute('data-state'), { timeout: 20000 })
       .not.toBe('saving');
     await setDelay(page, 0);
+
     if ((await status(page).getAttribute('data-state')) === 'dirty') {
       await saveButton(page).click();
     }
+
     await expectState(page, 'saved');
     // инвариант: «сохранено» значит «на диске» — правка 2 после перезагрузки на месте
     await reloadAndReopen(page);

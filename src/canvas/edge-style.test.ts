@@ -20,6 +20,7 @@ const edge = (name: string | undefined, type = 'http'): SchemaEdge =>
 /** The rule as it stood before the move (BASE flow-edges.ts `edgeLabel`), written out as the oracle. */
 function baseLabel(e: SchemaEdge): string {
   const name = e.name?.trim();
+
   return name !== undefined && name !== '' ? name : getEdgeType(e.type).label;
 }
 

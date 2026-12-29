@@ -15,8 +15,12 @@ export async function setup(o: WorldOptions) {
     before: async (p) => {
       await o.before?.(p);
       const fail = p.a.failRead;
+
       p.a.failRead = (path) => {
-        if (path === p.cAbs) cReads += 1;
+        if (path === p.cAbs) {
+          cReads += 1;
+        }
+
         return fail?.(path) ?? false;
       };
     },
@@ -43,5 +47,6 @@ export async function setup(o: WorldOptions) {
       await hook.result.current.reverseEdge(id);
     });
   };
+
   return { w, report, click, reads: () => cReads };
 }

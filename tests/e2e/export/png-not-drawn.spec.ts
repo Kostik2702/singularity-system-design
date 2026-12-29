@@ -32,7 +32,9 @@ function wideText(): string {
       { id: 'w2', type: 'service', name: 'Right' },
     ]),
   );
+
   doc.layout.nodes.w2 = { x: 9072, y: 96 };
+
   return JSON.stringify(doc);
 }
 
@@ -76,13 +78,17 @@ test.beforeEach(async ({ page }) => {
   await seedProjects(page, PROJECTS);
   await page.addInitScript(() => {
     const probe: Probe = { script: [], rest: null, answers: [] };
+
     (window as unknown as { probe: Probe }).probe = probe;
     const real = HTMLCanvasElement.prototype.toDataURL;
+
     HTMLCanvasElement.prototype.toDataURL = function (...args) {
       const i = probe.answers.length;
       const forced = i < probe.script.length ? probe.script[i] : probe.rest;
       const answer = forced ?? real.apply(this, args);
+
       probe.answers.push(answer);
+
       return answer;
     };
   });
@@ -92,6 +98,7 @@ const respond = (page: Page, rest: string | null, script: (string | null)[] = []
   page.evaluate(
     ([r, s]) => {
       const probe = (window as unknown as { probe: Probe }).probe;
+
       probe.rest = r as string | null;
       probe.script = s as (string | null)[];
       probe.answers = [];
@@ -108,6 +115,7 @@ const entries = (page: Page, folder: string) =>
     const snap = JSON.parse(sessionStorage.getItem('ssd.web-storage.v1')!) as {
       nodes: { path: string; kind: string; data?: string }[];
     };
+
     return snap.nodes
       .filter((n) => n.path === dir || n.path.startsWith(`${dir}/`))
       .sort((a, b) => a.path.localeCompare(b.path));
@@ -151,9 +159,11 @@ for (const [label, bad] of BAD) {
     await openSeeded(page, 'Three', 'Первая');
     await openExportDialog(page);
     const folder = (await tid(page, 'export-folder').textContent())!;
+
     await start(page, 'Текущая схема', 'png');
     await expect(tid(page, 'export-success')).toContainText('Экспорт готов');
     const before = await entries(page, folder);
+
     expect(before.filter((n) => n.kind === 'file').map((n) => n.path)).toEqual([
       `${folder}/alpha.png`,
     ]);
@@ -172,10 +182,12 @@ test('S-2: третья картинка проекта не вышла — не
   await openSeeded(page, 'Three', 'Первая');
   await openExportDialog(page);
   const folder = (await tid(page, 'export-folder').textContent())!;
+
   expect(await entries(page, folder)).toEqual([]);
   await respond(page, null, [null, null, 'data:,']);
   await start(page, 'Весь проект', 'png');
   const got = await answers(page);
+
   expect(got).toHaveLength(3);
   expect(got.map((a) => a.startsWith('data:image/png;base64,iVBOR'))).toEqual([true, true, false]);
   await expectFailure(page, `${folder}/gamma.png`);
@@ -186,6 +198,7 @@ test('S-2: третья картинка проекта не вышла — не
   await respond(page, null);
   await start(page, 'Весь проект', 'png');
   const after = await entries(page, folder);
+
   expect(after.map((n) => n.path)).toEqual(
     ['', '/alpha.png', '/bravo.png', '/gamma.png'].map((p) => `${folder}${p}`),
   );
@@ -202,17 +215,21 @@ for (const [schema, file, wide] of [
     await runExport(page, 'Текущая схема', 'svg');
     const svg = await writtenFiles(page, `/${file}.svg`);
     const sheet = Number((await parseXml(page, asText(svg[0]!))).width);
+
     expect(sheet).toBeGreaterThan(0);
     expect(sheet > 8192).toBe(wide);
 
     await respond(page, null);
     await runExport(page, 'Текущая схема', 'png');
     const got = await answers(page);
+
     expect(got).toHaveLength(1);
     const png = await writtenFiles(page, `/${file}.png`);
+
     expect(png).toHaveLength(1);
     expect(b64(png[0]!.bytes)).toBe(got[0]!.slice('data:image/png;base64,'.length));
     const info = await inspectPng(page, png[0]!.bytes);
+
     expect(info.signature).toBe(true);
     expect(info.width).toBe(wide ? 16384 : sheet * 2);
   });
@@ -222,6 +239,7 @@ test('S-4: после неудачи экспорт повторяется в т
   await openSeeded(page, 'Three', 'Первая');
   await openExportDialog(page);
   const folder = (await tid(page, 'export-folder').textContent())!;
+
   await respond(page, 'data:,');
   await start(page, 'Текущая схема', 'png');
   await expectFailure(page, `${folder}/alpha.png`);
@@ -231,6 +249,7 @@ test('S-4: после неудачи экспорт повторяется в т
   await expect(tid(page, 'export-success')).toContainText('Экспорт готов', { timeout: 30_000 });
   await expect(tid(page, 'export-error')).toHaveCount(0);
   const files = await writtenFiles(page, '.png');
+
   expect(files.map((f) => f.path)).toEqual([`${folder}/alpha.png`]);
   expect((await inspectPng(page, files[0]!.bytes)).signature).toBe(true);
 });
@@ -244,6 +263,7 @@ for (const [format, ext] of [
     await respond(page, 'data:,');
     await runExport(page, 'Текущая схема', format);
     const files = await writtenFiles(page, ext);
+
     expect(files).toHaveLength(1);
     expect(asText(files[0]!)).toContain('Alpha Node');
   });

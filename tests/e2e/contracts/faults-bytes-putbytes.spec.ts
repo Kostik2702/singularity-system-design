@@ -60,6 +60,7 @@ function bytesOf(page: Page, path: string): Promise<number[] | null> {
         nodes: { path: string; data?: string }[];
       };
       const item = snap.nodes.find((n) => n.path === p);
+
       return item?.data === undefined ? null : [...atob(item.data)].map((c) => c.charCodeAt(0));
     },
     [KEY, path] as const,
@@ -71,8 +72,10 @@ async function bakPaths(page: Page): Promise<string[]> {
     const snap = JSON.parse(window.sessionStorage.getItem(key) ?? '{"nodes":[]}') as {
       nodes: { path: string; kind: string }[];
     };
+
     return snap.nodes.filter((n) => n.kind === 'file').map((n) => n.path);
   }, KEY);
+
   return all.filter((p) => BAK.test(p));
 }
 
@@ -88,20 +91,27 @@ const parsed = (t: string | null): CFile | null => {
 async function appC(page: Page, cPath: string, until: (c: CFile) => boolean): Promise<CFile> {
   const text = await diskText(page, cPath, (t) => {
     const c = parsed(t);
+
     return c !== null && until(c);
   });
+
   return parsed(text)!;
 }
 
 async function setAutosave(page: Page): Promise<void> {
   const sw = page.locator('[data-testid=autosave-switch]:visible').first();
-  if ((await sw.getAttribute('aria-checked')) !== 'true') await sw.click();
+
+  if ((await sw.getAttribute('aria-checked')) !== 'true') {
+    await sw.click();
+  }
+
   await expect(sw).toHaveAttribute('aria-checked', 'true');
 }
 
 /** No C at the read, autosave on, the contracts of Web App → Auth Service open; then `bytes` appear as C. */
 async function appearAfterRead(page: Page, bytes: number[]): Promise<{ cPath: string }> {
   const { cPath } = await openWorld(page, NO_C);
+
   await setAutosave(page);
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
@@ -110,6 +120,7 @@ async function appearAfterRead(page: Page, bytes: number[]): Promise<{ cPath: st
   await putBytes(page, cPath, bytes);
   // control: the bytes are in the snapshot exactly as placed, before the app reads them
   expect(await bytesOf(page, cPath)).toEqual(bytes);
+
   return { cPath };
 }
 
@@ -117,6 +128,7 @@ test('SSD-596 PB1 putBytes: cp1251 bytes are in the snapshot, survive a reload, 
   page,
 }) => {
   const { cPath } = await openWorld(page, PROMISED);
+
   expect(await bytesOf(page, cPath)).toBeNull();
   await putBytes(page, cPath, CP1251);
   expect(await bytesOf(page, cPath)).toEqual(CP1251);
@@ -132,6 +144,7 @@ test('SSD-596 PB1 putBytes: cp1251 bytes are in the snapshot, survive a reload, 
   await expect(btn(page, 'Add contract')).toBeVisible();
   await expect(rows(page)).toHaveCount(0);
   const baks = await bakPaths(page);
+
   expect(baks).toHaveLength(1);
   expect(await bytesOf(page, baks[0]!)).toEqual(CP1251);
 });
@@ -144,17 +157,21 @@ for (const [name, bytes] of [
     page,
   }) => {
     const { cPath } = await appearAfterRead(page, [...bytes]);
+
     await btn(page, 'Add contract').click();
     await page.getByRole('textbox', { name: 'Path', exact: true }).fill('/me');
     await appC(page, cPath, (c) => c.edges.e_web_auth?.[0]?.path === '/me');
     await saved(page);
     const bar = page.getByText(/Another file was in place of the contracts file/);
+
     await expect(bar).toBeVisible();
     const baks = await bakPaths(page);
+
     expect(baks).toHaveLength(1);
     await expect(bar).toContainText(baks[0]!.split('/').pop()!);
     expect(await bytesOf(page, baks[0]!)).toEqual([...bytes]);
     const c = await appC(page, cPath, () => true);
+
     expect(c.edges.e_web_auth?.map((r) => r['path'])).toEqual(['/me']);
   });
 }
@@ -163,6 +180,7 @@ test('SSD-596 PB3 С-21: a cp1251 C appeared, the copy fails — save error, C b
   page,
 }) => {
   const { cPath } = await appearAfterRead(page, CP1251);
+
   await page.evaluate(() => window.__SSD_TEST__!.failNextWrite('.bak.json'));
   await btn(page, 'Add contract').click();
   await page.getByRole('textbox', { name: 'Path', exact: true }).fill('/me');

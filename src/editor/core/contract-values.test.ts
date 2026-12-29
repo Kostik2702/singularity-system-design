@@ -40,6 +40,7 @@ describe('valueKindOf: the kind of the value by the key', () => {
     ['a path that ends in an index', ['body', 0], null],
     ['an empty path', [], null],
   ];
+
   it.each(rows)('%s', (_name, path, kind) => {
     expect(valueKindOf(path)).toBe(kind);
   });
@@ -50,6 +51,7 @@ describe('valueKindOf: the kind of the value by the key', () => {
         .filter((key) => key !== 'id' && key !== 'form' && valueKindOf([key]) === null)
         .map((key) => `${form}.${key}`),
     );
+
     expect(unknown).toEqual([]);
   });
 
@@ -77,10 +79,13 @@ describe('valueKindOf: the kind of the value by the key', () => {
         }
       }
     };
+
     expect(fieldBlocks.length).toBeGreaterThanOrEqual(10);
+
     for (const block of [...fieldBlocks, ...nested]) {
       check([...block, part], CONTRACT_PART_KEYS.field);
     }
+
     check(['errors', part], [...CONTRACT_PART_KEYS.code, ...CONTRACT_PART_KEYS.grpcError]);
     check(['responses', part], CONTRACT_PART_KEYS.httpResponse);
     check(['message'], CONTRACT_PART_KEYS.wsMessage);
@@ -98,8 +103,10 @@ describe('assertContractValue', () => {
       assertContractValue(path, value);
     } catch (error) {
       expect(error).toBeInstanceOf(ModelError);
+
       return (error as ModelError).code;
     }
+
     return null;
   };
 
@@ -206,11 +213,14 @@ describe('the store refuses a value of the wrong type (S3, the decision of CT-05
     const { store } = readyStore(doc());
     const state = store.getState();
     const result = dispatch(store, set(edgeId, edgeId === 'web' ? 'h1' : 'a', path, value));
+
     expect(result.ok).toBe(false);
+
     if (!result.ok) {
       expect(result.error).toBeInstanceOf(ModelError);
       expect(result.error.code).toBe('invalid_path');
     }
+
     // nothing was published: the very same state object, so neither the documents, the revisions nor the flags moved
     expect(store.getState()).toBe(state);
     expect(store.getState().canUndo).toBe(false);
@@ -219,6 +229,7 @@ describe('the store refuses a value of the wrong type (S3, the decision of CT-05
 
   it('after a refusal the next right command works as usual', () => {
     const { store } = readyStore(doc());
+
     expect(dispatch(store, set('web', 'h1', ['path'], 42)).ok).toBe(false);
     expect(dispatch(store, set('web', 'h1', ['path'], '/x')).ok).toBe(true);
     expect(dispatch(store, set('web', 'h1', ['path'], '/orders')).ok).toBe(true);
@@ -276,10 +287,12 @@ describe('the store refuses a value of the wrong type (S3, the decision of CT-05
     const { store } = readyStore(doc());
     const contractId = edgeId === 'web' ? 'h1' : 'a';
     const result = dispatch(store, set(edgeId, contractId, path, value));
+
     expect(result).toEqual({ ok: true });
     const contract = readyDoc(store).edges[edgeId]!.find(
       (c) => (c as { id: string }).id === contractId,
     );
+
     expect(read(contract as unknown as Record<string, unknown>)).toEqual(expected);
   });
 });
@@ -344,6 +357,7 @@ describe('the contents of a list and of an object (SSD-518)', () => {
 
   it.each(BAD_KEYS)('refuses %s (invalid_path)', (_name, path, value) => {
     expect(() => assertContractValue(path, value)).toThrow(ModelError);
+
     try {
       assertContractValue(path, value);
     } catch (error) {
@@ -547,17 +561,21 @@ describe('the table against the Zod forms of the contracts (no false refusal, no
   const place = (base: Record<string, unknown>, path: ContractPath, value: unknown) => {
     const doc = structuredClone(base);
     let node: Record<string, unknown> = doc;
+
     path.slice(0, -1).forEach((step) => {
       node = childOf(node, step) as Record<string, unknown>;
     });
     node[path[path.length - 1] as string] = value;
+
     return doc;
   };
+
   const zodSays = (form: ContractFormKey, path: ContractPath, value: unknown) =>
     CONTRACT_FORMS[form].schema.safeParse(place(BASE[form], path, value)).success;
   const tableSays = (path: ContractPath, value: unknown, form: ContractFormKey) => {
     try {
       assertContractValue(path, value, form);
+
       return true;
     } catch {
       return false;
@@ -566,10 +584,14 @@ describe('the table against the Zod forms of the contracts (no false refusal, no
 
   let compared = 0;
   const cases: [string, ContractFormKey, ContractPath, unknown][] = [];
+
   for (const form of Object.keys(BASE) as ContractFormKey[]) {
     for (const path of FIELD_BLOCKS_OF[form]) {
-      for (const value of [...BAD_FIELDS, [F]]) cases.push(['block', form, path, value]);
+      for (const value of [...BAD_FIELDS, [F]]) {
+        cases.push(['block', form, path, value]);
+      }
     }
+
     cases.push(
       ...BAD_FIELDS.map((v): [string, ContractFormKey, ContractPath, unknown] => [
         'x',
@@ -578,8 +600,11 @@ describe('the table against the Zod forms of the contracts (no false refusal, no
         v,
       ]),
     );
-    for (const value of OBJECTS.responsibility)
+
+    for (const value of OBJECTS.responsibility) {
       cases.push(['object', form, ['responsibility'], value]);
+    }
+
     for (const path of OTHER[form]) {
       const key = path[path.length - 1] as
         'responses' | 'replies' | 'errors' | 'message' | 'request' | 'response';
@@ -598,10 +623,12 @@ describe('the table against the Zod forms of the contracts (no false refusal, no
           [],
         ];
       };
+
       const values = valuesOf();
 
-      for (const value of [...values, ...BAD_FIELDS.slice(0, 6)])
+      for (const value of [...values, ...BAD_FIELDS.slice(0, 6)]) {
         cases.push(['other', form, path, value]);
+      }
     }
   }
 
@@ -613,6 +640,7 @@ describe('the table against the Zod forms of the contracts (no false refusal, no
           `${form}:${path.map((s) => (typeof s === 'string' ? s : '#')).join('.')}`,
       ),
     );
+
     // a control: the nested block of a response and the object of gRPC are among them
     expect(covered.has('http:responses.#.body')).toBe(true);
     expect(covered.has('grpc:request')).toBe(true);
@@ -621,17 +649,24 @@ describe('the table against the Zod forms of the contracts (no false refusal, no
   it('the verdict of the table is the verdict of the form, case by case', () => {
     const differ: string[] = [];
     let accepted = 0;
+
     for (const [, form, path, value] of cases) {
       const zod = zodSays(form, path, value);
       const table = tableSays(path, value, form);
+
       compared += 1;
-      if (zod) accepted += 1;
+
+      if (zod) {
+        accepted += 1;
+      }
+
       if (zod !== table) {
         differ.push(
           `${form} ${JSON.stringify(path)} <- ${JSON.stringify(value) ?? String(value)}: zod ${zod}, table ${table}`,
         );
       }
     }
+
     expect(differ).toEqual([]);
     expect(compared).toBe(cases.length);
     // both verdicts occur: neither a table that refuses everything nor one that passes everything agrees by luck
@@ -643,10 +678,13 @@ describe('the table against the Zod forms of the contracts (no false refusal, no
 describe('errors by the form of the contract', () => {
   it('a gRPC error needs a status, the code items of the other forms do not', () => {
     const item = [{ id: 'e' }];
+
     expect(() => assertContractValue(['errors'], item, 'grpc')).toThrow(ModelError);
+
     for (const form of ['websocket', 'async', 'data', 'generic', undefined]) {
       expect(() => assertContractValue(['errors'], item, form)).not.toThrow();
     }
+
     expect(() => assertContractValue(['errors'], [{ id: 'e', status: 'X' }], 'grpc')).not.toThrow();
     expect(() => assertContractValue(['errors'], [{ id: 'e', status: 5 }], 'grpc')).toThrow(
       ModelError,
@@ -680,8 +718,13 @@ describe('the store refuses a list or an object the form cannot read (SSD-518)',
       const { store } = readyStore(doc());
       const state = store.getState();
       const result = dispatchSet(store, path, value);
+
       expect(result.ok).toBe(false);
-      if (!result.ok) expect(result.error.code).toBe('invalid_path');
+
+      if (!result.ok) {
+        expect(result.error.code).toBe('invalid_path');
+      }
+
       expect(store.getState()).toBe(state);
       expect(store.getState().canUndo).toBe(false);
       expect(store.getState().contractsDirty).toBe(false);
@@ -690,6 +733,7 @@ describe('the store refuses a list or an object the form cannot read (SSD-518)',
 
   it('negative: a right list lands as one step', () => {
     const { store } = readyStore(doc());
+
     expect(dispatchSet(store, ['pathParams'], [field('p1')]).ok).toBe(true);
     expect((readyDoc(store).edges['web']![0] as { pathParams: unknown[] }).pathParams).toHaveLength(
       1,
@@ -712,8 +756,13 @@ describe('the store refuses a list or an object the form cannot read (SSD-518)',
       path: ['errors'],
       value: [{ id: 'e' }],
     });
+
     expect(bad.ok).toBe(false);
-    if (!bad.ok) expect(bad.error.code).toBe('invalid_path');
+
+    if (!bad.ok) {
+      expect(bad.error.code).toBe('invalid_path');
+    }
+
     expect(store.getState()).toBe(state);
     expect(store.getState().canUndo).toBe(false);
     const good = store.getState().dispatch({
@@ -723,6 +772,7 @@ describe('the store refuses a list or an object the form cannot read (SSD-518)',
       path: ['errors'],
       value: [{ id: 'e' }],
     });
+
     expect(good.ok).toBe(true);
   });
 });
@@ -730,6 +780,7 @@ describe('the store refuses a list or an object the form cannot read (SSD-518)',
 describe('Return 2: holes, inherited keys, edges named like Object.prototype keys, contracts that are not found', () => {
   const F1 = { id: 'f1', name: 'n', type: 'string' };
   const holes = [F1, F1];
+
   delete (holes as unknown[])[0];
   const inherited = { __proto__: { id: 'p', name: 'n', type: 't' } } as unknown;
   const own = (extra: object) => Object.assign(Object.create(null) as object, extra);
@@ -747,6 +798,7 @@ describe('Return 2: holes, inherited keys, edges named like Object.prototype key
     });
     const state = store.getState();
     const result = store.getState().dispatch(set(edgeId, contractId, path, value));
+
     return { result, same: store.getState() === state };
   };
 
@@ -775,8 +827,13 @@ describe('Return 2: holes, inherited keys, edges named like Object.prototype key
     '%s: invalid_path through the store, nothing published',
     (_n, path, value) => {
       const { result, same } = run('web', 'h1', path, value);
+
       expect(result.ok).toBe(false);
-      if (!result.ok) expect(result.error.code).toBe('invalid_path');
+
+      if (!result.ok) {
+        expect(result.error.code).toBe('invalid_path');
+      }
+
       expect(same).toBe(true);
     },
   );
@@ -796,13 +853,17 @@ describe('Return 2: holes, inherited keys, edges named like Object.prototype key
         [['query'], [F1]],
       ] satisfies [ContractPath, unknown][]) {
         const { result, same } = run(edgeId, 'h1', path, value);
+
         expect(result.ok).toBe(false);
         expect(same).toBe(true);
       }
+
       const code = (id: string) => {
         const { result } = run(id, 'h1', ['query'], [{}]);
+
         return result.ok ? null : result.error.code;
       };
+
       expect(code(edgeId)).toBe(code('nope'));
     },
   );
@@ -813,13 +874,23 @@ describe('Return 2: holes, inherited keys, edges named like Object.prototype key
       ['nope', 'h1'],
       ['web', 'nope'],
     ];
+
     for (const [edgeId, contractId] of missing) {
       const content = run(edgeId!, contractId!, ['pathParams'], [{}]);
+
       expect(content.result.ok).toBe(false);
-      if (!content.result.ok) expect(content.result.error.code).not.toBe('invalid_path');
+
+      if (!content.result.ok) {
+        expect(content.result.error.code).not.toBe('invalid_path');
+      }
+
       const kind = run(edgeId!, contractId!, ['title'], 0);
-      if (!kind.result.ok) expect(kind.result.error.code).toBe('invalid_path');
+
+      if (!kind.result.ok) {
+        expect(kind.result.error.code).toBe('invalid_path');
+      }
     }
+
     expect(() => assertContractValueType(['pathParams'], [{}])).not.toThrow();
     expect(() => assertContractValueType(['pathParams'], 'x')).toThrow(ModelError);
   });
@@ -839,11 +910,13 @@ describe('SSD-529: a null or a non-object where a contract stands (the file laye
       path: ['title'],
       value: 'x',
     });
+
     return { result, same: store.getState() === state };
   };
 
   const code = (edge: unknown) => {
     const { result } = dispatch(edge, 'h1');
+
     return result.ok ? null : result.error.code;
   };
 
@@ -854,6 +927,7 @@ describe('SSD-529: a null or a non-object where a contract stands (the file laye
     '%s: a refusal by code, as for a contract not found, nothing published',
     (_n, edge) => {
       const { result, same } = dispatch(edge, 'h1');
+
       expect(result.ok).toBe(false);
       expect(code(edge)).toBe(code([http('h2', {})]));
       expect(code(edge)).toBe('contract_not_found');
@@ -912,6 +986,7 @@ describe('the store refuses a path the model would break the form with (SSD-766)
     const { store } = readyStore(doc());
     const state = store.getState();
     const result = state.dispatch(command);
+
     expect(result.ok ? null : (result.error as ModelError).code).toBe('invalid_path');
     expect(store.getState()).toBe(state);
   });
@@ -920,8 +995,10 @@ describe('the store refuses a path the model would break the form with (SSD-766)
     const { store } = readyStore(doc());
     const code = (command: EditorCommand) => {
       const result = store.getState().dispatch(command);
+
       return result.ok ? null : (result.error as ModelError).code;
     };
+
     for (const command of [set(['query', 'name'], 'x'), add(['title'])]) {
       expect(code({ ...command, contractId: 'none' } as EditorCommand)).toBe('contract_not_found');
       expect(code({ ...command, edgeId: 'ghost' } as EditorCommand)).toBe('not_found');
@@ -943,14 +1020,17 @@ describe('the store refuses a path the model would break the form with (SSD-766)
         [false, 'invalid_path'],
       ] as const) {
         const { store } = readyStore(doc());
+
         if (removed) {
           expect(store.getState().dispatch({ type: 'removeEdges', ids: [at.edgeId] })).toEqual({
             ok: true,
           });
         }
+
         expect(contract(store)['id']).toBe(at.contractId);
         const state = store.getState();
         const result = state.dispatch(command);
+
         expect(result.ok ? null : (result.error as ModelError).code).toBe(expected);
         expect(store.getState()).toBe(state);
       }
@@ -991,6 +1071,7 @@ describe('the store refuses a path the model would break the form with (SSD-766)
 
   it.each(CREATED)('still creates %s', (_name, command, key, expected) => {
     const { store } = readyStore(doc());
+
     expect(store.getState().dispatch(command)).toEqual({ ok: true });
     expect(contract(store)[key]).toEqual(expected);
   });
@@ -1028,10 +1109,16 @@ describe('the store refuses a part the form cannot read (SSD-774)', () => {
     const target = store();
     const state = target.getState();
     const result = state.dispatch(command);
-    if (result.ok) return null;
+
+    if (result.ok) {
+      return null;
+    }
+
     expect(target.getState()).toBe(state);
+
     return (result.error as ModelError).code;
   };
+
   const grpc = { contractId: 'g1' };
   const F = field('n1');
 
@@ -1048,6 +1135,7 @@ describe('the store refuses a part the form cannot read (SSD-774)', () => {
     ['a gRPC error without a status', ['errors'], { id: 'n1' }, grpc],
     ['a list that another form holds', ['query'], { id: 'n1' }, grpc],
   ];
+
   it.each(CONTENTS)('%s: invalid_path', (_name, path, part, at) => {
     expect(codeOf(add(path, part, at))).toBe('invalid_path');
     // the same rule judges the item of the list in the other command
@@ -1062,6 +1150,7 @@ describe('the store refuses a part the form cannot read (SSD-774)', () => {
     ['a gRPC error with a status', ['errors'], { id: 'n1', status: 'UNKNOWN' }, grpc],
     ['a key of a newer version', ['query'], { ...F, 'x-note': { a: 1 } }],
   ];
+
   it.each(ACCEPTED)('takes %s', (_name, path, part, at) => {
     expect(codeOf(add(path, part, at))).toBeNull();
     expect(codeOf(set(path, [part], at))).toBeNull();
@@ -1125,14 +1214,21 @@ describe('the store refuses a whole contract the form cannot read (SSD-791)', ()
     const { store } = readyStore({ ...emptyContractsFile('sch_1'), edges: { web: [http('h1')] } });
     const state = store.getState();
     const result = state.dispatch(command);
-    if (result.ok) return null;
+
+    if (result.ok) {
+      return null;
+    }
+
     expect(store.getState()).toBe(state);
+
     return result.error as ModelError;
   };
+
   const codeOf = (command: EditorCommand) => refusal(command)?.code ?? null;
 
   it('a contract with a wrong part is not written, the message names the key', () => {
     const error = refusal(add({ ...BASE.http, query: [{ id: 'q1' }] }));
+
     expect(error?.code).toBe('invalid_path');
     expect(error?.message).toContain('"query"');
   });
@@ -1169,27 +1265,40 @@ describe('the store refuses a whole contract the form cannot read (SSD-791)', ()
       const differ: string[] = [];
       let written = 0;
       let refused = 0;
+
       for (const key of CONTRACT_FORM_WRITE_KEYS[form]) {
-        if (key === 'id' || key === 'form') continue;
+        if (key === 'id' || key === 'form') {
+          continue;
+        }
+
         const without = { ...BASE[form] };
+
         delete without[key];
+
         for (const contract of [
           without,
           ...VALUES.map((value) => ({ ...BASE[form], [key]: value })),
         ]) {
           const known = readContract(structuredClone(contract)).known;
           const error = refusal(add(contract));
-          if (error === null) written += 1;
-          else refused += 1;
+
+          if (error === null) {
+            written += 1;
+          } else {
+            refused += 1;
+          }
+
           const agrees =
             error === null
               ? known
               : !known && error.code === 'invalid_path' && error.message.includes(`"${key}"`);
+
           if (!agrees) {
             differ.push(`${key} <- ${JSON.stringify(contract)}: known ${known}, ${error?.message}`);
           }
         }
       }
+
       expect(differ).toEqual([]);
       // both verdicts occur
       expect(written).toBeGreaterThan(0);
@@ -1203,6 +1312,7 @@ describe('the store refuses a whole contract the form cannot read (SSD-791)', ()
     method = 'GET';
     path = '';
   }
+
   it.each([
     ['null', null],
     ['undefined', undefined],
@@ -1224,6 +1334,7 @@ describe('the store refuses a whole contract the form cannot read (SSD-791)', ()
     (form) => {
       const contract = { id: 'n1', form, title: 5, query: '', errors: [{}] };
       const { store } = readyStore();
+
       expect(store.getState().dispatch(add(contract))).toEqual({ ok: true });
       expect(readyDoc(store).edges['web']!.at(-1)).toEqual(contract);
     },
@@ -1242,12 +1353,14 @@ describe('the store refuses a whole contract the form cannot read (SSD-791)', ()
     (form, key, value) => {
       const contract = { ...BASE[form], [key]: value };
       const { store } = readyStore();
+
       expect(store.getState().dispatch(add(contract))).toEqual({ ok: true });
       expect(readyDoc(store).edges['web']!.at(-1)).toEqual(contract);
     },
   );
 
   const NO_PATH = { id: 'n1', form: 'http', method: 'GET' };
+
   it.each([
     ['no edge, no contract', null, { edgeId: 'ghost' }, 'not_found'],
     ['no edge, a wrong contract', NO_PATH, { edgeId: 'ghost' }, 'not_found'],
@@ -1317,24 +1430,38 @@ describe('the store takes only JSON data into a contract (SSD-812)', () => {
     const { store } = readyStore(doc());
     const state = store.getState();
     const result = state.dispatch(command);
-    if (result.ok) return null;
+
+    if (result.ok) {
+      return null;
+    }
+
     expect(store.getState()).toBe(state);
+
     return result.error as ModelError;
   };
 
   const nested = (levels: number): unknown => {
     let value: unknown = {};
-    for (let i = 1; i < levels; i += 1) value = { a: value };
+
+    for (let i = 1; i < levels; i += 1) {
+      value = { a: value };
+    }
+
     return value;
   };
+
   const cycle = () => {
     const value: Record<string, unknown> = {};
+
     value['self'] = value;
+
     return value;
   };
+
   class Own {
     a = 1;
   }
+
   class OwnList extends Array<number> {}
 
   const NOT_JSON: [string, () => unknown][] = [
@@ -1365,12 +1492,17 @@ describe('the store takes only JSON data into a contract (SSD-812)', () => {
     '%s refuses a value that is not JSON: invalid_path, no throw',
     (_n, command) => {
       const taken: string[] = [];
+
       for (const [name, make] of NOT_JSON) {
         for (const [place, wrap] of AT) {
           const code = refusal(command(wrap(make())))?.code;
-          if (code !== 'invalid_path') taken.push(`${name}, ${place}: ${code ?? 'written'}`);
+
+          if (code !== 'invalid_path') {
+            taken.push(`${name}, ${place}: ${code ?? 'written'}`);
+          }
         }
       }
+
       expect(taken).toEqual([]);
     },
   );
@@ -1378,10 +1510,13 @@ describe('the store takes only JSON data into a contract (SSD-812)', () => {
   it.each(COMMANDS)('%s refuses an own key __proto__ at any depth and names it', (_n, command) => {
     for (const [, wrap] of AT) {
       const error = refusal(command(wrap(JSON.parse('{"__proto__": {"a": 1}}'))));
+
       expect(error?.code).toBe('invalid_path');
       expect(error?.message).toContain('"__proto__"');
     }
+
     const bare = Object.create(null) as Record<string, unknown>;
+
     Object.defineProperty(bare, '__proto__', { value: 1, enumerable: true });
     expect(refusal(command(bare))?.code).toBe('invalid_path');
   });
@@ -1406,6 +1541,7 @@ describe('the store takes only JSON data into a contract (SSD-812)', () => {
       name === 'addContract'
         ? { ...raw, contract }
         : { ...raw, part: JSON.parse((raw as { part: string }).part) as unknown };
+
     expect(refusal(command as EditorCommand)?.code).toBe('invalid_path');
   });
 
@@ -1415,10 +1551,12 @@ describe('the store takes only JSON data into a contract (SSD-812)', () => {
       enumerable: true,
       get: () => {
         calls += 1;
+
         throw new Error('called');
       },
     });
     const error = refusal(command(value));
+
     expect(error?.code).toBe('invalid_path');
     expect(error?.message).toContain('"a"');
     expect(calls).toBe(0);
@@ -1427,12 +1565,14 @@ describe('the store takes only JSON data into a contract (SSD-812)', () => {
   it('the message names the key it stopped at and the key that holds it', () => {
     const [, , contract] = COMMANDS;
     const error = refusal(contract![1]({ a: [{ b: 1n }] }));
+
     expect(error?.message).toContain('"b"');
     expect(error?.message).toContain('"x-note"');
   });
 
   it.each(COMMANDS)('%s takes unusual JSON data', (_n, command) => {
     const shared = { a: 1 };
+
     for (const value of [
       { left: shared, right: shared },
       { a: 1, b: undefined },
@@ -1449,17 +1589,23 @@ describe('the store takes only JSON data into a contract (SSD-812)', () => {
 
   it('takes 200 levels of a value and refuses 201', () => {
     const [, set] = COMMANDS[0]!;
+
     expect(refusal(set(nested(200)))).toBeNull();
     expect(refusal(set(nested(201)))?.code).toBe('invalid_path');
     // the same object met again deeper counts from where it stands
     const tall = nested(199);
+
     expect(refusal(set({ a: tall, b: tall }))).toBeNull();
     expect(refusal(set({ a: tall, b: { c: tall } }))?.code).toBe('invalid_path');
   });
 
   it('walks an object that is met many times once', () => {
     let value: unknown = { a: 1 };
-    for (let i = 0; i < 60; i += 1) value = { l: value, r: value };
+
+    for (let i = 0; i < 60; i += 1) {
+      value = { l: value, r: value };
+    }
+
     expect(() => assertContractValue(['x-note'], value)).not.toThrow();
   });
 
@@ -1474,6 +1620,7 @@ describe('the store takes only JSON data into a contract (SSD-812)', () => {
     const value = { a: () => 1 };
     const set = { type: 'setContractValue', path: ['x-note'], value };
     const add = { type: 'addContractPart', path: ['body'], part: { id: 'f2', 'x-note': value } };
+
     for (const command of [set, add]) {
       expect(refusal({ ...command, edgeId: 'web', contractId: 'no' } as EditorCommand)?.code).toBe(
         'contract_not_found',
@@ -1489,11 +1636,15 @@ describe('a proxy that throws stands for a whole argument (SSD-812, F1)', () => 
   const trap = () => {
     throw new TypeError('trap');
   };
+
   const revoked = () => {
     const { proxy, revoke } = Proxy.revocable({}, {});
+
     revoke();
+
     return proxy;
   };
+
   const PROXIES: [string, () => unknown][] = [
     ['revoked', revoked],
     ['with a throwing getPrototypeOf', () => new Proxy({}, { getPrototypeOf: trap })],
@@ -1548,14 +1699,18 @@ describe('a proxy that throws stands for a whole argument (SSD-812, F1)', () => 
       const state = store.getState();
       const argument = command(make()) as EditorCommand;
       let result: { ok: boolean } | undefined;
+
       expect(() => (result = state.dispatch(argument))).not.toThrow();
       expect(result!.ok).toBe(false);
       const error = (result as unknown as { error: ModelError }).error;
+
       expect(error.code).toBe('invalid_path');
+
       // a proxy the walk reaches is named by the walk
       if (!error.message.includes('takes only data that JSON holds')) {
         expect(error.message).toContain(text);
       }
+
       expect(store.getState()).toBe(state);
     });
   });

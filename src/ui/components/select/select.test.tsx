@@ -29,6 +29,7 @@ const options: SelectOption[] = [
 
 function Controlled({ onValueChange }: { onValueChange: (v: string) => void }) {
   const [value, setValue] = useState('a');
+
   return (
     <Select
       label="Type"
@@ -48,6 +49,7 @@ describe('Select', () => {
   it('подпись связана с триггером (поиск по подписи)', () => {
     render(<Select label="Type" options={options} defaultValue="a" />);
     const trigger = screen.getByLabelText('Type');
+
     expect(trigger.getAttribute('role')).toBe('combobox');
     expect(trigger.tagName).toBe('BUTTON');
     expect(screen.getByText('Type').tagName).toBe('LABEL');
@@ -56,10 +58,12 @@ describe('Select', () => {
   it('управляется с клавиатуры: открыть, выбрать стрелками и Enter, закрыть Escape', async () => {
     const onValueChange = vi.fn();
     const user = userEvent.setup();
+
     render(<Controlled onValueChange={onValueChange} />);
 
     await user.tab();
     const trigger = screen.getByRole('combobox', { name: 'Type' });
+
     expect(document.activeElement).toBe(trigger);
     expect(screen.queryByRole('listbox')).toBeNull();
 
@@ -83,9 +87,11 @@ describe('Select', () => {
 
   it('выключенный Select не открывается и пропускается Tab', async () => {
     const user = userEvent.setup();
+
     render(<Select label="Type" options={options} defaultValue="a" disabled />);
     await user.tab();
     const trigger = screen.getByRole('combobox', { name: 'Type' });
+
     expect(document.activeElement).not.toBe(trigger);
     await user.click(trigger);
     expect(screen.queryByRole('listbox')).toBeNull();
@@ -93,6 +99,7 @@ describe('Select', () => {
 
   it('пробрасывает ref и атрибуты на триггер, показывает placeholder', () => {
     const ref = createRef<HTMLButtonElement>();
+
     render(
       <Select
         ref={ref}
@@ -104,6 +111,7 @@ describe('Select', () => {
       />,
     );
     const trigger = screen.getByTestId('sel');
+
     expect(ref.current).toBe(trigger);
     expect(trigger.getAttribute('aria-describedby')).toBe('h');
     expect(trigger.textContent).toContain('Choose');
@@ -118,10 +126,13 @@ describe('Select', () => {
     render(<Select label="Type" options={options} />);
     await userEvent.tab();
     const el = screen.getByLabelText('Type');
+
     expect(document.activeElement).toBe(el);
     expect(el.matches(':focus-visible')).toBe(true);
-    for (const token of focusRing.split(' '))
+
+    for (const token of focusRing.split(' ')) {
       expect(el.classList.contains(token), token).toBe(true);
+    }
   });
 });
 
@@ -129,6 +140,7 @@ describe('Select layout', () => {
   it('по умолчанию подпись над списком, кнопка без ограничения ширины', () => {
     render(<Select label="Type" options={options} defaultValue="a" />);
     const label = screen.getByText('Type');
+
     expect(label.parentElement?.className).toBe('flex flex-col gap-1');
     expect(screen.getByRole('combobox').className).not.toContain('w-55');
   });
@@ -136,6 +148,7 @@ describe('Select layout', () => {
   it('labelPlacement="start" кладёт подпись в колонку 160px слева; label for сохранён', () => {
     render(<Select label="Type" options={options} defaultValue="a" labelPlacement="start" />);
     const label = screen.getByText('Type');
+
     expect(label.parentElement?.className).toContain('grid-cols-[--spacing(40)_minmax(0,1fr)]');
     expect(label.tagName).toBe('LABEL');
     expect(screen.getByLabelText('Type')).toBe(screen.getByRole('combobox'));
@@ -144,6 +157,7 @@ describe('Select layout', () => {
   it('triggerWidth="fixed" ограничивает кнопку 220px (w-55) и не шире окна', () => {
     render(<Select label="Type" options={options} defaultValue="a" triggerWidth="fixed" />);
     const cls = screen.getByRole('combobox').className;
+
     expect(cls).toContain('w-55');
     expect(cls).toContain('max-w-full');
   });
@@ -152,6 +166,7 @@ describe('Select layout', () => {
     render(<Select label="Тип" options={options} labelPlacement="start" hideLabel />);
     expect(screen.getByLabelText('Тип').getAttribute('role')).toBe('combobox');
     const label = screen.getByText('Тип');
+
     expect(label.tagName).toBe('LABEL');
     expect(label.className).toContain('sr-only');
     expect(label.parentElement?.className).not.toContain('grid');
@@ -165,6 +180,7 @@ describe('Select layout', () => {
   it('в покое рамка цвета элементов ввода', () => {
     render(<Select label="Type" options={options} />);
     const classes = screen.getByRole('combobox').className.split(' ');
+
     expect(classes).toContain('border-control');
     expect(classes).not.toContain('border-border');
   });
@@ -178,6 +194,7 @@ describe('Select: высокая контрастность', () => {
       <Select label="Type" options={[{ value: 'a', label: 'Alpha' }]} value="a" defaultOpen />,
     );
     const item = screen.getByRole('option', { name: 'Alpha' });
+
     expect(forced(item)).toEqual([
       'forced-colors:data-highlighted:forced-color-adjust-none',
       'forced-colors:data-highlighted:bg-[Highlight]',

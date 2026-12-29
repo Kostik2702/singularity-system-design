@@ -25,6 +25,7 @@ const row = async () => rowButton((await screen.findAllByTestId('contract-row'))
 const samples = () => [...document.querySelectorAll('[placeholder]')];
 const exported = (w: World) => {
   const { schema, contracts } = w.open().store.getState();
+
   return exportSchemaMarkdown(
     schema,
     { nodes: 'N', edges: 'E', notes: 'Z', schemas: 'S', fields: {} },
@@ -34,6 +35,7 @@ const exported = (w: World) => {
     },
   );
 };
+
 const inFile = async (w: World) =>
   (JSON.parse(await w.onDisk()) as { edges: Record<string, object[]> }).edges['e1']![0]!;
 
@@ -44,10 +46,12 @@ describe('S-8 образец в пустом «Типе содержимого»
       c: ({ alpha }) => docOf(alpha, { e1: [http('c1', { title: 'T' })], e2: [] }),
       index: { e1: 1 },
     });
+
     await act(async () => {
       await w.open().contracts.enter();
     });
     const { store, persistence } = w.open();
+
     render(
       <ContractsScreen
         store={store}
@@ -62,6 +66,7 @@ describe('S-8 образец в пустом «Типе содержимого»
     const file = await w.onDisk();
     const markdown = exported(w);
     const name = (await row()).getAttribute('aria-label');
+
     expect(file).not.toContain('contentType');
     expect(markdown).toContain('GET /x'); // контроль: контракт в экспорте есть
     expect(markdown).not.toContain(SAMPLE);

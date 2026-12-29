@@ -7,6 +7,7 @@ import type { ContractsMarkdownLabels } from '../../export/contracts';
  */
 export function contractsMarkdownLabels(language?: string): ContractsMarkdownLabels {
   const t = i18n.getFixedT(language ?? null, CONTRACTS_NS);
+
   return {
     section: t('export.section'),
     untitled: t('export.untitled'),

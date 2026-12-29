@@ -42,12 +42,15 @@ async function leaveAndSave(w: World) {
 /** An edit of the sheet, the way out with "save", the write of `path` refused until `clearFailures`. */
 async function refused(options: WorldOptions = { beta: true }, path?: (w: World) => string) {
   const w = await world(options);
+
   moveNode(w, 40);
   const target = path?.(w) ?? w.sPath;
+
   w.storage.failOn('writeText', (p) => p === target, Infinity);
   await leaveAndSave(w);
   expect(notice(w)).toEqual(UNSAVED);
   expect(w.onLeave).not.toHaveBeenCalled();
+
   return w;
 }
 
@@ -63,6 +66,7 @@ function thenGoneForGood(w: World, schemaId: string) {
 describe('S-1: written or undone, the notice goes by itself', () => {
   it('X, the button "Save"', async () => {
     const w = await refused();
+
     w.storage.clearFailures();
 
     await w.session.unsavedWork.save();
@@ -73,6 +77,7 @@ describe('S-1: written or undone, the notice goes by itself', () => {
 
   it('X, the edit undone down to what is written, nothing saved', async () => {
     const w = await refused();
+
     w.storage.clearFailures();
     const calls = w.storage.log.length;
 
@@ -84,9 +89,11 @@ describe('S-1: written or undone, the notice goes by itself', () => {
 
   it('X, "Save" and a node moved while the write runs: both are written', async () => {
     const w = await refused();
+
     w.storage.clearFailures();
     const held = w.storage.hold('writeText', isSheet(w));
     const saving = w.session.unsavedWork.save();
+
     await held.reached;
     moveNode(w, 70);
     expect(notice(w)).toEqual(UNSAVED);
@@ -100,6 +107,7 @@ describe('S-1: written or undone, the notice goes by itself', () => {
 
   it('Y opened after X, a save', async () => {
     const w = await world({ beta: true });
+
     w.session.select(w.betaId);
     await settleAll();
     expect(w.open().schemaId).toBe(w.betaId);
@@ -123,6 +131,7 @@ describe('S-1: written or undone, the notice goes by itself', () => {
 describe('S-3: saved under the question of the next way out', () => {
   it('the notice goes, the question stays, "Cancel" keeps X', async () => {
     const w = await refused();
+
     w.storage.clearFailures();
     w.session.leave();
     await until(() => expect(snapshot(w).leaveQuestion).not.toBeNull());
@@ -148,19 +157,31 @@ describe('S-4: not everything is written, the notice stays', () => {
     ['the contracts file only, the sheet written, "Save" again', (w) => w.cPath, 'save'],
     ['the record in project.json only, all edits undone', manifestOf, 'undo'],
   ];
+
   it.each(rows)('%s', async (_label, pathOf, action) => {
     const w = await world({ beta: true });
+
     await w.open().contracts.enter();
     moveNode(w, 40);
     editTitle(w, 'New title');
     const path = pathOf(w);
+
     w.storage.failOn('writeText', (p) => p === path, Infinity);
     await leaveAndSave(w);
     expect(notice(w)).toEqual(UNSAVED);
-    if (path === w.cPath) expect(nodeX(await w.onDisk(w.sPath))).toBe(40);
 
-    if (action === 'save') await save(w);
-    if (action === 'leave') await leaveAndSave(w);
+    if (path === w.cPath) {
+      expect(nodeX(await w.onDisk(w.sPath))).toBe(40);
+    }
+
+    if (action === 'save') {
+      await save(w);
+    }
+
+    if (action === 'leave') {
+      await leaveAndSave(w);
+    }
+
     if (action === 'undo') {
       w.open().store.getState().undo();
       w.open().store.getState().undo();
@@ -175,6 +196,7 @@ describe('S-4: not everything is written, the notice stays', () => {
 
     expect(status(w)).toBe('saved');
     expect(notice(w)).toBeNull();
+
     if (action !== 'undo') {
       expect(nodeX(await w.onDisk(w.sPath))).toBe(40);
       expect(await titleOnDisk(w)).toBe('New title');
@@ -188,6 +210,7 @@ describe('S-4: not everything is written, the notice stays', () => {
 describe('S-5: an action of the user takes the notice down, as before', () => {
   it('the cross, then a refused "Save": it does not come back', async () => {
     const w = await refused();
+
     w.session.report(null);
     expect(notice(w)).toBeNull();
 
@@ -208,6 +231,7 @@ describe('S-5: an action of the user takes the notice down, as before', () => {
 
   it('Y chosen and "Don\'t save": Y is open, nothing of X is on disk', async () => {
     const w = await refused();
+
     w.storage.clearFailures();
 
     w.session.select(w.betaId);
@@ -224,21 +248,29 @@ describe('S-5: an action of the user takes the notice down, as before', () => {
 describe('S-6: the way out while the repeated save runs', () => {
   it.each(['passes', 'is refused'])('the write %s', async (outcome) => {
     const w = await refused();
+
     w.storage.clearFailures();
     const held = w.storage.hold('writeText', isSheet(w));
     const saving = w.session.unsavedWork.save();
+
     await held.reached;
     w.session.leave();
 
-    if (outcome === 'passes') held.release();
-    else held.fail(new Error('disk full'));
+    if (outcome === 'passes') {
+      held.release();
+    } else {
+      held.fail(new Error('disk full'));
+    }
+
     await saving.catch(() => undefined);
 
     if (outcome === 'passes') {
       await until(() => expect(w.onLeave).toHaveBeenCalledTimes(1));
       expect(snapshot(w).leaveQuestion).toBeNull();
+
       return;
     }
+
     await until(() => expect(snapshot(w).leaveQuestion).not.toBeNull());
     w.session.answerLeave('cancel');
     await settleAll();
@@ -256,6 +288,7 @@ describe('S-7: a save that passes leaves another notice', () => {
       'create',
       (w) => {
         w.storage.failOn('writeText', (p) => p.includes('/schemas/'));
+
         return w.session.create('Gamma');
       },
     ],
@@ -264,6 +297,7 @@ describe('S-7: a save that passes leaves another notice', () => {
       'rename',
       (w) => {
         w.storage.failOn('writeText', (p) => p === manifestOf(w));
+
         return w.session.rename(w.betaId, 'Gamma');
       },
     ],
@@ -272,6 +306,7 @@ describe('S-7: a save that passes leaves another notice', () => {
       'delete',
       (w) => {
         w.storage.failOn('writeText', (p) => p === manifestOf(w));
+
         return w.session.remove(w.betaId);
       },
     ],
@@ -285,13 +320,16 @@ describe('S-7: a save that passes leaves another notice', () => {
       },
     ],
   ];
+
   it.each(failures)('%s failed', async (_label, kind, fail) => {
     const w = await world({ beta: true });
+
     await fail(w);
     await settleAll();
     expect(notice(w)).toMatchObject({ kind });
     expect(w.open().schemaId).toBe(w.alphaId);
     const shown = notice(w);
+
     moveNode(w, 40);
 
     await save(w);
@@ -305,6 +343,7 @@ describe('S-7: a save that passes leaves another notice', () => {
   it('the copy of the contracts file, told during this very write in place of "unsaved"', async () => {
     const remnant = serializeContracts(docOf('sch_a', { e1: [http('old_1')] }));
     const w = await world({ index: {}, c: remnant });
+
     await w.open().contracts.enter();
     addContract(w, 'e1', http('new_1'));
     // nothing lands at the way out, neither the copy nor a file: the copy is made by the next save
@@ -315,6 +354,7 @@ describe('S-7: a save that passes leaves another notice', () => {
     expect((await w.names()).filter((n) => n.endsWith('.bak.json'))).toEqual([]);
     // the schema that owns the file comes back to project.json
     const manifest = JSON.parse(await w.onDisk(manifestOf(w))) as { schemas: unknown[] };
+
     manifest.schemas.push({ id: 'sch_a', file: 'schemas/a2.json', name: 'Former' });
     await w.putOutside(
       serializeSchema(
@@ -351,6 +391,7 @@ describe('S-7: a save that passes leaves another notice', () => {
 describe('S-8: the storage is touched as before the change', () => {
   it('refusal at the way out, a refused repeat, a save that passes, one more edit', async () => {
     const w = await refused();
+
     await save(w);
     w.storage.clearFailures();
     await save(w);
@@ -360,6 +401,7 @@ describe('S-8: the storage is touched as before the change', () => {
     const journal = w
       .calls()
       .map((c) => `${c.op} ${c.path.replace(w.project.dir, '').replace(/\d{8}T\d{6}Z/, 'T')}`);
+
     expect(journal).toMatchInlineSnapshot(`
       [
         "readText /project.json",
@@ -384,6 +426,7 @@ describe('the screen is told nothing more', () => {
   it('no notice: an edit tells nothing, a save tells once', async () => {
     const w = await world({ beta: true });
     const listener = vi.fn();
+
     w.session.subscribe(listener);
     moveNode(w, 40);
     expect(listener).not.toHaveBeenCalled();
@@ -395,8 +438,10 @@ describe('the screen is told nothing more', () => {
 
   it('with the notice: one more time, to take it down, and never again', async () => {
     const w = await refused();
+
     w.storage.clearFailures();
     const listener = vi.fn();
+
     w.session.subscribe(listener);
     await save(w);
     expect(listener).toHaveBeenCalledTimes(2);

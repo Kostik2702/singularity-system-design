@@ -40,7 +40,10 @@ const AFTER_BAR = [
 function focusAfterBar() {
   for (const selector of AFTER_BAR) {
     const target = document.querySelector<HTMLElement>(selector);
-    if (target) return target.focus();
+
+    if (target) {
+      return target.focus();
+    }
   }
 }
 
@@ -49,8 +52,11 @@ const ShowBar = createContext<(bar: HTMLElement) => void>(() => {});
 
 function useShowNewBar(bar: RefObject<HTMLDivElement | null>, message?: ScreenNotice) {
   const show = useContext(ShowBar);
+
   useLayoutEffect(() => {
-    if (bar.current) show(bar.current);
+    if (bar.current) {
+      show(bar.current);
+    }
   }, [show, bar, message]);
 }
 
@@ -66,9 +72,14 @@ function BarArea({ children }: { children: ReactNode }) {
   // ref of the box, so they do not scroll it.
   const show = useCallback((bar: HTMLElement) => {
     const area = box.current;
-    if (!area || area.contains(document.activeElement)) return;
+
+    if (!area || area.contains(document.activeElement)) {
+      return;
+    }
+
     area.scrollTop += bar.getBoundingClientRect().top - area.getBoundingClientRect().top;
   }, []);
+
   return (
     <ShowBar value={show}>
       <div
@@ -94,17 +105,26 @@ export function WarningBar({
 }) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
+
   useShowNewBar(ref);
+
   return (
     <div
       ref={(el) => {
         ref.current = el;
+
         // the cleanup runs before the node is taken out: the focus is still in it (G-46)
         return () => {
-          if (!el?.contains(document.activeElement)) return;
+          if (!el?.contains(document.activeElement)) {
+            return;
+          }
+
           const alive = screenOf(el);
+
           setTimeout(() => {
-            if (alive() && document.activeElement === document.body) focusAfterBar();
+            if (alive() && document.activeElement === document.body) {
+              focusAfterBar();
+            }
           }, 0);
         };
       }}
@@ -114,7 +134,10 @@ export function WarningBar({
         tone="warning"
         actions={actions}
         onDismiss={() => {
-          if (ref.current?.contains(document.activeElement)) focusAfterBar();
+          if (ref.current?.contains(document.activeElement)) {
+            focusAfterBar();
+          }
+
           onDismiss();
         }}
         dismissLabel={t('editor.screen.dismiss')}
@@ -146,12 +169,14 @@ export function SharedFilesProvider({
 }) {
   const [files, setFiles] = useState(initial);
   const close = (closed: SharedFile) => setFiles((all) => all.filter((file) => file !== closed));
+
   return <SharedFiles value={{ files, close }}>{children}</SharedFiles>;
 }
 
 function SharedFileBars() {
   const { t } = useTranslation();
   const { files, close } = useContext(SharedFiles);
+
   return files.map((shared) => (
     <WarningBar key={shared.file} onDismiss={() => close(shared)}>
       {t('editor.screen.alerts.sharedFile', {
@@ -174,7 +199,11 @@ function StoreBar({
   children: ReactNode;
 }) {
   const [, redraw] = useReducer((times: number) => times + 1, 0);
-  if (closed.has(store)) return null;
+
+  if (closed.has(store)) {
+    return null;
+  }
+
   return (
     <WarningBar
       onDismiss={() => {
@@ -195,8 +224,10 @@ const openingBars: readonly { kind: OpeningRemoval; closed: WeakSet<EditorStore>
 
 function OpeningBars({ store, opened }: { store: EditorStore; opened: Session['opened'] }) {
   const { t } = useTranslation();
+
   return openingBars.map(({ kind, closed }) => {
     const count = opened?.[kind] ?? 0;
+
     return count > 0 ? (
       <StoreBar key={kind} store={store} closed={closed}>
         {noticeText(t, { kind, count })}
@@ -211,7 +242,11 @@ function SheetLimitBar({ store }: { store: EditorStore }) {
   const { t } = useTranslation();
   // the number, not the layout: drawn again only when the number changes
   const count = useBeyondLimit(store);
-  if (count === 0) return null;
+
+  if (count === 0) {
+    return null;
+  }
+
   return (
     <StoreBar store={store} closed={closedLimitBars}>
       {t('editor.screen.alerts.beyondLimit', { count })}
@@ -234,6 +269,7 @@ export function ProjectBars({
   children?: ReactNode;
 }) {
   const lost = useContext(LostSchemaBar);
+
   return (
     <BarArea>
       <SharedFileBars />
@@ -252,7 +288,9 @@ export function ProjectBars({
 export function NoticeBar({ notice, onDismiss }: { notice: ScreenNotice; onDismiss(): void }) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
+
   useShowNewBar(ref, notice);
+
   return (
     <div ref={ref}>
       <Notice
@@ -282,10 +320,13 @@ export function FrameAlerts({ model, session }: { model: EditorSession; session:
   const failure = useSyncExternalStore(persistence.subscribe, () => persistence.failure);
   const shownError = failure?.error ?? saveError;
   let saveText = saveErrorText(t, shownError);
+
   if (failure?.contracts) {
     const reason = errorReason(t, shownError);
+
     saveText = `${t('contracts.saveFailed')}${reason === '' ? '' : ` ${reason}`}`;
   }
+
   // a warning, not an error: it stands with the other yellow bars
   const warning =
     notice?.kind === 'contractsAside' ||
@@ -293,6 +334,7 @@ export function FrameAlerts({ model, session }: { model: EditorSession; session:
     notice?.kind === 'deletedFileKept'
       ? notice
       : null;
+
   return (
     <>
       <ProjectBars store={session.store} opened={session.opened}>

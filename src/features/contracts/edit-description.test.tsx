@@ -30,6 +30,7 @@ async function openWith(description: string) {
       ],
     },
   );
+
   mount(store, { kind: 'edge', edgeId: 'e1' });
   await user.click(rowButton((await screen.findAllByTestId('contract-row'))[0]!));
   await user.click(await screen.findByRole('button', { name: 'Edit' }));
@@ -37,12 +38,14 @@ async function openWith(description: string) {
   const box = () =>
     within(row()).getByRole('textbox', { name: 'Description' }) as HTMLTextAreaElement;
   const name = () => within(row()).getByRole('textbox', { name: 'Field' });
+
   return { user, store, box, name };
 }
 
 describe('описание поля в таблице правки: несколько строк (SSD-816)', () => {
   it('многострочное поле без ручки размера, копия для высоты следует за текстом', async () => {
     const { user, box } = await openWith('one\r\ntwo');
+
     expect(box().tagName).toBe('TEXTAREA');
     expect(box().className).toContain('resize-none');
     expect(box().parentElement!.dataset['copy']).toBe('one\ntwo');
@@ -52,6 +55,7 @@ describe('описание поля в таблице правки: нескол
 
   it('Enter начинает новую строку и перенос доходит до модели', async () => {
     const { user, store, box } = await openWith('one');
+
     await user.type(box(), '{Enter}{Enter}two');
     expect(stored(store)).toEqual(['one\n\ntwo', undefined]);
   });
@@ -60,6 +64,7 @@ describe('описание поля в таблице правки: нескол
     'описание %j: заход без набора и правка имени оставляют его прежним, дописанное не склеивает строк',
     async (description) => {
       const { user, store, box, name } = await openWith(description);
+
       await user.click(box());
       await user.tab();
       await user.type(name(), '2');
@@ -71,6 +76,7 @@ describe('описание поля в таблице правки: нескол
 
   it('Tab из описания уходит на следующий элемент и не пишет табуляцию', async () => {
     const { user, store, box } = await openWith('one');
+
     await user.click(box());
     await user.tab();
     expect(document.activeElement).not.toBe(box());

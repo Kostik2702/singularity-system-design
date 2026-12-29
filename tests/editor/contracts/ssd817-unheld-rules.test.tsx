@@ -24,11 +24,15 @@ import { unwrap } from '../../../src/storage/testing/results';
 vi.mock('../../../src/canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../src/canvas')>();
   const { useEditor } = await import('../../../src/editor');
+
   function Canvas() {
     const select = useEditor((state) => state.select);
+
     useEffect(() => select({ nodes: [], edges: ['e1'] }), [select]);
+
     return <div data-testid="canvas" className="react-flow" />;
   }
+
   return {
     ...original,
     Canvas,
@@ -77,6 +81,7 @@ describe('FR-10: the contracts view shows neither the diagram list nor the palet
       },
     });
     const project = unwrap(await saveSchema(storage, second.project, schema, { now: NOW }));
+
     render(
       <AppContextProvider value={fakeAppContext({ storage })}>
         <EditorScreen dir={project.dir} onBack={vi.fn()} />
@@ -87,6 +92,7 @@ describe('FR-10: the contracts view shows neither the diagram list nor the palet
     );
 
     const entry = await screen.findByTestId('contracts-entry');
+
     expect(leftPanel()).toEqual(ON_SHEET);
     fireEvent.click(entry);
     await screen.findByRole('button', { name: 'Add contract' });
@@ -105,15 +111,19 @@ function screenWith(contracts: Contract[], type = 'http') {
     [edge('e1', type, 'web', 'api')],
     { e1: contracts },
   );
+
   mount(store, { kind: 'edge', edgeId: 'e1' }, { lang: 'ru' });
+
   return store;
 }
 
 async function openDetail(contract: Contract, type = 'http') {
   const user = userEvent.setup();
   const store = screenWith([contract], type);
+
   await user.click(rowButton(await screen.findByTestId('contract-row')));
   const detail = await screen.findByTestId('contract-detail');
+
   return { user, store, detail };
 }
 
@@ -130,6 +140,7 @@ describe('FR-16: the row warns about an example that is not JSON', () => {
   const MARK = 'пример — не JSON';
   const rowOf = async (c: Contract) => {
     screenWith([c]);
+
     return screen.findByTestId('contract-row');
   };
 
@@ -147,6 +158,7 @@ describe('FR-16: the row warns about an example that is not JSON', () => {
         responses: [{ id: 'p_r', status: 200, example: '[1, 2]' }],
       }),
     );
+
     expect(within(row).queryByText(MARK)).toBeNull();
   });
 });
@@ -157,12 +169,18 @@ describe('FR-30: the responsibility fields name the node and the role', () => {
     ['Отвечает API (поставщик)', 'to'],
   ])('«%s» is a multiline field of the side «%s»', async (label, side) => {
     const { user, store } = await openDetail(contract({}));
+
     await user.click(screen.getByRole('button', { name: 'Изменить' }));
     const box = await screen.findByRole('textbox', { name: label });
+
     expect(box.tagName).toBe('TEXTAREA');
     await user.type(box, 'x');
     const phase = store.getState().contracts;
-    if (phase.kind !== 'ready') throw new Error(phase.kind);
+
+    if (phase.kind !== 'ready') {
+      throw new Error(phase.kind);
+    }
+
     expect((phase.doc.edges['e1']![0] as Contract).responsibility).toEqual({ [side]: 'x' });
   });
 });
@@ -186,6 +204,7 @@ describe('FR-41: a block without fields is not shown in read mode', () => {
         responses: [{ id: 'p_r', status: 200, headers: none, body: none }],
       }),
     );
+
     expect(blocks(detail)).toEqual(['Тело запроса']);
     expect(within(detail).getAllByRole('table')).toHaveLength(1);
   });
@@ -199,6 +218,7 @@ describe('FR-42: names, types and codes are monospace, descriptions are not', ()
     const { detail } = await openDetail(
       contract({ body: [field('login', 'integer', 'account name')] }),
     );
+
     expect(isMono(within(detail).getByRole('cell', { name: 'login' }))).toBe(true);
     expect(isMono(within(detail).getByRole('cell', { name: 'integer' }))).toBe(true);
     expect(isMono(within(detail).getByRole('cell', { name: 'account name' }))).toBe(false);
@@ -212,6 +232,7 @@ describe('FR-42: names, types and codes are monospace, descriptions are not', ()
       contract({ responses: [{ id: 'p_r', status, description: 'what it means' }] }),
     );
     const part = within(detail.querySelector<HTMLElement>(`[data-section="${section}"]`)!);
+
     expect(isMono(part.getByText(String(status)))).toBe(true);
     expect(isMono(part.getByText('what it means'))).toBe(false);
   });
@@ -229,19 +250,24 @@ describe('FR-46: every response has the blocks «Headers» and «Response body»
     const { detail } = await openDetail(full());
     const responses = within(detail.querySelector<HTMLElement>('[data-section="responses"]')!);
     const headers = within(responses.getByRole('region', { name: 'Заголовки' }));
+
     expect(headers.getByRole('cell', { name: 'X-Request-Id' })).not.toBeNull();
     const body = within(responses.getByRole('region', { name: 'Тело ответа' }));
+
     expect(body.getByRole('cell', { name: 'token' })).not.toBeNull();
   });
 
   it('edit mode gives the response both blocks', async () => {
     const { user } = await openDetail(full());
+
     await user.click(screen.getByRole('button', { name: 'Изменить' }));
     await screen.findByRole('button', { name: 'Готово' });
     const card = within(document.querySelector<HTMLElement>('[data-parts="responses"]')!);
     const headers = within(card.getByRole('region', { name: 'Заголовки' }));
+
     expect(headers.getByDisplayValue('X-Request-Id')).not.toBeNull();
     const body = within(card.getByRole('region', { name: 'Тело ответа' }));
+
     expect(body.getByDisplayValue('token')).not.toBeNull();
   });
 });

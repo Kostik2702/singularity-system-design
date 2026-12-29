@@ -18,18 +18,21 @@ afterEach(() => {
 
 async function setup() {
   const storage = new ScriptedStorage(new MemoryStorage());
+
   await storage.mkdir(SETTINGS_DIR);
   const platform = makePlatform(storage);
   const hook = renderHook(() => useSettingsStore(platform, DEFAULT_SETTINGS));
   const reread = async () => (await loadSettings(storage, SETTINGS_PATH)).settings;
   const writes = () =>
     storage.log.filter((call) => call.op === 'writeText' && call.path === SETTINGS_PATH).length;
+
   return { ...hook, storage, reread, writes };
 }
 
 describe('useSettingsStore', () => {
   it('starts from the initial settings', async () => {
     const { result } = await setup();
+
     expect(result.current.settings).toEqual(DEFAULT_SETTINGS);
     expect(result.current.getLatest()).toEqual(DEFAULT_SETTINGS);
   });
@@ -37,6 +40,7 @@ describe('useSettingsStore', () => {
   it('applies a patch at once and writes it', async () => {
     const { result, reread } = await setup();
     let saved;
+
     await act(async () => {
       saved = await result.current.updateSettings({ theme: 'light' });
     });
@@ -50,6 +54,7 @@ describe('useSettingsStore', () => {
     const { result, storage, reread, writes } = await setup();
     const first = storage.hold('writeText', SETTINGS_PATH);
     let results: Promise<unknown>[] = [];
+
     act(() => {
       results = [
         result.current.updateSettings({ theme: 'light' }),
@@ -66,6 +71,7 @@ describe('useSettingsStore', () => {
     });
     expect(writes()).toBe(3);
     const stored = await reread();
+
     expect(stored.theme).toBe('dark');
     expect(stored.autosave).toBe(false);
   });
@@ -74,6 +80,7 @@ describe('useSettingsStore', () => {
     const { result, storage, reread } = await setup();
     const first = storage.hold('writeText', SETTINGS_PATH);
     let results: Promise<unknown>[] = [];
+
     act(() => {
       results = [
         result.current.updateSettings({ theme: 'light' }),
@@ -83,6 +90,7 @@ describe('useSettingsStore', () => {
     await first.reached;
     first.fail();
     let settled: unknown[] = [];
+
     await act(async () => {
       settled = await Promise.all(results);
     });
@@ -101,6 +109,7 @@ describe('useSettingsStore', () => {
     const gate = storage.hold('writeText', SETTINGS_PATH);
     // No render in between: the patch is already in `getLatest`, and the new write is the tail.
     let saved: Promise<unknown> = Promise.resolve();
+
     act(() => {
       saved = result.current.updateSettings({ autosave: false });
     });
@@ -117,6 +126,7 @@ describe('useSettingsStore', () => {
   it('keeps the same getters across renders', async () => {
     const { result, rerender } = await setup();
     const { getLatest, getSaveTail } = result.current;
+
     rerender();
     expect(result.current.getLatest).toBe(getLatest);
     expect(result.current.getSaveTail).toBe(getSaveTail);
@@ -124,6 +134,7 @@ describe('useSettingsStore', () => {
 
   it('applies the language of a patch at once', async () => {
     const { result } = await setup();
+
     await act(async () => {
       await result.current.updateSettings({ language: 'ru' });
     });
@@ -134,6 +145,7 @@ describe('useSettingsStore', () => {
   it('takes the system language when the patch resets the language to null', async () => {
     vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['uk-UA']);
     const { result } = await setup();
+
     await act(async () => {
       await result.current.updateSettings({ language: null });
     });
@@ -142,6 +154,7 @@ describe('useSettingsStore', () => {
 
   it('leaves the language alone when the patch has no language', async () => {
     const { result } = await setup();
+
     await act(async () => {
       await result.current.updateSettings({ theme: 'light' });
     });

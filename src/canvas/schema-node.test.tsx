@@ -15,11 +15,13 @@ const LONG = 'Mobile application backend gateway for the long-running payment re
 
 function mountWithLongName() {
   const schema = sampleSchema();
+
   schema.nodes[0]!.name = LONG;
   mountSheet(createEditorStore(schema));
   const node = screen
     .getAllByTestId('canvas-node')
     .find((el) => el.getAttribute('data-node-id') === 'n_ui') as HTMLElement;
+
   return node;
 }
 
@@ -27,17 +29,20 @@ describe('SchemaNode: a long name', () => {
   it('wraps the name on two lines at most and keeps the type on one', () => {
     const node = mountWithLongName();
     const name = node.querySelector('[data-testid="canvas-node-name"]') as HTMLElement;
+
     expect(name.textContent).toBe(LONG);
     expect(name.className).toContain('line-clamp-2');
     expect(name.className).toContain('wrap-anywhere');
     expect(name.className).not.toContain('truncate');
     const type = name.nextElementSibling as HTMLElement;
+
     expect(type.textContent).toBe('client');
     expect(type.className).toContain('truncate');
   });
 
   it('carries the whole name in a title, and the screen reader still hears it whole', () => {
     const node = mountWithLongName();
+
     expect(node.getAttribute('title')).toBe(LONG);
     expect(node.closest('.react-flow__node')?.getAttribute('aria-label')).toBe(`Node ${LONG}`);
   });
@@ -47,6 +52,7 @@ describe('SchemaNode: a long name', () => {
     const note = screen
       .getAllByTestId('canvas-node')
       .find((el) => el.getAttribute('data-node-id') === 'n_note') as HTMLElement;
+
     expect(note.getAttribute('title')).toBe('Remember the retries');
   });
 });
@@ -56,14 +62,17 @@ describe('SchemaNode: high contrast', () => {
 
   const node = (id: string) =>
     screen.getAllByTestId('canvas-node').find((el) => el.getAttribute('data-node-id') === id)!;
+
   function mountSelected(ids: string[]) {
     const store = createEditorStore(sampleSchema());
+
     mountSheet(store);
     act(() => store.getState().select({ nodes: ids, edges: [] }));
   }
 
   it('fills the selected node with Highlight and drops the ring of the theme', () => {
     mountSelected(['n_ui', 'n_note']);
+
     for (const id of ['n_ui', 'n_note']) {
       expect(forced(node(id))).toEqual(
         expect.arrayContaining([
@@ -77,6 +86,7 @@ describe('SchemaNode: high contrast', () => {
         ]),
       );
     }
+
     expect(forced(node('n_ui').querySelector('.text-faint')!)).toEqual([
       'forced-colors:group-data-[selected=true]:text-[HighlightText]',
     ]);
@@ -85,13 +95,16 @@ describe('SchemaNode: high contrast', () => {
   it('gives every node the system focus colour and system connection points, unselected ones no fill', () => {
     mountSelected([]);
     const box = node('n_ui');
+
     expect(forced(box)).toEqual(['forced-colors:outline-[Highlight]!']);
+
     for (const handle of box.querySelectorAll('.react-flow__handle')) {
       expect(forced(handle)).toEqual([
         'forced-colors:bg-[Canvas]!',
         'forced-colors:border-[CanvasText]!',
       ]);
     }
+
     expect(box.querySelectorAll('.react-flow__handle')).toHaveLength(4);
   });
 });

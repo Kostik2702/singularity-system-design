@@ -54,6 +54,7 @@ function bytesOf(page: Page, path: string): Promise<number[] | null> {
         nodes: { path: string; data?: string }[];
       };
       const item = snap.nodes.find((n) => n.path === p);
+
       return item?.data === undefined ? null : [...atob(item.data)].map((c) => c.charCodeAt(0));
     },
     [KEY, path] as const,
@@ -65,20 +66,24 @@ async function bakPaths(page: Page): Promise<string[]> {
     const snap = JSON.parse(window.sessionStorage.getItem(key) ?? '{"nodes":[]}') as {
       nodes: { path: string; kind: string }[];
     };
+
     return snap.nodes.filter((n) => n.kind === 'file').map((n) => n.path);
   }, KEY);
+
   return all.filter((p) => BAK.test(p));
 }
 
 /** Opens the world, puts `bytes` on the place of C in the snapshot, reloads, opens the project and the contracts. */
 async function openWithBytes(page: Page, bytes: number[]): Promise<{ cPath: string }> {
   const { cPath } = await openWorld(page, promised());
+
   await page.evaluate(
     ([key, p, b]) => {
       const snap = JSON.parse(window.sessionStorage.getItem(key as string)!) as {
         nodes: { path: string; kind: string; data?: string }[];
       };
       const data = btoa(String.fromCharCode(...(b as number[])));
+
       snap.nodes = snap.nodes.filter((n) => n.path !== p);
       snap.nodes.push({ path: p as string, kind: 'file', data });
       window.sessionStorage.setItem(key as string, JSON.stringify(snap));
@@ -93,6 +98,7 @@ async function openWithBytes(page: Page, bytes: number[]): Promise<{ cPath: stri
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
   await expect(page.getByRole('heading', { name: 'Contracts file is damaged' })).toBeVisible();
+
   return { cPath };
 }
 
@@ -105,8 +111,10 @@ for (const [name, bytes] of [
     page,
   }) => {
     const { cPath } = await openWithBytes(page, [...bytes]);
+
     await btn(page, 'Start over').click();
     const dlg = page.getByRole('dialog');
+
     await expect(dlg).toContainText(
       'kept next to it as a .bak.json copy; its name will appear after the write',
     );
@@ -115,9 +123,11 @@ for (const [name, bytes] of [
     await expect(btn(page, 'Add contract')).toBeVisible();
     await expect(rows(page)).toHaveCount(0);
     const baks = await bakPaths(page);
+
     expect(baks).toHaveLength(1);
     expect(await bytesOf(page, baks[0]!)).toEqual([...bytes]);
     const c = await diskC(page, cPath, () => true);
+
     expect(c.edges).toEqual({});
   });
 }
@@ -126,6 +136,7 @@ test('R1-1 «Start over» with a failed copy: error shown, C byte for byte as be
   page,
 }) => {
   const { cPath } = await openWithBytes(page, CP1251);
+
   await page.evaluate(() => window.__SSD_TEST__!.failNextWrite('.bak.json'));
   await btn(page, 'Start over').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Start over', exact: true }).click();
@@ -140,7 +151,11 @@ test('R1-1 С-21: a C with a BOM appeared after the read — the copy keeps the 
 }) => {
   const { cPath } = await openWorld(page, { ...tokenWorld(), contracts: null });
   const sw = page.locator('[data-testid=autosave-switch]:visible').first();
-  if ((await sw.getAttribute('aria-checked')) !== 'true') await sw.click();
+
+  if ((await sw.getAttribute('aria-checked')) !== 'true') {
+    await sw.click();
+  }
+
   await expect(sw).toHaveAttribute('aria-checked', 'true');
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
@@ -151,6 +166,7 @@ test('R1-1 С-21: a C with a BOM appeared after the read — the copy keeps the 
     schemaId: (JSON.parse(s!) as { id: string }).id,
     edges: { e_web_auth: [{ id: 'c_sync', form: 'http', method: 'DELETE', path: '/sync' }] },
   });
+
   await page.evaluate(([p, t]) => window.__SSD_TEST__!.putFile(p!, t!), [
     cPath,
     '﻿' + appeared,
@@ -162,6 +178,7 @@ test('R1-1 С-21: a C with a BOM appeared after the read — the copy keeps the 
   await saved(page);
   await expect(page.getByText(/appeared on disk after the contracts were read/)).toBeVisible();
   const baks = await bakPaths(page);
+
   expect(baks).toHaveLength(1);
   expect(await bytesOf(page, baks[0]!)).toEqual([
     0xef,

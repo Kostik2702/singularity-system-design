@@ -30,12 +30,17 @@ const ARROWS: Record<string, readonly [number, number]> = {
  */
 export function nudgedWaypoint(p: Point, key: string, large: boolean): Point | null {
   const dir = ARROWS[key];
-  if (dir === undefined) return null;
+
+  if (dir === undefined) {
+    return null;
+  }
+
   const step = large ? WAYPOINT_LARGE_STEP : SNAP_STEP;
   const to = {
     x: dir[0] === 0 ? p.x : snapToGrid(p.x + dir[0] * step),
     y: dir[1] === 0 ? p.y : snapToGrid(p.y + dir[1] * step),
   };
+
   return limitedMoves([{ from: p, to }])[0]!;
 }
 
@@ -48,19 +53,24 @@ function placed(source: PathAnchor, target: PathAnchor, list: readonly Point[], 
   const before = orthogonalPath(source, target, copy).points;
   let chosen = 0;
   let shortest = Infinity;
+
   for (let k = 0; k <= copy.length; k++) {
     const candidate = [...copy.slice(0, k), p, ...copy.slice(k)];
     const points = orthogonalPath(source, target, candidate).points;
+
     if (samePoints(points, before)) {
       chosen = k;
       break;
     }
+
     const total = polylineLength(points);
+
     if (total < shortest) {
       shortest = total;
       chosen = k;
     }
   }
+
   return [...copy.slice(0, chosen), p, ...copy.slice(chosen)];
 }
 
@@ -91,43 +101,71 @@ function pinned(
 ): Point[] | null {
   // how far along the line each of its points is
   const along = [0];
+
   for (let i = 1; i < points.length; i++) {
     along.push(along[i - 1]! + polylineLength([points[i - 1]!, points[i]!]));
   }
+
   const spots: { along: number; point: Point }[] = [];
   let i = 1;
   let passed = 0;
+
   for (const w of waypoints) {
     let found = -1;
+
     for (; i < points.length; i++) {
       const a = points[i - 1]!;
-      if (!onLeg(a, points[i]!, w)) continue;
+
+      if (!onLeg(a, points[i]!, w)) {
+        continue;
+      }
+
       const here = along[i - 1]! + polylineLength([a, w]);
+
       if (here >= passed) {
         found = here;
         break;
       }
     }
-    if (found < 0) return null;
+
+    if (found < 0) {
+      return null;
+    }
+
     spots.push({ along: found, point: w });
     passed = found;
   }
+
   spots.push({ along: along[leg - 1]! + polylineLength([points[leg - 1]!, p]), point: p });
   const list = () =>
     [...spots].sort((m, n) => m.along - n.along).map(({ point }) => ({ x: point.x, y: point.y }));
+
   for (let tries = 0; tries < points.length; tries++) {
     const bends = list();
     const drawn = orthogonalPath(source, target, bends).points;
-    if (samePoints(drawn, points)) return bends;
+
+    if (samePoints(drawn, points)) {
+      return bends;
+    }
+
     let k = 1;
+
     while (k < points.length - 1 && drawn[k]?.x === points[k]!.x && drawn[k]?.y === points[k]!.y) {
       k++;
     }
+
     // the first corner from where the line parts on that is not a bend yet
-    while (k < points.length - 1 && spots.some((s) => s.along === along[k])) k++;
-    if (k >= points.length - 1) return null;
+    while (k < points.length - 1 && spots.some((s) => s.along === along[k])) {
+      k++;
+    }
+
+    if (k >= points.length - 1) {
+      return null;
+    }
+
     spots.push({ along: along[k]!, point: points[k]! });
   }
+
   return null;
 }
 
@@ -140,12 +178,22 @@ const placeOf = ({ x, y }: Point) => `${x} ${y}`;
 function insideLimit(next: readonly Point[], had: readonly Point[]): Point[] {
   const old = new Set(had.map(placeOf));
   const clamped = next.map((p) => (old.has(placeOf(p)) ? p : clampPoint(p)));
-  if (clamped.every((p, i) => placeOf(p) === placeOf(next[i]!))) return clamped;
+
+  if (clamped.every((p, i) => placeOf(p) === placeOf(next[i]!))) {
+    return clamped;
+  }
+
   const taken = new Set(old);
+
   return clamped.filter((p, i) => {
-    if (old.has(placeOf(next[i]!))) return true;
+    if (old.has(placeOf(next[i]!))) {
+      return true;
+    }
+
     const free = !taken.has(placeOf(p));
+
     taken.add(placeOf(p));
+
     return free;
   });
 }
@@ -176,6 +224,7 @@ export function insertedWaypoints(
   at: Point,
 ): Point[] | null {
   const next = bendOnLine(source, target, waypoints, at);
+
   return next === null ? null : insideLimit(next, waypoints);
 }
 
@@ -189,10 +238,15 @@ function bendOnLine(
   const corners = automatic ? smoothStepCorners(source, target).slice(1, -1) : [];
   const points = orthogonalPath(source, target, automatic ? corners : waypoints).points;
   let best: { distance: number; point: Point; leg: number } | null = null;
+
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1];
     const b = points[i];
-    if (a === undefined || b === undefined) continue;
+
+    if (a === undefined || b === undefined) {
+      continue;
+    }
+
     const horizontal = a.y === b.y;
     const along = horizontal ? at.x : at.y;
     const from = horizontal ? Math.min(a.x, b.x) : Math.min(a.y, b.y);
@@ -200,9 +254,16 @@ function bendOnLine(
     const clamped = Math.min(to, Math.max(from, snapToGrid(along)));
     const point = horizontal ? { x: clamped, y: a.y } : { x: a.x, y: clamped };
     const distance = Math.abs(at.x - point.x) + Math.abs(at.y - point.y);
-    if (best === null || distance < best.distance) best = { distance, point, leg: i };
+
+    if (best === null || distance < best.distance) {
+      best = { distance, point, leg: i };
+    }
   }
-  if (best === null) return null;
+
+  if (best === null) {
+    return null;
+  }
+
   if (!automatic) {
     const { point, leg } = best;
     const ends = [points[leg - 1]!, points[leg]!]
@@ -214,16 +275,26 @@ function bendOnLine(
           Math.abs(at.y - m.y) -
           (Math.abs(at.x - n.x) + Math.abs(at.y - n.y)),
       );
+
     for (const spot of [point, ...ends]) {
       const next = placed(source, target, waypoints, { x: spot.x, y: spot.y });
-      if (samePoints(orthogonalPath(source, target, next).points, points)) return next;
+
+      if (samePoints(orthogonalPath(source, target, next).points, points)) {
+        return next;
+      }
     }
+
     return (
       pinned(source, target, points, waypoints, leg, point) ??
       placed(source, target, waypoints, point)
     );
   }
+
   const alone = [best.point];
-  if (samePoints(orthogonalPath(source, target, alone).points, points)) return alone;
+
+  if (samePoints(orthogonalPath(source, target, alone).points, points)) {
+    return alone;
+  }
+
   return placed(source, target, corners, best.point);
 }

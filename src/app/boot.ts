@@ -12,6 +12,7 @@ export interface BootResult {
 
 function parentDir(path: string): string {
   const index = path.lastIndexOf('/');
+
   return index <= 0 ? '' : path.slice(0, index);
 }
 
@@ -35,10 +36,19 @@ export async function boot(load: PlatformLoader): Promise<BootResult> {
   const platform = await load();
   // saveSettings does not create folders: the config folder may not exist on a first run.
   const dir = parentDir(platform.settingsPath);
-  if (dir !== '') await platform.storage.mkdir(dir);
+
+  if (dir !== '') {
+    await platform.storage.mkdir(dir);
+  }
+
   const { settings, warnings } = await loadSettings(platform.storage, platform.settingsPath);
-  if (settings.projectsRoot === null) await ensureDefaultProjectsRoot(platform);
+
+  if (settings.projectsRoot === null) {
+    await ensureDefaultProjectsRoot(platform);
+  }
+
   applyTheme(settings.theme);
   await setLanguage(settings.language ?? detectLanguage(), STARTUP_LIMIT_MS);
+
   return { platform, settings, warnings };
 }

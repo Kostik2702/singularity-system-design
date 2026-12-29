@@ -25,16 +25,19 @@ const rest = async (s: Stage) => without(await s.w.snap(), MANIFEST, X.file, XC)
 
 describe('S-11 the sheet is in its place: the price and the refusal', () => {
   const Y: Seed = { id: 'sch_y', name: 'y', file: 'schemas/y.json' };
+
   it.each(['field', 'reversal'])(
     'X has x.json and Y X.json, a %s: refused without a call, as before',
     async (edit) => {
       const s = await edited({ seeds: [X, Y, Z] });
+
       await s.w.move(Y.file, 'schemas/X.json');
       await s.w.edit((all) =>
         all.map((e) => (e.id === Y.id ? { ...e, file: 'schemas/X.json' } : e)),
       );
       await s.session.rename(Z.id, 'New');
       const before = await s.w.snap();
+
       s.st.log = [];
       EDITS[edit]!(s);
       await s.save();
@@ -52,10 +55,12 @@ describe('S-11 the sheet is in its place: the price and the refusal', () => {
     ['a rename of Z', 8, (s) => s.session.rename(Z.id, 'New')],
   ])('project.json alone is erased, %s: at most %i calls', async (label, most, act) => {
     const s = await edited();
+
     await s.w.remove(MANIFEST);
     await act(s);
     expect(s.calls().length).toBeLessThanOrEqual(most);
     const own = allWrites(s).filter((c) => c.endsWith(XC));
+
     expect(own).toHaveLength(['a field', 'a reversal'].includes(label) ? 1 : 0);
     await isWhole(s);
     expect((await s.w.places()).map(([id]) => id)).toEqual([X.id, Z.id]);
@@ -76,20 +81,28 @@ it.each<[string, string, readonly string[]]>([
   ['project.json and both files', 'sheet', NONE.all],
 ])('S-20 %s erased, edited: %s: one save puts the pair', async (_label, edit, gone) => {
   const s = await edited();
+
   await erase(s, gone);
   const others = await rest(s);
+
   EDITS[edit]!(s);
   await s.save();
   await isWhole(s);
   expect(await rest(s)).toEqual(others);
-  if (!gone.includes(MANIFEST)) expect(await s.w.places()).toHaveLength(2);
+
+  if (!gone.includes(MANIFEST)) {
+    expect(await s.w.places()).toHaveLength(2);
+  }
+
   await opensAnew(s);
 });
 
 it('S-20 iCloud took x.json away: the sheet of the window lies beside, its file is not touched', async () => {
   const s = await edited();
+
   await erase(s, NONE.x);
   const cloud = text(schemaOf(X.id, 'x', 'from another computer'));
+
   await s.w.put('schemas/.x.json.icloud', cloud);
   s.retitle('f');
   await s.save();
@@ -132,6 +145,7 @@ describe('S-22 the pair is there on every way out', () => {
       async (s) => {
         const { guard, close } = guardOf(s);
         const closing = close();
+
         await until(() => expect(guard.getState().open).toBe(true));
         guard.answer('save');
         await closing.done;
@@ -141,15 +155,21 @@ describe('S-22 the pair is there on every way out', () => {
   ])('%s, autosave %s', async (_label, autosave, go) => {
     const s = await edited({ autosave });
     const before = s.open();
+
     await erase(s, NONE.both);
     s.retitle('f');
     await go(s);
     const { schema, contracts } = before.store.getState();
     const sheet = await jsonAt(s, X.file);
+
     expect(sheet.id).toBe(X.id);
     expect(sheet.edges[0]!.from).toEqual(schema.edges[0]!.from);
     expect((await jsonAt(s, XC)).edges.e_1[0]).toMatchObject({ title: 'f' });
-    if (contracts.kind === 'ready') expect(await jsonAt(s, XC)).toEqual(contracts.doc);
+
+    if (contracts.kind === 'ready') {
+      expect(await jsonAt(s, XC)).toEqual(contracts.doc);
+    }
+
     expect(await s.w.fileOf(X.id)).toBe(X.file);
     await s.w.healthy();
   });
@@ -157,8 +177,10 @@ describe('S-22 the pair is there on every way out', () => {
 
 it('S-23 "Don’t save" puts neither file', async () => {
   const s = await edited();
+
   await erase(s, NONE.both);
   const before = await s.w.snap();
+
   s.retitle('f');
   await discardBy.leave(s);
   expect(allWrites(s)).toEqual([]);
@@ -173,26 +195,37 @@ describe('S-24 any one call fails: "saved" only over the whole pair, the next sa
   )('erased: %s, edited: %s', async (_label, edit, gone) => {
     let refused = 0;
     let n = 0;
+
     for (;;) {
       n += 1;
       const { s, m } = await counted();
+
       await erase(s, gone);
       EDITS[edit]!(s);
       m.arm([], [n]);
       const from = m.events.length;
+
       await s.save();
       const failed = m.events.slice(from).some((e) => e.failed);
+
       m.arm([], []);
-      if (s.status() === 'saved') await liesWhole(s);
-      else {
+
+      if (s.status() === 'saved') {
+        await liesWhole(s);
+      } else {
         refused += 1;
         expect(s.status()).toBe('error');
         await s.save();
       }
+
       await isWhole(s);
       await opensAnew(s);
-      if (!failed) break;
+
+      if (!failed) {
+        break;
+      }
     }
+
     // the loop went through every call of the save
     expect(n - 1).toBeGreaterThanOrEqual(8);
     expect(refused).toBeGreaterThanOrEqual(7);
@@ -205,6 +238,7 @@ describe('S-25 the sheet of a reversal lies there, the rest does not', () => {
     ['project.json is never written', NONE.all, MANIFEST],
   ])('%s: "Don’t save" is open and lets out', async (_label, gone, file) => {
     const s = await edited();
+
     await erase(s, gone);
     s.st.break('writeText', file);
     s.reverse();
@@ -222,11 +256,13 @@ it.each([
   'S-27 "Start over" with %s erased: refused, nothing written; after a save it passes',
   async (_l, gone) => {
     const s = await stage();
+
     await s.w.put(XC, '{ broken');
     await s.open().contracts.enter();
     expect(s.editor().contracts.kind).toBe('blocked');
     await erase(s, gone);
     const before = await s.w.snap();
+
     expect(await s.open().contracts.startOver()).toBeNull();
     expect(await s.w.snap()).toEqual(before);
     expect(await s.copies()).toEqual([]);
@@ -236,9 +272,11 @@ it.each([
     expect((await s.nodeOnDisk()).x).toBe(40);
     expect(await s.w.get(XC)).toBe('{ broken');
     const done = await s.open().contracts.startOver();
+
     expect(done?.copy).toMatch(/\.bak\.json$/);
     expect((await jsonAt(s, XC)).edges).toEqual({});
     const copies = await s.copies();
+
     expect(copies).toHaveLength(1);
     expect(await s.w.get(`schemas/${copies[0]}`)).toBe('{ broken');
   },
@@ -246,6 +284,7 @@ it.each([
 
 it('S-28 an edited sheet is not written unasked by a rename of Z', async () => {
   const s = await edited();
+
   s.move(40);
   await erase(s, NONE.all);
   await s.session.rename(Z.id, 'New');
@@ -262,6 +301,7 @@ it.each<[string, (s: Stage) => Promise<unknown>]>([
   ['deletes Z', (s) => s.session.remove(Z.id)],
 ])('S-29 project.json and both files erased, the person %s: X is whole', async (_label, act) => {
   const s = await edited();
+
   await erase(s, NONE.all);
   expect(await act(s)).toEqual({ ok: true });
   await isWhole(s);
@@ -270,6 +310,7 @@ it.each<[string, (s: Stage) => Promise<unknown>]>([
 
 it('S-30 X moves in the middle of a write of the contracts, no sheet there: the pair lies there', async () => {
   const s = await edited();
+
   s.retitle('f');
   s.afterWrite(() =>
     s.w.edit((all) => all.map((e) => (e.id === X.id ? { ...e, file: 'schemas/new.json' } : e))),
@@ -288,6 +329,7 @@ describe('project.json alone is erased and another schema is touched: nothing be
     remove: (s) => s.session.remove(Z.id),
   };
   const HANDS = ['nothing', 'field', 'sheet', 'reversal'] as const;
+
   it.each(
     Object.keys(TOUCH).flatMap((touch) =>
       HANDS.flatMap((hand) => [true, false].map((autosave) => [touch, hand, autosave] as const)),
@@ -295,14 +337,23 @@ describe('project.json alone is erased and another schema is touched: nothing be
   )('%s of Z, edited: %s, autosave %s', async (touch, hand, autosave) => {
     const s = await edited({ autosave });
     const notices: unknown[] = [];
+
     s.session.subscribe(() => {
       const { notice } = s.session.getSnapshot();
-      if (notice !== null) notices.push(notice);
+
+      if (notice !== null) {
+        notices.push(notice);
+      }
     });
     const before = [await s.w.get(X.file), await s.w.get(XC)];
-    if (hand !== 'nothing') EDITS[hand]!(s);
+
+    if (hand !== 'nothing') {
+      EDITS[hand]!(s);
+    }
+
     await s.w.remove(MANIFEST);
     expect(await TOUCH[touch]!(s)).toEqual({ ok: true });
+
     if (autosave || hand === 'nothing') {
       await until(() => expect(s.status()).toBe('saved'));
       await isWhole(s);
@@ -313,8 +364,10 @@ describe('project.json alone is erased and another schema is touched: nothing be
       expect([await s.w.get(X.file), await s.w.get(XC)]).toEqual(before);
       expect(allWrites(s).filter((c) => c.includes('schemas/x'))).toEqual([]);
     }
+
     const mine = allWrites(s).filter((c) => c.includes('schemas/x'));
     const due = { nothing: [], field: [XC], sheet: [X.file], reversal: [XC, X.file] }[hand];
+
     expect(mine).toEqual(autosave ? due.map((f) => `writeText ${f}`) : []);
     expect(await s.copies()).toEqual([]);
     expect(notices).toEqual([]);
@@ -325,8 +378,10 @@ describe('project.json alone is erased and another schema is touched: nothing be
 
   it('a new schema is refused, as before: X and its files are left alone', async () => {
     const s = await edited();
+
     await s.w.remove(MANIFEST);
     const before = await s.w.snap();
+
     expect(await s.session.create('new')).not.toEqual({ ok: true });
     expect(await s.w.snap()).toEqual(before);
     expect(s.open().schemaId).toBe(X.id);
@@ -343,17 +398,23 @@ describe('a schema without contracts (SSD-855)', () => {
   ])('%s: the sheet is put back, no contracts file is made', async (_label, enter) => {
     const t = await stage();
     const bare = JSON.parse(await t.w.get(X.file)) as { edges: { contractCount?: number }[] };
-    for (const edge of bare.edges) delete edge.contractCount;
+
+    for (const edge of bare.edges) {
+      delete edge.contractCount;
+    }
+
     await t.w.put(X.file, text(bare));
     await t.w.remove(XC);
     t.session.select(Z.id);
     await until(() => expect(t.open().schemaId).toBe(Z.id));
     t.session.select(X.id);
     await until(() => expect(t.open().schemaId).toBe(X.id));
+
     if (enter) {
       await t.open().contracts.enter();
       expect(docOf(t)?.edges).toEqual({});
     }
+
     await t.w.remove(X.file);
     t.move(40);
     await t.save();

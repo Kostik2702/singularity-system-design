@@ -18,16 +18,22 @@ beforeAll(async () => {
 beforeEach(() => {
   added = [];
   const add = window.addEventListener.bind(window) as typeof window.addEventListener;
+
   vi.spyOn(window, 'addEventListener').mockImplementation(
     (type: string, listener: unknown, options?: boolean | AddEventListenerOptions) => {
-      if (type === 'contextmenu') added.push([listener as EventListener, options]);
+      if (type === 'contextmenu') {
+        added.push([listener as EventListener, options]);
+      }
+
       add(type, listener as EventListener, options);
     },
   );
 });
 afterEach(() => {
-  for (const [listener, options] of added)
+  for (const [listener, options] of added) {
     window.removeEventListener('contextmenu', listener, options);
+  }
+
   cleanup();
   document.getSelection()?.removeAllRanges();
   document.body.replaceChildren();
@@ -40,8 +46,10 @@ afterEach(() => {
 
 function put(html: string): HTMLElement {
   const box = document.createElement('div');
+
   box.innerHTML = html;
   document.body.append(box);
+
   return box;
 }
 
@@ -85,11 +93,13 @@ describe('allowsSystemMenu: fields', () => {
   ])('%s', (_name, html, allowed) => {
     const box = put(html);
     const on = box.querySelector('input, textarea, b') ?? box.firstElementChild!;
+
     expect(allowsSystemMenu(on, 5, 5)).toBe(allowed);
   });
 
   it('asks the field at the moment of the click: read-only under a window opened later, and back', () => {
     const field = put('<input>').querySelector('input')!;
+
     expect(allowsSystemMenu(field, 5, 5)).toBe(true);
     field.readOnly = true;
     expect(allowsSystemMenu(field, 5, 5)).toBe(false);
@@ -100,6 +110,7 @@ describe('allowsSystemMenu: fields', () => {
   it('a read-only field under a selection of the whole page stays without the menu', () => {
     const box = put('<p>one</p><input readonly value="two"><p>three</p>');
     const field = box.querySelector('input')!;
+
     document.getSelection()!.selectAllChildren(box);
     document.elementFromPoint = () => box.querySelector('p');
     Range.prototype.getClientRects = () => [new DOMRect(0, 0, 50, 50)] as unknown as DOMRectList;
@@ -116,6 +127,7 @@ describe('allowsSystemMenu: selected text that cannot be selected by hand', () =
     ['the prefixed property only', undefined, 'none', false],
   ])('%s', (_name, plain, prefixed, allowed) => {
     const text = put('<p>words</p>').firstElementChild!;
+
     document.getSelection()!.selectAllChildren(text);
     document.elementFromPoint = () => text;
     Range.prototype.getClientRects = () => [new DOMRect(0, 0, 50, 50)] as unknown as DOMRectList;
@@ -131,6 +143,7 @@ describe('S-8 the ban depends neither on the screen nor on other handlers', () =
   /** The place is refused, the field next to it is not. */
   const expectBan = (place: Element) => {
     const field = put('<input>').querySelector('input')!;
+
     expect(menuRefused(place)).toBe(true);
     expect(menuRefused(field)).toBe(false);
   };
@@ -145,6 +158,7 @@ describe('S-8 the ban depends neither on the screen nor on other handlers', () =
     const Broken = () => {
       throw new Error('broken screen');
     };
+
     render(createElement(ScreenBoundary, { onBack: () => {}, children: createElement(Broken) }));
     expectBan(screen.getByRole('alert'));
     expectBan(screen.getByRole('heading'));
@@ -153,6 +167,7 @@ describe('S-8 the ban depends neither on the screen nor on other handlers', () =
   it('the React tree is taken off the page', () => {
     installSystemMenuGuard();
     const { unmount, container } = render(createElement('p', null, 'x'));
+
     act(() => unmount());
     expect(container.childNodes).toHaveLength(0);
     expectBan(container);
@@ -162,10 +177,12 @@ describe('S-8 the ban depends neither on the screen nor on other handlers', () =
   it('the element under the mouse stops the event, in either phase', () => {
     installSystemMenuGuard();
     const place = put('<p>x</p>').firstElementChild!;
+
     for (const capture of [true, false]) {
       place.addEventListener('contextmenu', (e) => e.stopImmediatePropagation(), capture);
       place.parentElement!.addEventListener('contextmenu', (e) => e.stopPropagation(), capture);
     }
+
     expectBan(place);
   });
 
@@ -206,7 +223,11 @@ describe('S-9 main.tsx installs the listener in the built app only', () => {
     { where: 'in a browser', tauri: false, dev: true, installed: false },
   ])('$where, development $dev: installed $installed', async ({ tauri, dev, installed }) => {
     vi.stubEnv('DEV', dev);
-    if (tauri) Object.assign(window, { __TAURI_INTERNALS__: {} });
+
+    if (tauri) {
+      Object.assign(window, { __TAURI_INTERNALS__: {} });
+    }
+
     await import('./main');
     // already in force when the page is first drawn, and still after it
     expect(seen.atRender).toBe(installed);

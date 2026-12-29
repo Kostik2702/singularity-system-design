@@ -10,6 +10,7 @@ afterEach(cleanup);
 function store(first: string, second: string) {
   const message = (id: string, direction: 'forward' | 'backward', description: string) =>
     ({ id, form: 'async', name: 'OrderCreated', direction, description }) as Contract;
+
   return newStore(
     [
       node('s1', 'service', 'Orders'),
@@ -20,16 +21,20 @@ function store(first: string, second: string) {
     { e1: [message('m1', 'forward', first)], e2: [message('m2', 'backward', second)] },
   );
 }
+
 const chain = { kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] } as const;
 const openers = () => screen.queryAllByRole('button', { name: /^(Contracts|Open on connection) / });
 
 describe('empty chain (FR-81)', () => {
   it('differing descriptions: the warning holds the only two buttons', async () => {
     const onSelectionChange = vi.fn();
+
     mount(store('x', 'y'), chain, { onSelectionChange });
     const note = await screen.findByTestId('contracts-chain-conflicts');
+
     expect(note.textContent).toContain('1 message matches by name but is described differently');
     const buttons = within(note).getAllByRole('button');
+
     expect(buttons.map((b) => b.textContent)).toEqual([
       'Contracts Orders — events',
       'Contracts events — Billing',
@@ -42,6 +47,7 @@ describe('empty chain (FR-81)', () => {
   it('the same description: no warning, the two buttons stay in the empty state', async () => {
     mount(store('x', 'x'), chain);
     const empty = await screen.findByTestId('contracts-empty');
+
     expect(screen.queryByTestId('contracts-chain-conflicts')).toBeNull();
     expect(within(empty).getAllByRole('button')).toEqual(openers());
     expect(openers()).toHaveLength(2);

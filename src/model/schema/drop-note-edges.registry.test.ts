@@ -6,15 +6,27 @@ import type { SchemaFile } from './format';
 // The registry decides; the test flips it so that "note" takes edges and "service" does not.
 // A comparison with the literal 'note' would keep the service edges and drop the note ones.
 const flipped = vi.hoisted(() => ({ on: false }));
+
 vi.mock('../registry', async (importOriginal) => {
   const orig = await importOriginal<typeof import('../registry')>();
+
   return {
     ...orig,
     getNodeType: (key: string) => {
       const def = orig.getNodeType(key);
-      if (!flipped.on) return def;
-      if (key === 'note') return { ...def, takesEdges: true };
-      if (key === 'service') return { ...def, takesEdges: false };
+
+      if (!flipped.on) {
+        return def;
+      }
+
+      if (key === 'note') {
+        return { ...def, takesEdges: true };
+      }
+
+      if (key === 'service') {
+        return { ...def, takesEdges: false };
+      }
+
       return def;
     },
   };
@@ -51,6 +63,7 @@ describe('SSD-272 dropNoteEdges decision table', () => {
     ['n', 'n', 1],
   ] as const)('edge %s -> %s removes %i', (from, to, count) => {
     const { schema, removed } = dropNoteEdges(S([['e', from, to]]));
+
     expect(removed).toBe(count);
     expect(schema.edges).toHaveLength(1 - count);
     expect(Object.keys(schema.layout.edges)).toHaveLength(1 - count);
@@ -64,6 +77,7 @@ describe('SSD-272 dropNoteEdges decision table', () => {
       ['k2', 's', 'a'],
     ]);
     const { schema, removed } = dropNoteEdges(src);
+
     expect(removed).toBe(2);
     const want = {
       ...src,
@@ -73,24 +87,29 @@ describe('SSD-272 dropNoteEdges decision table', () => {
         edges: { k1: { waypoints: [{ x: 0, y: 0 }] }, k2: { waypoints: [{ x: 3, y: 3 }] } },
       },
     };
+
     expect(JSON.stringify(schema)).toBe(JSON.stringify(want));
   });
 
   it('the note node and its layout stay', () => {
     const { schema } = dropNoteEdges(S([['e', 'a', 'n']]));
+
     expect(schema.nodes.map((n) => n.id)).toEqual(['a', 's', 'n', 'm']);
     expect(schema.layout.nodes['n']).toEqual({ x: 2, y: 2 });
   });
 
   it('a layout entry of an edge that does not exist is left as it is', () => {
     const src = S([['e', 'a', 'n']]);
+
     src.layout.edges['orphan'] = { waypoints: [] };
     const { schema } = dropNoteEdges(src);
+
     expect(Object.keys(schema.layout.edges)).toEqual(['orphan']);
   });
 
   it('edge id "__proto__" at a note is removed and Object.prototype stays clean', () => {
     const src = S([['k', 'a', 's']]);
+
     src.edges.push({ id: '__proto__', type: 'http', from: { node: 'a' }, to: { node: 'n' } });
     Object.defineProperty(src.layout.edges, '__proto__', {
       value: { waypoints: [] },
@@ -99,6 +118,7 @@ describe('SSD-272 dropNoteEdges decision table', () => {
       writable: true,
     });
     const { schema, removed } = dropNoteEdges(src);
+
     expect(removed).toBe(1);
     expect(Object.prototype.hasOwnProperty.call(schema.layout.edges, '__proto__')).toBe(false);
     expect(Object.keys(schema.layout.edges)).toEqual(['k']);
@@ -107,6 +127,7 @@ describe('SSD-272 dropNoteEdges decision table', () => {
 
   it('the registry decides, not the type name', () => {
     flipped.on = true;
+
     try {
       const { schema, removed } = dropNoteEdges(
         S([
@@ -114,6 +135,7 @@ describe('SSD-272 dropNoteEdges decision table', () => {
           ['an', 'a', 'n'],
         ]),
       );
+
       expect(removed).toBe(1);
       expect(schema.edges.map((e) => e.id)).toEqual(['an']);
     } finally {

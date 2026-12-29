@@ -49,36 +49,47 @@ async function start(page: Page, lang: Lang = 'ru', settings: Record<string, unk
   await openOld(page, lang, true, settings);
   await installProbe(page, MANIFEST);
 }
+
 const openExport = (page: Page) => tid(page, 'btn-export').first().click();
 const closeExport = async (page: Page) => {
   await tid(page, 'export-cancel').click();
   await expect(tid(page, 'export-panel')).toHaveCount(0);
 };
+
 /** Gives the window the time to have the answer of its own check; asserts nothing, the oracle of each test does. */
 const checked = async (page: Page, reads: number) => {
   const giveUpAt = Date.now() + 1_000;
-  while ((await probe(page)).reads < reads && Date.now() < giveUpAt)
+
+  while ((await probe(page)).reads < reads && Date.now() < giveUpAt) {
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)));
+  }
+
   await page.evaluate(
     () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
   );
 };
+
 async function withheld(page: Page, lang: Lang = 'ru') {
   await expect(tid(page, 'export-foreign-warning')).toHaveText(WARNING[lang]);
   await expect(tid(page, 'export-folder')).toHaveText('');
   await expect(tid(page, 'export-run')).toBeDisabled();
 }
+
 async function offered(page: Page, folder: string) {
   await expect(tid(page, 'export-folder')).toHaveText(folder);
   await expect(tid(page, 'export-foreign-warning')).toHaveCount(0);
   await expect(tid(page, 'export-run')).toBeEnabled();
 }
+
 /** The files of the disk but for the settings, where the chosen folder is remembered. */
 const disk = async (page: Page): Promise<Files> => {
   const all = await diskFiles(page);
+
   delete all[SETTINGS_FILE];
+
   return all;
 };
+
 const added = (after: Files, before: Files) => Object.keys(after).filter((p) => !(p in before));
 
 for (const lang of ['ru', 'uk', 'en'] as const) {
@@ -87,14 +98,20 @@ for (const lang of ['ru', 'uk', 'en'] as const) {
       await start(page, lang, { theme });
       await swap(page, NEW);
       const before = await diskFiles(page);
+
       await openExport(page);
       await withheld(page, lang);
       await expect(tid(page, 'export-choose-folder')).toBeEnabled();
       await expect(tid(page, 'export-cancel')).toBeEnabled();
       await expect(tid(page, 'export-choose-folder')).toHaveAccessibleDescription(WARNING[lang]);
       const html = page.locator('html');
-      if (theme === 'light') await expect(html).toHaveAttribute('data-theme', 'light');
-      else await expect(html).not.toHaveAttribute('data-theme', 'light');
+
+      if (theme === 'light') {
+        await expect(html).toHaveAttribute('data-theme', 'light');
+      } else {
+        await expect(html).not.toHaveAttribute('data-theme', 'light');
+      }
+
       expect(await diskFiles(page)).toEqual(before);
     });
   }
@@ -106,33 +123,45 @@ const S2 = [
   { format: 'svg', whole: false, seeded: false, how: 'удержанным Enter' },
   { format: 'markdown', whole: true, seeded: false, how: 'Enter' },
 ] as const;
+
 for (const row of S2) {
   test(`S-2 ${row.format}${row.whole ? ', весь проект' : ''}: проект подменили под открытым окном, нажали ${row.how}`, async ({
     page,
   }) => {
     await start(page);
+
     if (row.seeded) {
       // in the view "Contracts", which holds those of X: its Markdown needs nothing from the folder (G-10)
       await clickEdge(page, 'e_1');
       await enterContracts(page);
       await expect(tid(page, 'contracts-view')).toContainText('/mine');
     }
+
     await openExport(page);
     await offered(page, EXPORT);
     await checked(page, 1);
     await tid(page, `export-format-${row.format}`).click();
-    if (row.whole)
+
+    if (row.whole) {
       await tid(page, 'export-scope').getByText('Весь проект', { exact: true }).click();
+    }
+
     const outcome = tid(page, 'export-foreign-warning').or(tid(page, 'export-result'));
+
     await swap(page, { ...NEW, ...(row.seeded ? theirs(['x.md', 'x.png', 'x.svg']) : {}) });
     const before = await diskFiles(page);
     const run = tid(page, 'export-run');
-    if (row.how === 'мышью') await run.click();
-    else {
+
+    if (row.how === 'мышью') {
+      await run.click();
+    } else {
       await run.focus();
-      if (row.how === 'пробелом') await page.keyboard.press('Space');
-      else if (row.how === 'Enter') await page.keyboard.press('Enter');
-      else {
+
+      if (row.how === 'пробелом') {
+        await page.keyboard.press('Space');
+      } else if (row.how === 'Enter') {
+        await page.keyboard.press('Enter');
+      } else {
         await page.keyboard.down('Enter');
         await expect(outcome).toBeVisible({ timeout: 20_000 });
         await page.keyboard.down('Enter');
@@ -140,6 +169,7 @@ for (const row of S2) {
         await page.keyboard.up('Enter');
       }
     }
+
     await expect(outcome.or(tid(page, 'export-error'))).toBeVisible({ timeout: 20_000 });
     expect(await diskFiles(page)).toEqual(before);
     expect(await onDisk(page, EXPORT)).toBe(row.seeded);
@@ -162,6 +192,7 @@ for (const pick of [OUT, `${DIR}/docs`]) {
     await withheld(page);
     await tid(page, 'export-format-svg').click();
     const before = await disk(page);
+
     await answerPicker(page, pick);
     await tid(page, 'export-choose-folder').click();
     await offered(page, pick);
@@ -174,11 +205,13 @@ for (const pick of [OUT, `${DIR}/docs`]) {
     await expect(tid(page, 'export-result')).toBeVisible({ timeout: 30_000 });
     await expect(tid(page, 'export-foreign-warning')).toHaveCount(0);
     const after = await disk(page);
+
     expect(added(after, before)).toEqual([`${pick}/x.svg`]);
     expect(after).toMatchObject(before);
     const settings = JSON.parse((await diskFiles(page))[SETTINGS_FILE]!) as {
       exportFolders: Record<string, string>;
     };
+
     expect(settings.exportFolders[DIR]).toBe(pick);
   });
 }
@@ -191,18 +224,23 @@ const S4 = [
   { folder: `${DIR}/docs`, warns: true },
   { folder: `${ROOT}/CHAT/docs`, warns: true },
 ];
+
 for (const { folder, warns } of S4) {
   test(`S-4: запомнена ${folder}, предупреждение ${warns ? 'есть' : 'нет'}`, async ({ page }) => {
     await start(page, 'ru', { exportFolders: { [DIR]: folder } });
     await swap(page, NEW);
     const before = await disk(page);
+
     await openExport(page);
     await checked(page, 1);
+
     if (warns) {
       await withheld(page);
       expect(await disk(page)).toEqual(before);
+
       return;
     }
+
     await offered(page, folder);
     // SVG: it needs no contracts file from the folder (G-10)
     await tid(page, 'export-format-svg').click();
@@ -210,6 +248,7 @@ for (const { folder, warns } of S4) {
     await expect(tid(page, 'export-result')).toBeVisible({ timeout: 30_000 });
     await expect(tid(page, 'export-foreign-warning')).toHaveCount(0);
     const after = await disk(page);
+
     expect(added(after, before)).toEqual([`${folder}/x.svg`]);
     expect(after).toMatchObject(before);
   });
@@ -222,6 +261,7 @@ const STATES: Record<string, string | null | undefined> = {
   'не разбирается': '{',
   'более новой версии': JSON.stringify({ ...JSON.parse(OLD[MANIFEST]!), formatVersion: 99 }),
 };
+
 for (const [state, text] of Object.entries(STATES)) {
   test(`S-5: project.json ${state} - окно и выгрузка прежние`, async ({ page }, info) => {
     await start(page);
@@ -231,6 +271,7 @@ for (const [state, text] of Object.entries(STATES)) {
     await tid(page, 'export-run').click();
     await expect(tid(page, 'export-result')).toBeVisible();
     const own = (await diskFiles(page))[`${EXPORT}/x.md`]!;
+
     expect(own).toContain('Web App');
     await closeExport(page);
     await page.evaluate(
@@ -239,15 +280,21 @@ for (const [state, text] of Object.entries(STATES)) {
           __TAURI_INTERNALS__: { invoke(c: string, a: unknown): Promise<unknown> };
           __FAKE_TAURI__: { put(p: string, t: string): void };
         };
+
         await w.__TAURI_INTERNALS__.invoke('remove_entry', {
           path: `${path!.slice(0, -13)}/export`,
         });
-        if (value === null) await w.__TAURI_INTERNALS__.invoke('remove_entry', { path });
-        else if (value !== undefined) w.__FAKE_TAURI__.put(path!, value);
+
+        if (value === null) {
+          await w.__TAURI_INTERNALS__.invoke('remove_entry', { path });
+        } else if (value !== undefined) {
+          w.__FAKE_TAURI__.put(path!, value);
+        }
       },
       [MANIFEST, text] as const,
     );
     const was = (await probe(page)).reads;
+
     await openExport(page);
     await offered(page, EXPORT);
     await tid(page, 'export-run').click();
@@ -256,6 +303,7 @@ for (const [state, text] of Object.entries(STATES)) {
     await offered(page, EXPORT);
     expect((await diskFiles(page))[`${EXPORT}/x.md`]).toBe(own);
     const reads = (await probe(page)).reads - was;
+
     info.annotations.push({ type: 'reads', description: String(reads) });
     expect(reads).toBeLessThanOrEqual(2);
   });
@@ -264,11 +312,13 @@ for (const [state, text] of Object.entries(STATES)) {
 test('S-6: ответ прошлого открытия, пришедший после нового, не действует', async ({ page }) => {
   await start(page);
   const was = await swap(page, NEW);
+
   await holdNextRead(page);
   await openExport(page);
   await checked(page, 1);
   // control: the held read is the window's own check and nothing is warned before its answer
   const first = await probe(page);
+
   expect(first.reads === 0 || first.held).toBe(true);
   await offered(page, EXPORT);
   await closeExport(page);
@@ -286,6 +336,7 @@ test('L1: запомнена папка вне проекта, потом выб
   await start(page, 'ru', { exportFolders: { [DIR]: OUT } });
   await swap(page, NEW);
   const before = await disk(page);
+
   await openExport(page);
   await checked(page, 1);
   await offered(page, OUT);
@@ -322,6 +373,7 @@ test('L3: Escape и повторные нажатия, пока проверка
   await checked(page, 1);
   await swap(page, NEW);
   const before = await diskFiles(page);
+
   await holdNextRead(page);
   await tid(page, 'export-run').dblclick();
   await tid(page, 'export-run').click({ force: true });
@@ -364,6 +416,7 @@ test('L5: выгрузка удалась, проект подменили, на
   await expect(tid(page, 'export-result')).toBeVisible();
   await swap(page, { ...NEW, ...theirs(['x.md']) });
   const before = await diskFiles(page);
+
   await tid(page, 'export-run').click();
   await withheld(page);
   await expect(tid(page, 'export-result')).toHaveCount(0);
@@ -383,6 +436,7 @@ test('L6: выбор в окне листа не действует в окне 
   await clickEdge(page, 'e_1');
   await enterContracts(page);
   const before = await diskFiles(page);
+
   await openExport(page);
   await withheld(page);
   expect(await diskFiles(page)).toEqual(before);
@@ -394,6 +448,7 @@ for (const found of ['открытием', 'нажатием'] as const) {
   }) => {
     await start(page);
     let was: Files;
+
     if (found === 'открытием') {
       was = await swap(page, NEW);
       await openExport(page);
@@ -404,15 +459,18 @@ for (const found of ['открытием', 'нажатием'] as const) {
       was = await swap(page, NEW);
       await tid(page, 'export-run').click();
     }
+
     await withheld(page);
     await closeExport(page);
     await swap(page, was);
     const before = await disk(page);
+
     await openExport(page);
     await offered(page, EXPORT);
     await tid(page, 'export-run').click();
     await expect(tid(page, 'export-result')).toBeVisible();
     const after = await disk(page);
+
     expect(added(after, before)).toEqual([`${EXPORT}/x.md`]);
     expect(after).toMatchObject(before);
   });

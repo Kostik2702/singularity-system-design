@@ -41,6 +41,7 @@ describe('S-4 an edit at any moment of the creation leaves X open', () => {
     after: 'renamed' as unknown,
     before: 'loaded' as unknown,
   };
+
   it.each([
     ['the file of Z is written', NEW, moved],
     ['project.json is written', MANIFEST, titled],
@@ -48,9 +49,14 @@ describe('S-4 an edit at any moment of the creation leaves X open', () => {
   ])('while %s', async (_, file, change) => {
     const s = await edited();
     const x = s.open();
-    if (file === XC) await takeOut(s, [XC]);
+
+    if (file === XC) {
+      await takeOut(s, [XC]);
+    }
+
     const gate = park(s, file);
     const done = s.session.create('new');
+
     await parkedIn(gate, done);
     change.act(s);
     gate.go();
@@ -72,9 +78,15 @@ describe('S-5 the entry of X came back and X was edited', () => {
     const s = await edited({ autosave: true });
     const x = s.open();
     const contracts = docOf(s);
+
     await takeOut(s, [XC]);
-    if (outcome === 'refused') s.st.break('writeText', XC);
+
+    if (outcome === 'refused') {
+      s.st.break('writeText', XC);
+    }
+
     const { done, go } = await creating(s);
+
     shift(s);
     go();
     expect(await done).toEqual({ ok: true });
@@ -83,12 +95,14 @@ describe('S-5 the entry of X came back and X was edited', () => {
     expect(s.open()).toBe(x);
     expect(place(s)).toEqual(P1);
     expect(await listed(s)).toContain('new');
+
     if (outcome === 'refused') {
       await until(() => expect(s.status()).toBe('error'));
       expect(await s.w.has(XC)).toBe(false);
       s.st.mend();
       await s.save();
     }
+
     await until(() => expect(s.status()).toBe('saved'));
     expect(unsaved(s)).toBe(false);
     expect(await jsonAt(s, XC)).toEqual(contracts);
@@ -100,6 +114,7 @@ it('S-6 the write of X that stayed is refused: the error is of X, not of the cre
   const s = await edited({ autosave: true });
   const x = s.open();
   const { done, go } = await creating(s);
+
   shift(s);
   s.st.break('writeText', X.file);
   go();
@@ -129,8 +144,10 @@ describe('S-7 the node is dropped under the open question', () => {
     const s = await edited();
     const x = s.open();
     const asked = questions(s);
+
     renameNode(s);
     const done = s.session.create('new');
+
     expect(s.question()).not.toBeNull();
     shift(s);
     s.session.answerLeave(answer);
@@ -142,6 +159,7 @@ describe('S-7 the node is dropped under the open question', () => {
     expect(s.question()).toBeNull();
     expect(await onDisk(s)).toEqual(file);
     expect((await listed(s)).filter((n) => n === 'new')).toHaveLength(made ? 1 : 0);
+
     if (answer === 'cancel') {
       expect(s.open()).toBe(x);
       expect([nodeName(s), place(s), unsaved(s)]).toEqual(['Edited', P1, true]);
@@ -153,9 +171,11 @@ it('S-8 an edit after "Don\'t save": X stays with both edits, and the next way o
   const s = await edited();
   const x = s.open();
   const asked = questions(s);
+
   renameNode(s);
   const gate = park(s, NEW);
   const done = s.session.create('new');
+
   s.session.answerLeave('discard');
   await parkedIn(gate, done);
   shift(s);
@@ -214,25 +234,31 @@ describe('S-11 what the person did not change does not keep X, and the calls are
   const CASES: Record<string, () => Promise<Stage>> = {
     'autosave, an edit before the creation is not written yet': async () => {
       const s = await edited({ autosave: true });
+
       shift(s);
       expect(await s.session.create('new')).toEqual({ ok: true });
       expect((await onDisk(s)).place).toEqual(P1);
+
       return s;
     },
     'the contracts of X are read meanwhile, the count of the edge is set by them': async () => {
       const { stage } = await import('./stage');
       const s = await stage();
       const doc = contractsOf(X.id) as unknown as { edges: { e_1: object[] } };
+
       doc.edges.e_1.push({ id: 'c_2', form: 'http', method: 'GET', path: '/two' });
       await s.w.put(XC, text(doc));
       s.st.log = [];
       const x = s.open();
       const count = () => x.store.getState().schema.edges[0]!.contractCount;
+
       expect(count()).toBe(1);
       const read = park(s, XC, 1, 'readText');
       const entering = x.contracts.enter();
+
       await read.reached;
       const { done, go } = await creating(s);
+
       expect(count()).toBe(1);
       read.go();
       await entering;
@@ -240,26 +266,33 @@ describe('S-11 what the person did not change does not keep X, and the calls are
       expect(x.persistence.hasUnsavedChanges()).toBe(false);
       go();
       expect(await done).toEqual({ ok: true });
+
       return s;
     },
     'the entry of X came back, its contracts are written beside it': async () => {
       const s = await edited();
       const contracts = docOf(s);
+
       await takeOut(s, [XC]);
       expect(await s.session.create('new')).toEqual({ ok: true });
       expect(await jsonAt(s, XC)).toEqual(contracts);
+
       return s;
     },
     'no autosave, X is written': async () => {
       const s = await edited();
       const before = await s.w.get(X.file);
+
       expect(await s.session.create('new')).toEqual({ ok: true });
       expect(await s.w.get(X.file)).toBe(before);
+
       return s;
     },
   };
+
   it.each(Object.keys(CASES))('%s', async (name) => {
     const s = await CASES[name]!();
+
     await idle(s);
     expect(openName(s)).toBe('new');
     expect(s.calls()).toEqual(REFERENCE[name]);
@@ -271,6 +304,7 @@ describe('S-12 a click made during the creation runs after it when X stayed', ()
     const s = await edited({ autosave, seeds: [X, A] });
     const x = s.open();
     const { done, go } = await creating(s);
+
     shift(s);
     click(s);
     click(s);
@@ -278,8 +312,10 @@ describe('S-12 a click made during the creation runs after it when X stayed', ()
     expect(s.open()).toBe(x);
     go();
     expect(await done).toEqual({ ok: true });
+
     return { s, x };
   };
+
   const once = async (s: Stage) =>
     expect((await listed(s)).filter((n) => n === 'new')).toHaveLength(1);
   const toProjects = (s: Stage) => s.session.leave();
@@ -287,6 +323,7 @@ describe('S-12 a click made during the creation runs after it when X stayed', ()
 
   it('"Back to projects", autosave: one leave, the shift is in the file', async () => {
     const { s } = await during(true, toProjects);
+
     await until(() => expect(s.onLeave).toHaveBeenCalledTimes(1));
     await idle(s);
     expect(s.onLeave).toHaveBeenCalledTimes(1);
@@ -295,6 +332,7 @@ describe('S-12 a click made during the creation runs after it when X stayed', ()
   });
   it('"Back to projects", no autosave: the question about X, "Don\'t save" leaves once', async () => {
     const { s, x } = await during(false, toProjects);
+
     await until(() => expect(s.question()).not.toBeNull());
     expect(s.question()!.name).toBe('x');
     expect(s.open()).toBe(x);
@@ -306,12 +344,14 @@ describe('S-12 a click made during the creation runs after it when X stayed', ()
   });
   it('the schema Y, autosave: Y is open, the shift is in the file', async () => {
     const { s } = await during(true, toY);
+
     await until(() => expect(s.open().schemaId).toBe(A.id));
     expect((await onDisk(s)).place).toEqual(P1);
     await once(s);
   });
   it('the schema Y, no autosave: the question about X, "Cancel" keeps the shift', async () => {
     const { s, x } = await during(false, toY);
+
     await until(() => expect(s.question()).not.toBeNull());
     expect(s.question()!.name).toBe('x');
     s.session.answerLeave('cancel');
@@ -322,6 +362,7 @@ describe('S-12 a click made during the creation runs after it when X stayed', ()
   });
   it('the schema X itself, no autosave: X as it is, no question, its file is not read', async () => {
     const { s, x } = await during(false, (stage) => stage.session.select(X.id));
+
     await idle(s);
     expect(s.open()).toBe(x);
     expect(place(s)).toEqual(P1);
@@ -335,14 +376,17 @@ describe('S-13 Z is not created after the shift', () => {
   it.each([true, false])('autosave %s', async (autosave) => {
     const s = await edited({ autosave });
     const x = s.open();
+
     s.st.break('writeText', NEW);
     mouse.press();
     const { done, go } = await creating(s);
+
     mouse.move();
     shift(s);
     mouse.release();
     go();
     const result = await done;
+
     await idle(s);
 
     expect(result).toMatchObject({ ok: false, error: { code: expect.any(String) as string } });
@@ -350,8 +394,10 @@ describe('S-13 Z is not created after the shift', () => {
     expect(s.open()).toBe(x);
     expect(place(s)).toEqual(P1);
     expect(await listed(s)).not.toContain('new');
-    if (autosave) await until(async () => expect((await onDisk(s)).place).toEqual(P1));
-    else {
+
+    if (autosave) {
+      await until(async () => expect((await onDisk(s)).place).toEqual(P1));
+    } else {
       expect(unsaved(s)).toBe(true);
       expect((await onDisk(s)).place).toEqual(P0);
     }
@@ -361,10 +407,13 @@ describe('S-13 Z is not created after the shift', () => {
 it('S-15 the shift comes while X is written before the creation: X stays', async () => {
   const s = await edited({ autosave: true });
   const x = s.open();
+
   renameNode(s);
   const gate = park(s, X.file);
+
   mouse.press();
   const done = s.session.create('new');
+
   mouse.move();
   await parkedIn(gate, done);
   shift(s);

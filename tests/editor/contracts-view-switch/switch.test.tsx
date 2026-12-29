@@ -34,17 +34,20 @@ const probe: {
 
 vi.mock('../../../src/canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../src/canvas')>();
+
   function Canvas(props: CanvasProps) {
     useEffect(() => {
       probe.viewports.push(props.initialViewport);
     }, [props.initialViewport]);
     const select = useEditor((state) => state.select);
+
     return (
       <div data-testid="canvas" className="react-flow">
         <button data-testid="pick-e1" onClick={() => select({ nodes: [], edges: ['e1'] })} />
       </div>
     );
   }
+
   return {
     ...original,
     Canvas,
@@ -53,10 +56,12 @@ vi.mock('../../../src/canvas', async (importOriginal) => {
 });
 vi.mock('../../../src/editor', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../src/editor')>();
+
   return {
     ...original,
     EditorProvider: (props: Parameters<typeof EditorProvider>[0]) => {
       probe.store = props.store;
+
       return original.EditorProvider(props);
     },
   };
@@ -77,6 +82,7 @@ async function open(c?: string) {
   const storage = new ScriptedStorage(new MemoryStorage());
   let project: Project = unwrap(await createProject(storage, '/p', 'Chat', { now: NOW }));
   const first = unwrap(await createSchema(storage, project, 'Alpha', { now: NOW }));
+
   project = first.project;
   const schemaId = first.schema.id;
   const schema = blankSchema({
@@ -92,8 +98,10 @@ async function open(c?: string) {
       edges: { e1: { waypoints: [] } },
     },
   });
+
   project = unwrap(await saveSchema(storage, project, schema, { now: NOW }));
   const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
+
   await storage.writeText(
     cPath,
     c ??
@@ -114,6 +122,7 @@ async function open(c?: string) {
     </AppContextProvider>,
   );
   await screen.findByTestId('title-block');
+
   return { storage, cPath, schemaId, store: () => probe.store! };
 }
 
@@ -127,10 +136,12 @@ async function enter() {
   await waitFor(() => expect(inContracts()).not.toBeNull());
   await waitFor(() => expect(sheet()).toBeNull());
 }
+
 async function back() {
   fireEvent.keyDown(document, { key: 'Escape' });
   await waitFor(() => expect(sheet()).not.toBeNull());
 }
+
 const editTitle = (store: EditorStore) =>
   store.getState().dispatch({
     type: 'setContractValue',
@@ -148,6 +159,7 @@ describe('M6: the tone of the "!" pill of a blocked entry button (ux.md: danger;
     await back();
     pickE1();
     const pill = screen.getByTestId('contracts-entry-count');
+
     expect(pill.textContent).toBe('1');
     expect(pill.getAttribute('data-tone')).not.toBe('danger');
     expect(pill.getAttribute('data-tone')).not.toBe('warning');
@@ -164,6 +176,7 @@ describe('M6: the tone of the "!" pill of a blocked entry button (ux.md: danger;
     const pill = await screen.findByText('!', {
       selector: '[data-testid="contracts-entry-count"]',
     });
+
     expect(pill.getAttribute('data-tone')).toBe(tone);
   });
   it('a file of a newer version: "!" in warning', async () => {
@@ -175,6 +188,7 @@ describe('M6: the tone of the "!" pill of a blocked entry button (ux.md: danger;
     const pill = await screen.findByText('!', {
       selector: '[data-testid="contracts-entry-count"]',
     });
+
     expect(pill.getAttribute('data-tone')).toBe('warning');
   });
 });
@@ -198,6 +212,7 @@ describe('M12: the entry button takes the focus on EVERY return (FR-119)', () =>
   it('first and second return both focus the button', async () => {
     await open();
     pickE1();
+
     for (let round = 1; round <= 3; round++) {
       await enter();
       await back();
@@ -211,12 +226,14 @@ describe('M12: the entry button takes the focus on EVERY return (FR-119)', () =>
 describe('M13: Ctrl+S in the contracts view (FR-101)', () => {
   it('writes C, keeps the view and the focus; a plain "s" writes nothing', async () => {
     const w = await open();
+
     pickE1();
     await enter();
     editTitle(w.store());
     const read = async () =>
       JSON.parse(await w.storage.readText(w.cPath)).edges.e1[0].title as string | undefined;
     const save = screen.getByTestId('btn-save');
+
     save.focus();
     fireEvent.keyDown(save, { key: 's', code: 'KeyS' });
     expect(await read()).toBeUndefined();

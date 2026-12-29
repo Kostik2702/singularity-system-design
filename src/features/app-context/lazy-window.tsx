@@ -9,7 +9,9 @@ const loaded = new WeakMap<() => Promise<unknown>, unknown>();
 
 /** A held Enter or space does not press a button of the window of the refusal (G-10). */
 const ignoreRepeat = (event: KeyboardEvent) => {
-  if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
+  if (event.repeat && (event.key === 'Enter' || event.key === ' ')) {
+    event.preventDefault();
+  }
 };
 
 /** A window other than the layer and the window of the refusal, which holds `retry`, is open (G-9). */
@@ -41,29 +43,44 @@ export function LazyWindow<M>({
   const { t } = useTranslation();
   // `swap`: the window of the refusal gives the focus back before the window that came takes it.
   const [phase, setPhase] = useState<'idle' | 'failed' | 'retrying' | 'swap' | 'ready'>('idle');
-  if (!open && phase !== 'idle') setPhase('idle');
+
+  if (!open && phase !== 'idle') {
+    setPhase('idle');
+  }
+
   const code = loaded.get(load) as M | undefined;
   const loading = open && code === undefined && (phase === 'idle' || phase === 'retrying');
   const covering = loading && phase === 'idle';
   const layer = useRef<HTMLDivElement>(null);
   const retry = useRef<HTMLButtonElement>(null);
   const close = useRef(onClose);
+
   useEffect(() => {
     close.current = onClose;
   });
 
   useEffect(() => {
-    if (!loading) return;
+    if (!loading) {
+      return;
+    }
+
     // closed or gone: the answer does nothing, the code is still remembered
     let gone = false;
     /** Shows the answer, unless another window is open by now: then the opening is cancelled (G-9). */
     const answer = (next: 'failed' | 'swap' | 'ready') => {
-      if (gone) return;
-      if (!otherWindow(layer.current, retry.current)) return setPhase(next);
+      if (gone) {
+        return;
+      }
+
+      if (!otherWindow(layer.current, retry.current)) {
+        return setPhase(next);
+      }
+
       // a code that came is drawn closed
       setPhase(next === 'failed' ? 'idle' : 'ready');
       close.current();
     };
+
     load().then(
       (module) => {
         loaded.set(load, module);
@@ -71,22 +88,35 @@ export function LazyWindow<M>({
       },
       () => answer('failed'),
     );
+
     return () => {
       gone = true;
     };
   }, [loading, phase, load]);
 
   useEffect(() => {
-    if (!covering) return;
+    if (!covering) {
+      return;
+    }
+
     // the layer takes no focus, so the keys still reach the page under it
     const onKey = (event: globalThis.KeyboardEvent) => {
-      if (otherWindow(layer.current, null)) return;
-      if (event.key === 'Escape') close.current();
-      else if (!['Tab', 'Enter', ' '].includes(event.key)) return;
+      if (otherWindow(layer.current, null)) {
+        return;
+      }
+
+      if (event.key === 'Escape') {
+        close.current();
+      } else if (!['Tab', 'Enter', ' '].includes(event.key)) {
+        return;
+      }
+
       event.preventDefault();
       event.stopPropagation();
     };
+
     window.addEventListener('keydown', onKey, true);
+
     return () => window.removeEventListener('keydown', onKey, true);
   }, [covering]);
 
@@ -94,18 +124,24 @@ export function LazyWindow<M>({
     if (phase === 'failed') {
       // after the window of the refusal took the focus itself, and remembered where it was
       const timer = setTimeout(() => retry.current?.focus(), 0);
+
       return () => clearTimeout(timer);
     }
+
     if (phase === 'swap') {
       // two ticks: the window of the refusal gives the focus back after the first one
       let timer = setTimeout(() => {
         timer = setTimeout(() => setPhase('ready'), 0);
       }, 0);
+
       return () => clearTimeout(timer);
     }
   }, [phase]);
 
-  if (code !== undefined && phase !== 'swap') return children(code);
+  if (code !== undefined && phase !== 'swap') {
+    return children(code);
+  }
+
   return (
     <>
       {covering
@@ -125,7 +161,10 @@ export function LazyWindow<M>({
       <Dialog
         open={phase === 'failed' || phase === 'retrying'}
         onOpenChange={(next) => {
-          if (next) return;
+          if (next) {
+            return;
+          }
+
           setPhase('idle');
           onClose();
         }}

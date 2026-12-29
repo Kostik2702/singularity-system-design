@@ -27,17 +27,21 @@ export async function stage(
 ) {
   const seeds = options.seeds ?? [X, Z];
   const w = await memoryWorld(seeds);
+
   for (const seed of seeds) {
     const schema = schemaOf(seed.id, seed.name) as unknown as { edges: object[] };
+
     schema.edges = schema.edges.map((e) => ({ ...e, contractCount: 1 }));
     await w.put(seed.file, text(schema));
     const contracts = contractsOf(seed.id) as unknown as { edges: Record<string, object[]> };
+
     contracts.edges.e_1 = contracts.edges.e_1!.map((c) => ({
       ...c,
       responsibility: { from: 'A' },
     }));
     await w.put(contractsFileOf(seed.file), text(contracts));
   }
+
   const { st, project } = await w.open();
   const onLeave = vi.fn();
   const session = createProjectSession({
@@ -46,6 +50,7 @@ export async function stage(
     getAutosave: () => options.autosave ?? false,
     onLeave,
   });
+
   session.start();
   await until(() => expect(session.getSnapshot().session).not.toBeNull());
   const open = () => session.getSnapshot().session!;
@@ -53,6 +58,7 @@ export async function stage(
   const dispatch = (command: unknown) =>
     expect(editor().dispatch(command as never)).toMatchObject({ ok: true });
   const json = async (file: string) => JSON.parse(await w.get(file)) as never;
+
   return {
     w,
     st,
@@ -64,6 +70,7 @@ export async function stage(
     status: () => open().persistence.status,
     error: () => {
       const { lastError } = open().persistence;
+
       return (lastError as { projectError?: { code: string; path?: string } } | null)?.projectError;
     },
     save: () => open().persistence.save(),
@@ -72,6 +79,7 @@ export async function stage(
     async leave() {
       session.leave();
       await until(() => expect(session.getSnapshot().leaveQuestion).not.toBeNull());
+
       return session.getSnapshot().leaveQuestion!;
     },
     retitle: (value: string) =>
@@ -86,8 +94,12 @@ export async function stage(
     reverse: () => dispatch({ type: 'reverseEdge', id: 'e_1' }),
     /** The title of the contract as it lies on the disk; null when it is not there. */
     async titleOnDisk(file = XC): Promise<string | null> {
-      if (!(await w.has(file))) return null;
+      if (!(await w.has(file))) {
+        return null;
+      }
+
       const doc: { edges: { e_1?: { title?: string }[] } } = await json(file);
+
       return doc.edges.e_1?.[0]?.title ?? null;
     },
     async nodeOnDisk(file = X.file): Promise<{ x: number; y: number }> {
@@ -96,9 +108,13 @@ export async function stage(
     },
     /** Both files of X: which way the edge goes, and which end the contract names. */
     async pair(): Promise<{ from: string; responsibility: string } | null> {
-      if (!(await w.has(X.file)) || !(await w.has(XC))) return null;
+      if (!(await w.has(X.file)) || !(await w.has(XC))) {
+        return null;
+      }
+
       const schema: { edges: { from: { node: string } }[] } = await json(X.file);
       const doc: { edges: { e_1: { responsibility: { from: string } }[] } } = await json(XC);
+
       return {
         from: schema.edges[0]!.from.node,
         responsibility: doc.edges.e_1[0]!.responsibility.from,
@@ -113,16 +129,19 @@ export async function stage(
       st.before('readText', 'project.json', pass * 2, async () => void (await act())),
   };
 }
+
 export type Stage = Awaited<ReturnType<typeof stage>>;
 
 /** The stage with the contracts loaded, edited and saved once by this window. */
 export async function edited(options: Parameters<typeof stage>[0] = {}): Promise<Stage> {
   const s = await stage(options);
+
   await s.open().contracts.enter();
   s.retitle('loaded');
   await s.save();
   expect(s.status()).toBe('saved');
   expect(await s.titleOnDisk()).toBe('loaded');
   s.st.log = [];
+
   return s;
 }

@@ -20,8 +20,13 @@ afterEach(cleanup);
 
 async function slowList(names: string[], strict = false) {
   const storage = new ScriptedStorage(new MemoryStorage());
+
   await storage.mkdir(ROOT);
-  for (const name of names) await createProject(storage, ROOT, name);
+
+  for (const name of names) {
+    await createProject(storage, ROOT, name);
+  }
+
   const held = storage.hold('list', ROOT);
   const value = fakeAppContext({ storage, projectsRoot: ROOT });
   const onOpen = vi.fn();
@@ -30,15 +35,19 @@ async function slowList(names: string[], strict = false) {
       <ProjectsScreen onOpen={onOpen} />
     </AppContextProvider>
   );
+
   render(strict ? <StrictMode>{view}</StrictMode> : view);
+
   if (strict) {
     // The first run of StrictMode took the hold and was cancelled; the second one reads at once.
     held.release();
   }
+
   const release = async () => {
     held.release();
     await waitFor(() => expect(screen.queryByText('Loading…')).toBeNull());
   };
+
   return { release, onOpen };
 }
 
@@ -54,6 +63,7 @@ describe('SSD-907: focus and the windows above a list being read', () => {
     async (names) => {
       const user = userEvent.setup();
       const { release } = await slowList(names);
+
       await user.click(header());
       await user.keyboard('Ab');
       await release();
@@ -67,10 +77,13 @@ describe('SSD-907: focus and the windows above a list being read', () => {
   it('focuses the first row without scrolling the list to it', async () => {
     const { release } = await slowList(['Alpha']);
     const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+
     await release();
     const row = screen.getByTestId('project-row');
+
     expect(document.activeElement).toBe(row);
     const call = focus.mock.contexts.indexOf(row);
+
     expect(focus.mock.calls[call]).toEqual([{ preventScroll: true }]);
     focus.mockRestore();
   });
@@ -78,9 +91,11 @@ describe('SSD-907: focus and the windows above a list being read', () => {
   it('marks as expanded only the button that opened the window', async () => {
     const user = userEvent.setup();
     const { release } = await slowList([]);
+
     await release();
     const empty = screen.getByTestId('create-project-empty');
     const top = header();
+
     await user.click(empty);
     expect(empty.getAttribute('aria-expanded')).toBe('true');
     expect(top.getAttribute('aria-expanded')).toBe('false');
@@ -92,8 +107,10 @@ describe('SSD-907: focus and the windows above a list being read', () => {
   it('leaves the focus the person put on a button', async () => {
     const user = userEvent.setup();
     const { release } = await slowList(['Alpha']);
+
     await user.tab();
     const gear = document.activeElement;
+
     expect(gear).not.toBe(document.body);
     await release();
     expect(document.activeElement).toBe(gear);
@@ -104,9 +121,15 @@ describe('SSD-907: focus and the windows above a list being read', () => {
     async (way) => {
       const user = userEvent.setup();
       const { release } = await slowList(['Alpha']);
+
       await user.click(header());
-      if (way === 'cancel') await user.click(screen.getByRole('button', { name: 'Cancel' }));
-      else await user.keyboard('{Escape}');
+
+      if (way === 'cancel') {
+        await user.click(screen.getByRole('button', { name: 'Cancel' }));
+      } else {
+        await user.keyboard('{Escape}');
+      }
+
       await settle();
       expect(document.activeElement).toBe(header());
       await release();
@@ -117,9 +140,11 @@ describe('SSD-907: focus and the windows above a list being read', () => {
   it('gives a row no focus, not even for a moment, when the window returns it to its button', async () => {
     const user = userEvent.setup();
     const { release } = await slowList(['Alpha']);
+
     await user.click(header());
     await release();
     const focused = vi.fn();
+
     screen.getByTestId('project-row').addEventListener('focus', focused);
     await user.keyboard('{Escape}');
     await settle();
@@ -129,6 +154,7 @@ describe('SSD-907: focus and the windows above a list being read', () => {
 
   it('returns the focus to the button in StrictMode as well', async () => {
     const user = userEvent.setup();
+
     await slowList(['Alpha'], true);
     await screen.findByTestId('project-row');
     await user.click(header());
@@ -140,6 +166,7 @@ describe('SSD-907: focus and the windows above a list being read', () => {
   it('keeps the window when the button that opened it is gone, then focuses the first row', async () => {
     const user = userEvent.setup();
     const storage = new ScriptedStorage(new MemoryStorage());
+
     await storage.mkdir('/empty');
     await createProject(storage, ROOT, 'Alpha');
     const view = (root: string) => (
@@ -150,11 +177,13 @@ describe('SSD-907: focus and the windows above a list being read', () => {
     const { rerender } = render(view('/empty'));
     const empty = await screen.findByTestId('create-project-empty');
     const held = storage.hold('list', ROOT);
+
     rerender(view(ROOT));
     await user.click(empty);
     await user.keyboard('Ab');
     held.release();
     const row = await screen.findByTestId('project-row');
+
     await settle();
     await user.keyboard('cd');
     expect(nameField().value).toBe('Abcd');

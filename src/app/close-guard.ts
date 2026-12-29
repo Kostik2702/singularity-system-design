@@ -69,6 +69,7 @@ type Failure = ReturnType<NonNullable<UnsavedWork['failure']>>;
 /** The failed write as the question tells it; work without `failure` speaks of the schema. */
 const failureOf = (work: UnsavedWork): Failure => {
   const error = work.lastError();
+
   return work.failure?.() ?? (error && { error, contracts: false });
 };
 
@@ -89,7 +90,10 @@ export function createCloseGuard({
 
   const set = (next: CloseGuardState) => {
     state = next;
-    for (const listener of [...listeners]) listener();
+
+    for (const listener of [...listeners]) {
+      listener();
+    }
   };
 
   /** The usual question about unsaved changes, or (with `busy`) the wait for its answer to be done. */
@@ -111,6 +115,7 @@ export function createCloseGuard({
         ? usual(failure, linkedHalfSaved)
         : { open: true, busy: false, error: failure?.error ?? null, kind },
     );
+
     return new Promise((resolve) => {
       waiting = resolve;
     });
@@ -125,24 +130,37 @@ export function createCloseGuard({
     idle: CloseGuardState,
   ): Promise<{ done: true; value: T } | { done: false }> => {
     const outcome = pending.then((value) => ({ done: true as const, value }));
+
     for (;;) {
       let timer: ReturnType<typeof setTimeout> | undefined;
       const limit = new Promise<'slow'>((resolve) => {
         timer = setTimeout(() => resolve('slow'), CLOSE_WAIT_LIMIT_MS);
       });
       let first;
+
       try {
         first = await Promise.race([outcome, limit]);
       } finally {
         clearTimeout(timer);
       }
-      if (first !== 'slow') return first;
+
+      if (first !== 'slow') {
+        return first;
+      }
+
       // The wait may end while the question is open: then the question is moot.
       const answer = await Promise.race([ask(null, 'slow'), outcome]);
+
       waiting = null;
       set(idle);
-      if (typeof answer === 'object') return answer;
-      if (answer === 'discard') return { done: false };
+
+      if (typeof answer === 'object') {
+        return answer;
+      }
+
+      if (answer === 'discard') {
+        return { done: false };
+      }
     }
   };
 
@@ -152,20 +170,27 @@ export function createCloseGuard({
    * `preventDefault()`, before `decide` returns.
    */
   const closing = (work: UnsavedWork | null) => {
-    if (work === null) return;
+    if (work === null) {
+      return;
+    }
+
     work.freeze();
     frozenWork.add(work);
   };
 
   const decide = async (request: CloseRequest): Promise<void> => {
     const asked = getWork();
+
     // Before anything that may move the focus. Let go again unless the window is going: "Cancel" keeps the
     // text in the field, and the discard of a group > 1 draft is the window going away with it.
     asked?.holdDrafts?.();
+
     try {
       await decideHeld(request, asked);
     } finally {
-      if (asked !== null && !frozenWork.has(asked)) asked.releaseDrafts?.();
+      if (asked !== null && !frozenWork.has(asked)) {
+        asked.releaseDrafts?.();
+      }
     }
   };
 
@@ -179,75 +204,110 @@ export function createCloseGuard({
       (async () => {
         await whenIdle?.();
         const current = getWork();
+
         await current?.flush();
+
         return current;
       })(),
       CLOSED,
     );
+
     if (!waited.done) {
       closing(getWork());
+
       return;
     }
+
     const work = waited.value;
-    if (work === null) return;
+
+    if (work === null) {
+      return;
+    }
 
     // An operation that failed after the request: its notice is on a screen that is about to go away.
     const failed = work === asked ? (work.operationError?.() ?? null) : null;
+
     if (failed !== null && failed !== failedBefore) {
       const answer = await ask({ error: failed, contracts: false }, 'operation');
+
       if (answer === 'cancel') {
         request.preventDefault();
+
         return;
       }
     }
+
     if (!work.hasUnsavedChanges()) {
       closing(work);
+
       return;
     }
 
     let failure = getAutosave() ? failureOf(work) : null;
+
     for (;;) {
       // Read at each question: a failed save may leave half of a linked step, or the retry may finish it
       let halfSaved = work.linkedHalfSaved?.() === true;
       const answered = ask(failure, undefined, halfSaved);
       // A save may run under the question (Ctrl+S, the timer): its end changes what the question says (FR-8)
       const unwatch = work.onWritesEnd?.(() => {
-        if (waiting === null) return;
+        if (waiting === null) {
+          return;
+        }
+
         halfSaved = work.linkedHalfSaved?.() === true;
         set(usual(failureOf(work), halfSaved));
       });
       const answer = await answered;
+
       unwatch?.();
+
       if (answer === 'cancel') {
         request.preventDefault();
+
         return;
       }
+
       const busy = usual(null, halfSaved, true);
+
       if (answer === 'discard') {
         // No new write from here on; the one under way is waited for, and the disk is looked at after it
         const hold = work.holdWrites?.();
-        if (hold !== undefined) releases.add(hold.release);
+
+        if (hold !== undefined) {
+          releases.add(hold.release);
+        }
+
         if (hold?.done) {
           set(busy);
+
           if (!(await patiently(hold.done, busy)).done) {
             closing(work);
+
             return;
           }
         }
+
         if (work.linkedHalfSaved?.() !== true) {
           closing(work);
+
           return;
         }
+
         // half of a linked step is on disk now: asked again, without "Don't save"
         hold?.release();
         failure = failureOf(work);
         continue;
       }
+
       set(busy);
+
       if (!(await patiently(work.save(), busy)).done || !work.hasUnsavedChanges()) {
         closing(work);
+
         return;
       }
+
       failure = failureOf(work);
     }
   };
@@ -256,14 +316,25 @@ export function createCloseGuard({
     getState: () => state,
     subscribe(listener) {
       listeners.add(listener);
+
       return () => listeners.delete(listener);
     },
     answer(answer) {
-      if (!state.open || state.busy || waiting === null) return;
-      if (!ACCEPTED[state.kind ?? 'unsaved'].includes(answer)) return;
+      if (!state.open || state.busy || waiting === null) {
+        return;
+      }
+
+      if (!ACCEPTED[state.kind ?? 'unsaved'].includes(answer)) {
+        return;
+      }
+
       // The window must not go while half of a linked step is on disk, however the answer came
-      if (answer === 'discard' && state.linkedHalfSaved) return;
+      if (answer === 'discard' && state.linkedHalfSaved) {
+        return;
+      }
+
       const resolve = waiting;
+
       waiting = null;
       resolve(answer);
     },
@@ -271,14 +342,21 @@ export function createCloseGuard({
       if (deciding) {
         // The first request is still being decided: this one must neither ask again nor close.
         request.preventDefault();
+
         return;
       }
+
       // Decided already, and this screen has taken no edit of the schema since: the window closes with no new
       // question. A rename or a setting begun meanwhile is not waited for: the first call may cut it off as well.
       // Another screen's work, opened meanwhile, is not frozen and is asked about.
       const current = getWork();
-      if (current !== null && frozenWork.has(current)) return;
+
+      if (current !== null && frozenWork.has(current)) {
+        return;
+      }
+
       deciding = true;
+
       try {
         await decide(request);
       } catch (error) {
@@ -292,17 +370,30 @@ export function createCloseGuard({
     },
     onBeforeUnload(event) {
       const work = getWork();
-      if (work === null || !work.hasUnsavedChanges()) return;
+
+      if (work === null || !work.hasUnsavedChanges()) {
+        return;
+      }
+
       // Cannot wait here: start the write and warn while anything is unsaved.
-      if (getAutosave()) void work.flush();
+      if (getAutosave()) {
+        void work.flush();
+      }
+
       event.preventDefault();
       event.returnValue = '';
     },
     onCloseFailed() {
       const frozen = [...frozenWork];
+
       frozenWork.clear();
-      for (const release of releases) release();
+
+      for (const release of releases) {
+        release();
+      }
+
       releases.clear();
+
       for (const work of frozen) {
         work.unfreeze();
         work.releaseDrafts?.();

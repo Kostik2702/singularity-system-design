@@ -14,8 +14,10 @@ describe('CodeBlock', () => {
   it('pre с текстом примера, подпись и метка в figcaption', () => {
     render(<CodeBlock caption="Body" label="json" code={'{\n  "a": 1\n}'} />);
     const pre = document.querySelector('pre');
+
     expect(pre?.textContent).toBe('{\n  "a": 1\n}');
     const caption = document.querySelector('figcaption');
+
     expect(caption?.textContent).toContain('Body');
     expect(caption?.textContent).toContain('json');
   });
@@ -23,6 +25,7 @@ describe('CodeBlock', () => {
   it('pre в порядке табуляции и с ограничением высоты', () => {
     render(<CodeBlock caption="Body" code="x" codeLabel="Body code" />);
     const pre = screen.getByRole('region', { name: 'Body code' });
+
     expect(pre.tagName).toBe('PRE');
     expect(pre.tabIndex).toBe(0);
     expect(pre.className).toContain('max-h-65');
@@ -33,12 +36,14 @@ describe('CodeBlock', () => {
     render(<CodeBlock caption="Body" code="x" />);
     expect(screen.queryByRole('region')).toBeNull();
     const pre = document.querySelector('pre');
+
     expect(pre?.hasAttribute('role')).toBe(false);
     expect(pre?.hasAttribute('aria-label')).toBe(false);
   });
 
   it('кнопка копирования отдаёт текст обработчику', async () => {
     const onCopy = vi.fn();
+
     render(<CodeBlock caption="Body" code="payload" copyLabel="Copy" onCopy={onCopy} />);
     await userEvent.click(screen.getByRole('button', { name: 'Copy' }));
     expect(onCopy).toHaveBeenCalledWith('payload');
@@ -46,6 +51,7 @@ describe('CodeBlock', () => {
 
   it('без обработчика копирует в буфер обмена, отказ буфера не падает', async () => {
     const writeText = vi.fn().mockRejectedValue(new Error('denied'));
+
     vi.stubGlobal('navigator', { clipboard: { writeText } });
     render(<CodeBlock caption="Body" code="payload" copyLabel="Copy" />);
     await userEvent.click(screen.getByRole('button', { name: 'Copy' }));
@@ -76,6 +82,7 @@ describe('CodeBlock', () => {
       expect(screen.getByRole('button').textContent).toBe('Copy');
       await press();
       const button = screen.getByRole('button');
+
       expect(button.textContent).toBe('Copied');
       expect(button.closest('[aria-live="polite"]')).not.toBeNull();
       act(() => vi.advanceTimersByTime(1999));
@@ -115,10 +122,12 @@ describe('CodeBlock', () => {
       vi.useFakeTimers();
       const error = vi.spyOn(console, 'error').mockImplementation(() => {});
       let resolve: () => void = () => {};
+
       vi.stubGlobal('navigator', {
         clipboard: { writeText: () => new Promise<void>((r) => (resolve = r)) },
       });
       const view = render(<CodeBlock caption="Body" code="payload" {...labels} />);
+
       await press();
       view.unmount();
       await act(async () => resolve());
@@ -128,6 +137,7 @@ describe('CodeBlock', () => {
         clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
       });
       const second = render(<CodeBlock caption="Body" code="payload" {...labels} />);
+
       await press();
       expect(vi.getTimerCount()).toBe(1);
       second.unmount();
@@ -145,6 +155,7 @@ describe('CodeBlock', () => {
       expect(screen.getByRole('button', { name: 'Copy: Body' }).textContent).toBe('Copy');
       await press();
       const button = screen.getByRole('button');
+
       expect(button.hasAttribute('aria-label')).toBe(false);
       expect(button.textContent).toBe('Copied');
       expect(screen.getByRole('button', { name: 'Copied' })).toBe(button);
@@ -182,6 +193,7 @@ describe('CodeBlock', () => {
     it('свой onCopy: отклика нет', async () => {
       vi.useFakeTimers();
       const onCopy = vi.fn();
+
       render(<CodeBlock caption="Body" code="payload" onCopy={onCopy} {...labels} />);
       await press();
       expect(onCopy).toHaveBeenCalledWith('payload');

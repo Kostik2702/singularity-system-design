@@ -29,37 +29,54 @@ const END_MARGIN = HANDLE_SIZE / 2;
  */
 export function ghostPositions(points: readonly Point[], label: LabelBox | null): Point[] {
   const ghosts: Point[] = [];
+
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1]!;
     const b = points[i]!;
     const horizontal = a.y === b.y;
-    if (!horizontal && a.x !== b.x) continue;
+
+    if (!horizontal && a.x !== b.x) {
+      continue;
+    }
+
     const [from, to] = horizontal ? [a.x, b.x] : [a.y, b.y];
     const lo = Math.min(from, to) + END_MARGIN;
     const hi = Math.max(from, to) - END_MARGIN;
-    if (lo > hi) continue;
+
+    if (lo > hi) {
+      continue;
+    }
+
     const mid = (Math.min(from, to) + Math.max(from, to)) / 2;
     const candidates = [snapToGrid(mid)];
+
     if (label !== null) {
       const cross = horizontal ? a.y : a.x;
       const [centre, across, along] = horizontal
         ? [label.y, label.height, label.width]
         : [label.x, label.width, label.height];
+
       if (Math.abs(cross - centre) < across / 2 + CLEARANCE) {
         const middle = horizontal ? label.x : label.y;
+
         candidates.push(
           Math.floor((middle - along / 2 - CLEARANCE) / SNAP_STEP) * SNAP_STEP,
           Math.ceil((middle + along / 2 + CLEARANCE) / SNAP_STEP) * SNAP_STEP,
         );
       }
     }
+
     const free = candidates
       .filter((t) => t >= lo && t <= hi)
       .filter((t) => label === null || !coveredBy(label, horizontal, horizontal ? a.y : a.x, t))
       .sort((m, n) => Math.abs(m - mid) - Math.abs(n - mid));
     const t = free[0];
-    if (t !== undefined) ghosts.push(horizontal ? { x: t, y: a.y } : { x: a.x, y: t });
+
+    if (t !== undefined) {
+      ghosts.push(horizontal ? { x: t, y: a.y } : { x: a.x, y: t });
+    }
   }
+
   return ghosts;
 }
 
@@ -67,6 +84,7 @@ export function ghostPositions(points: readonly Point[], label: LabelBox | null)
 function coveredBy(label: LabelBox, horizontal: boolean, cross: number, t: number): boolean {
   const x = horizontal ? t : cross;
   const y = horizontal ? cross : t;
+
   return (
     Math.abs(x - label.x) < label.width / 2 + CLEARANCE &&
     Math.abs(y - label.y) < label.height / 2 + CLEARANCE
@@ -108,9 +126,13 @@ export function WaypointGhosts({
   const { t } = useTranslation();
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cancel = () => {
-    if (pending.current !== null) clearTimeout(pending.current);
+    if (pending.current !== null) {
+      clearTimeout(pending.current);
+    }
+
     pending.current = null;
   };
+
   // a ghost that goes away (the edge is deselected) takes its waiting click with it
   useEffect(() => cancel, []);
   // a ghost that would lie in the area of a handle is left out: the handle is what the pointer must find there
@@ -122,9 +144,12 @@ export function WaypointGhosts({
   const keys = ghosts.map((g) => {
     const at = `${g.x},${g.y}`;
     const n = seen.get(at) ?? 0;
+
     seen.set(at, n + 1);
+
     return `${at}#${n}`;
   });
+
   return (
     <>
       {ghosts.map((point, index) => (
@@ -141,7 +166,11 @@ export function WaypointGhosts({
           onClick={(event: MouseEvent<SVGGElement>) => {
             event.stopPropagation();
             cancel();
-            if (event.detail > 1) return;
+
+            if (event.detail > 1) {
+              return;
+            }
+
             pending.current = setTimeout(() => {
               pending.current = null;
               onAdd(point);

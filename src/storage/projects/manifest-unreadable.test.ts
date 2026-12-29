@@ -33,6 +33,7 @@ async function setup(): Promise<Fixture> {
   const storage = new ScriptedStorage(new MemoryStorage());
   const created = unwrap(await createProject(storage, ROOT, 'Chat App', at(T0)));
   const { project, schema } = unwrap(await createSchema(storage, created, 'Orders', at(T0)));
+
   return { storage, project, schema, good: await storage.readText(MANIFEST) };
 }
 
@@ -55,8 +56,10 @@ interface Breakage {
 
 const withEntries = (good: string, entries: unknown[]): string => {
   const raw = JSON.parse(good) as { schemas: unknown[] };
+
   return JSON.stringify({ ...raw, schemas: [...raw.schemas, ...entries] });
 };
+
 const text =
   (make: (good: string) => string): Breakage['apply'] =>
   (storage, good) =>
@@ -116,18 +119,26 @@ async function snapshot(storage: StorageAdapter): Promise<Record<string, string>
   const walk = async (dir: string): Promise<void> => {
     for (const entry of await storage.list(dir)) {
       const path = storage.join(dir, entry.name);
+
       if (entry.kind === 'dir') {
         out[`${path}/`] = '';
         await walk(path);
-      } else out[path] = new TextDecoder().decode(await bytesOf(storage, path));
+      } else {
+        out[path] = new TextDecoder().decode(await bytesOf(storage, path));
+      }
     }
   };
+
   await walk(DIR);
+
   return out;
 }
 
 function refusal(result: ProjectResult<unknown> | { ok: false; error: unknown }) {
-  if (result.ok) throw new Error('expected a refusal');
+  if (result.ok) {
+    throw new Error('expected a refusal');
+  }
+
   return result.error;
 }
 
@@ -136,6 +147,7 @@ describe.each(BREAKAGES)('project.json is unreadable: $name', ({ reason, apply }
 
   it('saveSchema: the schema file is written (newer_version: nothing), project.json is not', async () => {
     const { storage, project, schema, good } = await setup();
+
     await apply(storage, good);
     const before = await snapshot(storage);
     const changed = { ...schema, kind: 'changed' };
@@ -143,6 +155,7 @@ describe.each(BREAKAGES)('project.json is unreadable: $name', ({ reason, apply }
     const result = await saveSchema(storage, project, changed, at(T1));
 
     const error = refusal(result);
+
     if (reason === 'newer_version') {
       expect(error).toEqual(refused);
       expect(await snapshot(storage)).toEqual(before);
@@ -160,6 +173,7 @@ describe.each(BREAKAGES)('project.json is unreadable: $name', ({ reason, apply }
 
   it('createSchema: not a byte is written, no orphan schema file', async () => {
     const { storage, project, good } = await setup();
+
     await apply(storage, good);
     const before = await snapshot(storage);
 
@@ -171,6 +185,7 @@ describe.each(BREAKAGES)('project.json is unreadable: $name', ({ reason, apply }
 
   it('renameSchema: not a single write call, the schema file is not written and put back', async () => {
     const { storage, project, schema, good } = await setup();
+
     await apply(storage, good);
     const before = await snapshot(storage);
     const start = storage.log.length;
@@ -184,6 +199,7 @@ describe.each(BREAKAGES)('project.json is unreadable: $name', ({ reason, apply }
 
   it('deleteSchema: no file is removed, project.json is not touched', async () => {
     const { storage, project, schema, good } = await setup();
+
     await apply(storage, good);
     const before = await snapshot(storage);
 
@@ -198,6 +214,7 @@ describe.each(BREAKAGES)('project.json is unreadable: $name', ({ reason, apply }
     ['absent', { kind: 'absent' }],
   ] as const)('saveContracts (base %s): nothing written, no copy', async (_, base) => {
     const { storage, project, schema, good } = await setup();
+
     // a file of C is on disk: with a base other than `ours` it would be copied aside before the write
     await storage.writeText(C_PATH, serializeContracts(docOf(schema.id)));
     await apply(storage, good);
@@ -219,6 +236,7 @@ describe.each(BREAKAGES)('project.json is unreadable: $name', ({ reason, apply }
 
   it('setAsideContracts: no copy, the file of C keeps its bytes', async () => {
     const { storage, project, schema, good } = await setup();
+
     await storage.writeText(C_PATH, serializeContracts(docOf(schema.id)));
     await apply(storage, good);
     const before = await snapshot(storage);
@@ -231,6 +249,7 @@ describe.each(BREAKAGES)('project.json is unreadable: $name', ({ reason, apply }
 
   it('after the file is repaired the next operation passes, without reopening the project', async () => {
     const { storage, project, schema, good } = await setup();
+
     await apply(storage, good);
     expect((await renameSchema(storage, project, schema.id, 'Orders v2', at(T1))).ok).toBe(false);
 
@@ -238,10 +257,12 @@ describe.each(BREAKAGES)('project.json is unreadable: $name', ({ reason, apply }
     await storage.writeText(MANIFEST, good);
 
     const renamed = unwrap(await renameSchema(storage, project, schema.id, 'Orders v2', at(T1)));
+
     expect(renamed.manifest.schemas[0]!.name).toBe('Orders v2');
     const saved = unwrap(
       await saveSchema(storage, renamed, { ...schema, kind: 'changed' }, at(T1)),
     );
+
     expect(saved.manifest.schemas[0]!.updatedAt).toBe(T1);
   });
 });
@@ -250,6 +271,7 @@ describe('a project.json that can be read or is not there is still written', () 
   it('a readable manifest with an entry another writer added is merged into the write', async () => {
     const { storage, project, schema, good } = await setup();
     const other = { id: 'sch_other', file: 'schemas/other.json', name: 'Other' };
+
     await storage.writeText(MANIFEST, withEntries(good, [other]));
 
     const saved = unwrap(
@@ -262,6 +284,7 @@ describe('a project.json that can be read or is not there is still written', () 
 
   it('a missing manifest is written by saveSchema', async () => {
     const { storage, project, schema } = await setup();
+
     await storage.remove(MANIFEST);
 
     const saved = unwrap(
@@ -275,11 +298,13 @@ describe('a project.json that can be read or is not there is still written', () 
   it('createProject in a new folder is written', async () => {
     const storage = new ScriptedStorage(new MemoryStorage());
     const created = unwrap(await createProject(storage, ROOT, 'Fresh', at(T0)));
+
     expect(JSON.parse(await storage.readText(`${created.dir}/project.json`)).name).toBe('Fresh');
   });
 
   it('createSchema is still refused for a missing manifest (not_found), as before', async () => {
     const { storage, project } = await setup();
+
     await storage.remove(MANIFEST);
 
     expect(refusal(await createSchema(storage, project, 'Billing', at(T1)))).toEqual({
@@ -295,11 +320,16 @@ describe('the stamp after C (the manifest breaks between the check and the stamp
     const inner = storage.inner;
     const read = storage.readText.bind(storage);
     let manifestReads = 0;
+
     storage.readText = async (path: string) => {
       // 1st read: the check before C; 2nd: the stamp after C
-      if (path === MANIFEST && ++manifestReads === 2) await inner.writeText(MANIFEST, '{bad');
+      if (path === MANIFEST && ++manifestReads === 2) {
+        await inner.writeText(MANIFEST, '{bad');
+      }
+
       return read(path);
     };
+
     const doc = docOf(schema.id);
 
     const result = await saveContracts(
@@ -329,11 +359,16 @@ describe('renameSchema and the check before its first write', () => {
     const before = await storage.readText(path);
     const read = storage.readText.bind(storage);
     let manifestReads = 0;
+
     storage.readText = async (p: string) => {
       // 1st read: the check before the schema file; 2nd: the write of project.json
-      if (p === MANIFEST && ++manifestReads === 2) await storage.inner.writeText(MANIFEST, '{bad');
+      if (p === MANIFEST && ++manifestReads === 2) {
+        await storage.inner.writeText(MANIFEST, '{bad');
+      }
+
       return read(p);
     };
+
     const start = storage.log.length;
 
     const result = await renameSchema(storage, project, schema.id, 'Orders v2', at(T1));
@@ -355,6 +390,7 @@ describe('renameSchema and the check before its first write', () => {
   it('a broken schema file is reported as its own error, even when project.json is broken too', async () => {
     const { storage, project, schema } = await setup();
     const path = `${DIR}/${project.manifest.schemas[0]!.file}`;
+
     await storage.writeText(path, '{ broken');
     await storage.writeText(MANIFEST, '{bad');
 
@@ -368,6 +404,7 @@ describe('two entries of one file, the one to keep inside it (SSD-796)', () => {
   it('is not unreadable: the write passes and leaves one entry of the file', async () => {
     const { storage, project, good } = await setup();
     const file = project.manifest.schemas[0]!.file;
+
     await storage.writeText(MANIFEST, withEntries(good, [{ id: 'sch_d2', file, name: 'D2' }]));
 
     const created = unwrap(await createSchema(storage, project, 'Billing', at(T1)));
@@ -383,6 +420,7 @@ describe('another schema inside the file and a project.json that cannot be read 
     async ({ reason, apply }) => {
       const { storage, project, schema, good } = await setup();
       const path = `${DIR}/${project.manifest.schemas[0]!.file}`;
+
       await storage.writeText(path, serializeSchema({ ...schema, id: 'sch_other' }));
       await apply(storage, good);
       storage.log.length = 0;

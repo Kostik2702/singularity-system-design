@@ -11,6 +11,7 @@ import { currentLanguage, spokenEdge, spokenNames } from './spoken-names';
 // Counts how often the sheet makes the spoken names; the module's own calls are not seen, the importers' are.
 vi.mock('./spoken-names', async (importOriginal) => {
   const original = await importOriginal<typeof import('./spoken-names')>();
+
   return { ...original, spokenNames: vi.fn(original.spokenNames) };
 });
 
@@ -34,6 +35,7 @@ describe('spokenNames', () => {
   it('asks t for the node and the edge with the names it was given', () => {
     const t = vi.fn((key: string, o?: object) => `${key}|${JSON.stringify(o)}`);
     const spoken = spokenNames(t as never);
+
     expect(spoken.node('Chat')).toBe('editor.canvas.node|{"name":"Chat"}');
     expect(spoken.edge('Orders', 'A', 'B')).toBe(
       'editor.canvas.edge|{"name":"Orders","source":"A","target":"B"}',
@@ -46,18 +48,21 @@ describe('spokenNames', () => {
   it('speaks in the language of the t it was made with, not of the app', () => {
     const ru = spokenNames(i18n.getFixedT('ru'));
     const en = spokenNames(i18n.getFixedT('en'));
+
     expect(ru.node('X')).toBe('Узел X');
     expect(en.node('X')).toBe('Node X');
   });
 
   it('currentLanguage follows the language of the app when it changes', async () => {
     expect(currentLanguage.node('X')).toBe('Node X');
+
     try {
       await act(() => setLanguage('ru'));
       expect(currentLanguage.node('X')).toBe('Узел X');
     } finally {
       await act(() => setLanguage('en'));
     }
+
     expect(currentLanguage.node('X')).toBe('Node X');
   });
 });
@@ -66,6 +71,7 @@ describe('spokenEdge', () => {
   it('tells the own name trimmed, and the ends alone for no name', () => {
     expect(spokenEdge(edge(' x '), 'A', 'B', currentLanguage)).toBe('Edge x from A to B');
     expect(spokenEdge(edge('Orders'), 'A', 'B', currentLanguage)).toBe('Edge Orders from A to B');
+
     for (const name of [undefined, '', '  ']) {
       expect(spokenEdge(edge(name), 'A', 'B', currentLanguage)).toBe('Edge from A to B');
     }
@@ -84,6 +90,7 @@ describe('the identity of the spoken names in the sheet depends on t only', () =
     made().mockClear();
     const store = mountSheet(createEditorStore(sampleSchema()));
     const afterMount = made().mock.calls.length;
+
     expect(afterMount).toBeGreaterThan(0);
     const mountedT = made().mock.calls.at(-1)?.[0];
 

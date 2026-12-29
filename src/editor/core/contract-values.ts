@@ -94,14 +94,19 @@ const KINDS: ReadonlyMap<string, ValueKind> = new Map<string, ValueKind>([
  * dot is a key outside the table: no key of a step holds one, and joined it would read as two keys of the table.
  */
 function keyOf(path: ContractPath): string | null {
-  if (typeof path[path.length - 1] !== 'string') return null;
+  if (typeof path[path.length - 1] !== 'string') {
+    return null;
+  }
+
   const keys = path.filter((step): step is string => typeof step === 'string');
+
   return keys.some((key) => key.includes('.')) ? null : keys.join('.');
 }
 
 /** The kind of the value the key at the path holds, or null for a key the table does not know (or a path that is no key). */
 export function valueKindOf(path: ContractPath): ValueKind | null {
   const key = keyOf(path);
+
   return key === null ? null : (KINDS.get(key) ?? null);
 }
 
@@ -117,10 +122,22 @@ const holds = (check: () => boolean): boolean => {
 /** A plain object: its prototype is `Object.prototype` or none, and it inherits no enumerable key (the file keeps only own keys). */
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   holds(() => {
-    if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+      return false;
+    }
+
     const proto: unknown = Object.getPrototypeOf(value);
-    if (proto !== Object.prototype && proto !== null) return false;
-    for (const key in value) if (!Object.hasOwn(value, key)) return false;
+
+    if (proto !== Object.prototype && proto !== null) {
+      return false;
+    }
+
+    for (const key in value) {
+      if (!Object.hasOwn(value, key)) {
+        return false;
+      }
+    }
+
     return true;
   });
 
@@ -171,40 +188,80 @@ function jsonHeight(
   open: Set<object>,
   heights: Map<object, number>,
 ): number {
-  if (value === null || typeof value === 'string' || typeof value === 'boolean') return 0;
-  if (typeof value === 'number' && Number.isFinite(value)) return 0;
-  if (typeof value !== 'object') throw notJson(key, top);
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') {
+    return 0;
+  }
+
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return 0;
+  }
+
+  if (typeof value !== 'object') {
+    throw notJson(key, top);
+  }
+
   let height = heights.get(value);
+
   if (height === undefined) {
-    if (open.has(value)) throw notJson(key, top);
-    if (depth > MAX_DEPTH) throw tooDeep(key, top);
+    if (open.has(value)) {
+      throw notJson(key, top);
+    }
+
+    if (depth > MAX_DEPTH) {
+      throw tooDeep(key, top);
+    }
+
     if (Object.hasOwn(value, '__proto__')) {
       throw new ModelError('invalid_path', 'The key "__proto__" is not allowed');
     }
+
     const isList = Array.isArray(value);
+
     if (isList ? Object.getPrototypeOf(value) !== Array.prototype : !isPlainObject(value)) {
       throw notJson(key, top);
     }
+
     const names = Object.keys(value);
+
     // a hole or a named property of a list
-    if (isList && names.length !== value.length) throw notJson(key, top);
+    if (isList && names.length !== value.length) {
+      throw notJson(key, top);
+    }
+
     open.add(value);
     let below = 0;
+
     for (let i = 0; i < names.length; i += 1) {
       const name = names[i]!;
-      if (isList && name !== String(i)) throw notJson(key, top);
+
+      if (isList && name !== String(i)) {
+        throw notJson(key, top);
+      }
+
       const at = isList ? key : name;
       const property = Object.getOwnPropertyDescriptor(value, name)!;
-      if (property.get !== undefined || property.set !== undefined) throw notJson(at, top ?? at);
+
+      if (property.get !== undefined || property.set !== undefined) {
+        throw notJson(at, top ?? at);
+      }
+
       // left out of an object, as the writing of JSON does; in a list it would become null
-      if (property.value === undefined && !isList) continue;
+      if (property.value === undefined && !isList) {
+        continue;
+      }
+
       below = Math.max(below, jsonHeight(property.value, at, top ?? at, depth + 1, open, heights));
     }
+
     open.delete(value);
     height = below + 1;
     heights.set(value, height);
   }
-  if (depth + height - 1 > MAX_DEPTH) throw tooDeep(key, top);
+
+  if (depth + height - 1 > MAX_DEPTH) {
+    throw tooDeep(key, top);
+  }
+
   return height;
 }
 
@@ -213,10 +270,15 @@ function jsonHeight(
  * passes: it clears a key. A text, a number or a flag is judged without a walk. Throws `invalid_path`.
  */
 function assertJson(value: unknown, key: string, top: string | null = key): void {
-  if (value === undefined) return;
+  if (value === undefined) {
+    return;
+  }
+
   try {
     // a proxy passes the walk and is not copied
-    if (jsonHeight(value, key, top, 1, new Set(), new Map()) > 0) structuredClone(value);
+    if (jsonHeight(value, key, top, 1, new Set(), new Map()) > 0) {
+      structuredClone(value);
+    }
   } catch (error) {
     throw error instanceof ModelError ? error : notJson(key, top);
   }
@@ -233,8 +295,16 @@ const isId: Check = (value) => typeof value === 'string' && value !== '';
 const listOf =
   (item: Check): Check =>
   (value) => {
-    if (!Array.isArray(value)) return false;
-    for (let i = 0; i < value.length; i += 1) if (!item(value[i])) return false;
+    if (!Array.isArray(value)) {
+      return false;
+    }
+
+    for (let i = 0; i < value.length; i += 1) {
+      if (!item(value[i])) {
+        return false;
+      }
+    }
+
     return true;
   };
 
@@ -317,7 +387,11 @@ const CONTENT: ReadonlyMap<string, Check> = new Map<string, Check>([
 /** The check of the contents of the key at the path in a contract of the form, or undefined for a key that has none. */
 function contentAt(path: ContractPath, form?: string): Check | undefined {
   const key = keyOf(path);
-  if (key === null) return undefined;
+
+  if (key === null) {
+    return undefined;
+  }
+
   return key === 'errors' && form === 'grpc' ? GRPC_ERRORS : CONTENT.get(key);
 }
 
@@ -327,8 +401,12 @@ function contentAt(path: ContractPath, form?: string): Check | undefined {
  */
 function assertKeySteps(path: ContractPath): void {
   for (let i = 1; i < path.length; i += 1) {
-    if (typeof path[i] !== 'string' || typeof path[i - 1] !== 'string') continue;
+    if (typeof path[i] !== 'string' || typeof path[i - 1] !== 'string') {
+      continue;
+    }
+
     const kind = valueKindOf(path.slice(0, i));
+
     if (kind !== null && kind !== 'object') {
       throw new ModelError(
         'invalid_path',
@@ -347,19 +425,28 @@ function assertKeySteps(path: ContractPath): void {
 export function assertContractPart(path: ContractPath, part: unknown, form?: string): void {
   assertKeySteps(path);
   const kind = valueKindOf(path);
+
   if (kind !== null && kind !== 'list') {
     throw new ModelError(
       'invalid_path',
       `The key "${String(path[path.length - 1])}" holds no parts: its kind is "${kind}"`,
     );
   }
+
   const key = String(path[path.length - 1]);
   const refused = () =>
     new ModelError('invalid_path', `The key "${key}" takes a part that the form reads`);
-  if (!isPlainObject(part)) throw refused();
+
+  if (!isPlainObject(part)) {
+    throw refused();
+  }
+
   // before the contents are read: a getter is not to be called
   assertJson(part, key);
-  if (contentAt(path, form)?.([{ ...part, id: 'part' }]) === false) throw refused();
+
+  if (contentAt(path, form)?.([{ ...part, id: 'part' }]) === false) {
+    throw refused();
+  }
 }
 
 /**
@@ -377,25 +464,41 @@ export function assertContract(
   if (!isPlainObject(contract)) {
     throw new ModelError('invalid_path', 'A contract is a plain object');
   }
+
   // a contract of a newer form too, and before any of its values is read
   assertJson(contract, 'contract', null);
   const form = contract['form'];
+
   if (typeof form !== 'string') {
     throw new ModelError('invalid_path', 'The key "form" of a contract takes a text');
   }
-  if (!Object.hasOwn(CONTRACT_FORM_WRITE_KEYS, form)) return;
+
+  if (!Object.hasOwn(CONTRACT_FORM_WRITE_KEYS, form)) {
+    return;
+  }
+
   const known = form as ContractFormKey;
+
   for (const key of CONTRACT_FORM_WRITE_KEYS[known]) {
-    if (key === 'id' || key === 'form') continue;
+    if (key === 'id' || key === 'form') {
+      continue;
+    }
+
     const value = contract[key];
+
     if (value === undefined) {
-      if (!required[known].includes(key)) continue;
+      if (!required[known].includes(key)) {
+        continue;
+      }
+
       throw new ModelError(
         'invalid_path',
         `A contract of the form "${form}" needs the key "${key}"`,
       );
     }
+
     const kind = valueKindOf([key]);
+
     if (kind !== null && (!fits(kind, value) || contentAt([key], form)?.(value) === false)) {
       throw new ModelError(
         'invalid_path',
@@ -420,7 +523,11 @@ export function assertContractValue(path: ContractPath, value: unknown, form?: s
   assertJson(value, String(path[path.length - 1]));
   assertContractValueType(path, value);
   const kind = valueKindOf(path);
-  if (value === undefined || value === '' || (kind !== 'list' && kind !== 'object')) return;
+
+  if (value === undefined || value === '' || (kind !== 'list' && kind !== 'object')) {
+    return;
+  }
+
   if (contentAt(path, form)?.(value) === false) {
     throw new ModelError(
       'invalid_path',
@@ -431,8 +538,12 @@ export function assertContractValue(path: ContractPath, value: unknown, form?: s
 
 /** Only the type of the value by its key, for a contract that is not found: the contents are the form's to judge. */
 export function assertContractValueType(path: ContractPath, value: unknown): void {
-  if (value === undefined || value === '') return;
+  if (value === undefined || value === '') {
+    return;
+  }
+
   const kind = valueKindOf(path);
+
   if (kind !== null && !fits(kind, value)) {
     throw new ModelError(
       'invalid_path',

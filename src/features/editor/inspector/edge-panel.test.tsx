@@ -91,9 +91,11 @@ describe('EdgePanel: the entry to the contracts', () => {
 
   it('the button stands right above the field "Type" and opens the edge', () => {
     const onOpenContracts = vi.fn();
+
     draw({ entry, onOpenContracts });
     const button = screen.getByTestId('contracts-entry');
     const type = screen.getByTestId('inspector-type');
+
     expect(button.compareDocumentPosition(type) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(button.getAttribute('aria-label')).toBe('Contracts (2)');
     button.click();
@@ -146,9 +148,11 @@ describe('EdgePanel: the button "Reverse"', () => {
 
   it('stands after "To" and before "Reset bends"; a click asks for the reversal of the edge', () => {
     const onReverseEdge = vi.fn(() => undefined);
+
     draw({ onReverseEdge });
     expect(button().textContent).toBe('⇄ Reverse');
     const following = Node.DOCUMENT_POSITION_FOLLOWING;
+
     expect(
       screen.getByTestId('inspector-to').compareDocumentPosition(button()) & following,
     ).toBeTruthy();
@@ -170,13 +174,19 @@ describe('EdgePanel: the button "Reverse"', () => {
 
   it('a loop: aria-disabled and not disabled, described by the hint, reached by Tab, a click does nothing', async () => {
     const onReverseEdge = vi.fn();
+
     draw({ onReverseEdge }, loop);
     expect(button().getAttribute('aria-disabled')).toBe('true');
     expect(button().hasAttribute('disabled')).toBe(false);
     const hint = document.getElementById(button().getAttribute('aria-describedby') ?? '');
+
     expect(hint?.textContent).toBe('A loop cannot be reversed: both ends are the same node.');
     const user = userEvent.setup();
-    for (let i = 0; i < 20 && document.activeElement !== button(); i += 1) await user.tab();
+
+    for (let i = 0; i < 20 && document.activeElement !== button(); i += 1) {
+      await user.tab();
+    }
+
     expect(document.activeElement).toBe(button());
     await user.click(button());
     await user.keyboard('{Enter}');
@@ -197,12 +207,17 @@ describe('EdgePanel: the button "Reverse"', () => {
       />
     );
     const { rerender } = render(panel(true));
+
     expect(button().getAttribute('aria-busy')).toBe('true');
     expect(button().getAttribute('aria-disabled')).toBe('true');
     expect(button().hasAttribute('disabled')).toBe(false);
     expect(button().textContent).toBe('⇄ Reverse');
     const user = userEvent.setup();
-    for (let i = 0; i < 30 && document.activeElement !== button(); i += 1) await user.tab();
+
+    for (let i = 0; i < 30 && document.activeElement !== button(); i += 1) {
+      await user.tab();
+    }
+
     expect(document.activeElement).toBe(button());
     await user.click(button());
     await user.keyboard(' ');
@@ -219,6 +234,7 @@ describe('EdgePanel: the button "Reverse"', () => {
     let finish: () => void = () => {};
     const pending = new Promise<void>((resolve) => (finish = resolve));
     const onReverseEdge = vi.fn(() => pending);
+
     draw({ onReverseEdge });
     await act(async () => button().click());
     expect(onReverseEdge).toHaveBeenCalledExactlyOnceWith('e1');
@@ -253,13 +269,20 @@ describe('SSD-744 acc: keys on a button that cannot act', () => {
     );
   const reach = async (user: ReturnType<typeof userEvent.setup>) => {
     const b = () => screen.getByTestId('inspector-reverse');
-    for (let i = 0; i < 30 && document.activeElement !== b(); i += 1) await user.tab();
+
+    for (let i = 0; i < 30 && document.activeElement !== b(); i += 1) {
+      await user.tab();
+    }
+
     expect(document.activeElement).toBe(b());
   };
+
   it('a loop reached by Tab: Space and Enter do not call the handler', async () => {
     const onReverseEdge = vi.fn(() => undefined);
+
     drawOne(loopEdge, onReverseEdge);
     const user = userEvent.setup();
+
     await reach(user);
     await user.keyboard(' ');
     await user.keyboard('{Enter}');
@@ -267,8 +290,10 @@ describe('SSD-744 acc: keys on a button that cannot act', () => {
   });
   it('control: a usual edge reached by Tab is reversed by Space and by Enter', async () => {
     const onReverseEdge = vi.fn(() => undefined);
+
     drawOne(edge, onReverseEdge);
     const user = userEvent.setup();
+
     await reach(user);
     await user.keyboard(' ');
     await user.keyboard('{Enter}');

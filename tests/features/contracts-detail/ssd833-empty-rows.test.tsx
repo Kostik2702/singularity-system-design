@@ -37,14 +37,17 @@ import { unwrap } from '../../../src/storage/testing/results';
 
 vi.mock('../../../src/canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../src/canvas')>();
+
   function Canvas() {
     const select = useEditor((state) => state.select);
+
     return (
       <button data-testid="pick-e1" onClick={() => select({ nodes: [], edges: ['e1'] })}>
         e1
       </button>
     );
   }
+
   return { ...original, Canvas };
 });
 
@@ -83,6 +86,7 @@ const codeField = (form: Form, code?: string) => {
 
   return {};
 };
+
 const row = (form: Form, id: string, code?: string, description?: string): Raw => ({
   id,
   ...codeField(form, code),
@@ -96,10 +100,13 @@ async function openDetail(contract: Raw) {
     [edge('e1', 'http', 'n1', 'n2')],
     { e1: [contract as unknown as Contract] },
   );
+
   mount(store, { kind: 'edge', edgeId: 'e1' }, { lang: 'ru' });
   await user.click(rowButton(await screen.findByTestId('contract-row')));
+
   return { user, store, detail: await screen.findByTestId('contract-detail') };
 }
+
 const sectionOf = (detail: HTMLElement, key: string) =>
   detail.querySelector<HTMLElement>(`[data-section="${key}"]`);
 /** Строки таблицы ошибок: ячейки «код, описание». */
@@ -124,6 +131,7 @@ function spec(contract: Raw): string {
     layout: { nodes: { n1: { x: 0, y: 0 }, n2: { x: 200, y: 0 } }, edges: {} },
   });
   const doc = { formatVersion: 1, schemaId: schema.id, edges: { e1: [contract] } };
+
   return exportSchemaMarkdown(
     schema,
     { nodes: 'N', edges: 'E', notes: 'Z', schemas: 'S', fields: {} },
@@ -145,6 +153,7 @@ describe('SSD-833 S-1: пустая строка ошибки в детали н
         row(form, 'e4', '  ', ' \n '),
       ],
     });
+
     expect(errorCells(detail)).toEqual([
       ['A1', 'один'],
       ['B2', 'два'],
@@ -163,13 +172,16 @@ describe('SSD-833 S-2: достаточно одного заполненног�
     data: 'E1',
     generic: 'E1',
   };
+
   it.each(FORMS)('%s: только код', async (form) => {
     const { detail } = await openDetail({ ...BASES[form], errors: [row(form, 'e', codes[form])] });
+
     expect(errorCells(detail)).toEqual([[codes[form], '']]);
   });
   it.each(FORMS)('%s: только описание', async (form) => {
     const errors = [row(form, 'e', undefined, 'сбой')];
     const { detail } = await openDetail({ ...BASES[form], errors });
+
     expect(errorCells(detail)).toEqual([['', 'сбой']]);
   });
 });
@@ -186,6 +198,7 @@ describe('SSD-833 S-3: пустой ответ HTTP не виден', () => {
       { id: 'r2', ...content },
     ];
     const { detail } = await openDetail({ ...BASES.http, responses });
+
     expect(cardTexts(detail, 'responses')).toEqual([['200', 'готово']]);
     expect(sectionOf(detail, 'errors')).toBeNull();
   });
@@ -193,6 +206,7 @@ describe('SSD-833 S-3: пустой ответ HTTP не виден', () => {
 
 describe('SSD-833 S-4: ответ с одной заполненной частью виден в детали и в экспорте', () => {
   const field = { id: 'f', name: 'Retry', type: 'int' };
+
   it.each<[string, Raw, string, string]>([
     ['код 204', { status: 204 }, '204', '**Ответ 204**'],
     ['код 0', { status: 0 }, '0', '**Ответ 0**'],
@@ -210,9 +224,11 @@ describe('SSD-833 S-4: ответ с одной заполненной част�
     const contract = { ...BASES.http, responses: [{ id: 'r1', ...content }] };
     const { detail } = await openDetail(contract);
     const part = sectionOf(detail, 'responses')!;
+
     expect([...part.children]).toHaveLength(2); // заголовок и одна карточка
     expect(part.textContent).toContain(inDetail);
     const text = spec(contract);
+
     expect(text.slice(text.indexOf('**Ответы**'))).toContain(inExport);
     expect(text.match(/^\*\*Ответ( \d+)?\*\*$/gm)).toHaveLength(1);
   });
@@ -220,6 +236,7 @@ describe('SSD-833 S-4: ответ с одной заполненной част�
 
 describe('SSD-833 S-5: от раздела без строк не остаётся заголовка', () => {
   const field = { id: 'f', name: 'a', type: 'string' };
+
   it.each<[Form | 'http', Raw, string[]]>([
     ['async', { payload: [field] }, ['Кто за что отвечает', 'Сообщение']],
     [
@@ -244,6 +261,7 @@ describe('SSD-833 S-5: от раздела без строк не остаётс
       ...parts,
       ...empty,
     });
+
     expect(headings(detail)).toEqual(expected);
   });
 });
@@ -251,10 +269,13 @@ describe('SSD-833 S-5: от раздела без строк не остаётс
 /** Генератор с зерном: последовательность одна и та же на любой машине. */
 function random(seed: number): () => number {
   let s = seed;
+
   return () => {
     s = (s + 0x6d2b79f5) | 0;
     let t = Math.imul(s ^ (s >>> 15), 1 | s);
+
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
@@ -270,16 +291,21 @@ describe('SSD-833 S-6: деталь и экспорт показывают од�
     const text = (mark: string): string | undefined =>
       pick([undefined, '', ' ', ' \n\t ', mark, mark]);
     const put = (target: Raw, key: string, value: unknown) => {
-      if (value !== undefined) target[key] = value;
+      if (value !== undefined) {
+        target[key] = value;
+      }
     };
+
     const totals = { some: 0, all: 0, none: 0 };
 
     for (let n = 0; n < COUNT; n++) {
       const form = pick([...FORMS, 'http' as const]);
       const size = pick([0, 1, 2, 3, 5]);
       const rows: Raw[] = [];
+
       for (let i = 0; i < size; i++) {
         const r: Raw = { id: pick(['same', `r${i}`]) };
+
         if (form === 'http') {
           put(
             r,
@@ -303,8 +329,10 @@ describe('SSD-833 S-6: деталь и экспорт показывают од�
           );
           put(r, 'description', text(`d${i}`));
           put(r, 'example', text(`x${i}`));
+
           for (const key of ['headers', 'body']) {
             const name = pick(['', `${key[0]}${i}`]);
+
             put(r, key, pick([undefined, undefined, [], [{ id: 'f', name, type: '' }]]));
           }
         } else {
@@ -312,8 +340,10 @@ describe('SSD-833 S-6: деталь и экспорт показывают од�
           put(r, 'description', text(`d${i}`));
           put(r, form === 'grpc' ? 'code' : 'status', pick([undefined, 'FOREIGN']));
         }
+
         rows.push(r);
       }
+
       const contract: Raw = {
         ...BASES[form],
         ...(size === 0 && next() < 0.5 ? {} : { [form === 'http' ? 'responses' : 'errors']: rows }),
@@ -326,6 +356,7 @@ describe('SSD-833 S-6: деталь и экспорт показывают од�
       const fieldsOf = (v: unknown) => ((v ?? []) as Raw[]).map((f) => f['name'] as string);
       let expected: { ok: unknown[]; errors: unknown[] };
       let filled: Raw[];
+
       if (form === 'http') {
         filled = rows.filter(
           (r) =>
@@ -345,6 +376,7 @@ describe('SSD-833 S-6: деталь и экспорт показывают од�
         const known = codes.filter((c) => c !== undefined).sort((a, b) => a - b);
         const by = (list: (number | undefined)[]) =>
           list.flatMap((c) => filled.filter((r) => r['status'] === c)).map(shape);
+
         expected = {
           ok: by([...known.filter((c) => c < 400), undefined]),
           errors: by(known.filter((c) => c >= 400)),
@@ -364,18 +396,24 @@ describe('SSD-833 S-6: деталь и экспорт показывают од�
           .filter((s) => s.key === key)
           .flatMap((s) => {
             expect(s.items.length, `раздел без строк, ${about}`).toBeGreaterThan(0);
+
             return s.items;
           })
           .flatMap((item): unknown[] => {
             if (item.kind === 'codes') {
               return item.rows.map((r) => [r.code.trim(), r.description.trim()]);
             }
-            if (item.kind !== 'outcome') return [];
+
+            if (item.kind !== 'outcome') {
+              return [];
+            }
+
             const block = (label: string) =>
               item.items.flatMap((i) =>
                 i.kind === 'fields' && i.label === label ? i.fields.map((f) => f.name) : [],
               );
             const example = item.items.flatMap((i) => (i.kind === 'example' ? [i.text] : []));
+
             return [
               [
                 item.code,
@@ -386,6 +424,7 @@ describe('SSD-833 S-6: деталь и экспорт показывают од�
               ],
             ];
           });
+
       expect({ ok: shown('responses'), errors: shown('errors') }, `деталь, ${about}`).toEqual(
         expected,
       );
@@ -394,6 +433,7 @@ describe('SSD-833 S-6: деталь и экспорт показывают од�
       const blocks = spec(contract).trimEnd().split('\n\n');
       const okAt = blocks.indexOf('**Ответы**');
       const errorsAt = blocks.indexOf('**Ошибки**');
+
       expect([okAt >= 0, errorsAt >= 0], `заголовки, ${about}`).toEqual([
         expected.ok.length > 0,
         expected.errors.length > 0,
@@ -403,25 +443,39 @@ describe('SSD-833 S-6: деталь и экспорт показывают од�
           .split('\n')
           .slice(2)
           .map((l) => l.split('|').map((c) => c.trim()));
+
       if (form !== 'http') {
         const table = errorsAt < 0 ? [] : cells(blocks[errorsAt + 1]!).map((c) => [c[1], c[2]]);
+
         expect(table, `экспорт, ${about}`).toEqual(expected.errors);
       } else {
         const parse = (part: string[]) => {
           const out: [string, string, string[], string[], string][] = [];
+
           part.forEach((block, i) => {
             const caption = /^\*\*Ответ ?([^*]*)\*\*$/.exec(block);
-            if (caption) return void out.push([caption[1]!, '', [], [], '']);
+
+            if (caption) {
+              return void out.push([caption[1]!, '', [], [], '']);
+            }
+
             const last = out.at(-1)!;
             const under = part[i - 1];
-            if (block.startsWith('```')) last[4] = block.split('\n')[1]!;
-            else if (block.startsWith('| ')) {
+
+            if (block.startsWith('```')) {
+              last[4] = block.split('\n')[1]!;
+            } else if (block.startsWith('| ')) {
               last[under === '**Заголовки**' ? 2 : 3] = cells(block).map((c) => c[1]!);
-            } else if (!block.startsWith('**')) last[1] = block;
+            } else if (!block.startsWith('**')) {
+              last[1] = block;
+            }
           });
+
           return out;
         };
+
         const end = errorsAt < 0 ? blocks.length : errorsAt;
+
         expect(
           {
             ok: okAt < 0 ? [] : parse(blocks.slice(okAt + 1, end)),
@@ -430,6 +484,7 @@ describe('SSD-833 S-6: деталь и экспорт показывают од�
           `экспорт, ${about}`,
         ).toEqual(expected);
       }
+
       expect(JSON.stringify(contract), 'контракт не изменён').toBe(frozen);
 
       if (size > 0) {
@@ -450,6 +505,7 @@ describe('SSD-833 S-6: деталь и экспорт показывают од�
         totals[hiddenKind()]++;
       }
     }
+
     // Контроль выборки: случаи, ради которых она нужна, в ней есть.
     for (const kind of ['some', 'all', 'none'] as const) {
       expect(totals[kind], kind).toBeGreaterThan(20);
@@ -460,12 +516,14 @@ describe('SSD-833 S-6: деталь и экспорт показывают од�
 it('SSD-833 S-7: в правке пустая строка на месте, её можно заполнить', async () => {
   const { user } = await openDetail(BASES.data);
   const press = (name: string) => user.click(screen.getByRole('button', { name }));
+
   await press('Изменить');
   await press('Добавить ошибку');
   await press('Готово');
   expect(sectionOf(screen.getByTestId('contract-detail'), 'errors')).toBeNull();
   await press('Изменить');
   const code = screen.getByRole<HTMLInputElement>('textbox', { name: 'Код' });
+
   expect(code.value).toBe('');
   await user.type(code, 'not_found');
   await press('Готово');
@@ -484,6 +542,7 @@ describe('SSD-833 S-10: у строки без кода нет пустой ме
     const { detail } = await openDetail({ ...BASES[form], errors });
     const trs = [...sectionOf(detail, 'errors')!.querySelectorAll('tbody tr')];
     const tags = trs.map((tr) => [...tr.querySelectorAll('[data-tone]')].map((t) => t.textContent));
+
     expect(trs.map((tr) => tr.lastElementChild!.textContent)).toEqual(['сбой', 'отказ']);
     expect(tags).toEqual([[], ['E2']]);
   });
@@ -492,6 +551,7 @@ describe('SSD-833 S-10: у строки без кода нет пустой ме
     const replies = [{ id: 'r', name: '  ', direction: 'backward', when: 'потом' }];
     const { detail } = await openDetail({ ...BASES.websocket, replies });
     const card = sectionOf(detail, 'messages')!.children[2]!;
+
     expect(card.querySelectorAll('[data-tone]')).toHaveLength(0);
     expect(cardTexts(detail, 'messages')[1]).toEqual(['API → Web', 'потом']);
   });
@@ -503,6 +563,7 @@ it('SSD-833 S-11: ответное сообщение только с напра
     replies: [{ id: 'r1', name: '', direction: 'backward' }],
   };
   const { detail } = await openDetail(contract);
+
   expect(cardTexts(detail, 'messages')).toEqual([['sub', 'Web → API'], ['API → Web']]);
   expect(spec(contract)).toContain('**Ответное сообщение**\n\nAPI → Web\n');
 });
@@ -512,6 +573,7 @@ it('SSD-833 S-11: ответное сообщение только с напра
 async function openApp(contracts: Raw[]) {
   const user = userEvent.setup();
   const storage = new MemoryStorage();
+
   await storage.mkdir('/config/app');
   await saveSettings(storage, SETTINGS_PATH, {
     ...DEFAULT_SETTINGS,
@@ -535,8 +597,10 @@ async function openApp(contracts: Raw[]) {
     schemaId: added.schema.id,
     edges: { e1: contracts },
   });
+
   await storage.putFile(file, before);
   const platform = makePlatform(storage);
+
   render(<App platform={async () => platform} />);
   await user.click(await screen.findByTestId('project-row'));
   await screen.findByTestId('title-block');
@@ -544,8 +608,10 @@ async function openApp(contracts: Raw[]) {
   fireEvent.click(await screen.findByTestId('pick-e1'));
   fireEvent.click(await screen.findByTestId('contracts-entry'));
   await screen.findAllByTestId('contract-row');
+
   return { user, storage, file, before };
 }
+
 const save = () => fireEvent.keyDown(window, { key: 's', code: 'KeyS', ctrlKey: true });
 const saveState = () => screen.getByTestId('save-status').getAttribute('data-state');
 
@@ -557,21 +623,25 @@ it('SSD-833 S-8: просмотр ничего не пишет, строка с�
   const names = () =>
     screen.getAllByTestId('contract-row').map((r) => rowButton(r).getAttribute('aria-label'));
   const list = names();
+
   expect(list[0]).toContain('ошибки E2');
   expect(list[1]).toContain('ошибки 404');
   expect(list[0]).not.toContain('не заполнен');
   expect(list[1]).toContain('не заполнен');
+
   for (const i of [0, 1]) {
     await user.click(rowButton(screen.getAllByTestId('contract-row')[i]!));
     await screen.findByTestId('contract-detail');
     await user.keyboard('{Escape}');
     await screen.findAllByTestId('contract-row');
   }
+
   expect(names()).toEqual(list);
   expect(saveState()).toBe('saved');
   save();
   await waitFor(() => expect(saveState()).toBe('saved'));
   const log = storage.takeLog();
+
   expect(log.length, 'контроль: журнал включён, чтение контрактов в нём есть').toBeGreaterThan(0);
   expect(JSON.stringify(log.filter((e) => !/^(read|exists|list)/.test(e.op)))).not.toContain(
     '.contracts.json',
@@ -585,8 +655,10 @@ describe('SSD-833 S-9: чужой ключ строку не заполняет 
     ['grpc', { ...BASES.grpc, errors: [{ id: 'e1', status: '', code: '5' }] }],
   ])('%s', async (_name, contract) => {
     const { user, storage, file, before } = await openApp([contract]);
+
     await user.click(rowButton(screen.getByTestId('contract-row')));
     const detail = await screen.findByTestId('contract-detail');
+
     expect(sectionOf(detail, 'errors')).toBeNull();
     expect(within(detail).queryByText(/404|^5$/)).toBeNull();
     await user.click(await screen.findByRole('button', { name: 'Изменить' }));
@@ -594,6 +666,7 @@ describe('SSD-833 S-9: чужой ключ строку не заполняет 
     save();
     await waitFor(async () => expect(await storage.readText(file)).not.toBe(before));
     const saved = JSON.parse(await storage.readText(file)) as { edges: Record<string, Raw[]> };
+
     expect(saved.edges['e1']).toEqual([{ ...contract, description: 'новое' }]);
   });
 });

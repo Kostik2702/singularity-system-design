@@ -10,11 +10,14 @@ import type { World } from './support';
 
 let world: World | null = null;
 const open = async (options?: Parameters<typeof readingX>[0]) => (world = await readingX(options));
+
 beforeEach(() => {
   world = null;
 });
 afterEach(() => {
-  if (world !== null) expectOneWait(world.states);
+  if (world !== null) {
+    expectOneWait(world.states);
+  }
 });
 const quiet = (id: string | null) => ({ open: id, loading: false, notice: null });
 
@@ -23,8 +26,13 @@ describe('the first schema opens after an action that opened nothing', () => {
     const t = await open();
     const write = t.disk.hold('writeText', '/project.json');
     const removing = t.session.remove(Y.id);
+
     await arrive(write, 'project.json');
-    if (when === 'during') await t.xEnds();
+
+    if (when === 'during') {
+      await t.xEnds();
+    }
+
     expect(t.now()).toEqual({ open: null, loading: true, notice: null });
     write.release();
     expect(await removing).toEqual({ ok: true });
@@ -36,6 +44,7 @@ describe('the first schema opens after an action that opened nothing', () => {
 
   it('X renamed during its read keeps the new name after an edit and a save', async () => {
     const t = await open();
+
     expect(await t.session.rename(X.id, 'New')).toEqual({ ok: true });
     await t.xEnds();
     expect(t.now()).toEqual(quiet(X.id));
@@ -50,9 +59,11 @@ describe('the first schema opens after an action that opened nothing', () => {
     const t = await open();
     const write = t.disk.hold('writeText', '/project.json');
     const one = t.session.rename(X.id, 'One');
+
     await arrive(write, 'project.json');
     await t.xEnds();
     const two = one.then(() => t.session.rename(Y.id, 'Two'));
+
     write.release();
     expect(await two).toEqual({ ok: true });
     await calm();
@@ -73,16 +84,19 @@ describe('FR-6 the wait ends in the very step in which a schema is opened, or no
     ['none: the only X is deleted', 'X', (t: World) => t.session.remove(X.id), null],
   ] as const)('%s', async (_what, schemas, go, opened) => {
     const t = await open({ schemas });
+
     await go(t);
     expect(t.now()).toEqual(quiet(opened));
     const wrong = t.states.filter(
       (s) => s.loading === (s.open !== null) && (s.open !== null || t.openings.length > 0),
     );
+
     expect(wrong).toEqual([]);
   });
 
   it('a created schema', async () => {
     const t = await open();
+
     expect(await t.session.create('Z')).toEqual({ ok: true });
     expect(t.openings).toHaveLength(1);
     expect(t.states.filter((s) => s.loading === (s.open !== null))).toEqual([]);
@@ -96,12 +110,18 @@ describe('X is awaited and its read failed during an action', () => {
   ] as const)('X is being deleted, the deletion is %s', async (end, notice, opened) => {
     const t = await open();
     const write = t.disk.hold('writeText', '/project.json');
+
     void t.session.remove(X.id);
     await arrive(write, 'project.json');
     await t.xFails();
     expect(t.now()).toEqual({ open: null, loading: true, notice: null });
-    if (end === 'done') write.release();
-    else write.fail();
+
+    if (end === 'done') {
+      write.release();
+    } else {
+      write.fail();
+    }
+
     await calm();
     expect(t.now()).toEqual({ open: opened, loading: false, notice });
     expect(t.states.some((s) => s.notice === 'load X')).toBe(false);
@@ -110,6 +130,7 @@ describe('X is awaited and its read failed during an action', () => {
   it('Z could not be created: the reason stays, nothing is open, the wait is over', async () => {
     const t = await open();
     const write = t.disk.hold('writeText', '/project.json');
+
     void t.session.create('Z');
     await arrive(write, 'project.json');
     await t.xFails();
@@ -121,6 +142,7 @@ describe('X is awaited and its read failed during an action', () => {
   it('X was clicked during a rename: its failure is told, the next click reads it again', async () => {
     const t = await open();
     const write = t.disk.hold('writeText', '/project.json');
+
     void t.session.rename(Y.id, 'R');
     await arrive(write, 'project.json');
     await t.xFails();
@@ -140,11 +162,13 @@ describe('SSD-382 a click that waits behind the running action', () => {
     const t = await open();
     const write = t.disk.hold('writeText', '/project.json');
     const creating = t.session.create('Z');
+
     await arrive(write, 'project.json');
     t.session.select(Y.id);
     await t.xEnds();
     expect(t.openings).toEqual([]);
     const y = t.disk.hold('readText', '/y.json');
+
     write.release();
     expect(await creating).toEqual({ ok: true });
     await arrive(y, 'the read of Y');
@@ -159,11 +183,13 @@ describe('SSD-382 a click that waits behind the running action', () => {
   it('Y clicked during a rename, its read is slow: X that has been read waits for it too', async () => {
     const t = await open();
     const write = t.disk.hold('writeText', '/project.json');
+
     void t.session.rename(X.id, 'New');
     await arrive(write, 'project.json');
     t.session.select(Y.id);
     await t.xEnds();
     const y = t.disk.hold('readText', '/y.json');
+
     write.release();
     await arrive(y, 'the read of Y');
     await calm();
@@ -179,16 +205,19 @@ describe('SSD-382 a click that waits behind the running action', () => {
 describe('SSD-801 the question before leaving Y while X is still being read', () => {
   const asked = async () => {
     const t = await open({ autosave: false, schemas: 'XYW' });
+
     await t.choose(Y.id);
     t.addN();
     await t.choose(t.w.id);
     expect(t.session.getSnapshot().leaveQuestion?.name).toBe('Y');
+
     return t;
   };
 
   it('"Don\'t save", but W cannot be read: Y stays with its edit and can be saved', async () => {
     const t = await asked();
     const w = t.disk.hold('readText', `/${t.w.file}`);
+
     t.session.answerLeave('discard');
     await arrive(w, 'the read of W');
     await t.xEnds();
@@ -202,11 +231,16 @@ describe('SSD-801 the question before leaving Y while X is still being read', ()
 
   it.each(['cancel', 'discard'] as const)('"%s"', async (answer) => {
     const t = await asked();
+
     await t.xEnds();
     t.session.answerLeave(answer);
     await calm();
     expect(t.now()).toEqual(quiet(answer === 'cancel' ? Y.id : t.w.id));
-    if (answer === 'cancel') expect(t.names()).toContain('N');
+
+    if (answer === 'cancel') {
+      expect(t.names()).toContain('N');
+    }
+
     expect(t.openings).not.toContain(X.id);
     expect(await t.files.nodes(Y.file)).not.toContain('N');
   });
@@ -214,9 +248,11 @@ describe('SSD-801 the question before leaving Y while X is still being read', ()
 
 it('SSD-330 the window is asked to close twice while X is still being read: the edit of Y is on the disk', async () => {
   const t = await open();
+
   await t.choose(Y.id);
   t.addN();
   const ended: string[] = [];
+
   void t.session.unsavedWork.flush().then(() => ended.push('one'));
   void t.session.unsavedWork.flush().then(() => ended.push('two'));
   await calm();
@@ -230,6 +266,7 @@ it('SSD-330 the window is asked to close twice while X is still being read: the 
 describe('SSD-805 the screen goes away while X is still being read', () => {
   it('a new screen of the same project: its edit is not touched by the late read', async () => {
     const t = await open();
+
     t.session.dispose();
     const again = createProjectSession({
       storage: t.disk,
@@ -237,9 +274,11 @@ describe('SSD-805 the screen goes away while X is still being read', () => {
       getAutosave: () => true,
       onLeave: () => undefined,
     });
+
     again.start();
     await calm();
     const opened = again.getSnapshot().session!;
+
     expect(opened.schemaId).toBe(X.id);
     opened.store.getState().dispatch({
       type: 'addNode',
@@ -258,13 +297,16 @@ describe('SSD-805 the screen goes away while X is still being read', () => {
 
   it('the edits of Y are written by the closing screen, the late read adds nothing', async () => {
     const t = await open();
+
     await t.choose(Y.id);
     t.addN();
     t.session.dispose();
     const project = ok(await openProject(t.disk, DIR));
+
     expect(project.manifest.schemas.map((e) => e.id)).toEqual([X.id, Y.id]);
     expect(await t.files.nodes(Y.file)).toContain('N');
     const files = await t.files.all();
+
     await t.xEnds();
     expect(t.now().open).toBe(Y.id);
     expect(t.session.unsavedWork.hasUnsavedChanges()).toBe(false);
@@ -276,11 +318,13 @@ describe('StrictMode: mounted, unmounted and mounted again in one task', () => {
   it.each(['first', 'second'] as const)('the %s read ends first, X is edited', async (order) => {
     const t = await open({ start: false });
     const second = t.disk.late('/x.json');
+
     t.session.start();
     t.session.dispose();
     t.session.start();
     await arrive(second, 'the second read of X');
     const [one, other] = order === 'first' ? [t.x, second] : [second, t.x];
+
     one.release();
     await calm();
     expect(t.now()).toEqual(quiet(X.id));
@@ -297,6 +341,7 @@ describe('StrictMode: mounted, unmounted and mounted again in one task', () => {
 describe('small projects', () => {
   it('no schemas: nothing is awaited or read, the created one opens and stays', async () => {
     const t = await open({ schemas: 'none' });
+
     expect(t.now()).toEqual(quiet(null));
     t.session.start();
     await calm();
@@ -310,6 +355,7 @@ describe('small projects', () => {
 
   it('one schema: the deletion is refused, X opens and can be edited', async () => {
     const t = await open({ schemas: 'X' });
+
     t.disk.failOn('writeText', '/project.json', 1);
     expect(await t.session.remove(X.id)).toMatchObject({ ok: false, error: { code: 'io' } });
     expect(t.now()).toEqual({ open: null, loading: true, notice: 'delete' });
@@ -322,6 +368,7 @@ describe('small projects', () => {
 
   it('one schema deleted, a new one created: X that has been read by then opens nothing', async () => {
     const t = await open({ schemas: 'X' });
+
     expect(await t.session.remove(X.id)).toEqual({ ok: true });
     expect(await t.session.create('Z')).toEqual({ ok: true });
     t.addN();

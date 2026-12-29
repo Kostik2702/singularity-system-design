@@ -14,6 +14,7 @@ const counted = (raw: string): World & { raw: string } => ({
 });
 const panelText = async (page: Page, world: World & { raw: string }): Promise<string> => {
   const { cPath } = await openWorld(page, world);
+
   await page.evaluate(([p, t]) => window.__SSD_TEST__!.putFile(p!, t!), [
     cPath,
     world.raw,
@@ -21,9 +22,12 @@ const panelText = async (page: Page, world: World & { raw: string }): Promise<st
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
   const p = tid(page, 'contracts-block-text');
+
   await expect(p).toBeVisible();
+
   return (await p.innerText()).replace(/\s+/g, ' ');
 };
+
 const HEAD = '{"formatVersion":1,"schemaId":"x"';
 // ожидание строки считаем руками: номер строки (1-based) первого символа, ломающего JSON
 const JSON_CASES: [string, string, number][] = [
@@ -54,9 +58,11 @@ const LANG = {
 for (const [lang, [locale, json, shape]] of Object.entries(LANG)) {
   test.describe(`язык ${lang}`, () => {
     test.use({ locale });
+
     for (const [name, raw, line] of JSON_CASES) {
       test(`JSON ${name}`, async ({ page }) => {
         const t = await panelText(page, counted(raw));
+
         expect(t).toContain(json(line));
         expect(t).not.toMatch(
           /Unexpected|position|token|JSON\.parse|Expected|не удалось|SyntaxError/i,
@@ -64,14 +70,17 @@ for (const [lang, [locale, json, shape]] of Object.entries(LANG)) {
         expect(t).not.toContain('$');
       });
     }
+
     test('корень файла — массив: без скобок и «$»', async ({ page }) => {
       const t = await panelText(page, counted('[]'));
+
       expect(t).toContain(shape);
       expect(t).not.toMatch(/[()$]/);
       expect(t).not.toMatch(/must be a JSON object/);
     });
     test('форма с местом: edges — массив', async ({ page }) => {
       const t = await panelText(page, counted(`${HEAD},"edges":[]}`));
+
       console.log(`SHAPE-AT ${lang}: ${t}`);
       expect(t).toContain(shape);
       expect(t).not.toMatch(/must be|Invalid|invalid_/);
@@ -85,6 +94,7 @@ test.describe('axe и сырой текст', () => {
     await panelText(page, counted(JSON_CASES[0]![1]));
     const res = await new AxeBuilder({ page }).analyze();
     const bad = res.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+
     expect(bad.map((v) => v.id)).toEqual([]);
     expect(res.passes.length).toBeGreaterThan(5);
   });
@@ -92,6 +102,7 @@ test.describe('axe и сырой текст', () => {
 
 test.describe('FR-85 стрелка', () => {
   test.use({ locale: 'en-US' });
+
   for (const [type, arrow] of [
     ['websocket', '↔'],
     ['http', '→'],
@@ -102,6 +113,7 @@ test.describe('FR-85 стрелка', () => {
           ? { id: 'w1', form: 'websocket', message: { name: 'ping', direction: 'forward' } }
           : TOKEN;
       const w = tokenWorld([contract]);
+
       w.edges = w.edges.map((e) => (e.id === 'e_web_auth' ? { ...e, type } : e));
       await openWorld(page, w);
       await selectEdge(page, 'Web App', 'Auth Service');
@@ -111,10 +123,12 @@ test.describe('FR-85 стрелка', () => {
       await page.getByRole('button', { name: 'Back to schema' }).click();
       await tid(page, 'btn-undo').click();
       const live = page.locator('[aria-live], [role=status]');
+
       await expect(
         live.filter({ hasText: `Undone: contracts edit Web App ${arrow} Auth Service` }),
       ).not.toHaveCount(0);
       const other = arrow === '↔' ? '→' : '↔';
+
       await expect(live.filter({ hasText: `Web App ${other} Auth Service` })).toHaveCount(0);
       await tid(page, 'btn-redo').click();
       await expect(

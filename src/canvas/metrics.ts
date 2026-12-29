@@ -61,6 +61,7 @@ export const DOTS_MIN_ZOOM = 0.5;
 
 export function snapToGrid(value: number): number {
   const snapped = Math.round(value / SNAP_STEP) * SNAP_STEP;
+
   // Math.round(-0.4) is -0, which is not equal to 0 under Object.is
   return snapped === 0 ? 0 : snapped;
 }

@@ -6,10 +6,14 @@ export const bendDragged = (): boolean => drags > 0;
 
 export function holdBendDrag(on: boolean): void {
   drags += on ? 1 : -1;
-  for (const listener of listeners) listener();
+
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 export function subscribeBendDrag(listener: () => void): () => void {
   listeners.add(listener);
+
   return () => listeners.delete(listener);
 }

@@ -20,23 +20,28 @@ const N = 'schemas/n.json';
 const refuse = (): void => {
   throw new StorageError('io', 'refused once', {});
 };
+
 /** Longer than any chain of the session over a storage in memory; no timer of the application is that short. */
 const nap = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** X is lost and the window knows it: nothing is unsaved, the bar offers to save it. */
 async function lost(autosave = false): Promise<Stage> {
   const s = await room({ autosave });
+
   await lose(s, 'whole');
   await s.session.rename(Y.id, 'Y1');
   expect(s.session.getSnapshot().removed.has(X.id)).toBe(true);
   expect(barStands(s.session.getSnapshot(), autosave)).toBe(true);
   expect(s.open().persistence.hasUnsavedChanges()).toBe(false);
   s.st.log = [];
+
   return s;
 }
+
 /** Starts the way; `act` runs right before N is written (create) or Y is read (select). */
 function go(s: Stage, way: Way, act: () => void = () => {}): { done: () => unknown } {
   let done: unknown = 'under way';
+
   if (way === 'create') {
     s.st.before('writeText', N, 1, act);
     void s.session.create('N').then((result) => (done = result));
@@ -44,38 +49,54 @@ function go(s: Stage, way: Way, act: () => void = () => {}): { done: () => unkno
     s.st.before('readText', Y.file, 1, act);
     s.session.select(Y.id);
   }
+
   return { done: () => done };
 }
+
 /** The next write of the file stands until it is let go: well, or refused. */
 function stand(s: Stage, file = XC) {
   let reach = () => {};
   let letGo: (ok: boolean) => void = () => {};
   const reached = new Promise<void>((resolve) => (reach = resolve));
   const gate = new Promise<boolean>((resolve) => (letGo = resolve));
+
   s.st.before('writeText', file, 1, async () => {
     reach();
-    if (!(await gate)) refuse();
+
+    if (!(await gate)) {
+      refuse();
+    }
   });
+
   return { reached, pass: () => letGo(true), fail: () => letGo(false) };
 }
+
 /** In the middle of the way X is saved, and the write of its contracts stands. */
 async function standing(s: Stage, way: Way, save: () => void = () => void s.save()) {
   const write = stand(s);
   const old = s.open();
   const way_ = go(s, way, save);
+
   await write.reached;
   await nap();
+
   return { write, old, done: way_.done };
 }
+
 const idle = (s: Stage) => until(() => expect(s.session.getSnapshot().busy).toBe(false));
 const names = (s: Stage) => s.session.getSnapshot().project.manifest.schemas.map((e) => e.name);
 const files = async (s: Stage) => (await s.w.entries()).map((e) => e.file);
 /** Which schema is open: X is the very session the test began with. */
 const openIs = (s: Stage, old: ReturnType<Stage['open']>) => {
   const now = s.open();
-  if (now === old) return 'X';
+
+  if (now === old) {
+    return 'X';
+  }
+
   return s.session.getSnapshot().project.manifest.schemas.find((e) => e.id === now.schemaId)!.file;
 };
+
 const NEXT = { create: N, select: Y.file };
 
 /** X is in the project with its sheet and the contracts of the window. */
@@ -84,6 +105,7 @@ async function onDisk(s: Stage, title = 'loaded') {
   expect(await s.w.has(X.file)).toBe(true);
   expect(await s.titleOnDisk()).toBe(title);
 }
+
 /** X is open, its error is shown, its contracts are in the window, and nobody is asked. */
 function kept(s: Stage, old: ReturnType<Stage['open']>, title = 'loaded') {
   expect(openIs(s, old)).toBe('X');
@@ -111,6 +133,7 @@ describe('S-1 the way waits for the return and then ends', () => {
   ])('%s, autosave %s, %s', async (way, autosave, _by, save) => {
     const s = await lost(autosave);
     const { write, old } = await standing(s, way, () => save(s));
+
     expect(openIs(s, old)).toBe('X');
     expect(s.status()).toBe('saving');
     write.pass();
@@ -120,7 +143,10 @@ describe('S-1 the way waits for the return and then ends', () => {
     expect(s.question()).toBeNull();
     expect(s.session.getSnapshot().notice).toBeNull();
     expect(s.session.getSnapshot().removed.has(X.id)).toBe(false);
-    if (way === 'create') expect(await files(s)).toContain(N);
+
+    if (way === 'create') {
+      expect(await files(s)).toContain(N);
+    }
   });
 });
 
@@ -139,6 +165,7 @@ const REFUSALS: Record<string, (s: Stage) => void> = {
     s.st.break('writeText', XC);
   },
 };
+
 describe('S-2 the return is refused: X stays open', () => {
   it.each(
     WAYS.flatMap((way) =>
@@ -151,16 +178,19 @@ describe('S-2 the return is refused: X stays open', () => {
       REFUSALS[what]!(s);
       void s.save();
     });
+
     await idle(s);
     kept(s, old);
     expect(s.error()?.code).toBe(what.startsWith('the read') ? 'manifest_unreadable' : 'io');
     expect(s.question()).toBeNull();
+
     if (way === 'create') {
       expect(done()).toEqual({ ok: true });
       expect(names(s)).toContain('N');
       s.st.mend();
       expect(await files(s)).toContain(N);
     }
+
     s.st.mend();
     await s.save();
     expect(s.status()).toBe('saved');
@@ -179,6 +209,7 @@ describe('S-3 a way out before or after the refusal does not let out silently', 
     await s.save();
     await onDisk(s);
   };
+
   it.each<[boolean, string, (s: Stage) => void, boolean]>([
     [false, 'to the projects', (s) => s.session.leave(), false],
     [false, 'D is chosen', (s) => s.session.select(D.id), false],
@@ -187,8 +218,13 @@ describe('S-3 a way out before or after the refusal does not let out silently', 
   ])('autosave %s, before the refusal: %s', async (autosave, _what, out, always) => {
     const s = await lost(autosave);
     const { write, old } = await standing(s, 'create');
+
     out(s);
-    if (always) s.st.break('writeText', XC);
+
+    if (always) {
+      s.st.break('writeText', XC);
+    }
+
     write.fail();
     await asked(s, old);
   });
@@ -198,6 +234,7 @@ describe('S-3 a way out before or after the refusal does not let out silently', 
     const { write, old } = await standing(s, way);
     const { guard, close } = guardOf(s);
     const closing = close();
+
     await nap();
     expect(guard.getState().open).toBe(false);
     write.fail();
@@ -212,6 +249,7 @@ describe('S-3 a way out before or after the refusal does not let out silently', 
   it.each(WAYS)('%s, after one refusal: to the projects with autosave on', async (way) => {
     const s = await lost(true);
     const { write, old } = await standing(s, way);
+
     write.fail();
     await idle(s);
     kept(s, old);
@@ -224,6 +262,7 @@ describe('S-3 a way out before or after the refusal does not let out silently', 
   it.each(WAYS)('%s, refused for good: to the projects with autosave on', async (way) => {
     const s = await lost(true);
     const { write, old } = await standing(s, way);
+
     s.st.break('writeText', XC);
     write.fail();
     await idle(s);
@@ -238,11 +277,13 @@ describe('S-4 "Don\'t save" lets out of X whatever its error is', () => {
     expect(s.question()!.linkedHalfSaved ?? false).toBe(false);
     s.session.answerLeave('discard');
   };
+
   it.each(WAYS.flatMap((way) => AUTOSAVE.map((auto) => [way, auto] as const)))(
     'an edit refused, %s, autosave %s',
     async (way, autosave) => {
       const s = await room({ autosave });
       const old = s.open();
+
       s.retitle('t1');
       s.st.break('writeText', XC);
       await s.save();
@@ -259,14 +300,20 @@ describe('S-4 "Don\'t save" lets out of X whatever its error is', () => {
     async (way, autosave) => {
       const s = await lost(autosave);
       const old = s.open();
+
       go(s, way, () => {
         s.st.break('writeText', XC);
         void s.save();
       });
       await idle(s);
       kept(s, old);
-      if (way === 'create') void s.session.create('N');
-      else s.session.select(Y.id);
+
+      if (way === 'create') {
+        void s.session.create('N');
+      } else {
+        s.session.select(Y.id);
+      }
+
       await answered(s);
       await until(() => expect(openIs(s, old)).not.toBe('X'));
       await idle(s);
@@ -283,8 +330,10 @@ describe('S-4 "Don\'t save" lets out of X whatever its error is', () => {
     const old = s.open();
     const other = async () => {
       const raw = JSON.parse(await s.w.get(MANIFEST)) as object;
+
       await s.w.put(MANIFEST, JSON.stringify({ ...raw, id: 'p_other', name: 'Other' }));
     };
+
     go(s, way, () => {
       s.st.before('writeText', X.file, 1, other);
       void s.save();
@@ -302,6 +351,7 @@ it.each(AUTOSAVE)(
   async (autosave) => {
     const s = await room({ autosave });
     const old = s.open();
+
     go(s, 'create', () => {
       expect(s.session.addLater!({ type: 'service' })).toBe(true);
       s.retitle('t1');
@@ -322,6 +372,7 @@ describe('S-6 the return and what is begun in the list during the creation', () 
       void s.save();
       void s.session.rename(Y.id, 'Y2');
     });
+
     // X stays for the name anyway: the creation does not wait, and the queue goes on
     expect((await s.w.entries()).find((e) => e.id === Y.id)!.name).toBe('Y2');
     expect(s.status()).toBe('saving');
@@ -337,6 +388,7 @@ describe('S-6 the return and what is begun in the list during the creation', () 
       void s.save();
       void s.session.remove(D.id);
     });
+
     expect(await s.w.fileOf(D.id)).toBeUndefined();
     expect(s.status()).toBe('saving');
     write.fail();
@@ -354,13 +406,22 @@ describe('S-6 the return and what is begun in the list during the creation', () 
       const s = await lost();
       const { write, old } = await standing(s, 'create');
       const close = s.session.holdOpen!();
-      if (ok) write.pass();
-      else write.fail();
+
+      if (ok) {
+        write.pass();
+      } else {
+        write.fail();
+      }
+
       await idle(s);
       expect(openIs(s, old)).toBe('X');
       expect(s.status()).toBe(ok ? 'saved' : 'error');
       expect(names(s)).toContain('N');
-      if (ok) await onDisk(s);
+
+      if (ok) {
+        await onDisk(s);
+      }
+
       close();
       await nap();
       expect(openIs(s, old)).toBe('X');
@@ -373,6 +434,7 @@ describe('S-6 the return and what is begun in the list during the creation', () 
       void s.save();
       close = s.session.holdOpen!();
     });
+
     close();
     write.fail();
     await until(() => expect(s.status()).toBe('error'));
@@ -391,6 +453,7 @@ describe('S-7 the return hangs and the window is closed', () => {
       const { guard, close } = guardOf(s);
       const closing = close();
       let closed = false;
+
       void closing.done.then(() => (closed = true));
       await nap(5200);
       expect(guard.getState()).toMatchObject({ open: true, kind: 'slow' });
@@ -409,9 +472,11 @@ describe('S-7 the return hangs and the window is closed', () => {
 
 describe('S-8 the way during which nothing returned', () => {
   const calls = (s: Stage) => s.calls().filter((c) => c.startsWith('write'));
+
   it.each(WAYS)('%s, nothing is edited: no write of X', async (way) => {
     const s = await room();
     const old = s.open();
+
     go(s, way);
     await until(() => expect(openIs(s, old)).toBe(NEXT[way]));
     expect(calls(s)).toEqual(way === 'create' ? [`writeText ${N}`, `writeText ${MANIFEST}`] : []);
@@ -419,6 +484,7 @@ describe('S-8 the way during which nothing returned', () => {
   it('Y is chosen, Ctrl+S in the middle: nothing is written', async () => {
     const s = await room();
     const old = s.open();
+
     go(s, 'select', () => void s.save());
     await until(() => expect(openIs(s, old)).toBe(Y.file));
     expect(calls(s)).toEqual([]);
@@ -426,6 +492,7 @@ describe('S-8 the way during which nothing returned', () => {
   it('the sheet is edited, autosave on: X is written before N', async () => {
     const s = await room({ autosave: true });
     const old = s.open();
+
     s.move(300);
     go(s, 'create');
     await until(() => expect(openIs(s, old)).toBe(N));
@@ -445,10 +512,16 @@ describe('S-11 the return hangs and the next thing is chosen during the choice o
   ])('%s, the write passes', async (_what, act, end) => {
     const s = await lost();
     const { write, old } = await standing(s, 'select');
+
     act(s);
     write.pass();
-    if (end === 'out') await until(() => expect(s.onLeave).toHaveBeenCalledTimes(1));
-    else await until(() => expect(openIs(s, old)).toBe(end));
+
+    if (end === 'out') {
+      await until(() => expect(s.onLeave).toHaveBeenCalledTimes(1));
+    } else {
+      await until(() => expect(openIs(s, old)).toBe(end));
+    }
+
     expect(s.question()).toBeNull();
     await onDisk(s);
   });
@@ -458,14 +531,20 @@ describe('S-11 the return hangs and the next thing is chosen during the choice o
   ])('%s, the write is refused; then "Save"', async (_what, act, end) => {
     const s = await lost();
     const { write, old } = await standing(s, 'select');
+
     act(s);
     write.fail();
     await until(() => expect(s.question()).not.toBeNull());
     kept2(s, old);
     expect(s.onLeave).not.toHaveBeenCalled();
     s.session.answerLeave('save');
-    if (end === 'out') await until(() => expect(s.onLeave).toHaveBeenCalledTimes(1));
-    else await until(() => expect(openIs(s, old)).toBe(end));
+
+    if (end === 'out') {
+      await until(() => expect(s.onLeave).toHaveBeenCalledTimes(1));
+    } else {
+      await until(() => expect(openIs(s, old)).toBe(end));
+    }
+
     await onDisk(s);
   });
   // under the question the way chosen last is still the aim
@@ -480,6 +559,7 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
   it.each(WAYS)('%s: two refusals in a row, then "Save", then the same way', async (way) => {
     const s = await lost();
     const old = s.open();
+
     go(s, way, () => {
       s.st.break('writeText', XC);
       void s.save();
@@ -492,8 +572,13 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
     s.st.mend();
     await s.save();
     await onDisk(s);
-    if (way === 'create') void s.session.create('N');
-    else s.session.select(Y.id);
+
+    if (way === 'create') {
+      void s.session.create('N');
+    } else {
+      s.session.select(Y.id);
+    }
+
     await until(() => expect(openIs(s, old)).not.toBe('X'));
     await idle(s);
     expect(s.question()).toBeNull();
@@ -506,13 +591,19 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
       for (const end of ['written', 'undone'] as const) {
         const s = await room();
         const old = s.open();
+
         s.retitle('t1');
         s.st.break('writeText', XC);
         await s.save();
         expect(s.status()).toBe('error');
         s.st.mend();
-        if (end === 'written') await s.save();
-        else s.editor().undo();
+
+        if (end === 'written') {
+          await s.save();
+        } else {
+          s.editor().undo();
+        }
+
         expect(old.persistence.hasUnsavedChanges()).toBe(false);
         go(s, way);
         await until(() => expect(openIs(s, old)).toBe(NEXT[way]));
@@ -527,6 +618,7 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
     async (end) => {
       const s = await lost();
       const { write, old } = await standing(s, 'create');
+
       s.retitle('t9');
       write[end]();
       await idle(s);
@@ -543,11 +635,17 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
     for (const end of ['pass', 'fail'] as const) {
       const s = await lost();
       const { write, old } = await standing(s, 'select');
+
       s.retitle('t9');
       write[end]();
       await idle(s);
-      if (openIs(s, old) === 'X') expect(docOf(s)!.edges.e_1![0]).toMatchObject({ title: 't9' });
-      else await onDisk(s, 't9');
+
+      if (openIs(s, old) === 'X') {
+        expect(docOf(s)!.edges.e_1![0]).toMatchObject({ title: 't9' });
+      } else {
+        await onDisk(s, 't9');
+      }
+
       expect(openIs(s, old)).toBe(end === 'pass' ? Y.file : 'X');
     }
   });
@@ -558,6 +656,7 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
       expect(s.session.addLater!({ type: 'service' })).toBe(true);
       void s.save();
     });
+
     s.retitle('t9');
     write.fail();
     await idle(s);
@@ -582,6 +681,7 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
     const s = await room();
     const write = stand(s);
     const old = s.open();
+
     go(s, way, () => {
       s.retitle('t1');
       void s.save();
@@ -592,6 +692,7 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
     write[end]();
     await until(() => expect(old.persistence.status).toBe(end === 'pass' ? 'saved' : 'error'));
     await idle(s);
+
     if (end === 'pass') {
       // an edit during the creation keeps X (SSD-905)
       expect(openIs(s, old)).toBe(way === 'create' ? 'X' : Y.file);
@@ -610,11 +711,17 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
   )('X is deleted while its return stands (%s), the write ends: %s', async (way, end) => {
     const s = await lost();
     const write = stand(s);
-    if (way === 'alone') void s.save();
-    else go(s, way, () => void s.save());
+
+    if (way === 'alone') {
+      void s.save();
+    } else {
+      go(s, way, () => void s.save());
+    }
+
     await write.reached;
     await nap();
     let removed: unknown;
+
     void s.session.remove(X.id).then((result) => (removed = result));
     await nap();
     write[end]();
@@ -633,6 +740,7 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
     const s = await lost();
     const { write, old } = await standing(s, way);
     const renamed = s.session.rename(X.id, 'X1');
+
     write.fail();
     expect(await renamed).toEqual({ ok: true });
     await idle(s);
@@ -649,12 +757,14 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
   it.each(WAYS)('%s: the window is closed after the refusal, "Don\'t save"', async (way) => {
     const s = await lost();
     const { write, old } = await standing(s, way);
+
     s.st.break('writeText', XC);
     write.fail();
     await idle(s);
     kept(s, old);
     const { guard, close } = guardOf(s);
     const closing = close();
+
     await until(() => expect(guard.getState().open).toBe(true));
     guard.answer('discard');
     await closing.done;
@@ -666,6 +776,7 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
     const old = s.open();
     const { guard, close } = guardOf(s);
     let closing: ReturnType<typeof close> | null = null;
+
     go(s, 'select', () => {
       s.st.before('writeText', XC, 1, refuse);
       void s.save();
@@ -683,6 +794,7 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
   it.each(WAYS)('%s: X came back by itself meanwhile: the way goes on', async (way) => {
     const s = await lost();
     const old = s.open();
+
     go(s, way, () => {
       s.st.before('readText', MANIFEST, way === 'create' ? 2 : 1, () => comesBack(s));
       void s.save();

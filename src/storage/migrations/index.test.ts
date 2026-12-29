@@ -32,11 +32,13 @@ describe('migrateToCurrent', () => {
 
   it('the current version passes through unchanged and needs no step', () => {
     const raw = { formatVersion: 1, a: 1 };
+
     expect(migrateToCurrent(raw, 1, {}, SCHEMA_FORMAT_VERSION)).toEqual({ ok: true, data: raw });
   });
 
   it('applies an artificial step 0 -> 1 and stamps the version', () => {
     const table: MigrationTable = { 0: (raw) => ({ ...raw, added: true, formatVersion: 'junk' }) };
+
     expect(migrateToCurrent({ formatVersion: 0 }, 0, table, SCHEMA_FORMAT_VERSION)).toEqual({
       ok: true,
       data: { formatVersion: 1, added: true },
@@ -50,6 +52,7 @@ describe('migrateToCurrent', () => {
       1: (raw) => (calls.push(1), { ...raw, trail: `${String(raw.trail)}b` }),
       2: (raw) => (calls.push(2), { ...raw, trail: `${String(raw.trail)}c` }),
     };
+
     expect(migrateToCurrent({ formatVersion: 0 }, 0, table, 3)).toEqual({
       ok: true,
       data: { formatVersion: 3, trail: 'abc' },
@@ -62,15 +65,18 @@ describe('migrateToCurrent', () => {
     const table: MigrationTable = {
       0: (r) => {
         r.name = 'changed';
+
         return r;
       },
     };
+
     migrateToCurrent(raw, 0, table, SCHEMA_FORMAT_VERSION);
     expect(raw).toEqual({ formatVersion: 0, name: 'x' });
   });
 
   it('a missing step is an error', () => {
     const result = migrateToCurrent({ formatVersion: 0 }, 0, {}, SCHEMA_FORMAT_VERSION);
+
     expect(result).toMatchObject({ ok: false, code: 'missing_step' });
     expect(migrateToCurrent({}, 1, { 1: (r) => r }, 3)).toMatchObject({
       ok: false,
@@ -80,6 +86,7 @@ describe('migrateToCurrent', () => {
 
   it('a step is looked up as an own key only', () => {
     const table = Object.create({ 0: (r: Record<string, unknown>) => r }) as MigrationTable;
+
     expect(migrateToCurrent({}, 0, table, SCHEMA_FORMAT_VERSION)).toMatchObject({
       ok: false,
       code: 'missing_step',
@@ -89,6 +96,7 @@ describe('migrateToCurrent', () => {
   it('a version above the target is newer_version and no step runs', () => {
     let called = false;
     const table: MigrationTable = { 1: (r) => ((called = true), r) };
+
     expect(migrateToCurrent({}, 2, table, SCHEMA_FORMAT_VERSION)).toMatchObject({
       ok: false,
       code: 'newer_version',
@@ -103,12 +111,15 @@ describe('migrateToCurrent step isolation', () => {
     const table: MigrationTable = {
       0: (r) => {
         const nested = r.nested as { list: number[]; deep: { a: number } };
+
         nested.list.push(2);
         nested.deep.a = 2;
+
         return r;
       },
     };
     const result = migrateToCurrent(raw, 0, table, SCHEMA_FORMAT_VERSION);
+
     expect(raw).toEqual({
       formatVersion: 0,
       nested: { list: [1], deep: { a: 1 } },

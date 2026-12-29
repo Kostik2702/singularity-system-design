@@ -18,7 +18,10 @@ export function Palette({ onAdd }: PaletteProps) {
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, type: string) => {
-    if (event.key !== 'Enter') return;
+    if (event.key !== 'Enter') {
+      return;
+    }
+
     event.preventDefault();
     onAdd(type);
   };

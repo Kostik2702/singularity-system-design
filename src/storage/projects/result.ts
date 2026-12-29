@@ -14,10 +14,12 @@ export const invalidName = (path: string): ProjectError => ({ code: 'invalid_nam
 function fromStorage(error: unknown, path: string): ProjectError {
   if (error instanceof StorageError) {
     const at = error.path ?? path;
+
     return error.code === 'not_found'
       ? { code: 'not_found', path: at }
       : { code: 'io', path: at, storageCode: error.code };
   }
+
   return { code: 'io', path };
 }
 
@@ -26,6 +28,7 @@ export function fromFormat<T>(
   path: string,
 ): ProjectError {
   const newer = result.errors.some((error) => error.code === 'newer_version');
+
   return { code: newer ? 'newer_version' : 'corrupt', path, formatErrors: result.errors };
 }
 
@@ -44,9 +47,18 @@ export async function readParsed<T>(
   parse: (text: string) => FormatResult<T>,
 ): Promise<ReadResult<T>> {
   const read = await attempt(path, () => adapter.readText(path));
-  if (!read.ok) return read;
+
+  if (!read.ok) {
+    return read;
+  }
+
   const parsed = parse(read.value);
-  if (!parsed.ok) return fail(fromFormat(parsed, path));
+
+  if (!parsed.ok) {
+    return fail(fromFormat(parsed, path));
+  }
+
   const orphanLayout = parsed.warnings.filter((warning) => warning.code === 'orphan_layout').length;
+
   return orphanLayout > 0 ? { ...ok(parsed.data), orphanLayout } : ok(parsed.data);
 }

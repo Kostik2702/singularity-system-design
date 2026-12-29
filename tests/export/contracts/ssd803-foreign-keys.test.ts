@@ -64,20 +64,27 @@ const PARTS: Pick<SchemaFile, 'nodes' | 'edges' | 'layout'> = {
 function spec(edges: Record<string, Raw[]>): string {
   const schema = blankSchema({ name: 'Склад', ...PARTS });
   const doc = { formatVersion: 1, schemaId: schema.id, edges } as unknown as ContractsFile;
+
   return exportSchemaMarkdown(schema, LABELS, {
     doc,
     renderer: createContractsMarkdown(RU_LABELS),
   });
 }
+
 const one = (contract: Raw): string => spec({ e1: [contract] });
 
 /** The rows of the errors table of the text (every such table in turn), without the header. */
 function errorRows(text: string, head = 'Код'): string[] {
   const lines = text.split('\n');
+
   return lines.flatMap((line, i) => {
-    if (line !== `| ${head} | Описание |`) return [];
+    if (line !== `| ${head} | Описание |`) {
+      return [];
+    }
+
     const rest = lines.slice(i + 2);
     const end = rest.findIndex((l) => !l.startsWith('|'));
+
     return rest.slice(0, end < 0 ? undefined : end);
   });
 }
@@ -96,6 +103,7 @@ const ROW: Raw = { id: 'e1', description: 'нет' };
 describe('SSD-803 S-2: a foreign status of any value leaves the export of a schema as it is', () => {
   it.each(MATRIX)('$form, status $value', ({ form, value }) => {
     const text = one({ ...BASES[form], errors: [{ ...ROW, status: value }] });
+
     expect(errorRows(text)).toEqual(['|  | нет |']);
     expect(text).toBe(one({ ...BASES[form], errors: [ROW] }));
   });
@@ -108,6 +116,7 @@ describe('SSD-803 AC-1: the export of the whole project, the contract in a schem
     const storage = new MemoryStorage();
     let project = unwrap(await createProject(storage, '/p', 'Shop'));
     const schemas: SchemaFile[] = [];
+
     for (const name of ['Orders', 'Store']) {
       const added = unwrap(await createSchema(storage, project, name));
       const schema: SchemaFile = {
@@ -115,14 +124,20 @@ describe('SSD-803 AC-1: the export of the whole project, the contract in a schem
         ...PARTS,
         edges: PARTS.edges.map((e) => (e.id === 'e1' ? { ...e, contractCount: 1 } : e)),
       };
+
       project = unwrap(await saveSchema(storage, added.project, schema));
       schemas.push(schema);
     }
+
     const paths = project.manifest.schemas.map((e) => `${project.dir}/${contractsFileOf(e.file)}`);
     const texts = schemas.map((s) =>
       JSON.stringify({ formatVersion: 1, schemaId: s.id, edges: { e1: [contract] } }),
     );
-    for (const [i, path] of paths.entries()) storage.putFile(path, texts[i]!);
+
+    for (const [i, path] of paths.entries()) {
+      storage.putFile(path, texts[i]!);
+    }
+
     const written = await runExport({
       storage,
       project,
@@ -134,17 +149,24 @@ describe('SSD-803 AC-1: the export of the whole project, the contract in a schem
       renderer: { png: async () => new Uint8Array(), svg: async () => '' },
       readContracts: async () => ({ ok: true, value: JSON.parse(texts[0]!) as ContractsFile }),
     });
-    for (const [i, path] of paths.entries()) expect(await storage.readText(path)).toBe(texts[i]);
+
+    for (const [i, path] of paths.entries()) {
+      expect(await storage.readText(path)).toBe(texts[i]);
+    }
+
     expect(written).toHaveLength(3);
     expect(written[2]).toBe('/out/index.md');
+
     return Promise.all(written.map((path) => storage.readText(path)));
   }
 
   it.each(MATRIX)('$form, status $value', async ({ form, value }) => {
     const out = await exportProject({ ...BASES[form], errors: [{ ...ROW, status: value }] });
+
     expect(errorRows(out[0]!)).toEqual(['|  | нет |']);
     expect(errorRows(out[1]!)).toEqual(['|  | нет |']);
     const plain = await exportProject({ ...BASES[form], errors: [ROW] });
+
     // the ids of the schemas are not in the texts, so the two projects are comparable
     expect(out.slice(0, 2)).toEqual(plain.slice(0, 2));
   });
@@ -154,12 +176,14 @@ describe('SSD-803: the own key of the form', () => {
   it('S-3: the code of Generic is printed next to a foreign status', () => {
     const row = { id: 'e1', code: 'E_SIZE', status: '404', description: 'велик' };
     const text = one({ ...BASES['generic'], errors: [row] });
+
     expect(errorRows(text)).toEqual(['| E\\_SIZE | велик |']);
     expect(text).not.toContain('404');
   });
 
   it.each(['', '  '])('S-4: a blank code "%s" of Data is not replaced by the status', (code) => {
     const row = { ...ROW, code, status: '404' };
+
     expect(errorRows(one({ ...BASES['data'], errors: [row] }))).toEqual(['|  | нет |']);
   });
 
@@ -168,6 +192,7 @@ describe('SSD-803: the own key of the form', () => {
     (code) => {
       const row = { id: 'e1', status: 'ABORTED', description: 'сбой' };
       const text = one({ ...GRPC, errors: [{ ...row, code }] });
+
       expect(errorRows(text, 'Статус')).toEqual(['| ABORTED | сбой |']);
       expect(errorRows(text, 'Код')).toEqual([]);
       expect(text).toBe(one({ ...GRPC, errors: [row] }));
@@ -176,6 +201,7 @@ describe('SSD-803: the own key of the form', () => {
 
   it('S-5 edge: a blank status of gRPC is not replaced by the foreign code', () => {
     const row = { id: 'e1', status: '', code: '5', description: 'сбой' };
+
     expect(errorRows(one({ ...GRPC, errors: [row] }), 'Статус')).toEqual(['|  | сбой |']);
   });
 });
@@ -183,6 +209,7 @@ describe('SSD-803: the own key of the form', () => {
 describe('SSD-803: which rows are listed', () => {
   it('S-6: only a foreign status: no caption and no table', () => {
     const text = one({ ...BASES['async'], errors: [{ id: 'e1', status: 404 }] });
+
     expect(text).not.toContain('**Ошибки**');
     expect(errorRows(text)).toEqual([]);
     // control: the same query finds the caption when there is something to list
@@ -194,6 +221,7 @@ describe('SSD-803: which rows are listed', () => {
       { id: 'e1', status: 404 },
       { id: 'e2', code: 'DLQ' },
     ];
+
     expect(errorRows(one({ ...BASES['async'], errors }))).toEqual(['| DLQ |  |']);
   });
 
@@ -202,6 +230,7 @@ describe('SSD-803: which rows are listed', () => {
       { id: 'e', status: 404, description: 'первая' },
       { id: 'e', code: 'E2', description: 'вторая' },
     ];
+
     expect(errorRows(one({ ...BASES['data'], errors }))).toEqual([
       '|  | первая |',
       '| E2 | вторая |',
@@ -223,6 +252,7 @@ describe('SSD-803: the message of a queue', () => {
   const FOREIGN: Raw = { ...ROW_DLQ, status: 404 };
   const read = (a: Raw, b: Raw) => {
     const text = spec({ q1: [message('m1', a)], q2: [message('m2', b)] });
+
     return {
       text,
       anchors: [...text.matchAll(/^#### <a id="([^"]+)">/gm)].map((m) => m[1]),
@@ -232,6 +262,7 @@ describe('SSD-803: the message of a queue', () => {
 
   it('S-8: equal copies are described once, without a conflict, and both edges link to it', () => {
     const { text, anchors, links } = read(FOREIGN, FOREIGN);
+
     expect(anchors).toHaveLength(1);
     expect(text).not.toContain(CONFLICT);
     expect(errorRows(text)).toEqual(['|  | в DLQ |']);
@@ -246,6 +277,7 @@ describe('SSD-803: the message of a queue', () => {
         [ROW_DLQ, { ...ROW_DLQ, status }],
       ] as const) {
         const { text, anchors } = read(a, b);
+
         expect(new Set(anchors).size).toBe(2);
         expect(text).toContain(CONFLICT);
         expect(errorRows(text)).toEqual(['|  | в DLQ |', '|  | в DLQ |']);
@@ -265,6 +297,7 @@ describe('SSD-803 S-13: `when` of the first message of WebSocket', () => {
 
   it.each([[5], [null], [{ a: 1 }], ['потом'], [[{ a: 1 }]], [true]])('when %j', (when) => {
     const text = ws({ when });
+
     expect(text).toBe(ws({}));
     expect(text.split('**Когда приходит**\n\nсразу\n')).toHaveLength(2);
     expect(text.match(/Когда приходит/g)).toHaveLength(1);
@@ -273,9 +306,12 @@ describe('SSD-803 S-13: `when` of the first message of WebSocket', () => {
 
 it('SSD-803 S-12: errors of all forms with their own keys are printed as before', () => {
   const own = { id: 'e1', code: 'E1', description: 'd' };
+
   for (const base of Object.values(BASES)) {
     expect(errorRows(one({ ...base, errors: [own] }))).toEqual(['| E1 | d |']);
   }
+
   const grpc = one({ ...GRPC, errors: [{ id: 'e1', status: 'NOT_FOUND', description: 'd' }] });
+
   expect(errorRows(grpc, 'Статус')).toEqual(['| NOT\\_FOUND | d |']);
 });

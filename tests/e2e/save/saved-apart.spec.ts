@@ -38,6 +38,7 @@ const MESSAGE = {
   channel: 'orders',
   direction: 'forward',
 };
+
 type Paths = { cPath: string; sPath: string };
 
 const apart = (page: Page) => page.getByRole('dialog', { name: TITLE });
@@ -52,13 +53,17 @@ const typeName = async (page: Page, text: string) => {
   await page.keyboard.press('End');
   await page.keyboard.type(text);
 };
+
 const center = async (page: Page, name: string) => {
   const b = (await nodeByName(page, name).boundingBox())!;
+
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 };
+
 const live = (page: Page, path: string): Promise<boolean> =>
   page.evaluate((p) => [...window.__MAPS__!].some((map) => map.has(p)), path);
 const manifestOf = (paths: Paths) => paths.cPath.replace(/\/schemas\/.*$/, '/project.json');
+
 type Entry = { id: string; name: string; file: string };
 const entries = async (page: Page, paths: Paths) =>
   (JSON.parse((await fileText(page, manifestOf(paths)))!) as { schemas: Entry[] }).schemas;
@@ -77,40 +82,62 @@ async function start(page: Page, autosave = true): Promise<Paths> {
   await page.addInitScript(() => {
     const maps = (window.__MAPS__ = new Set());
     const set = Map.prototype.set;
+
     Map.prototype.set = function (key: unknown, value: unknown) {
-      if (typeof key === 'string' && key.startsWith('/projects')) maps.add(this);
+      if (typeof key === 'string' && key.startsWith('/projects')) {
+        maps.add(this);
+      }
+
       return set.call(this, key, value);
     };
-    for (const type of ['pointerup', 'mouseup'])
+
+    for (const type of ['pointerup', 'mouseup']) {
       window.addEventListener(
         type,
         (event) => {
-          if (document.documentElement.dataset.swallow) event.stopImmediatePropagation();
+          if (document.documentElement.dataset.swallow) {
+            event.stopImmediatePropagation();
+          }
         },
         true,
       );
+    }
+
     // когда был последний ввод и когда после него появилось окно
     const marks = { input: 0, shown: [] as number[] };
+
     (window as unknown as { __MARKS__: typeof marks }).__MARKS__ = marks;
-    for (const type of ['pointerdown', 'pointerup', 'keydown', 'keyup', 'dragend', 'pointermove'])
+
+    for (const type of ['pointerdown', 'pointerup', 'keydown', 'keyup', 'dragend', 'pointermove']) {
       window.addEventListener(type, () => (marks.input = performance.now()), true);
+    }
+
     new MutationObserver(() => {
       const there = [...document.querySelectorAll('[role=dialog] h2')].some(
         (el) => el.textContent === 'Diagram saved separately',
       );
       const last = document.documentElement.dataset.apart === '1';
-      if (there === last) return;
+
+      if (there === last) {
+        return;
+      }
+
       document.documentElement.dataset.apart = there ? '1' : '';
-      if (there) marks.shown.push(performance.now() - marks.input);
+
+      if (there) {
+        marks.shown.push(performance.now() - marks.input);
+      }
     }).observe(document, { childList: true, subtree: true });
   });
   const { cPath } = await openWorld(page, { ...QUEUE_WORLD, contracts: { e_oq: [MESSAGE] } });
+
   await createSchema(page, OTHER);
   await expectState(page, 'saved');
   await schemaItem(page, FIRST_SCHEMA).click();
   await expect(schemaItem(page, FIRST_SCHEMA)).toHaveAttribute('data-active', 'true');
   await expect(nodes(page)).toHaveCount(6);
   await setAutosave(page, autosave);
+
   return { cPath, sPath: cPath.replace(/\.contracts\.json$/, '.json') };
 }
 
@@ -118,11 +145,17 @@ async function start(page: Page, autosave = true): Promise<Paths> {
 async function takeOut(page: Page, paths: Paths): Promise<void> {
   const raw = JSON.parse((await fileText(page, manifestOf(paths)))!) as { schemas: Entry[] };
   const schemas = raw.schemas.filter((s) => !paths.sPath.endsWith(s.file));
+
   expect(schemas).toHaveLength(raw.schemas.length - 1);
   await page.evaluate(
     async ([path, text, files]) => {
       await window.__SSD_TEST__!.putFile(path, text);
-      for (const map of window.__MAPS__!) for (const file of files) map.delete(file);
+
+      for (const map of window.__MAPS__!) {
+        for (const file of files) {
+          map.delete(file);
+        }
+      }
     },
     [manifestOf(paths), JSON.stringify({ ...raw, schemas }), [paths.sPath, paths.cPath]] as const,
   );
@@ -133,9 +166,14 @@ async function takeOut(page: Page, paths: Paths): Promise<void> {
 async function nudge(page: Page, slow = 0): Promise<void> {
   await nodeByName(page, 'Order Service').click();
   await expect(nodeByName(page, 'Order Service')).toHaveAttribute('data-selected', 'true');
-  if (slow > 0) await setDelay(page, slow);
+
+  if (slow > 0) {
+    await setDelay(page, slow);
+  }
+
   await page.keyboard.press('ArrowRight');
 }
+
 /** Запись кончилась, и прошла ещё секунда: окна нет. */
 async function writtenAndQuiet(page: Page, paths: Paths): Promise<void> {
   await setDelay(page, 0);
@@ -148,6 +186,7 @@ async function writtenAndQuiet(page: Page, paths: Paths): Promise<void> {
   await page.evaluate(() => new Promise((done) => setTimeout(done, 1000)));
   await expect(apart(page)).toHaveCount(0);
 }
+
 /** Окно пришло; сколько мс прошло от последнего ввода. */
 async function comes(page: Page): Promise<number> {
   await expect(apart(page)).toHaveCount(1);
@@ -155,27 +194,37 @@ async function comes(page: Page): Promise<number> {
   const after = await page.evaluate(() =>
     (window as unknown as { __MARKS__: { shown: number[] } }).__MARKS__.shown.at(-1)!,
   );
+
   test.info().annotations.push({ type: 'ms', description: String(Math.round(after)) });
-  if (process.env.ACC_LIMIT) expect(after).toBeLessThanOrEqual(Number(process.env.ACC_LIMIT));
+
+  if (process.env.ACC_LIMIT) {
+    expect(after).toBeLessThanOrEqual(Number(process.env.ACC_LIMIT));
+  }
+
   return after;
 }
+
 const keep = async (page: Page) => {
   await button(page, 'Keep').click();
   await expect(apart(page)).toHaveCount(0);
 };
+
 /** «Полоса стоит»: другую схему переименовали, запись узнала о пропаже. */
 async function learn(page: Page, name = 'Shipping'): Promise<void> {
   const row = tid(page, 'schema-item').filter({ hasNotText: FIRST_SCHEMA });
+
   await row.getByRole('button', { name: 'Rename' }).click();
   await nameField(page).fill(name);
   await page.keyboard.press('Enter');
   await expect(schemaItem(page, name)).toHaveCount(1);
   await expect(bar(page)).toHaveCount(1);
 }
+
 const focused = (page: Page) =>
   page.evaluate(() => {
     const el = document.activeElement as HTMLElement;
     const row = el.closest<HTMLElement>('[data-testid=schema-item]');
+
     return row
       ? `row ${row.dataset.active}`
       : (el.dataset.testid ?? el.dataset.focus ?? el.tagName);
@@ -188,12 +237,14 @@ const drag = async (page: Page, from: { x: number; y: number }, dx: number, dy: 
   await page.mouse.down();
   await page.mouse.move(from.x + dx, from.y + dy, { steps: 6 });
 };
+
 const handle = async (page: Page, name: string, side: string) => {
   await nodeByName(page, name).hover();
   const b = (await nodeByName(page, name)
     .locator(`.react-flow__handle-${side}`)
     .first()
     .boundingBox())!;
+
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 };
 
@@ -210,6 +261,7 @@ test.describe('S-24: окно ждёт конца набора, жеста и д
         await page.mouse.up();
         const from = kept.from as { x: number; y: number };
         const now = await center(page, 'Inventory');
+
         expect(now.x - from.x).toBeGreaterThan(40);
         expect(now.y - from.y).toBeGreaterThan(20);
       },
@@ -218,11 +270,14 @@ test.describe('S-24: окно ждёт конца набора, жеста и д
       what: 'тянет тип из палитры',
       start: async (page) => {
         const item = page.locator('[data-testid=palette-item][data-node-type=cache]');
+
         await item.scrollIntoViewIfNeeded();
         const b = (await item.boundingBox())!;
+
         await page.mouse.move(b.x + 20, b.y + b.height / 2);
         await page.mouse.down();
         const sheet = (await tid(page, 'canvas').boundingBox())!;
+
         await page.mouse.move(b.x + 60, b.y + 10, { steps: 3 });
         await page.mouse.move(sheet.x + sheet.width / 2, sheet.y + sheet.height - 120, {
           steps: 5,
@@ -237,6 +292,7 @@ test.describe('S-24: окно ждёт конца набора, жеста и д
       what: 'тянет излом связи',
       start: async (page) => {
         const c = (await tid(page, 'canvas-waypoint').first().boundingBox())!;
+
         kept.bend = await tid(page, 'canvas-waypoint').first().getAttribute('transform');
         await drag(page, { x: c.x + c.width / 2, y: c.y + c.height / 2 }, 24, 60);
       },
@@ -251,12 +307,16 @@ test.describe('S-24: окно ждёт конца набора, жеста и д
       what: 'ведёт новую связь',
       start: async (page) => {
         const from = await handle(page, 'Order Service', 'bottom');
+
         kept.to = await (async () => {
           const to = await handle(page, 'Inventory', 'top');
+
           await page.mouse.move(from.x, from.y);
+
           return to;
         })();
         const to = kept.to as { x: number; y: number };
+
         await drag(page, from, to.x - from.x, to.y - from.y);
       },
       end: async (page) => {
@@ -282,8 +342,12 @@ test.describe('S-24: окно ждёт конца набора, жеста и д
       end: async (page) => {
         for (let i = 0; i < 12; i += 1) {
           await page.keyboard.press('Tab');
-          if ((await page.evaluate(() => document.activeElement?.tagName)) === 'BUTTON') break;
+
+          if ((await page.evaluate(() => document.activeElement?.tagName)) === 'BUTTON') {
+            break;
+          }
         }
+
         await expect(nodeByName(page, 'Order Service two three')).toHaveCount(1);
       },
     },
@@ -342,9 +406,11 @@ test.describe('S-24: окно ждёт конца набора, жеста и д
       },
     },
   ];
+
   for (const row of ROWS) {
     test(`пользователь ${row.what}`, async ({ page }) => {
       const paths = await start(page);
+
       if (row.what.includes('излом')) {
         const at = await page
           .locator('[data-testid=canvas-edge][data-edge-id="e_iq"] .react-flow__edge-path')
@@ -353,8 +419,10 @@ test.describe('S-24: окно ждёт конца набора, жеста и д
             const p = el as unknown as SVGPathElement;
             const m = p.getScreenCTM()!;
             const q = p.getPointAtLength(p.getTotalLength() * 0.3);
+
             return { x: q.x * m.a + q.y * m.c + m.e, y: q.x * m.b + q.y * m.d + m.f };
           });
+
         await page.mouse.dblclick(at.x, at.y);
         await expect(tid(page, 'canvas-waypoint').first()).toBeVisible();
         await expectState(page, 'saved');
@@ -367,6 +435,7 @@ test.describe('S-24: окно ждёт конца набора, жеста и д
         await takeOut(page, paths);
         await nudge(page, 60);
       }
+
       await row.start(page);
       await writtenAndQuiet(page, paths);
       await row.end(page);
@@ -382,11 +451,13 @@ test.describe('S-24: окно ждёт конца набора, жеста и д
 
   test('пользователь набирает имя сообщения в «Контрактах»', async ({ page }) => {
     const paths = await start(page);
+
     await clickEdge(page, 'e_oq');
     await enterContracts(page);
     await tid(page, 'contract-row').first().locator('[data-row-key]').click();
     await button(page, 'Edit').click();
     const field = page.getByRole('textbox', { name: 'Message name', exact: true }).first();
+
     await takeOut(page, paths);
     await field.fill('Order created v2');
     await setDelay(page, 60);
@@ -409,15 +480,21 @@ test.describe('S-24: окно ждёт конца набора, жеста и д
 test.describe('S-25: границы помехи', () => {
   test('из поля имени в поле описания: окна нет, пока человек в полях', async ({ page }) => {
     const paths = await start(page);
+
     await takeOut(page, paths);
     await nudge(page, 60);
     await typeName(page, ' two');
     await writtenAndQuiet(page, paths);
     const description = tid(page, 'inspector').getByRole('textbox', { name: 'Description' });
+
     for (let i = 0; i < 6; i += 1) {
       await page.keyboard.press('Tab');
-      if (await description.evaluate((el) => el === document.activeElement)) break;
+
+      if (await description.evaluate((el) => el === document.activeElement)) {
+        break;
+      }
     }
+
     await expect(description).toBeFocused();
     await writtenAndQuiet(page, paths);
     await expect(description).toBeFocused();
@@ -427,9 +504,11 @@ test.describe('S-25: границы помехи', () => {
 
   test('отпускание не пришло: окно после первого движения без кнопок', async ({ page }) => {
     const paths = await start(page);
+
     await takeOut(page, paths);
     await nudge(page, 60);
     const c = (await tid(page, 'canvas').boundingBox())!;
+
     await page.mouse.move(c.x + c.width - 40, c.y + 40);
     await page.mouse.down();
     await writtenAndQuiet(page, paths);
@@ -445,17 +524,20 @@ test.describe('S-25: границы помехи', () => {
     let letGo = () => {};
     const gate = new Promise<void>((done) => (letGo = done));
     let asked = 0;
+
     await page.route(/saved-apart(?!-host)[^/]*\.(tsx|js)/, async (route) => {
       asked += 1;
       await gate;
       await route.continue();
     });
     const paths = await start(page);
+
     await takeOut(page, paths);
     await nudge(page);
     await writtenAndQuiet(page, paths);
     expect(asked).toBeGreaterThan(0);
     const from = await center(page, 'Inventory');
+
     await drag(page, from, 72, 48);
     letGo();
     await writtenAndQuiet(page, paths);
@@ -466,6 +548,7 @@ test.describe('S-25: границы помехи', () => {
 
   test('из поля имени сразу нажата «+»: нажатие сработало, окна нет', async ({ page }) => {
     const paths = await start(page);
+
     await takeOut(page, paths);
     await nudge(page, 60);
     await typeName(page, ' two');
@@ -480,6 +563,7 @@ test.describe('S-25: границы помехи', () => {
 
   test('фокус на кнопке, а не в поле: окно приходит само', async ({ page }) => {
     const paths = await start(page);
+
     await takeOut(page, paths);
     await nudge(page);
     await saveButton(page).focus();
@@ -493,10 +577,11 @@ test.describe('S-26: закрытие ничего не меняет и возв
     { place: '«Сохранить» в шапке', how: '«Оставить»' },
     { place: 'строка схемы', how: 'Esc' },
     { place: 'лист', how: 'щелчок мимо окна' },
-  ])
+  ]) {
     test(`фокус: ${place}, закрывает: ${how}`, async ({ page }) => {
       const paths = await start(page, place !== '«Сохранить» в шапке');
       const before = await placeOf(page, paths);
+
       await takeOut(page, paths);
       await nudge(page);
 
@@ -511,46 +596,71 @@ test.describe('S-26: закрытие ничего не меняет и возв
 
         return saveButton(page);
       };
+
       const target = focusTarget();
 
-      if (place !== 'лист') await target.focus();
+      if (place !== 'лист') {
+        await target.focus();
+      }
+
       const was = await focused(page);
-      if (how === '«Оставить»') await page.keyboard.press('Enter');
+
+      if (how === '«Оставить»') {
+        await page.keyboard.press('Enter');
+      }
+
       await comes(page);
       await expect(button(page, 'Keep')).toBeFocused();
       const inside = () =>
         page.evaluate(() => document.activeElement!.closest('[role=dialog]') !== null);
+
       for (const key of ['Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']) {
         await page.keyboard.press(key);
         expect(await inside(), key).toBe(true);
       }
+
       const files = [paths.sPath, paths.cPath, manifestOf(paths)];
       const read = () => Promise.all(files.map((file) => fileText(page, file)));
       const old = await read();
+
       await page.evaluate(() => window.__SSD_TEST__!.startLog());
-      if (how === 'Esc') await page.keyboard.press('Escape');
-      else if (how === '«Оставить»') await button(page, 'Keep').click();
-      else await page.mouse.click(5, 450);
+
+      if (how === 'Esc') {
+        await page.keyboard.press('Escape');
+      } else if (how === '«Оставить»') {
+        await button(page, 'Keep').click();
+      } else {
+        await page.mouse.click(5, 450);
+      }
+
       await expect(apart(page)).toHaveCount(0);
       await expect.poll(() => focused(page)).toBe(was);
       expect(was).not.toBe('BODY');
       await page.evaluate(() => new Promise((done) => setTimeout(done, 1200)));
       const log = await page.evaluate(() => window.__SSD_TEST__!.takeLog());
+
       expect(log.filter((c) => /write|remove/i.test(c.op))).toEqual([]);
       expect(await read()).toEqual(old);
       await page.keyboard.press('ControlOrMeta+z');
-      if (place === '«Сохранить» в шапке') await page.keyboard.press('ControlOrMeta+s');
+
+      if (place === '«Сохранить» в шапке') {
+        await page.keyboard.press('ControlOrMeta+s');
+      }
+
       await expect.poll(() => placeOf(page, paths), { timeout: 15_000 }).toEqual(before);
     });
+  }
 });
 
 test.describe('S-27: нажатие, что вызвало окно, его не закрывает', () => {
-  for (const how of ['двойной щелчок', 'зажатый Enter'])
+  for (const how of ['двойной щелчок', 'зажатый Enter']) {
     test(how, async ({ page }) => {
       const paths = await start(page, false);
+
       await takeOut(page, paths);
       await nudge(page);
       const b = (await saveButton(page).boundingBox())!;
+
       if (how === 'двойной щелчок') {
         await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
         await page.mouse.down({ clickCount: 1 });
@@ -560,27 +670,32 @@ test.describe('S-27: нажатие, что вызвало окно, его не
         await page.mouse.up({ clickCount: 2 });
       } else {
         await saveButton(page).focus();
+
         // повторный down без up - автоповтор
         for (let i = 0; i < 20; i += 1) {
           await page.keyboard.down('Enter');
           await page.evaluate(() => new Promise((done) => setTimeout(done, 50)));
         }
+
         await page.keyboard.up('Enter');
       }
+
       await comes(page);
       await page.evaluate(() => new Promise((done) => setTimeout(done, 1000)));
       await expect(apart(page)).toHaveCount(1);
       await keep(page);
       expect(await live(page, paths.sPath)).toBe(true);
     });
+  }
 });
 
 // SSD-921, S-5: своей защиты от повтора у окна нет, его держит правило экрана проекта. Enter сам вызывает сохранение;
 // пробел нажимает кнопку на отпускании, поэтому окно под ним приносит автосохранение.
 test.describe('SSD-921: окно, появившееся под зажатой клавишей, ею не отвечается', () => {
-  for (const key of ['Enter', ' '] as const)
+  for (const key of ['Enter', ' '] as const) {
     test(key === ' ' ? 'пробел' : key, async ({ page }) => {
       const paths = await start(page, key === ' ');
+
       await takeOut(page, paths);
       await nudge(page);
       await saveButton(page).focus();
@@ -589,19 +704,27 @@ test.describe('SSD-921: окно, появившееся под зажатой �
         await page.keyboard.down(key);
         await page.evaluate(() => new Promise((done) => setTimeout(done, 33)));
       };
+
       // Окно не приходит, пока идут повторы (ввод не затих): их конец и приносит окно под зажатой клавишей. Повторы
       // идут, пока запись не вернула убранную схему (это и ставит окно в очередь), и ещё 15 после неё.
       let after = 0;
+
       for (let i = 0; i < 300 && after < 15 && (await apart(page).count()) === 0; i += 1) {
         await repeat();
-        if (await live(page, paths.sPath)) after += 1;
+
+        if (await live(page, paths.sPath)) {
+          after += 1;
+        }
       }
+
       await expect(button(page, 'Keep')).toBeFocused();
       // контроль: повторы и отпускание получает кнопка окна
       await page.evaluate(() => {
         const got = { repeats: 0, ups: 0 };
+
         Object.assign(window, { __GOT__: got });
         const keep = document.activeElement;
+
         window.addEventListener(
           'keydown',
           (e) => e.repeat && e.target === keep && got.repeats++,
@@ -609,7 +732,11 @@ test.describe('SSD-921: окно, появившееся под зажатой �
         );
         window.addEventListener('keyup', (e) => e.target === keep && got.ups++, true);
       });
-      for (let i = 0; i < 6; i += 1) await repeat();
+
+      for (let i = 0; i < 6; i += 1) {
+        await repeat();
+      }
+
       await page.keyboard.up(key);
       expect(await page.evaluate(() => (window as unknown as { __GOT__: object }).__GOT__)).toEqual(
         { repeats: 6, ups: 1 },
@@ -624,11 +751,13 @@ test.describe('SSD-921: окно, появившееся под зажатой �
       await expect(page.getByRole('dialog')).toHaveCount(0);
       await expect(schemaItem(page, FIRST_SCHEMA)).toHaveCount(1);
     });
+  }
 });
 
 test('S-28: «Удалить схему» спрашивает и удаляет именно её, одноимённая цела', async ({ page }) => {
   const paths = await start(page);
   const row = schemaItem(page, OTHER);
+
   await row.getByRole('button', { name: 'Rename' }).click();
   await nameField(page).fill(FIRST_SCHEMA);
   await page.keyboard.press('Enter');
@@ -636,12 +765,14 @@ test('S-28: «Удалить схему» спрашивает и удаляет
   const twin = (await entries(page, paths)).find((e) => !paths.sPath.endsWith(e.file))!;
   const twinPath = `${manifestOf(paths).replace('project.json', '')}${twin.file}`;
   const twinText = await fileText(page, twinPath);
+
   await takeOut(page, paths);
   await nudge(page);
   await comes(page);
   await apart(page).getByRole('button', { name: 'Delete diagram' }).click();
   await expect(apart(page)).toHaveCount(0);
   const question = page.getByRole('dialog');
+
   await expect(question).toContainText(`“${FIRST_SCHEMA}”`);
   await expect(question).toContainText('2 of 2');
   expect(await live(page, paths.sPath)).toBe(true);
@@ -659,9 +790,11 @@ test('S-32: вкладку закрывают, браузер спрашивае
   page,
 }) => {
   const paths = await start(page);
+
   await takeOut(page, paths);
   await nudge(page);
   const asked: string[] = [];
+
   page.on('dialog', async (d) => {
     asked.push(d.type());
     await d.dismiss();
@@ -680,17 +813,20 @@ test('S-33: сеть не отдала код окна: тот же текст �
   page,
 }) => {
   let refused = 0;
+
   await page.route(/saved-apart(?!-host)[^/]*\.(tsx|js)/, async (route) => {
     refused += 1;
     await route.abort();
   });
   const paths = await start(page);
+
   await takeOut(page, paths);
   await learn(page);
   // кнопка полосы не зависит от кода окна
   await expect(button(page, 'Save diagram')).toBeVisible();
   await nudge(page);
   const text = page.getByRole('status').filter({ hasText: 'saved as a separate diagram' });
+
   await expect(text).toHaveCount(1, { timeout: 15_000 });
   await expect(text).toContainText(
     'Its contracts were not restored: they were not open during the save.',
@@ -699,6 +835,7 @@ test('S-33: сеть не отдала код окна: тот же текст �
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(text.getByRole('button')).toHaveCount(1);
   const was = await placeOf(page, paths);
+
   await nudge(page);
   await expect
     .poll(async () => (await placeOf(page, paths)).x, { timeout: 15_000 })
@@ -713,16 +850,19 @@ test.describe('S-40: фокус не пропадает вместе с поло
     { how: 'Save diagram', view: 'схема' },
     { how: 'Dismiss', view: 'схема' },
     { how: 'Dismiss', view: '«Контракты»' },
-  ])
+  ]) {
     test(`${view}, Enter на «${how}»`, async ({ page }) => {
       const paths = await start(page, false);
+
       await takeOut(page, paths);
       await learn(page);
+
       if (view !== 'схема') {
         await clickEdge(page, 'e_oq');
         await enterContracts(page);
         await expect(bar(page)).toHaveCount(1);
       }
+
       await bar(page).getByRole('button', { name: how }).focus();
       await page.keyboard.press('Enter');
       await expect(bar(page)).toHaveCount(0);
@@ -730,10 +870,13 @@ test.describe('S-40: фокус не пропадает вместе с поло
       expect(await live(page, paths.sPath)).toBe(how === 'Save diagram');
       await expect(page.getByRole('dialog')).toHaveCount(0);
     });
+  }
+
   test('автосохранение включено, буква в поле имени: полосы нет, фокус в поле', async ({
     page,
   }) => {
     const paths = await start(page);
+
     await nodeByName(page, 'Order Service').click();
     await takeOut(page, paths);
     await learn(page);
@@ -749,6 +892,7 @@ test.describe('S-40: фокус не пропадает вместе с поло
 test('уход к проектам: окна нет ни до него, ни над списком, правка на диске', async ({ page }) => {
   const paths = await start(page);
   const before = await placeOf(page, paths);
+
   await takeOut(page, paths);
   await nudge(page);
   await tid(page, 'btn-back').click();
@@ -764,16 +908,19 @@ test('уход к проектам: окна нет ни до него, ни н�
 
 test('окно и полоса при 960 на 600: кнопки видны, страница не прокручивается', async ({ page }) => {
   const paths = await start(page, false);
+
   await page.setViewportSize({ width: 960, height: 600 });
   await takeOut(page, paths);
   await learn(page);
   const inView = async (name: string) => {
     const b = (await button(page, name).boundingBox())!;
+
     expect(b.x).toBeGreaterThanOrEqual(0);
     expect(b.y).toBeGreaterThanOrEqual(0);
     expect(b.x + b.width).toBeLessThanOrEqual(960);
     expect(b.y + b.height).toBeLessThanOrEqual(600);
   };
+
   await inView('Save diagram');
   await inView('Dismiss');
   await nudge(page);
@@ -783,7 +930,9 @@ test('окно и полоса при 960 на 600: кнопки видны, с�
   await inView('Delete diagram');
   const over = await page.evaluate(() => {
     const el = document.scrollingElement!;
+
     return [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight];
   });
+
   expect(over).toEqual([0, 0]);
 });

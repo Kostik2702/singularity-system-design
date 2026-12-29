@@ -8,5 +8,6 @@ export type T = (key: string, options?: Record<string, unknown>) => string;
  */
 export function useT(): T {
   const { t } = useTranslation(CONTRACTS_NS, { useSuspense: false });
+
   return t as unknown as T;
 }

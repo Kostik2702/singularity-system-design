@@ -25,16 +25,23 @@ export const dropEntry = (w: World, ...gone: Seed[]): Promise<void> =>
 /** «Убрали»: the entry and the file of the sheet; the contracts, not committed as a rule, stay. */
 export async function take(w: World, ...gone: Seed[]): Promise<void> {
   await dropEntry(w, ...gone);
-  for (const one of gone) await w.remove(one.file);
+
+  for (const one of gone) {
+    await w.remove(one.file);
+  }
 }
+
 /** Another schema at the path of `place`, with an entry of its own when `listed`. */
 export async function occupy(w: World, place: Seed, by: Seed = Q, listed = true): Promise<void> {
   await w.put(place.file, text(schemaOf(by.id, by.name)));
-  if (listed)
+
+  if (listed) {
     await w.edit((all) => [
       ...all.filter((e) => e.id !== place.id),
       { id: by.id, name: by.name, file: place.file },
     ]);
+  }
 }
+
 export const idsOnDisk = async (w: World): Promise<string[]> =>
   (await w.entries()).map((e) => e.id);

@@ -65,16 +65,20 @@ export interface EditDataSource extends EditDataStore {
 export function createEditDataSource(initial: EditData): EditDataSource {
   let data = initial;
   const listeners = new Set<() => void>();
+
   return {
     get: () => data,
     put: (next) => {
       data = next;
     },
     notify: () => {
-      for (const listener of [...listeners]) listener();
+      for (const listener of [...listeners]) {
+        listener();
+      }
     },
     subscribe: (listener) => {
       listeners.add(listener);
+
       return () => {
         listeners.delete(listener);
       };
@@ -89,19 +93,28 @@ export const EditDataContext = createContext<EditDataStore | null>(null);
 
 export function useEditCommands(): EditCommandsCtx {
   const ctx = useContext(EditCommandsContext);
-  if (ctx === null) throw new Error('Поля правки живут внутри EditCommandsContext');
+
+  if (ctx === null) {
+    throw new Error('Поля правки живут внутри EditCommandsContext');
+  }
+
   return ctx;
 }
 
 function useDataStore(): EditDataStore {
   const store = useContext(EditDataContext);
-  if (store === null) throw new Error('Поля правки живут внутри EditDataContext');
+
+  if (store === null) {
+    throw new Error('Поля правки живут внутри EditDataContext');
+  }
+
   return store;
 }
 
 /** Все данные правки: перерисовка на каждую правку. Для полей с общим состоянием (очередь); остальным - `useEditSelect`. */
 export function useEditData(): EditData {
   const store = useDataStore();
+
   return useSyncExternalStore(store.subscribe, store.get);
 }
 
@@ -115,12 +128,19 @@ export function useEditSelect<S>(select: (data: EditData) => S): S {
   const snapshot = (): S => {
     const data = store.get();
     const prev = last.current;
-    if (prev !== null && prev.data === data && prev.select === select) return prev.value;
+
+    if (prev !== null && prev.data === data && prev.select === select) {
+      return prev.value;
+    }
+
     const next = select(data);
     const value = prev !== null && sameValue(prev.value, next) ? prev.value : next;
+
     last.current = { data, select, value };
+
     return value;
   };
+
   return useSyncExternalStore(store.subscribe, snapshot);
 }
 

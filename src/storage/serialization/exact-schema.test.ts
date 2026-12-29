@@ -131,7 +131,11 @@ const projectText = (n: string): string => `{
 
 function schemaOf(text: string, migrations?: MigrationTable) {
   const read = parseSchemaFile(text, migrations);
-  if (!read.ok) throw new Error(JSON.stringify(read.errors));
+
+  if (!read.ok) {
+    throw new Error(JSON.stringify(read.errors));
+  }
+
   return read;
 }
 
@@ -155,28 +159,33 @@ const small = ({
 describe('a schema file keeps the numbers the app cannot hold (FR-1, FR-2)', () => {
   it.each(DANGEROUS)('%s stays as written at every place the app does not know', (n) => {
     const text = schemaText(n);
+
     expect(rewritten(text)).toBe(text);
   });
 
   it('after an edit of another node, on a deep copy as history keeps it', () => {
     const text = schemaText('12345678901234567890');
     const data = structuredClone(schemaOf(text).data);
+
     data.nodes[1]!.name = 'B2';
     expect(serializeSchema(data)).toBe(text.replace('"name": "B"', '"name": "B2"'));
   });
 
   it('a file with a BOM and CRLF keeps them, written with LF', () => {
     const text = schemaText('-0');
+
     expect(rewritten(`\uFEFF${text.replaceAll('\n', '\r\n')}`)).toBe(text);
   });
 
   it('a number 2000 lists deep', () => {
     const props = `{"a":${'['.repeat(2000)}1e400${']'.repeat(2000)}}`;
+
     expect(rewritten(small({ props }))).toMatch(/\[\n +1e400\n/);
   });
 
   it('of repeated keys the last one wins, a mark or a number', () => {
     const written = rewritten(small({ props: '{"a":1e400,"a":5,"b":5,"b":-0}' }));
+
     expect(written).toContain('"a": 5,');
     expect(written).toContain('"b": -0\n');
   });
@@ -185,7 +194,11 @@ describe('a schema file keeps the numbers the app cannot hold (FR-1, FR-2)', () 
 describe('project.json keeps them too (FR-3)', () => {
   it.each(DANGEROUS)('%s stays as written in the root and in a schema entry', (n) => {
     const read = parseProjectFile(projectText(n));
-    if (!read.ok) throw new Error(JSON.stringify(read.errors));
+
+    if (!read.ok) {
+      throw new Error(JSON.stringify(read.errors));
+    }
+
     expect(serializeProject(read.data)).toBe(projectText(n));
   });
 });
@@ -205,6 +218,7 @@ describe('numbers of the format itself stay numbers (FR-5)', () => {
         version: '1.0000000000000000001',
       }),
     );
+
     expect(read.data.formatVersion).toBe(1);
     expect(read.data.edges[0]!.contractCount).toBe(3);
     expect(read.data.layout.nodes['n']!.x).toBe(72.12345678901235);
@@ -216,6 +230,7 @@ describe('numbers of the format itself stay numbers (FR-5)', () => {
     'contractCount %s is dropped, not brought back',
     (n) => {
       const written = rewritten(small({ edges: edge(n), extra: ',"z":-0' }));
+
       expect(written).not.toContain('contractCount');
       expect(written).toContain('"z": -0');
     },
@@ -225,6 +240,7 @@ describe('numbers of the format itself stay numbers (FR-5)', () => {
     const read = schemaOf(
       small({ layout: '{"nodes":{"gone":{"x":1,"y":1,"f":1e400}},"edges":{}}' }),
     );
+
     expect(read.warnings.map((w) => w.path)).toEqual(['layout.nodes.gone']);
     expect(serializeSchema(read.data)).not.toContain('gone');
   });
@@ -245,11 +261,13 @@ describe('the outcome of reading does not change (FR-6)', () => {
 
   it('a version of 20 digits is a newer one', () => {
     const read = parseSchemaFile(small({ version: '12345678901234567890' }));
+
     expect(errorsOf(read)).toMatchObject([{ code: 'newer_version' }]);
   });
 
   it('the line of a syntax error is counted in the file as it is, with a BOM and CRLF too', () => {
     const lines = ['{', '"a":1,', '"b":12345678901234567890,', '"c":1,', '"d":1e400x', '}'];
+
     for (const text of [lines.join('\n'), `\uFEFF${lines.join('\r\n')}`]) {
       expect(errorsOf(parseSchemaFile(text))).toEqual([{ code: 'invalid_json', line: 5 }]);
     }
@@ -258,6 +276,7 @@ describe('the outcome of reading does not change (FR-6)', () => {
   it('texts that look like numbers or like the mark are texts', () => {
     const props = String.raw`{"12345678901234567890":"1e400","a":"{\"\\u0000n\": \"1e400\"}","b":"\u0000n","c":-0}`;
     const written = rewritten(small({ props }));
+
     expect(written).toContain('"12345678901234567890": "1e400"');
     expect(written).toContain(String.raw`"a": "{\"\\u0000n\": \"1e400\"}"`);
     expect(written).toContain(String.raw`"b": "\u0000n"`);
@@ -301,11 +320,13 @@ describe('the key of the mark is not taken from a file (FR-7)', () => {
     ],
   ])('project.json with the key in %s', (_, rest, path) => {
     const text = `{"formatVersion":1,"id":"p","name":"P","createdAt":"c","updatedAt":"u",${rest}}`;
+
     expect(errorsOf(parseProjectFile(text))).toEqual([{ code: 'reserved_key', path }]);
   });
 
   it('a newer version and broken JSON are told first', () => {
     const props = String.raw`{"\u0000n":1}`;
+
     expect(errorsOf(parseSchemaFile(small({ props, version: '2' })))).toMatchObject([
       { code: 'newer_version' },
     ]);
@@ -316,12 +337,14 @@ describe('the key of the mark is not taken from a file (FR-7)', () => {
 
   it('an id of a node equal to the name of the mark', () => {
     const read = parseSchemaFile(small({ nodeId: String.raw`"\u0000n"` }));
+
     expect(errorsOf(read)).toEqual([{ code: 'reserved_key', path: 'nodes[0].id' }]);
   });
 
   it('an id of an edge equal to the name of the mark', () => {
     const edges = String.raw`{"id":"\u0000n","type":"http","from":{"node":"n"},"to":{"node":"n"}}`;
     const read = parseSchemaFile(small({ edges }));
+
     expect(errorsOf(read)).toEqual([{ code: 'reserved_key', path: 'edges[0].id' }]);
   });
 });
@@ -331,6 +354,7 @@ describe('a file of an older format version is read as JSON.parse reads it (G-11
   const onProps = (change: (props: Raw) => Raw): MigrationTable => ({
     0: (raw) => {
       const node = (raw['nodes'] as Raw[])[0]!;
+
       return { ...raw, nodes: [{ ...node, props: change(node['props'] as Raw) }] };
     },
   });
@@ -347,6 +371,7 @@ describe('a file of an older format version is read as JSON.parse reads it (G-11
   ])('a step that %s', (_, table, props) => {
     const read = schemaOf(small({ props: '{"a":1e400,"b":5}', version: '0' }), table);
     const written = JSON.parse(serializeSchema(read.data)) as { nodes: { props: unknown }[] };
+
     expect(written.nodes[0]!.props).toEqual(JSON.parse(props));
   });
 });

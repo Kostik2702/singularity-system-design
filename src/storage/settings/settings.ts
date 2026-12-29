@@ -49,6 +49,7 @@ const KNOWN_KEYS = [
   'projectsRoot',
   'exportFolders',
 ] as const;
+
 type KnownKey = (typeof KNOWN_KEYS)[number];
 type ValueKey = Exclude<KnownKey, 'formatVersion'>;
 type ScalarKey = Exclude<ValueKey, 'exportFolders'>;
@@ -103,14 +104,18 @@ function noteFor(adapter: StorageAdapter, path: string): LoadNote | undefined {
 
 function rememberNote(adapter: StorageAdapter, path: string, note: LoadNote | undefined): void {
   let byPath = notes.get(adapter);
+
   if (note === undefined) {
     byPath?.delete(path);
+
     return;
   }
+
   if (byPath === undefined) {
     byPath = new Map();
     notes.set(adapter, byPath);
   }
+
   byPath.set(path, note);
 }
 
@@ -144,8 +149,14 @@ function validateKnownKeys(
   invalid: (key: string) => void,
 ): Record<string, unknown> {
   const known: Record<string, unknown> = { formatVersion: SETTINGS_FORMAT_VERSION };
-  if (Object.hasOwn(record, 'formatVersion') && record['formatVersion'] !== SETTINGS_FORMAT_VERSION)
+
+  if (
+    Object.hasOwn(record, 'formatVersion') &&
+    record['formatVersion'] !== SETTINGS_FORMAT_VERSION
+  ) {
     invalid('formatVersion');
+  }
+
   for (const key of SCALAR_KEYS) {
     if (!Object.hasOwn(record, key)) {
       known[key] = DEFAULT_SETTINGS[key];
@@ -161,14 +172,19 @@ function validateKnownKeys(
   // Optional: an absent or unusable value leaves the key out (the default is "no folder chosen").
   if (Object.hasOwn(record, 'exportFolders')) {
     const value = record['exportFolders'];
+
     if (validators.exportFolders(value)) {
       known['exportFolders'] = value;
     } else {
       invalid('exportFolders');
       const good = splitExportFolders(value, note);
-      if (good !== undefined) known['exportFolders'] = good;
+
+      if (good !== undefined) {
+        known['exportFolders'] = good;
+      }
     }
   }
+
   return known;
 }
 
@@ -179,23 +195,30 @@ function validateKnownKeys(
 function splitExportFolders(value: unknown, note: LoadNote): Record<string, unknown> | undefined {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     note.held['exportFolders'] = { raw: value, subst: undefined };
+
     return undefined;
   }
+
   const entries = Object.entries(value);
   const good = entries.filter(([, entry]) => typeof entry === 'string');
+
   note.badFolders = Object.fromEntries(entries.filter(([, entry]) => typeof entry !== 'string'));
+
   return good.length > 0 ? Object.fromEntries(good) : undefined;
 }
 
 async function readState(adapter: StorageAdapter, path: string): Promise<ReadState> {
   let text: string;
+
   try {
     text = await adapter.readText(path);
   } catch (error) {
     if (error instanceof StorageError && error.code === 'not_found') {
       return { ...defaults(), status: 'missing' };
     }
+
     const reason = error instanceof Error ? error.message : String(error);
+
     return {
       ...defaults([
         { code: 'unreadable', message: `Cannot read settings file ${path}: ${reason}` },
@@ -205,6 +228,7 @@ async function readState(adapter: StorageAdapter, path: string): Promise<ReadSta
   }
 
   let raw: unknown;
+
   try {
     raw = JSON.parse(text);
   } catch {
@@ -222,9 +246,11 @@ async function readState(adapter: StorageAdapter, path: string): Promise<ReadSta
       status: 'broken',
     };
   }
+
   const record = raw as Record<string, unknown>;
 
   const version = record['formatVersion'];
+
   if (typeof version === 'number' && version > SETTINGS_FORMAT_VERSION) {
     return {
       ...defaults([
@@ -251,6 +277,7 @@ async function readState(adapter: StorageAdapter, path: string): Promise<ReadSta
 
   const unknownEntries = Object.entries(record).filter(([key]) => !isKnownKey(key));
   const settings = { ...Object.fromEntries(unknownEntries), ...known } as Settings;
+
   return { settings, warnings, status: 'ok', note };
 }
 
@@ -261,25 +288,40 @@ export async function loadSettings(
 ): Promise<{ settings: Settings; warnings: SettingsWarning[] }> {
   const state = await readState(adapter, path);
   let { note } = state;
-  if (state.status === 'unreadable') note = newNote(true);
+
+  if (state.status === 'unreadable') {
+    note = newNote(true);
+  }
+
   const hasNote =
     note !== undefined &&
     (note.failed || Object.keys(note.held).length > 0 || Object.keys(note.badFolders).length > 0);
+
   rememberNote(adapter, path, hasNote ? note : undefined);
+
   return { settings: state.settings, warnings: state.warnings };
 }
 
 /** Puts back, into what is about to be written, the file values this build did not use and the user has not replaced. */
 function overlay(settings: Settings, note: LoadNote): Settings {
   const out: Settings = { ...settings };
+
   for (const [key, { raw, subst }] of Object.entries(note.held)) {
-    if (note.owned.has(key)) continue;
-    if (sameValue(out[key], subst)) out[key] = raw;
-    else note.owned.add(key);
+    if (note.owned.has(key)) {
+      continue;
+    }
+
+    if (sameValue(out[key], subst)) {
+      out[key] = raw;
+    } else {
+      note.owned.add(key);
+    }
   }
+
   if (Object.keys(note.badFolders).length > 0) {
     out.exportFolders = { ...note.badFolders, ...out.exportFolders } as Record<string, string>;
   }
+
   return out;
 }
 
@@ -301,19 +343,33 @@ async function mergeWithFile(
   note: LoadNote,
 ): Promise<Settings> {
   const fresh = await readState(adapter, path);
-  if (fresh.status !== 'ok' || fresh.note === undefined) return settings;
-  const merged: Record<string, unknown> = { ...fresh.settings };
-  for (const key of Object.keys(settings)) {
-    if (!isKnownKey(key)) setOwn(merged, key, settings[key]);
+
+  if (fresh.status !== 'ok' || fresh.note === undefined) {
+    return settings;
   }
+
+  const merged: Record<string, unknown> = { ...fresh.settings };
+
+  for (const key of Object.keys(settings)) {
+    if (!isKnownKey(key)) {
+      setOwn(merged, key, settings[key]);
+    }
+  }
+
   for (const key of VALUE_KEYS) {
     if (note.owned.has(key) || !sameValue(settings[key], DEFAULT_SETTINGS[key])) {
       note.owned.add(key);
-      if (settings[key] === undefined) delete merged[key];
-      else setOwn(merged, key, settings[key]);
+
+      if (settings[key] === undefined) {
+        delete merged[key];
+      } else {
+        setOwn(merged, key, settings[key]);
+      }
     }
   }
+
   fresh.note.owned = note.owned;
+
   return overlay(merged as Settings, fresh.note);
 }
 
@@ -329,17 +385,28 @@ export async function saveSettings(
 ): Promise<void> {
   const note = noteFor(adapter, path);
   let settings = memory;
-  if (note?.failed) settings = await mergeWithFile(adapter, path, memory, note);
-  else if (note) settings = overlay(memory, note);
+
+  if (note?.failed) {
+    settings = await mergeWithFile(adapter, path, memory, note);
+  } else if (note) {
+    settings = overlay(memory, note);
+  }
+
   const extraKeys = Object.keys(settings)
     .filter((key) => !isKnownKey(key))
     .sort();
   const lines: string[] = [];
+
   // Serialised by hand: an object literal would reorder integer-like unknown keys ahead of the known ones.
   for (const key of [...KNOWN_KEYS, ...extraKeys]) {
     const json = JSON.stringify(settings[key], null, 2);
-    if (json === undefined) continue;
+
+    if (json === undefined) {
+      continue;
+    }
+
     lines.push(`  ${JSON.stringify(key)}: ${indentTail(json)}`);
   }
+
   await adapter.writeText(path, `{\n${lines.join(',\n')}\n}\n`);
 }

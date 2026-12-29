@@ -33,11 +33,13 @@ const probe: {
 
 vi.mock('../../../canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../canvas')>();
+
   function Canvas(props: CanvasProps) {
     useEffect(() => {
       probe.viewports.push(props.initialViewport);
     }, [props.initialViewport]);
     const select = useEditor((state) => state.select);
+
     return (
       <div data-testid="canvas" className="react-flow">
         {['e1', 'e2', 'e3', 'e4', 'e5', 'e6'].map((id) => (
@@ -65,6 +67,7 @@ vi.mock('../../../canvas', async (importOriginal) => {
       </div>
     );
   }
+
   return {
     ...original,
     Canvas,
@@ -73,10 +76,12 @@ vi.mock('../../../canvas', async (importOriginal) => {
 });
 vi.mock('../../../editor', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../editor')>();
+
   return {
     ...original,
     EditorProvider: (props: Parameters<typeof EditorProvider>[0]) => {
       probe.store = props.store;
+
       return original.EditorProvider(props);
     },
   };
@@ -111,9 +116,13 @@ async function open({ autosave = false, c, schemas = 1 }: Options = {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
   let project: Project = unwrap(await createProject(storage, '/p', 'Chat', { now: NOW }));
   const first = unwrap(await createSchema(storage, project, 'Alpha', { now: NOW }));
+
   project = first.project;
-  if (schemas > 1)
+
+  if (schemas > 1) {
     project = unwrap(await createSchema(storage, project, 'Beta', { now: NOW })).project;
+  }
+
   const alphaId = first.schema.id;
   const schema = blankSchema({
     id: alphaId,
@@ -145,6 +154,7 @@ async function open({ autosave = false, c, schemas = 1 }: Options = {}) {
       ),
     },
   });
+
   project = unwrap(await saveSchema(storage, project, schema, { now: NOW }));
   const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
   const given: ContractsFile | string | null =
@@ -158,11 +168,13 @@ async function open({ autosave = false, c, schemas = 1 }: Options = {}) {
           },
         } as ContractsFile)
       : c;
+
   if (given !== null) {
     await storage.writeText(cPath, typeof given === 'string' ? given : serializeContracts(given));
   }
 
   const onBack = vi.fn();
+
   render(
     <AppContextProvider
       value={fakeAppContext({
@@ -175,6 +187,7 @@ async function open({ autosave = false, c, schemas = 1 }: Options = {}) {
   );
   await screen.findByTestId('title-block');
   const mark = storage.log.length;
+
   return {
     storage,
     project,
@@ -216,6 +229,7 @@ const editTitle = (store: EditorStore, value = 'edited', edgeId = 'e1', contract
 describe('SessionView: the entry button in the panel (criterion 2)', () => {
   it('shows the number of the index and reads no contracts file before the entry', async () => {
     const w = await open();
+
     pick('e1');
     expect(entry().getAttribute('aria-label')).toBe('Contracts (1)');
     expect(within(entry()).getByTestId('contracts-entry-count').textContent).toBe('1');
@@ -264,12 +278,14 @@ describe('SessionView: the two views (criterion 1)', () => {
   it('the left column, which stands above the session, is not in the contracts view (SSD-924)', async () => {
     await open();
     const column = () => screen.queryAllByTestId('create-schema');
+
     expect(column()).toHaveLength(1);
     // the sheet is held hidden for one more task: its top bar must not be drawn beside the one of the view
     let most = 0;
     const watch = new MutationObserver(() => {
       most = Math.max(most, screen.queryAllByTestId('btn-back').length);
     });
+
     watch.observe(document.body, { childList: true, subtree: true });
     await enterContracts();
     watch.disconnect();
@@ -288,10 +304,14 @@ describe('SessionView: the two views (criterion 1)', () => {
     const seen: string[] = [];
     const observer = new MutationObserver(() => {
       const flow = sheet();
-      if (flow === null) seen.push(inContracts() === null ? 'none' : 'view');
-      else if (flow.closest('[hidden]') !== null)
+
+      if (flow === null) {
+        seen.push(inContracts() === null ? 'none' : 'view');
+      } else if (flow.closest('[hidden]') !== null) {
         seen.push(inContracts() === null ? 'held' : 'view+held');
+      }
     });
+
     observer.observe(document.body, { childList: true, subtree: true, attributes: true });
     fireEvent.click(entry());
     await waitFor(() => expect(sheet()).toBeNull());
@@ -305,6 +325,7 @@ describe('SessionView: the two views (criterion 1)', () => {
 
   it('the way back draws the sheet with the view it had and the edge selected; the contracts are let go; the button has the focus', async () => {
     const w = await open();
+
     await enterContracts();
     expect(w.store().getState().contracts.kind).toBe('ready');
     fireEvent.keyDown(document, { key: 'Escape' });
@@ -318,6 +339,7 @@ describe('SessionView: the two views (criterion 1)', () => {
 
   it('entering twice at once enters once', async () => {
     const w = await open();
+
     pick('e1');
     fireEvent.click(entry());
     fireEvent.click(entry());
@@ -327,6 +349,7 @@ describe('SessionView: the two views (criterion 1)', () => {
 
   it('a chain opens the view for both edges, and the way back selects both', async () => {
     const w = await open();
+
     await enterContracts('e2-e3');
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(sheet()).not.toBeNull());
@@ -336,11 +359,13 @@ describe('SessionView: the two views (criterion 1)', () => {
   it('the keys of the sheet are not taken in the contracts view: zoom and select all are left to the system', async () => {
     await open();
     await enterContracts();
+
     for (const init of [
       { key: '=', code: 'Equal', ctrlKey: true },
       { key: 'a', code: 'KeyA', ctrlKey: true },
     ]) {
       const event = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true });
+
       document.body.dispatchEvent(event);
       expect(event.defaultPrevented).toBe(false);
     }
@@ -355,6 +380,7 @@ describe('SessionView: the two views (criterion 1)', () => {
       bubbles: true,
       cancelable: true,
     });
+
     document.body.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
   });
@@ -363,11 +389,13 @@ describe('SessionView: the two views (criterion 1)', () => {
 describe('SessionView: undo and redo in the contracts view (criterion 3)', () => {
   it('a step of the schema is not undone here: the button says so, Ctrl+Z does nothing', async () => {
     const w = await open();
+
     w.store()
       .getState()
       .dispatch({ type: 'moveNodes', moves: [{ id: 'a', x: 5, y: 5 }] });
     await enterContracts();
     const undo = screen.getByTestId('btn-undo');
+
     expect(undo.getAttribute('aria-disabled')).toBe('true');
     expect(undo.getAttribute('aria-description')).toContain('The next undo step is on the schema');
     expect((undo as HTMLButtonElement).disabled).toBe(false);
@@ -379,9 +407,11 @@ describe('SessionView: undo and redo in the contracts view (criterion 3)', () =>
 
   it('a step of the selection is undone by the button and by Ctrl+Z, and redone by Ctrl+Y', async () => {
     const w = await open();
+
     await enterContracts();
     act(() => editTitle(w.store()));
     const undo = screen.getByTestId('btn-undo');
+
     expect(undo.getAttribute('aria-disabled')).toBeNull();
     expect(undo.getAttribute('aria-description')).toBeNull();
     fireEvent.click(undo);
@@ -395,6 +425,7 @@ describe('SessionView: undo and redo in the contracts view (criterion 3)', () =>
 
   it('a step on another edge is not undone from this edge’s view', async () => {
     const w = await open();
+
     await enterContracts('e4');
     act(() => editTitle(w.store()));
     expect(screen.getByTestId('btn-undo').getAttribute('aria-disabled')).toBe('true');
@@ -404,6 +435,7 @@ describe('SessionView: undo and redo in the contracts view (criterion 3)', () =>
 
   it('in the schema view the undo of a contracts step says what it undid (FR-85)', async () => {
     const w = await open();
+
     await enterContracts();
     act(() => editTitle(w.store()));
     fireEvent.keyDown(document, { key: 'Escape' });
@@ -417,6 +449,7 @@ describe('SessionView: undo and redo in the contracts view (criterion 3)', () =>
 
   it('the message of a WebSocket edge reads with the two-way arrow, as the path of FR-05 does (FR-85)', async () => {
     const w = await open();
+
     await enterContracts('e6');
     act(() =>
       w
@@ -440,6 +473,7 @@ describe('SessionView: undo and redo in the contracts view (criterion 3)', () =>
 
   it('in the schema view the undo of a step of the schema says nothing', async () => {
     const w = await open();
+
     act(() =>
       w
         .store()
@@ -458,6 +492,7 @@ describe('SessionView: leaving with unsaved contracts (criterion 4)', () => {
 
   it('autosave off, "to the projects": the question of the schema; "Don’t save" drops both parts', async () => {
     const w = await open();
+
     await enterContracts();
     act(() => editTitle(w.store()));
     fireEvent.click(screen.getByTestId('btn-back'));
@@ -471,6 +506,7 @@ describe('SessionView: leaving with unsaved contracts (criterion 4)', () => {
 
   it('"Save" writes the contracts and goes', async () => {
     const w = await open();
+
     await enterContracts();
     act(() => editTitle(w.store()));
     fireEvent.click(screen.getByTestId('btn-back'));
@@ -482,6 +518,7 @@ describe('SessionView: leaving with unsaved contracts (criterion 4)', () => {
 
   it('"Cancel" stays in the view with the edit', async () => {
     const w = await open();
+
     await enterContracts();
     act(() => editTitle(w.store()));
     fireEvent.click(screen.getByTestId('btn-back'));
@@ -494,6 +531,7 @@ describe('SessionView: leaving with unsaved contracts (criterion 4)', () => {
 
   it('autosave on: no question, both parts are written and it goes (С-15)', async () => {
     const w = await open({ autosave: true });
+
     await enterContracts();
     act(() => editTitle(w.store()));
     fireEvent.click(screen.getByTestId('btn-back'));
@@ -504,6 +542,7 @@ describe('SessionView: leaving with unsaved contracts (criterion 4)', () => {
 
   it('an open question about nothing else: with no edit there is no question', async () => {
     const w = await open();
+
     await enterContracts();
     fireEvent.click(screen.getByTestId('btn-back'));
     await waitFor(() => expect(w.onBack).toHaveBeenCalledTimes(1));
@@ -512,6 +551,7 @@ describe('SessionView: leaving with unsaved contracts (criterion 4)', () => {
 
   it('a switch of the schema after a contracts edit asks the same; "Don’t save" opens the other', async () => {
     const w = await open({ schemas: 2 });
+
     await enterContracts();
     act(() => editTitle(w.store()));
     fireEvent.keyDown(document, { key: 'Escape' });
@@ -519,6 +559,7 @@ describe('SessionView: leaving with unsaved contracts (criterion 4)', () => {
     const beta = screen
       .getAllByTestId('schema-item')
       .find((el) => el.textContent?.includes('Beta'))!;
+
     fireEvent.click(within(beta).getAllByRole('button')[0]!);
     await screen.findByTestId('leave-dialog');
     answer('discard');
@@ -538,6 +579,7 @@ describe('SessionView: leaving with unsaved contracts (criterion 4)', () => {
 describe('SessionView: alerts of the frame (criterion 5)', () => {
   it('a failed write of the contracts shows in the contracts view and in the schema view; the view stays', async () => {
     const w = await open();
+
     await enterContracts();
     act(() => editTitle(w.store()));
     w.storage.failOn(
@@ -548,6 +590,7 @@ describe('SessionView: alerts of the frame (criterion 5)', () => {
     );
     fireEvent.click(screen.getByTestId('btn-save'));
     const alert = await screen.findByText(/Could not save the diagram's contracts\./);
+
     expect(alert).toBeTruthy();
     expect(inContracts()).not.toBeNull();
     fireEvent.keyDown(document, { key: 'Escape' });
@@ -557,6 +600,7 @@ describe('SessionView: alerts of the frame (criterion 5)', () => {
 
   it('a failed write of the schema in the contracts view has the text of the schema', async () => {
     const w = await open();
+
     await enterContracts();
     act(() =>
       w
@@ -577,6 +621,7 @@ describe('SessionView: alerts of the frame (criterion 5)', () => {
 
   it('the message about the copy of the file that appeared comes once, in the view, with a way to close it', async () => {
     const w = await open({ c: null });
+
     await enterContracts('e4');
     // the file appears after it was read as absent
     await w.storage.writeText(
@@ -595,6 +640,7 @@ describe('SessionView: alerts of the frame (criterion 5)', () => {
     );
     fireEvent.click(screen.getByTestId('btn-save'));
     const note = await screen.findByText(/Another file was in place of the contracts file/);
+
     expect(note.textContent).toContain('/p/chat/schemas/');
     fireEvent.click(within(note.closest('[role="status"]') as HTMLElement).getByRole('button'));
     expect(screen.queryByText(/Another file was in place of the contracts file/)).toBeNull();

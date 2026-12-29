@@ -20,6 +20,7 @@ describe('boot: файл перевода не загрузился', () => {
     const { makePlatform, SETTINGS_DIR, SETTINGS_PATH } =
       await import('../features/app-context/test-support');
     const storage = new MemoryStorage();
+
     await storage.mkdir(SETTINGS_DIR);
     await saveSettings(storage, SETTINGS_PATH, { ...DEFAULT_SETTINGS, language: 'ru' });
 

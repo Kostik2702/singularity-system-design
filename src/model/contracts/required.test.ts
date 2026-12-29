@@ -43,14 +43,25 @@ interface Obj {
 /** Every object of a form schema with the path to it (an item of a list is a `{ id }` step). */
 function objectsOf(schema: z.ZodType, path: Step[] = [], out: Obj[] = []): Obj[] {
   let s = schema;
-  while (s instanceof z.ZodOptional) s = s.unwrap() as z.ZodType;
-  if (s instanceof z.ZodArray)
+
+  while (s instanceof z.ZodOptional) {
+    s = s.unwrap() as z.ZodType;
+  }
+
+  if (s instanceof z.ZodArray) {
     return objectsOf(s.element as z.ZodType, [...path, { id: 'x' }], out);
+  }
+
   if (s instanceof z.ZodObject) {
     const shape = s.shape as Record<string, z.ZodType>;
+
     out.push({ path, shape });
-    for (const [key, value] of Object.entries(shape)) objectsOf(value, [...path, key], out);
+
+    for (const [key, value] of Object.entries(shape)) {
+      objectsOf(value, [...path, key], out);
+    }
   }
+
   return out;
 }
 
@@ -65,6 +76,7 @@ describe('the required keys equal the Zod schemas of the forms', () => {
     const required = Object.entries(root.shape)
       .filter(([key, value]) => key !== 'id' && key !== 'form' && !value.isOptional())
       .map(([key]) => key);
+
     expect([...REQUIRED_CONTRACT_KEYS[form]].sort()).toEqual(required.sort());
   });
 
@@ -73,12 +85,21 @@ describe('the required keys equal the Zod schemas of the forms', () => {
     (form) => {
       const objects = objectsOf(SCHEMAS[form]);
       let required = 0;
+
       for (const { path, shape } of objects) {
         for (const [key, value] of Object.entries(shape)) {
-          if (key === 'id' || (path.length === 0 && key === 'form')) continue;
+          if (key === 'id' || (path.length === 0 && key === 'form')) {
+            continue;
+          }
+
           const expected = !value.isOptional();
-          if (expected) required += 1;
+
+          if (expected) {
+            required += 1;
+          }
+
           const where = `${form} ${JSON.stringify(path)} ${key}`;
+
           expect(isRequiredKey(form, path, key), where).toBe(expected);
 
           // required: a text when the type takes '' (the empty value), otherwise something that cannot be cleared
@@ -97,6 +118,7 @@ describe('the required keys equal the Zod schemas of the forms', () => {
           expect(requirementOf(form, path, key), where).toBe(requirement());
         }
       }
+
       // controls: the walk found parts, and found required keys to agree about
       expect(objects.length).toBeGreaterThan(1);
       expect(required).toBeGreaterThan(0);
@@ -112,6 +134,7 @@ describe('the required keys equal the Zod schemas of the forms', () => {
         .map(([key]) => key);
     const at = (form: ContractFormKey, ...path: Step[]) =>
       objectsOf(SCHEMAS[form]).find((o) => JSON.stringify(o.path) === JSON.stringify(path))!;
+
     note('field', required(at('http', 'body', { id: 'x' })));
     note('code', required(at('async', 'errors', { id: 'x' })));
     note('httpResponse', required(at('http', 'responses', { id: 'x' })));
@@ -121,6 +144,7 @@ describe('the required keys equal the Zod schemas of the forms', () => {
     note('wsReply', required(at('websocket', 'replies', { id: 'x' })));
     note('responsibility', required(at('http', 'responsibility')));
     expect([...reached.keys()].sort()).toEqual(Object.keys(REQUIRED_PART_KEYS).sort());
+
     for (const [kind, keys] of reached) {
       expect([...REQUIRED_PART_KEYS[kind]].sort(), kind).toEqual(keys);
     }
@@ -128,20 +152,25 @@ describe('the required keys equal the Zod schemas of the forms', () => {
 
   it('the keys that take no text are required keys, and every one of them is met by the walk of the schemas', () => {
     const met = new Set<string>();
+
     for (const form of CONTRACT_FORM_KEYS) {
       for (const { path, shape } of objectsOf(SCHEMAS[form])) {
         for (const key of Object.keys(shape)) {
-          if (requirementOf(form, path, key) === 'other')
+          if (requirementOf(form, path, key) === 'other') {
             met.add(path.length === 0 ? `${form}.${key}` : `part.${key}`);
+          }
         }
       }
     }
+
     expect([...met].sort()).toEqual(['async.direction', 'part.direction', 'websocket.message']);
+
     for (const [form, keys] of Object.entries(REQUIRED_NON_TEXT_CONTRACT_KEYS)) {
       for (const key of keys) {
         expect(REQUIRED_CONTRACT_KEYS[form as ContractFormKey] as readonly string[]).toContain(key);
       }
     }
+
     for (const [kind, keys] of Object.entries(REQUIRED_NON_TEXT_PART_KEYS)) {
       for (const key of keys) {
         expect(REQUIRED_PART_KEYS[kind as PartKind] as readonly string[]).toContain(key);
@@ -181,11 +210,16 @@ describe('clearing a required key through setContractValue keeps the contract re
     const next = produce(doc, (d) =>
       setContractValue(d, graph, { edgeId: 'e', contractId: 'c1', path, value: '' }),
     );
+
     return (next.edges['e'] as Record<string, unknown>[])[0]!;
   };
+
   const at = (raw: unknown, path: Step[]): unknown =>
     path.reduce<unknown>((node, step) => {
-      if (typeof step === 'string') return (node as Record<string, unknown>)[step];
+      if (typeof step === 'string') {
+        return (node as Record<string, unknown>)[step];
+      }
+
       return (node as { id: string }[]).find((p) => p.id === step.id);
     }, raw);
 
@@ -193,11 +227,17 @@ describe('clearing a required key through setContractValue keeps the contract re
   for (const form of CONTRACT_FORM_KEYS) {
     for (const key of REQUIRED_CONTRACT_KEYS[form]) {
       const root = objectsOf(SCHEMAS[form])[0]!.shape[key]!;
-      if (!root.safeParse('').success) continue;
+
+      if (!root.safeParse('').success) {
+        continue;
+      }
+
       it(`${form}.${key}`, () => {
         const raw = { ...sample(form), [key]: 'filled' };
+
         expect(readContract(raw).known).toBe(true);
         const after = clear(raw, [key]);
+
         expect(after[key]).toBe('');
         expect(readContract(after).known).toBe(true);
       });
@@ -239,10 +279,13 @@ describe('clearing a required key through setContractValue keeps the contract re
       'name',
     ],
   ];
+
   it.each(parts)('%s', (_what, form, extra, path) => {
     const raw = { ...sample(form), ...extra };
+
     expect(readContract(raw).known).toBe(true);
     const after = clear(raw, path);
+
     expect(at(after, path.slice(0, -1))).toHaveProperty(path[path.length - 1] as string, '');
     expect(readContract(after).known).toBe(true);
   });
@@ -250,6 +293,7 @@ describe('clearing a required key through setContractValue keeps the contract re
   it('an optional key is still removed, in the same places', () => {
     const http = { ...sample('http'), body: [field], title: 'T' };
     const noDescription = clear(http, ['body', { id: 'f1' }, 'description']);
+
     expect(at(noDescription, ['body', { id: 'f1' }])).toEqual({
       id: 'f1',
       name: 'n',
@@ -260,6 +304,7 @@ describe('clearing a required key through setContractValue keeps the contract re
       ...sample('websocket'),
       message: { name: 'ping', direction: 'forward', example: 'x' },
     };
+
     expect(at(clear(ws, ['message', 'example']), ['message'])).toEqual({
       name: 'ping',
       direction: 'forward',
@@ -269,6 +314,7 @@ describe('clearing a required key through setContractValue keeps the contract re
   it('describe sees the cleared key as missing, not as an unknown contract', () => {
     const after = clear({ ...sample('http'), path: '/x' }, ['path']);
     const description = describeContract(readContract(after), 'http');
+
     expect(description.flags.unknownForm).toBe(false);
     expect(description.missing).toContain('path');
     expect(description.flags.incomplete).toBe(true);
@@ -278,19 +324,43 @@ describe('clearing a required key through setContractValue keeps the contract re
 /** A full instance of a schema: every key, every list with one item, `x` as the id of every object. */
 function sampleOf(schema: z.ZodType): unknown {
   let s = schema;
-  while (s instanceof z.ZodOptional) s = s.unwrap() as z.ZodType;
+
+  while (s instanceof z.ZodOptional) {
+    s = s.unwrap() as z.ZodType;
+  }
+
   if (s instanceof z.ZodObject) {
     const shape = s.shape as Record<string, z.ZodType>;
+
     return Object.fromEntries(
       Object.entries(shape).map(([key, value]) => [key, key === 'id' ? 'x' : sampleOf(value)]),
     );
   }
-  if (s instanceof z.ZodArray) return [sampleOf(s.element as z.ZodType)];
-  if (s instanceof z.ZodLiteral) return [...s.values][0];
-  if (s instanceof z.ZodEnum) return s.options[0];
-  if (s instanceof z.ZodString) return 'v';
-  if (s instanceof z.ZodNumber) return 1;
-  if (s instanceof z.ZodBoolean) return true;
+
+  if (s instanceof z.ZodArray) {
+    return [sampleOf(s.element as z.ZodType)];
+  }
+
+  if (s instanceof z.ZodLiteral) {
+    return [...s.values][0];
+  }
+
+  if (s instanceof z.ZodEnum) {
+    return s.options[0];
+  }
+
+  if (s instanceof z.ZodString) {
+    return 'v';
+  }
+
+  if (s instanceof z.ZodNumber) {
+    return 1;
+  }
+
+  if (s instanceof z.ZodBoolean) {
+    return true;
+  }
+
   throw new Error('a type the sample does not know');
 }
 
@@ -305,14 +375,19 @@ describe('an accepted clearing keeps the contract readable, for every key of eve
 
   it.each(CONTRACT_FORM_KEYS)('%s: "" and undefined on each key', (form) => {
     const sample = sampleOf(SCHEMAS[form]) as Record<string, unknown>;
+
     expect(readContract(sample).known).toBe(true);
     const doc: ContractsFile = { ...emptyContractsFile('s'), edges: { e: [sample] } };
     const before = JSON.stringify(doc);
     let accepted = 0;
     let refused = 0;
+
     for (const { path, shape } of objectsOf(SCHEMAS[form])) {
       for (const [key, schema] of Object.entries(shape)) {
-        if (key === 'id' || (path.length === 0 && key === 'form')) continue;
+        if (key === 'id' || (path.length === 0 && key === 'form')) {
+          continue;
+        }
+
         for (const value of ['', undefined]) {
           const where = `${form} ${JSON.stringify(path)} ${key} ${JSON.stringify(value)}`;
           const call = () =>
@@ -324,6 +399,7 @@ describe('an accepted clearing keeps the contract readable, for every key of eve
                 value,
               }),
             );
+
           // refused exactly when the key is required and its Zod type takes no empty text
           if (!schema.isOptional() && !schema.safeParse('').success) {
             try {
@@ -333,18 +409,25 @@ describe('an accepted clearing keeps the contract readable, for every key of eve
               expect(e, where).toBeInstanceOf(ModelError);
               expect((e as ModelError).code, where).toBe('invalid_path');
             }
+
             expect(JSON.stringify(doc), where).toBe(before);
             refused += 1;
             continue;
           }
+
           const next = call();
           const raw = (next.edges['e'] as Record<string, unknown>[])[0]!;
+
           expect(readContract(raw).known, where).toBe(true);
           accepted += 1;
         }
       }
     }
+
     expect(accepted).toBeGreaterThan(5);
-    if (form === 'async' || form === 'websocket') expect(refused).toBeGreaterThan(0);
+
+    if (form === 'async' || form === 'websocket') {
+      expect(refused).toBeGreaterThan(0);
+    }
   });
 });

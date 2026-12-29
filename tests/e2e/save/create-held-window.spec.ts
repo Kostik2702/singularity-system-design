@@ -33,17 +33,22 @@ const destroyed = (page: Page) =>
   page.evaluate(
     () => (window as unknown as { __FAKE_TAURI__: { destroyed: number } }).__FAKE_TAURI__.destroyed,
   );
+
 /** Названия по project.json; у каждой схемы есть её файл с тем же названием. */
 async function names(page: Page): Promise<string[]> {
   const files = await diskFiles(page);
   const root = Object.keys(files).find((f) => f.endsWith('/project.json'))!;
   const { schemas } = JSON.parse(files[root]!) as { schemas: { name: string; file: string }[] };
-  for (const s of schemas)
+
+  for (const s of schemas) {
     expect(JSON.parse(files[root.replace(/project\.json$/, s.file)]!)).toMatchObject({
       name: s.name,
     });
+  }
+
   return schemas.map((s) => s.name);
 }
+
 async function open(page: Page, autosave = true): Promise<void> {
   await fakeTauri(page);
   await page.goto('/');
@@ -53,6 +58,7 @@ async function open(page: Page, autosave = true): Promise<void> {
   await setAutosave(page, autosave);
   await expect.poll(() => names(page)).toEqual([A, X]);
 }
+
 const guard = (page: Page) => tid(page, 'close-guard-dialog');
 
 const ROWS: Record<string, { act(page: Page): Promise<unknown>; disk: string[] }> = {
@@ -80,7 +86,8 @@ const ROWS: Record<string, { act(page: Page): Promise<unknown>; disk: string[] }
   },
   'нажат второй «+»': { act: (p) => pressPlus(p), disk: [A, X, Z] },
 };
-for (const [name, row] of Object.entries(ROWS))
+
+for (const [name, row] of Object.entries(ROWS)) {
   test(`S-9: ${name}: окно закрылось само после записи`, async ({ page }) => {
     await open(page);
     await holdWrites(page);
@@ -99,6 +106,7 @@ for (const [name, row] of Object.entries(ROWS))
     expect(await names(page)).toEqual(row.disk);
     await expectFakeComplete(page);
   });
+}
 
 // Повторная проверка: G-36, G-39 ------------------------------------------------------------------------
 
@@ -119,6 +127,7 @@ async function oneQuestion(page: Page, list: string[]): Promise<void> {
   await expect(field(page)).toHaveCount(0);
   expect(await names(page)).toEqual(list);
 }
+
 test('G-36: X не сохранена, автосохранения нет, второй «+», окно закрывают: лишней схемы нет', async ({
   page,
 }) => {
@@ -151,6 +160,7 @@ test('G-36: имя A подтвердили, второй «+», окно зак
     const tauri = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } })
       .__TAURI_INTERNALS__;
     const real = tauri.invoke;
+
     tauri.invoke = (c, a, i) =>
       c === 'write_file_atomic' &&
       decodeURIComponent(i?.headers?.['path'] ?? '').endsWith('/diagram-1.json')
@@ -166,22 +176,32 @@ test('G-36: имя A подтвердили, второй «+», окно зак
   await expect(tid(page, 'leave-dialog')).toHaveCount(0);
 });
 
-for (const kind of ['новой схемы', 'переименования'])
-  for (const text of ['с буквами', 'нетронутое'])
+for (const kind of ['новой схемы', 'переименования']) {
+  for (const text of ['с буквами', 'нетронутое']) {
     test(`G-39: вопрос о закрытии над полем ${kind}, ${text}: ничего не записано, курсор прежний`, async ({
       page,
     }) => {
       await open(page, false);
       await key(page, 'queue').click();
-      if (kind === 'новой схемы') await pressPlus(page);
-      else await pencil(page, A);
+
+      if (kind === 'новой схемы') {
+        await pressPlus(page);
+      } else {
+        await pencil(page, A);
+      }
+
       await expect(field(page)).toBeFocused();
       // щелчок, которым открыли поле, давно кончился
       await pause(page, 300);
+
       if (text === 'с буквами') {
         await page.keyboard.type('Новое');
-        for (let i = 0; i < 2; i += 1) await page.keyboard.press('ArrowLeft');
+
+        for (let i = 0; i < 2; i += 1) {
+          await page.keyboard.press('ArrowLeft');
+        }
       }
+
       const now = () =>
         field(page).evaluate((el: HTMLInputElement) => [
           el.value,
@@ -189,53 +209,78 @@ for (const kind of ['новой схемы', 'переименования'])
           el.selectionEnd,
         ]);
       const before = await now();
+
       for (const close of ['мышью', 'клавишей']) {
         await requestClose(page);
         await expect(guard(page)).toBeVisible();
         await pause(page, 300);
         await expect(dialogs(page), close).toHaveCount(1);
         expect(await names(page)).toEqual([A, X]);
-        if (close === 'мышью') await tid(page, 'close-guard-cancel').click();
-        else await page.keyboard.press('Escape');
+
+        if (close === 'мышью') {
+          await tid(page, 'close-guard-cancel').click();
+        } else {
+          await page.keyboard.press('Escape');
+        }
+
         await expect(guard(page)).toHaveCount(0);
         await expect(field(page)).toBeFocused();
         await expect.poll(now).toEqual(before);
       }
+
       await page.keyboard.type('ю');
       // нетронутое название выделено целиком, буква заменяет его, как и до вопроса
       const name = text === 'с буквами' ? 'Новюое' : 'ю';
+
       await expect(field(page)).toHaveValue(name);
       await page.keyboard.press('Enter');
-      if (kind === 'новой схемы') await answer(page, 'save');
+
+      if (kind === 'новой схемы') {
+        await answer(page, 'save');
+      }
+
       await expect
         .poll(() => names(page))
         .toEqual(kind === 'новой схемы' ? [A, X, name] : [name, X]);
     });
+  }
+}
 
 // Нажатие в самом поле - не нажатие мимо него: кнопка ещё нажата или только что отпущена, а вопрос встал сам.
-for (const kind of ['новой схемы', 'переименования'])
-  for (const when of ['кнопка нажата в поле', 'сразу после щелчка, которым поле открыли'])
+for (const kind of ['новой схемы', 'переименования']) {
+  for (const when of ['кнопка нажата в поле', 'сразу после щелчка, которым поле открыли']) {
     test(`G-39: вопрос о закрытии, ${when} ${kind}: ничего не записано, поле прежнее`, async ({
       page,
     }) => {
       await open(page, false);
       await key(page, 'queue').click();
       const held = when.startsWith('кнопка');
-      if (kind === 'новой схемы') await pressPlus(page);
-      else await pencil(page, A);
+
+      if (kind === 'новой схемы') {
+        await pressPlus(page);
+      } else {
+        await pencil(page, A);
+      }
+
       if (held) {
         await expect(field(page)).toBeFocused();
         await page.keyboard.type('Новое');
         // щелчок, которым открыли поле, давно кончился
         await pause(page, 300);
         const b = (await field(page).boundingBox())!;
+
         await page.mouse.move(b.x + 20, b.y + b.height / 2);
         await page.mouse.down();
       }
+
       await requestClose(page);
       await expect(guard(page)).toHaveCount(1);
       await pause(page, 400);
-      if (held) await page.mouse.up();
+
+      if (held) {
+        await page.mouse.up();
+      }
+
       await pause(page, 300);
       await expect(dialogs(page)).toHaveCount(1);
       await expect(tid(page, 'leave-dialog')).toHaveCount(0);
@@ -258,3 +303,5 @@ for (const kind of ['новой схемы', 'переименования'])
       await expect(field(page)).toHaveValue(valueLeft());
       expect(await names(page)).toEqual([A, X]);
     });
+  }
+}

@@ -53,6 +53,7 @@ export function useHasCanvasProvider(): boolean {
 export function useCanvasApi(): CanvasApi {
   const zoom = useViewportStore((state) => state.transform[2]);
   const flow = useReactFlow();
+
   return useMemo(
     () => ({
       zoomPercent: Math.round(zoom * 100),

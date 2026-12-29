@@ -52,7 +52,11 @@ export async function setDelay(page: Page, ms: number): Promise<void> {
 /** Переключатель автосохранения в нужное положение; ждёт, пока запись настройки пройдёт. */
 export async function setAutosave(page: Page, on: boolean): Promise<void> {
   const sw = autosaveSwitch(page);
-  if ((await sw.getAttribute('aria-checked')) !== String(on)) await sw.click();
+
+  if ((await sw.getAttribute('aria-checked')) !== String(on)) {
+    await sw.click();
+  }
+
   await expect(sw).toHaveAttribute('aria-checked', String(on));
 }
 
@@ -69,10 +73,12 @@ export async function startPersistent(page: Page, autosave: boolean): Promise<vo
  */
 export function recordDialogs(page: Page): string[] {
   const seen: string[] = [];
+
   page.on('dialog', (d) => {
     seen.push(d.type());
     void d.accept();
   });
+
   return seen;
 }
 
@@ -87,8 +93,13 @@ export async function reopen(page: Page, schema = FIRST_SCHEMA): Promise<void> {
   await tid(page, 'project-row').filter({ hasText: PROJECT }).click();
   await expect(tid(page, 'title-block')).toBeVisible();
   const item = schemaItem(page, schema);
+
   await expect(item).toHaveCount(1);
-  if ((await item.getAttribute('data-active')) !== 'true') await item.click();
+
+  if ((await item.getAttribute('data-active')) !== 'true') {
+    await item.click();
+  }
+
   await expect(item).toHaveAttribute('data-active', 'true');
 }
 
@@ -105,10 +116,13 @@ export async function addSelectedNode(
   y = 160,
 ): Promise<Locator> {
   const node = await dropNode(page, 'service', x, y);
+
   await selectNode(page, node);
   await setName(page, name);
   const named = nodeByName(page, name);
+
   await expect(named).toHaveCount(1);
+
   return named;
 }
 
@@ -138,10 +152,12 @@ export async function openReversed(
     ...QUEUE_WORLD,
     contracts: { e_oq: [MESSAGE], ...(two ? { e_qb: [{ ...MESSAGE, id: 'm3' }] } : {}) },
   });
+
   await setAutosave(page, false);
   await clickEdge(page, 'e_oq');
   await tid(page, 'inspector-reverse').click();
   await expectState(page, 'dirty');
+
   return { cPath, sPath: cPath.replace(/\.contracts\.json$/, '.json') };
 }
 
@@ -155,6 +171,7 @@ export async function filesOf(page: Page, paths: { cPath: string; sPath: string 
   const contracts = JSON.parse((await fileText(page, paths.cPath))!) as {
     edges: Record<string, { name: string; direction: string }[]>;
   };
+
   return {
     from: schema.edges.find((e) => e.id === 'e_oq')!.from.node,
     direction: contracts.edges.e_oq![0]!.direction,

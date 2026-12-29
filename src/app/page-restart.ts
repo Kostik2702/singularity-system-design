@@ -8,7 +8,10 @@ export const OPEN_PROJECT_KEY = 'ssd.open-project.v1';
 const watched = () => isTauri() && !import.meta.env.DEV;
 
 export function rememberOpenProject(dir: string): void {
-  if (!watched()) return;
+  if (!watched()) {
+    return;
+  }
+
   try {
     window.sessionStorage.setItem(OPEN_PROJECT_KEY, dir);
   } catch {
@@ -17,7 +20,10 @@ export function rememberOpenProject(dir: string): void {
 }
 
 export function forgetOpenProject(): void {
-  if (!watched()) return;
+  if (!watched()) {
+    return;
+  }
+
   try {
     window.sessionStorage.removeItem(OPEN_PROJECT_KEY);
   } catch {
@@ -27,10 +33,17 @@ export function forgetOpenProject(): void {
 
 /** The folder left by a crashed page, erased by this call; null if it cannot be both read and erased. */
 export function takeOpenProject(): string | null {
-  if (!watched()) return null;
+  if (!watched()) {
+    return null;
+  }
+
   try {
     const dir = window.sessionStorage.getItem(OPEN_PROJECT_KEY);
-    if (dir !== null) window.sessionStorage.removeItem(OPEN_PROJECT_KEY);
+
+    if (dir !== null) {
+      window.sessionStorage.removeItem(OPEN_PROJECT_KEY);
+    }
+
     return dir;
   } catch {
     return null;

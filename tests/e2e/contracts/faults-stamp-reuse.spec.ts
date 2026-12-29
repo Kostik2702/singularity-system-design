@@ -28,8 +28,10 @@ async function bakPaths(page: Page): Promise<string[]> {
     const snap = JSON.parse(window.sessionStorage.getItem(key) ?? '{"nodes":[]}') as {
       nodes: { path: string; kind: string }[];
     };
+
     return snap.nodes.filter((n) => n.kind === 'file').map((n) => n.path);
   }, KEY);
+
   return all.filter((p) => BAK.test(p)).sort();
 }
 
@@ -38,7 +40,11 @@ test('SSD-597 B: C fails after the copy — no bar, one copy; the repeat saves, 
 }) => {
   const { cPath } = await openWorld(page, { ...tokenWorld(), contracts: null });
   const sw = page.locator('[data-testid=autosave-switch]:visible').first();
-  if ((await sw.getAttribute('aria-checked')) === 'true') await sw.click();
+
+  if ((await sw.getAttribute('aria-checked')) === 'true') {
+    await sw.click();
+  }
+
   await expect(sw).toHaveAttribute('aria-checked', 'false');
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
@@ -49,6 +55,7 @@ test('SSD-597 B: C fails after the copy — no bar, one copy; the repeat saves, 
     schemaId: (JSON.parse(s!) as { id: string }).id,
     edges: { e_web_auth: [{ id: 'c_sync', form: 'http', method: 'DELETE', path: '/sync' }] },
   });
+
   await page.evaluate(([p, t]) => window.__SSD_TEST__!.putFile(p!, t!), [cPath, appeared] as const);
   await btn(page, 'Add contract').click();
   await page.getByRole('textbox', { name: 'Path', exact: true }).fill('/me');
@@ -58,6 +65,7 @@ test('SSD-597 B: C fails after the copy — no bar, one copy; the repeat saves, 
   // C is as it appeared, the copy lies next to it, and the bar waits for the write that passes
   expect(await diskText(page, cPath, (t) => t !== null)).toBe(appeared);
   const baks = await bakPaths(page);
+
   expect(baks).toHaveLength(1);
   expect(await diskText(page, baks[0]!, (t) => t !== null)).toBe(appeared);
   await expect(asideBar(page)).toHaveCount(0);
@@ -74,6 +82,7 @@ test('SSD-597 A: «Start over» fails at the empty C after the copy; the repeat 
   page,
 }) => {
   const { cPath } = await openWorld(page, { ...tokenWorld(), rawC: BROKEN });
+
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
   await expect(page.getByRole('heading', { name: 'Contracts file is damaged' })).toBeVisible();
@@ -83,6 +92,7 @@ test('SSD-597 A: «Start over» fails at the empty C after the copy; the repeat 
   await expect(page.getByText(/Could not start over/)).toBeVisible();
   expect(await diskText(page, cPath, (t) => t !== null)).toBe(BROKEN);
   const baks = await bakPaths(page);
+
   expect(baks).toHaveLength(1);
   // the repeat
   await btn(page, 'Start over').click();

@@ -19,11 +19,14 @@ export function DeleteSchemaDialog({
   onClose(): void;
 }) {
   const { t } = useTranslation();
+
   return (
     <Dialog
       open={schema !== null}
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open) {
+          onClose();
+        }
       }}
       title={t('editor.left.deleteDiagram')}
       description={t('editor.left.deleteDiagramConfirm', {
@@ -39,7 +42,10 @@ export function DeleteSchemaDialog({
           <Button
             variant="danger"
             onClick={() => {
-              if (schema) onConfirm(schema);
+              if (schema) {
+                onConfirm(schema);
+              }
+
               onClose();
             }}
           >

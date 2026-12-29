@@ -70,9 +70,14 @@ const sameForLanes = (a: LaneInput, b: LaneInput) =>
  * again.
  */
 export function laneAssignments(edges: readonly LaneInput[]): ReadonlyMap<string, Lane> {
-  if (edges === seenEdges) return seenLanes;
+  if (edges === seenEdges) {
+    return seenLanes;
+  }
+
   const previous = seenEdges;
+
   seenEdges = edges;
+
   if (
     previous !== null &&
     previous.length === edges.length &&
@@ -80,20 +85,34 @@ export function laneAssignments(edges: readonly LaneInput[]): ReadonlyMap<string
   ) {
     return seenLanes;
   }
+
   const pairs = new Map<string, LaneInput[]>();
+
   for (const edge of edges) {
-    if (!isAutomatic(edge)) continue;
+    if (!isAutomatic(edge)) {
+      continue;
+    }
+
     const [low, high] =
       edge.source < edge.target ? [edge.source, edge.target] : [edge.target, edge.source];
     const pair = `${low}\u0000${high}`;
     const group = pairs.get(pair);
-    if (group === undefined) pairs.set(pair, [edge]);
-    else group.push(edge);
+
+    if (group === undefined) {
+      pairs.set(pair, [edge]);
+    } else {
+      group.push(edge);
+    }
   }
+
   const lanes = new Map<string, Lane>();
   const members = new Map<string, readonly string[]>();
+
   for (const group of pairs.values()) {
-    if (group.length < 2) continue;
+    if (group.length < 2) {
+      continue;
+    }
+
     group.sort((a, b) => before(a.id, b.id));
     const ids = group.map((edge) => edge.id);
     const keptIds = seenMembers.get(ids[0]!);
@@ -101,17 +120,21 @@ export function laneAssignments(edges: readonly LaneInput[]): ReadonlyMap<string
       keptIds !== undefined &&
       keptIds.length === ids.length &&
       keptIds.every((id, index) => id === ids[index]);
+
     group.forEach((edge, index) => {
       members.set(edge.id, sameIds ? keptIds : ids);
       const lane: Lane = { index, count: group.length, reversed: edge.source > edge.target };
       const kept = seenLanes.get(edge.id);
       const same =
         kept?.index === lane.index && kept.count === lane.count && kept.reversed === lane.reversed;
+
       lanes.set(edge.id, same ? kept : lane);
     });
   }
+
   seenLanes = lanes;
   seenMembers = members;
+
   return lanes;
 }
 
@@ -143,30 +166,47 @@ const watches = new WeakMap<object, Subscribe>();
  */
 export function laneWatch(source: EdgesSource): Subscribe {
   let kept = watches.get(source);
-  if (kept !== undefined) return kept;
+
+  if (kept !== undefined) {
+    return kept;
+  }
+
   const listeners = new Set<() => void>();
   let stop: (() => void) | null = null;
   let seen: ReadonlyMap<string, Lane> | null = null;
+
   kept = (listener) => {
     if (listeners.size === 0) {
       seen = laneAssignments(source.getState().edges);
       stop = source.subscribe((state) => {
         const next = laneAssignments(state.edges);
-        if (next === seen) return;
+
+        if (next === seen) {
+          return;
+        }
+
         seen = next;
-        for (const each of [...listeners]) each();
+
+        for (const each of [...listeners]) {
+          each();
+        }
       });
     }
+
     listeners.add(listener);
+
     return () => {
       listeners.delete(listener);
+
       if (listeners.size === 0) {
         stop?.();
         stop = null;
       }
     };
   };
+
   watches.set(source, kept);
+
   return kept;
 }
 
@@ -217,25 +257,42 @@ function labelSlot(height: number | undefined): number {
  */
 export function offsetPolyline(points: readonly Point[], shift: number): Point[] | null {
   const n = points.length;
-  if (n < 2) return null;
+
+  if (n < 2) {
+    return null;
+  }
+
   const heading: Point[] = [];
+
   for (let i = 1; i < n; i++) {
     const dx = Math.sign(points[i]!.x - points[i - 1]!.x);
     const dy = Math.sign(points[i]!.y - points[i - 1]!.y);
-    if ((dx === 0) === (dy === 0)) return null;
+
+    if ((dx === 0) === (dy === 0)) {
+      return null;
+    }
+
     heading.push({ x: dx, y: dy });
   }
+
   // the right hand of a leg on the screen, where y runs down: east -> south
   const right = (h: Point): Point => ({ x: -h.y, y: h.x });
   const out: Point[] = [];
+
   for (let i = 0; i < n; i++) {
     const a = i > 0 ? right(heading[i - 1]!) : { x: 0, y: 0 };
     const b = i < n - 1 ? right(heading[i]!) : { x: 0, y: 0 };
-    if (i > 0 && i < n - 1 && a.x === -b.x && a.y === -b.y) return null;
+
+    if (i > 0 && i < n - 1 && a.x === -b.x && a.y === -b.y) {
+      return null;
+    }
+
     out.push({ x: points[i]!.x + (a.x + b.x) * shift, y: points[i]!.y + (a.y + b.y) * shift });
   }
+
   for (let i = 1; i < n; i++) {
     const h = heading[i - 1]!;
+
     if (
       Math.sign(out[i]!.x - out[i - 1]!.x) !== h.x ||
       Math.sign(out[i]!.y - out[i - 1]!.y) !== h.y
@@ -243,6 +300,7 @@ export function offsetPolyline(points: readonly Point[], shift: number): Point[]
       return null;
     }
   }
+
   return out;
 }
 
@@ -282,6 +340,7 @@ export function lanePath(
   const drawn = moved === null ? null : parallelPath(source, target, base, moved, cornerRadius);
   const middles = Array.from({ length: lane.count }, (_, index) => {
     const own = laneShift({ ...lane, index });
+
     return middle((own === 0 ? null : offsetPolyline(base, own)) ?? base);
   });
   const order = middles
@@ -293,15 +352,19 @@ export function lanePath(
   const spread = new Map<number, number>();
   let floor = -Infinity;
   let slot = 0;
+
   for (const index of order) {
     const own = labelSlot(heights[index]);
+
     floor = Math.max(middles[index]!.labelY, floor + (slot + own) / 2);
     slot = own;
     spread.set(index, floor);
   }
+
   const drift = Math.round(
     order.reduce((sum, index) => sum + spread.get(index)! - middles[index]!.labelY, 0) / lane.count,
   );
+
   return {
     path: drawn?.path ?? null,
     points: drawn?.points ?? base,

@@ -23,6 +23,7 @@ function schema(): SchemaFile {
     to: { node: to },
     contractCount: 1,
   });
+
   return blankSchema({
     name: 'S',
     nodes: [
@@ -33,6 +34,7 @@ function schema(): SchemaFile {
     layout: { nodes: { web: { x: 0, y: 0 }, auth: { x: 100, y: 0 } }, edges: {} },
   });
 }
+
 const doc = (): ContractsFile =>
   ({
     formatVersion: 1,
@@ -46,15 +48,19 @@ const doc = (): ContractsFile =>
 function deferred() {
   let resolve!: () => void;
   const promise = new Promise<void>((r) => (resolve = r));
+
   return { promise, resolve };
 }
 
 function setup(opts: { load?: boolean; autosave?: boolean } = {}) {
   const store: EditorStore = createEditorStore(schema());
+
   if (opts.load !== false) {
     const t = store.getState().beginContractsLoad();
+
     store.getState().settleContractsLoad(t, { kind: 'doc', doc: doc() });
   }
+
   const disk = { schema: null as string | null, contracts: null as string | null };
   const log: string[] = [];
   const fail = { schema: false, contracts: false };
@@ -63,14 +69,20 @@ function setup(opts: { load?: boolean; autosave?: boolean } = {}) {
     contracts: null,
   };
   const write = (part: 'schema' | 'contracts', text: string) => async () => {
-    if (gate[part]) await gate[part];
+    if (gate[part]) {
+      await gate[part];
+    }
+
     if (fail[part]) {
       log.push(`${part}!`);
+
       throw new Error(`${part} write failed`);
     }
+
     log.push(part);
     disk[part] = text;
   };
+
   const p = createPersistence({
     store,
     saveSchema: (s) => write('schema', serializeSchema(s))(),
@@ -79,12 +91,18 @@ function setup(opts: { load?: boolean; autosave?: boolean } = {}) {
   });
   const ok = (cmd: EditorCommand) => {
     const r = store.getState().dispatch(cmd);
-    if (!r.ok) throw new Error(r.error.code);
+
+    if (!r.ok) {
+      throw new Error(r.error.code);
+    }
   };
+
   const memText = () => {
     const c = store.getState().contracts;
+
     return c.kind === 'ready' ? serializeContracts(c.doc) : null;
   };
+
   return { store, p, disk, log, fail, gate, ok, memText };
 }
 
@@ -105,6 +123,7 @@ const move: EditorCommand = { type: 'moveNodes', moves: [{ id: 'web', x: 50, y: 
 describe('PP1 which part a command writes and in which order', () => {
   it('PP1.1 a count-changing contract command: schema first, then contracts; both texts are the store state', async () => {
     const t = setup();
+
     t.ok(addOn('e1', 'c_new'));
     expect([t.store.getState().schemaDirty, t.store.getState().contractsDirty]).toEqual([
       true,
@@ -121,6 +140,7 @@ describe('PP1 which part a command writes and in which order', () => {
 
   it('PP1.2 S-16.9 / NFR-06: a value edit writes the contracts file only', async () => {
     const t = setup();
+
     t.ok(setDesc('d'));
     await t.p.save();
     expect(t.log).toEqual(['contracts']);
@@ -129,6 +149,7 @@ describe('PP1 which part a command writes and in which order', () => {
 
   it('PP1.3 S-16.8: a node move writes the schema file only', async () => {
     const t = setup();
+
     t.ok(move);
     await t.p.save();
     expect(t.log).toEqual(['schema']);
@@ -137,6 +158,7 @@ describe('PP1 which part a command writes and in which order', () => {
 
   it('PP1.4 a document outside ready is never written: unloaded contracts, a schema edit writes the schema only', async () => {
     const t = setup({ load: false });
+
     t.ok(move);
     await t.p.save();
     expect(t.log).toEqual(['schema']);
@@ -145,6 +167,7 @@ describe('PP1 which part a command writes and in which order', () => {
 
   it('PP1.5 nothing unsaved: save writes nothing', async () => {
     const t = setup();
+
     await t.p.save();
     expect(t.log).toEqual([]);
   });
@@ -153,6 +176,7 @@ describe('PP1 which part a command writes and in which order', () => {
 describe('PP2 С-04 / С-05 / S-16.16: one part fails, the other is written, a retry writes only the unsaved one', () => {
   it('PP2.1 С-04: the schema write fails -> contracts written, status error, retry writes the schema only', async () => {
     const t = setup();
+
     t.ok(addOn('e1', 'c_new'));
     t.fail.schema = true;
     await t.p.save();
@@ -174,6 +198,7 @@ describe('PP2 С-04 / С-05 / S-16.16: one part fails, the other is written, a r
 
   it('PP2.2 С-05 / S-16.16: the contracts write fails -> schema written, edits kept unsaved, retry writes contracts only', async () => {
     const t = setup();
+
     t.ok(move);
     t.ok(setDesc('новое'));
     t.fail.contracts = true;
@@ -196,8 +221,10 @@ describe('PP2 С-04 / С-05 / S-16.16: one part fails, the other is written, a r
 
   it('PP2.3 S-16.6: a failed write keeps the edit in the store (nothing rolled back)', async () => {
     const t = setup();
+
     t.ok(setDesc('правка'));
     const before = t.memText();
+
     t.fail.contracts = true;
     await t.p.save();
     expect(t.memText()).toBe(before);
@@ -209,9 +236,11 @@ describe('PP3 К-08: "saved" by the revision of the part, contractsSettled durin
   it('PP3.1 an edit while the contracts write runs: not marked for the old revision, a second write takes the edit', async () => {
     const t = setup();
     const g = deferred();
+
     t.gate.contracts = g.promise;
     t.ok(setDesc('x'));
     const saving = t.p.save();
+
     await Promise.resolve();
     expect(t.p.contractsSettled()).toBe(false);
     t.ok(setDesc('y', 'c2', 'e2'));
@@ -229,11 +258,14 @@ describe('PP3 К-08: "saved" by the revision of the part, contractsSettled durin
     const t = setup();
     const g1 = deferred();
     const g2 = deferred();
+
     t.gate.contracts = g1.promise;
     t.ok(setDesc('x'));
     const statuses: string[] = [];
+
     t.p.subscribe(() => statuses.push(t.p.status));
     const saving = t.p.save();
+
     await Promise.resolve();
     t.ok(setDesc('y', 'c2', 'e2'));
     t.gate.contracts = g2.promise; // the second write waits here
@@ -253,10 +285,12 @@ describe('PP3 К-08: "saved" by the revision of the part, contractsSettled durin
   it('PP3.2 edit and undo back while the write runs: same revision as the written one -> saved after ONE write', async () => {
     const t = setup();
     const g = deferred();
+
     t.gate.contracts = g.promise;
     t.ok(setDesc('x'));
     const written = t.memText();
     const saving = t.p.save();
+
     await Promise.resolve();
     t.ok(setDesc('y', 'c2', 'e2'));
     t.store.getState().undo();
@@ -272,9 +306,11 @@ describe('PP3 К-08: "saved" by the revision of the part, contractsSettled durin
   it('PP3.3 undo of the written edit while the write runs: the disk ends equal to the store (the undone state is written)', async () => {
     const t = setup();
     const g = deferred();
+
     t.gate.contracts = g.promise;
     t.ok(setDesc('x'));
     const saving = t.p.save();
+
     await Promise.resolve();
     t.store.getState().undo(); // back to the loaded state: clean in the store, but the disk is about to get 'x'
     t.gate.contracts = null;
@@ -289,9 +325,11 @@ describe('PP3 К-08: "saved" by the revision of the part, contractsSettled durin
   it('PP3.4 a schema write running does not unsettle clean contracts; a contracts write running does', async () => {
     const t = setup();
     const g = deferred();
+
     t.gate.schema = g.promise;
     t.ok(move);
     const saving = t.p.save();
+
     await Promise.resolve();
     expect(t.p.contractsSettled()).toBe(true);
     g.resolve();
@@ -304,6 +342,7 @@ describe('PP4 S-16.1 autosave of a contract edit', () => {
   it('PP4.1 nothing before the quiet period, the contracts written right after it, with the new path', async () => {
     vi.useFakeTimers();
     const t = setup({ autosave: true });
+
     t.ok(addOn('e2', 'c_me'));
     await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS - 1);
     expect(t.log).toEqual([]);
@@ -311,6 +350,7 @@ describe('PP4 S-16.1 autosave of a contract edit', () => {
     await t.p.flush();
     expect(t.log).toEqual(['schema', 'contracts']);
     const written = JSON.parse(t.disk.contracts!) as ContractsFile;
+
     expect(
       (written.edges.e2 as unknown as { id: string; path: string }[]).map((c) => c.path),
     ).toEqual(['/back', '/me']);

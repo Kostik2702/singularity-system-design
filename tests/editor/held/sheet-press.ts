@@ -2,6 +2,7 @@
 // A second button of the same mouse gives no `pointerdown` and its release no `pointerup`: a move with other `buttons`.
 type Place = 'node' | 'pane' | 'header' | 'list' | 'inspector' | 'window';
 const BITS = { left: 1, right: 2, middle: 4 } as const;
+
 type Button = keyof typeof BITS;
 
 export function mouse() {
@@ -13,17 +14,21 @@ export function mouse() {
   let at: Place = 'node';
   const send = (type: string) => {
     const init = { bubbles: true, buttons, pointerId: 1 };
+
     document
       .getElementById(at)!
       .dispatchEvent(
         type.startsWith('pointer') ? new PointerEvent(type, init) : new MouseEvent(type, init),
       );
   };
+
   const later = () => new Promise<void>((done) => setTimeout(done, 1));
+
   return {
     held: () => buttons !== 0,
     async down(place: Place, button: Button = 'left') {
       const first = buttons === 0;
+
       at = place;
       buttons |= BITS[button];
       send(first ? 'pointerdown' : 'pointermove');
@@ -47,4 +52,5 @@ export function mouse() {
     lose: () => void (buttons = 0),
   };
 }
+
 export type Mouse = ReturnType<typeof mouse>;

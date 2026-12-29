@@ -31,23 +31,33 @@ export function App({ platform = loadPlatform }: { platform?: PlatformLoader }) 
 
   useEffect(() => {
     let cancelled = false;
+
     boot(platform).then(
       (result) => {
         // Taken only by the run that reaches the screen: a failed start and StrictMode's cancelled
         // run leave the record for the next one.
-        if (!cancelled) setState({ status: 'ready', result, crashedDir: takeOpenProject() });
+        if (!cancelled) {
+          setState({ status: 'ready', result, crashedDir: takeOpenProject() });
+        }
       },
       (error: unknown) => {
         console.error('Startup failed', error);
-        if (!cancelled) setState({ status: 'failed' });
+
+        if (!cancelled) {
+          setState({ status: 'failed' });
+        }
       },
     );
+
     return () => {
       cancelled = true;
     };
   }, [platform, attempt]);
 
-  if (state.status === 'loading') return <Loading />;
+  if (state.status === 'loading') {
+    return <Loading />;
+  }
+
   if (state.status === 'failed') {
     return (
       <ErrorPanel
@@ -58,11 +68,13 @@ export function App({ platform = loadPlatform }: { platform?: PlatformLoader }) 
       />
     );
   }
+
   return <AppShell result={state.result} leftOpen={state.crashedDir} />;
 }
 
 function Loading() {
   const { t } = useTranslation();
+
   return (
     <main className="flex min-h-screen items-center justify-center bg-canvas text-body text-muted">
       {t('app.loading')}
@@ -113,7 +125,9 @@ function AppShell({ result, leftOpen }: { result: BootResult; leftOpen: string |
 
   // Erased when the list is shown, not when leaving is asked for: until then the project is open.
   useEffect(() => {
-    if (screen.name === 'projects') forgetOpenProject();
+    if (screen.name === 'projects') {
+      forgetOpenProject();
+    }
   }, [screen.name]);
 
   return (
@@ -136,7 +150,9 @@ function AppShell({ result, leftOpen }: { result: BootResult; leftOpen: string |
         open={crashedDir !== null}
         onBack={() => setCrashedDir(null)}
         onOpen={() => {
-          if (crashedDir !== null) openProject(crashedDir);
+          if (crashedDir !== null) {
+            openProject(crashedDir);
+          }
         }}
       />
       <SettingsHost open={settingsOpen} onClose={() => setSettingsOpen(false)} />

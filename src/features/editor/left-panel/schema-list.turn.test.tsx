@@ -46,9 +46,17 @@ describe('"to the projects" is called off by what the list begins', () => {
   ])('%s', async (_, button) => {
     const storage = new ScriptedStorage(new MemoryStorage());
     const created = await createProject(storage, '/p', 'Chat');
-    if (!created.ok) throw new Error('setup');
+
+    if (!created.ok) {
+      throw new Error('setup');
+    }
+
     const next = await createSchema(storage, created.value, 'Main');
-    if (!next.ok) throw new Error('setup');
+
+    if (!next.ok) {
+      throw new Error('setup');
+    }
+
     const project: Project = next.value.project;
     const onLeave = vi.fn();
     const session = createProjectSession({
@@ -57,10 +65,12 @@ describe('"to the projects" is called off by what the list begins', () => {
       getAutosave: () => true,
       onLeave,
     });
+
     session.start();
     await settle();
     draw();
     const held = storage.hold('writeText', (path) => path.endsWith('/project.json'));
+
     void session.rename(project.manifest.schemas[0]!.id, 'Other');
     await settle();
     session.leave();
@@ -77,13 +87,16 @@ describe('"to the projects" is called off by what the list begins', () => {
 describe('the end of a deletion (FR-7)', () => {
   async function confirmed() {
     let end: (ok: boolean) => void = () => {};
+
     draw(() => new Promise<boolean>((resolve) => (end = resolve)));
     fireEvent.click(screen.getAllByRole('button', { name: /delete|Удалить/i })[1]!);
     await settle();
     const yes = screen.getByRole('dialog').querySelectorAll('button');
+
     fireEvent.click(yes[yes.length - 1]!);
     await settle();
     (document.activeElement as HTMLElement | null)?.blur();
+
     return async () => {
       end(true);
       await vi.advanceTimersByTimeAsync(10);
@@ -92,12 +105,14 @@ describe('the end of a deletion (FR-7)', () => {
 
   it('gives the focus to the neighbour when nothing was done meanwhile', async () => {
     const finish = await confirmed();
+
     await finish();
     expect(document.activeElement).toBe(rowButton('c'));
   });
 
   it('leaves it on the row chosen meanwhile', async () => {
     const finish = await confirmed();
+
     rowButton('a').focus();
     await finish();
     expect(document.activeElement).toBe(rowButton('a'));
@@ -105,6 +120,7 @@ describe('the end of a deletion (FR-7)', () => {
 
   it('takes none after a press that left the focus nowhere (WebKit)', async () => {
     const finish = await confirmed();
+
     fireEvent.pointerDown(document.body);
     await finish();
     expect(document.activeElement).toBe(document.body);

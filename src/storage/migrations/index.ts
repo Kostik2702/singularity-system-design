@@ -46,9 +46,12 @@ export function migrateToCurrent(
       message: `File format version ${version} is newer than the supported version ${target}`,
     };
   }
+
   let data = raw;
+
   for (let v = version; v < target; v += 1) {
     const step = Object.hasOwn(table, v) ? table[v] : undefined;
+
     if (step === undefined) {
       return {
         ok: false,
@@ -56,7 +59,9 @@ export function migrateToCurrent(
         message: `No migration from format version ${v} to ${v + 1}`,
       };
     }
+
     data = { ...step(structuredClone(data)), formatVersion: v + 1 };
   }
+
   return { ok: true, data };
 }

@@ -14,6 +14,7 @@ const rowClass = `flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5
  */
 function FolderName({ name }: { name: string }) {
   const { head, tail } = splitFolderName(name);
+
   return (
     <span
       className="flex max-w-[50%] shrink-0 font-mono text-mono text-muted"
@@ -67,6 +68,7 @@ export function ProjectRow({ listing, repeated, onOpen }: ProjectRowProps) {
   }
 
   const { manifest } = listing;
+
   return (
     <button
       type="button"

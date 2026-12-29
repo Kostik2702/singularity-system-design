@@ -39,7 +39,10 @@ const hex = (b: number[] | null) => {
 };
 
 function ok<T>(r: { ok: true; value: T } | { ok: false; error: unknown }): T {
-  if (!r.ok) throw new Error(`expected ok, got ${JSON.stringify(r.error)}`);
+  if (!r.ok) {
+    throw new Error(`expected ok, got ${JSON.stringify(r.error)}`);
+  }
+
   return r.value;
 }
 
@@ -88,16 +91,21 @@ interface W {
 }
 
 const worlds: Backend[] = [];
+
 afterEach(async () => {
-  for (const b of worlds.splice(0)) await b.cleanup();
+  for (const b of worlds.splice(0)) {
+    await b.cleanup();
+  }
 });
 
 async function world(kind: 'memory' | 'disk'): Promise<W> {
   const b = await createBackend(kind);
+
   worlds.push(b);
   const inner = b.adapter;
   const st = new ScriptedStorage(inner);
   let p = ok(await createProject(st, b.root, 'Proj', at(T0)));
+
   p = ok(await createSchema(st, p, 'A', at(T0))).project;
   const id = p.manifest.schemas[0]!.id;
   const schemasDir = inner.join(p.dir, 'schemas');
@@ -112,17 +120,25 @@ async function world(kind: 'memory' | 'disk'): Promise<W> {
         return null;
       }
     }
+
     const node = (inner as unknown as { nodes: Map<string, { bytes?: Uint8Array }> }).nodes.get(
       path,
     );
+
     return node?.bytes === undefined ? null : [...node.bytes];
   };
+
   const put = async (path: string, bytes: number[]) => {
-    if (kind === 'disk') await fs.writeFile(path, Buffer.from(bytes));
-    else await inner.writeBytes(path, new Uint8Array(bytes));
+    if (kind === 'disk') {
+      await fs.writeFile(path, Buffer.from(bytes));
+    } else {
+      await inner.writeBytes(path, new Uint8Array(bytes));
+    }
   };
+
   const baks = async () =>
     (await inner.list(schemasDir)).map((e) => e.name).filter((n) => n.endsWith('.bak.json'));
+
   return { b, inner, st, p, id, cPath, schemasDir, raw, put, baks };
 }
 
@@ -140,22 +156,28 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
   describe('«Start over» (setAsideContracts, FR-132)', () => {
     it.each(SAMPLES)('B1 copy equals the bytes on disk, C empty: %s', async (_n, bytes) => {
       const w = await world(kind);
+
       await w.put(w.cPath, bytes);
       const r = ok(await setAsideContracts(w.st, w.p, w.id, at(T1)));
+
       expect(r.aside).toBe(w.inner.join(w.schemasDir, bakName(w)));
       const copy = await w.raw(r.aside!);
+
       expect(hex(copy)).toBe(hex(bytes));
       const c = JSON.parse(new TextDecoder().decode(new Uint8Array((await w.raw(w.cPath))!)));
+
       expect(c).toEqual({ formatVersion: 1, schemaId: w.id, edges: {} });
       expect(await w.baks()).toEqual([bakName(w)]);
     });
 
     it('B2 a failed copy: error, C byte for byte the same, no copy, C never written', async () => {
       const w = await world(kind);
+
       await w.put(w.cPath, CP1251);
       w.st.failOn('writeBytes', (p) => p.endsWith('.bak.json'));
       w.st.failOn('writeText', (p) => p.endsWith('.bak.json'));
       const r = await setAsideContracts(w.st, w.p, w.id, at(T1));
+
       expect(r.ok).toBe(false);
       expect(await w.raw(w.cPath)).toEqual(CP1251);
       expect(await w.baks()).toEqual([]);
@@ -163,10 +185,12 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
 
     it('B3 a failed read of the bytes: error, nothing copied, C the same', async () => {
       const w = await world(kind);
+
       await w.put(w.cPath, BINARY);
       w.st.failOn('readBytes', (p) => p === w.cPath);
       w.st.failOn('readText', (p) => p === w.cPath);
       const r = await setAsideContracts(w.st, w.p, w.id, at(T1));
+
       expect(r.ok).toBe(false);
       expect(await w.raw(w.cPath)).toEqual(BINARY);
       expect(await w.baks()).toEqual([]);
@@ -174,10 +198,12 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
 
     it('B4 a repeated «Start over» keeps the first copy and makes a second name -2 (architecture.md:179), not an overwrite', async () => {
       const w = await world(kind);
+
       await w.put(w.cPath, CP1251);
       const first = ok(await setAsideContracts(w.st, w.p, w.id, at(T1)));
       const emptyC = await w.raw(w.cPath);
       const second = ok(await setAsideContracts(w.st, first.project, w.id, at(T1)));
+
       expect(second.aside).toBe(w.inner.join(w.schemasDir, bakName(w, '-2')));
       expect(await w.raw(first.aside!)).toEqual(CP1251);
       expect(await w.raw(second.aside!)).toEqual(emptyC);
@@ -190,11 +216,14 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
       'B5 absent base, file appeared: copy equals its bytes, C from the app: %s',
       async (_n, bytes) => {
         const w = await world(kind);
+
         await w.put(w.cPath, bytes);
         const r = ok(await saveContracts(w.st, w.p, w.id, doc(w.id), { kind: 'absent' }, at(T1)));
+
         expect(r.aside).toBe(w.inner.join(w.schemasDir, bakName(w)));
         expect(hex(await w.raw(r.aside!))).toBe(hex(bytes));
         const c = JSON.parse(new TextDecoder().decode(new Uint8Array((await w.raw(w.cPath))!)));
+
         expect(c.edges).toEqual(doc(w.id).edges);
       },
     );
@@ -209,17 +238,21 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
           JSON.stringify({ formatVersion: 1, schemaId: w.id, edges: {} }),
         ),
       ];
+
       await w.put(w.cPath, bytes);
       const r = ok(await saveContracts(w.st, w.p, w.id, doc(w.id), { kind: 'absent' }, at(T1)));
+
       expect(hex(await w.raw(r.aside!))).toBe(hex(bytes));
     });
 
     it('B7 a failed copy: error, C byte for byte the same, no copy', async () => {
       const w = await world(kind);
+
       await w.put(w.cPath, BOM_BROKEN);
       w.st.failOn('writeBytes', (p) => p.endsWith('.bak.json'));
       w.st.failOn('writeText', (p) => p.endsWith('.bak.json'));
       const r = await saveContracts(w.st, w.p, w.id, doc(w.id), { kind: 'absent' }, at(T1));
+
       expect(r.ok).toBe(false);
       expect(await w.raw(w.cPath)).toEqual(BOM_BROKEN);
       expect(await w.baks()).toEqual([]);
@@ -230,13 +263,16 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
       // a second schema B, deleted: its id is the owner of a leftover file put on A's place
       let p = ok(await createSchema(w.st, w.p, 'B', at(T0))).project;
       const ownerId = p.manifest.schemas[1]!.id;
+
       p = ok(await deleteSchema(w.st, p, ownerId, at(T0)));
       const text = JSON.stringify({ formatVersion: 1, schemaId: ownerId, edges: {} });
       const bytes = [0xef, 0xbb, 0xbf, ...new TextEncoder().encode(text)];
+
       await w.put(w.cPath, bytes);
       const r = ok(
         await saveContracts(w.st, p, w.id, doc(w.id), { kind: 'leftover', ownerId }, at(T1)),
       );
+
       expect(await w.baks()).toHaveLength(1);
       expect(await w.raw(r.aside!)).toEqual(bytes);
       expect(await w.raw(w.cPath)).not.toEqual(bytes);
@@ -252,10 +288,13 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
           JSON.stringify({ formatVersion: 2, schemaId: w.id, edges: {} }),
         ),
       ];
+
       await w.put(w.cPath, bytes);
       const r = await saveContracts(w.st, w.p, w.id, doc(w.id), { kind: 'absent' }, at(T1));
+
       expect(r.ok ? 'ok' : (r.error as { code: string }).code).toBe('newer_version');
       const s = await setAsideContracts(w.st, w.p, w.id, at(T1));
+
       expect(s.ok ? 'ok' : (s.error as { code: string }).code).toBe('newer_version');
       expect(await w.raw(w.cPath)).toEqual(bytes);
       expect(await w.baks()).toEqual([]);
@@ -275,19 +314,27 @@ describe('R1-1 order: the copy is written before C is touched (disk)', () => {
 
       return path === w.cPath ? 'C' : 'other';
     };
+
     const rec = new Proxy(w.st, {
       get(target, prop, recv) {
         const v = Reflect.get(target, prop, recv);
-        if (typeof v !== 'function' || !/^(write|remove)/.test(String(prop))) return v;
+
+        if (typeof v !== 'function' || !/^(write|remove)/.test(String(prop))) {
+          return v;
+        }
+
         return (...args: unknown[]) => {
           ops.push(`${String(prop)} ${targetOf(args[0])}`);
+
           return (v as (...a: unknown[]) => unknown).apply(target, args);
         };
       },
     }) as unknown as StorageAdapter;
+
     await w.put(w.cPath, CP1251);
     ok(await setAsideContracts(rec, w.p, w.id, at(T1)));
     const touches = ops.filter((o) => / (BAK|C)$/.test(o));
+
     expect(touches[0]).toMatch(/ BAK$/);
     expect(touches.indexOf(touches.find((o) => / C$/.test(o))!)).toBeGreaterThan(0);
   });

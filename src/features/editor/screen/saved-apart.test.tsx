@@ -16,14 +16,17 @@ import type { EditorSession } from './use-editor-session';
 // jsdom has no layout engine for React Flow; the stub has one button that edits the sheet
 vi.mock('../../../canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../canvas')>();
+
   function Canvas() {
     const dispatch = useEditor((state) => state.dispatch);
+
     return (
       <button type="button" onClick={() => dispatch({ type: 'renameSchema', name: 'Edited' })}>
         edit sheet
       </button>
     );
   }
+
   return { ...original, Canvas };
 });
 
@@ -35,10 +38,14 @@ const REMOVED = /was removed from the project outside this window/;
 async function stage(autosave = false) {
   const storage = new MemoryStorage();
   let project = unwrap(await createProject(storage, '/p', 'Chat'));
-  for (const name of ['X', 'Z'])
+
+  for (const name of ['X', 'Z']) {
     project = unwrap(await createSchema(storage, project, name)).project;
+  }
+
   const MANIFEST = `${project.dir}/project.json`;
   const X = `${project.dir}/schemas/x.json`;
+
   render(
     <AppContextProvider
       value={fakeAppContext({ storage, settings: { ...DEFAULT_SETTINGS, autosave } })}
@@ -50,6 +57,7 @@ async function stage(autosave = false) {
   const manifest = await storage.readText(MANIFEST);
   const file = await storage.readText(X);
   const user = userEvent.setup();
+
   return {
     storage,
     user,
@@ -60,6 +68,7 @@ async function stage(autosave = false) {
     /** Git or another window took X out of the project. */
     drop: async () => {
       const raw = JSON.parse(manifest) as { schemas: { name: string }[] };
+
       raw.schemas = raw.schemas.filter((e) => e.name !== 'X');
       await storage.writeText(MANIFEST, JSON.stringify(raw));
       await storage.remove(X);
@@ -83,6 +92,7 @@ const saveButton = () => screen.findByRole('button', { name: 'Save diagram' });
 describe('the lost open schema without edits (FR-12, FR-20)', () => {
   it('has a bar whose button writes it back, with no window after it', async () => {
     const s = await stage();
+
     await s.drop();
     await s.learn();
     await s.user.click(await saveButton());
@@ -94,10 +104,12 @@ describe('the lost open schema without edits (FR-12, FR-20)', () => {
 
   it('leaves the files of one that is back on disk alone (G-44)', async () => {
     const s = await stage();
+
     await s.drop();
     await s.learn();
     const button = await saveButton();
     const other = s.file.replace('"X"', '"Returned"');
+
     await s.storage.writeText(s.MANIFEST, s.manifest);
     await s.storage.writeText(s.X, other);
     await s.user.click(button);
@@ -108,6 +120,7 @@ describe('the lost open schema without edits (FR-12, FR-20)', () => {
 
   it('closes by its cross until the next loss', async () => {
     const s = await stage();
+
     await s.drop();
     await s.learn();
     await saveButton();
@@ -120,10 +133,12 @@ describe('the lost open schema without edits (FR-12, FR-20)', () => {
 describe('the window "saved separately" (FR-11, FR-16 to FR-18)', () => {
   it('comes after the write that brought the schema back, and "Keep" only closes it', async () => {
     const s = await stage();
+
     await s.drop();
     await s.editAndSave();
     expect((await screen.findByRole('dialog', {}, { timeout: 2000 })).textContent).toContain('“X”');
     const keep = screen.getByRole('button', { name: 'Keep' });
+
     expect(document.activeElement).toBe(keep);
     await s.user.click(keep);
     await quiet();
@@ -133,6 +148,7 @@ describe('the window "saved separately" (FR-11, FR-16 to FR-18)', () => {
 
   it('waits while the focus is in a text field', async () => {
     const s = await stage(true);
+
     await s.drop();
     await s.user.click(screen.getByText('edit sheet'));
     await s.user.click(screen.getByRole('button', { name: 'New diagram' }));
@@ -145,6 +161,7 @@ describe('the window "saved separately" (FR-11, FR-16 to FR-18)', () => {
 
   it('"Delete diagram" asks the usual question and deletes it', async () => {
     const s = await stage();
+
     await s.drop();
     await s.editAndSave();
     await s.user.click(
@@ -162,9 +179,11 @@ describe('the window "saved separately" (FR-11, FR-16 to FR-18)', () => {
     '"%s" ignores the second click of a double one (FR-17)',
     async (name) => {
       const s = await stage();
+
       await s.drop();
       await s.editAndSave();
       const button = await screen.findByRole('button', { name }, { timeout: 2000 });
+
       fireEvent.click(button, { detail: 2 });
       // the delete question comes some ticks after the click
       await quiet();
@@ -188,6 +207,7 @@ describe('a write holds the window only when its own schema is open (SSD-835, G-
       closing: false,
       project: { manifest: { schemas: [{ id: 'x', name: 'X' }] } },
     } as unknown as EditorSession;
+
     render(
       <AppContextProvider value={fakeAppContext({ storage: new MemoryStorage() })}>
         <SavedApartWindow model={model} lacksContracts={() => Promise.resolve(false)} />

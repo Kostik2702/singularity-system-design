@@ -62,6 +62,7 @@ describe('queue grouping: an id inside a part is data (SSD-538, G9c)', () => {
 
   it('G9c: nested object (not a list item) with another id in copy C -> C is another group, both conflict', () => {
     const doc = three((p) => ({ meta: { id: p === 'C' ? 'C' : 'A' } }));
+
     expect(groupsOf(doc)).toEqual([
       { copies: ['ea/ma', 'eb/mb'], conflict: true },
       { copies: ['ec/mc'], conflict: true },

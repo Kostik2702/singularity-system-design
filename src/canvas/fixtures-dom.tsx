@@ -57,6 +57,7 @@ export function mountSheet(
       <Canvas {...props} />
     </EditorProvider>,
   );
+
   return store;
 }
 
@@ -70,6 +71,7 @@ export function withCapturedReactFlow<M extends object>(original: M, sink: { pro
     ...original,
     ReactFlow: (props: unknown) => {
       sink.props = props;
+
       return null;
     },
   };

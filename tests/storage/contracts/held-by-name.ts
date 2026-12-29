@@ -14,7 +14,10 @@ export const GONE_CONTRACTS =
 
 const textOf = (adapter: StorageAdapter, file: string): Promise<string> =>
   adapter.readText(file).catch((error: unknown) => {
-    if (error instanceof StorageError && error.code === 'not_found') return 'REMOVED';
+    if (error instanceof StorageError && error.code === 'not_found') {
+      return 'REMOVED';
+    }
+
     throw error;
   });
 
@@ -26,6 +29,7 @@ async function withTwin(
   act: () => Promise<{ ok: boolean }>,
 ): Promise<void> {
   const before = await adapter.readBytes(file);
+
   await adapter.writeText(file, twin);
   expect((await act()).ok).toBe(true);
   expect(await textOf(adapter, file), `the name alone keeps ${file}`).toBe(twin);
@@ -54,7 +58,11 @@ export async function expectNameKeepsAtDelete(
     await adapter.readText(schemaFile),
   ];
   const own = GONE_CONTRACTS.replace('"sch_gone"', JSON.stringify(schemaId));
+
   await withTwin(adapter, file, own, () => deleteSchema(adapter, project, schemaId));
   await adapter.writeText(manifest, manifestText);
-  if (!(await adapter.exists(schemaFile))) await adapter.writeText(schemaFile, schemaText);
+
+  if (!(await adapter.exists(schemaFile))) {
+    await adapter.writeText(schemaFile, schemaText);
+  }
 }

@@ -49,6 +49,7 @@ export function Select({
 }: SelectProps) {
   const autoId = useId();
   const triggerId = id ?? autoId;
+
   return (
     <div
       className={

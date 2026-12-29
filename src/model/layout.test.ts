@@ -29,6 +29,7 @@ describe('nodePosition', () => {
 
   it('reads an own "__proto__" entry', () => {
     const own = schemaWith({ nodes: parsedKeys('{"__proto__":{"x":3,"y":4}}') });
+
     expect(nodePosition(own, '__proto__')).toEqual({ x: 3, y: 4 });
   });
 });
@@ -71,6 +72,7 @@ describe('samePoints', () => {
   it('is false when the first list is shorter, empty or a prefix of the second', () => {
     const p = { x: 1, y: 2 };
     const q = { x: 3, y: 4 };
+
     expect(samePoints([], [p])).toBe(false);
     expect(samePoints([p], [p, q])).toBe(false);
   });
@@ -78,6 +80,7 @@ describe('samePoints', () => {
   it('is false when the first list is longer', () => {
     const p = { x: 1, y: 2 };
     const q = { x: 3, y: 4 };
+
     expect(samePoints([p, q], [p])).toBe(false);
     expect(samePoints([p], [])).toBe(false);
   });
@@ -87,6 +90,7 @@ describe('samePoints', () => {
     expect(samePoints([{ x: 1, y: 2 }], [{ x: 2, y: 2 }])).toBe(false);
     const a = { x: 1, y: 1 };
     const b = { x: 2, y: 2 };
+
     expect(samePoints([a, b], [b, a])).toBe(false);
   });
 });

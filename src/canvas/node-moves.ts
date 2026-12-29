@@ -34,7 +34,9 @@ function limited(
   const moved = [...reported]
     .map(([id, to]) => ({ id, to, from: layoutPosition(schema, id) }))
     .filter(({ id, from, to }) => from.x !== to.x || from.y !== to.y || wasMoved(id));
+
   limitedMoves(moved).forEach((place, i) => places.set(moved[i]!.id, place));
+
   return places;
 }
 
@@ -52,21 +54,32 @@ function limited(
 export function handleNodeChanges(changes: readonly NodeChange[], deps: NodeChangeDeps): void {
   const selection = deps.getSelection();
   const nodes = applySelectionChanges(selection.nodes, changes);
-  if (nodes !== selection.nodes) deps.select({ nodes: [...nodes], edges: [...selection.edges] });
+
+  if (nodes !== selection.nodes) {
+    deps.select({ nodes: [...nodes], edges: [...selection.edges] });
+  }
 
   const wasDragged = deps.getDragged();
   const streaming = new Map<string, Point>();
   const reported = new Map<string, Point>();
+
   for (const change of changes) {
-    if (change.type !== 'position' || change.position === undefined) continue;
+    if (change.type !== 'position' || change.position === undefined) {
+      continue;
+    }
+
     (change.dragging === true ? streaming : reported).set(change.id, change.position);
   }
 
   if (streaming.size > 0) {
     const shown = limited(deps.getSchema(), streaming, () => true);
+
     deps.setDragged((previous) => new Map([...previous, ...shown]));
   }
-  if (reported.size === 0) return;
+
+  if (reported.size === 0) {
+    return;
+  }
 
   const schema = deps.getSchema();
   const known = new Set(schema.nodes.map((node) => node.id));
@@ -75,23 +88,34 @@ export function handleNodeChanges(changes: readonly NodeChange[], deps: NodeChan
     .filter(([id]) => known.has(id))
     .filter(([id, { x, y }]) => {
       const from = layoutPosition(schema, id);
+
       return from.x !== x || from.y !== y;
     })
     .map(([id, { x, y }]) => ({ id, x, y }));
+
   if (moves.length > 0) {
     const keyboard = [...settled.keys()].every((id) => !wasDragged.has(id));
+
     createCommandRunner(deps.dispatch, deps.onRejected)(
       { type: SCHEMA_COMMAND.moveNodes, moves },
       keyboard ? { keyboard } : undefined,
     );
   }
+
   deps.setDragged((previous) => {
     const next = new Map(previous);
-    for (const id of settled.keys()) next.delete(id);
+
+    for (const id of settled.keys()) {
+      next.delete(id);
+    }
+
     return next;
   });
   const held = [...reported]
     .filter(([id, { x, y }]) => settled.get(id)!.x !== x || settled.get(id)!.y !== y)
     .map(([id]) => id);
-  if (held.length > 0) deps.resync?.(held);
+
+  if (held.length > 0) {
+    deps.resync?.(held);
+  }
 }

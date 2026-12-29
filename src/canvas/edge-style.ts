@@ -25,18 +25,24 @@ export function labelLayer(
   selectedNodeIds: ReadonlySet<string>,
 ): number {
   let layer = 0;
+
   for (const edge of schema.edges) {
     const raised =
       (selectedIds.has(edge.id) ? EDGE_RAISE : 0) +
       (selectedNodeIds.has(edge.from.node) || selectedNodeIds.has(edge.to.node) ? EDGE_RAISE : 0);
-    if (raised > layer) layer = raised;
+
+    if (raised > layer) {
+      layer = raised;
+    }
   }
+
   return layer;
 }
 
 /** The edge's own name, trimmed; a missing, empty or blank one is no name at all. */
 export function ownName(edge: SchemaEdge): string | undefined {
   const name = edge.name?.trim();
+
   return name === undefined || name === '' ? undefined : name;
 }
 

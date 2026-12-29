@@ -25,7 +25,9 @@ const EDGES = [{ id: 'e_1', type: 'http', from: 'n_1', to: 'n_2' }];
 
 const onDisk = async (page: Page): Promise<Record<string, unknown>> => {
   const found = await writtenFiles(page, PATH);
+
   expect(found).toHaveLength(1);
+
   return JSON.parse(asText(found[0]!)) as Record<string, unknown>;
 };
 
@@ -37,6 +39,7 @@ async function renameOutside(page: Page): Promise<void> {
     updatedAt: '2030-01-01T00:00:00.000Z',
     team: 'new',
   });
+
   await page.evaluate(
     ([path, content]) => window.__SSD_TEST__!.putBytes(path!, new TextEncoder().encode(content!)),
     [PATH, text],
@@ -47,6 +50,7 @@ async function renameOutside(page: Page): Promise<void> {
 /** The name in the header (and its hint), in the heading for a screen reader and in the stamp. */
 async function shows(page: Page, name: string): Promise<void> {
   const label = tid(page, 'btn-back').locator('[title]');
+
   await expect(label).toHaveText(name);
   await expect(label).toHaveAttribute('title', name);
   await expect(page.getByRole('heading', { level: 1 })).toContainText(name);
@@ -58,6 +62,7 @@ const boxOf = async (page: Page, name: string) => (await nodeByName(page, name).
 async function drag(page: Page, name: string): Promise<void> {
   const from = await boxOf(page, name);
   const at = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
+
   await page.mouse.move(at.x, at.y);
   await page.mouse.down();
   await page.mouse.move(at.x, at.y + 160, { steps: 8 });
@@ -68,6 +73,7 @@ async function drag(page: Page, name: string): Promise<void> {
 /** The project Chat is open, its node is selected, the sheet element is marked, then the name changes outside. */
 async function open(page: Page): Promise<string[]> {
   const errors: string[] = [];
+
   page.on('console', (m) => (m.type() === 'error' ? errors.push(m.text()) : undefined));
   page.on('pageerror', (e) => errors.push(e.message));
   await seedProjects(page, [
@@ -92,6 +98,7 @@ async function open(page: Page): Promise<string[]> {
   await shows(page, 'Chat');
   await renameOutside(page);
   await shows(page, 'Chat');
+
   return errors;
 }
 
@@ -106,6 +113,7 @@ test('S-3 the new name is seen in the header, the stamp and the export after the
   page,
 }) => {
   const errors = await open(page);
+
   await moveAndSave(page);
   await shows(page, 'Chat 2');
   await expect(page.getByRole('alert')).toHaveCount(0);
@@ -115,8 +123,10 @@ test('S-3 the new name is seen in the header, the stamp and the export after the
   expect(await onDisk(page)).toMatchObject({ name: 'Chat 2', team: 'new' });
 
   const names = await runExport(page, 'Весь проект', 'markdown');
+
   expect(names.map((n) => n.split('/').pop()).sort()).toEqual(['index.md', 'x.md']);
   const index = asText((await writtenFiles(page, '/index.md'))[0]!);
+
   expect(index.split('\n')[0]).toBe('# Chat 2');
 
   await page.reload();
@@ -130,6 +140,7 @@ test('the history, the contracts view, the picture and the list of projects afte
 }) => {
   const errors = await open(page);
   const start = await boxOf(page, 'Alpha');
+
   await moveAndSave(page);
   await shows(page, 'Chat 2');
 
@@ -142,8 +153,10 @@ test('the history, the contracts view, the picture and the list of projects afte
   expect(await onDisk(page)).toMatchObject({ name: 'Chat 2', team: 'new' });
 
   const [svg] = await runExport(page, 'Текущая схема', 'svg');
+
   expect(svg).toMatch(/(^|\/)x\.svg$/);
   const written = await writtenFiles(page, '.svg');
+
   expect(written.map((f) => f.path)).toEqual(['/projects/chat/export/x.svg']);
   expect((await parseXml(page, asText(written[0]!))).stamp).toContain('Chat 2');
 

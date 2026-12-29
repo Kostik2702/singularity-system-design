@@ -15,6 +15,7 @@ describe('подписи вида контрактов (SSD-815)', () => {
       [edge('e1', 'data', 's', 'd')],
       { e1: [{ id: 'd1', form: 'data', operation: 'read', object: 'orders' } as Contract] },
     );
+
     mount(store, { kind: 'edge', edgeId: 'e1' }, { lang });
     await user.click(rowButton((await screen.findAllByTestId('contract-row'))[0]!));
     await user.click(
@@ -22,6 +23,7 @@ describe('подписи вида контрактов (SSD-815)', () => {
     );
     const radios = screen.getAllByRole('radio');
     const values = ['read', 'create', 'update', 'upsert', 'delete'];
+
     expect(radios.map((r) => r.textContent)).toEqual(values);
     expect(radios.map((r) => r.getAttribute('aria-label') ?? r.textContent)).toEqual(values);
   });
@@ -36,9 +38,11 @@ describe('подписи вида контрактов (SSD-815)', () => {
       [edge('e1', type, 'a', 'b')],
       { e1: [{ id: 'w', form: 'websocket', path: '/ws' } as Contract] },
     );
+
     mount(store, { kind: 'edge', edgeId: 'e1' });
     const row = (await screen.findAllByTestId('contract-row'))[0]!;
     const trail = () => screen.getByRole('navigation', { name: 'trail' }).textContent;
+
     expect(trail()).toBe(`Orders / ${path}`);
     await user.click(rowButton(row));
     await screen.findByTestId('contract-detail');
@@ -59,8 +63,10 @@ describe('подписи вида контрактов (SSD-815)', () => {
       [edge('e1', 'async', 's1', 'q'), edge('e2', 'async', 'q', 's2')],
       { e1: [message('m1', 'a')], e2: [message('m2', 'b')] },
     );
+
     mount(store, { kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] }, { lang: 'ru' });
     const note = await screen.findByTestId('contracts-chain-conflicts');
+
     expect(
       within(note)
         .getAllByRole('button')

@@ -43,18 +43,34 @@ export function EdgeLabel({
 }: EdgeLabelProps) {
   const layer = useContext(LabelLayerContext);
   const box = useRef<HTMLDivElement>(null);
+
   useLayoutEffect(() => {
     const el = box.current;
-    if (el === null || onSize === undefined) return;
+
+    if (el === null || onSize === undefined) {
+      return;
+    }
+
     // the layout size, which the zoom of the sheet does not change
     const measure = () => onSize(el.offsetWidth, el.offsetHeight);
+
     measure();
-    if (!watch || typeof ResizeObserver === 'undefined') return;
+
+    if (!watch || typeof ResizeObserver === 'undefined') {
+      return;
+    }
+
     const observer = new ResizeObserver(measure);
+
     observer.observe(el);
+
     return () => observer.disconnect();
   }, [text, onSize, watch]);
-  if (text === '') return null;
+
+  if (text === '') {
+    return null;
+  }
+
   return (
     <EdgeLabelRenderer>
       <div

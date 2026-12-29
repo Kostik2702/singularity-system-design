@@ -70,8 +70,10 @@ async function withNativeRedo(page: Page): Promise<string> {
   await page.keyboard.press(UNDO);
   await expect(nodeByName(page, NAME)).toHaveCount(0);
   const before = await inspectorName(page).inputValue();
+
   expect(before).not.toBe(NAME);
   await expect(nodeByName(page, before)).toHaveCount(1);
+
   return before;
 }
 
@@ -94,6 +96,7 @@ for (const win of WINDOWS) {
     for (const key of [REDO, CTRL_Y]) {
       test(`${key} не повторяет отменённое имя за окном`, async ({ page }) => {
         const before = await withNativeRedo(page);
+
         await win.open(page);
         await page.keyboard.press(key);
         await expect(inspectorName(page)).toHaveValue(before);
@@ -111,7 +114,11 @@ test('Три Ctrl/Cmd+Z под окном настроек, затем сохр�
 }) => {
   await withNativeUndo(page);
   await openSettings(page);
-  for (let i = 0; i < 3; i++) await page.keyboard.press(UNDO);
+
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.press(UNDO);
+  }
+
   await closeSettings(page);
   await expect(nodeByName(page, NAME)).toHaveCount(1);
   await saveButton(page).click();

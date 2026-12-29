@@ -29,8 +29,10 @@ const RENAME: Record<Lang, string> = {
 };
 const t = (lang: Lang) => {
   initI18n(lang);
+
   return i18n.t.bind(i18n);
 };
+
 const load = (error: ProjectError, lang: Lang) =>
   noticeText(t(lang) as never, { kind: 'load', name: 'Заказы', error });
 const forbidden =
@@ -40,16 +42,23 @@ const forbidden =
 async function refused(prepare: (w: World) => Promise<unknown>, act: 'open' | 'rename' = 'open') {
   const w = await shop();
   const { st, project } = await w.open();
+
   await prepare(w);
   const before = await w.snap();
   const result =
     act === 'open'
       ? await loadSchema(st, project, A.id)
       : await renameSchema(st, project, A.id, 'Новое имя', at);
+
   expect(await w.snap(), 'the folder is as it was').toEqual(before);
-  if (result.ok) return expect.fail('expected a refusal');
+
+  if (result.ok) {
+    return expect.fail('expected a refusal');
+  }
+
   return { error: result.error, st, w };
 }
+
 const inA = (content: string) => (w: World) => w.put(A.file, content);
 
 type Row = [
@@ -95,9 +104,12 @@ const S1: Row[] = [
 describe('S-1: opening names the schema in the file and never says to delete it', () => {
   it.each(S1)('%s', async (_name, prepare, key, owner) => {
     const { error } = await refused(prepare);
+
     expect(error.code).toBe('corrupt');
+
     for (const lang of LANGS) {
       const told = load(error, lang);
+
       expect(told).toBe(`${OPEN[lang]} ${say(key, lang, { path: PATH, owner: owner ?? '' })}`);
       expect(told).not.toMatch(forbidden);
     }
@@ -111,14 +123,17 @@ describe('S-9: a refused renaming does not say to delete a file of something els
     ['broken outsider', inA(broken('sch_z', 'Чужая')), 'schemaFileOutsider', 'Чужая'],
   ])('%s', async (_name, prepare, key, owner) => {
     const { error } = await refused(prepare, 'rename');
+
     for (const lang of LANGS) {
       const told = noticeText(t(lang) as never, { kind: 'rename', error });
+
       expect(told).toBe(`${RENAME[lang]} ${say(key, lang, { path: PATH, owner: owner ?? '' })}`);
       expect(told).not.toMatch(forbidden);
     }
   });
   it('a whole B under the name of A keeps the words of the contracts mismatch (G-14)', async () => {
     const { error } = await refused(inA(whole(B.id, B.name)), 'rename');
+
     expect(error.code).toBe('schema_mismatch');
     expect(error.holds).toBeUndefined();
   });
@@ -129,16 +144,21 @@ describe('G-18: the title of the owner at a refusal is the one the window shows'
     await w.put(A.file, broken(B.id, 'в файле'));
     await w.edit((e) => e.map((x) => (x.id === B.id ? { ...x, name } : x)));
   };
+
   it('the memory of the window wins over project.json', async () => {
     const { error } = await refused(renameB('Новое'));
+
     expect(load(error, 'ru')).toContain('«Оплата»');
   });
   it('a blank title gives way to the stem of the file', async () => {
     const w = await shop();
+
     await w.edit((e) => e.map((x) => (x.id === B.id ? { ...x, name: '  ' } : x)));
     const { st, project } = await w.open();
+
     await w.put(A.file, broken(B.id, 'в файле'));
     const result = await loadSchema(st, project, A.id);
+
     expect(!result.ok && load(result.error, 'ru')).toBe(
       `${OPEN.ru} ${say('schemaFileForeign', 'ru', { path: PATH, owner: 'b' })}`,
     );
@@ -148,6 +168,7 @@ describe('G-18: the title of the owner at a refusal is the one the window shows'
       await w.put(A.file, whole(B.id, 'в файле'));
       await w.put('project.json', '{ no');
     });
+
     expect(load(error, 'ru')).toBe(
       `${OPEN.ru} ${say('schemaFileForeign', 'ru', { path: PATH, owner: 'Оплата' })}`,
     );
@@ -190,18 +211,26 @@ describe('S-2: the old words stay where there is no other owner or a stronger re
       'newer_version',
     ],
   ];
+
   it.each(cases)('%s', async (_name, prepare, key, code) => {
     const { error } = await refused(prepare);
+
     expect(error.code).toBe(code);
     expect(error.holds).toBeUndefined();
-    if (key === 'reservedId') expect(await base(error)).toMatch(RESERVED);
-    else expect(await base(error)).toBe(KEPT[key]);
+
+    if (key === 'reservedId') {
+      expect(await base(error)).toMatch(RESERVED);
+    } else {
+      expect(await base(error)).toBe(KEPT[key]);
+    }
   });
   it('the read fails', async () => {
     const w = await shop();
     const { st, project } = await w.open();
+
     st.break('readText', A.file);
     const result = await loadSchema(st, project, A.id);
+
     expect(!result.ok && (await base(result.error))).toBe(KEPT.readFailed);
   });
   it('A was removed from the project', async () => {
@@ -209,6 +238,7 @@ describe('S-2: the old words stay where there is no other owner or a stronger re
       await w.put(A.file, whole(B.id, B.name));
       await w.edit((e) => e.filter((x) => x.id !== A.id));
     });
+
     expect(error.removed).toBe(true);
     expect(await base(error)).toBe(KEPT.schemaRemoved);
   });
@@ -217,6 +247,7 @@ describe('S-2: the old words stay where there is no other owner or a stronger re
       await w.put(A.file, whole(B.id, B.name));
       await w.put('project.json', text({ ...(await w.raw()), id: 'prj_other' }));
     });
+
     expect(error.code).toBe('project_mismatch');
     expect(await base(error)).toBe(KEPT.projectMismatch);
   });
@@ -252,43 +283,63 @@ describe('S-5: nothing to say, and the handler of a kept file stays silent', () 
       whole(B.id, B.name),
     ],
   ];
+
   it.each(rows)('%s', async (_name, prepare, leftInA) => {
     const w = await shop();
     const { st, project } = await w.open();
+
     await prepare(w);
     const onKept = vi.fn();
+
     ok(await deleteSchema(st, project, A.id, { ...at, onKept }));
     expect(onKept).not.toHaveBeenCalled();
     expect((await w.entries()).map((e) => e.id)).not.toContain(A.id);
-    if (leftInA === null) expect(await w.has(A.file)).toBe(false);
-    else expect(await w.get(A.file)).toBe(leftInA);
+
+    if (leftInA === null) {
+      expect(await w.has(A.file)).toBe(false);
+    } else {
+      expect(await w.get(A.file)).toBe(leftInA);
+    }
   });
   it('the removal of a.json fails', async () => {
     const w = await shop();
     const { st, project } = await w.open();
+
     st.break('remove', A.file);
     const onKept = vi.fn();
+
     ok(await deleteSchema(st, project, A.id, { ...at, onKept }));
     expect(onKept).not.toHaveBeenCalled();
     expect(await w.get(A.file)).toBe(text(schemaOf(A.id, A.name)));
   });
 
   const cleanups: string[] = [];
+
   afterAll(async () => {
-    for (const dir of cleanups) await fs.rm(dir, { recursive: true, force: true });
+    for (const dir of cleanups) {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
   });
   it('B is schemas/A.json, the same file for a real disk that folds case', async (ctx) => {
     const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ssd-790-')));
+
     cleanups.push(root);
     const inner = new NodeFsAdapter();
     const w = await shop([A, D], { inner, root });
+
     await w.put(A.file, whole(B.id, B.name));
-    if (!(await w.has('schemas/A.json'))) ctx.skip();
+
+    if (!(await w.has('schemas/A.json'))) {
+      ctx.skip();
+    }
+
     await w.edit((e) => [...e, { id: B.id, file: 'schemas/A.json', name: B.name }]);
     const tap = new Tap(inner);
     const project = ok(await openProject(tap, w.dir));
+
     expect(project.manifest.schemas.map((e) => e.id)).toContain(B.id);
     const onKept = vi.fn();
+
     ok(await deleteSchema(tap, project, A.id, { ...at, onKept }));
     expect(onKept).not.toHaveBeenCalled();
     expect(await w.get(A.file)).toBe(whole(B.id, B.name));
@@ -299,9 +350,11 @@ describe('S-4 (storage half): what the handler is told', () => {
   it('a is a copy of B, the record of B removed, b.json whole: the deletion brings B back and says so', async () => {
     const w = await shop();
     const { st, project } = await w.open();
+
     await w.put(A.file, whole(B.id, B.name));
     await w.edit((e) => e.filter((x) => x.id !== B.id));
     const onKept = vi.fn();
+
     ok(await deleteSchema(st, project, A.id, { ...at, onKept }));
     expect(onKept.mock.calls).toEqual([
       [{ ownerId: B.id, owner: 'Оплата', path: PATH, file: 'b.json' }],
@@ -315,18 +368,26 @@ describe('S-7: a refusal costs only reads, a success one read', () => {
   const run = async (content: string | null) => {
     const w = await shop();
     const { st, project } = await w.open();
-    if (content !== null) await w.put(A.file, content);
+
+    if (content !== null) {
+      await w.put(A.file, content);
+    }
+
     st.log = [];
     await loadSchema(st, project, A.id);
+
     return journal(st);
   };
+
   it('files in place: one read, also of a file of 8 MB, and nothing is encoded anew', async () => {
     expect(await run(null)).toEqual(['readText schemas/a.json']);
     const big = whole(A.id, A.name, { note: 'я'.repeat(4_000_000) });
     const encode = vi.spyOn(TextEncoder.prototype, 'encode');
+
     try {
       const w = await shop();
       const { st, project } = await w.open();
+
       await w.put(A.file, big);
       st.log = [];
       encode.mockClear();
@@ -347,6 +408,7 @@ describe('S-7: a refusal costs only reads, a success one read', () => {
   it('deleting A with a copy of B in a.json: the writes and removals of the base', async () => {
     const w = await shop();
     const { st, project } = await w.open();
+
     await w.put(A.file, await w.get(B.file));
     st.log = [];
     ok(await deleteSchema(st, project, A.id, { ...at, onKept: () => undefined }));

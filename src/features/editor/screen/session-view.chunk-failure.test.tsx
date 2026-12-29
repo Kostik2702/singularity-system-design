@@ -14,6 +14,7 @@ vi.mock('./contracts-branch', () => {
 });
 vi.mock('../../../canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../canvas')>();
+
   return { ...original, Canvas: () => <div data-testid="canvas" className="react-flow" /> };
 });
 
@@ -60,18 +61,21 @@ function setup() {
     notice: null,
     report,
   } as unknown as EditorSession;
+
   render(
     <AppContextProvider value={fakeAppContext()}>
       <SessionView model={model} session={session} autosave onToggleAutosave={() => {}} />
     </AppContextProvider>,
   );
   act(() => store.getState().select({ nodes: [], edges: ['e'] }));
+
   return { contracts, report };
 }
 
 describe('SessionView: the code of the contracts view does not load', () => {
   it('stays on the schema, lets the read go, and says so', async () => {
     const { contracts, report } = setup();
+
     fireEvent.click(screen.getByTestId('contracts-entry'));
     await waitFor(() => expect(report).toHaveBeenCalledWith({ kind: 'viewFailed' }));
     expect(report).toHaveBeenCalledTimes(1);
@@ -83,6 +87,7 @@ describe('SessionView: the code of the contracts view does not load', () => {
 
   it('the button works again: a second try loads again and fails the same way', async () => {
     const { contracts, report } = setup();
+
     fireEvent.click(screen.getByTestId('contracts-entry'));
     await waitFor(() => expect(report).toHaveBeenCalledTimes(1));
     fireEvent.click(screen.getByTestId('contracts-entry'));

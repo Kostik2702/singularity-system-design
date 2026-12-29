@@ -17,6 +17,7 @@ const field = (id: string, name: string): Raw => ({ id, name, type: 'string' });
 
 function webStore(extra: Raw) {
   const [nodes, edges] = webApi();
+
   return newStore([...nodes], [...edges], { e1: [http('c1', extra)] });
 }
 
@@ -43,10 +44,16 @@ const message = (id: string, extra: Raw = {}): Raw => ({
 
 async function open(store: EditorStore, edgeId = 'e1', editing = true) {
   const user = userEvent.setup();
+
   mount(store, { kind: 'edge', edgeId });
   const rows = await screen.findAllByTestId('contract-row');
+
   await user.click(rowButton(rows[0]!));
-  if (editing) await user.click(await screen.findByRole('button', { name: 'Edit' }));
+
+  if (editing) {
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+  }
+
   return user;
 }
 
@@ -70,6 +77,7 @@ describe('повтор id части: действие попадает в св�
   it('карточки показывают каждая своё, правка и удаление второй не трогают первую', async () => {
     const store = webStore(responses());
     const user = await open(store);
+
     expect(cards().map((card) => input(card, 'Description').value)).toEqual(['ok', 'boom']);
     await user.type(input(cards()[1]!, 'Description'), '!');
     expect(contracts(store)[0]!['responses']).toEqual([
@@ -85,6 +93,7 @@ describe('повтор id части: действие попадает в св�
   it('строки таблицы: набор и «Выше» на второй строке с тем же id', async () => {
     const store = webStore({ body: [field('p', 'a'), field('p', 'b')] });
     const user = await open(store);
+
     await user.type(input(tableRows('body')[1]!, 'Field'), '2');
     expect(contracts(store)[0]!['body']).toEqual([field('p', 'a'), field('p', 'b2')]);
     await user.click(within(tableRows('body')[1]!).getByRole('button', { name: 'Move up' }));
@@ -95,8 +104,10 @@ describe('повтор id части: действие попадает в св�
   it('карточка-повтор без блока тела: «Добавить поле» пишет в неё', async () => {
     const store = webStore(responses());
     const user = await open(store);
+
     await user.click(within(cards()[1]!).getByRole('button', { name: 'Add field: Response body' }));
     const list = contracts(store)[0]!['responses'] as Raw[];
+
     expect([list[0]!['body'], (list[1]!['body'] as Raw[] | undefined)?.length]).toEqual([
       undefined,
       1,
@@ -105,7 +116,9 @@ describe('повтор id части: действие попадает в св�
 
   it('автоповтор Enter на «Удалить» не нажимает кнопку', async () => {
     const store = webStore({ body: [field('p', 'a'), field('p', 'b')], ...responses() });
+
     await open(store);
+
     for (const button of [trash(tableRows('body')[0]!), trash(cards()[0]!)]) {
       // false: действие по умолчанию отменено, браузер не нажмёт кнопку
       expect(fireEvent.keyDown(button, { key: 'Enter', repeat: true })).toBe(false);
@@ -115,6 +128,7 @@ describe('повтор id части: действие попадает в св�
 
   it('чтение: у строк с одним id разные ключи React', async () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+
     try {
       const [nodes] = webApi();
       const store = newStore([...nodes], [edge('e1', 'grpc', 'web', 'api')], {
@@ -133,6 +147,7 @@ describe('повтор id части: действие попадает в св�
           } as unknown as Contract,
         ],
       });
+
       await open(store, 'e1', false);
       expect(screen.getByText('NOT_FOUND', { selector: 'td *' })).toBeTruthy();
       expect(errors.mock.calls.filter((call) => String(call[0]).includes('same key'))).toEqual([]);
@@ -153,7 +168,9 @@ describe('набранное без ухода с поля при «Удалит
     const store = queueStore([message('m1', { payload: payload(...ids) })], []);
     const user = await open(store);
     const typed = input(tableRows('payload')[1]!, 'Description');
+
     await user.type(typed, 'text');
+
     return { store, typed };
   }
 
@@ -164,6 +181,7 @@ describe('набранное без ухода с поля при «Удалит
     '%s: удаление соседа оставляет набранное у своей строки и в поле, и в данных',
     async (_name, ids) => {
       const { store } = await typeInSecond(ids);
+
       // нажатие без указателя и фокуса, как у вспомогательной технологии
       act(() => trash(tableRows('payload')[0]!).click());
       expect(descriptions(store)).toEqual(['text', '']);
@@ -178,6 +196,7 @@ describe('набранное без ухода с поля при «Удалит
     ['один id', ['p', 'p', 'p']],
   ])('%s: удаление своей строки проходит без отказа и без следа', async (_name, ids) => {
     const { store } = await typeInSecond(ids);
+
     act(() => trash(tableRows('payload')[1]!).click());
     expect(screen.queryByText(/could not be applied/)).toBeNull();
     expect(shown()).toEqual(['', '']);
@@ -192,6 +211,7 @@ describe('повтор id контракта: группа считается о
       [message('m2', { description: 'B' })],
       [message('m1', { description: 'A' }), message('m1', { description: 'B' })],
     );
+
     await open(store, 'e2');
     expect(screen.queryByText(/used on 2 connections/)).toBeNull();
     expect(screen.getAllByText(/but a different description/).length).toBeGreaterThan(0);
@@ -211,8 +231,10 @@ describe('repeated contract id: the "repeated message" note of the form is by pl
     [2, 1],
   ])('record at place %i shows %i note', async (place, count) => {
     const user = userEvent.setup();
+
     mount(queueStore(rows(), []), { kind: 'edge', edgeId: 'e1' });
     const list = await screen.findAllByTestId('contract-row');
+
     await user.click(rowButton(list[place]!));
     await user.click(await screen.findByRole('button', { name: 'Edit' }));
     await screen.findByRole('button', { name: 'Done' });

@@ -20,6 +20,7 @@ function setup(save: (schema: SchemaFile) => Promise<unknown> = () => Promise.re
   const saveSpy = vi.fn(save);
   const writer = createWriter({ store, saveSchema: saveSpy, saveContracts: noContracts });
   const afterWrite = vi.fn();
+
   return { store, writer, saveSpy, afterWrite };
 }
 
@@ -29,6 +30,7 @@ const rename = (store: ReturnType<typeof setup>['store'], name: string) =>
 describe('writer', () => {
   it('writes the current schema, marks the store clean and reports success', async () => {
     const { store, writer, saveSpy, afterWrite } = setup();
+
     rename(store, 'v1');
     const schema = store.getState().schema;
 
@@ -47,6 +49,7 @@ describe('writer', () => {
 
   it('records a failed write and leaves the store dirty', async () => {
     const { store, writer, afterWrite } = setup(() => Promise.reject(new Error('disk full')));
+
     rename(store, 'v1');
 
     writer.start(afterWrite);
@@ -59,6 +62,7 @@ describe('writer', () => {
 
   it('wraps a non-Error rejection and a synchronous throw of save', async () => {
     const first = setup(() => Promise.reject('plain'));
+
     first.writer.start(first.afterWrite);
     await first.writer.inFlight;
     expect(first.writer.lastError).toBeInstanceOf(Error);
@@ -67,6 +71,7 @@ describe('writer', () => {
     const second = setup(() => {
       throw new Error('sync');
     });
+
     second.writer.start(second.afterWrite);
     await expect(second.writer.inFlight).resolves.toBe(false);
     expect(second.writer.lastError?.message).toBe('sync');
@@ -77,6 +82,7 @@ describe('writer', () => {
     const { store, writer, afterWrite } = setup(() =>
       fail ? Promise.reject(new Error('x')) : Promise.resolve(),
     );
+
     rename(store, 'v1');
     writer.start(afterWrite);
     await writer.inFlight;
@@ -93,6 +99,7 @@ describe('writer', () => {
     const { store, writer, afterWrite } = setup(
       () => new Promise<void>((resolve) => (finish = resolve)),
     );
+
     rename(store, 'v1');
     writer.start(afterWrite);
     rename(store, 'v2');
@@ -108,6 +115,7 @@ describe('writer', () => {
     const { store, writer, afterWrite } = setup(
       () => new Promise<void>((resolve) => (finish = resolve)),
     );
+
     rename(store, 'v1');
     writer.start(afterWrite);
     store.getState().undo();
@@ -123,6 +131,7 @@ describe('writer', () => {
     const { store, writer, afterWrite } = setup(
       () => new Promise<void>((resolve) => (finish = resolve)),
     );
+
     rename(store, 'v1');
     writer.start(afterWrite);
     store.getState().replaceSchema(blankSchema({ name: 'loaded' }));
@@ -135,6 +144,7 @@ describe('writer', () => {
 
   it('forgetStale and clearError reset the recorded state', async () => {
     const { store, writer, afterWrite } = setup(() => Promise.reject(new Error('x')));
+
     rename(store, 'v1');
     writer.start(afterWrite);
     await writer.inFlight;
@@ -143,6 +153,7 @@ describe('writer', () => {
 
     let finish!: () => void;
     const stale = setup(() => new Promise<void>((resolve) => (finish = resolve)));
+
     rename(stale.store, 'v1');
     stale.writer.start(stale.afterWrite);
     rename(stale.store, 'v2');
@@ -155,6 +166,7 @@ describe('writer', () => {
 
   it('linkedUnsaved over contracts that are not loaded: the schema is written (nothing of the contracts is a part)', async () => {
     const { store, saveSpy, afterWrite } = setup();
+
     rename(store, 'v1');
     const saveContracts = vi.fn(noContracts);
     const linked: PersistableStore = {
@@ -181,6 +193,7 @@ describe('writer: the schema file is written and the save rejects (SSD-828)', ()
     const { store, writer, saveSpy, afterWrite } = setup(() =>
       fail ? Promise.reject(stampFailed()) : Promise.resolve(),
     );
+
     rename(store, 'v1');
     writer.start(afterWrite);
     await expect(writer.inFlight).resolves.toBe(false);
@@ -201,6 +214,7 @@ describe('writer: the schema file is written and the save rejects (SSD-828)', ()
     const { store, writer, afterWrite } = setup(() =>
       Promise.reject(Object.assign(new Error('file'), { schemaWritten: false })),
     );
+
     rename(store, 'v1');
     writer.start(afterWrite);
     await writer.inFlight;
@@ -224,6 +238,7 @@ describe('writer: the schema file is written and the save rejects (SSD-828)', ()
       saveSchema: () => new Promise<void>((_, no) => (reject = no)),
       saveContracts: noContracts,
     });
+
     rename(store, 'v1');
     writer.start(() => {});
     applied = new Set([2]);
@@ -236,6 +251,7 @@ describe('writer: the schema file is written and the save rejects (SSD-828)', ()
   it('a schema replaced during the write is not made unsaved', async () => {
     let reject!: (error: Error) => void;
     const { store, writer, afterWrite } = setup(() => new Promise<void>((_, no) => (reject = no)));
+
     rename(store, 'v1');
     writer.start(afterWrite);
     store.getState().replaceSchema(blankSchema({ name: 'loaded' }));
@@ -260,6 +276,7 @@ describe('writer: the schema file is written and the save rejects (SSD-828)', ()
       saveSchema: () => Promise.reject(fileMoved()),
       saveContracts: noContracts,
     });
+
     rename(store, 'v1');
     writer.start(() => {});
     await writer.inFlight;
@@ -272,6 +289,7 @@ describe('writer: the schema file is written and the save rejects (SSD-828)', ()
     const { store, writer, saveSpy, afterWrite } = setup(() =>
       fail ? Promise.reject(fileMoved()) : Promise.resolve(),
     );
+
     rename(store, 'v1');
     writer.start(afterWrite);
     await expect(writer.inFlight).resolves.toBe(false);
@@ -290,6 +308,7 @@ describe('writer: the schema file is written and the save rejects (SSD-828)', ()
   it('project.json names another file, the schema was replaced during the write: not unsaved', async () => {
     let reject!: (error: Error) => void;
     const { store, writer, afterWrite } = setup(() => new Promise<void>((_, no) => (reject = no)));
+
     rename(store, 'v1');
     writer.start(afterWrite);
     store.getState().replaceSchema(blankSchema({ name: 'loaded' }));

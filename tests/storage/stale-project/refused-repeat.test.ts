@@ -54,30 +54,51 @@ it.each(
     await w.edit((all) => all.map((e) => (e.id === X.id ? { ...e, file: MOVED } : e)));
     left = await w.snap();
   };
-  if (when === 'before the write') one.st.before('writeText', file, 1, change);
-  else one.st.before('readText', 'project.json', 2, change);
+
+  if (when === 'before the write') {
+    one.st.before('writeText', file, 1, change);
+  } else {
+    one.st.before('readText', 'project.json', 2, change);
+  }
 
   const r = (await act(one)) as { error: object; written?: boolean };
+
   expect(r).toMatchObject({ ok: false, error: { code, path: w.path(MOVED) } });
-  if (name === 'save') expect(r.error).toHaveProperty('schemaWritten', true);
-  else expect(r.error).not.toHaveProperty('schemaWritten');
+
+  if (name === 'save') {
+    expect(r.error).toHaveProperty('schemaWritten', true);
+  } else {
+    expect(r.error).not.toHaveProperty('schemaWritten');
+  }
+
   const after = await w.snap();
   const rest = [MOVED, MC, 'project.json', Z.file, 'schemas/z.contracts.json'];
+
   expect(part(after, rest)).toEqual(part(left, rest));
   // the window keeps its own path: nothing was accepted
   expect(one.fileOf(X.id)).toBe(X.file);
-  if (name === 'rename') expect(after[X.file]).toBe(first[X.file]);
-  if (name === 'save') expect(markOf(JSON.parse(after[X.file]!))).toBe('edit');
+
+  if (name === 'rename') {
+    expect(after[X.file]).toBe(first[X.file]);
+  }
+
+  if (name === 'save') {
+    expect(markOf(JSON.parse(after[X.file]!))).toBe('edit');
+  }
+
   if (r.written !== undefined) {
     expect(r.written).toBe(false);
     expect(after[X.file]).toBe(first[X.file]);
   }
-  if (name === 'start over')
+
+  if (name === 'start over') {
     expect(
       Object.entries(after)
         .filter(([n]) => n.endsWith('.bak.json'))
         .map(([, c]) => c),
     ).toEqual([first[XC]]);
+  }
+
   // project.json was read once in each pass before its write, and once more by the first
   expect(one.st.log.filter((c) => c.path.endsWith('project.json')).map((c) => c.op)).toEqual(
     Array(3).fill('readText'),

@@ -83,6 +83,7 @@ const sizeClass = { xs: 'size-3', sm: 'size-4', md: 'size-5' } as const;
 /** Декоративный по умолчанию (aria-hidden); с aria-label становится role="img". */
 export function Icon({ name, size = 'sm', className, ...rest }: IconProps) {
   const labelled = rest['aria-label'] !== undefined;
+
   return (
     <svg
       viewBox="0 0 16 16"

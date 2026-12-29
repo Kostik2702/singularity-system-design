@@ -13,12 +13,17 @@ afterEach(cleanup);
 async function seededProject(): Promise<Project> {
   const clock = { now: () => new Date('2026-03-05T12:00:00Z') };
   const created = await createProject(new MemoryStorage(), '/projects', 'Row', clock);
-  if (!created.ok) throw new Error('seed failed');
+
+  if (!created.ok) {
+    throw new Error('seed failed');
+  }
+
   return created.value;
 }
 
 async function renderRow(updatedAt: string) {
   const { dir, manifest } = await seededProject();
+
   render(
     <ProjectRow
       listing={{ dir, manifest: { ...manifest, updatedAt } }}
@@ -26,12 +31,14 @@ async function renderRow(updatedAt: string) {
       onOpen={vi.fn()}
     />,
   );
+
   return screen.getByTestId('project-row').textContent ?? '';
 }
 
 describe('ProjectRow: modification date', () => {
   it('shows the raw string when updatedAt is not a date', async () => {
     const text = await renderRow('not-a-date');
+
     expect(text).toContain('modified not-a-date');
     expect(text).not.toContain('—');
   });
@@ -49,6 +56,7 @@ describe('ProjectRow: broken project', () => {
     render(
       <ProjectRow listing={{ dir, error: { code, path } }} repeated={new Set()} onOpen={vi.fn()} />,
     );
+
     return screen.getByTestId('project-row');
   }
 
@@ -58,6 +66,7 @@ describe('ProjectRow: broken project', () => {
     ['io', 'Could not read the project. Check access to the folder.'],
   ] as const)('%s: reason with a step, folder name, path in title and below', (code, reason) => {
     const row = renderBroken(code);
+
     expect(screen.getByTestId('project-error').textContent).toContain(reason);
     expect(row.textContent).toContain('broken');
     expect(row.getAttribute('title')).toBe(path);
@@ -66,6 +75,7 @@ describe('ProjectRow: broken project', () => {
 
   it('the row is not dimmed and cannot be opened; only io avoids the word "damaged"', () => {
     const row = renderBroken('io');
+
     expect((row as HTMLButtonElement).disabled).toBe(true);
     expect(row.className).not.toContain('opacity');
     expect(row.textContent).not.toContain('damaged');
@@ -78,6 +88,7 @@ describe('ProjectRow: a long name', () => {
   async function rowOf(repeated: boolean) {
     const { dir, manifest } = await seededProject();
     const named = { ...manifest, name: LONG };
+
     render(
       <ProjectRow
         listing={{ dir, manifest: named }}
@@ -85,6 +96,7 @@ describe('ProjectRow: a long name', () => {
         onOpen={vi.fn()}
       />,
     );
+
     return screen.getByText(LONG);
   }
 

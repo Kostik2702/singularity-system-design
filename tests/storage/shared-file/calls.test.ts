@@ -32,18 +32,26 @@ const ACTS: Record<string, Act> = {
 
 async function callsOf(project: string, act: string): Promise<string[]> {
   const w = await broken({ entries: PROJECTS[project]! });
-  if (project.startsWith('two')) await w.put(A.file, sheet(B));
+
+  if (project.startsWith('two')) {
+    await w.put(A.file, sheet(B));
+  }
+
   const one = await w.open();
   const tap = new Tap(w.inner);
+
   await ACTS[act]!(w, tap, one);
+
   return [...tap.log, ...one.st.log].map((c) => {
     const rel = c.path === w.root ? '/' : c.path.slice(w.dir.length + 1) || '.';
+
     return `${c.op} ${rel}`;
   });
 }
 
 const OPENING = ['list .', 'list schemas'];
 const WRITES = [`writeText ${SHARED}`, JSON_READ, 'writeText project.json'];
+
 it.each<[string, string, string[]]>([
   ['sound', 'open', [JSON_READ, ...OPENING]],
   ['sound', 'list', ['list /', 'exists project.json', JSON_READ]],
@@ -116,8 +124,10 @@ describe('S-26 the totals of the ticket', () => {
     async (act) => {
       const [sound, one] = [await callsOf('sound', act), await callsOf('one shared file', act)];
       const looks = act.startsWith('delete') ? 1 : 2;
+
       expect(one).toHaveLength(sound.length + looks);
       const asks = (calls: string[]) => calls.filter((c) => c === ASK).length;
+
       expect(asks(one)).toBe(asks(sound) + looks);
     },
   );

@@ -13,18 +13,28 @@ for (const theme of THEMES) {
   test.describe(`галерея контрактов, тема ${theme}`, () => {
     test('инвентарь: каждый новый пример на месте и виден', async ({ page }) => {
       await openGallery(page, theme);
+
       for (const [component, count] of Object.entries(NEW)) {
         const items = itemsOf(page, component);
+
         expect(await items.count(), component).toBe(count);
-        for (let i = 0; i < count; i++) await expect(items.nth(i)).toBeVisible();
+
+        for (let i = 0; i < count; i++) {
+          await expect(items.nth(i)).toBeVisible();
+        }
       }
-      for (const tone of TONES)
-        for (const kind of KINDS)
+
+      for (const tone of TONES) {
+        for (const kind of KINDS) {
           await expect(
             page.locator(`[data-gallery-item="Notice / ${tone} / ${kind}"]`),
           ).toBeVisible();
+        }
+      }
+
       // SSD-835: the bar with a button, the button before the cross
       const bar = page.locator('[data-gallery-item="Notice / warning / bar with a button"]');
+
       await expect(bar.getByRole('status')).toBeVisible();
       expect(
         await bar
@@ -33,8 +43,15 @@ for (const theme of THEMES) {
             all.map((one) => one.getAttribute('aria-label') ?? one.textContent),
           ),
       ).toEqual(['Save diagram', 'Dismiss']);
-      for (const label of ['Input / hideLabel', 'Select / hideLabel', 'ListItem / auto / selected'])
+
+      for (const label of [
+        'Input / hideLabel',
+        'Select / hideLabel',
+        'ListItem / auto / selected',
+      ]) {
         await expect(page.locator(`[data-gallery-item="${label}"]`)).toBeVisible();
+      }
+
       await expect(page.locator('[data-gallery-item="Color / --color-warning"]')).toBeVisible();
       // control: a component that is not in the gallery finds nothing with the same query
       expect(await itemsOf(page, 'NoSuchComponent').count()).toBe(0);
@@ -48,15 +65,21 @@ for (const theme of THEMES) {
         (c) => `[data-gallery-item^="${c} / "]`,
       );
       let builder = new AxeBuilder({ page });
-      for (const selector of selectors) builder = builder.include(selector);
+
+      for (const selector of selectors) {
+        builder = builder.include(selector);
+      }
+
       const results = await builder.analyze();
       const blocking = results.violations.filter(
         (v) => v.impact === 'serious' || v.impact === 'critical',
       );
+
       expect(blocking.length, describeViolations(blocking)).toBe(0);
       const contrast = [...results.passes, ...results.violations].find(
         (r) => r.id === 'color-contrast',
       );
+
       expect(contrast?.nodes.length ?? 0).toBeGreaterThan(30);
     });
 
@@ -68,6 +91,7 @@ for (const theme of THEMES) {
         .first()
         .evaluate((el) => {
           const p = document.createElement('p');
+
           p.textContent = 'low contrast';
           p.style.cssText = 'color:#999;background:#aaa';
           el.append(p);
@@ -75,6 +99,7 @@ for (const theme of THEMES) {
       const results = await new AxeBuilder({ page })
         .include('[data-gallery-item^="Tag / "]')
         .analyze();
+
       expect(results.violations.map((v) => v.id)).toContain('color-contrast');
     });
 
@@ -84,18 +109,23 @@ for (const theme of THEMES) {
       await openGallery(page, theme);
       const svg = async (tone: string) => {
         const loc = page.locator(`[data-gallery-item="Notice / ${tone} / inline"] svg`);
+
         return (await loc.count()) === 0 ? null : await loc.first().evaluate((el) => el.innerHTML);
       };
+
       const icons = Object.fromEntries(
         await Promise.all(TONES.map(async (t) => [t, await svg(t)])),
       );
+
       expect(icons.danger).not.toBeNull();
       expect(icons.warning).toBe(icons.danger); // both use the `warning` icon
       expect(icons.info).not.toBeNull();
       expect(icons.info).not.toBe(icons.warning); // control: the comparison can tell two icons apart
       expect(icons.neutral).toBeNull();
+
       for (const tone of TONES) {
         const bar = page.locator(`[data-gallery-item="Notice / ${tone} / bar"]`);
+
         await expect(
           bar.locator(tone === 'danger' ? '[role="alert"]' : '[role="status"]').first(),
           tone,
@@ -115,6 +145,7 @@ test('NFR-16: каждый новый компонент выглядит по-�
   const look = async (theme: 'dark' | 'light') => {
     await openGallery(page, theme);
     const out: Record<string, string> = {};
+
     for (const c of Object.keys(NEW)) {
       out[c] = await itemsOf(page, c)
         .first()
@@ -122,16 +153,22 @@ test('NFR-16: каждый новый компонент выглядит по-�
           const inner = el.querySelector('figcaption + *') ?? el;
           const s = getComputedStyle(inner);
           const t = getComputedStyle(inner.querySelector('*') ?? inner);
+
           return [s.backgroundColor, s.borderTopColor, s.color, t.backgroundColor, t.color].join(
             '|',
           );
         });
     }
+
     return out;
   };
+
   const dark = await look('dark');
   const light = await look('light');
-  for (const c of Object.keys(NEW)) expect(dark[c], c).not.toBe(light[c]);
+
+  for (const c of Object.keys(NEW)) {
+    expect(dark[c], c).not.toBe(light[c]);
+  }
 });
 
 test('CodeBlock: «Копировать» кладёт в буфер ровно показанный пример; без кнопки примера кнопки нет', async ({
@@ -142,9 +179,11 @@ test('CodeBlock: «Копировать» кладёт в буфер ровно 
   await openGallery(page, 'dark');
   const withButton = page.locator('[data-gallery-item="CodeBlock / с меткой и копированием"]');
   const without = page.locator('[data-gallery-item="CodeBlock / без метки и кнопки"]');
+
   expect(await without.getByRole('button').count()).toBe(0);
   expect(await withButton.getByRole('button').count()).toBe(1); // control for the line above
   const shown = (await withButton.locator('pre').textContent()) ?? '';
+
   expect(shown.length).toBeGreaterThan(0);
 
   await page.evaluate(() => navigator.clipboard.writeText('sentinel-before-copy'));
@@ -163,11 +202,13 @@ test('CodeBlock: область кода фокусируется, высота 
 }) => {
   await openGallery(page, 'dark');
   const long = page.locator('[data-gallery-item="CodeBlock / длинный / ограничение высоты"] pre');
+
   await expect(long).toHaveAttribute('tabindex', '0');
   const { client, scroll } = await long.evaluate((el) => ({
     client: el.clientHeight,
     scroll: el.scrollHeight,
   }));
+
   expect(scroll).toBeGreaterThan(client); // really clipped, so the scroll is needed
   expect(await long.evaluate((el) => getComputedStyle(el).overflowY)).toMatch(/auto|scroll/);
 });

@@ -26,12 +26,14 @@ const OTHER: P[] = [{ x: 96, y: 96 }];
 /** `e_1` с изломами A и B, вторая связь `e_2` с одним изломом. */
 function schema(a: P = A): SchemaFile {
   const s = sampleSchema();
+
   s.edges.push({ id: 'e_2', type: 'http', from: { node: 'n_ui' }, to: { node: 'n_odd' } });
   s.edges[0] = { ...s.edges[0]!, contractCount: 1 };
   s.layout.edges = {
     e_1: { waypoints: [{ ...a }, { ...B }] },
     e_2: { waypoints: OTHER.map((p) => ({ ...p })) },
   };
+
   return s;
 }
 
@@ -39,15 +41,20 @@ function setup(a: P = A, before: (store: EditorStore, tick: () => void) => void 
   let t = 1_000_000;
   const clock = { wait: (ms: number) => void (t += ms) };
   const store = createEditorStore(schema(a), { now: () => t });
+
   before(store, () => clock.wait(2000));
   mountSheet(store);
+
   return { store, clock };
 }
 
 const run = (store: EditorStore, command: EditorCommand) =>
   act(() => {
     const result = store.getState().dispatch(command);
-    if (!result.ok) throw result.error;
+
+    if (!result.ok) {
+      throw result.error;
+    }
   });
 const select = (store: EditorStore, edge: string | null) =>
   act(() => store.getState().select({ nodes: [], edges: edge === null ? [] : [edge] }));
@@ -56,9 +63,11 @@ const focus = (index = 0) => act(() => handles()[index]!.focus());
 /** Нажатие на том, что сейчас держит фокус: так стрелка приходит к ручке у человека. */
 const press = (key: string, extra: { shiftKey?: boolean; repeat?: boolean } = {}) => {
   const target = document.activeElement!;
+
   expect(target.getAttribute('data-testid'), 'фокус на ручке').toBe('canvas-waypoint');
   fireEvent.keyDown(target, { key, ...extra });
 };
+
 const R = 'ArrowRight';
 
 const bends = (store: EditorStore, edge = 'e_1') =>
@@ -72,18 +81,22 @@ const RENAME: EditorCommand = { type: 'updateNode', id: 'n_ui', patch: { name: '
 /** Прежнее действие в истории, `e_1` выделена, фокус на ручке 1. */
 function withPrior(a: P = A) {
   const env = setup(a);
+
   run(env.store, RENAME);
   env.clock.wait(100);
   select(env.store, 'e_1');
   focus();
+
   return env;
 }
 
 /** Пустая история, `e_1` выделена, фокус на ручке 1. */
 function fresh() {
   const env = setup();
+
   select(env.store, 'e_1');
   focus();
+
   return env;
 }
 
@@ -93,8 +106,10 @@ function client(p: P) {
     .getAttribute('data-canvas-viewport')!
     .split(',')
     .map(Number);
+
   return { clientX: p.x * zoom + x, clientY: p.y * zoom + y };
 }
+
 const POINTER = { pointerId: 1, button: 0, buttons: 1 };
 const grab = (store: EditorStore) =>
   fireEvent.pointerDown(handles()[0]!, { ...POINTER, ...client(bendA(store)!) });
@@ -120,6 +135,7 @@ describe('S-2: что остаётся одной серией (FR-1)', () => {
       to: { x: 216, y: 108 },
       act: ({ clock }) => {
         const keys = [R, R, 'ArrowDown', 'ArrowDown', 'ArrowDown'];
+
         keys.forEach((key, i) => {
           press(key, { repeat: i === 1 || i > 2 });
           clock.wait(100);
@@ -131,7 +147,10 @@ describe('S-2: что остаётся одной серией (FR-1)', () => {
       to: { x: 312, y: 72 },
       act: ({ clock }) => {
         for (let i = 0; i < 10; i++) {
-          if (i > 0) clock.wait(900);
+          if (i > 0) {
+            clock.wait(900);
+          }
+
           press(R);
         }
       },
@@ -177,7 +196,11 @@ describe('S-2: что остаётся одной серией (FR-1)', () => {
       act: ({ clock }) => {
         press(R);
         clock.wait(100);
-        for (const key of ['Shift', 'Home', 'a']) press(key);
+
+        for (const key of ['Shift', 'Home', 'a']) {
+          press(key);
+        }
+
         clock.wait(100);
         press(R);
       },
@@ -210,6 +233,7 @@ describe('S-2: что остаётся одной серией (FR-1)', () => {
   it.each(cases)('$title', async ({ from = A, act: does, to }) => {
     const env = withPrior(from);
     const { store } = env;
+
     await does(env);
     expect(bendA(store)).toEqual(to);
     undo(store);
@@ -225,6 +249,7 @@ describe('S-2: что остаётся одной серией (FR-1)', () => {
 
   it('связь с одним изломом: серия на нём это один шаг', () => {
     const { store, clock } = setup();
+
     select(store, 'e_2');
     focus();
     press(R);
@@ -239,6 +264,7 @@ describe('S-2: что остаётся одной серией (FR-1)', () => {
 
 it('S-3: серия вернула излом на место, шаг остаётся и прежнее действие не забирается', () => {
   const { store, clock } = withPrior();
+
   press(R);
   clock.wait(100);
   press('ArrowLeft');
@@ -262,6 +288,7 @@ describe('S-4: пауза и сохранение начинают новый ш
     },
   ])('$title', ({ between, dirty }) => {
     const { store, clock } = fresh();
+
     press(R);
     between(store, () => clock.wait(1001));
     press(R);
@@ -277,14 +304,17 @@ describe('S-4: пауза и сохранение начинают новый ш
 
 describe('S-5: другая правка между нажатиями начинает новый шаг (FR-2)', () => {
   const a = (x: number, y = 72): P => ({ x, y });
+
   /** Отмены по одной проходят состояния `states`, последнее из них исходное. */
   function unwind(store: EditorStore, states: (() => void)[]) {
     for (const check of states) {
       undo(store);
       check();
     }
+
     expect(store.getState().canUndo).toBe(false);
   }
+
   const is =
     (store: EditorStore, one: P[], two: P[] = OTHER) =>
     () => {
@@ -294,6 +324,7 @@ describe('S-5: другая правка между нажатиями начи�
 
   it('узел переименован', () => {
     const { store, clock } = fresh();
+
     press(R);
     clock.wait(100);
     run(store, RENAME);
@@ -311,6 +342,7 @@ describe('S-5: другая правка между нажатиями начи�
 
   it('→ на ручке 2 той же связи (настоящий Tab)', async () => {
     const { store, clock } = fresh();
+
     press(R);
     clock.wait(100);
     await userEvent.tab();
@@ -323,6 +355,7 @@ describe('S-5: другая правка между нажатиями начи�
 
   it('→ на изломе с тем же номером другой связи', () => {
     const { store, clock } = fresh();
+
     press(R);
     clock.wait(100);
     select(store, 'e_2');
@@ -341,6 +374,7 @@ describe('S-5: другая правка между нажатиями начи�
 
   it('ручка 1 перетащена мышью', () => {
     const { store, clock } = fresh();
+
     press(R);
     clock.wait(100);
     grab(store);
@@ -354,6 +388,7 @@ describe('S-5: другая правка между нажатиями начи�
 
   it('Delete на ручке 1: ручкой 1 стал излом B', () => {
     const { store, clock } = fresh();
+
     press(R);
     clock.wait(100);
     press('Delete');
@@ -366,13 +401,16 @@ describe('S-5: другая правка между нажатиями начи�
 
   it('двойным щелчком по линии вставлен излом раньше A', () => {
     const { store, clock } = fresh();
+
     press(R);
     clock.wait(100);
     const line = document.querySelector(
       '[data-edge-id="e_1"] path.react-flow__edge-path, .react-flow__edge[data-id="e_1"] path.react-flow__edge-path',
     )!;
+
     fireEvent.doubleClick(line, client({ x: 204, y: 48 }));
     const inserted = bends(store);
+
     expect(inserted).toHaveLength(3);
     expect(inserted.slice(1)).toEqual([a(204), B]);
     clock.wait(100);
@@ -390,13 +428,19 @@ describe('S-5: другая правка между нажатиями начи�
     } as unknown as ContractsFile;
     const { store, clock } = setup(A, (s) => {
       const token = s.getState().beginContractsLoad();
+
       s.getState().settleContractsLoad(token, { kind: 'doc', doc });
     });
     const path = () => {
       const phase = store.getState().contracts;
-      if (phase.kind !== 'ready') throw new Error(phase.kind);
+
+      if (phase.kind !== 'ready') {
+        throw new Error(phase.kind);
+      }
+
       return (phase.doc.edges['e_1']![0] as unknown as { path: string }).path;
     };
+
     select(store, 'e_1');
     focus();
     press(R);
@@ -437,19 +481,28 @@ describe('S-6: отмена и повтор посреди серии её за�
     { title: 'зажата: →, →, отмена, →, →', steps: ['p', 'h', 'u', 'h', 'h'], to: 216, back: [192] },
   ])('$title', ({ steps, to, back }) => {
     const { store, clock } = withPrior();
+
     for (const step of steps) {
-      if (step === 'u') undo(store);
-      else if (step === 'r') redo(store);
-      else press(R, { repeat: step === 'h' });
+      if (step === 'u') {
+        undo(store);
+      } else if (step === 'r') {
+        redo(store);
+      } else {
+        press(R, { repeat: step === 'h' });
+      }
+
       clock.wait(100);
     }
+
     expect(bendA(store)).toEqual({ x: to, y: 72 });
     expect(store.getState().canRedo).toBe(false);
+
     for (const x of back) {
       undo(store);
       expect(bendA(store)).toEqual({ x, y: 72 });
       expect(nodeName(store)).toBe('Renamed');
     }
+
     undo(store);
     expect(nodeName(store)).toBe('Chat UI');
     expect(store.getState().canUndo).toBe(false);
@@ -477,7 +530,11 @@ describe('S-7: стрелка и перетаскивание одной руч�
     },
   ])('$title', ({ first, back }) => {
     const { store, clock } = fresh();
-    if (first) press(R);
+
+    if (first) {
+      press(R);
+    }
+
     clock.wait(100);
     grab(store);
     moveTo({ x: 240, y: 240 });
@@ -488,10 +545,12 @@ describe('S-7: стрелка и перетаскивание одной руч�
     moveTo({ x: 360, y: 360 });
     release();
     expect(bendA(store)).toEqual({ x: 264, y: 240 });
+
     for (const [x, y] of back) {
       undo(store);
       expect(bendA(store)).toEqual({ x, y });
     }
+
     expect(store.getState().canUndo).toBe(false);
   });
 });
@@ -504,7 +563,10 @@ it('S-8: долгое удержание это один шаг из 200, пре
         type: 'addNode',
         args: { id: `x${i}`, type: 'service', name: `X${i}`, position: { x: 2000, y: i * 100 } },
       });
-      if (!result.ok) throw result.error;
+
+      if (!result.ok) {
+        throw result.error;
+      }
     }
   });
   const added = () =>
@@ -512,21 +574,26 @@ it('S-8: долгое удержание это один шаг из 200, пре
       .getState()
       .schema.nodes.map((n) => n.id)
       .filter((id) => id.startsWith('x'));
+
   select(store, 'e_1');
   focus();
+
   for (let i = 0; i < 250; i++) {
     clock.wait(33);
     press(R, { repeat: i > 0 });
   }
+
   expect(bendA(store)).toEqual({ x: 3192, y: 72 });
   undo(store);
   expect(bendA(store)).toEqual(A);
   expect(added()).toHaveLength(200);
   let more = 0;
+
   while (store.getState().canUndo) {
     act(() => store.getState().undo());
     more++;
   }
+
   expect(more).toBe(199);
   expect(added()).toEqual(['x1']);
 }, 120_000);
@@ -553,6 +620,7 @@ describe('S-9: договор о слиянии изломов не расшир
 
   it('номер 0: не null, не жест, один ключ при любых точках', () => {
     const zero = mergePolicy(set('e1', 1), { arrowBend: 0 });
+
     expect(zero).not.toBeNull();
     expect(zero!.gesture).toBe(false);
     expect(mergePolicy(set('e1', 50), { arrowBend: 0 })!.key).toBe(zero!.key);
@@ -571,7 +639,11 @@ describe('S-9: договор о слиянии изломов не расшир
         keyboard: true,
       }),
     ];
-    for (const policy of keys) expect(policy).not.toBeNull();
+
+    for (const policy of keys) {
+      expect(policy).not.toBeNull();
+    }
+
     expect(new Set(keys.map((p) => p!.key)).size).toBe(keys.length);
   });
 
@@ -596,6 +668,7 @@ describe('S-10: добавление, удаление и сброс излом�
 
   it('Delete и Delete на ручке 1', () => {
     const { store, clock } = fresh();
+
     press('Delete');
     clock.wait(100);
     focus();
@@ -606,6 +679,7 @@ describe('S-10: добавление, удаление и сброс излом�
 
   it('двойной щелчок по ручке 1 дважды', () => {
     const { store, clock } = fresh();
+
     fireEvent.doubleClick(handles()[0]!);
     clock.wait(100);
     fireEvent.doubleClick(handles()[0]!);
@@ -617,6 +691,7 @@ describe('S-10: добавление, удаление и сброс излом�
     const { store, clock } = fresh();
     const line = () =>
       document.querySelector('.react-flow__edge[data-id="e_1"] path.react-flow__edge-path')!;
+
     fireEvent.doubleClick(line(), client({ x: 204, y: 72 }));
     expect(bends(store)).toHaveLength(3);
     clock.wait(100);
@@ -627,6 +702,7 @@ describe('S-10: добавление, удаление и сброс излом�
 
   it('→ и «Сбросить изломы» (команда инспектора: setEdgeWaypoints с пустым списком)', () => {
     const { store, clock } = fresh();
+
     press(R);
     clock.wait(100);
     run(store, { type: 'setEdgeWaypoints', id: 'e_1', waypoints: [] });

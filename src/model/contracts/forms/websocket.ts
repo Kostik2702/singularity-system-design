@@ -37,6 +37,7 @@ export const webSocketForm: ContractFormDef<WebSocketContract> = {
         : [{ dir: r.direction, stream: false, tags: [tag(r.name.trim(), 'success')] }],
     );
     const errors = errorCodes(c.errors).map((code) => tag(code, 'danger'));
+
     return {
       request: {
         label: c.message.name.trim(),
@@ -54,6 +55,7 @@ export const webSocketForm: ContractFormDef<WebSocketContract> = {
   warnings(c) {
     const replies = c.replies ?? [];
     const addresses = partAddresses(replies.map((r) => r.id));
+
     return blocksWarnings([
       [['message', 'fields'], c.message.fields],
       ...replies.map((r, i) => [['replies', partStep(addresses[i]!), 'fields'], r.fields] as const),

@@ -7,6 +7,7 @@ type Listener = () => void;
 function mockSystem(initialLight: boolean) {
   let light = initialLight;
   const listeners = new Set<Listener>();
+
   vi.stubGlobal('matchMedia', (query: string) => ({
     get matches() {
       return query.includes('light') ? light : !light;
@@ -15,6 +16,7 @@ function mockSystem(initialLight: boolean) {
     addEventListener: (_type: string, l: Listener) => listeners.add(l),
     removeEventListener: (_type: string, l: Listener) => listeners.delete(l),
   }));
+
   return {
     setLight(value: boolean) {
       light = value;
@@ -50,6 +52,7 @@ describe('applyTheme', () => {
 
   it('system reacts to an OS setting change, both directions', () => {
     const os = mockSystem(false);
+
     applyTheme('system');
     expect(theme()).toBe('dark');
     os.setLight(true);
@@ -60,6 +63,7 @@ describe('applyTheme', () => {
 
   it('an explicit mode stops following the OS', () => {
     const os = mockSystem(false);
+
     applyTheme('system');
     applyTheme('light');
     expect(os.listenerCount()).toBe(0);
@@ -69,6 +73,7 @@ describe('applyTheme', () => {
 
   it('repeated system calls do not pile up listeners', () => {
     const os = mockSystem(false);
+
     applyTheme('system');
     applyTheme('system');
     expect(os.listenerCount()).toBe(1);

@@ -40,12 +40,17 @@ const live = (page: Page, path: string): Promise<boolean> =>
 /** Контракт X изменён и сохранён, открыт лист; потом X пропала, и окно это узнало по своей записи: Y переименована. */
 async function lost(page: Page): Promise<{ xc: string; errors: string[] }> {
   const errors: string[] = [];
+
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => {
     const maps = (window.__MAPS__ = new Set());
     const set = Map.prototype.set;
+
     Map.prototype.set = function (key: unknown, value: unknown) {
-      if (typeof key === 'string' && key.startsWith('/projects')) maps.add(this);
+      if (typeof key === 'string' && key.startsWith('/projects')) {
+        maps.add(this);
+      }
+
       return set.call(this, key, value);
     };
   });
@@ -75,14 +80,21 @@ async function lost(page: Page): Promise<{ xc: string; errors: string[] }> {
     schemas: { name: string; file: string }[];
   };
   const [x, ...rest] = raw.schemas;
+
   expect(x!.name).toBe(X);
   const sheet = manifest.replace(/project\.json$/, x!.file);
   const xc = sheet.replace(/\.json$/, '.contracts.json');
+
   expect(await live(page, xc)).toBe(true);
   await page.evaluate(
     async ([path, text, ...gone]) => {
       await window.__SSD_TEST__!.putFile(path!, text!);
-      for (const map of window.__MAPS__!) for (const file of gone) map.delete(file);
+
+      for (const map of window.__MAPS__!) {
+        for (const file of gone) {
+          map.delete(file);
+        }
+      }
     },
     [manifest, JSON.stringify({ ...raw, schemas: rest }), sheet, xc],
   );
@@ -91,6 +103,7 @@ async function lost(page: Page): Promise<{ xc: string; errors: string[] }> {
   await page.keyboard.press('Enter');
   await expect(bar(page)).toBeVisible();
   await expect.poll(() => onDisk(page)).toEqual([Y1]);
+
   return { xc, errors };
 }
 
@@ -122,6 +135,7 @@ for (const [name, { next, list, begin, save }] of Object.entries(WAYS)) {
     page,
   }) => {
     const { xc, errors } = await lost(page);
+
     await begin(page);
     await waitParked(page);
     await save(page);
@@ -160,6 +174,7 @@ for (const [name, { next, list, begin, save }] of Object.entries(WAYS)) {
     page,
   }) => {
     const { xc, errors } = await lost(page);
+
     await begin(page);
     await waitParked(page);
     await save(page);
@@ -180,12 +195,14 @@ const BUTTONS = [
   { button: 'Export', under: X },
   { button: 'Settings', under: N },
 ];
-for (const { button, under } of BUTTONS)
+
+for (const { button, under } of BUTTONS) {
   test(`создают N, X сохраняют, «${button}» нажат, пока пишутся контракты X: щелчок срабатывает, открыта ${under}`, async ({
     page,
   }) => {
     const { xc, errors } = await lost(page);
     const { begin, save, list } = WAYS['создают N клавишей Enter, потом кнопка полосы'];
+
     await begin(page);
     await waitParked(page);
     await save(page);
@@ -196,6 +213,7 @@ for (const { button, under } of BUTTONS)
       page,
       page.locator('[data-top-bar]').getByRole('button', { name: button, exact: true }),
     );
+
     await page.mouse.move(at.x, at.y);
     await page.mouse.down();
     await release(page, 10);
@@ -217,3 +235,4 @@ for (const { button, under } of BUTTONS)
     await expect(alerts(page)).toHaveCount(0);
     expect(errors).toEqual([]);
   });
+}

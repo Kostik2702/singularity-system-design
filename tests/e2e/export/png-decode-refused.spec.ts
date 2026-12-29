@@ -32,7 +32,9 @@ const schema = (
   edges: Parameters<typeof schemaText>[3] = [],
 ): SeedSchema => {
   const doc = JSON.parse(schemaText(`sch_${file}01`, name, nodes, edges));
+
   edit(doc);
+
   return { id: `sch_${file}01`, file: `schemas/${file}.json`, name, text: JSON.stringify(doc) };
 };
 
@@ -117,46 +119,66 @@ test.beforeEach(async ({ page }) => {
   await seedProjects(page, PROJECTS);
   await page.addInitScript((fresh) => {
     const probe: Probe = { ...structuredClone(fresh), release: null };
+
     (window as unknown as Probed).probe899 = probe;
 
     const proto = HTMLImageElement.prototype;
     const realDecode = proto.decode;
+
     proto.decode = async function () {
       const i = probe.decodes++;
+
       probe.sheets.push(document.querySelectorAll('[data-testid=export-sheet]').length);
-      if (probe.refuseDecode.includes(i))
+
+      if (probe.refuseDecode.includes(i)) {
         throw new DOMException('The source image cannot be decoded.', 'EncodingError');
-      if (probe.hold) await new Promise<void>((resolve) => (probe.release = resolve));
+      }
+
+      if (probe.hold) {
+        await new Promise<void>((resolve) => (probe.release = resolve));
+      }
+
       await realDecode.call(this);
       probe.log.push('decoded');
       probe.decodedAt = performance.now();
     };
 
     const src = Object.getOwnPropertyDescriptor(proto, 'src')!;
+
     Object.defineProperty(proto, 'src', {
       ...src,
       set(this: HTMLImageElement, url: string) {
         const ofSheet = url.startsWith('data:image/svg+xml');
         const broken = ofSheet && probe.refuseLoad.includes(probe.loads);
-        if (ofSheet) probe.loads += 1;
+
+        if (ofSheet) {
+          probe.loads += 1;
+        }
+
         src.set!.call(this, broken ? 'data:image/svg+xml,<svg' : url);
       },
     });
 
     const realToDataUrl = HTMLCanvasElement.prototype.toDataURL;
+
     HTMLCanvasElement.prototype.toDataURL = function (...args) {
       probe.log.push('drawn');
+
       return realToDataUrl.apply(this, args);
     };
 
     const realFrame = window.requestAnimationFrame;
+
     window.requestAnimationFrame = (callback) =>
       probe.framesStopped ? 0 : realFrame.call(window, callback);
     document.addEventListener(
       'click',
       (event) => {
         const run = (event.target as Element).closest('[data-testid=export-run]');
-        if (run && probe.stopFrames) probe.framesStopped = true;
+
+        if (run && probe.stopFrames) {
+          probe.framesStopped = true;
+        }
       },
       { capture: true },
     );
@@ -174,6 +196,7 @@ const probed = (page: Page) =>
   page.evaluate(() => {
     const { decodes, loads, sheets, log, framesStopped, decodedAt } = (window as unknown as Probed)
       .probe899;
+
     return {
       decodes,
       loads,
@@ -190,6 +213,7 @@ const entries = (page: Page, folder: string) =>
     const snap = JSON.parse(sessionStorage.getItem('ssd.web-storage.v1')!) as {
       nodes: { path: string; kind: string; data?: string }[];
     };
+
     return snap.nodes
       .filter((n) => n.path === dir || n.path.startsWith(`${dir}/`))
       .sort((a, b) => a.path.localeCompare(b.path));
@@ -229,6 +253,7 @@ for (const [step, which, scope, file, refusal, decodes] of [
     await openSeeded(page, 'Three', 'Первая');
     await openExportDialog(page);
     const folder = await folderOf(page);
+
     await answer(page, {
       refuseDecode: [...('refuseDecode' in refusal ? refusal.refuseDecode : [])],
       refuseLoad: [...('refuseLoad' in refusal ? refusal.refuseLoad : [])],
@@ -244,6 +269,7 @@ for (const [step, which, scope, file, refusal, decodes] of [
     await tid(page, 'export-run').click();
     await expectReady(page);
     const names = scope === 'Весь проект' ? ['alpha', 'bravo', 'gamma'] : ['alpha'];
+
     expect((await entries(page, folder)).map((n) => n.path)).toEqual([
       folder,
       ...names.map((n) => `${folder}/${n}.png`),
@@ -262,6 +288,7 @@ for (const [way, close] of [
     await openExportDialog(page);
     const folder = await folderOf(page);
     const before = await entries(page, folder);
+
     expect(before.map((n) => n.path)).toEqual([folder, `${folder}/alpha.png`]);
 
     await answer(page, { refuseDecode: [0] });
@@ -283,19 +310,23 @@ for (const [where, reopen] of [
     await openSeeded(page, 'Three', 'Первая');
     await runExport(page, 'Текущая схема', 'png');
     const usual = await writtenFiles(page, '/alpha.png');
+
     expect(usual).toHaveLength(1);
 
     await openExportDialog(page);
     const folder = await folderOf(page);
+
     await answer(page, { refuseDecode: [0] });
     await press(page, 'Текущая схема');
     await expectFailure(page, `${folder}/alpha.png`);
+
     if (reopen) {
       await tid(page, 'export-cancel').click();
       await expect(tid(page, 'export-dialog')).toHaveCount(0);
       await openExportDialog(page);
       await expect(tid(page, 'export-error')).toHaveCount(0);
     }
+
     await answer(page);
     await press(page, 'Текущая схема');
     await expectReady(page);
@@ -316,17 +347,21 @@ const drawSvg = (page: Page, svg: string, width: number, height: number) =>
   page.evaluate(
     async ([text, w, h]) => {
       const picture = new Image();
+
       picture.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`;
       await picture.decode();
       const canvas = document.createElement('canvas');
+
       canvas.width = w;
       canvas.height = h;
       const context = canvas.getContext('2d')!;
+
       context.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(
         '--color-canvas',
       );
       context.fillRect(0, 0, w, h);
       context.drawImage(picture, 0, 0, w, h);
+
       return canvas.toDataURL().slice('data:image/png;base64,'.length);
     },
     [svg, width, height] as const,
@@ -345,10 +380,12 @@ async function pictureAndSample(
   const root = await parseXml(page, svg);
   const sheet = [Number(root.width), Number(root.height)] as const;
   const expected = sides(...sheet);
+
   await runExport(page, 'Текущая схема', 'png');
   const png = (await writtenFiles(page, `/${file}.png`))[0]!.bytes;
   const { width, height } = await inspectPng(page, png);
   const sample = await drawSvg(page, svg, ...expected);
+
   return { sheet, expected, size: [width, height], png: base64(png), sample };
 }
 
@@ -362,14 +399,17 @@ for (const [name, file] of [
   }) => {
     await openSeeded(page, 'Sheets', name);
     const seen: string[] = [];
+
     for (const theme of ['Тёмная', 'Светлая'] as const) {
       await setTheme(page, theme);
       const got = await pictureAndSample(page, file, (w, h) => [w * DENSITY, h * DENSITY]);
+
       expect(got.sheet[0]).toBeGreaterThan(0);
       expect(got.size).toEqual(got.expected);
       expect(got.png === got.sample, `${theme}: байты равны образцу`).toBe(true);
       seen.push(got.png);
     }
+
     expect(seen[0] === seen[1], 'контроль: темы дают разные картинки').toBe(false);
   });
 }
@@ -383,10 +423,13 @@ for (const [name, file, long] of [
     const got = await pictureAndSample(page, file, (w, h) => {
       const sides: [number, number] = [w * DENSITY, h * DENSITY];
       const other = 1 - long;
+
       sides[other] = Math.floor((sides[other]! * PNG_SIDE_LIMIT) / sides[long]!);
       sides[long] = PNG_SIDE_LIMIT;
+
       return sides;
     });
+
     expect(got.sheet[long]! * DENSITY, 'лист больше предела').toBeGreaterThan(PNG_SIDE_LIMIT);
     expect(got.size).toEqual(got.expected);
     expect(got.png === got.sample, 'байты равны образцу').toBe(true);
@@ -401,6 +444,7 @@ for (const [format, ext] of [
     await openSeeded(page, 'Sheets', 'Кириллица');
     await runExport(page, 'Текущая схема', format);
     const usual = await writtenFiles(page, ext);
+
     expect(usual).toHaveLength(1);
     expect(asText(usual[0]!)).toContain('База данных заказов');
 
@@ -436,6 +480,7 @@ test('S-8: разбор отвечает через 40 секунд - экспо
     await expect(tid(page, 'export-success')).toHaveCount(0);
     await expect(tid(page, 'export-run')).toBeDisabled();
   }
+
   expect((await probed(page)).log, 'до ответа ничего не нарисовано').toEqual([]);
 
   await page.evaluate(() => (window as unknown as Probed).probe899.release!());
@@ -452,6 +497,7 @@ for (const [scope, count] of [
     await openSeeded(page, 'Three', 'Первая');
     await runExport(page, scope, 'png');
     const usual = await writtenFiles(page, '.png');
+
     expect(usual).toHaveLength(count);
 
     await openExportDialog(page);
@@ -459,6 +505,7 @@ for (const [scope, count] of [
     await press(page, scope);
     await expectReady(page);
     const after = await probed(page);
+
     expect(after.framesStopped, 'контроль: кадры остановлены').toBe(true);
     expect(after.decodes, 'каждая картинка нарисована заново').toBe(count);
     expect(after.sinceDecode, 'AC-4: не позже 5 с после разбора').toBeLessThan(5_000);
@@ -471,14 +518,17 @@ test('экспорты подряд дают одни и те же файлы, �
   await openSeeded(page, 'Three', 'Первая');
   await openExportDialog(page);
   const seen: unknown[] = [];
+
   for (const scope of ['Текущая схема', 'Весь проект', 'Весь проект'] as const) {
     await press(page, scope);
     await expectReady(page);
     await expect(tid(page, 'export-sheet')).toHaveCount(0);
     seen.push(await writtenFiles(page, '/alpha.png'));
   }
+
   expect(seen[1]).toEqual(seen[0]);
   expect(seen[2]).toEqual(seen[0]);
   const all = await writtenFiles(page, '.png');
+
   expect(new Set(all.map((f) => base64(f.bytes))).size, 'три схемы - три картинки').toBe(3);
 });

@@ -35,6 +35,7 @@ const counted = (raw: string): World => ({
 const prototypeClean = (page: Page) =>
   page.evaluate(() => {
     const probe = {} as Record<string, unknown>;
+
     return {
       own: Object.getOwnPropertyNames(Object.prototype).length,
       proto: Object.getPrototypeOf(probe) === Object.prototype,
@@ -51,6 +52,7 @@ test('С-08 ключ __proto__ в edges: «Contracts file is damaged», прот
   const before = await prototypeClean(page);
   // C положен putFile и попадёт в снимок с первой записью приложения: ожидаемые байты — те, что положил openWorld
   const c0 = raw.replace('"schemaId":"x"', `"schemaId":"${await schemaIdOf(page, cPath)}"`);
+
   await enterAuth(page);
   await expect(page.getByRole('heading', { name: 'Contracts file is damaged' })).toBeVisible();
   await expect(tid(page, 'contracts-block-text')).toContainText(cPath.split('/').pop()!);
@@ -71,6 +73,7 @@ test('С-08 / С-10 ключ constructor в edges — сирота: список
   const raw = `{"formatVersion":1,"schemaId":"x","edges":{"e_web_auth":[${JSON.stringify(TOKEN)}],"constructor":[${JSON.stringify(ghost)}]}}`;
   const { cPath } = await openWorld(page, counted(raw));
   const c0 = raw.replace('"schemaId":"x"', `"schemaId":"${await schemaIdOf(page, cPath)}"`);
+
   await enterAuth(page);
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page).first()).toContainText('Issue token');
@@ -80,6 +83,7 @@ test('С-08 / С-10 ключ constructor в edges — сирота: список
   await expect(editor(page)).toBeVisible();
   await blurField(page);
   const after = await diskC(page, cPath, (f) => f.edges.e_web_auth?.length === 2);
+
   expect(Object.keys(after.edges)).toEqual(['e_web_auth']);
   // контракты под этим ключом лежат в копии рядом (SSD-893)
   await keptBeside(page, cPath, c0);

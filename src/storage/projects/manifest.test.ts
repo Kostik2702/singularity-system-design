@@ -30,10 +30,19 @@ const expected = { ...theirs, updatedAt: NOW };
 
 async function write(onDisk: ProjectFile | null) {
   const storage = new MemoryStorage();
+
   await storage.mkdir('/p');
-  if (onDisk !== null) await storage.writeText(PATH, JSON.stringify(onDisk));
+
+  if (onDisk !== null) {
+    await storage.writeText(PATH, JSON.stringify(onDisk));
+  }
+
   const result = await writeManifest(storage, '/p', mine);
-  if (!result.ok) throw new Error(result.error.code);
+
+  if (!result.ok) {
+    throw new Error(result.error.code);
+  }
+
   return { file: JSON.parse(await storage.readText(PATH)), kept: result.value.manifest };
 }
 
@@ -44,23 +53,28 @@ describe('the root of project.json', () => {
 
   it('writeManifest writes it and returns it: nothing of the old root comes back', async () => {
     const { file, kept } = await write(theirs);
+
     expect(file).toStrictEqual(expected);
     expect(kept).toStrictEqual(expected);
   });
 
   it('a missing project.json is written from the manifest of the caller', async () => {
     const { file, kept } = await write(null);
+
     expect(file).toStrictEqual(mine);
     expect(kept).toStrictEqual(mine);
   });
 
   it.each(['prj_2', 'PRJ_1'])('the root of the project %s is not taken', async (id) => {
     const other = { ...theirs, id };
+
     expect(mergeDiskEntries(mine, other)).toStrictEqual(mine);
     // SSD-799: and the file of another project is not written over at all
     const storage = new MemoryStorage();
+
     await storage.mkdir('/p');
     const text = JSON.stringify(other);
+
     await storage.writeText(PATH, text);
     expect(await writeManifest(storage, '/p', mine)).toStrictEqual({
       ok: false,
@@ -82,18 +96,29 @@ describe('SSD-877: the name of an entry whose file is taken, when the folder can
     listFails = true,
   ): Promise<string[]> {
     const storage = new ScriptedStorage(new MemoryStorage());
+
     await storage.mkdir('/p/schemas/sub');
     await storage.writeText(PATH, JSON.stringify(root({ schemas: theirs })));
-    for (const other of theirs)
+
+    for (const other of theirs) {
       await storage.writeText(`/p/${other.file}`, JSON.stringify({ id: other.id }));
-    if (listFails) storage.failOn('list', () => true, Infinity);
+    }
+
+    if (listFails) {
+      storage.failOn('list', () => true, Infinity);
+    }
 
     const result = await writeManifest(storage, '/p', root({ schemas: mine }));
-    if (!result.ok) throw new Error(result.error.code);
+
+    if (!result.ok) {
+      throw new Error(result.error.code);
+    }
+
     return result.value.manifest.schemas
       .filter((e) => mine.some((own) => own.id === e.id))
       .map((e) => e.file);
   }
+
   const at = (file: string, own: string) => ({ id: own, file, name: 'X' });
   const held = (file: string) => [at(file, 'sch_y')];
   const also = (file: string, taken: string) => [at(file, 'sch_y'), at(taken, 'sch_q')];
@@ -152,15 +177,25 @@ describe('SSD-877: an entry gone from project.json whose file is named by its ow
   /** X is gone from project.json and has `file`, under which lies `text`. */
   async function mergedOf(file: string, text: string, readFails = false) {
     const storage = new ScriptedStorage(new MemoryStorage());
+
     await storage.mkdir('/p/schemas');
     await storage.writeText(PATH, JSON.stringify(root({ schemas: [] })));
     await storage.writeText(`/p/${file}`, text);
-    if (readFails) storage.failOn('readBytes', `/p/${file}`, Infinity);
+
+    if (readFails) {
+      storage.failOn('readBytes', `/p/${file}`, Infinity);
+    }
+
     const mine = root({ schemas: [{ id: 'sch_x', file, name: 'X' }] });
 
     const result = await writeManifest(storage, '/p', mine);
-    if (!result.ok) throw new Error(result.error.code);
+
+    if (!result.ok) {
+      throw new Error(result.error.code);
+    }
+
     const onDisk = JSON.parse(await storage.inner.readText(PATH)) as ProjectFile;
+
     return {
       written: onDisk.schemas.map((e) => e.file),
       kept: result.value.manifest.schemas.map((e) => e.file),

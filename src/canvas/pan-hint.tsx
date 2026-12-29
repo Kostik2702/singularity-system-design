@@ -20,7 +20,10 @@ export function usePanHint() {
 
   // React Flow calls this for every step of a pan and of a zoom; a drag with the mouse is `mousemove`
   const onMove = useCallback((event: MoveEvent) => {
-    if (spent.current || event?.type !== 'mousemove') return;
+    if (spent.current || event?.type !== 'mousemove') {
+      return;
+    }
+
     spent.current = true;
     setVisible(true);
     timer.current = setTimeout(() => setVisible(false), PAN_HINT_MS);
@@ -38,6 +41,7 @@ export function usePanHint() {
 /** Over the top of the sheet, out of the way of the pointer. */
 export function PanHint() {
   const { t } = useTranslation();
+
   return (
     <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex justify-center px-3">
       <p

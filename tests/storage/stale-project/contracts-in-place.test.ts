@@ -29,13 +29,16 @@ const readAnew = async (w: World): Promise<unknown> => {
   const tap = new Tap(w.inner);
   const project = ok(await openProject(tap, w.dir));
   const loaded = ok(await loadContracts(tap, project, X.id));
+
   return loaded.kind === 'ours'
     ? ((loaded.doc.edges.e_1 as { path: string }[] | undefined)?.[0]?.path ?? null)
     : loaded.kind;
 };
+
 const start = async () => {
   const w = await memoryWorld([X, Z]);
   const one = await w.open();
+
   return { w, one, first: await w.snap() };
 };
 
@@ -62,13 +65,19 @@ describe('S-29 the contracts are erased right after the write: the save puts the
     ['the entry was gone before, the contracts are erased', true, (w) => w.remove(XC), []],
   ])('%s', async (_label, goneBefore, act, more) => {
     const { w, one, first } = await start();
-    if (goneBefore) await dropX(w);
+
+    if (goneBefore) {
+      await dropX(w);
+    }
+
     let kept: Record<string, string | undefined> = {};
+
     afterWrite(one, async () => {
       await act(w);
       kept = part(await w.snap(), more);
     });
     const r = await one.contracts(X.id, '/edit');
+
     expect(r).toMatchObject({ ok: true, restored: [X.id], value: { aside: null } });
     expect(r).not.toHaveProperty('lost');
     expect((await w.entries()).find((e) => e.id === X.id)).toMatchObject({
@@ -77,6 +86,7 @@ describe('S-29 the contracts are erased right after the write: the save puts the
     });
     expect(times(w, one, `writeText ${XC}`)).toBe(2);
     const after = await w.snap();
+
     expect(part(after, [X.file, Z.file, ZC])).toEqual(part(first, [X.file, Z.file, ZC]));
     expect(part(after, more)).toEqual(kept);
     expect(await copies(w)).toEqual(more.map((n) => n.slice('schemas/'.length)));
@@ -93,23 +103,31 @@ describe('S-29 the contracts are erased right after the write: the save puts the
 describe('S-30 "Start over" under the same interference: an empty file and one copy', () => {
   const BROKEN = '{oops';
   const OF_Z = text(contractsOf(Z.id, '/put there'));
+
   it.each<[string, string | null, 'ok' | 'schema_mismatch']>([
     ['the contracts are erased', null, 'ok'],
     ['the former broken file is put back', BROKEN, 'ok'],
     ['the file of the live Z is put there', OF_Z, 'schema_mismatch'],
   ])('%s', async (_label, there, code) => {
     const { w, one } = await start();
+
     await w.put(XC, BROKEN);
     afterWrite(one, async () => {
       await dropX(w);
-      if (there === null) await w.remove(XC);
-      else await w.put(XC, there);
+
+      if (there === null) {
+        await w.remove(XC);
+      } else {
+        await w.put(XC, there);
+      }
     });
     const r = await one.startOver(X.id, XC);
     const all = await copies(w);
+
     expect(all).toHaveLength(1);
     expect(await w.get(`schemas/${all[0]!}`)).toBe(BROKEN);
     const aside = w.path(`schemas/${all[0]!}`);
+
     if (code === 'ok') {
       expect(r).toMatchObject({ ok: true, restored: [X.id], value: { aside } });
       expect(await w.fileOf(X.id)).toBe(X.file);
@@ -124,23 +142,28 @@ describe('S-30 "Start over" under the same interference: an empty file and one c
 
   it('other bytes are put there: a copy of its own, the first one is told', async () => {
     const { w, one } = await start();
+
     await w.put(XC, BROKEN);
     afterWrite(one, async () => {
       await dropX(w);
       await w.put(XC, MARKS);
     });
     const r = await one.startOver(X.id, XC);
+
     expect(r.ok).toBe(true);
     const all = await copies(w);
     const texts = await Promise.all(all.map((n) => w.get(`schemas/${n}`)));
+
     expect([...texts].sort()).toEqual([BROKEN, MARKS].sort());
     expect(r).toHaveProperty('value.aside', w.path(`schemas/${all[texts.indexOf(BROKEN)]!}`));
   });
 
   it('the empty file is erased in the repeat too: io on project.json, no entry, one copy', async () => {
     const { w, one } = await start();
+
     await w.put(XC, BROKEN);
-    for (const pass of [1, 2])
+
+    for (const pass of [1, 2]) {
       afterWrite(
         one,
         async () => {
@@ -149,7 +172,10 @@ describe('S-30 "Start over" under the same interference: an empty file and one c
         },
         pass,
       );
+    }
+
     const r = await one.startOver(X.id, XC);
+
     expect(r).toMatchObject({
       ok: false,
       written: false,
@@ -169,15 +195,18 @@ const OUTCOMES: [string, string, 'copied' | 'schema_mismatch' | 'newer_version']
   ['merge markers', MARKS, 'copied'],
   ['a newer version', NEWER, 'newer_version'],
 ];
+
 describe('S-32 another file is at the contracts path by the repeat', () => {
   it.each(OUTCOMES)('%s', async (_label, there, code) => {
     const { w, one, first } = await start();
+
     afterWrite(one, async () => {
       await dropX(w);
       await w.put(XC, there);
     });
     const r = await one.contracts(X.id, '/edit');
     const all = await copies(w);
+
     if (code === 'copied') {
       expect(all).toHaveLength(1);
       expect(await w.get(`schemas/${all[0]!}`)).toBe(there);
@@ -195,6 +224,7 @@ describe('S-32 another file is at the contracts path by the repeat', () => {
       expect(await w.get(XC)).toBe(there);
       expect(await w.fileOf(X.id)).toBeUndefined();
     }
+
     expect(part(await w.snap(), [X.file, Z.file, ZC])).toEqual(part(first, [X.file, Z.file, ZC]));
   });
 
@@ -208,14 +238,17 @@ describe('S-32 another file is at the contracts path by the repeat', () => {
       [MARKS, 'copied'],
     ] as const) {
       const { w, one } = await start();
+
       await w.remove(XC);
       afterWrite(one, async () => {
         await dropX(w);
         await w.put(XC, there);
       });
       const r = await one.contracts(X.id, '/edit', base);
+
       expect(r.ok).toBe(code === 'copied');
       const texts = Object.entries(await w.snap()).filter(([, c]) => c === there);
+
       expect(texts.map(([n]) => n)).toEqual(
         code === 'copied' ? [expect.stringMatching(/\.bak\.json$/)] : [XC],
       );
@@ -253,6 +286,7 @@ describe('S-35 the check costs one read, and only when the entry comes back', ()
     await dropX(w);
     afterWrite(one, async () => one.st.break('readBytes', XC));
   };
+
   type Act = (one: Window) => Promise<{ ok: boolean }>;
   it.each<[string, (w: World, one: Window) => Promise<unknown>, Act, string[]]>([
     ['the entry is there: contracts', async () => {}, write, CONTRACTS],
@@ -263,6 +297,7 @@ describe('S-35 the check costs one read, and only when the entry comes back', ()
     ['the entry is there: started over', async () => {}, over, START_OVER],
   ])('%s', async (_label, arrange, act, expected) => {
     const { w, one } = await start();
+
     await arrange(w, one);
     expect(await act(one)).toMatchObject({ ok: true });
     expect(await w.fileOf(X.id)).toBe(X.file);
@@ -274,12 +309,17 @@ describe('S-35 the check costs one read, and only when the entry comes back', ()
 describe('the answer of a repeat says what lies on the disk (`written`)', () => {
   const lose = async (w: World) => {
     await dropX(w);
-    if (await w.has(XC)) await w.remove(XC);
+
+    if (await w.has(XC)) {
+      await w.remove(XC);
+    }
   };
+
   const ACTS: [string, (one: Window) => Promise<{ ok: boolean }>, string][] = [
     ['contracts', (one) => one.contracts(X.id, '/edit'), '/edit'],
     ['started over', (one) => one.startOver(X.id, XC), '"edges": {}'],
   ];
+
   type Row = [string, (w: World, one: Window) => void, string, boolean];
   const rows: Row[] = [
     [
@@ -329,28 +369,39 @@ describe('the answer of a repeat says what lies on the disk (`written`)', () => 
       false,
     ],
   ];
+
   it.each(rows.flatMap((row) => ACTS.map((act) => [row[0], act[0], row, act] as const)))(
     '%s: %s',
     async (_l, _a, [, inRepeat, code, written], [, act, mark]) => {
       const { w, one, first } = await start();
+
       afterWrite(one, async () => {
         await lose(w);
         inRepeat(w, one);
       });
       const r = await act(one);
+
       // `repeated`: another program had a hand in it, so the session trusts nothing it knew (G-39)
       expect(r).toMatchObject({ ok: false, written, repeated: true, error: { code } });
       const there = (await w.has(XC)) && (await w.get(XC)).includes(mark);
+
       expect(there).toBe(written);
+
       // no half of it is told lost: x.json is of X, or the path is another's
       if (code !== 'contracts_path_conflict') {
         expect((r as unknown as { error: object }).error).not.toHaveProperty('schemaLost');
         expect(Object.values(await w.snap())).toContain(first[X.file]);
       }
+
       // the disk is left alone and works again: the next write lands and the project shows it
       one.st.mend();
-      if (code === 'contracts_path_conflict') return;
+
+      if (code === 'contracts_path_conflict') {
+        return;
+      }
+
       const next = await one.contracts(X.id, '/later', { kind: 'unsure' });
+
       expect(next).toMatchObject({ ok: true });
       expect(await readAnew(w)).toBe('/later');
       expect(await copies(w)).toHaveLength(mark === '/edit' ? 0 : 1);
@@ -360,14 +411,18 @@ describe('the answer of a repeat says what lies on the disk (`written`)', () => 
 
 describe('base `unsure` reads the place before the write', () => {
   const UNSURE: ContractsBase = { kind: 'unsure' };
+
   it.each(OUTCOMES)('%s', async (_label, there, code) => {
     const { w, one } = await start();
+
     await w.put(XC, there);
     const before = await w.snap();
     const r = await one.contracts(X.id, '/edit', UNSURE);
+
     if (code === 'copied') {
       expect(r).toMatchObject({ ok: true });
       const all = await copies(w);
+
       expect(await Promise.all(all.map((n) => w.get(`schemas/${n}`)))).toEqual([there]);
       expect(await readAnew(w)).toBe('/edit');
     } else {
@@ -378,6 +433,7 @@ describe('base `unsure` reads the place before the write', () => {
 
   it('nothing is there: written, no copy', async () => {
     const { w, one } = await start();
+
     await w.remove(XC);
     expect(await one.contracts(X.id, '/edit', UNSURE)).toMatchObject({ ok: true });
     expect(await copies(w)).toEqual([]);
@@ -385,8 +441,10 @@ describe('base `unsure` reads the place before the write', () => {
 
   it('the place cannot be read: refused, nothing is written', async () => {
     const { w, one } = await start();
+
     one.st.break('readBytes', XC);
     const before = await w.snap();
+
     expect(await one.contracts(X.id, '/edit', UNSURE)).toMatchObject({
       ok: false,
       written: false,
@@ -397,21 +455,29 @@ describe('base `unsure` reads the place before the write', () => {
 
   it('project.json names another file by then: that one is read by the same rules', async () => {
     const MC = 'schemas/moved.contracts.json';
+
     for (const [there, code] of [
       [text(contractsOf(Z.id, '/put there')), 'schema_mismatch'],
       [GONE, 'copied'],
       [text(contractsOf(X.id, '/older')), 'own'],
     ] as const) {
       const { w, one } = await start();
+
       await w.move(X.file, 'schemas/moved.json');
       await w.put(MC, there);
       await w.edit((all) =>
         all.map((e) => (e.id === X.id ? { ...e, file: 'schemas/moved.json' } : e)),
       );
       const r = await one.contracts(X.id, '/edit', UNSURE);
+
       expect(r.ok, code).toBe(code !== 'schema_mismatch');
-      if (!r.ok) expect(await w.get(MC)).toBe(there);
-      else expect(await readAnew(w)).toBe('/edit');
+
+      if (!r.ok) {
+        expect(await w.get(MC)).toBe(there);
+      } else {
+        expect(await readAnew(w)).toBe('/edit');
+      }
+
       expect(await copies(w)).toHaveLength(code === 'copied' ? 1 : 0);
     }
   });
@@ -444,8 +510,10 @@ describe('a refusal of the first pass is no refusal of a repeat', () => {
       (one: Window) => one.startOver(X.id, XC),
     ]) {
       const { w, one } = await start();
+
       await arrange(w, one);
       const r = await act(one);
+
       expect(r).toMatchObject({ ok: false, written, error: { code } });
       expect(r).not.toHaveProperty('repeated');
     }
@@ -454,12 +522,14 @@ describe('a refusal of the first pass is no refusal of a repeat', () => {
 
 it('the date of the entry that came back is the one of the write, its name the one of the window', async () => {
   const { w, one } = await start();
+
   afterWrite(one, async () => {
     await dropX(w);
     await w.remove(XC);
   });
   ok(await one.contracts(X.id, '/edit'));
   const entry = (await w.entries()).find((e) => e.id === X.id)!;
+
   expect(entry.updatedAt).toBe('2026-12-25T10:00:00.000Z');
   expect(entry.updatedAt).not.toBe(T0);
 });

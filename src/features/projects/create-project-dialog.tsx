@@ -37,6 +37,7 @@ export function CreateProjectButton({
 }: CreateProjectButtonProps) {
   const { t } = useTranslation();
   const [button, setButton] = useState<HTMLButtonElement | null>(null);
+
   return (
     <Button
       ref={setButton}
@@ -98,7 +99,9 @@ export function CreateProjectDialog({
     // Not left to the Dialog: the autoFocus of the name field is earlier than its record of the opener.
     // After the window is gone, and nothing if the button is gone too.
     setTimeout(() => {
-      if (opener?.isConnected) opener.focus();
+      if (opener?.isConnected) {
+        opener.focus();
+      }
     });
     setOpener(null);
     setName('');
@@ -109,31 +112,47 @@ export function CreateProjectDialog({
   const submit = async () => {
     if (!canCreate) {
       setNameMissing(true);
+
       return;
     }
-    if (inFlight.current) return;
+
+    if (inFlight.current) {
+      return;
+    }
+
     inFlight.current = true;
     setCreating(true);
     let result: Awaited<ReturnType<typeof createProject>>;
+
     try {
       result = await createProject(storage, projectsRoot, name);
     } finally {
       inFlight.current = false;
       setCreating(false);
     }
+
     if (!result.ok) {
       setCreateError(result.error);
+
       return;
     }
+
     close();
     onCreated(result.value);
   };
 
   const onNameKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key !== 'Enter' || isComposingKey(event)) return;
+    if (event.key !== 'Enter' || isComposingKey(event)) {
+      return;
+    }
+
     event.preventDefault();
+
     // The repeats of a held Enter (also of the one that ended a composition) are not a new press.
-    if (event.repeat) return;
+    if (event.repeat) {
+      return;
+    }
+
     void submit();
   };
 
@@ -143,7 +162,9 @@ export function CreateProjectDialog({
       <Dialog
         open={opener !== null}
         onOpenChange={(open) => {
-          if (!open) close();
+          if (!open) {
+            close();
+          }
         }}
         title={t('projects.createProject')}
         actions={

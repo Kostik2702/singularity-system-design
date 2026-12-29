@@ -110,11 +110,14 @@ const SPECS: Record<Exclude<FixtureName, 'PERF500'>, Spec> = {
 /** mulberry32: маленький детерминированный генератор с семенем. */
 function rng(seed: number): () => number {
   let a = seed >>> 0;
+
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
     let t = a;
+
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
@@ -158,6 +161,7 @@ type Rand = {
 
 function randOf(seed: number): Rand {
   const next = rng(seed);
+
   return {
     pick: (xs) => xs[Math.floor(next() * xs.length)]!,
     token: () => Math.floor(next() * 0x7fffffff).toString(36),
@@ -167,12 +171,16 @@ function randOf(seed: number): Rand {
 
 /** Пример: ровно `lines` строк (объект JSON), без перевода строки в конце. */
 function example(r: Rand, lines: number, tokens = 3): string {
-  if (lines < 3) return Array.from({ length: lines }, () => r.token()).join('\n');
+  if (lines < 3) {
+    return Array.from({ length: lines }, () => r.token()).join('\n');
+  }
+
   const inner = Array.from(
     { length: lines - 2 },
     (_, l) =>
       `  "${r.pick(WORDS)}_${l}": "${Array.from({ length: tokens }, () => r.token()).join('-')}"${l < lines - 3 ? ',' : ''}`,
   );
+
   return ['{', ...inner, '}'].join('\n');
 }
 
@@ -195,7 +203,10 @@ const STATUSES = [
 
 /** `n` ответов с различными кодами и описаниями (n ≤ числа кодов); описания зависят от семени. */
 function manyResponses(r: Rand, id: string, res: string, n: number) {
-  if (n > STATUSES.length) throw new Error(`ответов не больше ${STATUSES.length}`);
+  if (n > STATUSES.length) {
+    throw new Error(`ответов не больше ${STATUSES.length}`);
+  }
+
   return Array.from({ length: n }, (_, i) => ({
     id: `r${id.slice(1)}_${i}`,
     status: STATUSES[i]!,
@@ -214,6 +225,7 @@ function contract(r: Rand, form: string, id: string, size: Size) {
   const head = { id, form, title: `${res} ${r.token()}`, description: `Works with the ${res}` };
   const list = fields(r, `f${id.slice(1)}`, size.fields);
   const text = example(r, size.lines, size.tokens);
+
   switch (form) {
     case 'http':
       return {
@@ -279,9 +291,11 @@ type AsyncMessage = Record<string, unknown> & {
  */
 function shareMessages(edges: Record<string, unknown[]>): void {
   const [from, to] = CHAIN_EDGES.map((id) => edges[id] as AsyncMessage[]);
+
   for (let k = 0; k < CHAIN_MESSAGES; k++) {
     const own = from![k]!;
     const other = to![k]!;
+
     own['name'] = `${WORDS[k]!}.changed`;
     own['channel'] = `${WORDS[k]!}-events`;
     to![k] = {
@@ -296,7 +310,11 @@ function shareMessages(edges: Record<string, unknown[]>): void {
 /** Текст эталона с другим id схемы (строка `"id"` верхнего уровня — третья строка файла). */
 function withId(text: string, schemaId: string): string {
   const line = `  "id": ${JSON.stringify(DEFAULT_SCHEMA_ID)},\n`;
-  if (!text.includes(line)) throw new Error('эталон: нет строки id схемы');
+
+  if (!text.includes(line)) {
+    throw new Error('эталон: нет строки id схемы');
+  }
+
   return text.replace(line, `  "id": ${JSON.stringify(schemaId)},\n`);
 }
 
@@ -310,27 +328,41 @@ function withIndex(text: string, counts: Readonly<Record<string, number>>): stri
   const out: string[] = [];
   let inEdges = false;
   let open: string | null = null;
+
   for (const line of lines) {
-    if (line === '  "edges": [') inEdges = true;
-    else if (inEdges && line.startsWith('  ]')) inEdges = false;
+    if (line === '  "edges": [') {
+      inEdges = true;
+    } else if (inEdges && line.startsWith('  ]')) {
+      inEdges = false;
+    }
+
     const one = inEdges ? /^ {4}\{ "id": "(e_\d+)", .* \}(,?)$/.exec(line) : null;
     const head = inEdges ? /^ {6}"id": "(e_\d+)",$/.exec(line) : null;
+
     if (one !== null && counts[one[1]!] !== undefined) {
       const tail = one[2]!;
       const body = line.slice(0, line.length - tail.length - 2);
+
       out.push(`${body}, "contractCount": ${counts[one[1]!]} }${tail}`);
       continue;
     }
-    if (head !== null) open = head[1]!;
+
+    if (head !== null) {
+      open = head[1]!;
+    }
+
     if (open !== null && /^ {4}\}(,?)$/.test(line)) {
       if (counts[open] !== undefined) {
         out[out.length - 1] += ',';
         out.push(`      "contractCount": ${counts[open]}`);
       }
+
       open = null;
     }
+
     out.push(line);
   }
+
   return out.join('\n');
 }
 
@@ -355,28 +387,42 @@ export function buildFixture(name: FixtureName, schemaId: string = DEFAULT_SCHEM
   const hotEdge = sheet.edges.find((e) => e.id === HOT_EDGE)!;
   const nameOf = (id: string) => sheet.nodes.find((n) => n.id === id)!.name;
   const hot = { edgeId: HOT_EDGE, from: nameOf(hotEdge.from.node), to: nameOf(hotEdge.to.node) };
+
   if (name === 'PERF500') {
     const schema = withId(perf500Text(), schemaId);
+
     return { name, schema, contracts: null, counts: {}, contractTotal: 0, hot, compactBytes: 0 };
   }
+
   const spec = SPECS[name];
   const r = randOf(spec.seed);
   const edges: Record<string, unknown[]> = {};
   const counts: Record<string, number> = {};
   let total = 0;
+
   // эталон уже упорядочен по id (e_000…e_699): порядок ключей edges совпадает с порядком записи продукта
   for (const edge of [...sheet.edges].sort((a, b) => byCodeUnits(a.id, b.id))) {
     const n = spec.count(edge.id);
-    if (n === 0) continue;
+
+    if (n === 0) {
+      continue;
+    }
+
     const tail = edge.id.slice(2);
+
     edges[edge.id] = Array.from({ length: n }, (_, k) =>
       contract(r, edge.type, `c_${tail}_${k}`, spec.size(edge.id, k)),
     );
     counts[edge.id] = n;
     total += n;
   }
-  if (name === 'PERF500-C50') shareMessages(edges);
+
+  if (name === 'PERF500-C50') {
+    shareMessages(edges);
+  }
+
   const doc = { formatVersion: 1, schemaId, edges };
+
   return {
     name,
     schema: withIndex(withId(perf500Text(), schemaId), counts),
@@ -393,6 +439,7 @@ export const sha256 = (text: string): string => createHash('sha256').update(text
 /** Файл фикстуры в каталоге: `<имя>.schema.json` и `<имя>.contracts.json` (имя строчными). */
 export function fixturePaths(name: FixtureName, outDir: string = DEFAULT_OUT_DIR) {
   const stem = name.toLowerCase();
+
   return {
     schemaPath: join(outDir, `${stem}.schema.json`),
     contractsPath: join(outDir, `${stem}.contracts.json`),
@@ -403,9 +450,14 @@ export function fixturePaths(name: FixtureName, outDir: string = DEFAULT_OUT_DIR
 export function writeFixture(name: FixtureName, outDir: string = DEFAULT_OUT_DIR) {
   const pair = buildFixture(name);
   const { schemaPath, contractsPath } = fixturePaths(name, outDir);
+
   mkdirSync(outDir, { recursive: true });
   writeFileSync(schemaPath, pair.schema);
-  if (pair.contracts !== null) writeFileSync(contractsPath, pair.contracts);
+
+  if (pair.contracts !== null) {
+    writeFileSync(contractsPath, pair.contracts);
+  }
+
   return {
     name,
     schemaPath,
@@ -421,6 +473,7 @@ export function writeFixture(name: FixtureName, outDir: string = DEFAULT_OUT_DIR
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const dir = process.argv[2] ?? DEFAULT_OUT_DIR;
+
   console.log(
     JSON.stringify(
       FIXTURES.map((name) => writeFixture(name, dir)),

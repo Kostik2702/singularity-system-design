@@ -50,14 +50,17 @@ vi.setConfig({ testTimeout: 60_000 });
 
 vi.mock('../../../src/canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../src/canvas')>();
+
   function Canvas() {
     const select = useEditor((state) => state.select);
+
     return (
       <button data-testid="pick-e1" onClick={() => select({ nodes: [], edges: ['e1'] })}>
         e1
       </button>
     );
   }
+
   return { ...original, Canvas };
 });
 
@@ -86,8 +89,10 @@ async function openDetail(type: string, contract: Raw, from: string, to: string)
     [edge('e1', type, 'n1', 'n2')],
     { e1: [contract as unknown as Contract] },
   );
+
   mount(store, { kind: 'edge', edgeId: 'e1' }, { lang: 'ru' });
   await user.click(rowButton(await screen.findByTestId('contract-row')));
+
   return { user, store, detail: await screen.findByTestId('contract-detail') };
 }
 
@@ -117,6 +122,7 @@ function spec(
     layout: { nodes: { n1: { x: 0, y: 0 }, n2: { x: 200, y: 0 } }, edges: {} },
   });
   const doc = { formatVersion: 1, schemaId: schema.id, edges: { e1: [contract] } };
+
   return exportSchemaMarkdown(
     schema,
     { nodes: 'N', edges: 'E', notes: 'Z', schemas: 'S', fields: {} },
@@ -126,6 +132,7 @@ function spec(
     },
   );
 }
+
 const count = (text: string, part: string) => text.split(part).length - 1;
 /** Строки частей «Ответы» и «Ошибки»: заголовки и подписи ответов с текстом под ними. */
 const captions = (text: string): string[] =>
@@ -142,6 +149,7 @@ const MIXED: Raw[] = [
 describe('SSD-814 S-1: ответы по коду, без кода последними', () => {
   it('деталь', async () => {
     const { detail } = await openDetail('http', { ...HTTP, responses: MIXED }, 'Web App', 'Auth');
+
     expect(cardsOf(detail, 'responses').map(headOf)).toEqual([
       ['200', 'первый'],
       ['200', 'второй'],
@@ -149,11 +157,13 @@ describe('SSD-814 S-1: ответы по коду, без кода послед�
     ]);
     expect(cardsOf(detail, 'errors').map(headOf)).toEqual([['400'], ['401']]);
     const headings = [...detail.querySelectorAll('h3')].map((h) => h.textContent);
+
     expect(headings.slice(-2)).toEqual(['Ответы', 'Ошибки']);
   });
 
   it('экспорт', () => {
     const text = spec('http', { ...HTTP, responses: MIXED });
+
     expect(text.slice(text.indexOf('**Ответы**')).trimEnd().split('\n\n')).toEqual([
       '**Ответы**',
       '**Ответ 200**',
@@ -185,6 +195,7 @@ describe('SSD-814 S-3: граница ошибок одна в списке, д�
     const errors = part === 'ответы' ? ['1000'] : [String(code), '1000'];
 
     const text = spec('http', contract);
+
     expect(captions(text)).toEqual([
       ...(ok.length > 0 ? ['**Ответы**', ...ok.map((c) => `**Ответ ${c}**`)] : []),
       '**Ошибки**',
@@ -197,13 +208,16 @@ describe('SSD-814 S-3: граница ошибок одна в списке, д�
       [edge('e1', 'http', 'n1', 'n2')],
       { e1: [contract as unknown as Contract] },
     );
+
     mount(store, { kind: 'edge', edgeId: 'e1' }, { lang: 'ru' });
     const row = rowButton(await screen.findByTestId('contract-row'));
     const name = row.getAttribute('aria-label')!.split(', ');
+
     expect(name.filter((p) => p.startsWith('ответы '))).toEqual(ok.map((c) => `ответы ${c}`));
     expect(row.getAttribute('aria-label')).toContain(`ошибки ${errors.join(', ')}`);
     await user.click(row);
     const detail = await screen.findByTestId('contract-detail');
+
     expect(cardsOf(detail, 'responses').map(headOf)).toEqual(ok.map((c) => [c]));
     expect(cardsOf(detail, 'errors').map(headOf)).toEqual(errors.map((c) => [c]));
   });
@@ -225,6 +239,7 @@ it('SSD-814 S-4: ошибка в экспорте сохраняет описа�
     ],
   });
   const head = '| Поле | Тип | Обязательное | Описание |\n| --- | --- | --- | --- |';
+
   expect(text.slice(text.indexOf('**Ответы**')).trimEnd().split('\n\n')).toEqual([
     '**Ответы**',
     '**Ответ 200**',
@@ -258,6 +273,7 @@ it.each<[string, Raw[] | undefined, number, number]>([
   ['404 и ответ, где заполнен один id', [{ id: 'a', status: 404 }, { id: 'b' }], 0, 1],
 ])('SSD-814 S-5: %s', (_name, responses, ok, errors) => {
   const text = spec('http', { ...HTTP, ...(responses === undefined ? {} : { responses }) });
+
   expect(text, 'контроль: контракт в тексте').toContain('#### POST /login');
   expect([count(text, '**Ответы**'), count(text, '**Ошибки**')]).toEqual([ok, errors]);
 });
@@ -293,6 +309,7 @@ describe('SSD-814 S-6: экспорт говорит, кто шлёт поток
     ['bidi-streaming', true, true],
   ];
   const langs: Lang[] = ['ru', 'en', 'uk'];
+
   it.each(langs.flatMap((lang) => calls.map((c) => [lang, ...c] as const)))(
     '%s, %s',
     async (lang, call, requests, responses) => {
@@ -302,6 +319,7 @@ describe('SSD-814 S-6: экспорт говорит, кто шлёт поток
       const lines = partiesOf(spec('grpc', { ...GRPC, call }, { ...SIDES, lang })).filter(
         (l) => l.includes(w.from) || l.includes(w.to),
       );
+
       expect(lines).toEqual([
         `- API Gateway (${w.from}${requests ? `, ${w.requests}` : ''})`,
         `- Auth Service (${w.to}${responses ? `, ${w.responses}` : ''})`,
@@ -313,6 +331,7 @@ describe('SSD-814 S-6: экспорт говорит, кто шлёт поток
 describe('SSD-814 S-7: сторона потока не зависит от остального содержимого', () => {
   it('server-streaming без запроса, ответа и статусов', () => {
     const text = spec('grpc', { ...GRPC, call: 'server-streaming' }, SIDES);
+
     expect(text).toContain('\n- Auth Service (поставщик, поток ответов)');
     expect(text).not.toContain('**Ответ**');
   });
@@ -323,6 +342,7 @@ describe('SSD-814 S-7: сторона потока не зависит от ос
       { ...GRPC, call: 'bidi-streaming', responsibility: { from: 'шлёт', to: 'отвечает' } },
       SIDES,
     );
+
     expect(text).toContain('**Ответственность: API Gateway (инициатор)**');
     expect(text).toContain('**Ответственность: Auth Service (поставщик)**');
     expect(count(text, 'поток ')).toBe(2);
@@ -330,6 +350,7 @@ describe('SSD-814 S-7: сторона потока не зависит от ос
 
   it('незнакомый вид «duplex»', () => {
     const text = spec('grpc', { ...GRPC, title: 'Вход', call: 'duplex' }, SIDES);
+
     expect(text).toContain('- API Gateway (инициатор)\n- Auth Service (поставщик)\n');
     expect(text).not.toContain('поток ');
     expect(text).toContain('`Auth.Login · duplex`');
@@ -343,9 +364,13 @@ describe('SSD-814 S-7: сторона потока не зависит от ос
     };
     const queued = { id: 'c1', form: 'async', name: 'Paid', channel: 'o', direction: 'forward' };
     const texts = [spec('websocket', socket), spec('async', queued, { target: 'queue' })];
+
     expect(texts[0]).toContain('- Web App (открывает соединение)\n');
     expect(texts[1]).toContain('публикует');
-    for (const text of texts) expect(text).not.toMatch(/поток (запросов|ответов)/);
+
+    for (const text of texts) {
+      expect(text).not.toMatch(/поток (запросов|ответов)/);
+    }
   });
 });
 
@@ -367,13 +392,16 @@ it('SSD-814 S-8: стороны у каждого сообщения, сразу
     ...CHAT,
   );
   const cards = cardsOf(detail, 'messages');
+
   expect(cards.map(headOf)).toEqual([
     ['subscribe', UP],
     ['subscribed', DOWN],
     ['event', DOWN, 'на каждое событие'],
   ]);
+
   for (const card of cards) {
     const sides = within(card).getByText(/ → /);
+
     expect(sides.closest('[aria-hidden], [hidden], [role="presentation"]')).toBeNull();
   }
 });
@@ -390,9 +418,11 @@ describe('SSD-814 S-9: направление берётся у самого с�
       replies: [{ id: 'r1', name: 'ack', direction: reply }],
     };
     const text = spec('websocket', contract, { from: CHAT[0], to: CHAT[1] });
+
     expect(text).toContain(`\n\`hello\` — ${firstSides}\n`);
     expect(text).toContain(`\n\`ack\` — ${replySides}\n`);
     const { detail } = await openDetail('websocket', contract, ...CHAT);
+
     expect(cardsOf(detail, 'messages').map(headOf)).toEqual([
       ['hello', firstSides],
       ['ack', replySides],
@@ -410,10 +440,12 @@ it('SSD-814 S-10: сообщение без имени со сторонами, 
     },
     ...CHAT,
   );
+
   expect(cardsOf(detail, 'messages').map(headOf)).toEqual([[UP], ['Ack', DOWN]]);
   const copy = within(detail)
     .getAllByRole('button')
     .map((b) => b.getAttribute('aria-label'));
+
   expect(copy).toEqual(['Копировать: Пример сообщения, Ack']);
 });
 
@@ -432,16 +464,19 @@ it('SSD-814 S-12: кнопки одинаковых ответов копиру�
     'Auth',
   );
   const buttons = within(detail).getAllByRole('button', { name: /^Копировать/ });
+
   expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
     'Копировать: Пример тела ответа, 200 (1)',
     'Копировать: Пример тела ответа, 200 (2)',
     'Копировать: Пример тела ответа, 401',
   ]);
   const copied: string[] = [];
+
   for (const button of buttons) {
     await user.click(button);
     copied.push(await navigator.clipboard.readText());
   }
+
   expect(copied).toEqual(['B', 'C', 'A']);
 });
 
@@ -452,8 +487,10 @@ describe('SSD-814 S-13: узел без имени', () => {
   ])('имя %s', async (_name, name) => {
     const contract = { ...WS, message: { name: 'subscribe', direction: 'forward' } };
     const text = spec('websocket', contract, { from: name, to: 'Chat Server' });
+
     expect(text).toContain('\n`subscribe` — n1 → Chat Server\n');
     const { detail } = await openDetail('websocket', contract, name, 'Chat Server');
+
     expect(cardsOf(detail, 'messages').map(headOf)).toEqual([['subscribe', 'n1 → Chat Server']]);
     // id стоит только в строке сообщения: на дорожке схемы его нет
     expect(count(detail.textContent!, 'n1')).toBe(1);
@@ -463,6 +500,7 @@ describe('SSD-814 S-13: узел без имени', () => {
   it('узел переименован при открытой детали: стороны новые', async () => {
     const contract = { ...WS, message: { name: 'subscribe', direction: 'forward' } };
     const { store, detail } = await openDetail('websocket', contract, '', 'Chat Server');
+
     act(() =>
       store.getState().dispatch({ type: 'updateNode', id: 'n1', patch: { name: 'Chat UI' } }),
     );
@@ -476,6 +514,7 @@ describe('SSD-814 S-14: 200 000 абзацев не роняют экспорт'
   const PARAGRAPHS = 200_000;
   const long = `${'а\n\n'.repeat(PARAGRAPHS - 1)}а`;
   const queued: Raw = { id: 'c1', form: 'async', name: 'Paid', channel: 'o', direction: 'forward' };
+
   it.each<[string, string, Raw, string]>([
     ['контракта HTTP на связи', 'http', { ...HTTP, description: long }, 'service'],
     ['сообщения очереди', 'async', { ...queued, description: long }, 'queue'],
@@ -489,6 +528,7 @@ describe('SSD-814 S-14: 200 000 абзацев не роняют экспорт'
     ],
   ])('у %s', (_name, type, contract, target) => {
     const lines = spec(type, contract, { target }).split('\n');
+
     expect(lines.filter((l) => l === 'а')).toHaveLength(PARAGRAPHS);
   });
 });
@@ -496,6 +536,7 @@ describe('SSD-814 S-14: 200 000 абзацев не роняют экспорт'
 it('SSD-814 S-2: деталь и экспорт не меняют контракт, правка идёт в порядке файла', async () => {
   const user = userEvent.setup();
   const storage = new MemoryStorage();
+
   await storage.mkdir('/config/app');
   await saveSettings(storage, SETTINGS_PATH, {
     ...DEFAULT_SETTINGS,
@@ -520,9 +561,11 @@ it('SSD-814 S-2: деталь и экспорт не меняют контрак
     schemaId: added.schema.id,
     edges: { e1: [contract] },
   });
+
   await storage.putFile(file, before);
 
   const platform = makePlatform(storage);
+
   render(<App platform={async () => platform} />);
   await user.click(await screen.findByTestId('project-row'));
   await user.click(await screen.findByTestId('btn-export'));
@@ -530,6 +573,7 @@ it('SSD-814 S-2: деталь и экспорт не меняют контрак
   await screen.findByTestId('export-success');
   const written = await storage.list(`${project.dir}/export`);
   const md = written.find((f) => f.name.endsWith('.md'))!;
+
   expect(captions(await storage.readText(`${project.dir}/export/${md.name}`))).toEqual([
     '**Ответы**',
     '**Ответ 200**',
@@ -546,6 +590,7 @@ it('SSD-814 S-2: деталь и экспорт не меняют контрак
   fireEvent.click(await screen.findByTestId('contracts-entry'));
   await user.click(rowButton(await screen.findByTestId('contract-row')));
   const detail = await screen.findByTestId('contract-detail');
+
   expect(cardsOf(detail, 'errors').map(headOf)).toEqual([['400'], ['401']]);
   await user.keyboard('{Escape}');
   await user.click(rowButton(await screen.findByTestId('contract-row')));
@@ -553,10 +598,12 @@ it('SSD-814 S-2: деталь и экспорт не меняют контрак
 
   await user.click(await screen.findByRole('button', { name: 'Изменить' }));
   const codes = screen.getAllByRole<HTMLInputElement>('textbox', { name: 'Код' });
+
   expect(codes.map((c) => c.value)).toEqual(['401', '200', '', '400', '200']);
   fireEvent.change(screen.getByLabelText('Описание поведения'), { target: { value: 'новое' } });
   fireEvent.keyDown(window, { key: 's', code: 'KeyS', ctrlKey: true });
   await waitFor(async () => expect(await storage.readText(file)).not.toBe(before));
   const saved = JSON.parse(await storage.readText(file)) as { edges: Record<string, Raw[]> };
+
   expect(saved.edges['e1']).toEqual([{ ...contract, description: 'новое' }]);
 });

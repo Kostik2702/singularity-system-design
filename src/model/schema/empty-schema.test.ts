@@ -28,9 +28,11 @@ describe('emptySchema', () => {
 
   it('returns fresh objects: changing one result does not leak into the next', () => {
     const first = emptySchema(args);
+
     first.nodes.push({ id: 'n_1', type: 'service', name: 'A' });
     first.layout.nodes['n_1'] = { x: 1, y: 2 };
     const second = emptySchema(args);
+
     expect(second.nodes).toEqual([]);
     expect(second.layout).toEqual({ nodes: {}, edges: {} });
     expect(second.nodes).not.toBe(first.nodes);

@@ -36,6 +36,7 @@ function sheet({ orphans, noteEdges = 0, beyond }: Extra): string {
       to: { node: 'n_note' },
     })),
   ];
+
   return JSON.stringify({
     formatVersion: 1,
     kind: 'architecture',
@@ -66,6 +67,7 @@ const rewrite = (page: Page, text: string) =>
       const snap = JSON.parse(sessionStorage.getItem(key!)!) as Snap;
       const file = snap.nodes.find((n) => /\/schemas\/[^/]+\.json$/.test(n.path))!;
       const old = JSON.parse(atob(file.data!)) as { id: string; name: string };
+
       file.data = btoa(JSON.stringify({ ...JSON.parse(body!), id: old.id, name: old.name }));
       sessionStorage.setItem(key!, JSON.stringify(snap));
     },
@@ -117,6 +119,7 @@ for (const [lang, locale] of [
         await openSettings(page, lang);
         await chooseTheme(page, lang, colorScheme);
         await closeSettings(page);
+
         for (const [at, count] of [1, 2, 5, 21].entries()) {
           await rewrite(page, sheet({ orphans: count }));
           await enter(page);
@@ -126,6 +129,7 @@ for (const [lang, locale] of [
           await expect(yellow(page)).toHaveClass(/border-warning/);
           await expect(yellow(page).locator('svg')).toHaveCount(2);
         }
+
         await page.screenshot({ path: info.outputPath(`bar-${lang}-${colorScheme}.png`) });
         await yellow(page).getByRole('button', { name: CLOSE[lang] }).click();
         await expect(yellow(page)).toHaveCount(0);
@@ -153,10 +157,15 @@ test.describe('the place of the bars', () => {
     // the handle of the page cannot erase a file: the maps of the storage are caught (as in schema-gone.spec.ts)
     await page.addInitScript(() => {
       const w = window as unknown as { maps: Set<Map<unknown, unknown>> };
+
       w.maps = new Set();
       const set = Map.prototype.set;
+
       Map.prototype.set = function (key: unknown, value: unknown) {
-        if (typeof key === 'string' && key.startsWith('/projects')) w.maps.add(this);
+        if (typeof key === 'string' && key.startsWith('/projects')) {
+          w.maps.add(this);
+        }
+
         return set.call(this, key, value);
       };
     });
@@ -169,6 +178,7 @@ test.describe('the place of the bars', () => {
       const raw = JSON.parse(atob(manifest.data!)) as {
         schemas: { id: string; name: string; file: string }[];
       };
+
       raw.schemas.push({ id: 'sch_dup', name: 'Payment', file: raw.schemas[0]!.file });
       raw.schemas.push({ id: 'sch_z', name: 'Delivery', file: 'schemas/z.json' });
       manifest.data = btoa(JSON.stringify(raw));
@@ -211,14 +221,21 @@ test.describe('the place of the bars', () => {
       const snap = JSON.parse(sessionStorage.getItem(key)!) as Snap;
       const manifest = snap.nodes.find((n) => n.path.endsWith('/project.json'))!;
       const raw = JSON.parse(atob(manifest.data!)) as { schemas: { id: string; name: string }[] };
+
       raw.schemas = raw.schemas.filter((s) => s.name === 'Delivery');
       await window.__SSD_TEST__!.putFile(manifest.path, JSON.stringify(raw));
       const { maps } = window as unknown as { maps: Set<Map<unknown, unknown>> };
-      for (const map of maps)
-        for (const key of [...map.keys()])
-          if (String(key).includes('/schemas/') && !String(key).endsWith('z.json')) map.delete(key);
+
+      for (const map of maps) {
+        for (const key of [...map.keys()]) {
+          if (String(key).includes('/schemas/') && !String(key).endsWith('z.json')) {
+            map.delete(key);
+          }
+        }
+      }
     }, SNAPSHOT_KEY);
     const row = tid(page, 'schema-item').filter({ hasText: 'Delivery' });
+
     await row.hover();
     await row.getByRole('button', { name: 'Rename' }).click();
     await page.getByRole('textbox', { name: 'Diagram name' }).fill('Delivery 2');
@@ -233,10 +250,14 @@ test.describe('the place of the bars', () => {
       /beyond|limit|outside/i,
     ];
     const all = await yellow(page).allTextContents();
+
     ORDER.forEach((text, at) => expect(all[at]).toMatch(text));
     const bottom = (await area(page).boundingBox())!;
-    for (const red of await page.getByRole('alert').all())
+
+    for (const red of await page.getByRole('alert').all()) {
       expect((await red.boundingBox())!.y).toBeGreaterThanOrEqual(bottom.y + bottom.height - 1);
+    }
+
     expect(bottom.height).toBeLessThanOrEqual(191);
     expect(await page.evaluate(() => [scrollX, scrollY])).toEqual([0, 0]);
     info.annotations.push({
@@ -252,6 +273,7 @@ test.describe('the place of the bars', () => {
 
     // the two bars of the opening, one by one: the others stay
     let left = all;
+
     for (const own of [ORDER[2]!, ORDER[1]!, ORDER[0]!]) {
       await yellow(page).filter({ hasText: own }).getByRole('button', { name: 'Dismiss' }).click();
       left = left.filter((t) => !own.test(t));
@@ -269,6 +291,7 @@ test.describe('the place of the bars', () => {
       const raw = JSON.parse(atob(manifest.data!)) as {
         schemas: { id: string; name: string; file: string }[];
       };
+
       raw.schemas.push({ id: 'sch_dup', name: 'Payment', file: raw.schemas[0]!.file });
       manifest.data = btoa(JSON.stringify(raw));
       sessionStorage.setItem(key, JSON.stringify(snap));
@@ -282,6 +305,7 @@ test.describe('the place of the bars', () => {
       client: el.clientHeight,
       bars: [...el.querySelectorAll('[role=status]')].map((b) => b.getBoundingClientRect().height),
     }));
+
     console.log('MEASURE-THREE', JSON.stringify(measure));
     await page.screenshot({ path: info.outputPath('three-bars.png') });
     expect(measure.top).toBe(0);
@@ -299,6 +323,7 @@ test.describe('the place of the bars', () => {
       scroll: el.scrollHeight,
       client: el.clientHeight,
     }));
+
     console.log('MEASURE-TWO', JSON.stringify(measure));
     expect(measure.scroll).toBe(measure.client);
     expect(measure.top).toBe(0);
@@ -310,6 +335,7 @@ test.describe('the place of the bars', () => {
       bottom: el.getBoundingClientRect().bottom,
       lastBar: [...el.querySelectorAll('[role=status]')].at(-1)!.getBoundingClientRect().bottom,
     }));
+
     // a headless browser hides the scroll bars: `scroll` shows only in the style
     expect(view.overflow).not.toBe('scroll');
     expect(view.scrollbar).toBe(0);
@@ -320,36 +346,51 @@ test.describe('the place of the bars', () => {
     const hits = await area(page).evaluate((el) => {
       // an overlay that lets the clicks through still hides the bar
       const style = document.createElement('style');
+
       style.textContent = '*, *::before, *::after { pointer-events: auto !important }';
       document.head.append(style);
       const targets: [Element, DOMRect][] = [];
       let [texts, buttons] = [0, 0];
+
       for (const bar of el.querySelectorAll('[role=status]')) {
         const walker = document.createTreeWalker(bar, NodeFilter.SHOW_TEXT);
+
         for (let node = walker.nextNode(); node; node = walker.nextNode()) {
           const range = document.createRange();
+
           range.selectNodeContents(node);
+
           for (const rect of range.getClientRects()) {
             targets.push([node.parentElement!, rect]);
             texts += 1;
           }
         }
+
         for (const button of bar.querySelectorAll('button')) {
           targets.push([button, button.getBoundingClientRect()]);
           buttons += 1;
         }
       }
+
       const covered: string[] = [];
-      for (const [own, { left, top, width, height }] of targets)
-        for (const across of [0.02, 0.25, 0.5, 0.75, 0.98])
+
+      for (const [own, { left, top, width, height }] of targets) {
+        for (const across of [0.02, 0.25, 0.5, 0.75, 0.98]) {
           for (const down of [0.2, 0.5, 0.8]) {
             const [x, y] = [left + width * across, top + height * down];
-            if (!own.contains(document.elementFromPoint(x, y)))
+
+            if (!own.contains(document.elementFromPoint(x, y))) {
               covered.push(`${Math.round(x)},${Math.round(y)}`);
+            }
           }
+        }
+      }
+
       style.remove();
+
       return { texts, buttons, covered };
     });
+
     expect(hits.texts).toBeGreaterThanOrEqual(2);
     expect(hits.buttons).toBe(2);
     expect(hits.covered).toEqual([]);
@@ -361,11 +402,14 @@ test.describe('the place of the bars', () => {
         const box = ({ x, y, width, height }: DOMRect) => [x, y, width, height];
         const lines: number[][] = [];
         const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+
         for (let node = walker.nextNode(); node; node = walker.nextNode()) {
           const range = document.createRange();
+
           range.selectNodeContents(node);
           lines.push(...[...range.getClientRects()].map(box));
         }
+
         return {
           bars: main.querySelectorAll('[data-testid=warning-bars] [role=status]').length,
           elements: [...main.querySelectorAll('*')].map((e) => box(e.getBoundingClientRect())),
@@ -373,6 +417,7 @@ test.describe('the place of the bars', () => {
         };
       });
     const before = await geometry();
+
     expect(before.bars).toBe(2);
     await area(page).hover();
     await page.mouse.wheel(0, 500);

@@ -16,6 +16,7 @@ const EDITS = ['kept', 'undone', 'undone and redone', 'undone, redone, undone'] 
  * Then the person moves a node, edits nothing more, or X has no sheet either and the bar offers to save it.
  */
 const LOSSES = ['once', 'twice, a node moved', 'twice', 'twice, no sheet'] as const;
+
 interface Row {
   lie: string;
   edit: (typeof EDITS)[number];
@@ -36,26 +37,48 @@ async function play({ lie, edit, autosave, loss }: Row) {
   const notices = told(s);
   const title = edit === 'kept' || edit === 'undone and redone' ? 't1' : 'loaded';
   const content = LIES[lie]!((await s.w.get(XC)).replace('"loaded"', `"${title}"`));
+
   await s.dropEntry();
   await lay(s, loss === 'once' ? content : null);
   s.retitle('t1');
   await ACTIONS['renames X']!(s);
-  if (edit !== 'kept') undo(s);
-  if (edit.includes('redone')) redo(s);
-  if (edit === 'undone, redone, undone') undo(s);
+
+  if (edit !== 'kept') {
+    undo(s);
+  }
+
+  if (edit.includes('redone')) {
+    redo(s);
+  }
+
+  if (edit === 'undone, redone, undone') {
+    undo(s);
+  }
+
   const before = s.status();
+
   if (loss !== 'once') {
     await s.dropEntry();
     await lay(s, content);
   }
+
   if (loss === 'twice, no sheet') {
     await s.w.remove(X.file);
     await ACTIONS['renames Z']!(s);
   }
-  if (loss === 'twice, a node moved') s.move(40);
+
+  if (loss === 'twice, a node moved') {
+    s.move(40);
+  }
+
   const from = s.st.log.length;
-  if (barStands(s.session.getSnapshot(), autosave)) s.session.saveLost();
-  else if (!autosave) void s.save();
+
+  if (barStands(s.session.getSnapshot(), autosave)) {
+    s.session.saveLost();
+  } else if (!autosave) {
+    void s.save();
+  }
+
   await vi.advanceTimersByTimeAsync(3000);
   const there = (await s.w.has(XC)) ? await s.w.get(XC) : null;
   const file = await s.w.fileOf(X.id);
@@ -74,11 +97,14 @@ async function play({ lie, edit, autosave, loss }: Row) {
   };
   // nothing goes round: once it is saved, no call more
   const calm = s.st.log.length;
+
   await vi.advanceTimersByTimeAsync(3000);
+
   if (result.status === 'saved') {
     await s.save();
     expect(s.calls(calm)).toEqual([]);
   }
+
   return { result, title };
 }
 
@@ -104,10 +130,14 @@ function due({ lie, edit, loss }: Row, title: string) {
     'contracts of X without one contract',
     'a newer version',
   ].includes(lie);
+
   if (loss === 'twice, no sheet') {
-    if (noX) return { ...plain, file: 'schemas/x-2.json', lies: true };
+    if (noX) {
+      return { ...plain, file: 'schemas/x-2.json', lies: true };
+    }
+
     // the edited contracts go first, are refused, and the sheet after them is not reached
-    if (newer && edited)
+    if (newer && edited) {
       return {
         ...plain,
         file: null,
@@ -117,12 +147,23 @@ function due({ lie, edit, loss }: Row, title: string) {
         error: 'newer_version',
         writes: 0,
       };
+    }
   }
-  if (edited) return plain;
-  if (lie === 'nothing') return plain;
+
+  if (edited) {
+    return plain;
+  }
+
+  if (lie === 'nothing') {
+    return plain;
+  }
+
   // with no record in project.json the write of the contracts is what brings it back, the same bytes too (SSD-798)
-  if (lie === 'the same') return { ...plain, writes: loss === 'twice' ? 1 : 0 };
-  if (lie === 'contracts of Z' || newer)
+  if (lie === 'the same') {
+    return { ...plain, writes: loss === 'twice' ? 1 : 0 };
+  }
+
+  if (lie === 'contracts of Z' || newer) {
     return {
       ...plain,
       file: loss === 'twice' ? null : X.file,
@@ -132,6 +173,8 @@ function due({ lie, edit, loss }: Row, title: string) {
       error: newer ? 'newer_version' : 'schema_mismatch',
       writes: 0,
     };
+  }
+
   return { ...plain, copies: ['what lay there'], notices: ['contractsAside'] };
 }
 
@@ -140,10 +183,13 @@ describe.each(LOSSES)('X is lost %s', (loss) => {
     '$lie at the path, the edit is $edit, autosave $autosave',
     async (row) => {
       const { result, title } = await play(row);
-      if (process.env.ACC_PRINT)
+
+      if (process.env.ACC_PRINT) {
         console.log(
           `ROW ${loss} | ${row.edit} | ${row.autosave} | ${row.lie} => ${JSON.stringify(result)}`,
         );
+      }
+
       expect(result).toEqual(due(row, title));
     },
   );

@@ -24,6 +24,7 @@ describe('packPatches / unpackPatches', () => {
       set('d', 'x', 6),
     ];
     const packed = packPatches(patches);
+
     expect(packed).toHaveLength(1);
     expect(unpackPatches(packed)).toEqual(patches);
   });
@@ -33,6 +34,7 @@ describe('packPatches / unpackPatches', () => {
     const name: Patch = { op: 'replace', path: ['nodes', 0, 'name'], value: 'X' };
     const patches = [set('a', 'x', 1), set('a', 'y', 2), other, set('b', 'x', 3), name];
     const packed = packPatches(patches);
+
     expect(packed).toHaveLength(4);
     expect(packed[1]).toBe(other);
     expect(packed[3]).toBe(name);
@@ -47,6 +49,7 @@ describe('packPatches / unpackPatches', () => {
       { op: 'replace', path: ['layout', 'nodes', 'a'], value: { x: 1, y: 2 } },
       { op: 'replace', path: ['layout', 'nodes', 'a', 'z'], value: 1 },
     ];
+
     expect(packPatches(patches)).toEqual(patches);
   });
 
@@ -59,6 +62,7 @@ describe('packPatches / unpackPatches', () => {
     const added: Patch = { op: 'add', path: ['layout', 'edges', 'e2'], value: { waypoints: [] } };
     const patches = [set('a', 'x', 1), wp, set('a', 'y', 2), added];
     const packed = packPatches(patches);
+
     expect(packed).toHaveLength(4);
     expect(packed[1]).toBe(wp);
     expect(packed[3]).toBe(added);
@@ -98,6 +102,7 @@ describe('the history entry of setEdgeWaypoints', () => {
     const [next, redo, undo] = produceWithPatches(base, (d) =>
       applyCommand(d, { type: 'setEdgeWaypoints', id, waypoints }),
     );
+
     expect(redo.length).toBeGreaterThan(0);
     expect(packPatches(redo)).toEqual(redo);
     expect(applyPatches(base, unpackPatches(packPatches(redo)))).toEqual(next);
@@ -110,6 +115,7 @@ describe('the history entry of setEdgeWaypoints', () => {
       applyCommand(d, { type: 'setEdgeWaypoints', id: 'e1', waypoints: pts(1) }),
     );
     const back = applyPatches(next, unpackPatches(packPatches(undo)));
+
     expect('e1' in back.layout.edges).toBe(false);
   });
 });
@@ -127,6 +133,7 @@ describe('the history entry of a move of 500 nodes', () => {
     );
     const raw = JSON.stringify({ undo, redo }).length;
     const packed = JSON.stringify({ undo: packPatches(undo), redo: packPatches(redo) }).length;
+
     expect(packed).toBeLessThanOrEqual(50 * 1024);
     expect(packed).toBeLessThan(raw / 3);
     expect(applyPatches(base, unpackPatches(packPatches(redo)))).toEqual(next);

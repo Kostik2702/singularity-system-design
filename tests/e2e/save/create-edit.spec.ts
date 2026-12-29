@@ -58,21 +58,28 @@ async function start(page: Page, autosave: boolean): Promise<{ file: string }> {
     const snap = JSON.parse(sessionStorage.getItem('ssd.web-storage.v1')!) as {
       nodes: { path: string }[];
     };
+
     return snap.nodes.map((n) => n.path).find((p) => /\/schemas\/[^/]+\.json$/.test(p))!;
   });
+
   return { file };
 }
+
 /** Место в файле схемы X на диске. */
 async function written(page: Page, file: string, what: Thing): Promise<Point> {
   const { layout } = JSON.parse((await fileText(page, file))!) as {
     layout: { nodes: Record<string, Point>; edges: Record<string, { waypoints: Point[] }> };
   };
+
   return what === 'node' ? layout.nodes['n_a']! : layout.edges['e_1']!.waypoints[0]!;
 }
+
 const centre = async (page: Page, what: Thing): Promise<Point> => {
   const b = (await (what === 'node' ? nodeByName(page, 'Alpha') : bend(page)).boundingBox())!;
+
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 };
+
 /** Место на листе: сдвиг от неподвижного узла Beta в единицах листа, от сдвига и масштаба вида не зависит. */
 async function onSheet(page: Page, what: Thing): Promise<Point> {
   const [thing, beta, { zoom }] = [
@@ -80,19 +87,26 @@ async function onSheet(page: Page, what: Thing): Promise<Point> {
     (await nodeByName(page, 'Beta').boundingBox())!,
     await viewOf(page),
   ];
+
   return { x: (thing.x - beta.x) / zoom, y: (thing.y - beta.y) / zoom };
 }
+
 async function expectMoved(page: Page, what: Thing, from: Point, d: number): Promise<void> {
   await expect
     .poll(async () => {
       const now = await onSheet(page, what);
+
       return [Math.round(now.x - from.x), Math.round(now.y - from.y)];
     })
     .toEqual([d, d]);
 }
+
 /** Излом виден у выделенной связи: щелчок по её линии. */
 async function showBend(page: Page): Promise<void> {
-  if ((await bend(page).count()) > 0) return;
+  if ((await bend(page).count()) > 0) {
+    return;
+  }
+
   const at = await tid(page, 'canvas-edge')
     .locator('.react-flow__edge-path')
     .first()
@@ -100,15 +114,19 @@ async function showBend(page: Page): Promise<void> {
       const path = el as SVGPathElement;
       const m = path.getScreenCTM()!;
       const q = path.getPointAtLength(path.getTotalLength() * 0.2);
+
       return { x: q.x * m.a + m.e, y: q.y * m.d + m.f };
     });
+
   await page.mouse.click(at.x, at.y);
   await expect(bend(page)).toHaveCount(1);
 }
+
 async function plus(page: Page): Promise<void> {
   await tid(page, 'create-schema').click();
   await expect(field(page)).toBeFocused();
 }
+
 /**
  * Ведёт мышь по прямой из `a` в `b` за `ms`, начиная коротким шагом на 2 px. Лист берёт точку захвата не при нажатии,
  * а на первом движении дальше 1 px, и этот кусок пути в сдвиг не входит: без короткого шага первое движение по времени
@@ -117,18 +135,27 @@ async function plus(page: Page): Promise<void> {
 async function lead(page: Page, a: Point, b: Point, ms: number): Promise<void> {
   await page.mouse.move(a.x + 2, a.y + 2);
   const began = Date.now();
+
   for (;;) {
     const part = Math.min(1, (Date.now() - began) / ms);
+
     await page.mouse.move(a.x + (b.x - a.x) * part, a.y + (b.y - a.y) * part);
-    if (part === 1) return;
+
+    if (part === 1) {
+      return;
+    }
   }
 }
+
 /** `ms` подряд: каждое наблюдение даёт одно и то же. */
 async function holds(ms: number, look: () => Promise<unknown>, expected: unknown): Promise<void> {
   const until = Date.now() + ms;
-  do expect(await look()).toEqual(expected);
-  while (Date.now() < until);
+
+  do {
+    expect(await look()).toEqual(expected);
+  } while (Date.now() < until);
 }
+
 const shownX = async (page: Page) => (await active(page).innerText()).trim();
 
 for (const [what, autosave] of [
@@ -136,14 +163,19 @@ for (const [what, autosave] of [
   ['node', false],
   ['bend', true],
   ['bend', false],
-] as const)
+] as const) {
   test(`S-1 (${what}, автосохранение ${autosave ? 'включено' : 'выключено'}): быстрый сдвиг после «+» остаётся на открытой схеме`, async ({
     page,
   }) => {
     const { file } = await start(page, autosave);
-    if (what === 'bend') await showBend(page);
+
+    if (what === 'bend') {
+      await showBend(page);
+    }
+
     const { zoom } = await viewOf(page);
     const [at, place] = [await centre(page, what), await onSheet(page, what)];
+
     await plus(page);
     await page.mouse.move(at.x, at.y);
     await page.mouse.down();
@@ -154,6 +186,7 @@ for (const [what, autosave] of [
     await expect(field(page)).toHaveCount(0);
     expect(await names(page)).toEqual(['Diagram 1', 'Diagram 2']);
     await expectMoved(page, what, place, 96);
+
     if (autosave) {
       await expect.poll(() => written(page, file, what)).toEqual(by(P0[what], 96));
       await expectState(page, 'saved');
@@ -162,14 +195,22 @@ for (const [what, autosave] of [
       await holds(2000, () => written(page, file, what), P0[what]);
       await expectState(page, 'dirty');
     }
+
     expect(await shownX(page)).toBe('Diagram 1');
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByRole('alert')).toHaveCount(0);
 
-    if (!autosave) await saveButton(page).click();
+    if (!autosave) {
+      await saveButton(page).click();
+    }
+
     await expectState(page, 'saved');
     await reloadAndReopen(page);
-    if (what === 'bend') await showBend(page);
+
+    if (what === 'bend') {
+      await showBend(page);
+    }
+
     await expectMoved(page, what, place, 96);
     expect(await written(page, file, what)).toEqual(by(P0[what], 96));
     expect(await names(page)).toEqual(['Diagram 1', 'Diagram 2']);
@@ -177,30 +218,40 @@ for (const [what, autosave] of [
     await expect(items(page).nth(1)).toHaveAttribute('data-active', 'true');
     await expect(nodes(page)).toHaveCount(0);
   });
+}
 
 for (const [what, autosave, delay, how] of [
   ['node', true, 0, 'неподвижно 1,5 с'],
   ['node', false, 150, 'движется 1,7 с'],
   ['bend', true, 0, 'движется 1,7 с'],
-] as const)
+] as const) {
   test(`S-2 (${what}, задержка ${delay} мс, ${how}): лист не сменяется под нажатой кнопкой`, async ({
     page,
   }) => {
     const { file } = await start(page, autosave);
-    if (what === 'bend') await showBend(page);
+
+    if (what === 'bend') {
+      await showBend(page);
+    }
+
     const { zoom } = await viewOf(page);
     const [at, place] = [await centre(page, what), await onSheet(page, what)];
+
     await setDelay(page, delay);
     await plus(page);
     await page.mouse.move(at.x, at.y);
     await page.mouse.down();
     const near = by(at, 48 * zoom);
+
     await lead(page, at, near, 200);
-    if (how.startsWith('неподвижно')) await holds(1500, () => shownX(page), 'Diagram 1');
-    else {
+
+    if (how.startsWith('неподвижно')) {
+      await holds(1500, () => shownX(page), 'Diagram 1');
+    } else {
       await lead(page, near, at, 850);
       await lead(page, at, near, 850);
     }
+
     // создание уже кончилось на диске, а кнопка ещё нажата
     await expect(items(page)).toHaveCount(2, { timeout: 10_000 });
     await holds(500, () => shownX(page), 'Diagram 1');
@@ -213,14 +264,17 @@ for (const [what, autosave, delay, how] of [
     await expectMoved(page, what, place, 96);
     await nodeByName(page, 'Beta').click();
     await expect(nodeByName(page, 'Beta')).toHaveAttribute('data-selected', 'true');
+
     if (!autosave) {
       await expectState(page, 'dirty');
       expect(await written(page, file, what)).toEqual(P0[what]);
       await saveButton(page).click();
     }
+
     await expect.poll(() => written(page, file, what)).toEqual(by(P0[what], 96));
     expect(await shownX(page)).toBe('Diagram 1');
   });
+}
 
 const GESTURES: Record<string, (page: Page) => Promise<void>> = {
   'щелчок по пустому листу': (page) => blank(page),
@@ -229,6 +283,7 @@ const GESTURES: Record<string, (page: Page) => Promise<void>> = {
     const alpha = (await nodeByName(page, 'Alpha').boundingBox())!;
     const beta = (await nodeByName(page, 'Beta').boundingBox())!;
     const from = { x: Math.max(box.x + 5, alpha.x - 30), y: Math.max(box.y + 5, alpha.y - 30) };
+
     await page.keyboard.down('Shift');
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
@@ -241,6 +296,7 @@ const GESTURES: Record<string, (page: Page) => Promise<void>> = {
     const at = await centre(page, 'node');
     const place = await onSheet(page, 'node');
     const { zoom } = await viewOf(page);
+
     await page.mouse.move(at.x, at.y);
     await page.mouse.down();
     await lead(page, at, by(at, 48 * zoom), 200);
@@ -250,6 +306,7 @@ const GESTURES: Record<string, (page: Page) => Promise<void>> = {
   },
   'кнопка на узле неподвижна 1,5 с': async (page) => {
     const at = await centre(page, 'node');
+
     await page.mouse.move(at.x, at.y);
     await page.mouse.down();
     // предел нажатия без движения - 1 с: Z открыта ещё до отпускания
@@ -257,10 +314,12 @@ const GESTURES: Record<string, (page: Page) => Promise<void>> = {
     await page.mouse.up();
   },
 };
-for (const name of Object.keys(GESTURES))
+
+for (const name of Object.keys(GESTURES)) {
   test(`S-9 (${name}): правки нет, открыта новая схема`, async ({ page }) => {
     const { file } = await start(page, true);
     const before = await fileText(page, file);
+
     await plus(page);
     await GESTURES[name]!(page);
     await expect.poll(() => shownX(page)).toBe('Diagram 2');
@@ -270,15 +329,20 @@ for (const name of Object.keys(GESTURES))
     await expectState(page, 'saved');
     expect(await fileText(page, file)).toBe(before);
   });
+}
 
-for (const refused of [false, true])
+for (const refused of [false, true]) {
   test(`S-10 (${refused ? 'создание отказано' : 'X осталась открытой'}): следующее создание начинается заново`, async ({
     page,
   }) => {
     const { file } = await start(page, true);
     const { zoom } = await viewOf(page);
     const at = await centre(page, 'node');
-    if (refused) await failNextWrite(page);
+
+    if (refused) {
+      await failNextWrite(page);
+    }
+
     await plus(page);
     await page.mouse.move(at.x, at.y);
     await page.mouse.down();
@@ -287,6 +351,7 @@ for (const refused of [false, true])
     await expect.poll(() => written(page, file, 'node')).toEqual(by(P0.node, 96));
     await expectState(page, 'saved');
     expect(await shownX(page)).toBe('Diagram 1');
+
     if (refused) {
       await expect(items(page)).toHaveCount(1);
       await expect(page.getByRole('alert')).toHaveCount(1);
@@ -296,13 +361,16 @@ for (const refused of [false, true])
       await plus(page);
       await expect(field(page)).toHaveValue('Diagram 3');
     }
+
     await page.keyboard.press('Enter');
     const all = refused ? ['Diagram 1', 'Diagram 2'] : ['Diagram 1', 'Diagram 2', 'Diagram 3'];
+
     await expect.poll(() => shownX(page)).toBe(all.at(-1));
     expect(await names(page)).toEqual(all);
     await expect(nodes(page)).toHaveCount(0);
     expect(await written(page, file, 'node')).toEqual(by(P0.node, 96));
   });
+}
 
 test('S-16 (мышь): вторая кнопка посреди перетаскивания не открывает новую схему, сдвиг цел', async ({
   page,
@@ -310,6 +378,7 @@ test('S-16 (мышь): вторая кнопка посреди перетаск
   const { file } = await start(page, true);
   const { zoom } = await viewOf(page);
   const at = await centre(page, 'node');
+
   await plus(page);
   await page.mouse.move(at.x, at.y);
   await page.mouse.down();
@@ -327,13 +396,14 @@ test('S-16 (мышь): вторая кнопка посреди перетаск
 });
 
 // Отпустили первой правую - браузер не присылает `click` и без «+»; первой левую - присылает.
-for (const first of ['right', 'left'] as const)
+for (const first of ['right', 'left'] as const) {
   test(`S-16 (мышь): левая и правая нажаты неподвижно дольше 1 с, первой отпущена ${first === 'right' ? 'правая: открыта новая схема' : 'левая: щелчок «К проектам» не потерян'}`, async ({
     page,
   }) => {
     await start(page, true);
     await plus(page);
     const back = (await tid(page, 'btn-back').boundingBox())!;
+
     await page.mouse.move(back.x + back.width / 2, back.y + back.height / 2);
     await page.mouse.down();
     await page.mouse.down({ button: 'right' });
@@ -342,9 +412,12 @@ for (const first of ['right', 'left'] as const)
     await page.mouse.up({ button: first });
     await holds(300, () => shownX(page), 'Diagram 1');
     await page.mouse.up({ button: first === 'right' ? 'left' : 'right' });
-    if (first === 'left') await expect(tid(page, 'project-row')).toHaveCount(1);
-    else {
+
+    if (first === 'left') {
+      await expect(tid(page, 'project-row')).toHaveCount(1);
+    } else {
       await expect.poll(() => shownX(page)).toBe('Diagram 2');
       await expect(field(page)).toHaveCount(0);
     }
   });
+}

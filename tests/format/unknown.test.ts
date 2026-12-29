@@ -66,7 +66,10 @@ describe('П2: незнакомые поля схемы сохраняются �
 
   it('и в разобранной модели они есть на всех уровнях (не только в тексте)', () => {
     const model = mustParseSchema(UNKNOWN_FIELDS);
-    for (const [path, expected] of UNKNOWN_AT) expect(at(model, path)).toEqual(expected);
+
+    for (const [path, expected] of UNKNOWN_AT) {
+      expect(at(model, path)).toEqual(expected);
+    }
   });
 
   it('порядок элементов массива внутри незнакомого поля не меняется', () => {
@@ -103,9 +106,11 @@ describe('П2: незнакомое поле со скалярным масси�
     >;
     // chat-overview: добавляем незнакомое поле на нужный уровень
     const holder = (level === '' ? doc : at(doc, level)) as Record<string, unknown>;
+
     holder['x-scalars'] = SCALARS;
     const out: unknown = JSON.parse(serializeSchema(mustParseSchema(JSON.stringify(doc))));
     const path = level === '' ? 'x-scalars' : `${level}.x-scalars`;
+
     expect(at(out, path)).toEqual(SCALARS);
     expect(out).toEqual(doc);
   });
@@ -113,6 +118,7 @@ describe('П2: незнакомое поле со скалярным масси�
   it('props узла: произвольные значения не теряются (в том числе вложенные)', () => {
     const doc = JSON.parse(readFixture('good', 'unicode-and-values.schema.json')) as unknown;
     const out: unknown = JSON.parse(serializeSchema(mustParseSchema(JSON.stringify(doc))));
+
     expect(at(out, 'nodes.2.props.nested.a.b.c.2.d')).toBe('e');
     expect(at(out, 'nodes.2.props.ключ')).toBe('значение');
     expect(at(out, 'nodes.2.props.empty')).toEqual({});
@@ -126,8 +132,12 @@ describe('П2: незнакомые поля переживают операци
 
   const assertUnknownIntact = (model: unknown, except: string[] = []) => {
     const out: unknown = JSON.parse(serializeSchema(model as ReturnType<typeof mustParseSchema>));
+
     for (const [path, expected] of UNKNOWN_AT) {
-      if (except.some((e) => path.startsWith(e))) continue;
+      if (except.some((e) => path.startsWith(e))) {
+        continue;
+      }
+
       expect(at(out, path)).toEqual(expected);
     }
   };
@@ -158,8 +168,10 @@ describe('П2: незнакомые поля переживают операци
 
   it('перемещение узла сохраняет незнакомое поле его раскладки', () => {
     const moved = produce(base, (d) => moveNodes(d, [{ id: 'n_a', x: 99, y: 98 }]));
+
     assertUnknownIntact(moved);
     const out: unknown = JSON.parse(serializeSchema(moved));
+
     expect(at(out, 'layout.nodes.n_a.x')).toBe(99);
     expect(at(out, 'layout.nodes.n_a.y')).toBe(98);
   });
@@ -190,6 +202,7 @@ describe('П2: поле с именем из Object.prototype не теряет�
   it.each(CASES)('поле %s на уровне «%s»', (key, _label, level) => {
     const doc = JSON.parse(readFixture('good', 'chat-overview.schema.json')) as Doc;
     const holder = level === '' ? doc : sub(doc, level);
+
     Object.defineProperty(holder, key, {
       value: { v: 1 },
       enumerable: true,
@@ -197,11 +210,13 @@ describe('П2: поле с именем из Object.prototype не теряет�
       writable: true,
     });
     const text = JSON.stringify(doc);
+
     expect(text).toContain(JSON.stringify(key));
 
     const written = serializeSchema(mustParseSchema(text));
     const out = JSON.parse(written) as unknown; // запись обязана оставаться корректным JSON
     const target = level === '' ? out : at(out, level);
+
     expect(Object.hasOwn(target as object, key)).toBe(true);
     expect((Object.getOwnPropertyDescriptor(target, key)?.value as Doc).v).toBe(1);
   });
@@ -214,6 +229,7 @@ describe('П2: поле с именем из Object.prototype не теряет�
       .replaceAll('e_ws', 'valueOf');
     const written = serializeSchema(mustParseSchema(text));
     const out = JSON.parse(written) as unknown;
+
     expect(Object.keys(sub(out, 'layout.nodes'))).toEqual(['hasOwnProperty', 'toString']);
     expect(Object.keys(sub(out, 'layout.edges'))).toEqual(['valueOf']);
     expect(at(out, 'layout.nodes.hasOwnProperty.x')).toBe(72);
@@ -228,6 +244,7 @@ describe('П2: ключ __proto__ отклоняется разбором (ре�
 
   const withKey = (text: string, anchor: string): string => {
     expect(text.split(anchor).length).toBe(2); // якорь встречается ровно один раз
+
     return text.replace(anchor, `${anchor}\n"__proto__": {"v": 1},`);
   };
 
@@ -248,8 +265,10 @@ describe('П2: ключ __proto__ отклоняется разбором (ре�
   it.each(CASES)('%s: ok=false, reserved_key с путём до ключа', (_level, kind, text, path) => {
     expect(text).toContain('"__proto__"');
     const result = appParse(kind, text);
+
     expect(result.ok).toBe(false);
     const errors = result.ok ? [] : result.errors;
+
     expect(errors).toContainEqual(expect.objectContaining({ code: 'reserved_key', path }));
   });
 
@@ -263,6 +282,7 @@ describe('П2: ключ __proto__ отклоняется разбором (ре�
 
   it.each(NESTED)('%s: ok=false, reserved_key с путём до ключа', (_level, where, path) => {
     const doc = JSON.parse(SCHEMA_TEXT) as Doc;
+
     Object.defineProperty(sub(doc, where), '__proto__', {
       value: { v: 1 },
       enumerable: true,
@@ -270,10 +290,13 @@ describe('П2: ключ __proto__ отклоняется разбором (ре�
       writable: true,
     });
     const text = JSON.stringify(doc);
+
     expect(text).toContain('"__proto__"');
     const result = appParse('schema', text);
+
     expect(result.ok).toBe(false);
     const errors = result.ok ? [] : result.errors;
+
     expect(errors).toContainEqual(expect.objectContaining({ code: 'reserved_key', path }));
   });
 
@@ -286,11 +309,14 @@ describe('П2: ключ __proto__ отклоняется разбором (ре�
     'соседнее имя %s не отклоняется и сохраняется',
     (key) => {
       const doc = JSON.parse(SCHEMA_TEXT) as Doc;
+
       doc[key] = { v: 1 };
       sub(doc, 'nodes.1.props')[key] = { v: 2 };
       const result = appParse('schema', JSON.stringify(doc));
+
       expect(result.ok).toBe(true);
       const out: unknown = JSON.parse(serializeSchema(mustParseSchema(JSON.stringify(doc))));
+
       expect(at(out, `${key}.v`)).toBe(1);
       expect(at(out, `nodes.1.props.${key}.v`)).toBe(2);
     },
@@ -302,6 +328,7 @@ describe('П2: незнакомые поля project.json', () => {
 
   it('на верхнем уровне и в записи схемы', () => {
     const out: unknown = JSON.parse(serializeProject(mustParseProject(text)));
+
     expect(at(out, 'Zeta')).toBe(1);
     expect(at(out, 'x-sync.remote')).toBeNull();
     expect(at(out, 'schemas.0.x-order')).toBe(1);
@@ -317,6 +344,7 @@ describe('П3: узел и связь незнакомого типа', () => {
 
   it('читаются и пишутся без потерь, типы и props сохранены дословно', () => {
     const model = mustParseSchema(text);
+
     expect(model.nodes.map((n) => n.type)).toEqual([
       'quantum-bus',
       'Service',
@@ -328,6 +356,7 @@ describe('П3: узел и связь незнакомого типа', () => {
     expect(model.kind).toBe('sequence');
     expect(serializeSchema(model)).toBe(text);
     const out: unknown = JSON.parse(serializeSchema(model));
+
     expect(at(out, 'nodes.0.props.qubits')).toBe(64);
     expect(at(out, 'nodes.0.props.vendor.name')).toBe('Acme');
     expect(at(out, 'edges.0.props.speed')).toBe('slow');
@@ -342,6 +371,7 @@ describe('П3: узел и связь незнакомого типа', () => {
       removeNodes(d, ['n_up']);
     });
     const out: unknown = JSON.parse(serializeSchema(after));
+
     expect(at(out, 'nodes.0')).toEqual(at(JSON.parse(text), 'nodes.0'));
     expect(at(out, 'nodes.0.type')).toBe('quantum-bus');
     expect(at(out, 'edges.0.type')).toBe('carrier-pigeon');
@@ -352,20 +382,28 @@ describe('П3: узел и связь незнакомого типа', () => {
       expect(isNodeTypeKey(key)).toBe(false);
       expect(() => getNodeType(key)).not.toThrow();
       const def = getNodeType(key);
+
       expect(typeof def.label).toBe('string');
       expect(def.fields).toBeDefined();
     }
+
     for (const key of ['carrier-pigeon', 'hasOwnProperty', 'toString', '__proto__', '']) {
       expect(isEdgeTypeKey(key)).toBe(false);
       expect(() => getEdgeType(key)).not.toThrow();
     }
+
     expect(getEdgeType('carrier-pigeon').label).toBe('carrier-pigeon');
   });
 
   it('обобщённое описание не совпадает ни с одним известным типом', () => {
     const generic = getNodeType('quantum-bus');
-    for (const key of NODE_TYPE_KEYS) expect(getNodeType(key)).not.toBe(generic);
-    for (const key of EDGE_TYPE_KEYS)
+
+    for (const key of NODE_TYPE_KEYS) {
+      expect(getNodeType(key)).not.toBe(generic);
+    }
+
+    for (const key of EDGE_TYPE_KEYS) {
       expect(getEdgeType(key)).not.toBe(getEdgeType('carrier-pigeon'));
+    }
   });
 });

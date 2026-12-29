@@ -60,18 +60,21 @@ export const MISSING_LABELS: { readonly [K in ContractFormKey]: Readonly<Record<
 export function firstControlKey(form: ContractFormKey, raw: Raw): string {
   const controls = REQUIRED_CONTROLS[form];
   const blank = controls.find((p) => str(getAt(raw, p)).trim() === '') ?? controls[0];
+
   return JSON.stringify(blank ?? []);
 }
 
 function Common() {
   const nodes = useEditSelect((d) => {
     const [fromRole, toRole] = rolesOf(d.edge);
+
     return [
       { node: d.edge.from.name, key: 'from', role: fromRole },
       { node: d.edge.to.name, key: 'to', role: toRole },
     ];
   });
   const { t } = useEditCommands();
+
   return (
     <>
       <TextField path={['title']} label={t('form.title')} />
@@ -99,6 +102,7 @@ const Section = ({ title, children }: { title: string; children: ReactNode }) =>
 
 function CodeCards({ path }: { path: ContractPath }) {
   const { t } = useEditCommands();
+
   return (
     <PartCards
       path={path}
@@ -120,6 +124,7 @@ function CodeCards({ path }: { path: ContractPath }) {
 function Direction({ path }: { path: ContractPath }) {
   const names = useEditSelect((d) => ({ from: d.edge.from.name, to: d.edge.to.name }));
   const { t } = useEditCommands();
+
   return (
     <SegField
       path={path}
@@ -138,6 +143,7 @@ type Slots = { common: ReactNode };
 const FORM_EDITORS: { readonly [K in ContractFormKey]: (slots: Slots) => ReactNode } = {
   http: function Http({ common }: Slots) {
     const { t } = useEditCommands();
+
     return (
       <>
         <PickField path={['method']} label={t('form.method')} options={rawOptions(HTTP_METHODS)} />
@@ -180,6 +186,7 @@ const FORM_EDITORS: { readonly [K in ContractFormKey]: (slots: Slots) => ReactNo
   },
   grpc: function Grpc({ common }: Slots) {
     const { t } = useEditCommands();
+
     return (
       <>
         <TextField path={['service']} label={t('form.service')} mono />
@@ -225,6 +232,7 @@ const FORM_EDITORS: { readonly [K in ContractFormKey]: (slots: Slots) => ReactNo
       getAt(d.raw, ['message', 'direction']) === 'backward' ? 'forward' : 'backward',
     );
     const { t } = useEditCommands();
+
     return (
       <>
         <TextField path={['path']} label={t('form.wsPath')} mono />
@@ -262,6 +270,7 @@ const FORM_EDITORS: { readonly [K in ContractFormKey]: (slots: Slots) => ReactNo
     const queued = useEditSelect((d) => d.queue !== null);
     const duplicateMessage = useEditSelect((d) => d.duplicateMessage);
     const { t } = useEditCommands();
+
     return (
       <>
         <QueueNotices />
@@ -297,6 +306,7 @@ const FORM_EDITORS: { readonly [K in ContractFormKey]: (slots: Slots) => ReactNo
   },
   data: function Data({ common }: Slots) {
     const { t } = useEditCommands();
+
     return (
       <>
         <SegField
@@ -326,6 +336,7 @@ const FORM_EDITORS: { readonly [K in ContractFormKey]: (slots: Slots) => ReactNo
   },
   generic: function Generic({ common }: Slots) {
     const { t } = useEditCommands();
+
     return (
       <>
         <TextField path={['operation']} label={t('form.operationName')} mono />
@@ -358,6 +369,7 @@ export const ContractEditor = memo(
     const { t } = useEditCommands();
     const Form = FORM_EDITORS[form];
     const what = missing.map((m) => t(MISSING_LABELS[form][m] ?? m).toLowerCase()).join(', ');
+
     return (
       <div data-testid="contract-editor" className="flex flex-col gap-4">
         {missing.length === 0 ? null : (
@@ -397,12 +409,14 @@ export function EditorHost({
     [commandsFor, edgeId, contractId, t],
   );
   const [source] = useState(() => createEditDataSource(data));
+
   // новые данные видны читающим уже в этом проходе (поле ввода получает значение вместе с нажатием), подписчикам
   // сообщается после коммита: перерисовываются только те, чей срез изменился
   source.put(data);
   useLayoutEffect(() => {
     source.notify();
   }, [source, data]);
+
   return (
     <EditCommandsContext.Provider value={commands}>
       <EditDataContext.Provider value={source}>

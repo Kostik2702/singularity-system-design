@@ -42,6 +42,7 @@ const NONE_RENEWED: ReadonlyMap<string, number> = new Map();
 export function createFlowNodes(spoken: SpokenNames = currentLanguage): FlowNodes {
   let entries = new Map<string, NodeEntry>();
   let previous: SchemaFlowNode[] = [];
+
   return (schema, selectedIds, dragged = NO_DRAG, renewed = NONE_RENEWED) => {
     const next = new Map<string, NodeEntry>();
     const flows = schema.nodes.map((node) => {
@@ -49,6 +50,7 @@ export function createFlowNodes(spoken: SpokenNames = currentLanguage): FlowNode
       const selected = selectedIds.has(node.id);
       const renewal = renewed.get(node.id) ?? 0;
       const entry = entries.get(node.id);
+
       if (
         entry !== undefined &&
         entry.name === node.name &&
@@ -59,17 +61,25 @@ export function createFlowNodes(spoken: SpokenNames = currentLanguage): FlowNode
         entry.renewal === renewal
       ) {
         next.set(node.id, entry);
+
         return entry.flow;
       }
+
       const flow = buildFlowNode(node, { x, y }, selected, spoken);
+
       next.set(node.id, { name: node.name, type: node.type, x, y, selected, renewal, flow });
+
       return flow;
     });
+
     entries = next;
+
     if (flows.length === previous.length && flows.every((flow, i) => flow === previous[i])) {
       return previous;
     }
+
     previous = flows;
+
     return flows;
   };
 }
@@ -81,6 +91,7 @@ function buildFlowNode(
   spoken: SpokenNames,
 ): SchemaFlowNode {
   const height = nodeHeight(node.type);
+
   return {
     id: node.id,
     type: FLOW_NODE_TYPE,

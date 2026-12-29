@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+
 export const FIX = path.join(here, 'fixtures');
 const SCHEMA_DIR = path.resolve(here, '../../../schema');
 
@@ -25,5 +26,6 @@ const run = (v: typeof contracts, value: unknown): Verdict => ({
   valid: v(value) as boolean,
   messages: (v.errors ?? []).map((e) => `${e.instancePath || '/'} ${e.message ?? ''}`),
 });
+
 export const ajvContracts = (value: unknown): Verdict => run(contracts, value);
 export const ajvSchema = (value: unknown): Verdict => run(schema, value);

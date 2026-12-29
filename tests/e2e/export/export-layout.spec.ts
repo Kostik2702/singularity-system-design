@@ -56,6 +56,7 @@ test.describe('Окно экспорта: вёрстка', () => {
     await openExportDialog(page);
     expect(page.viewportSize()).toEqual({ width: 1440, height: 900 });
     const panel = await boxOf(tid(page, 'export-panel'));
+
     expect(panel.width).toBeCloseTo(600, 0);
     // контроль: маркер стоит на панели, а не на её части — внутри панели лежат и окно с содержимым, и строка папки
     await expect(tid(page, 'export-panel').getByTestId('export-destination-row')).toBeVisible();
@@ -68,12 +69,14 @@ test.describe('Окно экспорта: вёрстка', () => {
     const row = await boxOf(tid(page, 'export-destination-row'));
     const folder = await boxOf(tid(page, 'export-folder'));
     const button = await boxOf(tid(page, 'export-choose-folder'));
+
     expect(folder.height, 'контроль: путь короткий, в одну строку').toBeLessThan(row.height + 1);
     // по вертикали рамки пути и кнопки пересекаются: кнопка не ушла под путь
     expect(button.y).toBeLessThan(folder.y + folder.height);
     expect(folder.y).toBeLessThan(button.y + button.height);
     // по горизонтали кнопка целиком правее пути
     expect(button.x).toBeGreaterThanOrEqual(folder.x + folder.width - 0.5);
+
     // обе рамки лежат внутри строки
     for (const b of [folder, button]) {
       expect(b.y).toBeGreaterThanOrEqual(row.y - 0.5);
@@ -87,6 +90,7 @@ test.describe('Окно экспорта: вёрстка', () => {
     await openSeeded(page, 'Long', 'Схема');
     await openExportDialog(page);
     const folderEl = tid(page, 'export-folder');
+
     await expect(folderEl).toContainText(LONG_FOLDER);
     const panel = await boxOf(tid(page, 'export-panel'));
     const row = await boxOf(tid(page, 'export-destination-row'));
@@ -94,6 +98,7 @@ test.describe('Окно экспорта: вёрстка', () => {
     const button = await boxOf(tid(page, 'export-choose-folder'));
     // контроль: путь действительно длинный — переносится на несколько строк
     const lineHeight = await folderEl.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
+
     expect(folder.height, 'контроль: путь занял больше одной строки').toBeGreaterThan(
       lineHeight * 1.5,
     );
@@ -110,6 +115,7 @@ test.describe('Окно экспорта: вёрстка', () => {
       scroll: el.scrollWidth,
       client: el.clientWidth,
     }));
+
     expect(overflow.scroll).toBeLessThanOrEqual(overflow.client);
   });
 
@@ -118,6 +124,7 @@ test.describe('Окно экспорта: вёрстка', () => {
     await page.setViewportSize({ width: 500, height: 900 });
     await openExportDialog(page);
     const panel = await boxOf(tid(page, 'export-panel'));
+
     expect(panel.width).toBeLessThanOrEqual(500);
     expect(panel.x).toBeGreaterThanOrEqual(-0.5);
     expect(panel.x + panel.width).toBeLessThanOrEqual(500.5);

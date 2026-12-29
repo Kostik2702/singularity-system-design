@@ -78,28 +78,46 @@ export function SessionView({
   const [exportOpen, setExportOpen] = useState(false);
   const onExportOpen = useCallback((open: boolean) => {
     // "Export" begins something: a way out of the project chosen before it is off (SSD-949)
-    if (open) somethingBegun();
+    if (open) {
+      somethingBegun();
+    }
+
     setExportOpen(open);
   }, []);
   // "Export" was pressed while another schema was on its way: it is of that one, and of none that did not come
   const [exportWaits, setExportWaits] = useState(false);
+
   if (model.switching) {
-    if (exportOpen && !exportWaits) setExportWaits(true);
+    if (exportOpen && !exportWaits) {
+      setExportWaits(true);
+    }
   } else if (exportWaits) {
     setExportWaits(false);
-    if (model.missed) onExportOpen(false);
+
+    if (model.missed) {
+      onExportOpen(false);
+    }
   }
-  if (exportOpen && session === null) onExportOpen(false);
+
+  if (exportOpen && session === null) {
+    onExportOpen(false);
+  }
+
   // from the press, the loading of the window and its failure included (SSD-905)
   useEffect(() => (exportOpen ? holdOpen?.() : undefined), [exportOpen, holdOpen]);
   // Where the focus was going inside the column when the schema changed: a fast disk opens the new one between the blur
   // of a field and the focus of what comes next, and the project button of the new top bar takes it on the way (SSD-878).
   const headingRef = useRef<HTMLElement | null>(null);
   const key = session?.key;
+
   useEffect(() => {
-    if (headingRef.current?.isConnected) headingRef.current.focus({ preventScroll: true });
+    if (headingRef.current?.isConnected) {
+      headingRef.current.focus({ preventScroll: true });
+    }
+
     headingRef.current = null;
   }, [key]);
+
   return (
     <EditorFrame
       left={
@@ -108,6 +126,7 @@ export function SessionView({
             className="contents"
             onBlurCapture={(event) => {
               const to = event.relatedTarget;
+
               headingRef.current =
                 to instanceof HTMLElement && event.currentTarget.contains(to) ? to : null;
             }}
@@ -128,7 +147,9 @@ export function SessionView({
                 session === null
                   ? undefined
                   : (type) => {
-                      if (!model.addLater?.({ type })) addRef.current?.(type);
+                      if (!model.addLater?.({ type })) {
+                        addRef.current?.(type);
+                      }
                     }
               }
             />
@@ -176,6 +197,7 @@ function afterPaint(run: () => void): () => void {
   const frame = requestAnimationFrame(() => {
     timer = setTimeout(run, 0);
   });
+
   return () => {
     cancelAnimationFrame(frame);
     clearTimeout(timer);
@@ -217,13 +239,20 @@ function ViewSwitch(props: SessionViewProps & Kept) {
   const entering = useRef(false);
 
   useEffect(() => {
-    if (!state.holdSheet) return;
+    if (!state.holdSheet) {
+      return;
+    }
+
     return afterPaint(() => setState((s) => ({ ...s, holdSheet: false })));
   }, [state.holdSheet]);
 
   const exit = useCallback(() => {
     const was = current.current;
-    if (was.kind !== 'contracts') return;
+
+    if (was.kind !== 'contracts') {
+      return;
+    }
+
     current.current = { kind: 'schema' };
     // the document is let go before the sheet takes its memory back (3.4); the selection is the one the view had
     session.contracts.leave();
@@ -234,7 +263,10 @@ function ViewSwitch(props: SessionViewProps & Kept) {
 
   const enter = useCallback(
     (selection: ContractSelection, viewport: Viewport) => {
-      if (entering.current || current.current.kind === 'contracts') return;
+      if (entering.current || current.current.kind === 'contracts') {
+        return;
+      }
+
       entering.current = true;
       // the read of the file goes on while the code of the view comes and the sheet goes
       // a failed chunk of the session part fails `loadContractsView` too, which reports it
@@ -250,8 +282,10 @@ function ViewSwitch(props: SessionViewProps & Kept) {
         }));
         onContracts(session.key);
       };
-      if (viewCodeLoaded) show();
-      else
+
+      if (viewCodeLoaded) {
+        show();
+      } else {
         loadContractsView().then(
           () => {
             viewCodeLoaded = true;
@@ -263,6 +297,7 @@ function ViewSwitch(props: SessionViewProps & Kept) {
             model.report({ kind: 'viewFailed' });
           },
         );
+      }
     },
     [session, model, onContracts],
   );
@@ -337,6 +372,7 @@ const blockedOf = (state: EditorState): EntryBlocked => {
 const InspectorPane = memo(function InspectorPane({ store, ...props }: InspectorPaneProps) {
   const { schema, selection, entry } = useInspectorView(store);
   const blocked = useSyncExternalStore(store.subscribe, () => blockedOf(store.getState()));
+
   return (
     <Inspector
       schema={schema}
@@ -414,8 +450,12 @@ function SchemaBranch({
   });
   const selectAll = useCallback(() => {
     // while the sheet is being switched the store is the old one's: nothing to select there
-    if (busy) return;
+    if (busy) {
+      return;
+    }
+
     const { schema, select } = store.getState();
+
     select({
       nodes: schema.nodes.map((node) => node.id),
       edges: schema.edges.map((edge) => edge.id),
@@ -426,20 +466,33 @@ function SchemaBranch({
   const stepWithMessage = (step: 'undo' | 'redo') => {
     const state = store.getState();
     const scope = step === 'undo' ? state.undoScope : state.redoScope;
+
     // no step (the sheet is being switched, a reversal waits for the contracts): nothing to announce
-    if (!commands[step]()) return;
-    if (scope?.kind !== 'contracts' && scope?.kind !== 'reversal') return;
+    if (!commands[step]()) {
+      return;
+    }
+
+    if (scope?.kind !== 'contracts' && scope?.kind !== 'reversal') {
+      return;
+    }
+
     // after the step: a reversal reads as the edge now is, "back to A → B" after an undo, "now B → A" after a redo
     const label = edgesLabel(store.getState().schema, scope.edges);
     const key = ANNOUNCEMENT_KEYS[scope.kind][step];
+
     setAnnouncement((previous) => ({
       id: (previous?.id ?? 0) + 1,
       text: t(key, { edge: label }),
     }));
   };
+
   useEffect(() => {
-    if (announcement === null) return;
+    if (announcement === null) {
+      return;
+    }
+
     const timer = setTimeout(() => setAnnouncement(null), ANNOUNCEMENT_MS);
+
     return () => clearTimeout(timer);
   }, [announcement]);
 
@@ -460,18 +513,21 @@ function SchemaBranch({
 
   // `inert` takes the focus off only at the next frame: a key before it would still reach the node
   useLayoutEffect(() => {
-    if (busy && sheetRef.current?.contains(document.activeElement))
+    if (busy && sheetRef.current?.contains(document.activeElement)) {
       (document.activeElement as HTMLElement).blur();
+    }
   }, [busy]);
 
   // The handler keeps its identity: the inspector is memoised on it.
   const latest = useRef({ canvas, onEnterContracts, addNode: commands.addNode });
+
   useEffect(() => {
     latest.current = { canvas, onEnterContracts, addNode: commands.addNode };
   });
   // the palette stands above the key: it adds to the sheet that is open at the moment of the press
   useLayoutEffect(() => {
     addRef.current = commands.addNode;
+
     return () => {
       addRef.current = null;
     };
@@ -484,13 +540,21 @@ function SchemaBranch({
 
   // the types of the palette chosen while this schema was being created or renamed
   useEffect(() => {
-    if (model.busy) return;
-    for (const { type, at } of takeLater?.(session.key) ?? []) latest.current.addNode(type, at);
+    if (model.busy) {
+      return;
+    }
+
+    for (const { type, at } of takeLater?.(session.key) ?? []) {
+      latest.current.addNode(type, at);
+    }
   }, [model.busy, takeLater, session.key]);
 
   // back from the contracts view: the button that led there takes the focus (FR-119)
   useEffect(() => {
-    if (returns === 0) return;
+    if (returns === 0) {
+      return;
+    }
+
     document.querySelector<HTMLElement>('[data-testid="contracts-entry"]')?.focus();
   }, [returns]);
 
@@ -522,14 +586,21 @@ function SchemaBranch({
           // the title block needs this much not to lie on the red bars (SSD-914)
           className="flex min-h-28 flex-1 flex-col"
           onDragOver={(event) => {
-            if (!acceptsNodeDrag(event) || !model.takesLater?.()) return;
+            if (!acceptsNodeDrag(event) || !model.takesLater?.()) {
+              return;
+            }
+
             event.preventDefault();
             event.dataTransfer.dropEffect = 'copy';
           }}
           onDropCapture={(event) => {
             const type = event.dataTransfer.getData(NODE_TYPE_MIME);
             const at = { x: event.clientX, y: event.clientY };
-            if (type === '' || !model.addLater?.({ type, at })) return;
+
+            if (type === '' || !model.addLater?.({ type, at })) {
+              return;
+            }
+
             event.preventDefault();
             event.stopPropagation();
           }}

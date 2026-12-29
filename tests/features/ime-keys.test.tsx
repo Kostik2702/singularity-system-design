@@ -25,7 +25,9 @@ afterEach(cleanup);
 /** Всё, что поле успело запустить, доходит до хранилища: у MemoryStorage своих задержек нет. */
 const settle = () =>
   act(async () => {
-    for (let i = 0; i < 20; i++) await new Promise((resolve) => setTimeout(resolve, 0));
+    for (let i = 0; i < 20; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
   });
 
 interface Opened {
@@ -40,6 +42,7 @@ interface Opened {
 
 async function openProject(): Promise<Opened> {
   const storage = new ScriptedStorage(new MemoryStorage());
+
   render(
     <AppContextProvider value={fakeAppContext({ storage, projectsRoot: ROOT })}>
       <ProjectsScreen onOpen={() => {}} />
@@ -48,18 +51,27 @@ async function openProject(): Promise<Opened> {
   await screen.findByTestId('projects-empty');
   await userEvent.click(screen.getByTestId('create-project'));
   const manifest = (path: string) => path.endsWith('/project.json');
+
   return {
     input: screen.getByLabelText<HTMLInputElement>('Project name'),
     async done() {
       await settle();
       const { inner } = storage;
-      if (!(await inner.exists(ROOT))) return [];
+
+      if (!(await inner.exists(ROOT))) {
+        return [];
+      }
+
       const names: string[] = [];
+
       for (const entry of await inner.list(ROOT)) {
         const file = inner.join(ROOT, entry.name, 'project.json');
-        if (await inner.exists(file))
+
+        if (await inner.exists(file)) {
           names.push((JSON.parse(await inner.readText(file)) as { name: string }).name);
+        }
       }
+
       return names;
     },
     attempts: () =>
@@ -76,12 +88,19 @@ async function openSchema(button: 'New diagram' | 'Rename'): Promise<Opened> {
   const run = async (command: string) => {
     attempts++;
     await Promise.resolve();
-    if (refused) return false;
+
+    if (refused) {
+      return false;
+    }
+
     done.push(command);
+
     return true;
   };
+
   function Panel() {
     const [schemas, setSchemas] = useState([{ id: 'a', file: 'schemas/a.json', name: 'Заказы' }]);
+
     return (
       <SchemaList
         schemas={schemas}
@@ -90,23 +109,34 @@ async function openSchema(button: 'New diagram' | 'Rename'): Promise<Opened> {
         onDelete={() => false}
         onCreate={async (name) => {
           const ok = await run(name);
-          if (ok) setSchemas((all) => [...all, { id: 'b', file: 'schemas/b.json', name }]);
+
+          if (ok) {
+            setSchemas((all) => [...all, { id: 'b', file: 'schemas/b.json', name }]);
+          }
+
           return ok;
         }}
         onRename={async (id, name) => {
           const ok = await run(name);
-          if (ok) setSchemas((all) => all.map((s) => (s.id === id ? { ...s, name } : s)));
+
+          if (ok) {
+            setSchemas((all) => all.map((s) => (s.id === id ? { ...s, name } : s)));
+          }
+
           return ok;
         }}
       />
     );
   }
+
   render(<Panel />);
   await userEvent.click(screen.getByRole('button', { name: button }));
+
   return {
     input: screen.getByLabelText<HTMLInputElement>('Diagram name'),
     async done() {
       await settle();
+
       return done;
     },
     attempts: () => attempts,
@@ -147,8 +177,10 @@ describe('SSD-863 клавиши составного ввода', () => {
     'S-1 %s, %s: Enter команду не выполняет, действие клавиши не отменено',
     async (_field, _sign, open, ime) => {
       const { input, done } = await open();
+
       type(input, '日本');
       const kept = enter(input, ime);
+
       expect(await done()).toEqual([]);
       expectOpen(input, '日本');
       expect(kept).toBe(true);
@@ -159,6 +191,7 @@ describe('SSD-863 клавиши составного ввода', () => {
     'S-2 %s: Enter ввода в пустом поле ошибку не показывает, обычный показывает',
     async (_field, open) => {
       const { input, done } = await open();
+
       type(input, '');
       enter(input, { keyCode: 229 });
       expect(screen.queryByText('Enter a name')).toBeNull();
@@ -173,8 +206,10 @@ describe('SSD-863 клавиши составного ввода', () => {
     'S-3 переименование схемы, %s: Esc ввода оставляет поле открытым',
     async (_s, ime) => {
       const { input, done } = await RENAME_SCHEMA[1]();
+
       type(input, 'Заказы 日本');
       const kept = escape(input, ime);
+
       expect(await done()).toEqual([]);
       expectOpen(input, 'Заказы 日本');
       expect(kept).toBe(true);
@@ -185,6 +220,7 @@ describe('SSD-863 клавиши составного ввода', () => {
     'S-4 окно «Создать проект», %s: Esc ввода окно не закрывает, обычный закрывает',
     async (_sign, ime) => {
       const { input, done } = await openProject();
+
       type(input, '日本');
       escape(input, ime);
       expect(await done()).toEqual([]);
@@ -200,6 +236,7 @@ describe('SSD-863 клавиши составного ввода', () => {
     'S-5 %s: обычный Enter сразу за Enter ввода выполняет команду один раз',
     async (_field, open) => {
       const { input, done, attempts } = await open();
+
       type(input, '한글');
       enter(input, { isComposing: true });
       expect(attempts()).toBe(0);
@@ -213,6 +250,7 @@ describe('SSD-863 клавиши составного ввода', () => {
 
   it('S-6 обычный Esc после Esc ввода отменяет переименование', async () => {
     const { input, done } = await RENAME_SCHEMA[1]();
+
     type(input, 'Заказы 日本');
     escape(input, { keyCode: 229 });
     expectOpen(input, 'Заказы 日本');
@@ -226,6 +264,7 @@ describe('SSD-863 клавиши составного ввода', () => {
     'S-10 %s: удержание Enter, который завершил ввод, ничего не пишет; новое нажатие пишет один раз',
     async (_field, open) => {
       const { input, done, attempts } = await open();
+
       type(input, '日本');
       enter(input, { keyCode: 229 });
       enter(input, { repeat: true });
@@ -245,6 +284,7 @@ describe('SSD-863 зажатая клавиша (FR-4)', () => {
     '%s: автоповтор Esc поле не закрывает, новое нажатие закрывает',
     async (_field, open) => {
       const { input, done } = await open();
+
       type(input, '日本');
       escape(input, { keyCode: 229 });
       escape(input, { repeat: true });
@@ -260,6 +300,7 @@ describe('SSD-863 зажатая клавиша (FR-4)', () => {
     '%s, поле пустое: автоповтор Enter ошибку не показывает, новое нажатие показывает',
     async (_field, open) => {
       const { input, done, attempts } = await open();
+
       type(input, '');
       enter(input, { repeat: true });
       enter(input, { repeat: true });
@@ -277,6 +318,7 @@ describe('SSD-863 зажатая клавиша (FR-4)', () => {
     '%s, поле пустое: автоповтор Esc поле не закрывает, новое нажатие закрывает',
     async (_field, open) => {
       const { input, done } = await open();
+
       type(input, '');
       escape(input, { repeat: true });
       escape(input, { repeat: true });
@@ -289,6 +331,7 @@ describe('SSD-863 зажатая клавиша (FR-4)', () => {
 
   it('зажатый Esc окно «Создать проект» закрывает, как раньше (G-2)', async () => {
     const { input, done } = await openProject();
+
     type(input, '日本');
     escape(input, { repeat: true });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -299,18 +342,22 @@ describe('SSD-863 зажатая клавиша (FR-4)', () => {
     '%s: запись отказала, удержание Enter её не повторяет, новое нажатие повторяет один раз',
     async (_field, open) => {
       const { input, done, attempts, refuse } = await open();
+
       refuse(true);
       type(input, '日本');
       enter(input);
       expect(await done()).toEqual([]);
       const refusedOnce = attempts();
+
       expect(refusedOnce).toBeGreaterThan(0);
       expect(input.isConnected).toBe(true);
       expect(input.disabled).toBe(false);
+
       for (let i = 0; i < 3; i++) {
         enter(input, { repeat: true });
         await settle();
       }
+
       expect(attempts()).toBe(refusedOnce);
       refuse(false);
       enter(input);

@@ -94,6 +94,7 @@ export function SchemaNode({
   // the gaps of a dashed border show what is under it: without `bg-clip-padding` that is the node's own
   // fill, almost the colour of the line, and the dashes cannot be told from a solid border
   const border = data.look === 'external' ? 'border-dashed bg-clip-padding' : 'border-solid';
+
   return (
     <div
       {...attributes}

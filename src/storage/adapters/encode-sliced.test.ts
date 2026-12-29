@@ -6,21 +6,29 @@ const reference = (text: string): Uint8Array => new TextEncoder().encode(text);
 /** Byte for byte; compared as numbers because jsdom's `Uint8Array` is not the realm of `TextEncoder`'s. */
 function expectSameBytes(actual: Uint8Array, text: string): void {
   const expected = reference(text);
+
   expect(actual.length).toBe(expected.length);
   let firstDifference = -1;
+
   for (let i = 0; i < expected.length && firstDifference < 0; i++) {
-    if (actual[i] !== expected[i]) firstDifference = i;
+    if (actual[i] !== expected[i]) {
+      firstDifference = i;
+    }
   }
+
   expect(firstDifference).toBe(-1);
 }
 
 /** mulberry32: the same strings on every run. */
 function random(seed: number): () => number {
   let state = seed;
+
   return () => {
     state = (state + 0x6d2b79f5) | 0;
     let t = Math.imul(state ^ (state >>> 15), 1 | state);
+
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
@@ -30,7 +38,11 @@ const ALPHABET = ['a', 'Z', '\n', 'é', 'я', '€', '漢', '😀', '\u{1d11e}',
 
 function randomText(next: () => number, length: number): string {
   let text = '';
-  for (let i = 0; i < length; i++) text += ALPHABET[Math.floor(next() * ALPHABET.length)];
+
+  for (let i = 0; i < length; i++) {
+    text += ALPHABET[Math.floor(next() * ALPHABET.length)];
+  }
+
   return text;
 }
 
@@ -59,16 +71,19 @@ describe('encodeTextSliced: the bytes', () => {
 
   it('random strings of every kind of character, at pieces of 1 to 5 characters', async () => {
     const next = random(615);
+
     for (let round = 0; round < 400; round++) {
       const text = randomText(next, Math.floor(next() * 40));
       const chunkChars = 2 + Math.floor(next() * 4);
       const bytes = await encodeTextSliced(text, { ...cut, chunkChars });
+
       expectSameBytes(bytes, text);
     }
   });
 
   it('the pieces of a text with a pair on every boundary', async () => {
     const text = 'a' + '😀'.repeat(50);
+
     for (const chunkChars of [2, 3, 4, 5]) {
       expectSameBytes(await encodeTextSliced(text, { ...cut, chunkChars }), text);
     }
@@ -78,13 +93,17 @@ describe('encodeTextSliced: the bytes', () => {
     const yieldToMain = vi.fn(noYield);
     const slow = vi.spyOn(performance, 'now');
     let clock = 0;
+
     slow.mockImplementation(() => (clock += 100)); // every check finds the slice over
+
     try {
       const options = { chunkChars: 4, slicedAboveChars: 20, yieldToMain, sliceMs: 8 };
       const at = 'é'.repeat(20);
+
       expectSameBytes(await encodeTextSliced(at, options), at);
       expect(yieldToMain).not.toHaveBeenCalled();
       const over = 'é'.repeat(21);
+
       expectSameBytes(await encodeTextSliced(over, options), over);
       expect(yieldToMain).toHaveBeenCalled();
     } finally {
@@ -95,6 +114,7 @@ describe('encodeTextSliced: the bytes', () => {
   it('a text over the real threshold of random characters', async () => {
     const next = random(7);
     const text = randomText(next, SLICED_ABOVE_CHARS + 1000);
+
     expectSameBytes(await encodeTextSliced(text, { yieldToMain: noYield }), text);
   });
 });
@@ -107,13 +127,16 @@ describe('encodeTextSliced: giving the main thread back', () => {
   /** Every call of the clock costs `step` ms: a piece, and a copy of one, takes `step`. */
   function steppedClock(step: number): () => number {
     let clock = 0;
+
     vi.spyOn(performance, 'now').mockImplementation(() => (clock += step));
+
     return () => clock;
   }
 
   it('a short text never gives the thread back, even when the clock says the slice is long over', async () => {
     steppedClock(1000);
     const yieldToMain = vi.fn(noYield);
+
     await encodeTextSliced('a'.repeat(SLICED_ABOVE_CHARS), { yieldToMain });
     expect(yieldToMain).not.toHaveBeenCalled();
   });
@@ -123,8 +146,10 @@ describe('encodeTextSliced: giving the main thread back', () => {
     steppedClock(1);
     const yieldToMain = vi.fn(noYield);
     const text = 'a'.repeat(400);
+
     await encodeTextSliced(text, { chunkChars: 10, slicedAboveChars: 0, sliceMs: 8, yieldToMain });
     const pieces = 40;
+
     expect(yieldToMain.mock.calls.length).toBeGreaterThan(2);
     expect(yieldToMain.mock.calls.length).toBeLessThan(pieces);
   });
@@ -132,6 +157,7 @@ describe('encodeTextSliced: giving the main thread back', () => {
   it('a slice that never reaches sliceMs gives nothing back', async () => {
     steppedClock(0.001);
     const yieldToMain = vi.fn(noYield);
+
     await encodeTextSliced('a'.repeat(400), {
       chunkChars: 10,
       slicedAboveChars: 0,
@@ -154,12 +180,14 @@ describe('encodeTextSliced: giving the main thread back', () => {
       given += 1;
       since = now();
     };
+
     const bytes = await encodeTextSliced(text, {
       chunkChars: 10,
       slicedAboveChars: 0,
       yieldToMain,
       sliceMs,
     });
+
     longest = Math.max(longest, now() - since);
     expectSameBytes(bytes, text);
     expect(given).toBeGreaterThan(3000 / 10 / 8);
@@ -169,6 +197,7 @@ describe('encodeTextSliced: giving the main thread back', () => {
   it('the threshold is 1 Mi characters: at 1048576 the text is encoded at once, one more is cut', async () => {
     steppedClock(1000);
     const yieldToMain = vi.fn(noYield);
+
     await encodeTextSliced('a'.repeat(1048576), { yieldToMain });
     expect(yieldToMain).not.toHaveBeenCalled();
     await encodeTextSliced('a'.repeat(1048577), { yieldToMain });
@@ -187,6 +216,7 @@ describe('orderedByKey', () => {
     const quick = ordered('k', async () => {
       log.push('quick');
     });
+
     await Promise.all([slow, quick]);
     expect(log).toEqual(['slow', 'quick']);
   });
@@ -201,6 +231,7 @@ describe('orderedByKey', () => {
     const quick = ordered('b', async () => {
       log.push('b');
     });
+
     await Promise.all([slow, quick]);
     expect(log).toEqual(['b', 'a']);
   });
@@ -208,6 +239,7 @@ describe('orderedByKey', () => {
   it('starts the task of an idle key in the same turn', () => {
     const ordered = orderedByKey();
     let started = false;
+
     void ordered('k', async () => {
       started = true;
     });
@@ -220,6 +252,7 @@ describe('orderedByKey', () => {
       throw new Error('boom');
     });
     const next = ordered('k', async () => 'fine');
+
     await expect(failed).rejects.toThrow('boom');
     await expect(next).resolves.toBe('fine');
   });
@@ -228,6 +261,7 @@ describe('orderedByKey', () => {
 describe('orderedByKey: settled', () => {
   it('is undefined for an idle key and never makes the caller wait for it', () => {
     const ordered = orderedByKey();
+
     expect(ordered.settled('k')).toBeUndefined();
   });
 
@@ -237,14 +271,17 @@ describe('orderedByKey: settled', () => {
     const failing = ordered('k', async () => {
       await new Promise<void>((resolve) => setTimeout(resolve, 10));
       log.push('failing');
+
       throw new Error('boom');
     });
+
     void failing.catch(() => undefined);
     const waiting = ordered.settled('k')?.then(() => log.push('settled'));
     const later = ordered('k', async () => {
       await new Promise<void>((resolve) => setTimeout(resolve, 10));
       log.push('later');
     });
+
     await waiting;
     expect(log).toEqual(['failing', 'settled']);
     await later;
@@ -252,6 +289,7 @@ describe('orderedByKey: settled', () => {
 
   it('is undefined again once the chain has run out', async () => {
     const ordered = orderedByKey();
+
     await ordered('k', async () => undefined);
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
     expect(ordered.settled('k')).toBeUndefined();

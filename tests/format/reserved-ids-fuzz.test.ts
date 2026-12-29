@@ -20,6 +20,7 @@ const IDS = [
 
 function prng(seed: number) {
   let s = seed >>> 0;
+
   return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32;
 }
 
@@ -96,20 +97,24 @@ describe('SSD-190: случайные команды с id из Object.prototype
         Object.prototype.valueOf,
       ].map((f) => Reflect.ownKeys(f).join());
       let cur = ref;
+
       for (let step = 0; step < 60; step++) {
         now += MERGE_WINDOW_MS + 5;
         const r = rnd();
+
         if (r < 0.15) {
           if (undoS.length > 0) {
             redoS.push(cur);
             cur = undoS.pop()!;
           }
+
           store.getState().undo();
         } else if (r < 0.25) {
           if (redoS.length > 0) {
             undoS.push(cur);
             cur = redoS.pop()!;
           }
+
           store.getState().redo();
         } else {
           const id = pick(IDS);
@@ -117,65 +122,87 @@ describe('SSD-190: случайные команды с id из Object.prototype
           let cmd: EditorCommand;
           let apply: ((x: Ref) => void) | null = null; // null = ожидается отказ
           const nodeIds = [...cur.nodes.keys()];
+
           if (kind === 0) {
             cmd = {
               type: 'addNode',
               args: { id, type: 'service', name: 'N', position: { x: step, y: step } },
             };
-            if (id !== '' && !RESERVED.has(id) && !cur.nodes.has(id) && !cur.edges.has(id))
+
+            if (id !== '' && !RESERVED.has(id) && !cur.nodes.has(id) && !cur.edges.has(id)) {
               apply = (x) => {
                 x.nodes.set(id, { name: 'N' });
                 x.ln.set(id, [step, step]);
               };
+            }
           } else if (kind === 1) {
             const from = pick(nodeIds),
               to = pick(nodeIds);
+
             cmd = { type: 'addEdge', args: { id, type: 'http', from, to } };
-            if (id !== '' && !RESERVED.has(id) && !cur.nodes.has(id) && !cur.edges.has(id))
+
+            if (id !== '' && !RESERVED.has(id) && !cur.nodes.has(id) && !cur.edges.has(id)) {
               apply = (x) => {
                 x.edges.set(id, { from, to });
                 x.le.set(id, '[]');
               };
+            }
           } else if (kind === 2) {
             cmd = { type: 'moveNodes', moves: [{ id, x: step + 100, y: step + 200 }] };
-            if (cur.nodes.has(id))
+
+            if (cur.nodes.has(id)) {
               apply = (x) => {
                 x.ln.set(id, [step + 100, step + 200]);
               };
+            }
           } else if (kind === 3) {
             cmd = { type: 'removeNodes', ids: [id] };
-            if (cur.nodes.has(id))
+
+            if (cur.nodes.has(id)) {
               apply = (x) => {
                 x.nodes.delete(id);
                 x.ln.delete(id);
-                for (const [eid, e] of [...x.edges])
+
+                for (const [eid, e] of [...x.edges]) {
                   if (e.from === id || e.to === id) {
                     x.edges.delete(eid);
                     x.le.delete(eid);
                   }
+                }
               };
+            }
           } else if (kind === 4) {
             const wp = [{ x: step, y: 1 }];
+
             cmd = { type: 'setEdgeWaypoints', id, waypoints: wp };
-            if (cur.edges.has(id))
+
+            if (cur.edges.has(id)) {
               apply = (x) => {
                 x.le.set(id, JSON.stringify(wp));
               };
+            }
           } else {
             const props = { constructor: step, [id === '' ? 'k' : id]: step };
+
             cmd = { type: 'updateNode', id, patch: { props } };
-            if (cur.nodes.has(id))
+
+            if (cur.nodes.has(id)) {
               apply = (x) => {
                 x.nodes.get(id)!.props = props;
               };
+            }
           }
+
           const res = store.getState().dispatch(cmd);
+
           if (apply === null) {
             expect(res.ok, `${JSON.stringify(cmd)} должна быть отклонена`).toBe(false);
-            if (!res.ok)
+
+            if (!res.ok) {
               expect(['invalid_id', 'not_found', 'duplicate_id'].includes(res.error.code)).toBe(
                 true,
               );
+            }
           } else {
             expect(res.ok, `${JSON.stringify(cmd)} должна пройти`).toBe(true);
             undoS.push(cur);
@@ -184,9 +211,11 @@ describe('SSD-190: случайные команды с id из Object.prototype
             apply(cur);
           }
         }
+
         // команды без изменения состояния (например, то же перемещение) могут не создать шаг: сверяем только модель
         expect(fromSchema(store.getState().schema), `зерно ${seed}, шаг ${step}`).toBe(norm(cur));
       }
+
       expect(Object.getOwnPropertyNames(Object.prototype).join()).toBe(protoBefore);
       expect(
         [Object.prototype.toString, Object.prototype.hasOwnProperty, Object.prototype.valueOf].map(

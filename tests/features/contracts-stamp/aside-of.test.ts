@@ -33,7 +33,9 @@ const at = (min: number) => () => new Date(2020, 0, 2, 12, min);
 const temps: string[] = [];
 
 afterEach(async () => {
-  for (const dir of temps.splice(0)) await fs.rm(dir, { recursive: true, force: true });
+  for (const dir of temps.splice(0)) {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
 });
 
 type Backend = 'memory' | 'disk';
@@ -41,16 +43,20 @@ type Backend = 'memory' | 'disk';
 async function world(kind: Backend) {
   let inner: StorageAdapter = new MemoryStorage();
   let root = '';
+
   if (kind === 'disk') {
     root = await fs.mkdtemp(nodePath.join(os.tmpdir(), 'ssd603-'));
     temps.push(root);
     inner = new NodeFsAdapter();
   }
+
   const storage = new ScriptedStorage(inner);
   let project: Project = unwrap(await createProject(storage, `${root}/p`, 'Chat', { now: at(0) }));
   const alpha = unwrap(await createSchema(storage, project, 'Alpha', { now: at(0) }));
+
   project = alpha.project;
   const beta = unwrap(await createSchema(storage, project, 'Beta', { now: at(0) }));
+
   project = beta.project;
   const alphaFile = project.manifest.schemas.find((s) => s.id === alpha.schema.id)!.file;
   const betaFile = project.manifest.schemas.find((s) => s.id === beta.schema.id)!.file;
@@ -63,6 +69,7 @@ async function world(kind: Backend) {
   const betaStem = stemOf(betaFile);
   // an unseen C (no base): any write of it sets it aside first
   const C = serializeContracts(docOf(alpha.schema.id, { e1: [http('z')] }));
+
   await storage.inner.writeText(cPath, C);
   const baks = async (dir = schemasDir) =>
     (await storage.inner.list(dir))
@@ -74,6 +81,7 @@ async function world(kind: Backend) {
     await storage.inner.mkdir(path.slice(0, path.lastIndexOf('/')));
     await storage.inner.writeText(path, C);
   };
+
   const callsOn = (path: string) => storage.log.filter((call) => call.path === path);
   const save = (reuseAside: string | null, min = 5) =>
     saveContracts(
@@ -86,6 +94,7 @@ async function world(kind: Backend) {
     );
   const setAside = (reuseAside: string | null, min = 5) =>
     setAsideContracts(storage, project, alpha.schema.id, { now: at(min), reuseAside });
+
   return {
     storage,
     project,
@@ -123,13 +132,16 @@ for (const kind of ['memory', 'disk'] as const) {
           `${w.schemasDir}/${w.alphaStem[0]!.toUpperCase()}${w.alphaStem.slice(1)}.${OLD}.bak.json`,
       ],
     ];
+
     for (const [title, pathOf] of accepted) {
       it(`${title}: saveContracts and setAsideContracts keep it, one copy`, async () => {
         for (const op of ['save', 'setAside'] as const) {
           const w = await world(kind);
           const reuse = pathOf(w);
+
           await w.lookalike(reuse);
           const r = await w[op](reuse);
+
           expect(r.ok).toBe(true);
           expect(asideOf(r)).toBe(reuse);
           expect(await w.baks()).toEqual([reuse.split('/').pop()]);
@@ -166,23 +178,32 @@ for (const kind of ['memory', 'disk'] as const) {
       ['RF11 the contracts file C itself', (w) => w.cPath],
       ['RF12 a relative path', (w) => `schemas/${w.alphaStem}.${OLD}.bak.json`],
     ];
+
     for (const [title, pathOf] of refused) {
       it(`${title}: refused by saveContracts and setAsideContracts`, async () => {
         for (const op of ['save', 'setAside'] as const) {
           const w = await world(kind);
           const reuse = pathOf(w);
           const isC = reuse === w.cPath;
-          if (!isC && !reuse.startsWith('schemas/')) await w.lookalike(reuse);
+
+          if (!isC && !reuse.startsWith('schemas/')) {
+            await w.lookalike(reuse);
+          }
+
           w.storage.log.length = 0;
           const r = await w[op](reuse);
+
           expect(r.ok).toBe(true);
           const aside = asideOf(r)!;
+
           expect(aside).not.toBe(reuse);
           expect(aside.startsWith(`${w.schemasDir}/${w.alphaStem}.`)).toBe(true);
           expect(await w.storage.inner.readText(aside)).toBe(w.C);
           expect(w.callsOn(reuse).filter(() => !isC)).toEqual([]);
-          if (!isC && !reuse.startsWith('schemas/'))
+
+          if (!isC && !reuse.startsWith('schemas/')) {
             expect(await w.storage.inner.readText(reuse)).toBe(w.C);
+          }
         }
       });
     }
@@ -191,11 +212,14 @@ for (const kind of ['memory', 'disk'] as const) {
       for (const form of ['//', '/x/../'] as const) {
         const w = await world(kind);
         const name = `${w.alphaStem}.${OLD}.bak.json`;
+
         await w.lookalike(`${w.schemasDir}/${name}`);
         await w.storage.inner.mkdir(`${w.schemasDir}/x`);
         const reuse = `${w.schemasDir}${form}${name}`;
+
         w.storage.log.length = 0;
         const r = await w.save(reuse);
+
         expect(asideOf(r)).not.toBe(reuse);
         expect(await w.baks()).toHaveLength(2);
         expect(w.callsOn(reuse)).toEqual([]);
@@ -206,10 +230,13 @@ for (const kind of ['memory', 'disk'] as const) {
     it('RF14 the folder in another case: refused (a second copy, the first untouched — no loss)', async () => {
       const w = await world(kind);
       const name = `${w.alphaStem}.${OLD}.bak.json`;
+
       await w.lookalike(`${w.schemasDir}/${name}`);
       const reuse = `${w.project.dir}/SCHEMAS/${name}`;
+
       w.storage.log.length = 0;
       const r = await w.save(reuse);
+
       expect(r.ok).toBe(true);
       expect(asideOf(r)).not.toBe(reuse);
       expect(await w.baks()).toHaveLength(2);
@@ -220,10 +247,13 @@ for (const kind of ['memory', 'disk'] as const) {
     it('RF15 idempotent refusal: two repeats with the copy of Beta, two own copies, Beta untouched', async () => {
       const w = await world(kind);
       const beta = `${w.schemasDir}/${w.betaStem}.${OLD}.bak.json`;
+
       await w.lookalike(beta);
       const first = asideOf(await w.setAside(beta, 5));
+
       await w.storage.inner.writeText(w.cPath, w.C);
       const second = asideOf(await w.setAside(beta, 5));
+
       expect(first).not.toBe(second);
       expect([first, second].every((p) => p!.includes(`/${w.alphaStem}.`))).toBe(true);
       expect(w.callsOn(beta)).toEqual([]);
@@ -233,8 +263,10 @@ for (const kind of ['memory', 'disk'] as const) {
     it('RF16 own copy, other bytes: refused as before (regression)', async () => {
       const w = await world(kind);
       const own = `${w.schemasDir}/${w.alphaStem}.${OLD}.bak.json`;
+
       await w.storage.inner.writeText(own, `${w.C} `);
       const r = await w.save(own);
+
       expect(asideOf(r)).not.toBe(own);
       expect(await w.storage.inner.readText(own)).toBe(`${w.C} `);
     });
@@ -249,16 +281,20 @@ describe('C1 the name rule of reuse and of the sweep agree on the names freeAsid
     it(`C1 ${tail || 'no clash number'}`, async () => {
       const w = await world('memory');
       const name = `${w.alphaStem}.${OLD}${tail}.bak.json`;
+
       await w.lookalike(`${w.schemasDir}/${name}`);
       expect(asideOf(await w.save(`${w.schemasDir}/${name}`))).toBe(`${w.schemasDir}/${name}`);
       expect(isReservedContractsName(name)).toBe(true);
     });
   }
+
   it('C1 a real copy made by a failed write is kept on the repeat and reserved for the sweep', async () => {
     const w = await world('memory');
+
     w.storage.failOn('writeText', (p) => p === w.cPath, 1);
     const failed = await w.save(null, 1);
     const made = (failed as { aside: string | null }).aside!;
+
     expect(made).toBeTruthy();
     expect(isReservedContractsName(made.split('/').pop()!)).toBe(true);
     expect(asideOf(await w.save(made, 2))).toBe(made);

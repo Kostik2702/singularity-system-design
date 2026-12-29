@@ -11,8 +11,10 @@ describe('Textarea', () => {
   it('подпись связана с полем: поиск по подписи находит настоящий textarea', () => {
     render(<Textarea label="Name" />);
     const field = screen.getByLabelText('Name');
+
     expect(field.tagName).toBe('TEXTAREA');
     const label = screen.getByText('Name');
+
     expect(label.tagName).toBe('LABEL');
     expect(label.getAttribute('for')).toBe(field.id);
   });
@@ -49,10 +51,12 @@ describe('Textarea', () => {
   it('пробрасывает ref, onChange и атрибуты; принимает ввод', async () => {
     const ref = createRef<HTMLTextAreaElement>();
     const onChange = vi.fn();
+
     render(
       <Textarea ref={ref} label="Name" data-testid="f" aria-describedby="h" onChange={onChange} />,
     );
     const field = screen.getByTestId('f');
+
     expect(ref.current).toBe(field);
     expect(field.getAttribute('aria-describedby')).toBe('h');
     await userEvent.type(field, 'ab');
@@ -61,6 +65,7 @@ describe('Textarea', () => {
 
   it('выключенное поле не принимает ввод', async () => {
     const onChange = vi.fn();
+
     render(<Textarea label="Name" disabled onChange={onChange} />);
     await userEvent.type(screen.getByLabelText('Name'), 'ab');
     expect(onChange).not.toHaveBeenCalled();
@@ -75,10 +80,13 @@ describe('Textarea', () => {
     render(<Textarea label="Name" />);
     await userEvent.tab();
     const el = screen.getByLabelText('Name');
+
     expect(document.activeElement).toBe(el);
     expect(el.matches(':focus-visible')).toBe(true);
-    for (const token of focusRing.split(' '))
+
+    for (const token of focusRing.split(' ')) {
       expect(el.classList.contains(token), token).toBe(true);
+    }
   });
 
   it('hideLabel оставляет подпись доступным именем, но убирает с экрана', () => {
@@ -89,8 +97,10 @@ describe('Textarea', () => {
 
   it('autoGrow: копия текста для высоты лежит в атрибуте, переносы приведены к одному виду', () => {
     const value = 'a\r\nb\rc\n';
+
     render(<Textarea label="Name" autoGrow value={value} readOnly />);
     const field = screen.getByLabelText('Name');
+
     expect(field.parentElement!.dataset['copy']).toBe('a\nb\nc\n');
     expect(field.parentElement!.textContent).toBe(field.textContent);
     expect(field.className).toContain('resize-none');
@@ -104,6 +114,7 @@ describe('Textarea', () => {
   it('без autoGrow ручка размера и три строки на месте, копии нет', () => {
     render(<Textarea label="Name" />);
     const field = screen.getByLabelText('Name');
+
     expect(field.className).toContain('resize-y');
     expect(field.getAttribute('rows')).toBe('3');
     expect(field.parentElement!.hasAttribute('data-copy')).toBe(false);

@@ -27,19 +27,27 @@ const USED_ON_2 = 'This message is used on 2 connections';
 
 async function diskC(page: Page, cPath: string, until: (c: CFile) => boolean): Promise<CFile> {
   let last: CFile = { edges: {} };
+
   await expect
     .poll(
       async () => {
         const text = await fileText(page, cPath);
-        if (text === null) return false;
+
+        if (text === null) {
+          return false;
+        }
+
         last = JSON.parse(text) as CFile;
+
         return until(last);
       },
       { timeout: 15_000 },
     )
     .toBe(true);
+
   return last;
 }
+
 const desc = (c: CFile, edgeId: string): unknown => c.edges[edgeId]?.[0]?.['description'];
 const m = (id: string, extra: Record<string, unknown> = {}) => ({
   id,
@@ -57,13 +65,16 @@ const CONFLICT: World = {
     e_qb: [m('m3', { description: 'Order' })],
   },
 };
+
 async function openFirst(page: Page, w: World, edgeId: string): Promise<string> {
   const { cPath } = await openWorld(page, w);
+
   await clickEdge(page, edgeId);
   await enterContracts(page);
   await rows(page).nth(0).locator('[data-row-key]').click();
   await page.getByRole('button', { name: 'Edit' }).click();
   await expect(editor(page)).toBeVisible();
+
   return cPath;
 }
 
@@ -80,6 +91,7 @@ test.describe('исследование', () => {
     page,
   }) => {
     const cPath = await openFirst(page, CONFLICT, 'e_oq');
+
     await retype(page, behavior(page), 'Order');
     // наблюдение (Q): в истории ещё ничего нет — кнопка недоступна
     await expect(tid(page, 'btn-undo')).toBeDisabled();
@@ -92,8 +104,13 @@ test.describe('исследование', () => {
     await expect
       .poll(async () => {
         const t = await fileText(page, cPath);
-        if (t === null) return 'unwritten';
+
+        if (t === null) {
+          return 'unwritten';
+        }
+
         const f = JSON.parse(t) as CFile;
+
         return `${String(desc(f, 'e_oq'))}/${String(desc(f, 'e_qb'))}`;
       })
       .toMatch(/^(unwritten|Order created\/Order)$/);
@@ -108,8 +125,10 @@ test.describe('исследование', () => {
     const inEditor = await page.evaluate(() => {
       const a = document.activeElement;
       const ed = document.querySelector('[data-testid="contract-editor"]');
+
       return a !== null && a !== document.body && ed !== null && ed.contains(a);
     });
+
     expect(inEditor).toBe(true);
   });
 
@@ -125,6 +144,7 @@ test.describe('исследование', () => {
     };
     const cPath = await openFirst(page, w, 'e_oq');
     const ex = editor(page).getByRole('textbox', { name: 'Message example', exact: true });
+
     await ex.click();
     await page.keyboard.press('End');
     await page.keyboard.press('ArrowLeft');
@@ -133,6 +153,7 @@ test.describe('исследование', () => {
     await page.keyboard.type('3');
     await page.keyboard.press('Tab');
     const c = await diskC(page, cPath, (f) => f.edges['e_oq']?.[0]?.['example'] === '{"id":13}');
+
     expect(c.edges['e_qb']?.[0]?.['example']).toBe('{"id":1}');
     await expect(page.getByText(MERGED)).toHaveCount(0);
   });
@@ -141,6 +162,7 @@ test.describe('исследование', () => {
     page,
   }) => {
     const cPath = await openFirst(page, CONFLICT, 'e_oq');
+
     await behavior(page).click();
     await page.keyboard.press('End');
     await page.keyboard.type(' D');
@@ -153,6 +175,7 @@ test.describe('исследование', () => {
     page,
   }) => {
     const cPath = await openFirst(page, CONFLICT, 'e_oq');
+
     await behavior(page).click();
     await page.keyboard.press('End');
     await page.keyboard.type(' 2');
@@ -176,6 +199,7 @@ test.describe('исследование', () => {
     };
     const cPath = await openFirst(page, w, 'e_oq');
     const code = editor(page).getByRole('textbox', { name: 'Code', exact: true });
+
     await code.click();
     await page.keyboard.press('End');
     await page.keyboard.press('Backspace');
@@ -185,6 +209,7 @@ test.describe('исследование', () => {
     const codeOf = (f: CFile, e: string) =>
       ((f.edges[e]?.[0]?.['errors'] as Rec[] | undefined) ?? [])[0]?.['code'];
     const c = await diskC(page, cPath, (f) => codeOf(f, 'e_oq') === 'E47');
+
     expect(codeOf(c, 'e_qb')).toBe('E4');
     await expect(page.getByText(MERGED)).toHaveCount(0);
   });

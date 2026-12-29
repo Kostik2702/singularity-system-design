@@ -21,15 +21,23 @@ export default {
     );
     const check = (node, value) => {
       const reference = references.get(value);
-      if (reference === undefined) return;
+
+      if (reference === undefined) {
+        return;
+      }
+
       // in a type the value of a map is taken with `typeof`
       const written = node.parent.type === 'TSLiteralType' ? `typeof ${reference}` : reference;
+
       context.report({ node, messageId: 'useConstant', data: { reference: written, value } });
     };
+
     return {
       Literal: (node) => check(node, node.value),
       TemplateLiteral: (node) => {
-        if (node.expressions.length === 0) check(node, node.quasis[0].value.cooked);
+        if (node.expressions.length === 0) {
+          check(node, node.quasis[0].value.cooked);
+        }
       },
     };
   },

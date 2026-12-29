@@ -46,12 +46,15 @@ export function CloseGuardDialog({ guard }: { guard: CloseGuard }) {
   const failed = t(
     state.contractsRefused && !halfSaved ? 'closing.failedContracts' : 'closing.failed',
   );
+
   return (
     <Dialog
       open={state.open}
       // Esc and a click outside: "Cancel", and while waiting for a write only "Keep waiting" (never closes)
       onOpenChange={(next) => {
-        if (!next) guard.answer(kind === 'slow' ? 'wait' : 'cancel');
+        if (!next) {
+          guard.answer(kind === 'slow' ? 'wait' : 'cancel');
+        }
       }}
       title={t('closing.title')}
       // The marker sits on the visible description text, so a visibility wait on it passes while the window is open

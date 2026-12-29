@@ -17,14 +17,18 @@ export async function room(kind: Kind = 'memory', options: { autosave?: boolean 
   const autosave = options.autosave ?? false;
   const s = await scene(kind);
   const { w } = s;
+
   for (const seed of [X, Z] as Seed[]) {
     const schema = schemaOf(seed.id, seed.name) as unknown as { edges: object[] };
     const edges = schema.edges.map((e) => ({ ...e, contractCount: 1 }));
+
     await w.put(seed.file, text({ ...schema, edges }));
     const doc = contractsOf(seed.id) as unknown as { edges: { e_1: object[] } };
     const e_1 = doc.edges.e_1.map((c) => ({ ...c, responsibility: { from: 'A' } }));
+
     await w.put(seed.file.replace('.json', '.contracts.json'), text({ ...doc, edges: { e_1 } }));
   }
+
   const start = async () => {
     const { st, project } = await w.open();
     const onLeave = vi.fn();
@@ -34,6 +38,7 @@ export async function room(kind: Kind = 'memory', options: { autosave?: boolean 
       getAutosave: () => autosave,
       onLeave,
     });
+
     session.start();
     await until(() => expect(session.getSnapshot().session).not.toBeNull());
     const open = () => session.getSnapshot().session!;
@@ -49,6 +54,7 @@ export async function room(kind: Kind = 'memory', options: { autosave?: boolean 
           .store.getState()
           .dispatch(command as never),
       ).toMatchObject({ ok: true });
+
     return {
       st,
       session,
@@ -77,38 +83,47 @@ export async function room(kind: Kind = 'memory', options: { autosave?: boolean 
       reverse: () => dispatch({ type: 'reverseEdge', id: 'e_1' }),
       async asked() {
         await until(() => expect(session.getSnapshot().leaveQuestion).not.toBeNull());
+
         return session.getSnapshot().leaveQuestion!;
       },
       /** The window is asked to close; `stopped` says that it stays. */
       close() {
         const preventDefault = vi.fn();
         const done = guard.onCloseRequest({ preventDefault } as never);
+
         return { done, stopped: () => preventDefault.mock.calls.length > 0 };
       },
       async closing() {
         await until(() => expect(guard.getState()).toMatchObject({ open: true, busy: false }));
+
         return guard.getState();
       },
     };
   };
+
   const json = async (rel: string) => JSON.parse(await w.get(rel)) as never;
+
   return {
     ...s,
     start,
     async nodeOnDisk() {
       const doc: { layout: { nodes: { n_1: { x: number } } } } = await json(X.file);
+
       return doc.layout.nodes.n_1.x;
     },
     async titleOnDisk() {
       const doc: { edges: { e_1: { title?: string }[] } } = await json(XC);
+
       return doc.edges.e_1[0]!.title;
     },
     /** Both files of X: which way the edge goes and which end the contract names. */
     async pair() {
       const schema: { edges: { from: { node: string } }[] } = await json(X.file);
       const doc: { edges: { e_1: { responsibility: object }[] } } = await json(XC);
+
       return { from: schema.edges[0]!.from.node, side: doc.edges.e_1[0]!.responsibility };
     },
   };
 }
+
 export type Room = Awaited<ReturnType<typeof room>>;

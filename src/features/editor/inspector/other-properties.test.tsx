@@ -73,9 +73,11 @@ function Harness({ selection }: { selection: EditorSelection }) {
   const [schema, setSchema] = useState(base);
   const apply = (fn: (draft: SchemaFile) => void) => {
     const next = structuredClone(schema);
+
     fn(next);
     setSchema(next);
   };
+
   return (
     <Inspector
       schema={schema}
@@ -98,6 +100,7 @@ describe('Inspector: прочие свойства узла', () => {
   it('показывает props вне полей типа и незнакомый ключ узла, в порядке файла; tech не попадает', () => {
     render(<Harness selection={node('n1')} />);
     const el = block()!;
+
     expect(el).toBeTruthy();
     expect(el.querySelector('dl')).toBeTruthy();
     expect(within(el).getByRole('heading', { level: 3 }).textContent).toBe('Прочие свойства');
@@ -111,6 +114,7 @@ describe('Inspector: прочие свойства узла', () => {
   it('значения не строки показаны как JSON', () => {
     render(<Harness selection={node('n1')} />);
     const p = pairs(block()!);
+
     expect(p[1]![1]).toBe(JSON.stringify({ tier: 1, tags: ['x'] }, null, 2));
     expect(p[2]![1]).toBe('false');
     expect(p[3]![1]).toBe('null');
@@ -119,12 +123,14 @@ describe('Inspector: прочие свойства узла', () => {
   it('строка с разметкой показана дословно как текст', () => {
     render(<Harness selection={node('n4')} />);
     const el = block()!;
+
     expect(pairs(el)[0]![1]).toBe('<b>bold</b>\nsecond line');
     expect(el.querySelector('b')).toBeNull();
   });
 
   it('без незнакомых данных блока нет', () => {
     const { unmount } = render(<Harness selection={node('n2')} />);
+
     expect(block()).toBeNull();
     unmount();
     render(<Harness selection={node('n3')} />);
@@ -133,12 +139,14 @@ describe('Inspector: прочие свойства узла', () => {
 
   it('правка названия не теряет незнакомые данные ни в схеме, ни в блоке', async () => {
     const spy = vi.fn();
+
     render(
       <Inspector
         schema={base}
         selection={node('n1')}
         onUpdateNode={(id, patch) => {
           const next = structuredClone(base);
+
           updateNode(next, id, patch);
           spy(next.nodes[0]);
         }}
@@ -155,6 +163,7 @@ describe('Inspector: прочие свойства узла', () => {
   it('правка названия и поля типа оставляет блок прежним', async () => {
     render(<Harness selection={node('n1')} />);
     const before = pairs(block()!);
+
     await userEvent.type(screen.getByTestId('inspector-name'), '!');
     await userEvent.type(screen.getByTestId('inspector-field-tech'), '2');
     expect(pairs(block()!)).toEqual(before);
@@ -167,6 +176,7 @@ describe('Inspector: прочие свойства связи', () => {
   it('показывает props и незнакомый ключ связи; известные ключи связи не попадают', () => {
     render(<Harness selection={edge('e1')} />);
     const el = block()!;
+
     expect(pairs(el)).toEqual([
       ['tech', 'REST'],
       ['sla', '99.9'],
@@ -182,6 +192,7 @@ describe('Inspector: прочие свойства связи', () => {
   it('правка названия не теряет незнакомые данные', async () => {
     render(<Harness selection={edge('e1')} />);
     const before = pairs(block()!);
+
     await userEvent.type(screen.getByTestId('inspector-name'), '!');
     expect(pairs(block()!)).toEqual(before);
   });
@@ -191,11 +202,13 @@ describe('срез панели с незнакомыми ключами', () =>
   it('узел в срезе - тот же объект, а правка чужого узла не даёт новый срез', () => {
     const sel = node('n1');
     const first = inspectorView(base, sel);
+
     expect(first.schema.nodes[0]).toBe(base.nodes[0]);
     const other = {
       ...base,
       nodes: base.nodes.map((n) => (n.id === 'n4' ? { ...n, name: 'x' } : n)),
     };
+
     expect(inspectorView(other, sel, first)).toBe(first);
   });
 });
@@ -210,6 +223,7 @@ describe('числа, которые приложение не понимает 
     const json =
       '{"props":{"ticket":12345678901234567890,"ratio":0.1234567890123456789,' +
       '"text":"12345678901234567890","count":1.0},"ext":{"l":[1e400,-0]}}';
+
     expect(textsOf(json)).toEqual([
       '12345678901234567890',
       '0.1234567890123456789',
@@ -221,6 +235,7 @@ describe('числа, которые приложение не понимает 
 
   it('строка с видом метки остаётся строкой', () => {
     const text = '{"\\u0000n": "1e400"}';
+
     expect(textsOf(JSON.stringify({ props: { v: text, o: { v: text } } }))).toEqual([
       text,
       JSON.stringify({ v: text }, null, 2),

@@ -20,9 +20,11 @@ async function openThree() {
       ],
     },
   );
+
   mount(store, { kind: 'edge', edgeId: 'e1' });
   await user.click(rowButton((await screen.findAllByTestId('contract-row'))[0]!));
   await user.click(await screen.findByRole('button', { name: 'Edit' }));
+
   return user;
 }
 
@@ -36,6 +38,7 @@ const enabled = (row: HTMLElement, name: string) =>
 describe('блок полей: строки после перестановки и удаления', () => {
   it('кнопки порядка строки следуют её месту: первая без «Выше», последняя без «Ниже»', async () => {
     const user = await openThree();
+
     expect(bodyRows().map(nameOf)).toEqual(['x', 'y', 'z']);
     expect([enabled(bodyRows()[0]!, 'Move up'), enabled(bodyRows()[0]!, 'Move down')]).toEqual([
       false,
@@ -61,6 +64,7 @@ describe('блок полей: строки после перестановки 
 
   it('удаление последней строки оставляет предпоследней без «Ниже»', async () => {
     const user = await openThree();
+
     expect(enabled(bodyRows()[1]!, 'Move down')).toBe(true);
     await user.click(within(bodyRows()[2]!).getByRole('button', { name: /Delete field/ }));
     expect(bodyRows().map(nameOf)).toEqual(['x', 'y']);
@@ -69,6 +73,7 @@ describe('блок полей: строки после перестановки 
 
   it('набор в имени меняет подпись удаления своей строки и не трогает остальные', async () => {
     const user = await openThree();
+
     await user.type(within(bodyRows()[1]!).getByRole('textbox', { name: 'Field' }), '2');
     expect(nameOf(bodyRows()[1]!)).toBe('y2');
     expect(within(bodyRows()[1]!).getByRole('button', { name: /y2/ })).toBeTruthy();

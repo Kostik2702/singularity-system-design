@@ -29,18 +29,26 @@ export class LateDisk extends TempDisk {
       release = resolve;
       reject = no;
     });
+
     gate.catch(() => undefined);
     this.kept.push({ ends, hit: () => (hit = true), gate });
+
     return { reached: () => hit, release, fail: () => reject(refused()) };
   }
 
   override async readText(path: string): Promise<string> {
     const at = this.kept.findIndex((k) => path.endsWith(k.ends));
-    if (at < 0) return super.readText(path);
+
+    if (at < 0) {
+      return super.readText(path);
+    }
+
     const [kept] = this.kept.splice(at, 1);
     const text = await super.readText(path);
+
     kept!.hit();
     await kept!.gate;
+
     return text;
   }
 
@@ -74,6 +82,7 @@ const noticeOf = (session: Controller): string | null => {
 
     return notice.kind;
   };
+
   const told = [count > 0 ? `dropped ${count}` : null, noticeWords()].filter((one) => one !== null);
 
   return told.length === 0 ? null : told.join(' + ');
@@ -99,11 +108,14 @@ export async function readingX({
   start = true,
 }: WorldOptions = {}) {
   const disk = new LateDisk();
+
   await putProject(disk.inner, DIR);
   const w = { id: '', file: '' };
+
   if (schemas === 'XYW') {
     const project = ok(await openProject(disk.inner, DIR));
     const made = ok(await createSchema(disk.inner, project, 'W'));
+
     Object.assign(w, made.project.manifest.schemas.at(-1));
   }
 
@@ -119,8 +131,10 @@ export async function readingX({
     return [];
   };
 
-  for (const gone of goneSchemas())
+  for (const gone of goneSchemas()) {
     ok(await deleteSchema(disk.inner, ok(await openProject(disk.inner, DIR)), gone.id));
+  }
+
   await prepare?.(disk);
 
   const initial = ok(await openProject(disk, DIR));
@@ -145,9 +159,11 @@ export async function readingX({
   /** Whether an action of the user was under way at each of them. */
   const openedBusy: boolean[] = [];
   let key = 0;
+
   session.subscribe(() => {
     states.push(now());
     const current = session.getSnapshot().session;
+
     if (current !== null && current.key !== key) {
       key = current.key;
       openings.push(current.schemaId);
@@ -157,6 +173,7 @@ export async function readingX({
 
   disk.log.length = 0;
   const x = disk.late('/x.json');
+
   if (start && initial.manifest.schemas.length > 0) {
     session.start();
     await arrive(x, 'the first read of X');
@@ -166,6 +183,7 @@ export async function readingX({
   const files = folder(disk.inner, DIR);
   const store = () => session.getSnapshot().session!.store.getState();
   const names = () => store().schema.nodes.map((n) => n.name);
+
   return {
     disk,
     session,
@@ -208,16 +226,19 @@ export async function readingX({
     unsaved: () => session.getSnapshot().session!.persistence.hasUnsavedChanges(),
   };
 }
+
 export type World = Awaited<ReturnType<typeof readingX>>;
 
 /** FR-6 over the whole run: the wait for the first schema ends once and never comes back. */
 export function expectOneWait(states: Seen[]): void {
   const ended = states.findIndex((s) => !s.loading);
-  if (ended >= 0)
+
+  if (ended >= 0) {
     expect(
       states.slice(ended).filter((s) => s.loading),
       'the wait came back',
     ).toEqual([]);
+  }
 }
 
 /** The file of X gets a note and `edges` edges at it: what an old file edited by hand may hold (G-15). */
@@ -228,14 +249,18 @@ export const noteEdges = (edges: number) => async (disk: LateDisk) => {
     edges: object[];
     layout: { nodes: Record<string, object> };
   };
+
   schema.nodes.push({ id: 'n_note', type: 'note', name: 'T' });
   schema.layout.nodes.n_note = { x: 600, y: 0 };
-  for (let i = 0; i < edges; i += 1)
+
+  for (let i = 0; i < edges; i += 1) {
     schema.edges.push({
       id: `e_n${i}`,
       type: 'http',
       from: { node: 'n_1' },
       to: { node: 'n_note' },
     });
+  }
+
   await disk.inner.writeText(path, JSON.stringify(schema));
 };

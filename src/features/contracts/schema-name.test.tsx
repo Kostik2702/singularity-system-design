@@ -18,10 +18,12 @@ describe('the name of the open schema in the contracts view (SSD-872)', () => {
     const user = userEvent.setup();
     const shared = store();
     const view = mount(shared, sel, { schemaNameOf: record('Payments') });
+
     await user.click(await screen.findByRole('button', { name: /^Token/ }));
     expect(trail()).toBe('Payments / Web App → API · HTTP / Token');
     await user.click(await screen.findByRole('button', { name: 'Edit' }));
     const field = screen.getByRole<HTMLInputElement>('textbox', { name: /^Path/ });
+
     await user.clear(field);
     await user.type(field, '/pay');
     field.setSelectionRange(2, 2);
@@ -55,6 +57,7 @@ describe('the name of the open schema in the contracts view (SSD-872)', () => {
       code: 'corrupt',
       path: 'schemas/a.contracts.json',
     } as never);
+
     mount(damaged, sel, { schemaNameOf });
     await user.click(await screen.findByRole('button', { name: 'Start over' }));
     expect(trail()?.split(' / ')[0]).toBe(name);

@@ -40,6 +40,7 @@ afterEach(cleanup);
 function setup(picks: Array<string | null>, results: SaveSettingsResult[]) {
   const saved: Array<Partial<Settings>> = [];
   let picked = 0;
+
   function Host() {
     const [current, setCurrent] = useState<Settings>({ ...DEFAULT_SETTINGS });
     const value = fakeAppContext({
@@ -58,13 +59,16 @@ function setup(picks: Array<string | null>, results: SaveSettingsResult[]) {
         write: () => results[Math.min(saved.length, results.length) - 1],
       }),
     });
+
     return (
       <AppContextProvider value={value}>
         <SettingsDialog open onClose={vi.fn()} />
       </AppContextProvider>
     );
   }
+
   render(<Host />);
+
   return { saved };
 }
 
@@ -74,6 +78,7 @@ const error = () => screen.queryByTestId('settings-error');
 describe('SettingsDialog: the error before a folder choice', () => {
   it('drops the folder error when the next folder choice is cancelled', async () => {
     const { saved } = setup(['/data/new', null], [FAIL]);
+
     await changeFolder();
     expect((await screen.findByTestId('settings-error')).textContent).toBe(FOLDER_ERROR);
     await changeFolder();
@@ -83,6 +88,7 @@ describe('SettingsDialog: the error before a folder choice', () => {
 
   it('drops a settings error when the same folder is chosen again', async () => {
     const { saved } = setup([ROOT], [FAIL]);
+
     await userEvent.click(screen.getByRole('switch', { name: 'Autosave' }));
     expect((await screen.findByTestId('settings-error')).textContent).toBe(
       'Could not save the settings.',
@@ -94,6 +100,7 @@ describe('SettingsDialog: the error before a folder choice', () => {
 
   it('still shows the folder error when the second folder write fails too', async () => {
     const { saved } = setup(['/a', '/b'], [FAIL]);
+
     await changeFolder();
     await screen.findByTestId('settings-error');
     await changeFolder();

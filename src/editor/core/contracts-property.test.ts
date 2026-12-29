@@ -21,11 +21,14 @@ type Rand = () => number;
 
 function rng(seed: number): Rand {
   let a = seed >>> 0;
+
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
     let t = a;
+
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
@@ -37,7 +40,11 @@ const chance = (r: Rand, p: number) => r() < p;
 /** The schema as the writer writes it, without the index: the index is checked on its own. */
 function schemaText(schema: SchemaFile): string {
   const file = JSON.parse(serializeSchema(schema)) as { edges: Record<string, unknown>[] };
-  for (const edge of file.edges) delete edge['contractCount'];
+
+  for (const edge of file.edges) {
+    delete edge['contractCount'];
+  }
+
   return JSON.stringify(file);
 }
 
@@ -63,11 +70,14 @@ function randomContractCommand(r: Rand, schema: SchemaFile, doc: ContractsFile, 
           payload: [field(id())],
         });
   const kind = int(r, 11);
+
   if (target === null || kind === 0) {
     return { type: 'addContract', edgeId, contract: newContract() } satisfies EditorCommand;
   }
+
   const { edgeId: te, contractId: tc } = target;
   const payload = (recordsOf(doc, te).find((c) => c['id'] === tc)?.['payload'] ?? []) as Records;
+
   switch (kind) {
     case 1:
     case 2:
@@ -107,6 +117,7 @@ function randomContractCommand(r: Rand, schema: SchemaFile, doc: ContractsFile, 
       } satisfies EditorCommand;
     case 8: {
       const part = payload.length === 0 ? null : pick(r, payload);
+
       return {
         type: 'removeContractPart',
         edgeId: te,
@@ -115,8 +126,10 @@ function randomContractCommand(r: Rand, schema: SchemaFile, doc: ContractsFile, 
         partId: part === null ? 'none' : String(part['id']),
       } satisfies EditorCommand;
     }
+
     case 9: {
       const part = payload.length === 0 ? null : pick(r, payload);
+
       return {
         type: 'moveContractPart',
         edgeId: te,
@@ -126,6 +139,7 @@ function randomContractCommand(r: Rand, schema: SchemaFile, doc: ContractsFile, 
         to: int(r, payload.length + 1),
       } satisfies EditorCommand;
     }
+
     default:
       return chance(r, 0.5)
         ? ({ type: 'joinQueueMessage', edgeId: te, contractId: tc } satisfies EditorCommand)
@@ -141,6 +155,7 @@ function randomContractCommand(r: Rand, schema: SchemaFile, doc: ContractsFile, 
 
 function randomSchemaCommand(r: Rand, schema: SchemaFile, id: () => string): EditorCommand {
   const nodeIds = schema.nodes.map((n) => n.id);
+
   switch (int(r, 5)) {
     case 0:
       return { type: 'moveNodes', moves: [{ id: pick(r, nodeIds), x: int(r, 99), y: int(r, 99) }] };
@@ -188,7 +203,10 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
   };
 
   it(`${SEQUENCES} sequences: no undo fails or loses an edit, the document is released only when nothing needs it`, () => {
-    for (let seed = 1; seed <= SEQUENCES; seed += 1) runSequence(seed);
+    for (let seed = 1; seed <= SEQUENCES; seed += 1) {
+      runSequence(seed);
+    }
+
     expect(coverage.sequences).toBe(SEQUENCES);
   }, 60_000); // a guard against a hang on a slow runner, not a measure of speed
 
@@ -221,12 +239,16 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
 
     const doc = (): ContractsFile | null => {
       const { contracts } = store.getState();
+
       return contracts.kind === 'ready' ? contracts.doc : null;
     };
+
     const contractsText = () => {
       const current = doc();
+
       return current === null ? diskText : serializeContracts(current);
     };
+
     // The model of the history: every state a reader of the history can reach, and where we stand
     const reachable: { schema: string; contracts: string }[] = [];
     let at = 0;
@@ -235,12 +257,15 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
       reachable.push({ schema: schemaText(store.getState().schema), contracts: contractsText() });
       at += 1;
     };
+
     reachable.push({ schema: schemaText(store.getState().schema), contracts: diskText });
 
     const load = () => {
       const state = store.getState();
+
       token = state.beginContractsLoad();
     };
+
     // starts loaded half of the time
     if (chance(r, 0.5)) {
       load();
@@ -257,12 +282,14 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
 
       if (op < 32) {
         const current = doc();
+
         if (current === null) {
           const result = state.dispatch({
             type: 'addContract',
             edgeId: 'web',
             contract: http('z'),
           });
+
           expect(result.ok, note).toBe(false);
           coverage.refused += 1;
         } else {
@@ -271,6 +298,7 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
           const result = state.dispatch(command);
           const now = store.getState();
           const after = [schemaText(now.schema), contractsText()];
+
           if (!result.ok) {
             expect(after, `${note}: a refused command changes nothing`).toEqual(before);
           } else if (after[0] !== before[0] || after[1] !== before[1]) {
@@ -284,21 +312,36 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
         const result = state.dispatch(randomSchemaCommand(r, state.schema, id));
         const now = store.getState();
         const after = [schemaText(now.schema), contractsText()];
-        if (!result.ok) expect(after, note).toEqual(before);
-        else if (after[0] !== before[0]) record();
+
+        if (!result.ok) {
+          expect(after, note).toEqual(before);
+        } else if (after[0] !== before[0]) {
+          record();
+        }
+
         expect(after[1], `${note}: a schema command leaves the contracts`).toBe(before[1]);
       } else if (op < 62) {
         if (at > 0 && reachable[at - 1]!.contracts !== reachable[at]!.contracts) {
           coverage.undoOfContractStep += 1;
         }
+
         state.undo();
-        if (at > 0) at -= 1;
+
+        if (at > 0) {
+          at -= 1;
+        }
       } else if (op < 70) {
         state.redo();
-        if (at < reachable.length - 1) at += 1;
+
+        if (at < reachable.length - 1) {
+          at += 1;
+        }
       } else if (op < 74) {
         if (state.contracts.kind === 'unloaded' || state.contracts.kind === 'blocked') {
-          if (chance(r, 0.3) && token !== null) staleToken = token;
+          if (chance(r, 0.3) && token !== null) {
+            staleToken = token;
+          }
+
           load();
         } else {
           state.beginContractsLoad();
@@ -307,6 +350,7 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
         if (token !== null && state.contracts.kind === 'loading') {
           const outcome = int(r, 10);
           const hasIndex = state.schema.edges.some((e) => contractCount(e) > 0);
+
           if (outcome < 6) {
             store
               .getState()
@@ -315,9 +359,16 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
             expect(contractsText(), `${note}: the load gives the disk`).toBe(diskText);
           } else if (outcome < 8) {
             store.getState().settleContractsLoad(token, { kind: 'absent', path: 'c.json' });
-            if (store.getState().contracts.kind === 'blocked') coverage.missing += 1;
+
+            if (store.getState().contracts.kind === 'blocked') {
+              coverage.missing += 1;
+            }
+
             expect(store.getState().contracts.kind === 'blocked', note).toBe(hasIndex);
-            if (!hasIndex) expect(doc(), note).not.toBeNull();
+
+            if (!hasIndex) {
+              expect(doc(), note).not.toBeNull();
+            }
           } else {
             store.getState().settleContractsLoad(token, {
               kind: 'blocked',
@@ -325,13 +376,18 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
             });
             expect(store.getState().contracts.kind, note).toBe('blocked');
           }
+
           token = null;
           const loaded = doc();
+
           if (loaded !== null && serializeContracts(loaded) !== diskText) {
             // an absent file with no index: the memory has the empty document, and so does the model
             diskDoc = structuredClone(loaded);
             diskText = serializeContracts(loaded);
-            for (const state of reachable) state.contracts = diskText;
+
+            for (const state of reachable) {
+              state.contracts = diskText;
+            }
           }
         }
       } else if (op < 86) {
@@ -346,6 +402,7 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
         // a result of a load that is not the current one
         if (staleToken !== null) {
           const phase = store.getState().contracts;
+
           store
             .getState()
             .settleContractsLoad(staleToken, { kind: 'doc', doc: structuredClone(diskDoc) });
@@ -360,13 +417,19 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
         const needed =
           phase.kind === 'ready' &&
           (reachable.some((s) => s.contracts !== current) || current !== diskText);
+
         expect(
           released,
           `${note}: released exactly when no state of the history needs the document`,
         ).toBe(!needed);
+
         if (released) {
           coverage.releaseTrue += 1;
-          if (everEdited) coverage.releaseTrueAfterContractEdit += 1;
+
+          if (everEdited) {
+            coverage.releaseTrueAfterContractEdit += 1;
+          }
+
           expect(now.contracts.kind, note).toBe(phase.kind === 'ready' ? 'unloaded' : phase.kind);
         } else {
           coverage.releaseFalse += 1;
@@ -374,8 +437,10 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
         }
       } else if (op < 99) {
         const part = pick(r, ['schema', 'contracts'] as const);
+
         if (part === 'contracts') {
           const current = doc();
+
           if (current !== null) {
             state.markSaved('contracts');
             diskDoc = structuredClone(current);
@@ -398,6 +463,7 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
       expect(store.getState().canUndo, `${note}: canUndo`).toBe(at > 0);
       expect(store.getState().canRedo, `${note}: canRedo`).toBe(at < reachable.length - 1);
     }
+
     coverage.sequences += 1;
   }
 
@@ -409,6 +475,7 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
     current: ContractsFile | null,
   ) {
     const state = store.getState();
+
     expect(schemaText(state.schema), `${note}: the schema is the state of the history`).toBe(
       expected.schema,
     );
@@ -416,10 +483,13 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
       current === null ? diskText : serializeContracts(current),
       `${note}: the contracts`,
     ).toBe(expected.contracts);
+
     if (current !== null) {
       // Р-15: a part that says "saved" is what was written
-      if (!state.contractsDirty)
+      if (!state.contractsDirty) {
         expect(serializeContracts(current), `${note}: a false clean`).toBe(diskText);
+      }
+
       // the index of an edge in the schema is the length of its list
       for (const edge of state.schema.edges) {
         expect(contractCount(edge), `${note}: the index of ${edge.id}`).toBe(
@@ -427,6 +497,7 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
         );
       }
     }
+
     expect(state.isDirty, note).toBe(state.schemaDirty || state.contractsDirty);
   }
 });
@@ -434,6 +505,7 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
 describe('С-11: any command of the schema leaves the contracts the same object', () => {
   it('300 random sequences of schema commands, undos and redos', () => {
     let checked = 0;
+
     for (let seed = 1; seed <= 300; seed += 1) {
       const r = rng(seed * 7919);
       let counter = 0;
@@ -441,20 +513,29 @@ describe('С-11: any command of the schema leaves the contracts the same object'
       const { store, c } = readyStore();
       const phase = store.getState().contracts;
       const doc = readyDoc(store);
+
       for (let step = 0; step < 25; step += 1) {
         c.advance(2 * MERGE_WINDOW_MS);
         const state = store.getState();
         const op = int(r, 10);
-        if (op < 6) state.dispatch(randomSchemaCommand(r, state.schema, id));
-        else if (op < 8) state.undo();
-        else state.redo();
+
+        if (op < 6) {
+          state.dispatch(randomSchemaCommand(r, state.schema, id));
+        } else if (op < 8) {
+          state.undo();
+        } else {
+          state.redo();
+        }
+
         const where = `seed ${seed}, step ${step}`;
+
         expect(store.getState().contracts, where).toBe(phase);
         expect(readyDoc(store), where).toBe(doc);
         expect(store.getState().contractsDirty, where).toBe(false);
         checked += 1;
       }
     }
+
     expect(checked).toBe(7500);
   });
 
@@ -465,17 +546,28 @@ describe('С-11: any command of the schema leaves the contracts the same object'
       const id = () => `u${counter++}`;
       const store = createEditorStore(contractsSchema(), { now: clock().now });
       const before = contractsSchema();
+
       for (let step = 0; step < 20; step += 1) {
         const state = store.getState();
         const op = int(r, 10);
-        if (op < 6) state.dispatch(randomSchemaCommand(r, state.schema, id));
-        else if (op < 8) state.undo();
-        else state.redo();
+
+        if (op < 6) {
+          state.dispatch(randomSchemaCommand(r, state.schema, id));
+        } else if (op < 8) {
+          state.undo();
+        } else {
+          state.redo();
+        }
+
         expect(store.getState().contracts, `seed ${seed}, step ${step}`).toEqual({
           kind: 'unloaded',
         });
       }
-      while (store.getState().canUndo) store.getState().undo();
+
+      while (store.getState().canUndo) {
+        store.getState().undo();
+      }
+
       expect(serializeSchema(store.getState().schema), `seed ${seed}`).toBe(
         serializeSchema(before),
       );
@@ -485,6 +577,7 @@ describe('С-11: any command of the schema leaves the contracts the same object'
   it('a mutation that does not hold: a contract command is not a schema command (the property sees a change)', () => {
     const { store } = readyStore();
     const doc = readyDoc(store);
+
     store.getState().dispatch({
       type: 'setContractValue',
       edgeId: 'web',

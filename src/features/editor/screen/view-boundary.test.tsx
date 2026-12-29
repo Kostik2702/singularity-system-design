@@ -14,6 +14,7 @@ function Throws({ error }: { error: unknown }): never {
 describe('ViewBoundary', () => {
   it('draws the view while it works and never calls the handler', () => {
     const onError = vi.fn();
+
     render(
       <ViewBoundary onError={onError}>
         <p data-testid="view">fine</p>
@@ -32,6 +33,7 @@ describe('ViewBoundary', () => {
         <Throws error={boom} />
       </ViewBoundary>,
     );
+
     expect(container.innerHTML).toBe('');
     expect(onError).toHaveBeenCalledTimes(1);
     expect(onError).toHaveBeenCalledWith(boom);

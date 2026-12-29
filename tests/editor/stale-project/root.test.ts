@@ -44,6 +44,7 @@ const foreign = (entries: readonly object[], root: object = NEW): string =>
 /** The window with the first schema (X) open; the root is still the one of the opening. */
 async function screen(autosave = false) {
   const w = await memoryWorld([X, Z]);
+
   await w.put('project.json', content(OLD, T0, ENTRIES));
   const { st, project } = await w.open();
   const onLeave = vi.fn();
@@ -53,6 +54,7 @@ async function screen(autosave = false) {
     getAutosave: () => autosave,
     onLeave,
   });
+
   session.start();
   await until(() => expect(session.getSnapshot().session).not.toBeNull());
   const open = () => session.getSnapshot().session!;
@@ -62,6 +64,7 @@ async function screen(autosave = false) {
         .store.getState()
         .dispatch(command as never),
     ).toMatchObject({ ok: true });
+
   return {
     w,
     st,
@@ -86,6 +89,7 @@ async function screen(autosave = false) {
       }),
   };
 }
+
 type Screen = Awaited<ReturnType<typeof screen>>;
 const change = async (w: World, root: object = NEW) =>
   w.put('project.json', foreign(await w.entries(), root));
@@ -93,9 +97,12 @@ const change = async (w: World, root: object = NEW) =>
 /** The root in the window without the date of the change and the list. */
 const inWindow = (s: Screen): object => {
   const { updatedAt, schemas, ...root } = s.session.getSnapshot().project.manifest;
+
   expect([typeof updatedAt, Array.isArray(schemas)]).toEqual(['string', true]);
+
   return root;
 };
+
 const OF_OLD = { formatVersion: 1, id: 'prj_1', ...OLD };
 const held = (root: object) => ({
   formatVersion: 1,
@@ -107,16 +114,20 @@ const held = (root: object) => ({
 /** The disk and the window have the root of the other program; the date is of an action begun after `since`. */
 async function kept(s: Screen, since: number, root: object = NEW): Promise<string> {
   const { updatedAt, schemas, big, ...rest } = await s.w.raw();
+
   expect(rest).toStrictEqual({ formatVersion: 1, id: 'prj_1', ...root });
   expect(typeof big).toBe('number');
   expect(await s.w.get('project.json')).toContain(`"big": ${DIGITS},`);
   const at = Date.parse(updatedAt as string);
+
   expect(at).toBeGreaterThanOrEqual(since);
   expect(at).toBeLessThanOrEqual(Date.now());
   expect(inWindow(s)).toStrictEqual(held(root));
   const { manifest } = s.session.getSnapshot().project;
+
   expect(manifest.updatedAt).toBe(updatedAt);
   expect(manifest.schemas).toEqual(schemas);
+
   return updatedAt as string;
 }
 
@@ -125,6 +136,7 @@ describe('S-2 the window goes on with the root that was written', () => {
     await s.open().contracts.enter();
     expect(s.open().store.getState().contracts.kind).toBe('ready');
   };
+
   it.each<[string, (s: Screen) => Promise<unknown>, (s: Screen) => Promise<unknown>]>([
     [
       'edits the sheet of X, edits it again',
@@ -154,9 +166,11 @@ describe('S-2 the window goes on with the root that was written', () => {
     ],
   ])('%s', async (_label, first, second) => {
     const s = await screen();
+
     await change(s.w);
     expect(inWindow(s)).toStrictEqual(OF_OLD);
     let since = Date.now();
+
     await first(s);
     expect(s.status()).toBe('saved');
     await kept(s, since);
@@ -169,23 +183,28 @@ describe('S-2 the window goes on with the root that was written', () => {
 
   it('autosave writes the edit: the root of the other program, one write of project.json', async () => {
     const s = await screen(true);
+
     await change(s.w);
     s.st.log = [];
     const since = Date.now();
+
     s.mark('first');
     await until(() => expect(s.status()).toBe('saved'));
     await kept(s, since);
     const own = s.st.log.filter((c) => c.path.endsWith('project.json')).map((c) => c.op);
+
     expect(own).toEqual(['readText', 'readText', 'writeText']);
   });
 
   it('starts broken contracts over', async () => {
     const s = await screen();
+
     await s.w.put('schemas/x.contracts.json', '{oops');
     await s.open().contracts.enter();
     expect(s.open().store.getState().contracts.kind).toBe('blocked');
     await change(s.w);
     const since = Date.now();
+
     expect(await s.open().contracts.startOver()).not.toBeNull();
     expect(s.open().store.getState().contracts.kind).toBe('ready');
     await kept(s, since);
@@ -193,10 +212,12 @@ describe('S-2 the window goes on with the root that was written', () => {
 
   it('the file of X is moved in the middle of a save: the repeat ends with the last root', async () => {
     const s = await screen();
+
     await change(s.w);
     s.mark('first');
     const since = Date.now();
     const last = { ...NEW, name: 'Chat 3' };
+
     s.st.before('readText', 'project.json', 2, async () => {
       await s.w.move(X.file, 'schemas/moved.json');
       await s.w.move('schemas/x.contracts.json', 'schemas/moved.contracts.json');
@@ -214,12 +235,14 @@ describe('S-2 the window goes on with the root that was written', () => {
 
   it('project.json is deleted after the first save: the next one writes the changed root', async () => {
     const s = await screen();
+
     await change(s.w);
     s.mark('first');
     await s.save();
     await s.w.remove('project.json');
     s.mark('second');
     const since = Date.now();
+
     await s.save();
     expect(s.status()).toBe('saved');
     await kept(s, since);
@@ -232,6 +255,7 @@ describe('S-4 a refusal leaves the root of the window, the root of the disk is w
       'the file breaks off in the middle',
       async (s) => {
         const whole = await s.w.get('project.json');
+
         await s.w.put('project.json', whole.slice(0, whole.length / 2));
       },
       { code: 'manifest_unreadable', reason: 'corrupt' },
@@ -241,6 +265,7 @@ describe('S-4 a refusal leaves the root of the window, the root of the disk is w
       async (s) => {
         const whole = await s.w.get('project.json');
         const newer = whole.replace('"formatVersion": 1', '"formatVersion": 2');
+
         expect(newer).not.toBe(whole);
         await s.w.put('project.json', newer);
       },
@@ -258,9 +283,11 @@ describe('S-4 a refusal leaves the root of the window, the root of the disk is w
     ],
   ])('%s', async (_label, spoil, error) => {
     const s = await screen();
+
     await change(s.w);
     await spoil(s);
     const before = await s.w.get('project.json');
+
     s.mark('edit');
     await s.save();
     expect(s.status()).toBe('error');
@@ -272,6 +299,7 @@ describe('S-4 a refusal leaves the root of the window, the root of the disk is w
     s.st.mend();
     await s.w.put('project.json', foreign(ENTRIES));
     const since = Date.now();
+
     await s.save();
     expect(s.status()).toBe('saved');
     await kept(s, since);
@@ -281,6 +309,7 @@ describe('S-4 a refusal leaves the root of the window, the root of the disk is w
 
 it('S-11 the schema file is written, project.json is refused: the next save writes the newer root', async () => {
   const s = await screen();
+
   await change(s.w);
   s.st.break('writeText', 'project.json');
   s.mark('edit');
@@ -290,9 +319,11 @@ it('S-11 the schema file is written, project.json is refused: the next save writ
   expect(inWindow(s)).toStrictEqual(OF_OLD);
 
   const last = { ...NEW, name: 'Chat 3' };
+
   await change(s.w, last);
   s.st.mend();
   const since = Date.now();
+
   await s.save();
   expect(s.status()).toBe('saved');
   await kept(s, since, last);
@@ -302,8 +333,10 @@ it.each([true, false])(
   'S-16 nothing is edited: nothing is written and the window shows the old name (autosave %s)',
   async (autosave) => {
     const s = await screen(autosave);
+
     await change(s.w);
     const before = await s.w.snap();
+
     s.st.log = [];
     await new Promise((resolve) => setTimeout(resolve, 2000));
     expect(inWindow(s)).toStrictEqual(OF_OLD);
@@ -314,6 +347,7 @@ it.each([true, false])(
     expect(s.st.log).toEqual([]);
     expect(await s.w.snap()).toEqual(before);
     const list = ok(await listProjects(new Tap(s.w.inner), s.w.root));
+
     expect(list.map((p) => ('error' in p ? p.error : p.manifest.name))).toEqual(['Chat 2']);
     // control: the log does see a write of this window
     s.st.log = [];

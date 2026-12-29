@@ -49,6 +49,7 @@ describe('цепочка: список и «Открыть на связи» (FR
       screen.getByText('The chain view is read only. Edit the message on one of the connections.'),
     ).toBeTruthy();
     const cards = [...screen.getByTestId('contracts-sides').querySelectorAll('[data-end]')];
+
     expect(cards.map((c) => (c as HTMLElement).dataset['end'])).toEqual(['s1', 'q', 's2']);
     expect(cards.map((c) => c.textContent)).toEqual([
       expect.stringContaining('participant'),
@@ -56,6 +57,7 @@ describe('цепочка: список и «Открыть на связи» (FR
       expect.stringContaining('participant'),
     ]);
     const row = screen.getByTestId('contract-row');
+
     expect(rowButton(row).getAttribute('aria-label')).toContain('Order created');
     expect(row.textContent).toContain('OrderCreated @ orders · publishes');
     expect(row.textContent).toContain('reads');
@@ -77,11 +79,14 @@ describe('цепочка: список и «Открыть на связи» (FR
     const onSelectionChange = vi.fn();
     const store = chainStore();
     const view = mount(store, chainSel, { onSelectionChange });
+
     await user.click(await screen.findByRole('button', { name: /^Order created/ }));
     const detail = screen.getByTestId('contract-detail');
     const heads = within(detail).getAllByText(/^(Order Service|Orders Queue|Billing)$/);
+
     expect(heads.map((h) => h.textContent)).toEqual(['Order Service', 'Orders Queue', 'Billing']);
     const openers = within(detail).getAllByRole('button', { name: /^Open on connection/ });
+
     expect(openers.map((b) => b.textContent)).toEqual([
       'Open on connection Order Service — Orders Queue',
       'Open on connection Orders Queue — Billing',
@@ -113,6 +118,7 @@ describe('цепочка: список и «Открыть на связи» (FR
   it('пустая цепочка: пояснение и две кнопки перехода на связи', async () => {
     const user = userEvent.setup();
     const onSelectionChange = vi.fn();
+
     mount(chainStore([], []), chainSel, { onSelectionChange });
     expect(
       await screen.findByText('These participants share no messages through the queue'),
@@ -125,6 +131,7 @@ describe('цепочка: список и «Открыть на связи» (FR
     const user = userEvent.setup();
     const onSelectionChange = vi.fn();
     const payload = (n: string) => ({ payload: [{ id: 'f', name: n, type: 'string' }] });
+
     mount(
       chainStore(
         [message('m1', 'forward', payload('a'))],
@@ -134,6 +141,7 @@ describe('цепочка: список и «Открыть на связи» (FR
       { onSelectionChange },
     );
     const note = await screen.findByTestId('contracts-chain-conflicts');
+
     expect(note.textContent).toContain('1 message matches by name but is described differently');
     await user.click(
       within(note).getByRole('button', { name: 'Open on connection Order Service — Orders Queue' }),
@@ -152,6 +160,7 @@ describe('chain: a repeated id on the reading connection (SSD-820)', () => {
       [named('x', 'F1', 'forward'), named('x', 'F2', 'forward')],
     );
     const view = mount(store, chainSel);
+
     await user.click(await screen.findByRole('button', { name: /^F2/ }));
     await user.click(screen.getByRole('button', { name: /^Open on connection Orders Queue/ }));
     view.rerender(
@@ -178,6 +187,7 @@ describe('шапка сторон: роли по типам связи (FR-11)',
     ['data', 'initiator', 'storage'],
     ['generic', 'initiator', 'provider'],
   ];
+
   it.each(cases)('%s: %s / %s', async (type, left, right) => {
     mount(
       newStore(
@@ -189,6 +199,7 @@ describe('шапка сторон: роли по типам связи (FR-11)',
     );
     const header = await screen.findByTestId('contracts-sides');
     const cards = [...header.querySelectorAll('[data-end]')].map((c) => c.textContent ?? '');
+
     expect(cards[0]).toContain(left);
     expect(cards[1]).toContain(right);
   });
@@ -204,6 +215,7 @@ describe('шапка сторон: роли по типам связи (FR-11)',
     );
     const header = await screen.findByTestId('contracts-sides');
     const cards = [...header.querySelectorAll('[data-end]')].map((c) => c.textContent ?? '');
+
     expect(cards[0]).toContain('participant');
     expect(cards[1]).toContain('queue');
   });
@@ -213,11 +225,13 @@ describe('строка: «+N» при 11 кодах (ux.md §2.1)', () => {
   it('в DOM первые 6 меток и пилюля «+5» с подсказкой; полный список - в доступном имени', async () => {
     const responses = Array.from({ length: 11 }, (_, i) => ({ id: `r${i}`, status: 200 + i }));
     const [nodes, edges] = webApi();
+
     mount(newStore([...nodes], [...edges], { e1: [http('c', { title: 'Many', responses })] }), {
       kind: 'edge',
       edgeId: 'e1',
     });
     const row = await screen.findByTestId('contract-row');
+
     expect(within(row).getByText('+5')).toBeTruthy();
     expect(within(row).getByText('205')).toBeTruthy();
     expect(within(row).queryByText('206')).toBeNull();
@@ -228,6 +242,7 @@ describe('строка: «+N» при 11 кодах (ux.md §2.1)', () => {
 describe('деталь: подписи под стрелками (ux.md §2.2)', () => {
   const open = async (contract: Contract, type = 'http') => {
     const user = userEvent.setup();
+
     mount(
       newStore(
         [node('a', 'service', 'A'), node('b', 'service', 'B')],
@@ -239,12 +254,15 @@ describe('деталь: подписи под стрелками (ux.md §2.2)',
       { kind: 'edge', edgeId: 'e1' },
     );
     await user.click(rowButton(await screen.findByTestId('contract-row')));
+
     return screen.getByTestId('contract-detail');
   };
+
   const f = (name: string) => ({ id: `f-${name}`, name, type: 'string' });
 
   it('HTTP: под запросом - имена полей тела', async () => {
     const detail = await open(http('c', { title: 'T', body: [f('username'), f('password')] }));
+
     expect(
       within(detail).getByText('username, password', { selector: 'span.text-faint' }),
     ).toBeTruthy();
@@ -252,6 +270,7 @@ describe('деталь: подписи под стрелками (ux.md §2.2)',
 
   it('HTTP: без полей тела подписи нет', async () => {
     const detail = await open(http('c', { title: 'T' }));
+
     expect(detail.querySelector('span.text-center.text-faint')).toBeNull();
   });
 
@@ -268,6 +287,7 @@ describe('деталь: подписи под стрелками (ux.md §2.2)',
       } as Contract,
       'websocket',
     );
+
     expect(within(detail).getByText('on every price change; right away')).toBeTruthy();
   });
 
@@ -282,17 +302,20 @@ describe('деталь: подписи под стрелками (ux.md §2.2)',
       } as Contract,
       'data',
     );
+
     expect(within(data).getByText('where id', { selector: 'span.text-faint' })).toBeTruthy();
     cleanup();
     const generic = await open(
       { id: 'c', form: 'generic', operation: 'Upload', input: [f('file'), f('size')] } as Contract,
       'generic',
     );
+
     expect(within(generic).getByText('file, size', { selector: 'span.text-faint' })).toBeTruthy();
   });
 
   it('больше 6 имён - первые 6 и «+N»', () => {
     const body = Array.from({ length: 8 }, (_, i) => f(`p${i}`));
+
     expect(stepCaptions(http('c', { body })).request).toEqual({
       key: null,
       text: 'p0, p1, p2, p3, p4, p5 +2',
@@ -305,9 +328,11 @@ describe('деталь: незнакомая форма - только чтен�
     const user = userEvent.setup();
     const [nodes, edges] = webApi();
     const raw = { id: 'x1', form: 'soap', action: 'Ping', extra: { a: 1 } } as unknown as Contract;
+
     mount(newStore([...nodes], [...edges], { e1: [raw] }), { kind: 'edge', edgeId: 'e1' });
     await user.click(rowButton(await screen.findByTestId('contract-row')));
     const detail = screen.getByTestId('contract-detail');
+
     expect(within(detail).getAllByText('unknown form').length).toBeGreaterThan(0);
     expect(detail.textContent).toContain('"action": "Ping"');
     expect(detail.querySelector('[data-section]')).toBeNull();
@@ -325,11 +350,13 @@ describe('загрузка и блокировка: «Повторить» и «
     let settle = () => {};
     const onRetry = vi.fn(() => {
       const token = store.getState().beginContractsLoad();
+
       settle = () =>
         act(() => {
           store.getState().settleContractsLoad(token, { kind: 'blocked', block: { ...io } });
         });
     });
+
     mount(store, sel, { onRetry });
     await user.click(await screen.findByRole('button', { name: 'Try again' }));
     expect(screen.getByRole('button', { name: 'Reading…' }).getAttribute('aria-disabled')).toBe(
@@ -355,6 +382,7 @@ describe('загрузка и блокировка: «Повторить» и «
     let settle = () => {};
     const onRetry = vi.fn(() => {
       const token = store.getState().beginContractsLoad();
+
       settle = () =>
         act(() => {
           store.getState().settleContractsLoad(token, {
@@ -366,6 +394,7 @@ describe('загрузка и блокировка: «Повторить» и «
           });
         });
     });
+
     mount(store, sel, { onRetry });
     await user.click(await screen.findByRole('button', { name: 'Try again' }));
     expect(screen.getByTestId('contracts-view').dataset['phase']).toBe('loading');
@@ -389,6 +418,7 @@ describe('загрузка и блокировка: «Повторить» и «
       expected: 2,
     };
     const store = newStore([...nodes], [...edges], missing);
+
     mount(store, sel, { onStartOver });
     await user.click(await screen.findByRole('button', { name: 'Start over' }));
     await user.click(
@@ -403,6 +433,7 @@ describe('загрузка и блокировка: «Повторить» и «
       path: 'schemas/a.contracts.json',
       reason: { kind: 'json', line: 3 },
     };
+
     mount(newStore([...nodes], [...edges], corrupt), sel, { onStartOver });
     await user.click(await screen.findByRole('button', { name: 'Start over' }));
     await user.click(
@@ -418,10 +449,12 @@ describe('загрузка и блокировка: «Повторить» и «
     '%s: имя схемы-владельца из schemaNameOf, без имени - id',
     async (code, name, shown) => {
       const block: ContractsBlock = { code, path: 'schemas/a.contracts.json', ownerId: 'sch_2' };
+
       mount(newStore([...nodes], [...edges], block), sel, {
         schemaNameOf: (id) => (id === 'sch_2' ? name : undefined),
       });
       const text = await screen.findByTestId('contracts-block-text');
+
       expect(text.textContent).toContain(`“${shown}”`);
     },
   );

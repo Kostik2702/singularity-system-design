@@ -54,15 +54,18 @@ export async function diskText(
   until: (text: string | null) => boolean,
 ): Promise<string | null> {
   let last: string | null = null;
+
   await expect
     .poll(
       async () => {
         last = await fileText(page, path);
+
         return until(last);
       },
       { timeout: 15_000 },
     )
     .toBe(true);
+
   return last;
 }
 
@@ -72,6 +75,7 @@ export async function diskC(
   until: (c: CFile) => boolean,
 ): Promise<CFile> {
   const text = await diskText(page, cPath, (t) => t !== null && until(JSON.parse(t) as CFile));
+
   return JSON.parse(text!) as CFile;
 }
 
@@ -90,6 +94,7 @@ export async function dragNode(page: Page, node: Locator, dx: number, dy: number
   const b = (await node.boundingBox())!;
   const x = b.x + b.width / 2;
   const y = b.y + b.height / 2;
+
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x + dx, y + dy, { steps: 20 });
@@ -122,6 +127,7 @@ export async function copiesOf(
     const snap = JSON.parse(window.sessionStorage.getItem('ssd.web-storage.v1')!) as {
       nodes: { path: string; data?: string }[];
     };
+
     return snap.nodes
       .filter((n) => n.path.endsWith('.bak.json') && n.data !== undefined)
       .map((n) => ({
@@ -130,6 +136,7 @@ export async function copiesOf(
       }));
   });
   const stem = cPath.slice(0, -'.json'.length);
+
   return all.filter(
     (f) =>
       f.path.startsWith(`${stem}.`) &&
@@ -156,7 +163,9 @@ export async function keptBeside(
   await expect.poll(async () => (await copiesOf(page, cPath)).map((c) => c.text)).toEqual([was]);
   const [copy] = await copiesOf(page, cPath);
   const bar = page.getByText(LYING_BAR[lng](copy!.path), { exact: true });
+
   await expect(bar).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
+
   return bar;
 }

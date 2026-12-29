@@ -75,14 +75,22 @@ function command(file, args, options = {}) {
     maxBuffer: 16 * 1024 * 1024,
     ...options,
   });
-  if (result.error) throw new Error(`${file}: ${result.error.message}`);
+
+  if (result.error) {
+    throw new Error(`${file}: ${result.error.message}`);
+  }
+
   return { status: result.status, out: `${result.stdout}`.trim(), err: `${result.stderr}`.trim() };
 }
 
 function powershell(script) {
   const args = ['-NoProfile', '-NonInteractive', '-Command'];
   const result = command('powershell.exe', [...args, `$ErrorActionPreference = 'Stop'; ${script}`]);
-  if (result.status !== 0) throw new Error(`powershell: ${result.err || result.out}`);
+
+  if (result.status !== 0) {
+    throw new Error(`powershell: ${result.err || result.out}`);
+  }
+
   return result.out;
 }
 
@@ -90,8 +98,10 @@ function powershell(script) {
 function descendants(all, root) {
   const found = [];
   const parents = [root];
+
   while (parents.length > 0) {
     const parent = parents.pop();
+
     for (const entry of all) {
       if (entry.ppid === parent && entry.pid !== root && !found.includes(entry)) {
         found.push(entry);
@@ -99,6 +109,7 @@ function descendants(all, root) {
       }
     }
   }
+
   return found;
 }
 
@@ -118,13 +129,21 @@ const linux = {
     XDG_CACHE_HOME: join(home, 'cache'),
   }),
   async prepare(env) {
-    if (!process.env.DISPLAY) throw new Error('нет DISPLAY: запускать под xvfb-run');
+    if (!process.env.DISPLAY) {
+      throw new Error('нет DISPLAY: запускать под xvfb-run');
+    }
+
     // Без оконного менеджера запрос «закрыть окно» некому передать приложению.
     const manager = spawn('openbox', [], { env, stdio: 'ignore' });
+
     manager.on('error', (error) => say(`openbox не запустился: ${error.message}`));
     this.manager = manager;
+
     for (let left = 100; command('wmctrl', ['-m']).status !== 0; left -= 1) {
-      if (left === 0) throw new Error('оконный менеджер не отозвался на wmctrl -m');
+      if (left === 0) {
+        throw new Error('оконный менеджер не отозвался на wmctrl -m');
+      }
+
       await sleep(100);
     }
   },
@@ -136,8 +155,13 @@ const linux = {
           const stat = readFileSync(`/proc/${name}/stat`, 'utf8');
           // The command in brackets may itself hold spaces and brackets.
           const [state, ppid] = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
-          if (state === 'Z') return [];
+
+          if (state === 'Z') {
+            return [];
+          }
+
           const argv = readFileSync(`/proc/${name}/cmdline`, 'utf8').split('\0').filter(Boolean);
+
           return [{ pid: Number(name), ppid: Number(ppid), argv, line: argv.join(' ') }];
         } catch {
           return [];
@@ -154,15 +178,26 @@ const linux = {
   },
   requestClose(pid) {
     const [window] = this.windows(pid);
-    if (window === undefined) throw new Error(`wmctrl не видит окна процесса ${pid}`);
+
+    if (window === undefined) {
+      throw new Error(`wmctrl не видит окна процесса ${pid}`);
+    }
+
     // _NET_CLOSE_WINDOW: the window manager sends WM_DELETE_WINDOW, the client is not killed.
     const result = command('wmctrl', ['-i', '-c', window]);
-    if (result.status !== 0) throw new Error(`wmctrl -i -c ${window}: ${result.err}`);
+
+    if (result.status !== 0) {
+      throw new Error(`wmctrl -i -c ${window}: ${result.err}`);
+    }
+
     return `wmctrl -ic ${window}`;
   },
   cleanup(app, seen) {
     // The app leads its own group (`detached`), its WebKit processes are in it.
-    if (app !== undefined) killQuietly(-app);
+    if (app !== undefined) {
+      killQuietly(-app);
+    }
+
     seen.forEach(killQuietly);
     this.manager?.kill('SIGKILL');
   },
@@ -178,6 +213,7 @@ const windows = {
     const json = powershell(
       'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,CommandLine | ConvertTo-Json -Compress',
     );
+
     return JSON.parse(json).map((entry) => ({
       pid: entry.ProcessId,
       ppid: entry.ParentProcessId,
@@ -189,10 +225,14 @@ const windows = {
     entry.name.toLowerCase() === 'msedgewebview2.exe' && entry.line.includes('--type=renderer'),
   kill(pid) {
     const result = command('taskkill', ['/F', '/PID', String(pid)]);
-    if (result.status !== 0) throw new Error(`taskkill ${pid}: ${result.err || result.out}`);
+
+    if (result.status !== 0) {
+      throw new Error(`taskkill ${pid}: ${result.err || result.out}`);
+    }
   },
   windows(pid) {
     const handle = powershell(`(Get-Process -Id ${pid}).MainWindowHandle`);
+
     return handle === '0' || handle === '' ? [] : [handle];
   },
   requestClose(pid) {
@@ -200,14 +240,22 @@ const windows = {
     const out = powershell(
       `$p = Get-Process -Id ${pid}; "handle=$($p.MainWindowHandle) title=$($p.MainWindowTitle)"; "sent=$($p.CloseMainWindow())"`,
     );
-    if (!out.endsWith('sent=True')) throw new Error(`CloseMainWindow не отправил запрос: ${out}`);
+
+    if (!out.endsWith('sent=True')) {
+      throw new Error(`CloseMainWindow не отправил запрос: ${out}`);
+    }
+
     return `CloseMainWindow (${out.replace(/\s+/g, ' ')})`;
   },
   cleanup(app, seen, exe) {
-    if (app !== undefined) spawnSync('taskkill', ['/T', '/F', '/PID', String(app)]);
+    if (app !== undefined) {
+      spawnSync('taskkill', ['/T', '/F', '/PID', String(app)]);
+    }
+
     // The engine's processes can outlive an app that has already exited; they name it on the command line.
     for (const entry of this.processes()) {
       const ours = entry.line.includes(`--webview-exe-name=${exe}`);
+
       if (ours || (seen.has(entry.pid) && entry.name.toLowerCase() === 'msedgewebview2.exe')) {
         spawnSync('taskkill', ['/F', '/PID', String(entry.pid)]);
       }
@@ -221,12 +269,20 @@ class Failed extends Error {}
 
 async function main() {
   const platform = PLATFORMS[process.platform];
-  if (!platform) throw new Error(`нет проверки для ${process.platform}: только Linux и Windows`);
-  if (!process.argv[2]) throw new Error('аргумент: путь к отладочной сборке приложения');
+
+  if (!platform) {
+    throw new Error(`нет проверки для ${process.platform}: только Linux и Windows`);
+  }
+
+  if (!process.argv[2]) {
+    throw new Error('аргумент: путь к отладочной сборке приложения');
+  }
+
   const binary = resolve(process.argv[2]);
   const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
   const config = JSON.parse(readFileSync(join(root, 'src-tauri', 'tauri.conf.json'), 'utf8'));
   const port = Number(new URL(config.build.devUrl).port);
+
   say(`node ${process.version}, ${process.platform}, приложение ${binary}`);
 
   const requests = [];
@@ -237,10 +293,12 @@ async function main() {
       response.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' });
       response.end(body);
     };
+
     const note = (kind, page, text = '') => {
       requests.push({ at: Date.now(), kind, page, text });
       say(`  сервер: ${kind}, загрузка ${page}${text && `: ${text}`}`);
     };
+
     if (url.pathname === '/') {
       loads += 1;
       note('load', loads);
@@ -249,12 +307,14 @@ async function main() {
       send('text/javascript; charset=utf-8', PAGE_JS);
     } else if (url.pathname === '/report') {
       const query = url.searchParams;
+
       note(query.get('kind'), Number(query.get('page')), query.get('text') ?? '');
       send('text/plain', '');
     } else {
       response.writeHead(404).end();
     }
   });
+
   await new Promise((done, fail) => {
     server.once('error', fail);
     server.listen(port, done);
@@ -271,13 +331,18 @@ async function main() {
   let cleaned = false;
 
   const cleanup = () => {
-    if (cleaned) return;
+    if (cleaned) {
+      return;
+    }
+
     cleaned = true;
+
     try {
       platform.cleanup(app?.pid, seen, basename(binary));
     } catch (error) {
       say(`уборка не удалась: ${error.message}`);
     }
+
     try {
       rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     } catch (error) {
@@ -287,7 +352,9 @@ async function main() {
 
   const children = () => {
     const found = descendants(platform.processes(), app.pid);
+
     found.forEach((entry) => seen.add(entry.pid));
+
     return found;
   };
 
@@ -295,19 +362,24 @@ async function main() {
     console.log('--- вывод приложения ---');
     console.log(output.join('').slice(-20_000) || '(пусто)');
     console.log('--- запросы к серверу ---');
+
     for (const r of requests) {
       console.log(
         `${((r.at - started) / 1000).toFixed(2)} с ${r.kind} загрузка ${r.page} ${r.text}`,
       );
     }
+
     console.log('--- процессы приложения ---');
+
     try {
       console.log(
         `приложение ${app?.pid}: ${exit ? `вышло, ${JSON.stringify(exit)}` : 'работает'}`,
       );
+
       for (const entry of app ? children() : []) {
         console.log(`${entry.pid} <- ${entry.ppid} ${entry.line.slice(0, 200)}`);
       }
+
       console.log(`окна: ${JSON.stringify(app && !exit ? platform.windows(app.pid) : [])}`);
     } catch (error) {
       console.log(`список не получен: ${error.message}`);
@@ -315,7 +387,11 @@ async function main() {
   };
 
   process.on('exit', cleanup);
-  for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exit(1));
+
+  for (const signal of ['SIGINT', 'SIGTERM']) {
+    process.on(signal, () => process.exit(1));
+  }
+
   const watchdog = setTimeout(() => {
     say(`КРАСНОЕ: весь прогон не уложился в ${LIMIT_MS.total / 1000} с`);
     diagnose();
@@ -326,32 +402,54 @@ async function main() {
   const fail = (text) => {
     throw new Failed(`шаг ${step}: ${text}`);
   };
+
   const alive = () => {
-    if (exit) fail(`приложение завершилось (${JSON.stringify(exit)}), а должно работать`);
+    if (exit) {
+      fail(`приложение завершилось (${JSON.stringify(exit)}), а должно работать`);
+    }
   };
+
   /** Polls until `find` gives something; the app must stay up meanwhile. */
   const until = async (find, ms, what) => {
     const deadline = Date.now() + ms;
+
     for (;;) {
       const found = find();
-      if (found) return found;
+
+      if (found) {
+        return found;
+      }
+
       const error = requests.find((r) => r.kind === 'error');
-      if (error) fail(`страница не смогла подписаться: ${error.text}`);
+
+      if (error) {
+        fail(`страница не смогла подписаться: ${error.text}`);
+      }
+
       alive();
-      if (Date.now() > deadline) fail(`за ${ms / 1000} с не дождались: ${what}`);
+
+      if (Date.now() > deadline) {
+        fail(`за ${ms / 1000} с не дождались: ${what}`);
+      }
+
       await sleep(50);
     }
   };
+
   const subscribedAfter = (load) => requests.find((r) => r.kind === 'subscribed' && r.page > load);
   const windowStays = async () => {
     await sleep(LIMIT_MS.stays);
     alive();
-    if (platform.windows(app.pid).length === 0) fail('процесс жив, а окна нет');
+
+    if (platform.windows(app.pid).length === 0) {
+      fail('процесс жив, а окна нет');
+    }
   };
 
   /** A request to close while the page lives: it reaches the page, the window and the process stay. */
   const askLivePage = async () => {
     const from = requests.length;
+
     say(`запрос закрыть окно: ${platform.requestClose(app.pid)}`);
     await until(
       () => requests.slice(from).find((r) => r.kind === 'close' && r.page === loads),
@@ -367,15 +465,19 @@ async function main() {
     const pages = await until(
       () => {
         const found = children().filter(platform.isPage);
+
         return found.length > 0 && found;
       },
       LIMIT_MS.answer,
       'процесс страницы среди потомков приложения',
     );
     const at = Date.now();
+
     pages.forEach((entry) => platform.kill(entry.pid));
     const done = Date.now();
+
     say(`падение ${number}: убиты процессы страницы ${pages.map((entry) => entry.pid).join(', ')}`);
+
     return { at, done };
   };
 
@@ -389,12 +491,14 @@ async function main() {
       'страница загружена и подписалась снова',
     );
     const load = requests.find((r) => r.kind === 'load' && r.page === page.page);
+
     slowest = Math.max(slowest, load.at - fall.at);
     say(
       `ЗАМЕР падение ${number}: загрузка через ${load.at - fall.at} мс, подписка через ${page.at - fall.at} мс ` +
         `(сам kill занял ${fall.done - fall.at} мс)`,
     );
     await sleep(LIMIT_MS.settle);
+
     return fall;
   };
 
@@ -427,31 +531,53 @@ async function main() {
 
     step = 'г (четвёртое падение за минуту не загружает страницу)';
     say(`шаг ${step}`);
-    for (let number = 2; number <= RELOADS_PER_WINDOW; number += 1) await fellAndCameBack(number);
+
+    for (let number = 2; number <= RELOADS_PER_WINDOW; number += 1) {
+      await fellAndCameBack(number);
+    }
+
     const loadsBefore = loads;
     const last = await fell(RELOADS_PER_WINDOW + 1);
     const span = last.done - first.at;
+
     say(`ЗАМЕР от первого падения до четвёртого ${span} мс`);
+
     if (span > FALL_WINDOW_MS - FALL_MARGIN_MS) {
       fail(
         `прогон слишком медленный: ${span} мс не укладываются в окно ${FALL_WINDOW_MS} мс с запасом, ` +
           'четвёртое падение проверить нечем (это не дефект приложения)',
       );
     }
+
     const quiet = Math.max(LIMIT_MS.noReload, 5 * slowest);
+
     await sleep(quiet);
     alive();
-    if (loads !== loadsBefore)
+
+    if (loads !== loadsBefore) {
       fail(`после четвёртого падения за минуту страница загружена снова (${loads})`);
+    }
+
     say(`за ${quiet} мс загрузки не было, процесс приложения жив`);
 
     step = 'д (первый запрос закрывает окно без страницы)';
     say(`шаг ${step}`);
     const asked = Date.now();
+
     say(`запрос закрыть окно: ${platform.requestClose(app.pid)}`);
-    while (!exit && Date.now() - asked < LIMIT_MS.exit) await sleep(50);
-    if (!exit) fail(`приложение не завершилось за ${LIMIT_MS.exit / 1000} с после запроса закрыть`);
-    if (exit.code !== 0) fail(`приложение завершилось не с кодом 0: ${JSON.stringify(exit)}`);
+
+    while (!exit && Date.now() - asked < LIMIT_MS.exit) {
+      await sleep(50);
+    }
+
+    if (!exit) {
+      fail(`приложение не завершилось за ${LIMIT_MS.exit / 1000} с после запроса закрыть`);
+    }
+
+    if (exit.code !== 0) {
+      fail(`приложение завершилось не с кодом 0: ${JSON.stringify(exit)}`);
+    }
+
     say(`ЗАМЕР приложение завершилось само с кодом 0 через ${Date.now() - asked} мс`);
     say('ЗЕЛЁНОЕ: все пять шагов прошли');
   } catch (error) {

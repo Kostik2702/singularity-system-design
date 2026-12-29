@@ -33,7 +33,11 @@ export function writtenBy(
   const isC = (e: Event) => e.path.endsWith('.contracts.json');
   const mine = events.filter((e) => e.who === 'window');
   const wrote = mine.findLast((e) => e.op === 'writeText' && isC(e) && !e.failed);
-  if (wrote === undefined) return { path: '', is: false };
+
+  if (wrote === undefined) {
+    return { path: '', is: false };
+  }
+
   const look = mine.find(
     (e) => e.at > wrote.at && e.op === 'readText' && e.path === `${dir}/project.json`,
   );
@@ -42,14 +46,23 @@ export function writtenBy(
       ? []
       : (JSON.parse(look.after) as { schemas: { id: string; file: string }[] }).schemas;
   const file = schemas.find((e) => e.id === schemaId)?.file;
-  if (file !== undefined && !file.startsWith('schemas/')) return { path: file, is: false };
+
+  if (file !== undefined && !file.startsWith('schemas/')) {
+    return { path: file, is: false };
+  }
+
   const path =
     file === undefined ? wrote.path : `${dir}/${file.replace(/\.json$/, '.contracts.json')}`;
   const check = mine.findLast((e) => e.at > wrote.at && e.op === 'readBytes' && e.path === path);
-  if (check?.failed && check === mine[mine.length - 1]) return { path, is: unreadable };
+
+  if (check?.failed && check === mine[mine.length - 1]) {
+    return { path, is: unreadable };
+  }
+
   // a name that is not the one written must have been looked at: without a look the disk is what counts
   const since = check?.at ?? (path === wrote.path ? wrote.at : Infinity);
   const later = events.some((e) => e.who === 'outside' && e.path === path && e.at > since);
+
   return { path, is: later ? undefined : files.get(path) === wrote.after };
 }
 
@@ -77,21 +90,32 @@ export class Meddler implements StorageAdapter {
   }
   async files(dir = this.dir): Promise<Map<string, string>> {
     const all = new Map<string, string>();
+
     for (const e of await this.inner.list(dir)) {
       const path = this.inner.join(dir, e.name);
-      if (e.kind === 'dir') for (const [p, t] of await this.files(path)) all.set(p, t);
-      else all.set(path, await this.inner.readText(path));
+
+      if (e.kind === 'dir') {
+        for (const [p, t] of await this.files(path)) {
+          all.set(p, t);
+        }
+      } else {
+        all.set(path, await this.inner.readText(path));
+      }
     }
+
     return all;
   }
   /** Another program acts; every file it changed is one event. */
   async outside(act: () => Promise<unknown>): Promise<void> {
     const before = await this.files();
+
     await act();
     const after = await this.files();
+
     for (const path of new Set([...before.keys(), ...after.keys()])) {
       const [was, is] = [before.get(path) ?? null, after.get(path) ?? null];
-      if (was !== is)
+
+      if (was !== is) {
         this.events.push({
           at: (this.clock += 1),
           who: 'outside',
@@ -101,6 +125,7 @@ export class Meddler implements StorageAdapter {
           before: was,
           after: is,
         });
+      }
     }
   }
 
@@ -111,21 +136,31 @@ export class Meddler implements StorageAdapter {
     this.calls += 1;
     const n = this.calls;
     const act = this.acts.get(n);
-    if (act !== undefined) await this.outside(act);
+
+    if (act !== undefined) {
+      await this.outside(act);
+    }
+
     const at = (this.clock += 1);
     const before = await this.text(path);
     const note = (failed: boolean, after: string | null) =>
       this.events.push({ at, who: 'window', op, path, failed, before, after });
+
     if (this.failures.has(n)) {
       note(true, before);
+
       throw new StorageError('io', `broken ${op}: ${path}`, { path });
     }
+
     try {
       const result = await call();
+
       note(false, await this.text(path));
+
       return result;
     } catch (error) {
       note(false, await this.text(path));
+
       throw error;
     }
   }

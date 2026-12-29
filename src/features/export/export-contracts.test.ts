@@ -42,12 +42,21 @@ const edge: SchemaEdge = {
 /** A project of the named schemas, each with one edge that promises one contract; no contracts files yet. */
 async function makeProject(storage: MemoryStorage, names: string[]) {
   const created = await createProject(storage, ROOT, 'Shop');
-  if (!created.ok) throw new Error('createProject');
+
+  if (!created.ok) {
+    throw new Error('createProject');
+  }
+
   let project: Project = created.value;
   const schemas: SchemaFile[] = [];
+
   for (const name of names) {
     const added = await createSchema(storage, project, name);
-    if (!added.ok) throw new Error('createSchema');
+
+    if (!added.ok) {
+      throw new Error('createSchema');
+    }
+
     project = added.value.project;
     const onDisk: SchemaFile = {
       ...added.value.schema,
@@ -59,10 +68,15 @@ async function makeProject(storage: MemoryStorage, names: string[]) {
       layout: { nodes: { n_a: { x: 0, y: 0 }, n_b: { x: 200, y: 0 } }, edges: {} },
     };
     const saved = await saveSchema(storage, project, onDisk);
-    if (!saved.ok) throw new Error('saveSchema');
+
+    if (!saved.ok) {
+      throw new Error('saveSchema');
+    }
+
     project = saved.value;
     schemas.push(onDisk);
   }
+
   return { project, schemas };
 }
 
@@ -104,7 +118,11 @@ async function failureOf(promise: Promise<unknown>): Promise<ExportError> {
     () => null,
     (cause: unknown) => cause,
   );
-  if (!(error instanceof ExportError)) throw new Error(`not an ExportError: ${String(error)}`);
+
+  if (!(error instanceof ExportError)) {
+    throw new Error(`not an ExportError: ${String(error)}`);
+  }
+
   return error;
 }
 
@@ -112,14 +130,17 @@ describe('the contracts of the current schema (3.6)', () => {
   it('S-17.13: the document the session lends goes into the spec, with its section', async () => {
     const storage = new MemoryStorage();
     const made = await makeProject(storage, ['Orders']);
+
     storage.startLog();
     const written = await run(storage, made, {
       scope: 'currentDiagram',
       readContracts: async () => ({ ok: true, value: doc(made.schemas[0]!.id, 'Edited, unsaved') }),
     });
+
     // the open schema is read through the session, not from the file
     expect(storage.takeLog().filter((e) => e.op === 'readText')).toEqual([]);
     const text = await storage.readText(written[0]!);
+
     expect(text).toContain('## Contracts');
     expect(text).toContain('Edited, unsaved');
   });
@@ -128,8 +149,10 @@ describe('the contracts of the current schema (3.6)', () => {
     const storage = new MemoryStorage();
     const made = await makeProject(storage, ['Orders']);
     const bare = exportSchemaMarkdown(made.schemas[0]!, LABELS);
+
     for (const readContracts of [undefined, async () => ({ ok: true as const, value: null })]) {
       const written = await run(storage, made, { scope: 'currentDiagram', readContracts });
+
       expect(await storage.readText(written[0]!)).toBe(bare);
     }
   });
@@ -153,6 +176,7 @@ describe('the contracts of the current schema (3.6)', () => {
           readContracts: async () => fail({ code, path }),
         }),
       );
+
       expect(error.kind).toBe('read');
       expect(error.path).toBe(path);
       expect(error.contracts).toEqual({ reason, schemaName: made.schemas[0]!.name });
@@ -169,6 +193,7 @@ describe('the contracts of the current schema (3.6)', () => {
         readContracts: () => Promise.reject(new Error('chunk')),
       }),
     );
+
     expect(error.path).toBe(contractsPath(made.project, 0));
     expect(error.contracts?.reason).toBe('io');
     expect(await storage.exists('/out')).toBe(false);
@@ -179,12 +204,14 @@ describe('the whole project, one schema at a time (3.6)', () => {
   it('reads each other schema, then its contracts, renders it, goes to the next; writes after the last read', async () => {
     const storage = new MemoryStorage();
     const made = await makeProject(storage, ['Alpha', 'Beta', 'Gamma']);
+
     await putContracts(storage, made.project, 0, doc(made.schemas[0]!.id, 'Alpha contract'));
     await putContracts(storage, made.project, 2, doc(made.schemas[2]!.id, 'Gamma contract'));
     const current = vi.fn(async () => ({
       ok: true as const,
       value: doc(made.schemas[1]!.id, 'Beta open'),
     }));
+
     storage.startLog();
     const written = await run(storage, made, { currentIndex: 1, readContracts: current });
 
@@ -193,6 +220,7 @@ describe('the whole project, one schema at a time (3.6)', () => {
       .takeLog()
       .filter((e) => e.op === 'readText' || e.op === 'writeText')
       .map((e) => `${e.op} ${e.path.replace(`${made.project.dir}/`, '')}`);
+
     expect(journal).toEqual([
       `readText ${files[0]}`,
       `readText ${contractsFileOf(files[0]!)}`,
@@ -213,12 +241,14 @@ describe('the whole project, one schema at a time (3.6)', () => {
   it('S-17.6: the index of the project is the one of a project without contracts (FR-108)', async () => {
     const storage = new MemoryStorage();
     const made = await makeProject(storage, ['Alpha', 'Beta']);
+
     await putContracts(storage, made.project, 1, doc(made.schemas[1]!.id, 'Beta contract'));
     const withContracts = await run(storage, made, {
       readContracts: async () => ({ ok: true, value: doc(made.schemas[0]!.id, 'Alpha contract') }),
     });
     const index = await storage.readText(withContracts.at(-1)!);
     const manifest: ProjectFile = made.project.manifest;
+
     expect(index).toContain('# Shop');
     expect(index.match(/^- \[/gm)).toHaveLength(manifest.schemas.length);
   });
@@ -226,10 +256,12 @@ describe('the whole project, one schema at a time (3.6)', () => {
   it('S-17.12: a corrupt file of the second schema stops the export with its path and name; no index', async () => {
     const storage = new MemoryStorage();
     const made = await makeProject(storage, ['Alpha', 'Beta']);
+
     await storage.putFile(contractsPath(made.project, 1), '{ not json');
     const error = await failureOf(
       run(storage, made, { readContracts: async () => ({ ok: true, value: null }) }),
     );
+
     expect(error.kind).toBe('read');
     expect(error.path).toBe(contractsPath(made.project, 1));
     expect(error.contracts).toEqual({ reason: 'corrupt', schemaName: 'Beta' });
@@ -240,6 +272,7 @@ describe('the whole project, one schema at a time (3.6)', () => {
   it('a read that fails after other schemas were read leaves no file and no folder', async () => {
     const storage = new MemoryStorage();
     const made = await makeProject(storage, ['Alpha', 'Beta', 'Gamma']);
+
     await putContracts(storage, made.project, 0, doc(made.schemas[0]!.id, 'Alpha contract'));
     await putContracts(storage, made.project, 2, '{ not json');
     storage.startLog();
@@ -249,9 +282,11 @@ describe('the whole project, one schema at a time (3.6)', () => {
         readContracts: async () => ({ ok: true, value: doc(made.schemas[1]!.id, 'Beta open') }),
       }),
     );
+
     expect(error.contracts).toEqual({ reason: 'corrupt', schemaName: 'Gamma' });
     // control: the schemas before the failing one were read, so the export had texts it could have written
     const log = storage.takeLog();
+
     expect(log.some((e) => e.op === 'readText' && e.path.endsWith('alpha.contracts.json'))).toBe(
       true,
     );
@@ -264,15 +299,18 @@ describe('the whole project, one schema at a time (3.6)', () => {
   it('a schema file that cannot be read after others were read leaves no file either', async () => {
     const storage = new MemoryStorage();
     const made = await makeProject(storage, ['Alpha', 'Beta', 'Gamma']);
+
     await putContracts(storage, made.project, 0, doc(made.schemas[0]!.id, 'Alpha contract'));
     await putContracts(storage, made.project, 1, doc(made.schemas[1]!.id, 'Beta contract'));
     const path = `${made.project.dir}/${made.project.manifest.schemas[2]!.file}`;
     const read = storage.readText.bind(storage);
+
     storage.readText = (target) =>
       target === path ? Promise.reject(new Error('disk gone')) : read(target);
     const error = await failureOf(
       run(storage, made, { readContracts: async () => ({ ok: true, value: null }) }),
     );
+
     expect(error.kind).toBe('read');
     expect(error.contracts).toBeUndefined();
     expect(await storage.exists('/out')).toBe(false);
@@ -291,18 +329,23 @@ describe('the whole project, one schema at a time (3.6)', () => {
       io: (storage, made) => {
         const path = contractsPath(made.project, 1);
         const read = storage.readText.bind(storage);
+
         storage.readText = (target) =>
           target === path ? Promise.reject(new Error('disk gone')) : read(target);
       },
     };
+
     type Made = Awaited<ReturnType<typeof makeProject>>;
+
     for (const [reason, plant] of Object.entries(reasons)) {
       const storage = new MemoryStorage();
       const made = await makeProject(storage, ['Alpha', 'Beta']);
+
       await plant(storage, made);
       const error = await failureOf(
         run(storage, made, { readContracts: async () => ({ ok: true, value: null }) }),
       );
+
       expect(error.contracts, reason).toEqual({ reason, schemaName: 'Beta' });
       expect(error.path, reason).toBe(contractsPath(made.project, 1));
     }
@@ -314,6 +357,7 @@ describe('the whole project, one schema at a time (3.6)', () => {
     const [alpha, beta] = made.project.manifest.schemas;
     // the schema file of Beta is where the contracts of Alpha would be
     const moved = contractsFileOf(alpha!.file);
+
     await storage.putFile(
       `${made.project.dir}/${moved}`,
       await storage.readText(`${made.project.dir}/${beta!.file}`),
@@ -335,6 +379,7 @@ describe('the whole project, one schema at a time (3.6)', () => {
         },
       ),
     );
+
     expect(error.contracts).toEqual({ reason: 'conflict', schemaName: 'Alpha' });
     expect(error.path).toBe(`${project.dir}/${moved}`);
   });
@@ -346,9 +391,14 @@ describe('the whole project, one schema at a time (3.6)', () => {
       ...made.schemas[1]!,
       edges: [{ ...edge, contractCount: undefined }],
     };
+
     delete bare.edges[0]!.contractCount;
     const saved = await saveSchema(storage, made.project, bare);
-    if (!saved.ok) throw new Error('saveSchema');
+
+    if (!saved.ok) {
+      throw new Error('saveSchema');
+    }
+
     await run(
       storage,
       { project: saved.value, schemas: made.schemas },
@@ -362,9 +412,11 @@ describe('the whole project, one schema at a time (3.6)', () => {
   it('waits for a write of the project that began earlier and gives the new file whole', async () => {
     const storage = new MemoryStorage();
     const made = await makeProject(storage, ['Alpha', 'Beta']);
+
     await putContracts(storage, made.project, 1, doc(made.schemas[1]!.id, 'Old title'));
     let release = () => {};
     const gate = new Promise<void>((resolve) => (release = resolve));
+
     trackProjectWrite(
       storage,
       made.project.dir,
@@ -378,14 +430,17 @@ describe('the whole project, one schema at a time (3.6)', () => {
       readContracts: async () => ({ ok: true, value: null }),
     }).then((files) => {
       done = true;
+
       return files;
     });
+
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(done).toBe(false);
     expect(storage.takeLog().filter((e) => e.path.includes('beta'))).toEqual([]);
     release();
     await exported;
     const text = await storage.readText('/out/beta.md');
+
     expect(text).toContain('New title');
     expect(text).not.toContain('Old title');
   });
@@ -397,10 +452,13 @@ describe('pictures do not read the contracts (FR-111)', () => {
     async (format) => {
       const storage = new MemoryStorage();
       const made = await makeProject(storage, ['Alpha', 'Beta']);
+
       await storage.putFile(contractsPath(made.project, 1), '{ not json');
       const readContracts = vi.fn(async () => fail({ code: 'corrupt', path: 'x' }));
+
       storage.startLog();
       const written = await run(storage, made, { format, readContracts });
+
       expect(written).toHaveLength(2);
       expect(readContracts).not.toHaveBeenCalled();
       expect(storage.takeLog().filter((e) => e.path.endsWith('.contracts.json'))).toEqual([]);

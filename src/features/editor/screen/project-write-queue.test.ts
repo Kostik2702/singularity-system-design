@@ -20,15 +20,21 @@ function deferred() {
     resolve = res;
     reject = rej;
   });
+
   return { promise, resolve, reject };
 }
 
 async function setup() {
   const storage = new MemoryStorage();
   const created = await createProject(storage, '/p', 'Chat', { now: NOW });
-  if (!created.ok) throw new Error('setup');
+
+  if (!created.ok) {
+    throw new Error('setup');
+  }
+
   const onProject = vi.fn<(project: Project) => void>();
   const queue = createProjectWriteQueue({ storage, initial: created.value, onProject });
+
   return { storage, initial: created.value, queue, onProject };
 }
 
@@ -71,15 +77,18 @@ describe('enqueue', () => {
 
   it('is tracked for the storage: a read of the project called at once waits for the task', async () => {
     const { storage, initial, queue } = await setup();
+
     // control: with nothing queued the read does not wait
     expect((await openProject(storage, initial.dir)).ok).toBe(true);
 
     const gate = deferred();
+
     void queue.enqueue(() => gate.promise);
     let read = false;
     const reading = openProject(storage, initial.dir).then(() => {
       read = true;
     });
+
     await settleAll();
     expect(read).toBe(false);
 
@@ -91,6 +100,7 @@ describe('enqueue', () => {
   it('a failed task does not hold a read of the project back for good', async () => {
     const { storage, initial, queue } = await setup();
     const failed = queue.enqueue(() => Promise.reject(new Error('disk gone')));
+
     await expect(failed).rejects.toThrow();
     expect((await openProject(storage, initial.dir)).ok).toBe(true);
   });
@@ -105,6 +115,7 @@ describe('change', () => {
     const result = await queue.change(
       (project) => {
         seen.push(project);
+
         return Promise.resolve<ProjectResult<Project>>({ ok: true, value: next });
       },
       (value) => value,
@@ -123,6 +134,7 @@ describe('change', () => {
       queue.change(
         (project) => {
           seen.push(project.manifest.name);
+
           return Promise.resolve<ProjectResult<string>>({ ok: true, value: name });
         },
         (value) => renamed(initial, value),
@@ -157,9 +169,11 @@ describe('change', () => {
       () => Promise.reject(new Error('boom')),
       (value: Project) => value,
     );
+
     await expect(broken).rejects.toThrow('boom');
 
     const next = renamed(initial, 'After');
+
     await queue.change(
       () => Promise.resolve<ProjectResult<Project>>({ ok: true, value: next }),
       (value) => value,
@@ -171,6 +185,7 @@ describe('change', () => {
 describe('idle', () => {
   it('settles at once when nothing was queued', async () => {
     const { queue } = await setup();
+
     await expect(queue.idle()).resolves.toBeUndefined();
   });
 
@@ -178,8 +193,10 @@ describe('idle', () => {
     const { queue } = await setup();
     const first = deferred();
     const later = deferred();
+
     void queue.enqueue(() => first.promise);
     let idle = false;
+
     void queue.idle().then(() => {
       idle = true;
     });
@@ -195,6 +212,7 @@ describe('idle', () => {
 
   it('does not reject when a task failed', async () => {
     const { queue } = await setup();
+
     void queue.enqueue(() => Promise.reject(new Error('disk gone'))).catch(() => undefined);
     await expect(queue.idle()).resolves.toBeUndefined();
   });

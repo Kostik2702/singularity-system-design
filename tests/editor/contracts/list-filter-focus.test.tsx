@@ -44,6 +44,7 @@ function open(
   initI18n('en');
   Element.prototype.scrollIntoView = vi.fn();
   const onExit = vi.fn();
+
   render(
     <ContractsScreen
       store={store}
@@ -55,6 +56,7 @@ function open(
       renderFrame={frame}
     />,
   );
+
   return { onExit };
 }
 
@@ -68,9 +70,14 @@ const titled = (...titles: string[]) =>
 
 const records = (store: EditorStore) => {
   const phase = store.getState().contracts;
-  if (phase.kind !== 'ready') throw new Error(`phase ${phase.kind}`);
+
+  if (phase.kind !== 'ready') {
+    throw new Error(`phase ${phase.kind}`);
+  }
+
   return ((phase.doc as ContractsFile).edges['e1'] ?? []) as { id?: string; title?: string }[];
 };
+
 const ids = (store: EditorStore) => records(store).map((c) => c.id);
 const rows = () => screen.queryAllByTestId('contract-row');
 /** Видимые строки сверху вниз: начало доступного имени до запятой. */
@@ -79,41 +86,64 @@ const target = (title: string) => {
   const found = rows().find(
     (r) => rowButton(r).getAttribute('aria-label')!.split(',')[0] === title,
   );
-  if (found === undefined) throw new Error(`no row ${title} in ${shown().join('|')}`);
+
+  if (found === undefined) {
+    throw new Error(`no row ${title} in ${shown().join('|')}`);
+  }
+
   return rowButton(found);
 };
+
 const field = () => screen.getByLabelText<HTMLInputElement>('Filter');
 const button = (name: string) => screen.getByRole('button', { name });
 /** Что под фокусом - словами, чтобы провал читался. */
 const focused = (): string => {
   const el = document.activeElement as HTMLElement;
-  if (el === document.body) return 'BODY';
-  if (el.matches('[data-row-key]')) return `row ${el.getAttribute('aria-label')!.split(',')[0]}`;
-  if (el.matches('input, textarea'))
+
+  if (el === document.body) {
+    return 'BODY';
+  }
+
+  if (el.matches('[data-row-key]')) {
+    return `row ${el.getAttribute('aria-label')!.split(',')[0]}`;
+  }
+
+  if (el.matches('input, textarea')) {
     return `field ${(el as HTMLInputElement).labels![0]!.textContent}`;
+  }
+
   return `${el.tagName} ${el.textContent}`;
 };
 
 async function start(store: EditorStore, filter = ''): Promise<User> {
   const user = userEvent.setup();
+
   open(store);
   await focusRow((await screen.findAllByTestId('contract-row'))[0]!);
-  if (filter !== '') await user.type(field(), filter);
+
+  if (filter !== '') {
+    await user.type(field(), filter);
+  }
+
   return user;
 }
 
 async function remove(user: User, title: string, how: string): Promise<void> {
   if (how === 'button') {
     const item = target(title).closest('li')!;
+
     await user.click(within(item).getByRole('button', { name: 'Delete contract' }));
+
     return;
   }
+
   act(() => target(title).focus());
   await user.keyboard(`{${how}}`);
 }
 
 describe('S-1 после удаления под фильтром фокус на соседней видимой строке', () => {
   const FIVE = ['Login', 'Refund', 'Logout', 'Orders', 'Logs'];
+
   it.each([
     ['Login', 'Delete', 'Logout'],
     ['Logout', 'button', 'Logs'],
@@ -121,6 +151,7 @@ describe('S-1 после удаления под фильтром фокус н�
   ])('%s, %s -> %s', async (title, how, next) => {
     const store = titled(...FIVE);
     const user = await start(store, 'log');
+
     expect(shown()).toEqual(['Login', 'Logout', 'Logs']);
     await remove(user, title, how);
     expect(focused()).toBe(`row ${next}`);
@@ -130,6 +161,7 @@ describe('S-1 после удаления под фильтром фокус н�
   it('скрытая строка выше удалённой не сдвигает место: оно считается по видимым', async () => {
     const store = titled('Refund', 'Login', 'Logout', 'Logs');
     const user = await start(store, 'log');
+
     await remove(user, 'Login', 'Delete');
     expect(shown()).toEqual(['Logout', 'Logs']);
     expect(focused()).toBe('row Logout');
@@ -144,6 +176,7 @@ describe('S-1 после удаления под фильтром фокус н�
       { e1: [message('LogA', 'forward'), message('LogB', 'backward'), message('LogC', 'forward')] },
     );
     const user = await start(store, 'log');
+
     expect(shown()).toEqual(['LogA @ orders', 'LogC @ orders', 'LogB @ orders']);
     await remove(user, 'LogA @ orders', 'Delete');
     expect(focused()).toBe('row LogC @ orders');
@@ -160,6 +193,7 @@ describe('S-2 видимых не осталось: фокус в поле фи�
   ])('%s, %s', async (how, clear, text, visible) => {
     const store = titled('Login', 'Logout', 'Users');
     const user = await start(store, 'logi');
+
     await remove(user, 'Login', how);
     expect(screen.getByText('Nothing found')).toBeTruthy();
     expect(focused()).toBe('field Filter');
@@ -167,11 +201,16 @@ describe('S-2 видимых не осталось: фокус в поле фи�
       await user.keyboard(keys);
       expect(focused()).toBe('field Filter');
     };
-    if (clear === 'по знаку') for (let i = 0; i < 4; i++) await press('{Backspace}');
-    else {
+
+    if (clear === 'по знаку') {
+      for (let i = 0; i < 4; i++) {
+        await press('{Backspace}');
+      }
+    } else {
       field().select();
       await press(text === '' ? '{Backspace}' : text);
     }
+
     expect(field().value).toBe(text);
     expect(shown()).toEqual(visible);
     await press('{Backspace}');
@@ -185,6 +224,7 @@ describe('S-2 видимых не осталось: фокус в поле фи�
 it('S-3 из двух удалён единственный видимый: второй показан, «Отменить» возвращает поле с текстом', async () => {
   const store = titled('Login', 'Users');
   const user = await start(store, 'logi');
+
   expect(shown()).toEqual(['Login']);
   await remove(user, 'Login', 'Delete');
   expect(screen.queryByLabelText('Filter')).toBeNull();
@@ -199,6 +239,7 @@ it('S-3 из двух удалён единственный видимый: вт
 it('S-4 удалён последний контракт связи при непустом фильтре: фокус на «Добавить контракт»', async () => {
   const store = titled('Login', 'Logout');
   const user = await start(store, 'log');
+
   expect(shown()).toEqual(['Login', 'Logout']);
   await remove(user, 'Login', 'Delete');
   await user.keyboard('{Delete}');
@@ -209,6 +250,7 @@ it('S-4 удалён последний контракт связи при не�
 
 describe('S-5 рядом записи без id и с повтором id', () => {
   const noId = (title: string) => ({ form: 'http', title }) as unknown as Contract;
+
   it.each([
     ['без id', [http('c1', { title: 'A' }), noId('N1')], ['N1']],
     ['две без id', [http('c1', { title: 'A' }), noId('N1'), noId('N2')], ['N1', 'N2']],
@@ -216,6 +258,7 @@ describe('S-5 рядом записи без id и с повтором id', () =
   ])('%s', async (_name, file, left) => {
     const store = web(file);
     const user = await start(store);
+
     await user.keyboard('{Delete}');
     expect(records(store).map((c) => c.title)).toEqual(left);
     expect(rows()).toHaveLength(left.length);
@@ -231,7 +274,9 @@ describe('S-6 возврат к строке, которую скрыл филь
     await user.type(screen.getByLabelText('Title'), 'Log');
     await user.click(button('Done'));
   };
+
   const toList = (user: User) => user.click(button('Back to list'));
+
   it.each<[string, (u: User) => Promise<void>, (u: User) => Promise<void>, number]>([
     ['переименован, «К списку»', rename, toList, 3],
     ['переименован, Esc', rename, (u) => u.keyboard('{Escape}'), 3],
@@ -256,13 +301,16 @@ describe('S-6 возврат к строке, которую скрыл филь
   ])('%s', async (_name, act_, back, count) => {
     const store = titled('Login', 'Logout', 'Users');
     const user = await start(store, 'login');
+
     await act_(user);
     await back(user);
     expect(focused()).toBe('field Filter');
+
     for (let i = 0; i < 'login'.length + 2; i++) {
       await user.keyboard('{Backspace}');
       expect(focused()).toBe('field Filter');
     }
+
     expect(field().value).toBe('');
     expect(rows()).toHaveLength(count);
     expect(records(store)).toHaveLength(count);
@@ -272,12 +320,14 @@ describe('S-6 возврат к строке, которую скрыл филь
 describe('S-7 цель появляется в отрисовке самого перехода, фокус её получает', () => {
   it('открыт Users, Esc -> строка Users', async () => {
     const user = await start(titled('Login', 'Logout', 'Users'));
+
     await user.click(target('Users'));
     await user.keyboard('{Escape}');
     expect(focused()).toBe('row Users');
   });
   it('под фильтром переименован в видимое -> строка Logoff', async () => {
     const user = await start(titled('Login', 'Logout', 'Users'), 'log');
+
     await user.click(target('Logout'));
     await user.click(button('Edit'));
     await user.clear(screen.getByLabelText('Title'));
@@ -288,11 +338,13 @@ describe('S-7 цель появляется в отрисовке самого �
   });
   it('открыт Login -> заголовок детали', async () => {
     const user = await start(titled('Login', 'Logout', 'Users'));
+
     await user.click(target('Login'));
     expect(focused()).toBe('H2 Login');
   });
   it('«Добавить контракт» -> поле «Путь»', async () => {
     const user = await start(titled('Login', 'Logout', 'Users'));
+
     await user.click(button('Add contract'));
     expect(document.activeElement).toBe(screen.getByLabelText('Path'));
   });
@@ -303,17 +355,21 @@ describe('S-7 цель появляется в отрисовке самого �
       { code: 'corrupt', detail: 'x' } as never,
     );
     const user = userEvent.setup();
+
     open(store, async () => {
       await Promise.resolve();
       const token = store.getState().beginContractsLoad();
+
       store.getState().settleContractsLoad(token, {
         kind: 'doc',
         doc: { formatVersion: 1, schemaId: 'sch_1', edges: {} },
       });
+
       return { copy: null };
     });
     await user.click(await screen.findByRole('button', { name: 'Start over' }));
     const dialog = await screen.findByRole('dialog');
+
     await user.click(within(dialog).getByRole('button', { name: 'Start over' }));
     await waitFor(() => expect(focused()).toBe('BUTTON Add contract'));
   });
@@ -328,8 +384,12 @@ describe('S-8 удержание клавиши удаляет один конт
     const watch = (e: KeyboardEvent) => {
       repeats.push(e.repeat);
       const now = e.repeat ? screen.queryByTestId('contracts-announcement') : null;
-      if (now !== null) said.add(now);
+
+      if (now !== null) {
+        said.add(now);
+      }
     };
+
     document.addEventListener('keydown', watch, { capture: true });
     act(() => target('B').focus());
     await user.keyboard(`{${key}>6/}`);
@@ -355,6 +415,7 @@ describe('S-8 удержание клавиши удаляет один конт
 it('S-9 удержание стрелки идёт по строкам', async () => {
   const store = titled('A', 'B', 'C', 'D');
   const user = await start(store);
+
   await user.keyboard('{ArrowDown>3/}');
   expect(focused()).toBe('row D');
   expect(ids(store)).toEqual(['A', 'B', 'C', 'D']);
@@ -364,17 +425,23 @@ describe('S-11 обновление данных не уводит фокус и
   it.each(['Filter', 'Path', 'Request body example'])('%s', async (label) => {
     const store = titled('Login', 'Logout', 'Users');
     const user = await start(store);
-    if (label === 'Filter') await user.type(field(), 'log');
-    else {
+
+    if (label === 'Filter') {
+      await user.type(field(), 'log');
+    } else {
       await user.click(target('Login'));
       await user.click(button('Edit'));
       await user.type(screen.getByLabelText(label), 'xy');
     }
+
     const input = screen.getByLabelText<HTMLInputElement>(label);
+
     input.setSelectionRange(2, 2);
     const before = input.value;
+
     expect(before.length).toBeGreaterThan(2);
     const e = { edgeId: 'e1' };
+
     act(() => {
       store.getState().dispatch({
         type: 'setContractValue',
@@ -403,10 +470,16 @@ describe('S-11 обновление данных не уводит фокус и
 it('S-12 объявление об удалении переживает перенос фокуса и стирание фильтра', async () => {
   const store = titled('Login', 'Logout', 'Users');
   const user = await start(store, 'logi');
+
   await remove(user, 'Login', 'Delete');
-  for (let i = 0; i < 4; i++) await user.keyboard('{Backspace}');
+
+  for (let i = 0; i < 4; i++) {
+    await user.keyboard('{Backspace}');
+  }
+
   expect(field().value).toBe('');
   const said = screen.getAllByTestId('contracts-announcement');
+
   expect(said).toHaveLength(1);
   expect(said[0]!.textContent).toBe('Contract deletedUndo');
   await user.click(within(screen.getByRole('status')).getByRole('button', { name: 'Undo' }));

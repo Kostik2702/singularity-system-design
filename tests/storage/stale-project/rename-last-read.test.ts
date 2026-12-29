@@ -26,24 +26,35 @@ const CONTENT: Record<string, () => string | null> = {
   'an empty file': () => '',
   'X of a newer version': () => text({ ...schemaOf(X.id, X.name), formatVersion: 999 }),
 };
+
 /** After the first reading: right before the second, when project.json was looked at. */
 function afterRead(st: Tap, file: string, nth: number, act: () => Promise<unknown>) {
   let left = nth;
+
   if (nth === 1) {
     st.before('readBytes', file, 2, async () => {
       left = 0;
       await act();
     });
+
     return () => left <= 0;
   }
+
   const read = st.readBytes.bind(st);
+
   st.readBytes = async (path) => {
     const bytes = await read(path);
-    if (path.endsWith(file) && (left -= 1) === 0) await act();
+
+    if (path.endsWith(file) && (left -= 1) === 0) {
+      await act();
+    }
+
     return bytes;
   };
+
   return () => left <= 0;
 }
+
 const writes = (st: Tap) => st.log.filter((c) => /^(write|remove)/.test(c.op));
 
 /** The entry of X is gone; `act` runs after the reading `nth` of `file` while X is renamed. */
@@ -56,6 +67,7 @@ async function rename(
 ) {
   const w = await shop(kind, [X, Z, D]);
   const { st, project } = await w.open();
+
   await before(w);
   let lay: Record<string, string> = {};
   const fired = afterRead(st, file, nth, async () => {
@@ -63,9 +75,12 @@ async function rename(
     lay = await w.snap();
   });
   const result = await renameSchema(st, project, who.id, 'New', at);
+
   expect(fired()).toBe(true);
+
   return { w, st, result, lay, now: await w.snap() };
 }
+
 const errorOf = (r: { ok: boolean }) =>
   r.ok ? expect.fail('the rename passed') : (r as unknown as { error: object }).error;
 
@@ -76,6 +91,7 @@ describe.each(KINDS)('S-3 the file is judged by the last reading (%s)', (kind) =
       await w.put(XC, text(contractsOf('sch_y')));
       await w.edit((all) => [...all, { id: 'sch_y', file: X.file, name: 'y' }]);
     });
+
     expect(now).toEqual(lay);
     expect(errorOf(result)).toMatchObject({
       code: 'schema_not_found',
@@ -98,14 +114,25 @@ describe.each(KINDS)('S-3 the file is judged by the last reading (%s)', (kind) =
   ] as const)('after the reading %i lies %s: %s, X is lost: %s', async (nth, what, code, lost) => {
     const { result, lay, now, st } = await rename(kind, nth, async (w) => {
       const content = CONTENT[what]!();
-      if (content === null) await w.remove(X.file);
-      else await w.put(X.file, content);
+
+      if (content === null) {
+        await w.remove(X.file);
+      } else {
+        await w.put(X.file, content);
+      }
     });
+
     expect(now).toEqual(lay);
     const error = errorOf(result);
+
     expect(error).toMatchObject({ code });
-    if (lost) expect(error).toMatchObject({ removed: true, gone: [X.id] });
-    else expect(error).not.toHaveProperty('removed');
+
+    if (lost) {
+      expect(error).toMatchObject({ removed: true, gone: [X.id] });
+    } else {
+      expect(error).not.toHaveProperty('removed');
+    }
+
     expect(writes(st)).toEqual([]);
   });
 
@@ -113,6 +140,7 @@ describe.each(KINDS)('S-3 the file is judged by the last reading (%s)', (kind) =
     const { result, lay, now, st } = await rename(kind, 2, async (_w, tap) =>
       tap.break('readBytes', 'schemas/x.json'),
     );
+
     expect(now).toEqual(lay);
     expect(errorOf(result)).toMatchObject({ code: 'io' });
     expect(errorOf(result)).not.toHaveProperty('removed');
@@ -123,8 +151,10 @@ describe.each(KINDS)('S-3 the file is judged by the last reading (%s)', (kind) =
     const { result, now } = await rename(kind, 2, (w) =>
       w.put(X.file, text(schemaOf(X.id, X.name, 'theirs'))),
     );
+
     expect(result.ok).toBe(true);
     const sheet = JSON.parse(now[X.file]!) as { name: string; nodes: { id: string }[] };
+
     expect(sheet.name).toBe('New');
     expect(sheet.nodes.map((n) => n.id)).toContain('n_mark');
   });
@@ -134,18 +164,26 @@ describe.each(KINDS)('S-4 not X alone is lost (%s)', (kind) => {
   it('X, Z and D are, Y comes while z.json is looked for: untouched, all three are named', async () => {
     const w = await shop(kind, [X, Z, D]);
     const { st, project } = await w.open();
+
     await drop(w, X, Z, D);
-    for (const file of [Z.file, D.file]) await w.remove(file);
+
+    for (const file of [Z.file, D.file]) {
+      await w.remove(file);
+    }
+
     let lay: Record<string, string> = {};
+
     st.before('readBytes', Z.file, 1, async () => {
       await w.put(X.file, yOf());
       await w.edit((all) => [...all, { id: 'sch_y', file: X.file, name: 'y' }]);
       lay = await w.snap();
     });
     const result = await renameSchema(st, project, X.id, 'New', at);
+
     expect(lay[X.file]).toBeDefined();
     expect(await w.snap()).toEqual(lay);
     const error = errorOf(result) as { gone: string[] };
+
     expect(error).toMatchObject({ code: 'schema_not_found', removed: true });
     expect([...error.gone].sort()).toEqual([D.id, X.id, Z.id]);
     expect(writes(st)).toEqual([]);
@@ -158,6 +196,7 @@ describe.each(KINDS)('S-4 not X alone is lost (%s)', (kind) => {
       { file: Z.file, who: Z },
       (w) => drop(w, Z),
     );
+
     expect(now).toEqual(lay);
     expect(errorOf(result)).toMatchObject({ code: 'schema_not_found', gone: [Z.id] });
     expect(writes(st)).toEqual([]);
@@ -168,12 +207,19 @@ describe('S-9 the calls of a rename (NFR-1)', () => {
   const calls = async (lost: boolean) => {
     const w = await shop('memory', [X, Z, D]);
     const { st, project } = await w.open();
-    if (lost) await drop(w, X);
+
+    if (lost) {
+      await drop(w, X);
+    }
+
     expect((await renameSchema(st, project, X.id, 'New', at)).ok).toBe(true);
+
     return st.log.map((c) => `${c.op} ${c.path.slice(w.dir.length + 1)}`);
   };
+
   const [read, write] = ['readBytes schemas/x.json', 'writeText schemas/x.json'];
   const [look, put] = ['readText project.json', 'writeText project.json'];
+
   it('the entry is there: as before the ticket', async () => {
     expect(await calls(false)).toEqual([read, look, write, look, put]);
   });

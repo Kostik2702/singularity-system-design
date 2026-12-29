@@ -14,6 +14,7 @@ function gate() {
     resolve = res;
     reject = rej;
   });
+
   return { promise, resolve, reject };
 }
 
@@ -28,21 +29,33 @@ function setup() {
     store,
     saveSchema: vi.fn(async () => {
       calls.push('schema');
+
       if (sHook) {
         const h = sHook;
+
         sHook = null;
         h();
       }
-      if (sFail) throw sFail;
+
+      if (sFail) {
+        throw sFail;
+      }
     }),
     saveContracts: vi.fn(async () => {
       calls.push('contracts');
-      if (cGate) await cGate.promise;
-      if (cFail) throw cFail;
+
+      if (cGate) {
+        await cGate.promise;
+      }
+
+      if (cFail) {
+        throw cFail;
+      }
     }),
   });
   const flags = () => {
     const s = store.getState();
+
     return {
       half: s.linkedHalfSaved,
       linked: s.linkedUnsaved,
@@ -50,10 +63,13 @@ function setup() {
       c: s.contractsDirty,
     };
   };
+
   const cycle = async () => {
     writer.start(() => {});
+
     return writer.inFlight;
   };
+
   return {
     store,
     writer,
@@ -74,10 +90,13 @@ const stamp = () => Object.assign(new Error('stamp'), { contractsWritten: true }
 describe('SSD-742c writer F5/F6', () => {
   it('U1 (F6 epoch only): the epoch changes during a C write that fails with contractsWritten:true, contracts stay ready -> no mark', async () => {
     const t = setup();
+
     t.reverse();
     const g = t.holdC();
+
     t.failC(stamp());
     const run = t.cycle();
+
     await Promise.resolve();
     t.store.setState({ schemaEpoch: t.store.getState().schemaEpoch + 1 });
     expect(t.store.getState().contracts.kind).toBe('ready');
@@ -88,10 +107,13 @@ describe('SSD-742c writer F5/F6', () => {
 
   it('U2 (F6 ready only): contracts leave ready during the C write, same epoch -> no mark', async () => {
     const t = setup();
+
     t.reverse();
     const g = t.holdC();
+
     t.failC(stamp());
     const run = t.cycle();
+
     await Promise.resolve();
     t.store.setState({ contracts: { kind: 'unloaded' } });
     g.resolve();
@@ -101,10 +123,13 @@ describe('SSD-742c writer F5/F6', () => {
 
   it('U3 (F6 control): same epoch, contracts ready -> the mark applies (half on, C dirty)', async () => {
     const t = setup();
+
     t.reverse();
     const g = t.holdC();
+
     t.failC(stamp());
     const run = t.cycle();
+
     await Promise.resolve();
     g.resolve();
     await run;
@@ -113,6 +138,7 @@ describe('SSD-742c writer F5/F6', () => {
 
   it('U4 (F5 unrecorded holds): F1 without undo -> C dirty, isDirty; markSaved clears it after a good cycle', async () => {
     const t = setup();
+
     t.reverse();
     t.failC(stamp());
     await t.cycle();
@@ -131,6 +157,7 @@ describe('SSD-742c writer F5/F6', () => {
 
   it('U5 (F5): F1 -> undo -> C dirty, S clean; the next cycle writes only C and everything is clean', async () => {
     const t = setup();
+
     t.reverse();
     t.failC(stamp());
     await t.cycle();
@@ -150,10 +177,13 @@ describe('SSD-742c writer F5/F6', () => {
 
   it('U6 (F5, undo DURING the C write, stamp fails): the written state is the pre-undo one -> C dirty, next cycle writes C back', async () => {
     const t = setup();
+
     t.reverse();
     const g = t.holdC();
+
     t.failC(stamp());
     const run = t.cycle();
+
     await Promise.resolve();
     t.store.getState().undo();
     g.resolve();
@@ -172,9 +202,11 @@ describe('SSD-742c writer F5/F6', () => {
 
   it('U7 (negative, no written): the part changed during a GOOD C write (no throw) -> dirty positions do not move to the written state', async () => {
     const t = setup();
+
     t.reverse();
     const g = t.holdC();
     const run = t.cycle();
+
     await Promise.resolve();
     t.store.getState().undo();
     g.resolve();
@@ -184,6 +216,7 @@ describe('SSD-742c writer F5/F6', () => {
   });
   it('U8 (reset): F1 leaves C unrecorded, then the schema is replaced -> the new schema is clean (no phantom dirty)', async () => {
     const t = setup();
+
     t.reverse();
     t.failC(stamp());
     await t.cycle();

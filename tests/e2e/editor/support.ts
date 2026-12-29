@@ -74,10 +74,12 @@ export async function counts(page: Page): Promise<{ nodes: number; edges: number
 /** Бросает пункт палитры на лист в точку (x, y) относительно левого верхнего угла листа. */
 export async function dropNode(page: Page, type: NodeType, x: number, y: number): Promise<Locator> {
   const before = await nodes(page).count();
+
   await page
     .locator(`[data-testid=palette-item][data-node-type=${type}]`)
     .dragTo(canvasOf(page), { targetPosition: { x, y } });
   await expect(nodes(page)).toHaveCount(before + 1);
+
   return nodes(page).last();
 }
 
@@ -89,12 +91,16 @@ export async function expectNodesApart(page: Page): Promise<void> {
   const sheet = (await canvasOf(page).boundingBox())!;
   const stamp = await tid(page, 'title-block').boundingBox();
   const items: { name: string; x: number; y: number; width: number; height: number }[] = [];
+
   for (const node of await nodes(page).all()) {
     const b = (await node.boundingBox())!;
+
     items.push({ name: ((await node.textContent()) ?? '').slice(0, 24), ...b });
   }
+
   const overlap = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
     a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
   for (const a of items) {
     expect(a.x, `${a.name}: левый край в пределах листа`).toBeGreaterThanOrEqual(sheet.x);
     expect(a.y, `${a.name}: верхний край в пределах листа`).toBeGreaterThanOrEqual(sheet.y);
@@ -104,8 +110,12 @@ export async function expectNodesApart(page: Page): Promise<void> {
     expect(a.y + a.height, `${a.name}: нижний край в пределах листа`).toBeLessThanOrEqual(
       sheet.y + sheet.height,
     );
-    if (stamp) expect(overlap(a, stamp), `${a.name} не лежит на штампе`).toBe(false);
+
+    if (stamp) {
+      expect(overlap(a, stamp), `${a.name} не лежит на штампе`).toBe(false);
+    }
   }
+
   for (const [i, a] of items.entries()) {
     for (const b of items.slice(i + 1)) {
       expect(overlap(a, b), `узлы «${a.name}» и «${b.name}» не перекрываются`).toBe(false);
@@ -116,12 +126,17 @@ export async function expectNodesApart(page: Page): Promise<void> {
 /** Клик по пустому месту листа (правый верхний угол) снимает выделение. */
 export async function blank(page: Page): Promise<void> {
   const c = (await canvasOf(page).boundingBox())!;
+
   await page.mouse.click(c.x + c.width - 30, c.y + 30);
 }
 
 async function handleCentre(node: Locator, side: Side) {
   const box = await node.locator(`.react-flow__handle-${side}`).first().boundingBox();
-  if (!box) throw new Error(`no handle ${side}`);
+
+  if (!box) {
+    throw new Error(`no handle ${side}`);
+  }
+
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
@@ -136,6 +151,7 @@ export async function connect(
   await from.hover(); // точки соединения проявляются при наведении
   const a = await handleCentre(from, fromSide);
   const b = await handleCentre(to, toSide);
+
   await page.mouse.move(a.x, a.y);
   await page.mouse.down();
   await page.mouse.move(b.x, b.y, { steps: 10 });
@@ -175,11 +191,14 @@ export async function place(
   name: string,
 ): Promise<Locator> {
   const node = await dropNode(page, type, x, y);
+
   await selectNode(page, node);
   await setName(page, name);
   const named = nodeByName(page, name);
+
   await expect(named).toHaveCount(1);
   await blank(page);
+
   return named;
 }
 
@@ -197,6 +216,7 @@ export async function snapshot(page: Page): Promise<Snapshot> {
   return page.evaluate(() => {
     const ns = [...document.querySelectorAll('[data-testid=canvas-node]')].map((el) => {
       const r = el.getBoundingClientRect();
+
       return {
         id: (el as HTMLElement).dataset.nodeId ?? '',
         type: (el as HTMLElement).dataset.nodeType ?? '',
@@ -214,6 +234,7 @@ export async function snapshot(page: Page): Promise<Snapshot> {
     );
     const es = [...document.querySelectorAll('[data-testid=canvas-edge]')].map((el) => {
       const id = (el as HTMLElement).dataset.edgeId ?? '';
+
       return {
         id,
         type: (el as HTMLElement).dataset.edgeType ?? '',
@@ -221,8 +242,10 @@ export async function snapshot(page: Page): Promise<Snapshot> {
         path: el.querySelector('.react-flow__edge-path')?.getAttribute('d') ?? '',
       };
     });
+
     ns.sort((a, b) => a.id.localeCompare(b.id));
     es.sort((a, b) => a.id.localeCompare(b.id));
+
     return { nodes: ns, edges: es };
   });
 }
@@ -230,7 +253,11 @@ export async function snapshot(page: Page): Promise<Snapshot> {
 export async function numberIn(locator: Locator): Promise<number> {
   const text = (await locator.textContent()) ?? '';
   const m = /\d+/.exec(text);
-  if (!m) throw new Error(`no number in "${text}"`);
+
+  if (!m) {
+    throw new Error(`no number in "${text}"`);
+  }
+
   return Number(m[0]);
 }
 
@@ -251,30 +278,45 @@ export async function replaceEmptySheet(page: Page, text: string): Promise<strin
       };
       const toBase64 = (t: string): string => {
         let bin = '';
-        for (const b of new TextEncoder().encode(t)) bin += String.fromCharCode(b);
+
+        for (const b of new TextEncoder().encode(t)) {
+          bin += String.fromCharCode(b);
+        }
+
         return btoa(bin);
       };
+
       const done: string[] = [];
+
       for (const item of snap.nodes) {
-        if (item.kind !== 'file' || !item.path.endsWith('.json')) continue;
+        if (item.kind !== 'file' || !item.path.endsWith('.json')) {
+          continue;
+        }
+
         const parsed = JSON.parse(atob(item.data!)) as {
           id: string;
           name: string;
           nodes?: unknown[];
         };
+
         if (Array.isArray(parsed.nodes) && parsed.nodes.length === 0) {
           const sheet = JSON.parse(body!) as { id: string; name?: string };
+
           sheet.id = parsed.id;
           sheet.name ??= parsed.name;
           item.data = toBase64(JSON.stringify(sheet));
           done.push(item.data);
         }
       }
+
       window.sessionStorage.setItem(key!, JSON.stringify(snap));
+
       return done;
     },
     [SNAPSHOT_KEY, text] as const,
   );
+
   expect(written.length, 'в снимке одна пустая схема: её файл заменён').toBe(1);
+
   return written[0]!;
 }

@@ -134,6 +134,7 @@ test.describe('проекты: сквозной сценарий', () => {
     await tid(page, 'create-project').click();
     const dialog = page.getByRole('dialog');
     const create = dialog.getByRole('button', { name: 'Create' });
+
     await expect(create).toBeDisabled();
     await page.keyboard.press('Enter');
     await expect(rows(page)).toHaveCount(0);

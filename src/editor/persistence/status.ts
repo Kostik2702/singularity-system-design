@@ -12,7 +12,13 @@ export interface StatusInput {
 
 /** A running write wins over everything; a clean document is `saved` whatever failed before. */
 export function deriveStatus({ writing, dirty, failed }: StatusInput): PersistenceStatus {
-  if (writing) return 'saving';
-  if (!dirty) return 'saved';
+  if (writing) {
+    return 'saving';
+  }
+
+  if (!dirty) {
+    return 'saved';
+  }
+
   return failed ? 'error' : 'dirty';
 }

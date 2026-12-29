@@ -8,9 +8,11 @@ const press = (type: 'pointerdown' | 'pointerup') =>
 
 it('S-8 X has been read and the rename written, the button is still down', async () => {
   const t = await readingX();
+
   press('pointerdown');
   // the press takes the focus from the name field, and its write starts in the same task
   const renaming = t.session.rename(X.id, 'New');
+
   await calm();
   expect((await t.files.manifest()).schemas[0]!.name).toBe('New');
   await t.xEnds();

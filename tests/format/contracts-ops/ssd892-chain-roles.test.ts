@@ -34,6 +34,7 @@ const rec = (edge: 'e1' | 'e2' | 'e3', [role, name, content, channel, extra]: M)
     ...extra,
   };
 };
+
 const run = (first: M[], second: M[], third: M[] = [], g: SchemaGraph = graph) =>
   chainMessages(
     g,
@@ -145,6 +146,7 @@ describe('SSD-892 S-2: a key counts once, in any roles', () => {
       2,
     ],
   ];
+
   it.each(rows)('%s', (_, first, second, n) => {
     expect(run(first, second).conflicts).toBe(n);
     expect(run(second, first).conflicts).toBe(n); // swapped contents: the same count
@@ -169,6 +171,7 @@ describe('SSD-892 S-2: a key counts once, in any roles', () => {
         [P, `b${s}c`, X, 'a'],
         [P, 'c', Y, `a${s}b`],
       ];
+
       expect(run(first, first).conflicts, JSON.stringify(s)).toBe(0);
     }
   });
@@ -215,11 +218,13 @@ describe('SSD-892 S-4 (model): no false difference', () => {
     ['third edge differs', [[P, 'M', X]], [[P, 'M', X]], [[P, 'M', Y]]],
     ['second edge empty', [[P, 'M', X]], [], []],
   ];
+
   it.each(rows)('%s', (_, first, second, third) => {
     expect(run(first, second, third).conflicts).toBe(0);
   });
   it('control: the same pair with real different payload is counted', () => {
     const other = { payload: [{ id: 'p1', name: 'orderId', type: 'integer' }] };
+
     expect(
       run([[P, 'M', X, undefined, field('p1')]], [[P, 'M', X, undefined, other]]).conflicts,
     ).toBe(1);
@@ -230,6 +235,7 @@ describe('SSD-892 S-6 and neighbours', () => {
   it('schema edge order changes nothing; a difference is not an item', () => {
     for (const g of [graph, reversed]) {
       const got = run([[P, 'OrderCreated', X]], [[P, 'OrderCreated', Y]], [], g);
+
       expect(got).toEqual({ items: [], conflicts: 1 });
     }
   });
@@ -247,6 +253,7 @@ describe('SSD-892 S-6 and neighbours', () => {
       [P, 'b', Y],
     ];
     const got = run(first, second);
+
     expect(got.items.map((i) => [i.key.name, i.key.channel, i.publisher.edgeId])).toEqual([
       ['a', 'a', 'e2'],
       ['a', 'z', 'e1'],

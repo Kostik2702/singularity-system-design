@@ -61,7 +61,11 @@ const visible = (page: Page, id: string): Locator =>
 
 async function setAutosave(page: Page, on: boolean): Promise<void> {
   const sw = visible(page, 'autosave-switch');
-  if ((await sw.getAttribute('aria-checked')) !== String(on)) await sw.click();
+
+  if ((await sw.getAttribute('aria-checked')) !== String(on)) {
+    await sw.click();
+  }
+
   await expect(sw).toHaveAttribute('aria-checked', String(on));
 }
 
@@ -78,6 +82,7 @@ async function editFirst(page: Page, from: string, to: string, text: string): Pr
 /** C на диске, разобранный; null — файла нет. */
 async function readC(page: Page, cPath: string): Promise<CFile | null> {
   const t = await fileText(page, cPath);
+
   return t === null ? null : (JSON.parse(t) as CFile);
 }
 
@@ -86,6 +91,7 @@ async function allVisibleAfterReload(page: Page): Promise<void> {
   await page.reload();
   await tid(page, 'project-row').filter({ hasText: 'Chat' }).click();
   await expect(tid(page, 'title-block')).toBeVisible();
+
   for (const [, from, to, titles] of EDGES) {
     await selectEdge(page, from, to);
     await expect(tid(page, 'contracts-entry')).toHaveText(
@@ -93,10 +99,15 @@ async function allVisibleAfterReload(page: Page): Promise<void> {
     );
     await enterContracts(page);
     await expect(rows(page)).toHaveCount(titles.length);
-    for (const [i, title] of titles.entries()) await expect(rows(page).nth(i)).toContainText(title);
+
+    for (const [i, title] of titles.entries()) {
+      await expect(rows(page).nth(i)).toContainText(title);
+    }
+
     await page.getByRole('button', { name: 'Back to schema' }).click();
     await expect(tid(page, 'canvas')).toBeVisible();
   }
+
   // правка дошла до перезапуска; связь без контрактов их не получила
   await selectEdge(page, 'Web App', 'Ledger');
   await expect(tid(page, 'contracts-entry')).not.toHaveText(/Contracts\s*[1-9]/);
@@ -106,11 +117,13 @@ test('S-16.2 Ctrl+S правка контракта первой из трёх �
   page,
 }) => {
   const { cPath } = await openWorld(page, WORLD);
+
   await setAutosave(page, false);
   await editFirst(page, 'Web App', 'Auth Service', 'Новое');
   await page.keyboard.press(SAVE);
   await saved(page);
   const expected = { ...C0, e1_web_auth: [{ ...TOKEN, description: 'Новое' }] };
+
   await expect
     .poll(async () => (await readC(page, cPath))?.edges, { timeout: 5_000 })
     .toEqual(expected);
@@ -132,9 +145,11 @@ test('S-16.1 автосохранение правки контракта пос
   page,
 }) => {
   const { cPath } = await openWorld(page, WORLD);
+
   await setAutosave(page, true);
   await editFirst(page, 'Billing', 'Ledger', 'Новое');
   const expected = { ...C0, e3_bill_ledger: [{ ...POST, description: 'Новое' }] };
+
   await expect
     .poll(async () => (await readC(page, cPath))?.edges, { timeout: 15_000 })
     .toEqual(expected);

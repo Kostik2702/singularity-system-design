@@ -12,8 +12,10 @@ describe('Input', () => {
   it('подпись связана с полем: поиск по подписи находит настоящий input', () => {
     render(<Input label="Name" />);
     const field = screen.getByLabelText('Name');
+
     expect(field.tagName).toBe('INPUT');
     const label = screen.getByText('Name');
+
     expect(label.tagName).toBe('LABEL');
     expect(label.getAttribute('for')).toBe(field.id);
   });
@@ -50,10 +52,12 @@ describe('Input', () => {
   it('пробрасывает ref, onChange и атрибуты; принимает ввод', async () => {
     const ref = createRef<HTMLInputElement>();
     const onChange = vi.fn();
+
     render(
       <Input ref={ref} label="Name" data-testid="f" aria-describedby="h" onChange={onChange} />,
     );
     const field = screen.getByTestId('f');
+
     expect(ref.current).toBe(field);
     expect(field.getAttribute('aria-describedby')).toBe('h');
     await userEvent.type(field, 'ab');
@@ -62,6 +66,7 @@ describe('Input', () => {
 
   it('выключенное поле не принимает ввод', async () => {
     const onChange = vi.fn();
+
     render(<Input label="Name" disabled onChange={onChange} />);
     await userEvent.type(screen.getByLabelText('Name'), 'ab');
     expect(onChange).not.toHaveBeenCalled();
@@ -76,17 +81,22 @@ describe('Input', () => {
     render(<Input label="Name" />);
     await userEvent.tab();
     const el = screen.getByLabelText('Name');
+
     expect(document.activeElement).toBe(el);
     expect(el.matches(':focus-visible')).toBe(true);
-    for (const token of focusRing.split(' '))
+
+    for (const token of focusRing.split(' ')) {
       expect(el.classList.contains(token), token).toBe(true);
+    }
   });
 
   it('hideLabel: поле находится по подписи, подпись остаётся label и скрыта (sr-only)', () => {
     render(<Input label="Имя поля" hideLabel />);
     const field = screen.getByLabelText('Имя поля');
+
     expect(field.tagName).toBe('INPUT');
     const label = screen.getByText('Имя поля');
+
     expect(label.tagName).toBe('LABEL');
     expect(label.className).toContain('sr-only');
     expect(label.className).not.toContain('text-muted');
@@ -101,8 +111,10 @@ describe('Input', () => {
 describe('isComposingKey', () => {
   const answer = (init: KeyboardEventInit) => {
     const seen: boolean[] = [];
+
     render(<Input label="Name" onKeyDown={(event) => seen.push(isComposingKey(event))} />);
     fireEvent.keyDown(screen.getByLabelText('Name'), init);
+
     return seen;
   };
 

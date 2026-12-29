@@ -82,9 +82,11 @@ export class ScriptedStorage<I extends StorageAdapter = StorageAdapter> implemen
       release = resolve;
       reject = rejectOpen;
     });
+
     // `fail()` may come before the call is parked; the rejection is then taken when the call awaits it.
     open.catch(() => undefined);
     this.holds.push({ op, matches: matcherOf(match), reach, open });
+
     return {
       reached,
       release,
@@ -135,20 +137,31 @@ export class ScriptedStorage<I extends StorageAdapter = StorageAdapter> implemen
   private run<T>(op: StorageOp, path: string, call: () => Promise<T>): Promise<T> {
     this.log.push({ op, path });
     const failAt = this.failures.findIndex((entry) => entry.op === op && entry.matches(path));
+
     if (failAt >= 0) {
       const failure = this.failures[failAt]!;
+
       failure.times -= 1;
-      if (failure.times <= 0) this.failures.splice(failAt, 1);
+
+      if (failure.times <= 0) {
+        this.failures.splice(failAt, 1);
+      }
+
       return Promise.reject(
         failure.error ?? new StorageError('io', `Injected ${op} failure: ${path}`, { path }),
       );
     }
+
     const holdAt = this.holds.findIndex((entry) => entry.op === op && entry.matches(path));
+
     if (holdAt >= 0) {
       const [held] = this.holds.splice(holdAt, 1);
+
       held!.reach();
+
       return held!.open.then(call);
     }
+
     return call();
   }
 }

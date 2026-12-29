@@ -21,6 +21,7 @@ function libraryPath(source: PathAnchor, target: PathAnchor): string {
     targetPosition: sides[target.side] ?? Position.Left,
     borderRadius: 0,
   });
+
   return path;
 }
 
@@ -87,9 +88,11 @@ describe('smoothStepCorners: the corners of the line React Flow draws without be
 
   it('starts at the source and ends at the target whatever the sides', () => {
     const sides = ['left', 'right', 'top', 'bottom'] as const;
+
     for (const from of sides) {
       for (const to of sides) {
         const corners = smoothStepCorners(at(10, 20, from), at(310, 220, to));
+
         expect(corners[0]).toEqual({ x: 10, y: 20 });
         expect(corners[corners.length - 1]).toEqual({ x: 310, y: 220 });
       }
@@ -98,6 +101,7 @@ describe('smoothStepCorners: the corners of the line React Flow draws without be
 
   it('keeps fractional coordinates', () => {
     const corners = smoothStepCorners(at(0.5, 0.25, 'right'), at(100.75, 50.5, 'left'));
+
     expect(corners[0]).toEqual({ x: 0.5, y: 0.25 });
     expect(corners[corners.length - 1]).toEqual({ x: 100.75, y: 50.5 });
   });
@@ -117,8 +121,10 @@ describe('the contract with getSmoothStepPath at borderRadius 0', () => {
   // on, so a library that changes the way it writes the path fails here and not in the editor.
   it.each(FORMS)('%s: only M, L and Q, in plain decimals', (_name, source, target) => {
     const path = libraryPath(source, target);
+
     expect(path).toMatch(/^M[\d\s.,LQ-]+$/);
     const numbers = path.match(/-?\d+(?:\.\d+)?/g) ?? [];
+
     expect(numbers.length).toBeGreaterThanOrEqual(4);
     expect(numbers.length % 2).toBe(0);
   });
@@ -126,12 +132,14 @@ describe('the contract with getSmoothStepPath at borderRadius 0', () => {
   it('writes a corner at radius 0 as a curve that does not curve: its control point is its end point', () => {
     const path = libraryPath(at(0, 0, 'right'), at(100, 100, 'top'));
     const curves = [...path.matchAll(/Q\s*(-?[\d.]+),(-?[\d.]+)\s+(-?[\d.]+),(-?[\d.]+)/g)];
+
     expect(curves).toHaveLength(1);
     expect(curves[0]?.slice(1, 3)).toEqual(curves[0]?.slice(3, 5));
   });
 
   it('writes fractional coordinates as plain decimals too', () => {
     const path = libraryPath(at(0.5, 0.25, 'right'), at(100.75, 50.5, 'left'));
+
     expect(path).not.toMatch(/[eE]/);
     expect(path).toContain('100.75');
   });
@@ -140,6 +148,7 @@ describe('the contract with getSmoothStepPath at borderRadius 0', () => {
     const numbers = (
       libraryPath(at(0, 0, 'right'), at(200, 0, 'left')).match(/-?\d+(?:\.\d+)?/g) ?? []
     ).map(Number);
+
     expect(numbers.slice(0, 2)).toEqual([0, 0]);
     expect(numbers.slice(-2)).toEqual([200, 0]);
   });

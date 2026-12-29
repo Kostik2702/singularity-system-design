@@ -67,6 +67,7 @@ describe('projectErrorText', () => {
 
   it('the table has a row for every phase and a cell for every code', () => {
     expect(Object.keys(EXPECTED).sort()).toEqual(['list', 'read', 'write']);
+
     for (const phase of Object.keys(EXPECTED) as ProjectErrorPhase[]) {
       expect(Object.keys(EXPECTED[phase]).sort()).toEqual([
         'corrupt',
@@ -119,8 +120,9 @@ describe('contracts codes', () => {
   });
 
   it('the list phase keeps the generic row', () => {
-    for (const code of ['contracts_path_conflict', 'schema_mismatch'] as const)
+    for (const code of ['contracts_path_conflict', 'schema_mismatch'] as const) {
       expect(projectErrorText(t, { code, path: PATH }, 'list')).toBe('projects.unreadable|');
+    }
   });
 
   it('errorReason carries them', () => {
@@ -190,6 +192,7 @@ describe('contracts codes', () => {
       initI18n('en');
       setLanguage(lang);
       const err = { ...base, clash: 'contracts', ownerFile: 'schemas/pay.json' } as const;
+
       expect(projectErrorText(i18n.t as TFunction, err, 'write')).toBe(VERBATIM[lang]);
     });
   });
@@ -206,6 +209,7 @@ describe('contracts codes', () => {
         ownerName: 'Payments',
       } as const;
       const mismatch = { code: 'schema_mismatch', path: PATH2, schemaId: 'x' } as const;
+
       setLanguage('en');
       expect(projectErrorText(i18n.t as TFunction, conflict, 'write')).toBe(
         `The path ${PATH2} is taken by the file of the schema “Payments”. Rename the file of one of the schemas by hand — the file and its entry in project.json — and open the project again.`,
@@ -220,6 +224,7 @@ describe('contracts codes', () => {
       expect(projectErrorText(i18n.t as TFunction, mismatch, 'write')).toBe(
         `Файл ${PATH2} записан для другой схемы. Похоже, файлы схем переставили вручную.`,
       );
+
       for (const noOwner of [
         { code: 'contracts_path_conflict', path: PATH2 },
         { code: 'contracts_path_conflict', path: PATH2, ownerName: '' },
@@ -227,6 +232,7 @@ describe('contracts codes', () => {
         for (const lang of ['en', 'ru', 'uk'] as const) {
           setLanguage(lang);
           const out = projectErrorText(i18n.t as TFunction, noOwner, 'write');
+
           expect(out, lang).toContain(PATH2);
           expect(out, lang).not.toMatch(/[«»“”]|undefined|\{\{/);
         }
@@ -261,6 +267,7 @@ describe('errorReason', () => {
 
   it('an error that only has the shape of a project failure gives nothing', () => {
     const lookalike = Object.assign(new Error('x'), { projectError: { code: 'io', path: PATH } });
+
     expect(errorReason(t, lookalike)).toBe('');
   });
 
@@ -275,6 +282,7 @@ describe('errorReason', () => {
 describe('ProjectOpError', () => {
   it('carries the failure and a name that names the class', () => {
     const error = new ProjectOpError({ code: 'io', path: PATH });
+
     expect(error).toBeInstanceOf(Error);
     expect(error.name).toBe('ProjectOpError');
     expect(error.projectError).toEqual({ code: 'io', path: PATH });
@@ -300,6 +308,7 @@ describe('the real texts (ru, uk, en)', () => {
       (phase) => {
         for (const code of ['io', 'not_found', 'corrupt', 'newer_version'] as const) {
           const out = projectErrorText(real(), { code, path: PATH2 }, phase);
+
           expect(out.endsWith(PATH2), `${code}: ${out}`).toBe(true);
           expect(out.length).toBeGreaterThan(PATH2.length + 20);
           expect(out).not.toContain('{{');
@@ -311,8 +320,10 @@ describe('the real texts (ru, uk, en)', () => {
       const io = projectErrorText(real(), { code: 'io', path: PATH2 }, 'list');
       const corrupt = projectErrorText(real(), { code: 'corrupt', path: PATH2 }, 'list');
       const newer = projectErrorText(real(), { code: 'newer_version', path: PATH2 }, 'list');
+
       expect(new Set([io, corrupt, newer]).size).toBe(3);
       const damaged = { en: /damaged/i, ru: /поврежд/i, uk: /пошкодж/i }[lang];
+
       expect(io).not.toMatch(damaged);
       expect(corrupt).toMatch(damaged);
       expect(corrupt).toContain('project.json');
@@ -322,6 +333,7 @@ describe('the real texts (ru, uk, en)', () => {
       for (const code of ['io', 'corrupt', 'newer_version'] as const) {
         for (const phase of ['read', 'write'] as const) {
           const out = projectErrorText(real(), { code, path: PATH2 }, phase);
+
           expect(`${langs[lang].not} x. ${out}`).not.toMatch(langs[lang].repeat);
         }
       }
@@ -361,6 +373,7 @@ describe('manifest_unreadable', () => {
       { code: 'manifest_unreadable', reason: 'corrupt', path: MANIFEST },
       'write',
     );
+
     expect(out).not.toContain('errors.fileCorrupted');
   });
 
@@ -436,8 +449,10 @@ describe('a schema file refused for reserved words only (SSD-201)', () => {
   const say = (error: ProjectError, phase: ProjectErrorPhase = 'read') => {
     initI18n('en');
     setLanguage('en');
+
     return projectErrorText(i18n.t as TFunction, error, phase);
   };
+
   const text = (section: string, name: string) =>
     `The “${section}” section has the id “${name}”, which is a reserved word. Replace it throughout the file and open the diagram again. Path: ${PATH}`;
   const damaged = `The file is damaged. Restore it from a copy or delete it. Path: ${PATH}`;
@@ -452,6 +467,7 @@ describe('a schema file refused for reserved words only (SSD-201)', () => {
     const tenth = word('nodes', 10, 'constructor');
     const key = word('nodes', 2, '__proto__', false);
     const second = word('nodes', 2, 'prototype');
+
     expect(say(corrupt(layout, edge, tenth, key, second))).toBe(text('Nodes', 'prototype'));
     expect(say(corrupt(layout, edge, tenth))).toBe(text('Nodes', 'constructor'));
     expect(say(corrupt(layout, edge))).toBe(text('Edges', '__proto__'));
@@ -460,6 +476,7 @@ describe('a schema file refused for reserved words only (SSD-201)', () => {
 
   it('keeps the old text when another error stands beside it, or there are no errors', () => {
     const other = { code: 'dangling_edge' as const, message: '' };
+
     expect(say(corrupt(word('nodes', 0, 'constructor'), other))).toBe(damaged);
     expect(say(corrupt())).toBe(damaged);
   });
@@ -468,11 +485,13 @@ describe('a schema file refused for reserved words only (SSD-201)', () => {
 describe('a schema removed outside this window (SSD-835, FR-13)', () => {
   it.each(['read', 'write'] as const)('%s: the reason instead of the advice to check', (phase) => {
     const error: ProjectError = { code: 'not_found', path: PATH, removed: true };
+
     expect(projectErrorText(t, error, phase)).toBe('errors.schemaRemoved|');
   });
 
   it('a save that lost its schema keeps the reason of its failed write', () => {
     const error: ProjectError = { code: 'io', path: PATH, schemaLost: true, gone: ['sch'] };
+
     expect(projectErrorText(t, error, 'write')).toBe(`errors.writeFailed|${PATH}`);
   });
 });

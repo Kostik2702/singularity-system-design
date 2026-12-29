@@ -10,12 +10,14 @@ const NO_WAYPOINTS: readonly Position[] = [];
 /** The position of the node, or `undefined` when the layout has no entry of its own for the id. */
 export function nodePosition(schema: WithLayout, id: string): Position | undefined {
   const { nodes } = schema.layout;
+
   return Object.hasOwn(nodes, id) ? nodes[id] : undefined;
 }
 
 /** The layout entry of the edge (waypoints and unknown keys), or `undefined` without an entry of its own. */
 export function edgeLayout(schema: WithLayout, id: string): EdgeLayout | undefined {
   const { edges } = schema.layout;
+
   return Object.hasOwn(edges, id) ? edges[id] : undefined;
 }
 

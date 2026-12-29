@@ -12,8 +12,10 @@ export interface HitTest {
 export function releasePoint(event: MouseEvent | TouchEvent): Point | null {
   if ('changedTouches' in event) {
     const touch = event.changedTouches[0];
+
     return touch ? { x: touch.clientX, y: touch.clientY } : null;
   }
+
   return { x: event.clientX, y: event.clientY };
 }
 
@@ -25,8 +27,12 @@ export function releasePoint(event: MouseEvent | TouchEvent): Point | null {
 export function topNodeId(elements: readonly Element[]): string | null {
   for (const element of elements) {
     const id = element.closest<HTMLElement>('[data-node-id]')?.dataset.nodeId;
-    if (id !== undefined) return id;
+
+    if (id !== undefined) {
+      return id;
+    }
   }
+
   return null;
 }
 
@@ -36,6 +42,10 @@ export function nodeIdAtRelease(
   doc: HitTest = document,
 ): string | null {
   const point = releasePoint(event);
-  if (point === null || typeof doc.elementsFromPoint !== 'function') return null;
+
+  if (point === null || typeof doc.elementsFromPoint !== 'function') {
+    return null;
+  }
+
   return topNodeId(doc.elementsFromPoint(point.x, point.y));
 }

@@ -11,15 +11,21 @@ import { codeOf } from '../../src/storage/testing/results';
 import { NodeFsAdapter } from './node-fs-adapter';
 
 const roots: string[] = [];
+
 afterAll(async () => {
-  for (const root of roots) await fs.rm(root, { recursive: true, force: true });
+  for (const root of roots) {
+    await fs.rm(root, { recursive: true, force: true });
+  }
 });
 
 async function backends() {
   const memory = new MemoryStorage();
+
   await memory.mkdir('/r');
   const disk = await fs.mkdtemp(path.join(os.tmpdir(), 'remove-empty-dir-'));
+
   roots.push(disk);
+
   return [
     {
       name: 'memory',
@@ -58,17 +64,22 @@ describe('removeEmptyDir: memory and disk agree', () => {
 
   it('a trailing slash and the names of Object.prototype give the same codes and the same state', async () => {
     const seen: Record<string, string[]> = {};
+
     for (const { name, storage, root, join } of await backends()) {
       await storage.mkdir(join(root, 'd'));
       const slash = await codeOf(storage.removeEmptyDir(`${join(root, 'd')}/`));
       const outcome = [`slash=${slash}/${String(!(await storage.exists(join(root, 'd'))))}`];
+
       for (const key of ['constructor', '__proto__', 'toString']) {
         await storage.mkdir(join(root, key));
         const code = await codeOf(storage.removeEmptyDir(join(root, key)));
+
         outcome.push(`${key}:${code}:${String(await storage.exists(join(root, key)))}`);
       }
+
       seen[name] = outcome;
     }
+
     expect(seen['disk']).toEqual(seen['memory']);
     expect(seen['memory']).toEqual([
       'slash=resolved/true',

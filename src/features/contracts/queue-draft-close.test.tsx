@@ -38,12 +38,16 @@ function queueStore(twoCopies: boolean) {
 
 async function typeName(store: EditorStore, text: string) {
   const user = userEvent.setup();
+
   mount(store, { kind: 'edge', edgeId: 'e1' });
   const rows = await screen.findAllByTestId('contract-row');
+
   await user.click(rowButton(rows[0]!));
   await user.click(await screen.findByRole('button', { name: 'Edit' }));
   const name = screen.getByLabelText('Message name') as HTMLInputElement;
+
   await user.type(name, text);
+
   return name;
 }
 
@@ -51,6 +55,7 @@ describe('FR-98: закрытие окна и черновик Имени соо
   it('группа > 1: сброс закрытия не вносит черновик и не стирает его из поля (до ответа на вопрос)', async () => {
     const store = queueStore(true);
     const name = await typeName(store, 'X');
+
     expect(name.value).toBe('OrderCreatedX');
     act(() => flushContractDrafts('leave'));
     expect(list(store, 'e1')[0]!['name']).toBe('OrderCreated');
@@ -60,6 +65,7 @@ describe('FR-98: закрытие окна и черновик Имени соо
 
   it('группа 1: сброс закрытия вносит черновик (прежнее поведение)', async () => {
     const store = queueStore(false);
+
     await typeName(store, 'X');
     act(() => flushContractDrafts('leave'));
     expect(list(store, 'e1')[0]!['name']).toBe('OrderCreatedX');
@@ -69,13 +75,16 @@ describe('FR-98: закрытие окна и черновик Имени соо
 describe('FR-98: вопрос о закрытии окна забирает фокус у поля (SSD-587)', () => {
   const outsideButton = () => {
     const button = document.createElement('button');
+
     document.body.appendChild(button);
+
     return button;
   };
 
   it('группа > 1: пока окно спрашивает, уход фокуса и клик мимо не стирают черновик и не открывают вопрос', async () => {
     const store = queueStore(true);
     const name = await typeName(store, 'X');
+
     act(() => flushContractDrafts('hold'));
     act(() => outsideButton().focus());
     act(() => outsideButton().focus());
@@ -89,6 +98,7 @@ describe('FR-98: вопрос о закрытии окна забирает фо
   it('«Отмена»: после снятия удержания черновик остаётся в поле, а следующий уход с поля спрашивает как обычно', async () => {
     const store = queueStore(true);
     const name = await typeName(store, 'X');
+
     act(() => flushContractDrafts('hold'));
     act(() => outsideButton().focus());
     act(() => flushContractDrafts('release'));
@@ -102,6 +112,7 @@ describe('FR-98: вопрос о закрытии окна забирает фо
   it('вопрос «Переименовать?» уже открыт: диалог закрытия его не закрывает, пока окно спрашивает', async () => {
     const store = queueStore(true);
     const name = await typeName(store, 'X');
+
     fireEvent.keyDown(name, { key: 'Enter' });
     expect(screen.getByRole('button', { name: 'Rename' })).toBeTruthy();
     act(() => flushContractDrafts('hold'));
@@ -118,6 +129,7 @@ describe('FR-98: вопрос о закрытии окна забирает фо
   it('без вопроса о закрытии клик мимо при открытом вопросе «Переименовать?» по-прежнему возвращает значение', async () => {
     const store = queueStore(true);
     const name = await typeName(store, 'X');
+
     act(() => outsideButton().focus());
     act(() => outsideButton().focus());
     expect(name.value).toBe('OrderCreated');
@@ -125,6 +137,7 @@ describe('FR-98: вопрос о закрытии окна забирает фо
 
   it('группа 1: при удержании уход с поля вносит имя, как и раньше', async () => {
     const store = queueStore(false);
+
     await typeName(store, 'X');
     act(() => flushContractDrafts('hold'));
     act(() => outsideButton().focus());

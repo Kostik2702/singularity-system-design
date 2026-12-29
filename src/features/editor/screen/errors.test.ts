@@ -18,6 +18,7 @@ describe.each(['en', 'ru', 'uk'] as const)('noticeText in %s', (lang) => {
 
   it('note_edge has its own text, different from the general refusal and from the empty name one', () => {
     const noteEdge = text(rejected('note_edge'));
+
     expect(noteEdge).not.toBe('');
     expect(noteEdge).not.toBe(text(rejected('not_found')));
     expect(noteEdge).not.toBe(text(rejected('empty_name')));
@@ -32,12 +33,14 @@ describe.each(['en', 'ru', 'uk'] as const)('noticeText in %s', (lang) => {
     const data = { from: 'Client', to: 'Service', type: 'Generic' } as const;
     const refused = text({ kind: 'duplicateEdge', ...data });
     const retyped = text({ kind: 'duplicateEdgeRetyped', ...data });
+
     for (const message of [refused, retyped]) {
       expect(message).toContain('Client');
       expect(message).toContain('Service');
       expect(message).toContain('Generic');
       expect(message).not.toMatch(/editor\.screen|\{\{/);
     }
+
     expect(refused).not.toBe(retyped);
   });
 
@@ -111,6 +114,7 @@ describe('the phase of the failure in a notice and in the save text', () => {
 
   it('a failed load says the file could not be read, not written', () => {
     const out = text({ kind: 'load', name: 'A', error: io });
+
     expect(out).toBe(
       `Could not open the diagram “A”. Check that the file is in place and readable. File: ${PATH}`,
     );
@@ -123,6 +127,7 @@ describe('the phase of the failure in a notice and in the save text', () => {
     ['delete', 'Could not delete the diagram.'],
   ] as const)('a failed %s says the file could not be written, not read', (kind, head) => {
     const out = text({ kind, error: io });
+
     expect(out).toBe(`${head} Check that the folder is writable and try again. File: ${PATH}`);
     expect(out).not.toMatch(/Could not.*Could not/);
   });
@@ -156,6 +161,7 @@ describe('no repeated "failed" in a notice, any language', () => {
 
   it.each(['en', 'ru', 'uk'] as const)('%s', async (lang) => {
     await setLanguage(lang);
+
     for (const code of ['io', 'not_found', 'corrupt', 'newer_version'] as const) {
       const error = { code, path: PATH } as const;
       const notices = [
@@ -164,11 +170,14 @@ describe('no repeated "failed" in a notice, any language', () => {
         { kind: 'rename', error },
         { kind: 'delete', error },
       ] as const;
+
       for (const notice of notices) {
         const out = text(notice);
+
         expect(out, `${lang} ${notice.kind} ${code}`).not.toMatch(repeat[lang]);
         expect(out.endsWith(PATH)).toBe(true);
       }
+
       expect(saveErrorText(i18n.t as TFunction, new ProjectOpError(error))).not.toMatch(
         repeat[lang],
       );
@@ -207,6 +216,7 @@ describe('contractsBlockOf: every error of loadContracts is one reason of a bloc
         ],
       },
     } as unknown as Project;
+
     expect(
       contractsBlockOf(
         { code: 'contracts_path_conflict', path: PATH, ownerName: 'Twin', ownerId: 'sch_second' },
@@ -257,6 +267,7 @@ describe('contractsBlockOf: every error of loadContracts is one reason of a bloc
 
     it('no file anywhere: no clash in the block (the old text, nothing invented)', () => {
       const none = block(shared({ ownerId: 'sch_gone', ownerName: 'Gone' }));
+
       expect(none).toEqual({ code: 'conflict', path: PATH, ownerId: 'sch_gone' });
       expect(none).not.toHaveProperty('clash');
       expect(none).not.toHaveProperty('ownerFile');
@@ -270,6 +281,7 @@ describe('contractsBlockOf: every error of loadContracts is one reason of a bloc
         ownerId: 'sch_pay',
         ownerFile: 'schemas/pay.json',
       });
+
       expect(plain).toEqual({ code: 'conflict', path: PATH, ownerId: 'sch_pay' });
       expect(plain).not.toHaveProperty('ownerFile');
     });
@@ -280,6 +292,7 @@ describe('contractsBlockOf: every error of loadContracts is one reason of a bloc
       { code: 'invalid_json', line: 7, message: 'Unexpected token } in JSON at position 41' },
       { code: 'invalid_json', line: 9, message: 'second' },
     ] as ProjectError['formatErrors'];
+
     expect(block({ code: 'corrupt', path: PATH, formatErrors })).toEqual({
       code: 'corrupt',
       path: PATH,
@@ -295,6 +308,7 @@ describe('contractsBlockOf: every error of loadContracts is one reason of a bloc
         path: PATH,
         formatErrors: [{ code: 'invalid_shape', path, message: 'File root must be a JSON object' }],
       });
+
     expect(at('formatVersion')).toEqual({
       code: 'corrupt',
       path: PATH,
@@ -310,6 +324,7 @@ describe('contractsBlockOf: every error of loadContracts is one reason of a bloc
 
   it('corrupt: invalid JSON without a line has no detail', () => {
     const formatErrors = [{ code: 'invalid_json', message: 'raw' }] as ProjectError['formatErrors'];
+
     expect(block({ code: 'corrupt', path: PATH, formatErrors })).toEqual({
       code: 'corrupt',
       path: PATH,
@@ -347,6 +362,7 @@ describe('the one-time message about the copy of the contracts file (С-21)', ()
         kind: 'contractsAside',
         path: '/p/schemas/a.contracts.20261218T102030Z.bak.json',
       });
+
       expect(out).toContain('/p/schemas/a.contracts.20261218T102030Z.bak.json');
       expect(out).not.toMatch(/\{\{|editor\.screen/);
     },
@@ -358,6 +374,7 @@ describe('the message about contracts of edges that are not in the schema (SSD-8
     await setLanguage(lang);
     const path = '/p/schemas/a.contracts.20261218T102030Z.bak.json';
     const out = text({ kind: 'contractsAside', path, dropped: true });
+
     expect(out).toContain(path);
     expect(out).not.toMatch(/\{\{|editor\.screen/);
     expect(out).not.toBe(text({ kind: 'contractsAside', path }));
@@ -371,6 +388,7 @@ describe('the one-time message about "Start over" of a corrupt or foreign file (
       await setLanguage(lang);
       const path = '/p/schemas/a.contracts.20261218T102030Z.bak.json';
       const out = text({ kind: 'contractsStartedOver', path });
+
       expect(out).toContain(path);
       expect(out).not.toMatch(/\{\{|editor\.screen/);
       expect(out).not.toBe(text({ kind: 'contractsAside', path }));
@@ -382,6 +400,7 @@ describe('the notice of a view that failed (R-07)', () => {
   it.each(['en', 'ru', 'uk'] as const)('%s: a text of its own, no raw key', async (lang) => {
     await setLanguage(lang);
     const out = text({ kind: 'viewFailed' });
+
     expect(out).not.toBe('');
     expect(out).not.toMatch(/\{\{|app\.error/);
   });
@@ -395,12 +414,18 @@ describe('the messages about a copy of another file (SSD-968)', () => {
     await setLanguage(lang);
     const written = text({ kind: 'contractsAside', path, other });
     const started = text({ kind: 'contractsStartedOver', path, other });
+
     for (const out of [written, started]) {
-      for (const part of [path, 'Orders', 'a.contracts.json']) expect(out).toContain(part);
+      for (const part of [path, 'Orders', 'a.contracts.json']) {
+        expect(out).toContain(part);
+      }
+
       expect(out).not.toMatch(/\{\{|editor\.screen/);
     }
+
     expect(written).not.toBe(started);
     const nobody = text({ kind: 'contractsAside', path, other: 'unknown' });
+
     expect(nobody).toContain(path);
     expect(nobody).not.toMatch(/\{\{|editor\.screen/);
     expect(nobody).not.toBe(text({ kind: 'contractsAside', path }));

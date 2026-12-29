@@ -38,31 +38,47 @@ function emitMembers(
   depth: number,
   emitValue: (key: string) => Emit,
 ): string {
-  if (keys.length === 0) return '{}';
+  if (keys.length === 0) {
+    return '{}';
+  }
+
   const pad = INDENT.repeat(depth + 1);
   const members = keys.map(
     (key) => `${pad}${JSON.stringify(key)}: ${emitValue(key)(obj[key], depth + 1)}`,
   );
+
   return `{\n${members.join(',\n')}\n${INDENT.repeat(depth)}}`;
 }
 
 /** Any JSON value; object keys by code units. Used where the format has no known keys (props, unknown fields). */
 const emitAny: Emit = (value, depth) => {
-  if (Array.isArray(value)) return emitArray(value, depth, emitAny);
+  if (Array.isArray(value)) {
+    return emitArray(value, depth, emitAny);
+  }
+
   if (typeof value === 'object' && value !== null) {
     const obj = value as Record<string, unknown>;
+
     return emitMembers(byCodeUnits(definedKeys(obj)), obj, depth, () => emitAny);
   }
+
   // undefined / functions inside arrays become null, as in JSON.stringify.
   return JSON.stringify(value) ?? 'null';
 };
 
 function emitArray(items: readonly unknown[], depth: number, emitItem: Emit): string {
-  if (items.length === 0) return '[]';
+  if (items.length === 0) {
+    return '[]';
+  }
+
   const pad = INDENT.repeat(depth + 1);
   // Index loop, as JSON.stringify: a hole is read as undefined (-> null), and an own Symbol.iterator is not consulted.
   const lines: string[] = [];
-  for (let i = 0; i < items.length; i++) lines.push(`${pad}${emitItem(items[i], depth + 1)}`);
+
+  for (let i = 0; i < items.length; i++) {
+    lines.push(`${pad}${emitItem(items[i], depth + 1)}`);
+  }
+
   return `[\n${lines.join(',\n')}\n${INDENT.repeat(depth)}]`;
 }
 
@@ -74,14 +90,17 @@ const record =
   (known: readonly string[], children: Record<string, Emit> = {}): Emit =>
   (value, depth) => {
     // An array here is a damaged file kept as it came (contracts are checked lazily); keys "0", "1" would rewrite it.
-    if (typeof value !== 'object' || value === null || Array.isArray(value))
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
       return emitAny(value, depth);
+    }
+
     const obj = value as Record<string, unknown>;
     const present = new Set(definedKeys(obj));
     const keys = [
       ...known.filter((k) => present.has(k)),
       ...byCodeUnits([...present].filter((k) => !known.includes(k))),
     ];
+
     return emitMembers(
       keys,
       obj,
@@ -103,18 +122,24 @@ const arrayOf =
 const keyedBy =
   (ids: readonly string[], emitEntry: Emit): Emit =>
   (value, depth) => {
-    if (typeof value !== 'object' || value === null) return emitAny(value, depth);
+    if (typeof value !== 'object' || value === null) {
+      return emitAny(value, depth);
+    }
+
     const obj = value as Record<string, unknown>;
     const present = new Set(definedKeys(obj));
     const listed = new Set<string>();
     const ordered: string[] = [];
+
     for (const id of ids) {
       if (present.has(id) && !listed.has(id)) {
         listed.add(id);
         ordered.push(id);
       }
     }
+
     const keys = [...ordered, ...byCodeUnits([...present].filter((k) => !listed.has(k)))];
+
     return emitMembers(keys, obj, depth, () => emitEntry);
   };
 
@@ -143,6 +168,7 @@ export function serializeSchema(schema: SchemaFile): string {
     edges: arrayOf(edge),
     layout,
   });
+
   return `${unmarkExactNumbers(file(schema, 0))}\n`;
 }
 
@@ -152,6 +178,7 @@ export function serializeProject(project: ProjectFile): string {
     // own list, not PROJECT_SCHEMA_ENTRY_KEYS: `updatedAt` is written among the unknown keys (bytes of old files)
     schemas: arrayOf(record(['id', 'file', 'name'])),
   });
+
   return `${unmarkExactNumbers(file(project, 0))}\n`;
 }
 
@@ -217,20 +244,25 @@ const contract: Emit = (value, depth) => {
     typeof form === 'string' && Object.hasOwn(formEmitters, form)
       ? formEmitters[form as ContractFormKey]
       : emitAny;
+
   return emit(value, depth);
 };
 
 /** `edges` of a contracts file: entries by edge id in code-unit order, whatever the order of the schema's edges. */
 const contractsByEdge: Emit = (value, depth) => {
-  if (typeof value !== 'object' || value === null || Array.isArray(value))
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return emitAny(value, depth);
+  }
+
   const obj = value as Record<string, unknown>;
+
   return emitMembers(byCodeUnits(definedKeys(obj)), obj, depth, () => arrayOf(contract));
 };
 
 /** Canonical text of a contracts file, same conventions as `serializeSchema`; the bytes depend on the document only. */
 export function serializeContracts(doc: ContractsFile): string {
   const file = record(CONTRACTS_FILE_KEYS, { edges: contractsByEdge });
+
   return `${unmarkExactNumbers(file(doc, 0))}\n`;
 }
 
@@ -242,7 +274,11 @@ const EDGES_HERE = '\u0000edges\u0000';
 /** The next task of the page: `scheduler.yield` where there is one, a zero timeout elsewhere (WebKit of Tauri). */
 export function yieldToEventLoop(): Promise<void> {
   const scheduler = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
-  if (typeof scheduler?.yield === 'function') return scheduler.yield();
+
+  if (typeof scheduler?.yield === 'function') {
+    return scheduler.yield();
+  }
+
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
@@ -257,9 +293,11 @@ export async function serializeContractsSliced(
 ): Promise<string> {
   const { sliceMs = DEFAULT_SLICE_MS, yieldToMain = yieldToEventLoop } = options;
   const edges: unknown = doc.edges;
+
   // not an object of entries: a damaged file kept as it came (`contractsByEdge`), nothing to cut into slices
-  if (typeof edges !== 'object' || edges === null || Array.isArray(edges))
+  if (typeof edges !== 'object' || edges === null || Array.isArray(edges)) {
     return serializeContracts(doc);
+  }
 
   const skeleton = unmarkExactNumbers(
     record(CONTRACTS_FILE_KEYS, { edges: () => EDGES_HERE })(doc, 0),
@@ -267,6 +305,7 @@ export async function serializeContractsSliced(
   const entries = edges as Record<string, unknown>;
   const keys = byCodeUnits(definedKeys(entries));
   let text = '{}';
+
   if (keys.length > 0) {
     // members as `emitMembers` writes them at depth 1; a finished slice is joined into `text` (a rope), so no one
     // task copies the whole file
@@ -275,8 +314,10 @@ export async function serializeContractsSliced(
     let joined = '';
     let slice: string[] = [];
     let sliceStart = performance.now();
+
     for (const key of keys) {
       slice.push(`${pad}${JSON.stringify(key)}: ${unmarkExactNumbers(entry(entries[key], 2))}`);
+
       if (performance.now() - sliceStart >= sliceMs) {
         joined += `${joined === '' ? '' : ',\n'}${slice.join(',\n')}`;
         slice = [];
@@ -284,9 +325,15 @@ export async function serializeContractsSliced(
         sliceStart = performance.now();
       }
     }
-    if (slice.length > 0) joined += `${joined === '' ? '' : ',\n'}${slice.join(',\n')}`;
+
+    if (slice.length > 0) {
+      joined += `${joined === '' ? '' : ',\n'}${slice.join(',\n')}`;
+    }
+
     text = `{\n${joined}\n${INDENT}}`;
   }
+
   const at = skeleton.indexOf(EDGES_HERE);
+
   return `${skeleton.slice(0, at)}${text}${skeleton.slice(at + EDGES_HERE.length)}\n`;
 }

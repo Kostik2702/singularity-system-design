@@ -20,20 +20,35 @@ const SNAPSHOT_KEY = 'ssd.web-storage.v1';
 async function seedFiles(page: Page, files: Record<string, string>): Promise<void> {
   await page.addInitScript(
     ([key, entries]) => {
-      if (sessionStorage.getItem(key as string)) return;
+      if (sessionStorage.getItem(key as string)) {
+        return;
+      }
+
       const b64 = (text: string) => {
         let bin = '';
-        for (const b of new TextEncoder().encode(text)) bin += String.fromCharCode(b);
+
+        for (const b of new TextEncoder().encode(text)) {
+          bin += String.fromCharCode(b);
+        }
+
         return btoa(bin);
       };
+
       const dirs = new Set<string>();
       const nodes: { path: string; kind: string; data?: string }[] = [];
+
       for (const [p, text] of Object.entries(entries as Record<string, string>)) {
         const parts = p.split('/');
-        for (let i = 2; i < parts.length; i++) dirs.add(parts.slice(0, i).join('/'));
+
+        for (let i = 2; i < parts.length; i++) {
+          dirs.add(parts.slice(0, i).join('/'));
+        }
+
         nodes.push({ path: p, kind: 'file', data: b64(text) });
       }
+
       const all = [...[...dirs].map((d) => ({ path: d, kind: 'dir' })), ...nodes];
+
       sessionStorage.setItem(key as string, JSON.stringify({ version: 1, nodes: all }));
     },
     [SNAPSHOT_KEY, files] as const,
@@ -61,7 +76,9 @@ const C3 = ['Аналитика', 'Авторизация', 'Биллинг', 'C
 async function openCreateDialog(page: Page) {
   await tid(page, 'create-project').click();
   const dialog = page.getByRole('dialog');
+
   await expect(dialog).toBeVisible();
+
   return dialog;
 }
 
@@ -70,10 +87,12 @@ test.describe('UX-08: порядок «недавние сверху»', () => {
     page,
   }) => {
     await gotoProjects(page, PERSIST_URL);
+
     for (const name of C3) {
       await createProject(page, name);
       await backToProjects(page);
     }
+
     await expect(rows(page)).toHaveCount(4);
     // порядок по папкам (analitika, avtorizatsiya, billing, crm) был бы ровно обратным
     expect(await order(page, C3)).toEqual(['CRM', 'Биллинг', 'Авторизация', 'Аналитика']);
@@ -103,6 +122,7 @@ test.describe('UX-08: порядок «недавние сверху»', () => {
     await gotoProjects(page, PERSIST_URL);
     await expect(rows(page)).toHaveCount(4);
     const texts = await rowNames(page);
+
     expect(texts[0]).toContain('Omega');
     expect(texts[1]).toContain('Zeta');
     expect(texts[2]).toContain('0-broken');
@@ -154,9 +174,15 @@ test.describe('UX-08: открытие после создания (A-12)', () =
     }) => {
       await gotoProjects(page);
       const dialog = await openCreateDialog(page);
+
       await dialog.locator('input').fill('Fresh');
-      if (how === 'enter') await page.keyboard.press('Enter');
-      else await dialog.getByRole('button', { name: 'Create' }).click();
+
+      if (how === 'enter') {
+        await page.keyboard.press('Enter');
+      } else {
+        await dialog.getByRole('button', { name: 'Create' }).click();
+      }
+
       await expect(tid(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
       await expect(page.getByRole('heading', { name: 'Projects' })).toHaveCount(0);
       await expect(tid(page, 'project-row')).toHaveCount(0);
@@ -172,6 +198,7 @@ test.describe('UX-08: открытие после создания (A-12)', () =
   }) => {
     await gotoProjects(page);
     const dialog = await openCreateDialog(page);
+
     await dialog.locator('input').fill('Doomed');
     await page.evaluate(() =>
       (
@@ -189,6 +216,7 @@ test.describe('UX-08: открытие после создания (A-12)', () =
   test('C5 гонка: двойной Enter — один проект', async ({ page }) => {
     await gotoProjects(page);
     const dialog = await openCreateDialog(page);
+
     await dialog.locator('input').fill('Twice');
     await page.keyboard.press('Enter');
     await page.keyboard.press('Enter');
@@ -206,6 +234,7 @@ test.describe('UX-08: пустое имя, пустое состояние, па
     await gotoProjects(page);
     const dialog = await openCreateDialog(page);
     const field = dialog.locator('input');
+
     await expect(dialog.getByRole('button', { name: 'Create' })).toBeDisabled();
     await expect(field).not.toHaveAttribute('aria-invalid', 'true');
     await field.fill('  ');
@@ -223,6 +252,7 @@ test.describe('UX-08: пустое имя, пустое состояние, па
   }) => {
     await gotoProjects(page);
     const empty = tid(page, 'projects-empty');
+
     await expect(empty).toContainText('Your projects will appear here');
     await expect(empty).toContainText(
       'A project is a set of diagrams. Create your first one and start drawing.',
@@ -231,9 +261,11 @@ test.describe('UX-08: пустое имя, пустое состояние, па
       page.getByText('Each project is a folder of diagrams on your disk.'),
     ).toBeVisible();
     const main = page.locator('main');
+
     await expect(main.getByRole('button', { name: 'New project' })).toHaveCount(2);
     await empty.getByRole('button', { name: 'New project' }).click();
     const dialog = page.getByRole('dialog');
+
     await expect(dialog.getByLabel('Project name')).toBeVisible();
     await dialog.getByLabel('Project name').fill('From empty');
     await page.keyboard.press('Enter');
@@ -272,10 +304,12 @@ test.describe('UX-08: загрузка и фокус', () => {
     await expect(row(page, 'Slow')).toHaveCount(1, { timeout: 15_000 });
     await expect(page.getByText('Loading projects…')).toHaveCount(0);
     const first = await tid(page, 'projects-root').boundingBox();
+
     await page.evaluate(
       () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
     );
     const second = await tid(page, 'projects-root').boundingBox();
+
     expect(first).not.toBeNull();
     expect(Math.abs(first!.y - second!.y)).toBeLessThanOrEqual(4);
   });

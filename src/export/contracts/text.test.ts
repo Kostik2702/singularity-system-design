@@ -49,11 +49,14 @@ describe('text helpers', () => {
 /** The best of up to three runs, in ms: a slow machine gets another try, a quadratic pass never gets under. */
 function fastest(run: () => unknown): number {
   let best = Infinity;
+
   for (let i = 0; i < 3 && best > 50; i += 1) {
     const start = performance.now();
+
     run();
     best = Math.min(best, performance.now() - start);
   }
+
   return best;
 }
 
@@ -81,6 +84,7 @@ describe('long foreign texts (SSD-809)', () => {
 
   it('fences 300 000 separate backticks by the longest run, wherever it is', () => {
     const example = `${'`a'.repeat(300_000)}${'`'.repeat(4)}`;
+
     expect(codeBlock(example)).toEqual(['`````', example, '`````']);
   });
 });

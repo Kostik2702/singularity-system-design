@@ -54,6 +54,7 @@ async function hintFor(next: ContractsFrameParts['level'], trail: number): Promi
     onSelectionChange: vi.fn(),
     onExit: vi.fn(),
   } as unknown as ContractsBranchProps;
+
   render(
     <AppContextProvider value={fakeAppContext()}>
       <EditorProvider store={store}>
@@ -63,7 +64,9 @@ async function hintFor(next: ContractsFrameParts['level'], trail: number): Promi
   );
   const el = await screen.findByTestId('esc-hint');
   const text = el.textContent ?? '';
+
   cleanup();
+
   return text;
 }
 

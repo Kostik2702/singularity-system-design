@@ -48,8 +48,12 @@ const sameColumns = (a: DataTableColumn[], b: DataTableColumn[]): boolean =>
 
 /** Ячейки равны, когда те же узлы по ссылке: вызывающий отдаёт прежние элементы там, где данные не менялись. */
 const sameCells = (a: DataTableRow['cells'], b: DataTableRow['cells']): boolean => {
-  if (a === b) return true;
+  if (a === b) {
+    return true;
+  }
+
   const keys = Object.keys(a);
+
   return keys.length === Object.keys(b).length && keys.every((key) => Object.is(a[key], b[key]));
 };
 

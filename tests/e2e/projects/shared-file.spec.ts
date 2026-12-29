@@ -19,6 +19,7 @@ const ROOT = '/home/user/Documents/singularity-system-design';
 const DIR = `${ROOT}/shop`;
 const MANIFEST = `${DIR}/project.json`;
 const SETTINGS_FILE = '/home/user/.config/com.singularity.systemdesign/settings.json';
+
 type Entry = [id: string, name: string, file: string];
 
 const T: Record<
@@ -85,6 +86,7 @@ const contracts = (schemaId: string): string =>
 const X: Entry = ['sch_x', 'Orders', 'schemas/x.json'];
 const Z: Entry = ['sch_z', 'Delivery', 'schemas/z.json'];
 const Y: Entry = ['sch_y', 'Payment', 'schemas/x.json'];
+
 /** The files of the folder; of the entries of one file the last one is inside it. */
 function folderOf(entries: readonly Entry[]): Record<string, string> {
   const files: Record<string, string> = {
@@ -97,14 +99,17 @@ function folderOf(entries: readonly Entry[]): Record<string, string> {
       schemas: entries.map(([id, name, file]) => ({ id, name, file })),
     }),
   };
+
   for (const [id, , file] of entries) {
     files[`${DIR}/${file}`] = sheet(id, `Node ${id}`);
     files[`${DIR}/${file.replace('.json', '.contracts.json')}`] = contracts(id);
   }
+
   return files;
 }
 
 let built = '';
+
 test.beforeAll(async () => {
   test.setTimeout(180_000);
   built = await buildPage();
@@ -116,17 +121,22 @@ interface Start {
   entries?: readonly Entry[];
   small?: boolean;
 }
+
 async function start(
   page: Page,
   { lang = 'en', theme = 'light', entries = [X, Z, Y], small }: Start = {},
 ) {
   const files = folderOf(entries);
+
   await serveBuilt(page, built);
   await fakeTauri(page);
   await page.addInitScript(
     (all) => {
       const w = window as unknown as { __FAKE_TAURI__: { put(path: string, text: string): void } };
-      for (const [path, text] of Object.entries(all)) w.__FAKE_TAURI__.put(path, text);
+
+      for (const [path, text] of Object.entries(all)) {
+        w.__FAKE_TAURI__.put(path, text);
+      }
     },
     {
       ...files,
@@ -136,14 +146,19 @@ async function start(
   await page.setViewportSize(small ? { width: 960, height: 600 } : { width: 1440, height: 900 });
   await page.goto(APP_URL);
   await expect(tid(page, 'project-row')).toHaveCount(1);
+
   return files;
 }
+
 async function open(page: Page, options: Start = {}) {
   const files = await start(page, options);
+
   await tid(page, 'project-row').click();
   await expect(tid(page, 'canvas-node').first()).toBeVisible();
+
   return files;
 }
+
 const folder = async (page: Page): Promise<Record<string, string>> =>
   Object.fromEntries(Object.entries(await diskFiles(page)).filter(([p]) => p.startsWith(DIR)));
 const bars = (page: Page): Locator =>
@@ -161,6 +176,7 @@ for (const lang of LANGS) {
   }) => {
     const files = await start(page, { lang });
     const row = tid(page, 'project-row');
+
     await expect(row).toBeEnabled();
     await expect(row).toContainText('Shop');
     await expect(row).toContainText(T[lang].count);
@@ -186,6 +202,7 @@ test('S-21, S-11: only the close button takes the bar away; after a save the nex
 }) => {
   await open(page);
   const text = T.en.bar('schemas/x.json', 'Payment', 'Orders');
+
   await rowButton(page, 'Payment').click();
   await expect(tid(page, 'canvas-node').filter({ hasText: 'Node sch_y' })).toBeVisible();
   await expect(bars(page)).toHaveText([text]);
@@ -196,6 +213,7 @@ test('S-21, S-11: only the close button takes the bar away; after a save the nex
   await expect(tid(page, 'save-status')).toHaveAttribute('data-state', 'saved');
   await expect(bars(page)).toHaveText([text]);
   const manifest = JSON.parse((await folder(page))[MANIFEST]!) as { schemas: { id: string }[] };
+
   expect(manifest.schemas.map((one) => one.id)).toEqual(['sch_z', 'sch_y']);
   await closer(page, 'x.json', 'en').click();
   await expect(bars(page)).toHaveCount(0);
@@ -218,12 +236,15 @@ const many = (n: number): Entry[] => [
     [`sch_b${i}`, long('W'), `schemas/f${i}.json`],
   ]).flat(),
 ];
+
 /** Whole in the window, on top at its middle, and no text of the bar under it. */
 async function reachable(page: Page, button: Locator): Promise<void> {
   const seen = await button.evaluate((el) => {
     const b = el.getBoundingClientRect();
     const text = document.createRange();
+
     text.selectNodeContents(el.parentElement!.querySelector('span')!);
+
     return {
       whole: b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight,
       size: [b.width, b.height],
@@ -232,10 +253,12 @@ async function reachable(page: Page, button: Locator): Promise<void> {
       page: document.documentElement.scrollWidth > innerWidth,
       main: (() => {
         const main = el.closest('main')!;
+
         return main.scrollWidth > main.clientWidth;
       })(),
     };
   });
+
   expect(seen).toEqual({
     whole: true,
     size: [24, 24],
@@ -250,18 +273,23 @@ async function reachable(page: Page, button: Locator): Promise<void> {
 async function bring(page: Page, button: Locator): Promise<void> {
   const area = tid(page, 'warning-bars');
   const a = (await area.boundingBox())!;
+
   await page.mouse.move(a.x + 100, a.y + a.height / 2);
   await expect
     .poll(async () => {
       const b = (await button.boundingBox())!;
       const off = Math.round(b.y < a.y ? b.y - a.y : Math.max(0, b.y + b.height - a.y - a.height));
-      if (off !== 0) await page.mouse.wheel(0, off);
+
+      if (off !== 0) {
+        await page.mouse.wheel(0, off);
+      }
+
       return off;
     })
     .toBe(0);
 }
 
-for (const theme of THEMES)
+for (const theme of THEMES) {
   for (const [lang, view] of [
     ['ru', 'schema'],
     ['uk', 'contracts'],
@@ -271,18 +299,23 @@ for (const theme of THEMES)
       page,
     }, info) => {
       await open(page, { lang, theme, entries: many(2) });
+
       if (view === 'contracts') {
         await clickEdge(page, 'e_1');
         await enterContracts(page);
       }
+
       await page.setViewportSize({ width: 960, height: 600 });
       await expect(bars(page)).toHaveCount(2);
       await info.attach('bars.png', { body: await page.screenshot(), contentType: 'image/png' });
+
       for (const file of ['f0.json', 'f1.json']) {
         await bring(page, closer(page, file, lang));
         await reachable(page, closer(page, file, lang));
       }
+
       const { blocking } = await axeScan(page);
+
       expect(blocking.length, describeViolations(blocking)).toBe(0);
       await closer(page, 'f1.json', lang).click();
       await expect(bars(page)).toHaveCount(1);
@@ -292,12 +325,14 @@ for (const theme of THEMES)
       await expect(bars(page)).toHaveCount(0);
     });
   }
+}
 
-for (const view of ['schema', 'contracts'] as const)
+for (const view of ['schema', 'contracts'] as const) {
   test(`five files with long names, a failed save, ${view}: from the top down every button is reached, then the error`, async ({
     page,
   }) => {
     const n = 5;
+
     await open(page, { lang: 'ru', entries: many(n) });
     // the disk refuses every write from now on
     await page.evaluate(() => {
@@ -305,6 +340,7 @@ for (const view of ['schema', 'contracts'] as const)
       const tauri = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } })
         .__TAURI_INTERNALS__;
       const real = tauri.invoke;
+
       tauri.invoke = (cmd, args, options) =>
         cmd === 'write_file_atomic'
           ? Promise.reject(new Error('Permission denied (os error 13)'))
@@ -314,23 +350,30 @@ for (const view of ['schema', 'contracts'] as const)
     await page.keyboard.press('ArrowRight');
     await tid(page, 'btn-save').click();
     await expect(tid(page, 'save-status')).toHaveAttribute('data-state', 'error');
+
     if (view === 'contracts') {
       await clickEdge(page, 'e_1');
       await enterContracts(page);
     }
+
     await page.setViewportSize({ width: 960, height: 600 });
     await expect(bars(page)).toHaveCount(n);
+
     for (let i = 0; i < n; i += 1) {
       const button = closer(page, `f${i}.json`, 'ru');
+
       await reachable(page, button);
       await button.click();
       await expect(bars(page)).toHaveCount(n - 1 - i);
     }
+
     const error = page.getByRole('alert');
+
     await expect(error).toContainText('Не удалось сохранить схему.');
     await expect(error).toBeInViewport({ ratio: 1 });
     await expect(tid(page, 'save-status')).toBeInViewport({ ratio: 1 });
   });
+}
 
 test('S-25 the close button pressed with Enter: where the focus goes', async ({ page }) => {
   await open(page, {
@@ -388,6 +431,7 @@ test('the export of the whole project: the schemas that stay, and project.json a
   page,
 }) => {
   const files = await open(page);
+
   await tid(page, 'btn-export').first().click();
   await expect(tid(page, 'export-folder')).not.toBeEmpty();
   await tid(page, 'export-scope').getByText('Whole project', { exact: true }).click();
@@ -395,12 +439,16 @@ test('the export of the whole project: the schemas that stay, and project.json a
   await tid(page, 'export-run').click();
   const written = async () =>
     Object.entries(await diskFiles(page)).filter(([path]) => path.endsWith('.md'));
+
   // the index and a file for each of the two
   await expect.poll(async () => (await written()).length, { timeout: 30_000 }).toBe(3);
   const all = (await written()).map(([, text]) => text).join('\n');
+
   // Markdown escapes the underscore of the node names
-  for (const part of ['[Delivery](z.md)', '[Payment](x.md)', 'Node sch\\_z', 'Node sch\\_y'])
+  for (const part of ['[Delivery](z.md)', '[Payment](x.md)', 'Node sch\\_z', 'Node sch\\_y']) {
     expect(all).toContain(part);
+  }
+
   expect(all).not.toContain('Orders');
   expect(await folder(page)).toMatchObject(files);
   // the window of the export hides what is behind it from the roles until it is closed

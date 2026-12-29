@@ -14,9 +14,15 @@ export interface Place {
 export async function placeOf(inside: Locator): Promise<Place> {
   return inside.evaluate(async (from) => {
     let area: Element | null = from;
-    while (area !== null && !/auto|scroll/.test(getComputedStyle(area).overflowY))
+
+    while (area !== null && !/auto|scroll/.test(getComputedStyle(area).overflowY)) {
       area = area.parentElement;
-    if (area === null) throw new Error('нет области прокрутки');
+    }
+
+    if (area === null) {
+      throw new Error('нет области прокрутки');
+    }
+
     const root = document.documentElement;
     const read = () => ({
       page: {
@@ -35,14 +41,20 @@ export async function placeOf(inside: Locator): Promise<Place> {
     });
     let last = '';
     let still = 0;
+
     for (let i = 0; i < 300; i++) {
       await new Promise((done) => requestAnimationFrame(done));
       const now = read();
       const text = JSON.stringify(now);
+
       still = text === last ? still + 1 : 0;
       last = text;
-      if (still === 8) return now;
+
+      if (still === 8) {
+        return now;
+      }
     }
+
     throw new Error('экран не успокоился за 300 кадров');
   });
 }
@@ -51,13 +63,22 @@ export async function placeOf(inside: Locator): Promise<Place> {
 export async function areaToEnd(inside: Locator): Promise<Place> {
   for (let i = 0; i < 40; i++) {
     const now = await placeOf(inside);
-    if (now.area.top >= now.area.max - 1) return now;
+
+    if (now.area.top >= now.area.max - 1) {
+      return now;
+    }
+
     await inside.evaluate((from) => {
       let area: Element = from;
-      while (!/auto|scroll/.test(getComputedStyle(area).overflowY)) area = area.parentElement!;
+
+      while (!/auto|scroll/.test(getComputedStyle(area).overflowY)) {
+        area = area.parentElement!;
+      }
+
       area.scrollTop = area.scrollHeight;
     });
   }
+
   throw new Error('область не дошла до конца');
 }
 
@@ -77,17 +98,24 @@ export async function expectWhole(what: Locator): Promise<void> {
     const box = el.getBoundingClientRect();
     const out: string[] = [];
     const check = (name: string, top: number, bottom: number) => {
-      if (box.top < top - 1 || box.bottom > bottom + 1)
+      if (box.top < top - 1 || box.bottom > bottom + 1) {
         out.push(`${name}: ${box.top}..${box.bottom} вне ${top}..${bottom}`);
+      }
     };
+
     check('окно', 0, window.innerHeight);
-    for (let up = el.parentElement; up !== null; up = up.parentElement)
+
+    for (let up = el.parentElement; up !== null; up = up.parentElement) {
       if (/auto|scroll/.test(getComputedStyle(up).overflowY)) {
         const r = up.getBoundingClientRect();
+
         check(up.tagName, r.top, r.bottom);
       }
+    }
+
     return out;
   });
+
   expect(cut).toEqual([]);
 }
 
@@ -97,6 +125,10 @@ export async function wheelDown(page: Page, over: Locator, times: number): Promi
   const { height } = page.viewportSize()!;
   const top = Math.max(box.y, 0);
   const bottom = Math.min(box.y + box.height, height);
+
   await page.mouse.move(box.x + box.width / 2, (top + bottom) / 2);
-  for (let i = 0; i < times; i++) await page.mouse.wheel(0, 900);
+
+  for (let i = 0; i < times; i++) {
+    await page.mouse.wheel(0, 900);
+  }
 }

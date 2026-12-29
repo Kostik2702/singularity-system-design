@@ -53,97 +53,185 @@ function jsonErrorOffset(text: string): number | null {
   const fail = (at: number): never => {
     throw new JsonErrorAt(at);
   };
+
   const skip = (): void => {
-    while (text[i] === ' ' || text[i] === '\t' || text[i] === '\n' || text[i] === '\r') i++;
-  };
-  const digits = (): void => {
-    if (!(text[i]! >= '0' && text[i]! <= '9')) fail(i);
-    while (text[i]! >= '0' && text[i]! <= '9') i++;
-  };
-  const string = (): void => {
-    i++;
-    for (;;) {
-      const c = text[i];
-      if (c === undefined || c < ' ') fail(i);
-      if (c === '"') {
-        i++;
-        return;
-      }
-      if (c === '\\') {
-        const e = text[i + 1];
-        if (e === 'u') {
-          for (let k = 2; k < 6; k++) if (!/[0-9a-fA-F]/.test(text[i + k] ?? '')) fail(i + k);
-          i += 6;
-        } else if (e !== undefined && '"\\/bfnrt'.includes(e)) i += 2;
-        else fail(i + 1);
-      } else i++;
+    while (text[i] === ' ' || text[i] === '\t' || text[i] === '\n' || text[i] === '\r') {
+      i++;
     }
   };
+
+  const digits = (): void => {
+    if (!(text[i]! >= '0' && text[i]! <= '9')) {
+      fail(i);
+    }
+
+    while (text[i]! >= '0' && text[i]! <= '9') {
+      i++;
+    }
+  };
+
+  const string = (): void => {
+    i++;
+
+    for (;;) {
+      const c = text[i];
+
+      if (c === undefined || c < ' ') {
+        fail(i);
+      }
+
+      if (c === '"') {
+        i++;
+
+        return;
+      }
+
+      if (c === '\\') {
+        const e = text[i + 1];
+
+        if (e === 'u') {
+          for (let k = 2; k < 6; k++) {
+            if (!/[0-9a-fA-F]/.test(text[i + k] ?? '')) {
+              fail(i + k);
+            }
+          }
+
+          i += 6;
+        } else if (e !== undefined && '"\\/bfnrt'.includes(e)) {
+          i += 2;
+        } else {
+          fail(i + 1);
+        }
+      } else {
+        i++;
+      }
+    }
+  };
+
   const number = (): void => {
-    if (text[i] === '-') i++;
-    if (text[i] === '0') i++;
-    else digits();
+    if (text[i] === '-') {
+      i++;
+    }
+
+    if (text[i] === '0') {
+      i++;
+    } else {
+      digits();
+    }
+
     if (text[i] === '.') {
       i++;
       digits();
     }
+
     if (text[i] === 'e' || text[i] === 'E') {
       i++;
-      if (text[i] === '+' || text[i] === '-') i++;
+
+      if (text[i] === '+' || text[i] === '-') {
+        i++;
+      }
+
       digits();
     }
   };
+
   const literal = (word: string): void => {
     for (const ch of word) {
-      if (text[i] !== ch) fail(i);
+      if (text[i] !== ch) {
+        fail(i);
+      }
+
       i++;
     }
   };
+
   const value = (): void => {
     skip();
     const c = text[i];
+
     if (c === '{') {
       i++;
       skip();
-      if (text[i] === '}') return void i++;
+
+      if (text[i] === '}') {
+        return void i++;
+      }
+
       for (;;) {
         skip();
-        if (text[i] !== '"') fail(i);
+
+        if (text[i] !== '"') {
+          fail(i);
+        }
+
         string();
         skip();
-        if (text[i] !== ':') fail(i);
+
+        if (text[i] !== ':') {
+          fail(i);
+        }
+
         i++;
         value();
         skip();
-        if (text[i] === ',') i++;
-        else if (text[i] === '}') return void i++;
-        else fail(i);
+
+        if (text[i] === ',') {
+          i++;
+        } else if (text[i] === '}') {
+          return void i++;
+        } else {
+          fail(i);
+        }
       }
     } else if (c === '[') {
       i++;
       skip();
-      if (text[i] === ']') return void i++;
+
+      if (text[i] === ']') {
+        return void i++;
+      }
+
       for (;;) {
         value();
         skip();
-        if (text[i] === ',') i++;
-        else if (text[i] === ']') return void i++;
-        else fail(i);
+
+        if (text[i] === ',') {
+          i++;
+        } else if (text[i] === ']') {
+          return void i++;
+        } else {
+          fail(i);
+        }
       }
-    } else if (c === '"') string();
-    else if (c === '-' || (c !== undefined && c >= '0' && c <= '9')) number();
-    else if (c === 't') literal('true');
-    else if (c === 'f') literal('false');
-    else if (c === 'n') literal('null');
-    else fail(i);
+    } else if (c === '"') {
+      string();
+    } else if (c === '-' || (c !== undefined && c >= '0' && c <= '9')) {
+      number();
+    } else if (c === 't') {
+      literal('true');
+    } else if (c === 'f') {
+      literal('false');
+    } else if (c === 'n') {
+      literal('null');
+    } else {
+      fail(i);
+    }
   };
+
   try {
     value();
     skip();
-    if (i < text.length) fail(i);
+
+    if (i < text.length) {
+      fail(i);
+    }
+
     return null;
   } catch (error) {
-    if (error instanceof JsonErrorAt) return error.offset;
+    if (error instanceof JsonErrorAt) {
+      return error.offset;
+    }
+
     return null;
   }
 }
@@ -151,7 +239,13 @@ function jsonErrorOffset(text: string): number | null {
 /** 1-based line of `offset`; lines are split by `\n`, so CRLF is one break. */
 const lineAt = (text: string, offset: number): number => {
   let line = 1;
-  for (let k = 0; k < offset && k < text.length; k++) if (text[k] === '\n') line++;
+
+  for (let k = 0; k < offset && k < text.length; k++) {
+    if (text[k] === '\n') {
+      line++;
+    }
+  }
+
   return line;
 };
 
@@ -171,20 +265,24 @@ function readRaw(
   { ok: true; raw: RawFile; body: string; version: number } | { ok: false; errors: FormatError[] } {
   let json: unknown;
   const body = text.startsWith('\uFEFF') ? text.slice(1) : text;
+
   try {
     // Windows Notepad saves UTF-8 with a BOM; exactly one leading mark is dropped, anything else is invalid JSON.
     json = JSON.parse(body);
   } catch (error) {
     const offset = jsonErrorOffset(body);
+
     return fail({
       code: 'invalid_json',
       ...(offset === null ? {} : { line: lineAt(body, offset) }),
       message: error instanceof Error ? error.message : 'Invalid JSON',
     });
   }
+
   if (typeof json !== 'object' || json === null || Array.isArray(json)) {
     return fail({ code: 'invalid_shape', path: '', message: 'File root must be a JSON object' });
   }
+
   const root = json as RawFile;
 
   if (!Object.hasOwn(root, 'formatVersion')) {
@@ -194,7 +292,9 @@ function readRaw(
       message: 'File has no "formatVersion"',
     });
   }
+
   const version = root.formatVersion;
+
   if (typeof version !== 'number' || !Number.isInteger(version)) {
     return fail({
       code: 'invalid_shape',
@@ -205,13 +305,20 @@ function readRaw(
 
   let tree = root;
   const marked = exact ? markExactNumbers(body) : body;
+
   if (marked !== body) {
     tree = JSON.parse(marked) as RawFile;
+
     // a number under a key of the envelope stays a number: `formatVersion` must be one, the others are refused as before
-    for (const key of CONTRACTS_FILE_KEYS) if (typeof root[key] === 'number') tree[key] = root[key];
+    for (const key of CONTRACTS_FILE_KEYS) {
+      if (typeof root[key] === 'number') {
+        tree[key] = root[key];
+      }
+    }
   }
 
   const migrated = migrateToCurrent(tree, version, migrations, target);
+
   if (!migrated.ok) {
     return fail({
       code: migrated.code === 'newer_version' ? 'newer_version' : 'invalid_shape',
@@ -219,11 +326,14 @@ function readRaw(
       message: migrated.message,
     });
   }
+
   // after the version: a file of a newer one is told as such, whatever keys it has
   const own = body.includes('\\u0000') ? ownMarkPath(root) : null;
+
   if (own !== null) {
     return fail({ code: 'reserved_key', path: own, message: 'Reserved key' });
   }
+
   return { ok: true, raw: migrated.data, body, version };
 }
 
@@ -236,10 +346,23 @@ const isProjectNumber: IsOwnNumber = (path) => path.length === 1 && path[0] === 
 const isSchemaNumber: IsOwnNumber = (path) => {
   const [section, group, , field] = path;
   const last = path[path.length - 1];
-  if (section === 'edges') return path.length === 3 && last === 'contractCount';
-  if (section !== 'layout') return isProjectNumber(path);
-  if (last !== 'x' && last !== 'y') return false;
-  if (group === 'nodes') return path.length === 4;
+
+  if (section === 'edges') {
+    return path.length === 3 && last === 'contractCount';
+  }
+
+  if (section !== 'layout') {
+    return isProjectNumber(path);
+  }
+
+  if (last !== 'x' && last !== 'y') {
+    return false;
+  }
+
+  if (group === 'nodes') {
+    return path.length === 4;
+  }
+
   return group === 'edges' && field === 'waypoints' && path.length === 6;
 };
 
@@ -253,17 +376,27 @@ function readFile<T>(
   isOwnNumber: IsOwnNumber | null,
 ): FormatResult<T> {
   const read = readRaw(text, migrations, target, isOwnNumber === null);
-  if (!read.ok) return read;
+
+  if (!read.ok) {
+    return read;
+  }
+
   const parsed = model(read.raw);
-  if (!parsed.ok) return { ok: false, errors: parsed.errors.map(fromModelIssue) };
+
+  if (!parsed.ok) {
+    return { ok: false, errors: parsed.errors.map(fromModelIssue) };
+  }
+
   // Limit: a schema or project file of an older version keeps no marks. A step of SCHEMA_MIGRATIONS or
   // PROJECT_MIGRATIONS may move a value, so the places of the text are not the places of the model any more.
   if (isOwnNumber && read.version === target) {
     const marked = markExactNumbers(read.body);
+
     if (marked !== read.body) {
       keepExactNumbers(parsed.data as object, JSON.parse(marked) as object, isOwnNumber);
     }
   }
+
   return parsed;
 }
 
@@ -273,14 +406,20 @@ export function parseSchemaFile(
   migrations: MigrationTable = SCHEMA_MIGRATIONS,
 ): FormatResult<SchemaFile> {
   const read = readFile(text, migrations, SCHEMA_FORMAT_VERSION, parseSchemaModel, isSchemaNumber);
-  if (!read.ok) return read;
+
+  if (!read.ok) {
+    return read;
+  }
+
   // an id is written as a key of `layout` and of the contracts file: under this one the app could not open its own file
   for (const list of ['nodes', 'edges'] as const) {
     const at = read.data[list].findIndex((item) => item.id === EXACT_NUMBER_KEY);
+
     if (at >= 0) {
       return fail({ code: 'reserved_key', path: `${list}[${at}].id`, message: 'Reserved key' });
     }
   }
+
   return read;
 }
 

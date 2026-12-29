@@ -19,14 +19,21 @@ const census = vi.hoisted(() => {
     for (let fiber = first; fiber !== null; fiber = fiber.sibling) {
       const old = fiber.alternate;
       const mounted = fresh || old === null;
+
       if (typeof fiber.type === 'function' && (mounted || (fiber.flags & 1) !== 0)) {
         const name = (fiber.type as { name: string }).name;
+
         state.counts.set(name, (state.counts.get(name) ?? 0) + 1);
       }
-      if (!mounted && fiber.child === old!.child) continue;
+
+      if (!mounted && fiber.child === old!.child) {
+        continue;
+      }
+
       walk(fiber.child, mounted);
     }
   };
+
   (globalThis as Record<string, unknown>)['__REACT_DEVTOOLS_GLOBAL_HOOK__'] = {
     supportsFiber: true,
     renderers: new Map(),
@@ -36,9 +43,12 @@ const census = vi.hoisted(() => {
     onCommitFiberUnmount() {},
     onPostCommitFiberRoot() {},
     onCommitFiberRoot(_id: number, root: { current: Fiber }) {
-      if (state.on) walk(root.current.child, false);
+      if (state.on) {
+        walk(root.current.child, false);
+      }
     },
   };
+
   return state;
 });
 
@@ -62,6 +72,7 @@ let errors: { mock: { calls: unknown[][] } };
 let frozen: number | null = null;
 const NOON = 1_800_000_000_000;
 const realNow = Date.now.bind(Date);
+
 beforeAll(() => {
   Element.prototype.hasPointerCapture = vi.fn(() => false);
   Element.prototype.setPointerCapture = vi.fn();
@@ -75,6 +86,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   const keys = errors.mock.calls.filter((c) => /same key|unique "key"/.test(String(c[0])));
+
   vi.restoreAllMocks();
   // FR-13: ни один сценарий не даёт предупреждения React о ключах
   expect(keys).toEqual([]);
@@ -90,25 +102,31 @@ const marks = (list: readonly Raw[]) => list.map((p) => p['mark']).join('');
 const parts = (spec: string, extra: (mark: string) => Raw = () => ({})): Raw[] =>
   spec.split(' ').map((s) => {
     const [id, mark] = s.split(':') as [string, string];
+
     return { id, name: `n${mark}`, type: 'string', mark, ...extra(mark) };
   });
 /** `p:A` - ответ HTTP с описанием dA. */
 const answers = (spec: string): Raw[] =>
   spec.split(' ').map((s, i) => {
     const [id, mark] = s.split(':') as [string, string];
+
     return { id, status: 200 + i, description: `d${mark}`, mark };
   });
 
 const webStore = (extra: Raw, more: Contract[] = []) => {
   const [nodes, edges] = webApi();
+
   return newStore([...nodes], [...edges], { e1: [http('c1', extra), ...more] });
 };
+
 const formStore = (type: string, contract: Raw) => {
   const [nodes] = webApi();
+
   return newStore([...nodes], [edge('e1', type, 'web', 'api')], {
     e1: [{ id: 'c1', ...contract } as unknown as Contract],
   });
 };
+
 const queueStore = (edges: Record<string, unknown[]>) =>
   newStore(
     [
@@ -136,10 +154,16 @@ const msg = (id: string, name: string, content: string, extra: Raw = {}): Raw =>
 
 async function open(store: EditorStore, { edgeId = 'e1', place = 0, editing = true } = {}) {
   const user = userEvent.setup();
+
   mount(store, { kind: 'edge', edgeId });
   const rows = await screen.findAllByTestId('contract-row');
+
   await user.click(rowButton(rows[place]!));
-  if (editing) await user.click(await screen.findByRole('button', { name: 'Edit' }));
+
+  if (editing) {
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+  }
+
   return user;
 }
 
@@ -164,12 +188,18 @@ const undo = (store: EditorStore) =>
   act(() => {
     store.getState().undo();
   });
+
 /** Отменяет всё и возвращает число шагов истории. */
 function undoAll(store: EditorStore): number {
   let steps = 0;
-  for (; store.getState().canUndo; steps++) undo(store);
+
+  for (; store.getState().canUndo; steps++) {
+    undo(store);
+  }
+
   return steps;
 }
+
 const failed = () => screen.queryByText(/could not be applied/);
 
 describe('SSD-802 S-1: правка попадает в свою строку, каждая показывает своё', () => {
@@ -190,6 +220,7 @@ describe('SSD-802 S-1: правка попадает в свою строку, �
     const list = answers('p:A p:B');
     const store = webStore({ responses: list });
     const user = await open(store);
+
     expect(values(cards('responses'), 'Description')).toEqual(['dA', 'dB']);
     await edit(user, cards('responses')[1]!);
     expect(partsOf(on(store)[0], 'responses')).toEqual([list[0], { ...list[1], ...change }]);
@@ -201,8 +232,10 @@ describe('SSD-802 S-1: правка попадает в свою строку, �
     const list = answers('p:A p:B').map((r) => ({ ...r, body: parts(`f:${String(r['mark'])}`) }));
     const store = webStore({ responses: list });
     const user = await open(store);
+
     await user.type(box(lines('Response body', cards('responses')[1])[0]!, 'Field'), '!');
     const got = partsOf(on(store)[0], 'responses');
+
     expect(got.map((r) => partsOf(r, 'body').map((f) => f['name']))).toEqual([['nA'], ['nB!']]);
     expect(got[0]).toEqual(list[0]);
   });
@@ -215,6 +248,7 @@ describe('SSD-802 S-1: правка попадает в свою строку, �
       replies: [reply('A'), reply('B')],
     });
     const user = await open(store);
+
     expect(values(cards('replies'), 'Message name')).toEqual(['rA', 'rB']);
     await user.click(within(cards('replies')[1]!).getByRole('radio', { name: 'Web App → API' }));
     expect(partsOf(on(store)[0], 'replies')).toEqual([
@@ -237,6 +271,7 @@ describe('SSD-802 S-1: правка попадает в свою строку, �
     const user = await open(store);
     const statuses = () =>
       cards('errors').map((c) => within(c).getByRole('combobox', { name: 'Status' }).textContent);
+
     expect(statuses()).toEqual(['NOT_FOUND', 'INTERNAL']);
     within(cards('errors')[1]!).getByRole('combobox', { name: 'Status' }).focus();
     await user.keyboard('{Enter}');
@@ -260,6 +295,7 @@ describe('SSD-802 S-1: правка попадает в свою строку, �
       errors: errorsOf,
     });
     const user = await open(store);
+
     expect(values(cards('errors'), 'Code')).toEqual(['cA', 'cB']);
     await user.type(box(cards('errors')[1]!, 'Code'), '!');
     expect(partsOf(on(store)[0], 'errors')).toEqual([errorsOf[0], { ...errorsOf[1], code: 'cB!' }]);
@@ -271,6 +307,7 @@ describe('SSD-802 S-1: правка попадает в свою строку, �
     const user = await open(store);
     const row = () => lines('Query parameters')[1]!;
     const now = () => partsOf(on(store)[0], 'query');
+
     await user.type(box(row(), 'Field'), '!');
     expect(now()).toEqual([list[0], { ...list[1], name: 'nB!' }]);
     within(row()).getByRole('combobox', { name: 'Type' }).focus();
@@ -278,6 +315,7 @@ describe('SSD-802 S-1: правка попадает в свою строку, �
     await user.click(await screen.findByRole('option', { name: 'number' }));
     expect(now()).toEqual([list[0], { ...list[1], name: 'nB!', type: 'number' }]);
     const required = () => within(row()).getByRole('switch');
+
     await user.click(required());
     expect(now()[1]!['required']).toBe(true);
     await user.click(required());
@@ -289,6 +327,7 @@ describe('SSD-802 S-1: правка попадает в свою строку, �
     const list = parts('p:A p:B');
     const store = queueStore({ e1: [msg('m1', 'Order', 'd', { payload: list })] });
     const user = await open(store);
+
     await user.type(box(lines('Payload')[1]!, 'Description'), 'text');
     await user.tab();
     expect(partsOf(on(store)[0], 'payload')).toEqual([
@@ -327,8 +366,10 @@ describe.each(KINDS)('SSD-802 S-2, S-3: %s', (_kind, key, make, rowsOf, label) =
   ])('S-2 [%s] «Удалить» на %s', async (was, where, becomes) => {
     const store = webStore({ [key]: make(was) });
     const before = structuredClone(docOf(store));
+
     await open(store);
     const order = make(was).map((p) => p['mark']);
+
     press(rowsOf()[order.indexOf(where)]!, /^Delete/);
     expect(now(store)).toBe(becomes);
     expect(shown()).toBe(becomes);
@@ -347,8 +388,10 @@ describe.each(KINDS)('SSD-802 S-2, S-3: %s', (_kind, key, make, rowsOf, label) =
   ])('S-3 [%s] %s на %s', async (was, name, where, becomes) => {
     const store = webStore({ [key]: make(was) });
     const before = structuredClone(docOf(store));
+
     await open(store);
     const order = make(was).map((p) => p['mark']);
+
     press(rowsOf()[order.indexOf(where)]!, name);
     expect(now(store)).toBe(becomes);
     expect(shown()).toBe(becomes);
@@ -369,13 +412,17 @@ describe('SSD-802 S-4: «Добавить» внутри карточки-пов
       responses: [first, bodyB === undefined ? b : { ...b, body: bodyB }],
     });
     const user = await open(store);
+
     await user.click(button(cards('responses')[1]!, 'Add field: Response body'));
     const rows = lines('Response body', cards('responses')[1]);
+
     expect(document.activeElement).toBe(box(rows.at(-1)!, 'Field'));
     await user.keyboard('added');
     const got = partsOf(on(store)[0], 'responses');
+
     expect(got[0]).toEqual(first);
     const body = partsOf(got[1], 'body');
+
     expect(body.slice(0, -1)).toEqual(bodyB ?? []);
     expect(body.at(-1)!['name']).toBe('added');
     expect(['f', 'p', undefined, '']).not.toContain(body.at(-1)!['id']);
@@ -387,6 +434,7 @@ describe('SSD-802 S-5, S-6: шаги истории', () => {
   const freeze = () => {
     frozen = NOON;
   };
+
   type Key = [place: number, label: string, letters: string];
   const typeIn = async (user: ReturnType<typeof userEvent.setup>, [place, label, letters]: Key) => {
     await user.type(box(lines('Query parameters')[place]!, label), letters);
@@ -423,13 +471,21 @@ describe('SSD-802 S-5, S-6: шаги истории', () => {
     const store = webStore({ query: parts('p:A p:B') });
     const before = structuredClone(docOf(store));
     const user = await open(store);
+
     freeze();
-    for (const key of keys) await typeIn(user, key);
+
+    for (const key of keys) {
+      await typeIn(user, key);
+    }
+
     const end = structuredClone(docOf(store));
+
     expect(undoAll(store)).toBe(steps);
     expect(docOf(store)).toEqual(before);
     act(() => {
-      for (let i = 0; i < steps; i++) store.getState().redo();
+      for (let i = 0; i < steps; i++) {
+        store.getState().redo();
+      }
     });
     expect(docOf(store)).toEqual(end);
   });
@@ -442,6 +498,7 @@ describe('SSD-802 S-5, S-6: шаги истории', () => {
     const store = webStore({ query: parts('p:A p:B p:C') });
     const before = structuredClone(docOf(store));
     const user = await open(store);
+
     freeze();
     await typeIn(user, [1, 'Field', '1']);
     await user.click(button(lines('Query parameters')[place]!, name));
@@ -458,13 +515,16 @@ describe('SSD-802 S-7: длинная работа кнопками совпад
     let state = seed * 7919;
     const int = (n: number) => {
       state = (Math.imul(state, 1103515245) + 12345) & 0x7fffffff;
+
       return (state >>> 8) % n;
     };
+
     let model = Array.from({ length: 6 }, (_, i) => ({ name: `s${i}`, mark: `m${i}` }));
     const store = webStore({
       query: model.map((m) => ({ id: 'pqr'[int(3)], type: 'string', ...m })),
     });
     const before = structuredClone(docOf(store));
+
     await open(store);
     const past: (typeof model)[] = [];
     let future: (typeof model)[] = [];
@@ -473,12 +533,15 @@ describe('SSD-802 S-7: длинная работа кнопками совпад
       future = [];
       model = next;
     };
+
     for (let i = 0; i < 30; i++) {
       const place = int(Math.max(model.length, 1));
       const row = model.length === 0 ? null : lines('Query parameters')[place]!;
       const kind = int(7);
+
       if (kind <= 1 && row !== null) {
         const name = `t${i}`;
+
         // другое поле между наборами: слияние соседних нажатий проверяют S-5 и S-6
         frozen = NOON + i * 10_000;
         fireEvent.change(box(row, 'Field'), { target: { value: name } });
@@ -489,11 +552,13 @@ describe('SSD-802 S-7: длинная работа кнопками совпад
       } else if (kind === 3 && row !== null && place > 0) {
         press(row, 'Move up');
         const next = [...model];
+
         next.splice(place - 1, 0, ...next.splice(place, 1));
         done(next);
       } else if (kind === 4 && row !== null && place < model.length - 1) {
         press(row, 'Move down');
         const next = [...model];
+
         next.splice(place + 1, 0, ...next.splice(place, 1));
         done(next);
       } else if (kind === 5 && past.length > 0) {
@@ -507,10 +572,13 @@ describe('SSD-802 S-7: длинная работа кнопками совпад
         past.push(model);
         model = future.pop()!;
       }
+
       const list = partsOf(on(store)[0], 'query');
+
       expect(list.map((f) => ({ name: f['name'], mark: f['mark'] }))).toEqual(model);
       expect(values(lines('Query parameters'), 'Field')).toEqual(model.map((m) => m.name));
     }
+
     expect(undoAll(store)).toBe(past.length);
     expect(docOf(store)).toEqual(before);
   });
@@ -527,21 +595,29 @@ describe('SSD-802 S-8: обозначение повтора не совпада
   ])('%j', async (ids) => {
     const list = ids.map((id, i) => ({ id, name: `f${i}`, type: 'string', mark: i }));
     const store = webStore({ query: list });
+
     await open(store);
     const rows = () => lines('Query parameters');
     const now = () => partsOf(on(store)[0], 'query');
+
     for (const i of ids.keys()) {
       fireEvent.change(box(rows()[i]!, 'Field'), { target: { value: `g${i}` } });
       expect(now()).toEqual(list.map((f, k) => (k <= i ? { ...f, name: `g${k}` } : f)));
       expect(rows()).toHaveLength(ids.length);
     }
+
     let left = list.map((f, k) => ({ ...f, name: `g${k}` }));
+
     while (left.length > 0) {
       const at = left.length > 1 ? 1 : 0;
+
       press(rows()[at]!, /^Delete/);
       left = left.filter((_, k) => k !== at);
       expect(now()).toEqual(left);
-      if (left.length > 0) expect(values(rows(), 'Field')).toEqual(left.map((f) => f.name));
+
+      if (left.length > 0) {
+        expect(values(rows(), 'Field')).toEqual(left.map((f) => f.name));
+      }
     }
   });
 });
@@ -554,14 +630,21 @@ describe('SSD-802 S-9: повтор внутри повтора', () => {
   ])('%s на поле Y карточки B', async (action, expected) => {
     const list = answers('p:A p:B').map((r) => {
       const card = String(r['mark']);
+
       return { ...r, body: parts(`f:${card}X f:${card}Y`) };
     });
     const store = webStore({ responses: list });
     const user = await open(store);
     const row = lines('Response body', cards('responses')[1])[1]!;
-    if (action === 'меняют имя') await user.type(box(row, 'Field'), '!');
-    else await user.click(button(row, action.includes('Удалить') ? /^Delete/ : 'Move up'));
+
+    if (action === 'меняют имя') {
+      await user.type(box(row, 'Field'), '!');
+    } else {
+      await user.click(button(row, action.includes('Удалить') ? /^Delete/ : 'Move up'));
+    }
+
     const got = partsOf(on(store)[0], 'responses');
+
     expect(got[0]).toEqual(list[0]);
     expect(partsOf(got[1], 'body').map((f) => f['name'])).toEqual(expected);
     expect(values(lines('Response body', cards('responses')[1]), 'Field')).toEqual(expected);
@@ -578,8 +661,10 @@ describe('SSD-802 S-10: набранное без ухода с поля', () =>
     });
     const before = structuredClone(docOf(store));
     const user = await open(store);
+
     return { store, user, before };
   };
+
   const texts = (store: EditorStore, edgeId = 'e1') =>
     Object.fromEntries(
       partsOf(on(store, edgeId)[0], 'payload').map((f) => [f['mark'], f['description'] ?? '']),
@@ -592,15 +677,21 @@ describe('SSD-802 S-10: набранное без ухода с поля', () =>
     ['«Выше» на C', 2, 'Move up', { A: '', C: '', B: 'text' }, 2],
   ])('%s', async (_name, place, name, expected, steps) => {
     const { store, user, before } = await start();
+
     await user.type(box(lines('Payload')[1]!, 'Description'), 'text');
     press(lines('Payload')[place]!, name);
     const check = () => {
-      for (const e of ['e1', 'e2']) expect(texts(store, e)).toEqual(expected);
+      for (const e of ['e1', 'e2']) {
+        expect(texts(store, e)).toEqual(expected);
+      }
+
       const shown = values(lines('Payload'), 'Description');
       const order = partsOf(on(store)[0], 'payload').map((f) => expected[String(f['mark'])]);
+
       expect(shown).toEqual(order);
       expect(failed()).toBeNull();
     };
+
     check();
     act(() => (document.activeElement as HTMLElement).blur());
     check();
@@ -614,9 +705,15 @@ describe('SSD-802 S-10: набранное без ухода с поля', () =>
 
   it.each(['список контрактов', 'Ctrl+S'])('%s', async (event) => {
     const { store, user } = await start();
+
     await user.type(box(lines('Payload')[1]!, 'Description'), 'text');
-    if (event === 'Ctrl+S') fireEvent.keyDown(window, { key: 's', code: 'KeyS', ctrlKey: true });
-    else press(document.body, 'Back to list');
+
+    if (event === 'Ctrl+S') {
+      fireEvent.keyDown(window, { key: 's', code: 'KeyS', ctrlKey: true });
+    } else {
+      press(document.body, 'Back to list');
+    }
+
     expect(texts(store)).toEqual({ A: '', B: 'text', C: '' });
     expect(texts(store, 'e2')).toEqual({ A: '', B: 'text', C: '' });
     expect(failed()).toBeNull();
@@ -636,23 +733,32 @@ describe('SSD-802 S-10: набранное без ухода с поля', () =>
     const before = structuredClone(docOf(store));
     const user = await open(store, { edgeId: 'e2' });
     const field = screen.getAllByRole<HTMLInputElement>('textbox', { name: label })[0]!;
+
     await user.type(field, 'typed');
     press(lines('Payload')[1]!, /^Delete/);
     const own = key === 'responsibility';
     const read = (e: string) => {
       const c = on(store, e)[0]!;
+
       return own ? (c[key] as Raw | undefined)?.['to'] : c[key];
     };
+
     expect(field.value).toBe('typed');
     expect(read('e2')).toBe('typed');
     expect(read('e1')).toBe(own ? undefined : 'typed');
-    for (const e of ['e1', 'e2']) expect(marks(partsOf(on(store, e)[0], 'payload'))).toBe('A');
+
+    for (const e of ['e1', 'e2']) {
+      expect(marks(partsOf(on(store, e)[0], 'payload'))).toBe('A');
+    }
+
     act(() => (document.activeElement as HTMLElement).blur());
     expect(read('e2')).toBe('typed');
     undo(store);
+
     for (const e of ['e1', 'e2']) {
       expect(partsOf(on(store, e)[0], 'payload')).toEqual(payload());
     }
+
     expect(field.value).toBe('typed');
     expect(undoAll(store)).toBe(1);
     expect(docOf(store)).toEqual(before);
@@ -666,11 +772,15 @@ describe('SSD-802 S-10: набранное без ухода с поля', () =>
     });
     const user = await open(store);
     const name = screen.getAllByRole<HTMLInputElement>('textbox', { name: 'Message name' })[0]!;
+
     await user.type(name, 'New');
     press(lines('Payload')[1]!, /^Delete/);
     expect([on(store)[0]!['name'], on(store, 'e2')[0]!['name']]).toEqual(['Order', 'Order']);
     expect(name.value).toBe('OrderNew');
-    for (const e of ['e1', 'e2']) expect(marks(partsOf(on(store, e)[0], 'payload'))).toBe('A');
+
+    for (const e of ['e1', 'e2']) {
+      expect(marks(partsOf(on(store, e)[0], 'payload'))).toBe('A');
+    }
   });
 
   it('карточки ошибок сообщения очереди: код набран во второй, удаляют первую', async () => {
@@ -681,6 +791,7 @@ describe('SSD-802 S-10: набранное без ухода с поля', () =>
     ];
     const store = queueStore({ e1: [msg('m1', 'Order', 'd', { errors: list })] });
     const user = await open(store);
+
     await user.type(box(cards('errors')[1]!, 'Code'), 'E1');
     press(cards('errors')[0]!, /^Delete error/);
     act(() => (document.activeElement as HTMLElement).blur());
@@ -693,8 +804,10 @@ describe('SSD-802 S-10: набранное без ухода с поля', () =>
 describe('SSD-802: DOM строки при сдвиге', () => {
   it('«Выше» на B из [q D, p A, r E, p B]: поле и фокус остаются у B', async () => {
     const store = webStore({ query: parts('q:D p:A r:E p:B') });
+
     await open(store);
     const field = box(lines('Query parameters')[3]!, 'Field');
+
     act(() => field.focus());
     press(lines('Query parameters')[3]!, 'Move up');
     expect(marks(partsOf(on(store)[0], 'query'))).toBe('DABE');
@@ -716,6 +829,7 @@ describe('SSD-802 S-12: предупреждение стоит у своей с
     rows.map((r) => within(r).queryAllByText(text).length);
   const total = (text: string) => {
     const editor = within(screen.getByTestId('contract-editor'));
+
     return editor.queryAllByText(text).length;
   };
 
@@ -747,6 +861,7 @@ describe('SSD-802 S-12: предупреждение стоит у своей с
       { id: 'p', status: 'INTERNAL' },
       { id: 'q', status: 'INTERNAL' },
     ];
+
     await open(
       formStore('grpc', {
         form: 'grpc',
@@ -761,6 +876,7 @@ describe('SSD-802 S-12: предупреждение стоит у своей с
 
   it('поле без имени в заголовках ответа B', async () => {
     const text = 'Field without a name';
+
     await open(
       webStore({
         responses: [
@@ -775,6 +891,7 @@ describe('SSD-802 S-12: предупреждение стоит у своей с
 
   it('поле без имени в теле ответа B и в ответном сообщении B', async () => {
     const text = 'Field without a name';
+
     await open(
       webStore({
         responses: [
@@ -787,6 +904,7 @@ describe('SSD-802 S-12: предупреждение стоит у своей с
     expect(total(text)).toBe(1);
     cleanup();
     const reply = (fields: Raw[]) => ({ id: 'p', name: 'r', direction: 'forward', fields });
+
     await open(
       formStore('websocket', {
         form: 'websocket',
@@ -820,16 +938,23 @@ describe('SSD-802 S-13, S-14: копии сообщения', () => {
     const before = structuredClone(docOf(store));
     const user = await open(store, { edgeId: 'e2' });
     const row = lines('Payload')[1]!;
+
     if (action === 'описание') {
       await user.type(box(row, 'Description'), 'text');
       await user.tab();
-    } else await user.click(button(row, action === 'удалить' ? /^Delete/ : 'Move up'));
+    } else {
+      await user.click(button(row, action === 'удалить' ? /^Delete/ : 'Move up'));
+    }
+
     for (const e of ['e1', 'e2', 'e3'] as const) {
       const got = partsOf(on(store, e)[0], 'payload');
+
       expect(got.map((f) => [f['mark'], f['description']])).toEqual(Object.entries(expected));
       const idOf = new Map(payload(e).map((f) => [f['mark'], f['id']]));
+
       expect(got.map((f) => f['id'])).toEqual(got.map((f) => idOf.get(f['mark'])));
     }
+
     expect(screen.getByText(/used on 3 connections/)).toBeTruthy();
     expect(undoAll(store)).toBe(1);
     expect(docOf(store)).toEqual(before);
@@ -849,16 +974,19 @@ describe('SSD-802 S-13, S-14: копии сообщения', () => {
     });
     const kept = on(store, 'e3');
     const user = await open(store, { edgeId: 'e2' });
+
     expect(screen.getByText(/used on 2 connections/)).toBeTruthy();
     expect(screen.getAllByText(/but a different description/).length).toBeGreaterThan(0);
     await user.type(box(lines('Payload')[1]!, 'Description'), 'text');
     await user.tab();
+
     for (const e of ['e1', 'e2']) {
       expect(partsOf(on(store, e)[0], 'payload').map((f) => f['description'])).toEqual([
         undefined,
         'text',
       ]);
     }
+
     expect(on(store, 'e3')).toBe(kept);
   });
 });
@@ -903,11 +1031,13 @@ describe('SSD-802 S-15…S-17: повтор id контракта', () => {
   ])('S-15 строка %s', async (_name, edges, edgeId, expected) => {
     const store = queueStore(edges);
     const user = userEvent.setup();
+
     mount(store, { kind: 'edge', edgeId });
     // первая запись связи - единственная не повтор; место строки в списке зависит от роли (SSD-820, G-9)
     const firsts = (await screen.findAllByTestId('contract-row')).filter(
       (r) => !r.textContent.includes('duplicate id'),
     );
+
     expect(firsts).toHaveLength(1);
     await user.click(rowButton(firsts[0]!));
     await user.click(await screen.findByRole('button', { name: 'Edit' }));
@@ -923,11 +1053,15 @@ describe('SSD-802 S-15…S-17: повтор id контракта', () => {
     const before = structuredClone(docOf(store));
     const cleared = (id: string) => {
       const raw = msg(id, 'Order', '');
+
       delete raw['description'];
+
       return raw;
     };
+
     const after = { e1: [msg('m1', 'Paid', 'A'), cleared('m1')], e2: [cleared('m2')] };
     const user = await open(store, { edgeId: 'e2' });
+
     await user.clear(behavior());
     await user.tab();
     expect(docOf(store).edges).toEqual(after);
@@ -956,6 +1090,7 @@ describe('SSD-802 S-15…S-17: повтор id контракта', () => {
   it('S-16 строка 2: вопроса о переименовании нет, имя меняется только у этой записи', async () => {
     const store = queueStore(twinB);
     const user = await open(store, { edgeId: 'e2' });
+
     await retype(user, name(), 'Zed');
     expect(screen.queryByText(/Rename the message/)).toBeNull();
     expect(contents(store, 'name')).toEqual([['Order'], ['Zed', 'Order']]);
@@ -963,6 +1098,7 @@ describe('SSD-802 S-15…S-17: повтор id контракта', () => {
 
   it('S-16 строка 3: предупреждения о другом описании нет', async () => {
     const e2 = [msg('m1', 'Zed', 'A'), msg('m1', 'Order', 'B')];
+
     await open(queueStore({ e1: [msg('m2', 'Order', 'C')], e2 }), { edgeId: 'e2' });
     expect(name().value).toBe('Zed');
     expect(conflict()).toBe(0);
@@ -974,6 +1110,7 @@ describe('SSD-802 S-15…S-17: повтор id контракта', () => {
       e2: [msg('m1', 'Paid', 'A'), msg('m1', 'Order', 'B')],
     });
     const user = await open(store, { edgeId: 'e2' });
+
     await retype(user, name(), 'Created');
     expect(screen.getByText(/matched the message on 1 connection /)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Undo' }));
@@ -989,6 +1126,7 @@ describe('SSD-802 S-15…S-17: повтор id контракта', () => {
       e2: [msg('m1', 'Order', 'A'), msg('m1', 'Paid', 'B')],
     });
     const user = await open(store, { edgeId: 'e2' });
+
     await retype(user, name(), 'Zed');
     expect(screen.getByText('Rename the message on 2 connections?')).toBeTruthy();
     expect(contents(store, 'name')).toEqual([['Order'], ['Order', 'Paid']]);
@@ -1001,6 +1139,7 @@ describe('SSD-802 S-15…S-17: повтор id контракта', () => {
     });
     const before = structuredClone(docOf(store));
     const user = await open(store, { edgeId: 'e2' });
+
     await retype(user, name(), 'Zed');
     await user.click(screen.getByRole('button', { name: 'Rename' }));
     expect(contents(store, 'name')).toEqual([['Zed', 'Zed'], ['Zed']]);
@@ -1019,6 +1158,7 @@ describe('SSD-802 S-18: строка-повтор контракта закры�
       e1: [msg('m1', 'Paid', 'A'), msg('m1', 'Order', 'B')],
       e2: [msg('m2', 'Order', 'B')],
     });
+
     act(() => {
       store.getState().dispatch({
         type: 'setContractValue',
@@ -1031,8 +1171,10 @@ describe('SSD-802 S-18: строка-повтор контракта закры�
     expect(on(store).map((c) => c['description'])).toEqual(['A', 'new']);
     const doc = docOf(store);
     const user = userEvent.setup();
+
     mount(store, { kind: 'edge', edgeId: 'e1' });
     const rows = await screen.findAllByTestId('contract-row');
+
     expect(within(rows[1]!).getByText('duplicate id')).toBeTruthy();
     expect(within(rows[0]!).queryByText('duplicate id')).toBeNull();
     expect(within(rows[1]!).queryByRole('button', { name: /Delete|Duplicate|Move/ })).toBeNull();
@@ -1049,8 +1191,13 @@ describe('SSD-802 S-18: строка-повтор контракта закры�
     await user.keyboard('{Delete}{Backspace}{Enter}');
     expect(docOf(store)).toBe(doc);
     const back = screen.queryByRole('button', { name: 'Back to list' });
-    if (back !== null) await user.click(back);
+
+    if (back !== null) {
+      await user.click(back);
+    }
+
     const again = await screen.findAllByTestId('contract-row');
+
     await user.click(within(again[0]!).getByRole('button', { name: /Delete/ }));
     expect(on(store).map((c) => c['name'])).toEqual(['Order']);
   });
@@ -1068,9 +1215,11 @@ describe('SSD-802 S-20: чтение показывает каждую част�
 
   it('отмена и повтор удаления поля', async () => {
     const store = webStore({ query: parts('p:A p:B p:C q:D') });
+
     store.getState().dispatch({ type: 'removeContractPart', ...at, path: ['query'], partId: 1 });
     await open(store, { editing: false });
     const names = () => cells().map((c) => /n[A-Z]/.exec(c)![0]);
+
     expect(names()).toEqual(['nA', 'nC', 'nD']);
     step(store, 'undo');
     expect(names()).toEqual(['nA', 'nB', 'nC', 'nD']);
@@ -1084,6 +1233,7 @@ describe('SSD-802 S-20: чтение показывает каждую част�
     ]);
     const user = await open(store, { editing: false });
     const names = () => cells().map((c) => /n[A-Z]/.exec(c)![0]);
+
     expect(names()).toEqual(['nA', 'nB', 'nD']);
     await user.click(screen.getByRole('button', { name: 'Next contract' }));
     expect(names()).toEqual(['nE', 'nF']);
@@ -1098,6 +1248,7 @@ describe('SSD-802 S-20: чтение показывает каждую част�
       object: 'o',
       errors: ['A', 'B', 'C'].map((m) => ({ id: 'p', code: `c${m}`, mark: m })),
     });
+
     store
       .getState()
       .dispatch({ type: 'moveContractPart', ...at, path: ['errors'], partId: 2, to: 1 });
@@ -1111,11 +1262,14 @@ describe('SSD-802 S-20: чтение показывает каждую част�
     const responses = (ids: string[]) =>
       [200, 500, 204].map((status, i) => ({ id: ids[i]!, status, description: `d${status}` }));
     const shown = () => reading().textContent!.match(/d\d{3}/g);
+
     await open(webStore({ responses: responses(['a', 'b', 'c']) }), { editing: false });
     const expected = shown();
+
     expect([...expected!].sort()).toEqual(['d200', 'd204', 'd500']);
     cleanup();
     const store = webStore({ responses: responses(['p', 'p', 'p']) });
+
     store
       .getState()
       .dispatch({ type: 'removeContractPart', ...at, path: ['responses'], partId: 2 });
@@ -1129,9 +1283,11 @@ describe('SSD-802 S-20: чтение показывает каждую част�
 describe('SSD-802 S-21: отказ виден на экране', () => {
   it('строку убрали мимо экрана: команда отвергнута, документ прежний, показан editFailed', async () => {
     const store = webStore({ query: parts('p:A p:B') });
+
     await open(store);
     const stale = lines('Query parameters')[1]!;
     const trash = button(stale, /^Delete/);
+
     // экран ещё не увидел удаления: обе команды в одном такте
     act(() => {
       store.getState().dispatch({
@@ -1142,6 +1298,7 @@ describe('SSD-802 S-21: отказ виден на экране', () => {
         partId: 1,
       });
       const doc = docOf(store);
+
       trash.click();
       expect(docOf(store)).toBe(doc);
     });
@@ -1162,8 +1319,10 @@ describe('SSD-802 S-24: набор в последней из 50 строк не
       type: 'string',
     }));
     const store = webStore({ query });
+
     await open(store);
     const last = lines('Query parameters')[49]!;
+
     census.counts.clear();
     census.on = true;
     fireEvent.change(box(last, 'Field'), { target: { value: 'n49x' } });
@@ -1171,6 +1330,7 @@ describe('SSD-802 S-24: набор в последней из 50 строк не
     expect(partsOf(on(store)[0], 'query')[49]!['name']).toBe('n49x');
     // контроль: своя строка отрисована, значит замер идёт
     expect(census.counts.get('NameCell')).toBe(1);
+
     for (const cell of ['TypeCell', 'RequiredCell', 'DescriptionCell']) {
       expect(census.counts.get(cell) ?? 0, cell).toBeLessThanOrEqual(1);
     }

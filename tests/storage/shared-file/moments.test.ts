@@ -43,14 +43,20 @@ describe('S-14 the owner changes between the two reads of one save of Y', () => 
   ])('%s', async (_l, first, then, file, left) => {
     const w = await broken();
     const one = await w.open();
+
     await put(w, first);
     secondRead(one, () => put(w, then));
     ok(await one.save(Y.id, 'edit'));
     expect(await ids(w)).toEqual(left);
     expect(await w.fileOf(Y.id)).toBe(file);
     expect(await w.markIn(Y.id)).toBe('edit');
-    if (then === X) expect(await w.get(SHARED)).toBe(sheet(X));
-    else expect(await w.has(TWO)).toBe(false);
+
+    if (then === X) {
+      expect(await w.get(SHARED)).toBe(sheet(X));
+    } else {
+      expect(await w.has(TWO)).toBe(false);
+    }
+
     await onePathEach(w);
     await w.healthy();
   });
@@ -65,12 +71,18 @@ describe('S-15 the owner is there at the first read and gone at the second', () 
     const w = await broken();
     const one = await w.open();
     const before = await w.snap();
+
     secondRead(one, () => put(w, null));
     const answer = await act(one);
+
     expect(answer).toMatchObject({ ok: false, error: { code: 'manifest_unreadable' } });
     expect('schemaWritten' in (answer as unknown as { error: object }).error).toBe(marked);
     expect(changedOf(before, await w.snap())).toEqual([...files, SHARED].sort());
-    if (marked) expect(await w.get(Z.file)).toContain('"edit"');
+
+    if (marked) {
+      expect(await w.get(Z.file)).toContain('"edit"');
+    }
+
     await put(w, Y);
     ok((await act(one)) as never);
     await onePathEach(w);
@@ -86,6 +98,7 @@ describe('S-16 a window from before the damage holds the schema that is left out
   ])('%s: its edits are saved as a schema of their own', async (_l, inside, held, left) => {
     const { w, one } = await openedBefore(held, inside);
     const answer = await one.save(held.id, 'edit');
+
     expect(answer).toMatchObject({ ok: true, lost: true });
     expect(await ids(w)).toEqual(left);
     expect(await w.fileOf(held.id)).toBe(TWO);
@@ -108,8 +121,10 @@ describe('S-16 a window from before the damage holds the schema that is left out
     ],
   ])('%s: refused, every file whole', async (_l, act, error) => {
     const { w, one } = await openedBefore(X, Y);
+
     await putContracts(w, Y);
     const before = await w.snap();
+
     expect(await act(one)).toMatchObject({ ok: false, error });
     expect(await w.snap()).toEqual(before);
     expect(await copyNames(w)).toEqual([]);
@@ -117,8 +132,10 @@ describe('S-16 a window from before the damage holds the schema that is left out
 
   it('delete X: its entry goes, the files of Y stay', async () => {
     const { w, one } = await openedBefore(X, Y);
+
     await putContracts(w, Y);
     const before = await w.snap();
+
     ok(await one.drop(X.id));
     expect(await ids(w)).toEqual([Z.id, Y.id]);
     expect(changedOf(before, await w.snap())).toEqual(['project.json']);
@@ -130,6 +147,7 @@ it('S-27 the entry of X comes while the project is open: a save of Z puts projec
   const w = await broken({ entries: [Z, Y] });
   const one = await w.open();
   const y = await bytesAt(w, SHARED);
+
   await setEntries(w, [Z, Y, X]);
   ok(await one.save(Z.id, 'edit'));
   expect(await ids(w)).toEqual([Z.id, Y.id]);
@@ -143,14 +161,21 @@ describe('S-19 another project in the folder, with a shared file of its own', ()
     ['gone', false],
   ])('the shared file is %s: project_mismatch, no sheet is read', async (_l, there) => {
     const w = await broken();
+
     await putContracts(w, Y);
     const one = await w.open();
+
     await w.put(
       'project.json',
       text({ ...(await w.raw()), id: 'prj_2', schemas: [entryOf(X), entryOf(Y)] }),
     );
-    if (!there) await put(w, null);
+
+    if (!there) {
+      await put(w, null);
+    }
+
     const before = await w.snap();
+
     one.st.log = [];
     const acts: Act[] = [
       (it) => it.save(Y.id, 'edit'),
@@ -159,8 +184,11 @@ describe('S-19 another project in the folder, with a shared file of its own', ()
       (it) => it.startOver(Y.id),
       (it) => it.drop(Y.id),
     ];
-    for (const act of acts)
+
+    for (const act of acts) {
       expect(await act(one)).toMatchObject({ ok: false, error: { code: 'project_mismatch' } });
+    }
+
     expect(one.st.log.filter((c) => c.path.includes('/schemas'))).toEqual([]);
     // a rename reads its own sheet first, as in a sound project
     expect(await one.rename(Y.id, 'New')).toMatchObject({ error: { code: 'project_mismatch' } });
@@ -181,21 +209,31 @@ const OPS: Op[] = [
   'mkdir',
   'remove',
 ];
+
 /** Runs `act` with `change` made right before the `n`th call (0: never); gives the calls. */
 async function pass(w: World, act: Act, change: (w: World) => Promise<void>, n: number) {
   const one = await w.open();
   const calls: string[] = [];
+
   for (const op of OPS) {
     const own = one.st[op].bind(one.st) as (...a: unknown[]) => Promise<unknown>;
+
     (one.st as unknown as Record<string, unknown>)[op] = async (...args: unknown[]) => {
       calls.push(`${op} ${String(args[0]).slice(w.dir.length + 1)}`);
-      if (calls.length === n) await change(w);
+
+      if (calls.length === n) {
+        await change(w);
+      }
+
       return own(...args);
     };
   }
+
   const answer = await act(one);
+
   return { calls, answer };
 }
+
 const JSON_READ = 'readText project.json';
 const JSON_WRITE = 'writeText project.json';
 
@@ -227,32 +265,49 @@ describe.each(KINDS)('[%s] before every call', (kind) => {
     const { act, destroyed } = SWEEPS[label]!;
     const world = async () => {
       const w = await broken({ kind });
+
       await putContracts(w, Y);
+
       return w;
     };
+
     const { calls: all } = await pass(await world(), act, async () => {}, 0);
     const [lost, out]: [string[], string[]] = [[], []];
+
     for (let n = 1; n <= all.length; n += 1) {
       const w = await world();
       const was = await w.get('project.json');
       const { calls } = await pass(w, act, (at) => put(at, X), n);
       const at = calls[n - 1]!;
       const files = Object.values(await w.snap());
-      if (!files.includes(latin(sheet(X)))) lost.push(at);
-      if (!(await w.entries()).some((e) => e.id === X.id && e.file === SHARED))
+
+      if (!files.includes(latin(sheet(X)))) {
+        lost.push(at);
+      }
+
+      if (!(await w.entries()).some((e) => e.id === X.id && e.file === SHARED)) {
         out.push(`${n} ${at}`);
+      }
+
       // refused: project.json is as it was; written: never with two entries of one file
-      if ((await w.get('project.json')) !== was) await onePathEach(w);
+      if ((await w.get('project.json')) !== was) {
+        await onePathEach(w);
+      }
+
       // whatever the moment, the contracts of Y are somewhere, unless Y was deleted or they were written anew
-      if (label !== 'delete Y' && !label.startsWith('write'))
+      if (label !== 'delete Y' && !label.startsWith('write')) {
         expect(files, at).toContain(latin(text(contractsOf(Y.id))));
+      }
     }
+
     expect(lost).toEqual(destroyed);
     // the last look at the shared file comes right before the write: the entry of X goes only when the change is later,
     // or when the sheet of X itself was written over
     const last = all.lastIndexOf(JSON_WRITE);
+
     expect(all.slice(last - 2, last + 1)).toEqual([JSON_READ, `readBytes ${SHARED}`, JSON_WRITE]);
     const over = all.indexOf(`writeText ${SHARED}`);
+
     expect(out).toEqual(numbered(all).filter((_c, i) => i >= last || i === over));
   });
 
@@ -260,30 +315,42 @@ describe.each(KINDS)('[%s] before every call', (kind) => {
     const { act } = SWEEPS[label]!;
     const change = async (w: World) => {
       const now = await w.entries();
+
       await w.put(W.file, sheet(W));
       await w.edit(() => [...now, entryOf(W)] as never);
     };
+
     const { calls: all } = await pass(await broken({ kind }), act, async () => {}, 0);
     const out: string[] = [];
+
     for (let n = 1; n <= all.length; n += 1) {
       const w = await broken({ kind });
       const { calls, answer } = await pass(w, act, change, n);
+
       expect(answer.ok, calls[n - 1]).toBe(true);
-      if (!(await ids(w)).includes(W.id)) out.push(`${n} ${calls[n - 1]}`);
+
+      if (!(await ids(w)).includes(W.id)) {
+        out.push(`${n} ${calls[n - 1]}`);
+      }
+
       expect(await w.get(W.file)).toBe(sheet(W));
       await w.healthy();
     }
+
     // between the last read of project.json and its write there is one look at the shared file and nothing else
     const last = all.lastIndexOf(JSON_WRITE);
+
     expect(out).toEqual(numbered(all).slice(last - 1, last + 1));
   });
 
   it('nothing on the disk goes while project.json is not written: every write of it fails', async () => {
     for (const label of Object.keys(SWEEPS)) {
       const w = await broken({ kind });
+
       await putContracts(w, Y);
       const manifest = await w.get('project.json');
       const one = await w.open();
+
       one.st.break('writeText', 'project.json');
       expect((await SWEEPS[label]!.act(one)).ok, label).toBe(false);
       expect(await w.get('project.json'), label).toBe(manifest);

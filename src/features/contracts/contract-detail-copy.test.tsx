@@ -11,6 +11,7 @@ const nodes = [node('a', 'client', 'Web App'), node('b', 'service', 'API')];
 /** Открывает единственный контракт связи e1 и отдаёт доступные имена всех кнопок «Copy…». */
 async function copyNames(type: string, contract: Contract, lang: 'en' | 'ru' = 'en') {
   const user = userEvent.setup();
+
   mount(
     newStore(nodes, [edge('e1', type, 'a', 'b')], { e1: [contract] }),
     {
@@ -24,6 +25,7 @@ async function copyNames(type: string, contract: Contract, lang: 'en' | 'ru' = '
   );
   await waitFor(() => expect(screen.getByTestId('contract-detail')).toBeTruthy());
   const prefix = lang === 'en' ? 'Copy' : 'Копировать';
+
   return screen
     .getAllByRole('button')
     .map((b) => b.getAttribute('aria-label') ?? b.textContent ?? '')
@@ -45,6 +47,7 @@ describe('имена кнопок копирования на карточке �
         ],
       }),
     );
+
     expect(names).toEqual([
       'Copy: Request body example',
       'Copy: Response body example, 200',
@@ -63,6 +66,7 @@ describe('имена кнопок копирования на карточке �
       }),
       'ru',
     );
+
     expect(names).toEqual(['Копировать: Пример тела ответа, 409']);
   });
 
@@ -76,6 +80,7 @@ describe('имена кнопок копирования на карточке �
       request: { example: '{"a":1}' },
       response: { example: '{"b":2}' },
     } as Contract);
+
     expect(names).toEqual(['Copy: Request body example', 'Copy: Response body example']);
     unique(names);
   });
@@ -90,6 +95,7 @@ describe('имена кнопок копирования на карточке �
         { id: 'p2', name: 'Nack', direction: 'backward', example: '{"n":1}' },
       ],
     } as Contract);
+
     expect(names).toEqual([
       'Copy: Message example, Hello',
       'Copy: Message example, Ack',
@@ -106,6 +112,7 @@ describe('имена кнопок копирования на карточке �
       inputExample: '{"i":1}',
       outputExample: '{"o":1}',
     } as Contract);
+
     expect(generic).toEqual(['Copy: Input example', 'Copy: Output example']);
     unique(generic);
   });
@@ -120,6 +127,7 @@ describe('имена кнопок копирования на карточке �
         { id: 'p2', name: 'Ack', direction: 'backward', example: '{"a":2}' },
       ],
     } as Contract);
+
     expect(names).toEqual([
       'Copy: Message example, Hello',
       'Copy: Message example, Ack (1)',
@@ -138,6 +146,7 @@ describe('имена кнопок копирования на карточке �
         ],
       }),
     );
+
     expect(names).toEqual([
       'Copy: Request body example',
       'Copy: Response body example (1)',
@@ -147,6 +156,7 @@ describe('имена кнопок копирования на карточке �
 
   it('сырой JSON неописанной формы: имя — подпись блока', async () => {
     const user = userEvent.setup();
+
     mount(
       newStore(nodes, [edge('e1', 'http', 'a', 'b')], {
         e1: [{ id: 'z1', form: 'http' } as Contract],
@@ -158,6 +168,7 @@ describe('имена кнопок копирования на карточке �
     );
     const detail = await screen.findByTestId('contract-detail');
     const raw = [...detail.querySelectorAll('button')].filter((b) => b.textContent === 'Copy');
+
     expect(raw.map((b) => b.getAttribute('aria-label'))).toEqual(['Copy: http']);
   });
 
@@ -172,6 +183,7 @@ describe('имена кнопок копирования на карточке �
         { id: 'p3', name: 'Ack', direction: 'backward', example: '{"a":3}' },
       ],
     } as Contract);
+
     expect(names).toEqual([
       'Copy: Message example, Hello',
       'Copy: Message example, Ack (1)',
@@ -192,6 +204,7 @@ describe('имена кнопок копирования на карточке �
         { id: 'p3', name: ' Ack', direction: 'backward', example: '{"a":3}' },
       ],
     } as Contract);
+
     expect(names).toEqual([
       'Copy: Message example, Hello',
       'Copy: Message example, Ack (1)',
@@ -212,6 +225,7 @@ describe('имена кнопок копирования на карточке �
         { id: 'p3', name: 'Ack', direction: 'backward', example: '{"a":3}' },
       ],
     } as Contract);
+
     expect(names).toEqual([
       'Copy: Message example, Hello',
       'Copy: Message example, Ack (2)',
@@ -232,6 +246,7 @@ describe('имена кнопок копирования на карточке �
         { id: 'p3', name: 'Ack\nx', direction: 'backward', example: '{"a":3}' },
       ],
     } as Contract);
+
     expect(names).toEqual([
       'Copy: Message example, Hello',
       'Copy: Message example, Ack x (1)',
@@ -252,6 +267,7 @@ describe('имена кнопок копирования на карточке �
         { id: 'p3', name: 'Ack\t (1)', direction: 'backward', example: '{"a":3}' },
       ],
     } as Contract);
+
     expect(names).toEqual([
       'Copy: Message example, Hello',
       'Copy: Message example, Ack (2)',

@@ -22,6 +22,7 @@ describe('TitleBlock', () => {
   it('carries data-testid="title-block" and shows project, schema, "N of M" and the date', () => {
     render(<TitleBlock {...props} />);
     const block = screen.getByTestId('title-block');
+
     expect(block.textContent).toContain('Chat');
     expect(block.textContent).toContain('Overview');
     expect(screen.getByTestId('title-block-sheet').textContent).toBe('2 of 3');
@@ -30,6 +31,7 @@ describe('TitleBlock', () => {
 
   it('hands its element to the ref, for whoever keeps a node from under it', () => {
     const ref = createRef<HTMLDListElement>();
+
     render(<TitleBlock {...props} ref={ref} />);
     expect(ref.current).toBe(screen.getByTestId('title-block'));
   });
@@ -37,8 +39,13 @@ describe('TitleBlock', () => {
   it('sets the labels in the 11px key size and the values in the caption size', () => {
     render(<TitleBlock {...props} />);
     const labels = screen.getByTestId('title-block').querySelectorAll('dt');
+
     expect(labels).toHaveLength(4);
-    for (const dt of labels) expect(dt.className.split(' ')).toContain('text-key');
+
+    for (const dt of labels) {
+      expect(dt.className.split(' ')).toContain('text-key');
+    }
+
     expect(screen.getByTestId('title-block-project').className.split(' ')).toContain(
       'text-caption',
     );
@@ -63,6 +70,7 @@ describe('TitleBlock: long names', () => {
   it('gives the cut project and schema cells a title with the whole value', () => {
     const projectName = 'A project name long enough for the stamp to cut it';
     const schemaName = 'A schema name long enough for the stamp to cut it as well';
+
     render(<TitleBlock {...props} projectName={projectName} schemaName={schemaName} />);
     expect(screen.getByTestId('title-block-project').getAttribute('title')).toBe(projectName);
     expect(screen.getByTestId('title-block-schema').getAttribute('title')).toBe(schemaName);

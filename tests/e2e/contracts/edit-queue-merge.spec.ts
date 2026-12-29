@@ -28,19 +28,27 @@ const USED_ON_2 = 'This message is used on 2 connections';
 
 async function diskC(page: Page, cPath: string, until: (c: CFile) => boolean): Promise<CFile> {
   let last: CFile = { edges: {} };
+
   await expect
     .poll(
       async () => {
         const text = await fileText(page, cPath);
-        if (text === null) return false;
+
+        if (text === null) {
+          return false;
+        }
+
         last = JSON.parse(text) as CFile;
+
         return until(last);
       },
       { timeout: 15_000 },
     )
     .toBe(true);
+
   return last;
 }
+
 const desc = (c: CFile, edgeId: string): unknown => c.edges[edgeId]?.[0]?.['description'];
 const payloadNames = (c: CFile, edgeId: string): unknown[] =>
   ((c.edges[edgeId]?.[0]?.['payload'] as Rec[] | undefined) ?? []).map((f) => f['name']);
@@ -69,11 +77,13 @@ const SHARED2: World = {
 
 async function openFirst(page: Page, w: World, edgeId: string): Promise<string> {
   const { cPath } = await openWorld(page, w);
+
   await clickEdge(page, edgeId);
   await enterContracts(page);
   await rows(page).nth(0).locator('[data-row-key]').click();
   await page.getByRole('button', { name: 'Edit' }).click();
   await expect(editor(page)).toBeVisible();
+
   return cPath;
 }
 
@@ -97,9 +107,14 @@ test.describe('R3-1: совпадение на время набора', () => {
   }) => {
     const cPath = await openFirst(page, CONFLICT, 'e_oq');
     const field = behavior(page);
+
     await field.click();
     await page.keyboard.press('End');
-    for (let i = 0; i < ' created'.length; i++) await page.keyboard.press('Backspace');
+
+    for (let i = 0; i < ' created'.length; i++) {
+      await page.keyboard.press('Backspace');
+    }
+
     await expect(field).toHaveValue('Order');
     await expect(page.getByText(MERGED)).toHaveCount(0);
     await page.keyboard.type(' placed');
@@ -107,6 +122,7 @@ test.describe('R3-1: совпадение на время набора', () => {
     await expect(page.getByText(MERGED)).toHaveCount(0);
     await page.keyboard.press('Tab');
     const c = await diskC(page, cPath, (f) => desc(f, 'e_oq') === 'Order placed');
+
     expect(desc(c, 'e_qb')).toBe('Order');
     await expect(page.getByText(MERGED)).toHaveCount(0);
     await expect(page.getByText(USED_ON_2)).toHaveCount(0);
@@ -124,6 +140,7 @@ test.describe('R3-1: совпадение на время набора', () => {
     };
     const cPath = await openFirst(page, w, 'e_oq');
     const cell = editor(page).locator('[data-field-name="p1"]');
+
     await cell.click();
     await page.keyboard.press('End');
     await page.keyboard.press('Backspace');
@@ -133,6 +150,7 @@ test.describe('R3-1: совпадение на время набора', () => {
     await expect(cell).toHaveValue('orderIdRef');
     await page.keyboard.press('Tab');
     const c = await diskC(page, cPath, (f) => payloadNames(f, 'e_oq')[0] === 'orderIdRef');
+
     expect(payloadNames(c, 'e_qb')).toEqual(['orderId']);
     await expect(page.getByText(MERGED)).toHaveCount(0);
   });
@@ -141,12 +159,18 @@ test.describe('R3-1: совпадение на время набора', () => {
     page,
   }) => {
     const cPath = await openFirst(page, CONFLICT, 'e_oq');
+
     await behavior(page).click();
     await page.keyboard.press('End');
-    for (let i = 0; i < ' created'.length; i++) await page.keyboard.press('Backspace');
+
+    for (let i = 0; i < ' created'.length; i++) {
+      await page.keyboard.press('Backspace');
+    }
+
     await page.keyboard.type(' placed');
     await page.keyboard.press('Tab');
     const c = await diskC(page, cPath, (f) => desc(f, 'e_oq') === 'Order placed');
+
     expect(desc(c, 'e_qb')).toBe('Order');
   });
 
@@ -162,12 +186,14 @@ test.describe('R3-1: совпадение на время набора', () => {
     };
     const cPath = await openFirst(page, w, 'e_oq');
     const cell = editor(page).locator('[data-field-name="p1"]');
+
     await cell.click();
     await page.keyboard.press('End');
     await page.keyboard.press('Backspace');
     await page.keyboard.type('Ref');
     await page.keyboard.press('Tab');
     const c = await diskC(page, cPath, (f) => payloadNames(f, 'e_oq')[0] === 'orderIdRef');
+
     expect(payloadNames(c, 'e_qb')).toEqual(['orderId']);
   });
 });
@@ -177,6 +203,7 @@ test.describe('совпало при уходе: слияние одним ша�
     page,
   }) => {
     const cPath = await openFirst(page, CONFLICT, 'e_oq');
+
     await retype(page, behavior(page), 'Order');
     await expect(page.getByText(MERGED)).toHaveCount(0);
     await page.keyboard.press('Tab');
@@ -186,6 +213,7 @@ test.describe('совпало при уходе: слияние одним ша�
     await announcement(page).getByRole('button', { name: 'Undo' }).click();
     await expect(behavior(page)).toHaveValue('Order created');
     const c = await diskC(page, cPath, (f) => desc(f, 'e_oq') === 'Order created');
+
     expect(desc(c, 'e_qb')).toBe('Order');
     await expect(editor(page)).not.toContainText(USED_ON_2);
   });
@@ -194,6 +222,7 @@ test.describe('совпало при уходе: слияние одним ша�
     page,
   }) => {
     const cPath = await openFirst(page, CONFLICT, 'e_oq');
+
     await retype(page, behavior(page), 'Order');
     await behavior(page).blur();
     await expect(announcement(page)).toContainText(MERGED);
@@ -201,6 +230,7 @@ test.describe('совпало при уходе: слияние одним ша�
     await page.keyboard.press('ControlOrMeta+Z');
     await expect(behavior(page)).toHaveValue('Order created');
     const c = await diskC(page, cPath, (f) => desc(f, 'e_oq') === 'Order created');
+
     expect(desc(c, 'e_qb')).toBe('Order');
     await expect(editor(page)).not.toContainText(USED_ON_2);
     // Повтор возвращает слияние целиком (один шаг в обе стороны)
@@ -215,11 +245,13 @@ test.describe('черновик не теряется (FR-98)', () => {
     page,
   }) => {
     const cPath = await openFirst(page, CONFLICT, 'e_oq');
+
     await behavior(page).click();
     await page.keyboard.press('End');
     await page.keyboard.type(' now');
     await page.keyboard.press('ControlOrMeta+S');
     const c = await diskC(page, cPath, (f) => desc(f, 'e_oq') === 'Order created now');
+
     expect(desc(c, 'e_qb')).toBe('Order');
     await expect(behavior(page)).toBeFocused();
     await expect(behavior(page)).toHaveValue('Order created now');
@@ -227,12 +259,14 @@ test.describe('черновик не теряется (FR-98)', () => {
 
   test('M6 «Back to list» во время набора: текст в файле и в детали', async ({ page }) => {
     const cPath = await openFirst(page, CONFLICT, 'e_oq');
+
     await behavior(page).click();
     await page.keyboard.press('End');
     await page.keyboard.type(' L');
     await page.getByRole('button', { name: 'Back to list' }).click();
     await expect(rows(page)).toHaveCount(1);
     const c = await diskC(page, cPath, (f) => desc(f, 'e_oq') === 'Order created L');
+
     expect(desc(c, 'e_qb')).toBe('Order');
     await rows(page).nth(0).locator('[data-row-key]').click();
     await expect(tid(page, 'contract-detail')).toContainText('Order created L');
@@ -240,6 +274,7 @@ test.describe('черновик не теряется (FR-98)', () => {
 
   test('M7 «Back to schema» во время набора: текст в файле', async ({ page }) => {
     const cPath = await openFirst(page, CONFLICT, 'e_oq');
+
     await behavior(page).click();
     await page.keyboard.press('End');
     await page.keyboard.type(' S');
@@ -247,6 +282,7 @@ test.describe('черновик не теряется (FR-98)', () => {
     await page.getByRole('button', { name: 'Back to schema' }).click();
     await expect(tid(page, 'contracts-view')).toHaveCount(0);
     const c = await diskC(page, cPath, (f) => desc(f, 'e_oq') === 'Order created S');
+
     expect(desc(c, 'e_qb')).toBe('Order');
   });
 
@@ -254,6 +290,7 @@ test.describe('черновик не теряется (FR-98)', () => {
     page,
   }) => {
     const cPath = await openFirst(page, CONFLICT, 'e_oq');
+
     await behavior(page).click();
     await page.keyboard.press('End');
     await page.keyboard.type(' W1');
@@ -264,6 +301,7 @@ test.describe('черновик не теряется (FR-98)', () => {
     await expect(behavior(page)).toHaveValue('Order created W1W2');
     await beforeUnload(page);
     const c = await diskC(page, cPath, (f) => desc(f, 'e_oq') === 'Order created W1W2');
+
     expect(desc(c, 'e_qb')).toBe('Order');
   });
 
@@ -271,11 +309,13 @@ test.describe('черновик не теряется (FR-98)', () => {
     page,
   }) => {
     const cPath = await openFirst(page, SHARED2, 'e_oq');
+
     await behavior(page).click();
     await page.keyboard.press('End');
     await page.keyboard.type(' G');
     await page.keyboard.press('ControlOrMeta+S');
     const c = await diskC(page, cPath, (f) => desc(f, 'e_oq') === 'Same G');
+
     expect(desc(c, 'e_qb')).toBe('Same G');
     await expect(behavior(page)).toHaveValue('Same G');
   });
@@ -287,6 +327,7 @@ test.describe('обычный контракт — прежнее поведен
   }) => {
     const cPath = await openFirst(page, AUTH_WORLD, AUTH_WORLD.edges[0]!.id);
     const edgeId = AUTH_WORLD.edges[0]!.id;
+
     await behavior(page).click();
     await page.keyboard.press('End');
     await page.keyboard.type('zq');
@@ -304,6 +345,7 @@ test.describe('доступность', () => {
     await page.keyboard.type('x');
     const res = await new AxeBuilder({ page }).analyze();
     const bad = res.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+
     expect(bad.map((v) => `${v.id}: ${v.nodes.length}`)).toEqual([]);
     expect(res.passes.length, 'контроль: axe проверил страницу').toBeGreaterThan(5);
   });
@@ -333,6 +375,7 @@ test.describe('присоединение одним шагом (SSD-813)', () =
       page,
     }) => {
       const cPath = await openFirst(page, JOIN, 'e_oq');
+
       await retype(page, nameBox(page), 'OrderCreated');
       await page.keyboard.press('Tab');
       await expect(behavior(page)).toHaveValue('Order created');
@@ -340,18 +383,23 @@ test.describe('присоединение одним шагом (SSD-813)', () =
       await expect(editor(page).getByText(JOINED)).toHaveCount(1);
       await expect(announcement(page)).toContainText(JOINED);
       const joined = await diskC(page, cPath, (f) => desc(f, 'e_oq') === 'Order created');
+
       expect(payloadNames(joined, 'e_oq')).toEqual(['orderId']);
 
       if (way === 'Ctrl+Z') {
         await nameBox(page).blur();
         await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
         await page.keyboard.press('ControlOrMeta+Z');
-      } else await undoButton(page).click();
+      } else {
+        await undoButton(page).click();
+      }
+
       await expect(nameBox(page)).toHaveValue('New');
       await expect(behavior(page)).toHaveValue('');
       await expect(page.getByText(JOINED)).toHaveCount(0);
       await expect(undoButton(page)).toBeDisabled();
       const back = await diskC(page, cPath, (f) => f.edges['e_oq']?.[0]?.['name'] === 'New');
+
       expect(back.edges['e_oq']).toEqual([NEW]);
 
       await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -376,6 +424,7 @@ test.describe('присоединение одним шагом (SSD-813)', () =
       },
       'e_oq',
     );
+
     await expect(editor(page)).not.toContainText(USED_ON_2);
     await editor(page).getByRole('button', { name: 'Delete field note' }).click();
     await expect(announcement(page)).toContainText(MERGED);
@@ -384,6 +433,7 @@ test.describe('присоединение одним шагом (SSD-813)', () =
     await announcement(page).getByRole('button', { name: 'Undo' }).click();
     await expect(editor(page)).not.toContainText(USED_ON_2);
     const c = await diskC(page, cPath, (f) => payloadNames(f, 'e_oq').length === 2);
+
     expect(payloadNames(c, 'e_oq')).toEqual(['orderId', 'note']);
     expect(payloadNames(c, 'e_qb')).toEqual(['orderId']);
   });

@@ -81,31 +81,40 @@ const fileOf = (w: World, point: Point) => {
 /** Only the timers of the app are fake: the files are real and need the real clock. */
 const fakeClock = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+
 afterEach(() => vi.useRealTimers());
 
 /** `e1` is reversed, "Save" is pressed and its write is held at `point`. */
 async function heldSave(w: World, point: Point) {
   const disk = diskOf(w);
   const held = disk.hold(point);
+
   reverse(w);
   save(w);
   await held.reached;
+
   return { disk, held };
 }
 
 /** The question about leaving is open over a reversal nothing of which is written. */
 function askedOver(w: World, way: Way) {
   const disk = diskOf(w);
+
   reverse(w);
   go(w, way);
   expect(leaveQ(w)).toEqual({ name: 'Orders', error: null });
+
   return disk;
 }
 
 const expectHalfQuestion = (w: World, point: Point | null) => {
   expect(leaveQ(w)).toMatchObject({ name: 'Orders', linkedHalfSaved: true });
-  if (point === null) expect(leaveQ(w)!.error).toBeNull();
-  else expect(reasonPath(leaveQ(w)!.error)).toBe(fileOf(w, point));
+
+  if (point === null) {
+    expect(leaveQ(w)!.error).toBeNull();
+  } else {
+    expect(reasonPath(leaveQ(w)!.error)).toBe(fileOf(w, point));
+  }
 };
 
 describe('S-10: a way out waits for the whole save under way and asks nothing', () => {
@@ -114,6 +123,7 @@ describe('S-10: a way out waits for the whole save under way and asks nothing', 
     editor(w).undo();
     renameNode(w, 'Renamed');
   };
+
   it.each<
     [
       Point,
@@ -133,6 +143,7 @@ describe('S-10: a way out waits for the whole save under way and asks nothing', 
     const w = await world({ other: true });
     const questions = countQuestions(w);
     const { held } = await heldSave(w, point);
+
     meanwhile(w);
     go(w, way);
     await calm();
@@ -145,8 +156,14 @@ describe('S-10: a way out waits for the whole save under way and asks nothing', 
     expect(timesDone(w, way)).toBe(1);
     expect(questions.asked).toBe(0);
     expect(await direction(w)).toEqual(pair);
-    if (marks.title !== undefined) expect((await bytes(w)).c).toContain(marks.title);
-    if (marks.name !== undefined) expect(await nameOnDisk(w)).toBe(marks.name);
+
+    if (marks.title !== undefined) {
+      expect((await bytes(w)).c).toContain(marks.title);
+    }
+
+    if (marks.name !== undefined) {
+      expect(await nameOnDisk(w)).toBe(marks.name);
+    }
   });
 });
 
@@ -154,10 +171,12 @@ describe('S-11: the awaited save fails: one question with its reason', () => {
   const rows = (['C', 'C-stamp', 'S'] as const).flatMap((point) =>
     WAYS.map((way) => [point, way] as const),
   );
+
   it.each(rows)('it fails at %s, the way out: %s', async (point, way) => {
     const w = await world({ other: true });
     const questions = countQuestions(w);
     const { disk, held } = await heldSave(w, 'C');
+
     go(w, way);
     await calm();
     expect(questions.asked).toBe(0);
@@ -187,9 +206,11 @@ describe('S-12: a save that does not end', () => {
     'held at %s: no question for 60 s, and the window asks at 5 s',
     async (point) => {
       const w = await world();
+
       fakeClock();
       const questions = countQuestions(w);
       const { held } = await heldSave(w, point);
+
       w.session.leave();
       await pass(60_000);
       await calm();
@@ -200,6 +221,7 @@ describe('S-12: a save that does not end', () => {
       expect(editor(w).schema.edges.find((e) => e.id === 'in')!.from.node).toBe('billing');
 
       const closing = closeWindow(w);
+
       await pass(CLOSE_WAIT_LIMIT_MS - 1);
       expect(closing.kinds).toEqual([]);
       await pass(1);
@@ -226,15 +248,21 @@ describe('S-15: "Don\'t save" after Ctrl+S under the open question', () => {
     ['fails at S', 'S', 'ended', HALF],
   ];
   const rows = ends.flatMap((end) => WAYS.map((way) => [...end, way] as const));
+
   it.each(rows)(
     'the save %s (%s), answered while it is %s: %o, %s',
     async (_t, point, when, pair, way) => {
       const w = await world({ other: true });
       const disk = askedOver(w, way);
       const held = disk.hold('C');
+
       save(w);
       await held.reached;
-      if (point !== null) disk.failing.add(point);
+
+      if (point !== null) {
+        disk.failing.add(point);
+      }
+
       if (when === 'held') {
         w.session.answerLeave('discard');
         await calm();
@@ -249,6 +277,7 @@ describe('S-15: "Don\'t save" after Ctrl+S under the open question', () => {
         await untilReal(() => expect(status(w)).toBe('error'));
         w.session.answerLeave('discard');
       }
+
       if (pair.agree) {
         await untilReal(() => expect(timesDone(w, way)).toBe(1));
       } else {
@@ -258,6 +287,7 @@ describe('S-15: "Don\'t save" after Ctrl+S under the open question', () => {
         expect(snapshot(w).busy).toBe(false);
         expectHalfQuestion(w, point);
       }
+
       expect(await direction(w)).toEqual(pair);
     },
   );
@@ -274,18 +304,29 @@ describe('S-16: the same when the window closes', () => {
     'autosave %s, the save %s (%s), answered while it is %s',
     async (autosave, _t, point, when, pair) => {
       const w = await world({ autosave });
+
       fakeClock();
       const disk = diskOf(w);
-      if (autosave) disk.failing.add('C');
+
+      if (autosave) {
+        disk.failing.add('C');
+      }
+
       reverse(w);
       const closing = closeWindow(w);
+
       await untilReal(() => expect(closing.kinds).toEqual(['unsaved']));
       expect(closing.guard.getState().linkedHalfSaved).toBeUndefined();
       disk.failing.clear();
       const held = disk.hold('C');
+
       save(w);
       await held.reached;
-      if (point !== null) disk.failing.add(point);
+
+      if (point !== null) {
+        disk.failing.add(point);
+      }
+
       if (when === 'held') {
         closing.guard.answer('discard');
         await calm();
@@ -299,19 +340,24 @@ describe('S-16: the same when the window closes', () => {
         await untilReal(() => expect(status(w)).toBe('error'));
         closing.guard.answer('discard');
       }
+
       await calm();
       expect(closing.decided()).toBe(pair.agree);
+
       if (pair.agree) {
         expect(closing.closed()).toBe(true);
       } else {
         const shown = closing.guard.getState();
+
         expect(shown).toMatchObject({ open: true, busy: false, linkedHalfSaved: true });
         expect(shown.kind).toBeUndefined();
         expect(reasonPath(shown.error)).toBe(fileOf(w, point!));
       }
+
       expect(await direction(w)).toEqual(pair);
       // after the end of this save nothing else is written
       const before = [...w.a.writes];
+
       await pass(AUTOSAVE_DELAY_MS * 5);
       await calm();
       expect(w.a.writes).toEqual(before);
@@ -322,12 +368,16 @@ describe('S-16: the same when the window closes', () => {
 describe('S-17: a save begun under the question of the window that does not end', () => {
   it('5 s after "Don\'t save", not sooner, the window can be closed anyway', async () => {
     const w = await world();
+
     fakeClock();
     const disk = diskOf(w);
+
     reverse(w);
     const closing = closeWindow(w);
+
     await untilReal(() => expect(closing.kinds).toEqual(['unsaved']));
     const held = disk.hold('C');
+
     save(w);
     await held.reached;
     await pass(CLOSE_WAIT_LIMIT_MS * 2);
@@ -349,8 +399,10 @@ describe('S-18: the changes given up are not written while the next schema opens
   /** Autosave on; the save failed at C, the question is open, one more edit came in under it. */
   async function givenUp(way: Way) {
     const w = await world({ autosave: true, other: true });
+
     fakeClock();
     const disk = diskOf(w);
+
     disk.failing.add('C');
     reverse(w);
     await pass(AUTOSAVE_DELAY_MS);
@@ -359,8 +411,10 @@ describe('S-18: the changes given up are not written while the next schema opens
     await untilReal(() => expect(leaveQ(w)?.error).toBeInstanceOf(Error));
     renameNode(w, 'Under the question');
     disk.failing.clear();
+
     return { w, disk };
   }
+
   /** Holds the reading of the other schema and the writing of the new one; `fail` makes it fail. */
   function holdOther(w: World) {
     let release = () => {};
@@ -369,16 +423,22 @@ describe('S-18: the changes given up are not written while the next schema opens
     const gate = new Promise<void>((resolve) => (release = resolve));
     const isOther = (p: string) => p.includes('/schemas/') && p !== w.sAbs && p !== w.cAbs;
     const wait = async (p: string) => {
-      if (!isOther(p)) return;
+      if (!isOther(p)) {
+        return;
+      }
+
       reach();
       await gate;
     };
+
     const { beforeWrite, failWrite } = w.a;
+
     w.a.beforeRead = wait;
     w.a.beforeWrite = async (p) => {
       await beforeWrite?.(p);
       await wait(p);
     };
+
     return {
       reached,
       release,
@@ -394,6 +454,7 @@ describe('S-18: the changes given up are not written while the next schema opens
     const { w } = await givenUp('select');
     const other = holdOther(w);
     const before = await bytes(w);
+
     w.a.writes.length = 0;
     w.session.answerLeave('discard');
     await other.reached;
@@ -413,6 +474,7 @@ describe('S-18: the changes given up are not written while the next schema opens
   it('the screen goes away meanwhile (a render failure): its last save writes nothing either', async () => {
     const { w } = await givenUp('select');
     const other = holdOther(w);
+
     w.a.writes.length = 0;
     w.session.answerLeave('discard');
     await other.reached;
@@ -431,6 +493,7 @@ describe('S-18: the changes given up are not written while the next schema opens
     async (way) => {
       const { w } = await givenUp(way);
       const other = holdOther(w);
+
       w.a.writes.length = 0;
       w.session.answerLeave('discard');
       await other.reached;
@@ -463,10 +526,12 @@ describe('S-18: the changes given up are not written while the next schema opens
 describe('S-19: autosave is switched while the save runs', () => {
   async function switchedOff() {
     const w = await world({ autosave: true });
+
     fakeClock();
     const disk = diskOf(w);
     const questions = countQuestions(w);
     const held = disk.hold('C');
+
     reverse(w);
     await pass(AUTOSAVE_DELAY_MS);
     await held.reached;
@@ -475,11 +540,13 @@ describe('S-19: autosave is switched while the save runs', () => {
     w.session.leave();
     await calm();
     expect(questions.asked).toBe(0);
+
     return { w, disk, held, questions };
   }
 
   it('off: no write is added, the question has the note, no reason and no "Don\'t save"; "Save" makes the pair', async () => {
     const { w, disk, held, questions } = await switchedOff();
+
     held.release();
     await untilReal(() => expect(leaveQ(w)).not.toBeNull());
     await pass(AUTOSAVE_DELAY_MS * 3);
@@ -495,6 +562,7 @@ describe('S-19: autosave is switched while the save runs', () => {
 
   it('on again while it waits: no question, the straight pair, the way out is done', async () => {
     const { w, held, questions } = await switchedOff();
+
     w.settings.autosave = true;
     held.release();
     await untilReal(() => expect(w.onLeave).toHaveBeenCalledTimes(1));
@@ -519,6 +587,7 @@ describe('S-20: a second way out while the first one waits: the latest one count
       snapshot(w).project.manifest.schemas.find((e) => e.id === id)!.file;
     const files = { other: fileNamed(w.otherId), third: fileNamed(w.thirdId) };
     const reads: string[] = [];
+
     w.a.beforeRead = async (p) => void reads.push(p);
     const timesRead = (which: 'other' | 'third') =>
       reads.filter((p) => p.endsWith(files[which])).length;
@@ -526,22 +595,33 @@ describe('S-20: a second way out while the first one waits: the latest one count
       snapshot(w).project.manifest.schemas.filter((e) => e.name === 'New one').length;
     /** How many new schemas the project had at each way out to the projects. */
     const newAtLeave: number[] = [];
+
     w.onLeave.mockImplementation(() => void newAtLeave.push(newOnes()));
 
     const [first, second] = pair.split(' + ') as [Way, Way];
+
     go(w, first);
-    if (pair === 'select + select') w.session.select(w.thirdId!);
-    else go(w, second);
+
+    if (pair === 'select + select') {
+      w.session.select(w.thirdId!);
+    } else {
+      go(w, second);
+    }
+
     await calm();
     // both wait for the save under way
     expect(w.open().schemaId).toBe(w.id);
     expect(w.onLeave).not.toHaveBeenCalled();
     held.release();
-    if (opened === null) await untilReal(() => expect(w.onLeave).toHaveBeenCalledTimes(1));
-    else {
+
+    if (opened === null) {
+      await untilReal(() => expect(w.onLeave).toHaveBeenCalledTimes(1));
+    } else {
       const id = opened === 'third' ? w.thirdId : w.otherId;
+
       await untilReal(() => expect(w.open().schemaId).toBe(id));
     }
+
     await calm();
 
     if (opened === null) {
@@ -553,12 +633,18 @@ describe('S-20: a second way out while the first one waits: the latest one count
       expect(w.open().schemaId).toBe(opened === 'third' ? w.thirdId : w.otherId);
       expect(timesRead(opened)).toBe(1);
     }
+
     // the schema chosen first may open for a moment (G-6), and is not read again; one nobody chose is not read
     expect(timesRead('other')).toBeLessThanOrEqual(pair === 'create + leave' ? 0 : 1);
-    if (opened !== 'third') expect(timesRead('third')).toBe(0);
+
+    if (opened !== 'third') {
+      expect(timesRead('third')).toBe(0);
+    }
+
     const manifest = JSON.parse(await fs.readFile(w.mAbs, 'utf8')) as {
       schemas: { name: string }[];
     };
+
     expect(manifest.schemas.filter((s) => s.name === 'New one')).toHaveLength(
       pair === 'create + leave' ? 1 : 0,
     );
@@ -572,18 +658,21 @@ describe('S-21: project.json is never written: there is still a way out', () => 
   it('"Cancel", the reversal undone, "Save": "Don\'t save" is back and the pair is straight', async () => {
     const w = await world();
     const disk = diskOf(w);
+
     disk.failing.add('C-stamp').add('S-stamp');
     reverse(w);
     save(w);
     await untilReal(() => expect(status(w)).toBe('error'));
     w.session.leave();
     expectHalfQuestion(w, null);
+
     for (let i = 0; i < 3; i += 1) {
       w.session.answerLeave('save');
       expect(leaveQ(w)).toBeNull();
       await untilReal(() => expect(leaveQ(w)).not.toBeNull());
       expectHalfQuestion(w, 'C-stamp');
     }
+
     w.session.answerLeave('cancel');
     editor(w).undo();
     save(w);
@@ -599,12 +688,15 @@ describe('S-21: project.json is never written: there is still a way out', () => 
 
 describe('S-22: the window closes while a way out waits for a save that fails', () => {
   const rows = WAYS.flatMap((way) => (['cancel', 'save'] as const).map((a) => [way, a] as const));
+
   it.each(rows)('%s, the answer: %s', async (way, answer) => {
     const w = await world({ other: true });
     const { disk, held } = await heldSave(w, 'S');
+
     go(w, way);
     await calm();
     const closing = closeWindow(w);
+
     await calm();
     expect(closing.kinds).toEqual([]);
     disk.failing.add('S');
@@ -619,6 +711,7 @@ describe('S-22: the window closes while a way out waits for a save that fails', 
     await calm();
     expect(leaveQ(w)).toBeNull();
     expect(timesDone(w, way)).toBe(0);
+
     if (answer === 'cancel') {
       expect(closing.closed()).toBe(false);
       expect(snapshot(w).busy).toBe(false);
@@ -633,10 +726,12 @@ describe('S-22: the window closes while a way out waits for a save that fails', 
 
 describe('S-23: "Cancel" and "Save" while a save runs under the question', () => {
   const rows = WAYS.flatMap((way) => (['cancel', 'save'] as const).map((a) => [way, a] as const));
+
   it.each(rows)('%s, the answer: %s', async (way, answer) => {
     const w = await world({ other: true });
     const disk = askedOver(w, way);
     const held = disk.hold('C');
+
     save(w);
     await held.reached;
     w.session.answerLeave(answer);
@@ -645,6 +740,7 @@ describe('S-23: "Cancel" and "Save" while a save runs under the question', () =>
     expect(timesDone(w, way)).toBe(0);
     expect(snapshot(w).busy).toBe(answer === 'save');
     held.release();
+
     if (answer === 'cancel') {
       await untilReal(() => expect(status(w)).toBe('saved'));
       expect(w.open().schemaId).toBe(w.id);
@@ -654,6 +750,7 @@ describe('S-23: "Cancel" and "Save" while a save runs under the question', () =>
     } else {
       await untilReal(() => expect(timesDone(w, way)).toBe(1));
     }
+
     await calm();
     expect(leaveQ(w)).toBeNull();
     expect(await direction(w)).toEqual(REVERSED);
@@ -665,11 +762,13 @@ describe('S-23: "Cancel" and "Save" while a save runs under the question', () =>
 describe('S-24: no save under way: the question opens in the same call and touches no file', () => {
   const failedAt = (point: Point) => async (w: World) => {
     const disk = diskOf(w);
+
     disk.failing.add(point);
     reverse(w);
     await w.open().persistence.save();
     disk.failing.clear();
   };
+
   const states: [string, (w: World) => void | Promise<void>, boolean][] = [
     ['a node renamed, nothing written', (w) => renameNode(w, 'Renamed'), true],
     ['reversed, nothing written', (w) => reverse(w), true],
@@ -677,6 +776,7 @@ describe('S-24: no save under way: the question opens in the same call and touch
     ['reversed, the last save failed at S', failedAt('S'), false],
   ];
   const rows = states.flatMap((state) => WAYS.map((way) => [...state, way] as const));
+
   it.each(rows)('%s (%o, "Don\'t save": %s): %s', async (_name, prepare, offered, way) => {
     const ops: string[] = [];
     const w = await world({
@@ -685,14 +785,20 @@ describe('S-24: no save under way: the question opens in the same call and touch
         new Proxy(a, {
           get: (target, key) => {
             const member = Reflect.get(target, key) as unknown;
-            if (typeof member !== 'function' || key === 'join') return member;
+
+            if (typeof member !== 'function' || key === 'join') {
+              return member;
+            }
+
             return (...args: unknown[]) => {
               ops.push(`${String(key)} ${String(args[0])}`);
+
               return (member as (...a: unknown[]) => unknown).apply(target, args);
             };
           },
         }),
     });
+
     // the control: the log sees what the session does
     expect(ops.length).toBeGreaterThan(0);
     await prepare(w);
@@ -716,6 +822,7 @@ describe('S-26: the open question changes by itself when the save under it ends'
     const w = await world({ other: true });
     const questions = countQuestions(w);
     const disk = askedOver(w, way);
+
     disk.failing.add('S');
     save(w);
     await untilReal(() => expect(leaveQ(w)?.linkedHalfSaved).toBe(true));
@@ -731,8 +838,10 @@ describe('S-26: the open question changes by itself when the save under it ends'
   it('the window', async () => {
     const w = await world();
     const disk = diskOf(w);
+
     reverse(w);
     const closing = closeWindow(w);
+
     await untilReal(() => expect(closing.kinds).toEqual(['unsaved']));
     disk.failing.add('S');
     save(w);
@@ -751,19 +860,26 @@ describe('a save under the question that goes through whole', () => {
   const rows = (['save', 'discard', 'cancel'] as const).flatMap((answer) =>
     WAYS.map((way) => [answer, way] as const),
   );
+
   it.each(rows)(
     'the question stays, with three buttons and no reason; %s, %s',
     async (answer, way) => {
       const w = await world({ other: true });
       const disk = askedOver(w, way);
+
       save(w);
       await untilReal(() => expect(status(w)).toBe('saved'));
       await calm();
       expect(leaveQ(w)).toEqual({ name: 'Orders', error: null });
       expect(timesDone(w, way)).toBe(0);
       w.session.answerLeave(answer);
-      if (answer === 'cancel') await calm();
-      else await untilReal(() => expect(timesDone(w, way)).toBe(1));
+
+      if (answer === 'cancel') {
+        await calm();
+      } else {
+        await untilReal(() => expect(timesDone(w, way)).toBe(1));
+      }
+
       expect(timesDone(w, way)).toBe(answer === 'cancel' ? 0 : 1);
       expect(leaveQ(w)).toBeNull();
       expect(disk.written.filter((p) => p === 'C' || p === 'S')).toEqual(['C', 'S']);
@@ -774,8 +890,10 @@ describe('a save under the question that goes through whole', () => {
   it.each(['save', 'discard', 'cancel'] as const)('the window; %s', async (answer) => {
     const w = await world();
     const disk = diskOf(w);
+
     reverse(w);
     const closing = closeWindow(w);
+
     await untilReal(() => expect(closing.kinds).toEqual(['unsaved']));
     save(w);
     await untilReal(() => expect(status(w)).toBe('saved'));
@@ -806,10 +924,13 @@ describe('the writes held by "Don\'t save" start again wherever the schema stays
 
   it.each(WAYS)('%s: asked again because of half, twice, then "Cancel"', async (way) => {
     const w = await world({ other: true });
+
     fakeClock();
     const disk = askedOver(w, way);
+
     for (let i = 0; i < 2; i += 1) {
       const held = disk.hold('C');
+
       save(w);
       await held.reached;
       disk.failing.add('S');
@@ -818,6 +939,7 @@ describe('the writes held by "Don\'t save" start again wherever the schema stays
       await untilReal(() => expect(leaveQ(w)?.linkedHalfSaved).toBe(true));
       w.session.answerLeave('cancel');
       disk.failing.clear();
+
       if (i === 0) {
         // back to a question with three buttons
         save(w);
@@ -827,6 +949,7 @@ describe('the writes held by "Don\'t save" start again wherever the schema stays
         expect(leaveQ(w)).toEqual({ name: 'Orders', error: null });
       }
     }
+
     expect(half(w)).toBe(true);
     await savesAsUsual(w);
   });
@@ -835,16 +958,25 @@ describe('the writes held by "Don\'t save" start again wherever the schema stays
     'the window: %s',
     async (how) => {
       const w = await world();
+
       fakeClock();
       const disk = diskOf(w);
+
       reverse(w);
       const closing = closeWindow(w);
+
       await untilReal(() => expect(closing.kinds).toEqual(['unsaved']));
       const held = disk.hold('C');
+
       save(w);
       await held.reached;
-      if (how.startsWith('asked')) disk.failing.add('S');
+
+      if (how.startsWith('asked')) {
+        disk.failing.add('S');
+      }
+
       closing.guard.answer('discard');
+
       if (how.startsWith('closed anyway')) {
         await pass(CLOSE_WAIT_LIMIT_MS);
         closing.guard.answer('discard');
@@ -854,6 +986,7 @@ describe('the writes held by "Don\'t save" start again wherever the schema stays
         held.release();
       } else {
         held.release();
+
         if (how.startsWith('asked')) {
           await untilReal(() => expect(closing.guard.getState().linkedHalfSaved).toBe(true));
           closing.guard.answer('cancel');
@@ -868,6 +1001,7 @@ describe('the writes held by "Don\'t save" start again wherever the schema stays
           closing.guard.onCloseFailed();
         }
       }
+
       await untilReal(() => expect(status(w)).not.toBe('saving'));
       await savesAsUsual(w);
     },
@@ -875,12 +1009,16 @@ describe('the writes held by "Don\'t save" start again wherever the schema stays
 
   it('the window: asked again, the answer "Save", the close failed: the hold is lifted once', async () => {
     const w = await world();
+
     fakeClock();
     const disk = diskOf(w);
+
     reverse(w);
     const closing = closeWindow(w);
+
     await untilReal(() => expect(closing.kinds).toEqual(['unsaved']));
     const held = disk.hold('C');
+
     save(w);
     await held.reached;
     disk.failing.add('S');
@@ -912,9 +1050,12 @@ describe('Delete while a way out is under way', () => {
       const { disk, held } = await heldSave(w, 'C');
       const ids = () => {
         const { nodes, edges } = editor(w).schema;
+
         return [...nodes, ...edges].map((x) => x.id);
       };
+
       const before = ids();
+
       w.session.leave();
       editor(w).dispatch(command);
       expect(ids()).toEqual(before);
@@ -931,6 +1072,7 @@ describe('Delete while a way out is under way', () => {
     const w = await world();
     const disk = askedOver(w, 'leave');
     const held = disk.hold('C');
+
     save(w);
     await held.reached;
     w.session.answerLeave('discard');
@@ -945,6 +1087,7 @@ describe('Delete while a way out is under way', () => {
     const w = await world({ other: true });
     const questions = countQuestions(w);
     const { held } = await heldSave(w, 'C');
+
     w.session.leave();
     remove(w);
     expect(has(w)).toBe(true);
@@ -952,6 +1095,7 @@ describe('Delete while a way out is under way', () => {
     remove(w);
     expect(has(w)).toBe(true);
     const refused = w.session.create('Refused');
+
     remove(w);
     expect(has(w)).toBe(true);
     expect((await refused).ok).toBe(false);
@@ -967,6 +1111,7 @@ describe('Delete while a way out is under way', () => {
     expect(w.onLeave).not.toHaveBeenCalled();
     expect(questions.asked).toBe(0);
     const onDisk = JSON.parse(await fs.readFile(w.sAbs, 'utf8')) as SchemaFile;
+
     expect(onDisk.nodes.map((n) => n.id)).toContain(REMOVED);
     expect(await direction(w)).toEqual(REVERSED);
     expect(await fs.readFile(w.mAbs, 'utf8')).not.toContain('Refused');
@@ -974,6 +1119,7 @@ describe('Delete while a way out is under way', () => {
 
   it('works on the schema that opened, and on the one that stayed when the other did not open', async () => {
     const w = await world({ other: true, third: true });
+
     w.a.failRead = (p) => p.includes('/schemas/') && p !== w.sAbs && p !== w.cAbs;
     w.session.select(w.otherId!);
     await untilReal(() => expect(snapshot(w).notice).not.toBeNull());
@@ -987,6 +1133,7 @@ describe('Delete while a way out is under way', () => {
     await untilReal(() => expect(timesDone(w, 'select')).toBe(1));
     await untilReal(() => expect(snapshot(w).busy).toBe(false));
     const added = { id: 'added', type: 'cache', name: 'added', position: { x: 0, y: 0 } } as const;
+
     editor(w).dispatch({ type: 'addNode', args: added });
     expect(editor(w).schema.nodes.map((n) => n.id)).toContain('added');
     editor(w).dispatch({ type: 'removeNodes', ids: ['added'] });
@@ -998,24 +1145,35 @@ describe('the answer comes at the very end of the save', () => {
   // The held write fails without touching the disk, so its end is only microtasks away: each step of it gets
   // the answer once.
   const steps = Array.from({ length: 40 }, (_, i) => i);
+
   it('"Don\'t save" at any microtask after a failure at S: no way out over half, and the question says so', async () => {
     let early = 0;
+
     for (const step of steps) {
       const w = await world();
       const disk = askedOver(w, 'leave');
       const held = disk.hold('S');
+
       save(w);
       await held.reached;
       disk.failing.add('S');
       held.release();
-      for (let i = 0; i < step; i += 1) await Promise.resolve();
-      if (leaveQ(w)?.linkedHalfSaved !== true) early += 1;
+
+      for (let i = 0; i < step; i += 1) {
+        await Promise.resolve();
+      }
+
+      if (leaveQ(w)?.linkedHalfSaved !== true) {
+        early += 1;
+      }
+
       w.session.answerLeave('discard');
       await calm();
       expect(w.onLeave, `step ${step}`).not.toHaveBeenCalled();
       expectHalfQuestion(w, 'S');
       expect(snapshot(w).busy).toBe(false);
     }
+
     // the control: some of the answers came before the question had changed, and some after
     expect(early).toBeGreaterThan(0);
     expect(early).toBeLessThan(steps.length);
@@ -1023,19 +1181,30 @@ describe('the answer comes at the very end of the save', () => {
 
   it('the same for the window', async () => {
     let early = 0;
+
     for (const step of steps) {
       const w = await world();
       const disk = diskOf(w);
+
       reverse(w);
       const closing = closeWindow(w);
+
       await untilReal(() => expect(closing.kinds).toEqual(['unsaved']));
       const held = disk.hold('S');
+
       save(w);
       await held.reached;
       disk.failing.add('S');
       held.release();
-      for (let i = 0; i < step; i += 1) await Promise.resolve();
-      if (closing.guard.getState().linkedHalfSaved !== true) early += 1;
+
+      for (let i = 0; i < step; i += 1) {
+        await Promise.resolve();
+      }
+
+      if (closing.guard.getState().linkedHalfSaved !== true) {
+        early += 1;
+      }
+
       closing.guard.answer('discard');
       await calm();
       expect(closing.decided(), `step ${step}`).toBe(false);
@@ -1046,6 +1215,7 @@ describe('the answer comes at the very end of the save', () => {
       });
       expect(reasonPath(closing.guard.getState().error)).toBe(w.sAbs);
     }
+
     expect(early).toBeGreaterThan(0);
     expect(early).toBeLessThan(steps.length);
   }, 60_000);

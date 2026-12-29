@@ -14,6 +14,7 @@ const options: SegmentedOption[] = [
 
 function Controlled({ onChange }: { onChange?: (value: string) => void }) {
   const [value, setValue] = useState('a');
+
   return (
     <SegmentedControl
       aria-label="Mode"
@@ -32,12 +33,14 @@ describe('SegmentedControl', () => {
     render(<Controlled />);
     expect(screen.getByRole('radiogroup', { name: 'Mode' })).toBeTruthy();
     const radios = screen.getAllByRole('radio');
+
     expect(radios).toHaveLength(3);
     expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false']);
   });
 
   it('стрелки меняют значение', async () => {
     const onChange = vi.fn();
+
     render(<Controlled onChange={onChange} />);
     await userEvent.tab();
     expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Alpha' }));
@@ -52,6 +55,7 @@ describe('SegmentedControl', () => {
 
   it('клик выбирает сегмент', async () => {
     const onChange = vi.fn();
+
     render(<Controlled onChange={onChange} />);
     await userEvent.click(screen.getByRole('radio', { name: 'Gamma' }));
     expect(onChange).toHaveBeenCalledWith('c');
@@ -59,6 +63,7 @@ describe('SegmentedControl', () => {
 
   it('выключенная группа не меняет значение и не зовёт обработчик', async () => {
     const onValueChange = vi.fn();
+
     render(
       <SegmentedControl
         aria-label="Mode"
@@ -69,6 +74,7 @@ describe('SegmentedControl', () => {
       />,
     );
     const beta = screen.getByRole('radio', { name: 'Beta' });
+
     await userEvent.click(beta);
     beta.focus();
     await userEvent.keyboard('{ArrowRight} ');
@@ -78,6 +84,7 @@ describe('SegmentedControl', () => {
 
   it('выключенный сегмент не выбирается', async () => {
     const onValueChange = vi.fn();
+
     render(
       <SegmentedControl
         aria-label="Mode"
@@ -107,6 +114,7 @@ describe('SegmentedControl', () => {
   it('onValueChange получает значение опции типом опции', async () => {
     type Mode = 'a' | 'b';
     const picked: Mode[] = [];
+
     render(
       <SegmentedControl<Mode>
         aria-label="Mode"
@@ -124,6 +132,7 @@ describe('SegmentedControl', () => {
   it('в покое рамка цвета элементов ввода', () => {
     render(<Controlled />);
     const classes = screen.getByRole('radiogroup').className.split(' ');
+
     expect(classes).toContain('border-control');
     expect(classes).not.toContain('border-border');
   });
@@ -147,6 +156,7 @@ describe('SegmentedControl: высокая контрастность', () => {
   it('недоступный выбранный - рамка GrayText по краю без полупрозрачности, заливка только у доступного', () => {
     render(<Controlled />);
     const classes = forced(screen.getByRole('radio', { name: 'Alpha' }));
+
     expect(classes).toEqual(
       expect.arrayContaining([
         'forced-colors:data-[state=checked]:disabled:opacity-100',

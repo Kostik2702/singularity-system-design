@@ -24,17 +24,24 @@ const undo = (page: Page) => tid(page, 'btn-undo');
 
 async function diskC(page: Page, cPath: string, until: (c: CFile) => boolean): Promise<CFile> {
   let last: CFile = { edges: {} };
+
   await expect
     .poll(
       async () => {
         const text = await fileText(page, cPath);
-        if (text === null) return false;
+
+        if (text === null) {
+          return false;
+        }
+
         last = JSON.parse(text) as CFile;
+
         return until(last);
       },
       { timeout: 15_000 },
     )
     .toBe(true);
+
   return last;
 }
 
@@ -86,11 +93,13 @@ const KINDS: {
 async function openMessage(page: Page, extra: Record<string, unknown>): Promise<string> {
   const w: World = { ...QUEUE_WORLD, contracts: { e_oq: [msg(extra)] } };
   const { cPath } = await openWorld(page, w);
+
   await clickEdge(page, 'e_oq');
   await enterContracts(page);
   await rows(page).nth(0).locator('[data-row-key]').click();
   await page.getByRole('button', { name: 'Edit' }).click();
   await expect(editor(page)).toBeVisible();
+
   return cPath;
 }
 
@@ -111,16 +120,21 @@ test.describe('пустой черновик вносится', () => {
         // контроль читателя диска — в конце: после отмены тот же читатель находит исходное значение
         // (файл, положенный миром, в снимок хранилища попадает только с первой записью приложения)
         const cPath = await openMessage(page, k.extra);
+
         await expect(undo(page)).toBeDisabled();
         const field = k.field(page);
+
         await clear(page, field);
         await page.keyboard.press(via);
         const c = await diskC(page, cPath, (f) => empty(k.read(f)));
+
         expect(c.edges['e_oq']).toHaveLength(1);
+
         if (via !== 'Tab') {
           await expect(field).toBeFocused();
           await page.keyboard.press('Tab');
         }
+
         await expect(field).toHaveValue('');
         // модель: внесённая правка — шаг истории; отмена возвращает исходный текст в поле и на диск
         await expect(undo(page)).toBeEnabled();
@@ -138,6 +152,7 @@ test.describe('Q1: «Undo» верхней панели во время набо
       await openMessage(page, { description: 'Order created' });
       await expect(undo(page)).toBeDisabled();
       const field = editor(page).getByRole('textbox', { name, exact: true });
+
       await field.click();
       await page.keyboard.press('End');
       await page.keyboard.type('X');

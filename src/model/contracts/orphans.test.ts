@@ -11,6 +11,7 @@ const doc: ContractsFile = {
 describe('dropOrphans', () => {
   it('removes the records of edges that are not known and keeps the order of the others', () => {
     const next = dropOrphans(doc, new Set(['a', 'z']));
+
     expect(Object.keys(next.edges)).toEqual(['a', 'z']);
     expect(next.edges['a']).toBe(doc.edges['a']);
     expect(next).not.toBe(doc);
@@ -19,6 +20,7 @@ describe('dropOrphans', () => {
 
   it('keeps the other keys of the document, their order included', () => {
     const next = dropOrphans(doc, new Set(['a']));
+
     expect(Object.keys(next)).toEqual(['formatVersion', 'schemaId', 'edges', 'extra']);
     expect(next['extra']).toBe(doc['extra']);
   });
@@ -26,6 +28,7 @@ describe('dropOrphans', () => {
   it('the same reference when there is nothing to drop', () => {
     expect(dropOrphans(doc, new Set(['a', 'b', 'z', 'more']))).toBe(doc);
     const empty = emptyContractsFile('sch_1');
+
     expect(dropOrphans(empty, new Set())).toBe(empty);
   });
 
@@ -46,6 +49,7 @@ describe('holdsOrphans', () => {
 
   it('an unknown edge with an empty list has nothing to lose', () => {
     const bare: ContractsFile = { ...emptyContractsFile('sch_1'), edges: { gone: [] } };
+
     expect(holdsOrphans(bare, new Set())).toBe(false);
   });
 });

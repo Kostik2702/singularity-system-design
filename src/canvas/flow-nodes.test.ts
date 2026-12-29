@@ -15,6 +15,7 @@ beforeAll(() => {
 describe('toFlowNodes', () => {
   it('maps every schema node, in order, to a node of the sheet with its layout position', () => {
     const nodes = toFlowNodes(sampleSchema(), none);
+
     expect(nodes.map((n) => n.id)).toEqual(['n_ui', 'n_ext', 'n_note', 'n_odd']);
     expect(nodes.map((n) => n.position)).toEqual([
       { x: 0, y: 0 },
@@ -22,10 +23,12 @@ describe('toFlowNodes', () => {
       { x: 0, y: 120 },
       { x: 240, y: 120 },
     ]);
+
     for (const node of nodes) {
       expect(node.type).toBe(FLOW_NODE_TYPE);
       // numbers of the mockup, written out: a note is 184x88, every other node 184x64
       const height = node.id === 'n_note' ? 88 : 64;
+
       expect(node.width).toBe(184);
       expect(node.height).toBe(height);
       // React Flow refuses to drag a node it has no measured size for
@@ -35,6 +38,7 @@ describe('toFlowNodes', () => {
 
   it('lets every node but the note take part in a connection', () => {
     const nodes = toFlowNodes(sampleSchema(), none);
+
     expect(nodes.map((n) => [n.id, n.connectable])).toEqual([
       ['n_ui', true],
       ['n_ext', true],
@@ -45,6 +49,7 @@ describe('toFlowNodes', () => {
 
   it('carries the stored type key, name, and the icon and colour of the type', () => {
     const [client] = toFlowNodes(sampleSchema(), none);
+
     expect(client?.data).toEqual({
       name: 'Chat UI',
       typeKey: 'client',
@@ -56,6 +61,7 @@ describe('toFlowNodes', () => {
 
   it('marks exactly the selected ids as selected', () => {
     const nodes = toFlowNodes(sampleSchema(), new Set(['n_ext', 'n_odd']));
+
     expect(nodes.map((n) => [n.id, n.selected])).toEqual([
       ['n_ui', false],
       ['n_ext', true],
@@ -66,12 +72,14 @@ describe('toFlowNodes', () => {
 
   it('ignores selected ids that are not in the schema', () => {
     const nodes = toFlowNodes(sampleSchema(), new Set(['ghost']));
+
     expect(nodes).toHaveLength(4);
     expect(nodes.some((n) => n.selected)).toBe(false);
   });
 
   it('draws a type the registry does not know with the generic look and keeps its key', () => {
     const odd = toFlowNodes(sampleSchema(), none).find((n) => n.id === 'n_odd');
+
     expect(odd?.data.look).toBe('unknown');
     expect(odd?.data.typeKey).toBe('teleporter');
     expect(odd?.data.icon).toBe('external');
@@ -80,8 +88,10 @@ describe('toFlowNodes', () => {
 
   it('gives external and note their own look, and every other known type the standard one', () => {
     const looks = (type: string) => nodeData({ id: 'x', type, name: 'X' }).look;
+
     expect(looks('external')).toBe('external');
     expect(looks('note')).toBe('note');
+
     for (const type of ['client', 'service', 'database', 'cache', 'queue', 'gateway']) {
       expect(looks(type)).toBe('standard');
     }
@@ -97,30 +107,35 @@ describe('toFlowNodes', () => {
   it('prefers a position held during a drag over the layout, for that node only', () => {
     const dragged = new Map([['n_ui', { x: 36, y: 48 }]]);
     const nodes = toFlowNodes(sampleSchema(), none, dragged);
+
     expect(nodes[0]?.position).toEqual({ x: 36, y: 48 });
     expect(nodes[1]?.position).toEqual({ x: 240, y: 0 });
   });
 
   it('puts a node without a layout entry at the origin instead of failing', () => {
     const schema = sampleSchema();
+
     delete schema.layout.nodes['n_ext'];
     expect(toFlowNodes(schema, none)[1]?.position).toEqual({ x: 0, y: 0 });
   });
 
   it('does not read an inherited property as the layout of a node called "constructor"', () => {
     const schema = sampleSchema();
+
     schema.nodes.push({ id: 'constructor', type: 'service', name: 'Odd id' });
     expect(layoutPosition(schema, 'constructor')).toEqual({ x: 0, y: 0 });
   });
 
   it('does not draw edges and does not fail when the schema has some', () => {
     const schema = sampleSchema();
+
     expect(schema.edges).toHaveLength(1);
     expect(toFlowNodes(schema, none)).toHaveLength(4);
   });
 
   it('returns an empty list for an empty schema', () => {
     const schema = sampleSchema();
+
     schema.nodes = [];
     schema.edges = [];
     schema.layout = { nodes: {}, edges: {} };
@@ -183,8 +198,10 @@ describe('the spoken name of a node', () => {
       node: (name) => t('editor.canvas.node', { name }),
       edge: () => '',
     })(sampleSchema(), none);
+
     expect(nodes[0]?.ariaLabel).toBe('Узел Chat UI');
     const uk = i18n.getFixedT('uk');
+
     expect(
       createFlowNodes({ node: (name) => uk('editor.canvas.node', { name }), edge: () => '' })(
         sampleSchema(),

@@ -122,12 +122,15 @@ export async function openProject(page: Page, rowLocator: Locator): Promise<void
 /** В уже открытом проекте: ждёт лист; если схем нет — создаёт первую. */
 export async function openSheet(page: Page): Promise<void> {
   await expect(tid(page, 'title-block').or(tid(page, 'create-first-schema'))).toBeVisible();
+
   if (await tid(page, 'create-first-schema').isVisible()) {
     await tid(page, 'create-first-schema').click();
   }
+
   await expect(tid(page, 'title-block')).toBeVisible();
   await expect(tid(page, 'canvas')).toBeVisible();
   const active = tid(page, 'schema-item').and(page.locator('[data-active=true]'));
+
   await expect(active).toHaveCount(1);
 }
 
@@ -135,6 +138,7 @@ export async function openSheet(page: Page): Promise<void> {
 export async function drawPair(page: Page, a: string, b: string): Promise<void> {
   const na = await place(page, 'client', 120, 140, a);
   const nb = await place(page, 'service', 480, 140, b);
+
   await connect(page, na, 'right', nb, 'left');
   await expect(edges(page)).toHaveCount(1);
 }
@@ -187,15 +191,28 @@ export const appBackground = (page: Page): Promise<string> =>
     const isOpaque = (c: string): boolean => c !== 'transparent' && !/^rgba\(.*,\s*0\)$/.test(c);
     const find = (el: Element): string | null => {
       const cs = getComputedStyle(el);
-      if (cs.display === 'none') return null;
-      if (isOpaque(cs.backgroundColor)) return cs.backgroundColor;
+
+      if (cs.display === 'none') {
+        return null;
+      }
+
+      if (isOpaque(cs.backgroundColor)) {
+        return cs.backgroundColor;
+      }
+
       for (const child of Array.from(el.children)) {
         const found = find(child);
-        if (found) return found;
+
+        if (found) {
+          return found;
+        }
       }
+
       return null;
     };
+
     const root = document.querySelector('#root');
+
     return (root && find(root)) ?? getComputedStyle(document.body).backgroundColor;
   });
 
@@ -208,6 +225,7 @@ export async function axeScan(page: Page) {
   const blocking = results.violations.filter(
     (v) => v.impact === 'serious' || v.impact === 'critical',
   );
+
   return { results, blocking };
 }
 

@@ -27,12 +27,14 @@ function source() {
         });
       }),
   );
+
   return { load, read: (n: number) => reads[n]! };
 }
 
 /** A screen with the button of a window, a neighbour of it, and a question that may come over everything. */
 function Screen({ load, asked = false }: { load(): Promise<Code>; asked?: boolean }) {
   const [open, setOpen] = useState(false);
+
   return (
     <>
       <button onClick={() => setOpen(true)}>Open</button>
@@ -42,7 +44,9 @@ function Screen({ load, asked = false }: { load(): Promise<Code>; asked?: boolea
           <Dialog
             open={open}
             onOpenChange={(next) => {
-              if (!next) setOpen(false);
+              if (!next) {
+                setOpen(false);
+              }
             }}
             title="Export"
             actions={<Button>Inside</Button>}
@@ -72,16 +76,19 @@ async function refused(src = source()) {
   await userEvent.click(opener());
   await src.read(0).fail();
   await focusOnRetry();
+
   return src;
 }
 
 describe('while the code of the window comes', () => {
   it('a layer named by the loading text covers the page and the focus stays on the button', async () => {
     const src = source();
+
     render(<Screen load={src.load} />);
     await userEvent.click(opener());
 
     const cover = screen.getByRole('dialog', { name: 'Loading…' });
+
     expect(cover.getAttribute('aria-modal')).toBe('true');
     expect(cover.parentElement).toBe(document.body);
     expect(windowOf()).toBeNull();
@@ -98,9 +105,11 @@ describe('while the code of the window comes', () => {
 
   it.each(['Tab', 'Enter', ' '])('the key %j does nothing', async (key) => {
     const src = source();
+
     render(<Screen load={src.load} />);
     await userEvent.click(opener());
     const page = vi.fn();
+
     window.addEventListener('keydown', page);
 
     expect(press(key)).toBe(false);
@@ -113,9 +122,11 @@ describe('while the code of the window comes', () => {
     ['metaKey', { metaKey: true }],
   ])('a save with %s goes through to the page', async (_name, modifier) => {
     const src = source();
+
     render(<Screen load={src.load} />);
     await userEvent.click(opener());
     const page = vi.fn();
+
     window.addEventListener('keydown', page);
 
     expect(press('s', modifier)).toBe(true);
@@ -125,6 +136,7 @@ describe('while the code of the window comes', () => {
 
   it('Esc cancels the opening: the code that comes later shows nothing, the next opening reads nothing', async () => {
     const src = source();
+
     render(<Screen load={src.load} />);
     await userEvent.click(opener());
 
@@ -143,6 +155,7 @@ describe('while the code of the window comes', () => {
 
   it('a refusal that comes after Esc shows nothing, and the next opening reads again', async () => {
     const src = source();
+
     render(<Screen load={src.load} />);
     await userEvent.click(opener());
     await userEvent.keyboard('{Escape}');
@@ -156,6 +169,7 @@ describe('while the code of the window comes', () => {
 
   it('closing the window that came returns the focus, and the next opening reads nothing', async () => {
     const src = source();
+
     render(<Screen load={src.load} />);
     await userEvent.click(opener());
     await src.read(0).come();
@@ -174,6 +188,7 @@ describe('another window is open when the answer comes', () => {
     async (answer) => {
       const src = source();
       const view = render(<Screen load={src.load} />);
+
       await userEvent.click(opener());
       view.rerender(<Screen load={src.load} asked />);
 
@@ -190,9 +205,11 @@ describe('another window is open when the answer comes', () => {
   it('its keys are not taken by the layer under it', async () => {
     const src = source();
     const view = render(<Screen load={src.load} />);
+
     await userEvent.click(opener());
     view.rerender(<Screen load={src.load} asked />);
     const page = vi.fn();
+
     window.addEventListener('keydown', page);
 
     press('Tab');
@@ -207,6 +224,7 @@ describe('the code did not come', () => {
     await refused();
 
     const small = screen.getByRole('dialog', { name: 'Export' });
+
     expect(small.getAttribute('data-testid')).toBe('window-failed');
     expect(small.getAttribute('aria-describedby')).not.toBeNull();
     expect(small.textContent).toContain('Part of the app needed for this window did not load.');
@@ -267,6 +285,7 @@ describe('the code did not come', () => {
     for (const answer of ['come', 'fail'] as const) {
       const src = source();
       const view = render(<Screen load={src.load} />);
+
       await userEvent.click(opener());
       await src.read(0).fail();
       await focusOnRetry();

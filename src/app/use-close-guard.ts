@@ -24,8 +24,12 @@ export function useCloseGuard(
           // A write queued while this one runs is waited for too. The tail never rejects (see `updateSettings`).
           for (;;) {
             const last = getSaveTail();
+
             await Promise.all([last, ...getDeparting()]);
-            if (last === getSaveTail() && getDeparting().size === 0) return;
+
+            if (last === getSaveTail() && getDeparting().size === 0) {
+              return;
+            }
           }
         },
       }),
@@ -35,10 +39,14 @@ export function useCloseGuard(
   useEffect(() => {
     if (platform.onCloseRequested === undefined) {
       window.addEventListener('beforeunload', guard.onBeforeUnload);
+
       return () => window.removeEventListener('beforeunload', guard.onBeforeUnload);
     }
+
     const unlisten = platform.onCloseRequested(guard.onCloseRequest, guard.onCloseFailed);
+
     unlisten.catch((error: unknown) => console.error('Close guard is not registered', error));
+
     return () => {
       void unlisten.then(
         (off) => off(),

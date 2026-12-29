@@ -90,6 +90,7 @@ export interface CanvasProps {
  */
 function ViewportMark() {
   const [x, y, zoom] = useViewportStore((state) => state.transform);
+
   return <span hidden data-canvas-viewport={`${x},${y},${zoom}`} />;
 }
 
@@ -106,21 +107,31 @@ function SettledSignal({ empty, onSettled }: { empty: boolean; onSettled: () => 
   const said = useRef(false);
   // an empty sheet has no fit to wait for
   const ready = empty || initialized;
+
   useEffect(() => {
-    if (!ready || said.current) return;
+    if (!ready || said.current) {
+      return;
+    }
+
     const timer = setTimeout(() => {
       said.current = true;
       latest.current();
     }, SETTLED_QUIET_MS);
+
     return () => clearTimeout(timer);
   }, [ready, x, y, zoom, latest]);
+
   return null;
 }
 
 /** The dots are left out where they would crowd: below `DOTS_MIN_ZOOM` they are a haze under the nodes. */
 function SheetBackground() {
   const dotted = useViewportStore((state) => state.transform[2] >= DOTS_MIN_ZOOM);
-  if (!dotted) return null;
+
+  if (!dotted) {
+    return null;
+  }
+
   return (
     <Background
       variant={BackgroundVariant.Dots}
@@ -139,7 +150,11 @@ function logRejected(error: ModelError): void {
 /** The sheet: draws the nodes and edges of the editor's schema and turns gestures into editor commands. */
 export function Canvas(props: CanvasProps) {
   const hasProvider = useHasCanvasProvider();
-  if (hasProvider) return <Sheet {...props} />;
+
+  if (hasProvider) {
+    return <Sheet {...props} />;
+  }
+
   return (
     <CanvasProvider>
       <Sheet {...props} />
@@ -171,6 +186,7 @@ function Sheet({
     onDrop,
   } = useSheetController(onCommandRejected, keepClearOf, initialViewport);
   const panHint = usePanHint();
+
   useEffect(() => releaseLaneCache, []);
 
   return (

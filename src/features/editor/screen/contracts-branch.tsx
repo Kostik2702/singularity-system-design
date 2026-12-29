@@ -56,19 +56,29 @@ function useSummary(selection: ContractSelection, ready: boolean) {
   const { t } = useTranslation(CONTRACTS_NS, { useSuspense: false });
   const schema = useEditor((state) => state.schema);
   const phase = useEditor((state) => state.contracts);
+
   return useMemo(() => {
-    if (phase.kind !== 'ready') return null;
+    if (phase.kind !== 'ready') {
+      return null;
+    }
+
     let count: number;
     let messages: boolean;
+
     if (selection.kind === 'chain') {
       count = chainMessages(schema, phase.doc, selection).items.length;
       messages = true;
     } else {
       const edge = schema.edges.find((e) => e.id === selection.edgeId);
+
       count = edge === undefined ? 0 : contractCount(edge);
       messages = edge !== undefined && queueEndOf(schema, edge) !== null;
     }
-    if (count === 0 || !ready) return null;
+
+    if (count === 0 || !ready) {
+      return null;
+    }
+
     return t(messages ? 'messageCount' : 'count', { count });
   }, [schema, phase, selection, ready, t]);
 }
@@ -81,19 +91,25 @@ export function ContractsBranch(props: ContractsBranchProps) {
   const { model, session, selection, onSelectionChange, onExit } = props;
   const { store, contracts } = session;
   const { unsavedWork } = model;
+
   // The window is going away while a name or channel of a queue message is half typed (FR-98): the guard of the
   // window puts the draft into the document first. The feature is taken by `import()` like above (it is in the
   // cache by now), and the hook lives as long as the view does.
   useEffect(() => {
     let mounted = true;
     let release: (() => void) | null = null;
+
     // A chunk that failed to load leaves no flusher: there is no draft in a feature that never started.
     void import('../../contracts')
       .then((module) => {
         release = () => module.flushContractDrafts('release');
-        if (mounted) unsavedWork.setDraftFlusher((request) => module.flushContractDrafts(request));
+
+        if (mounted) {
+          unsavedWork.setDraftFlusher((request) => module.flushContractDrafts(request));
+        }
       })
       .catch(() => undefined);
+
     return () => {
       mounted = false;
       // a hold that the unmounted view can no longer be released from would stay on for the next one
@@ -113,6 +129,7 @@ export function ContractsBranch(props: ContractsBranchProps) {
     (kind: 'undo' | 'redo', edgeIds: readonly string[]) => {
       const edge = edgesLabel(store.getState().schema, edgeIds);
       const text = tStep(kind === 'undo' ? 'contracts.undone' : 'contracts.redone', { edge });
+
       setStep((previous) => ({ id: (previous?.id ?? 0) + 1, text }));
     },
     [store, tStep],
@@ -120,6 +137,7 @@ export function ContractsBranch(props: ContractsBranchProps) {
   const renderFrame = (parts: ContractsFrameParts): ReactNode => (
     <ContractsFrame {...props} parts={parts} onStep={onStep} />
   );
+
   return (
     <Suspense
       fallback={
@@ -193,17 +211,27 @@ function ContractsFrame({
 
   const take = (kind: 'undo' | 'redo') => {
     const state = store.getState();
-    if (busy || reversalHeld?.()) return;
+
+    if (busy || reversalHeld?.()) {
+      return;
+    }
+
     const scope = kind === 'undo' ? state.undoScope : state.redoScope;
     const can = kind === 'undo' ? state.canUndo : state.canRedo;
+
     // `edges` in the scope is for the compiler: `scopeIn` is true only for a step of the contracts
-    if (!can || scope === null || !scopeIn(scope, edges) || !('edges' in scope)) return;
+    if (!can || scope === null || !scopeIn(scope, edges) || !('edges' in scope)) {
+      return;
+    }
+
     state[kind]();
     onStep(kind, scope.edges);
   };
+
   const undo = () => take('undo');
   const redo = () => take('redo');
   const save = () => void persistence.save();
+
   // the sheet's keys (zoom, select all) are not here: they are left to the system
   useEditorShortcuts({ undo, redo, save });
 

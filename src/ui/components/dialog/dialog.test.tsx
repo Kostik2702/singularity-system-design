@@ -54,6 +54,7 @@ describe('Dialog', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Open' }));
     const dialog = screen.getByRole('dialog', { name: 'Delete sheet' });
+
     expect(dialog.getAttribute('aria-describedby')).toBeTruthy();
     expect(screen.getByText('Body text')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Delete' })).toBeTruthy();
@@ -61,8 +62,10 @@ describe('Dialog', () => {
 
   it('закрывается по Esc и возвращает фокус на открывшую кнопку', async () => {
     const onOpenChange = vi.fn();
+
     render(<Example onOpenChange={onOpenChange} />);
     const opener = screen.getByRole('button', { name: 'Open' });
+
     await userEvent.click(opener);
     expect(screen.getByRole('dialog')).toBeTruthy();
     await userEvent.keyboard('{Escape}');
@@ -74,6 +77,7 @@ describe('Dialog', () => {
   it('закрывающая кнопка закрывает окно и возвращает фокус', async () => {
     render(<Example />);
     const opener = screen.getByRole('button', { name: 'Open' });
+
     await userEvent.click(opener);
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -103,12 +107,15 @@ describe('Dialog', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: 'Open' }));
     const dialog = screen.getByRole('dialog');
+
     expect(screen.queryByRole('button', { name: 'Before' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'After' })).toBeNull();
+
     for (let i = 0; i < 7; i++) {
       await userEvent.tab();
       expect(dialog.contains(document.activeElement), `Tab ${i}`).toBe(true);
     }
+
     for (let i = 0; i < 7; i++) {
       await userEvent.tab({ shift: true });
       expect(dialog.contains(document.activeElement), `Shift+Tab ${i}`).toBe(true);
@@ -118,6 +125,7 @@ describe('Dialog', () => {
   it('без описания рендерится без предупреждений', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
     render(<Dialog defaultOpen title="Only title" />);
     expect(
       screen.getByRole('dialog', { name: 'Only title' }).hasAttribute('aria-describedby'),
@@ -148,6 +156,7 @@ describe('Dialog', () => {
       </>,
     );
     const dialog = screen.getByRole('dialog', { name: 'Static' });
+
     expect(dialog.hasAttribute('aria-describedby')).toBe(true);
     expect(document.querySelector('[data-radix-focus-guard]')).toBeNull();
 
@@ -182,6 +191,7 @@ describe('Dialog', () => {
 
 function Controlled({ onOpened }: { onOpened?: () => void }) {
   const [open, setOpen] = useState(false);
+
   return (
     <>
       <Button
@@ -210,6 +220,7 @@ describe('Dialog без trigger: возврат фокуса', () => {
   it('Esc возвращает фокус на кнопку, открывшую окно', async () => {
     render(<Controlled />);
     const opener = screen.getByRole('button', { name: 'Settings' });
+
     await userEvent.click(opener);
     expect(screen.getByRole('dialog')).toBeTruthy();
     await userEvent.keyboard('{Escape}');
@@ -220,6 +231,7 @@ describe('Dialog без trigger: возврат фокуса', () => {
   it('кнопка действия возвращает фокус на кнопку, открывшую окно', async () => {
     render(<Controlled />);
     const opener = screen.getByRole('button', { name: 'Settings' });
+
     await userEvent.click(opener);
     await userEvent.click(screen.getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -229,9 +241,11 @@ describe('Dialog без trigger: возврат фокуса', () => {
   it('если элемент удалён из документа к закрытию — без ошибок', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const opener = document.createElement('button');
+
     document.body.append(opener);
     opener.focus();
     const { rerender } = render(<Dialog open title="Settings" />);
+
     expect(screen.getByRole('dialog')).toBeTruthy();
     opener.remove();
     rerender(<Dialog open={false} title="Settings" />);
@@ -245,6 +259,7 @@ describe('Dialog без trigger: возврат фокуса', () => {
 // Как в панели свойств: выбор пункта списка открывает окно «Изменить/Отмена» (SSD-267).
 function FromSelect() {
   const [pending, setPending] = useState<string | null>(null);
+
   return (
     <>
       <Select
@@ -259,7 +274,9 @@ function FromSelect() {
       <Dialog
         open={pending !== null}
         onOpenChange={(next) => {
-          if (!next) setPending(null);
+          if (!next) {
+            setPending(null);
+          }
         }}
         title="Change type"
         actions={
@@ -287,8 +304,10 @@ describe('Dialog, открытый из пункта Select: возврат фо
   it.each(closers)('%s: фокус на триггере списка, не на body', async (_name, close) => {
     render(<FromSelect />);
     const trigger = screen.getByRole('combobox', { name: 'Type' });
+
     await userEvent.click(trigger);
     const option = screen.getByRole('option', { name: 'Beta' });
+
     await userEvent.click(option);
     await waitFor(() => expect(screen.getByRole('dialog')).toBeTruthy());
     await close();
@@ -304,6 +323,7 @@ describe('Dialog size', () => {
   it('по умолчанию окно прежней ширины 384px (w-96)', () => {
     render(<Dialog {...inlineProps} />);
     const cls = screen.getByRole('dialog').className;
+
     expect(cls).toContain('w-96');
     expect(cls).not.toContain('w-150');
   });
@@ -311,6 +331,7 @@ describe('Dialog size', () => {
   it('size="lg" даёт 600px (w-150) и сохраняет max-w-full', () => {
     render(<Dialog {...inlineProps} size="lg" />);
     const cls = screen.getByRole('dialog').className;
+
     expect(cls).toContain('w-150');
     expect(cls).toContain('max-w-full');
     expect(cls).not.toContain('w-96');
@@ -348,6 +369,7 @@ describe('Dialog: длинное слово и высокое окно', () => {
   it.each(panels)('%s: панель переносит слово, которое не помещается', (_name, inline) => {
     render(<Dialog inline={inline} open title="T" />);
     const cls = screen.getByRole('dialog').className.split(' ');
+
     expect(cls).toContain('break-words');
     // Обычные слова не рвутся
     expect(cls).not.toContain('break-all');
@@ -357,6 +379,7 @@ describe('Dialog: длинное слово и высокое окно', () => {
   it.each(panels)('%s: панель не выше экрана и прокручивается целиком', (_name, inline) => {
     render(<Dialog inline={inline} open title="T" />);
     const cls = screen.getByRole('dialog').className.split(' ');
+
     expect(cls).toContain('max-h-full');
     expect(cls).toContain('overflow-y-auto');
     // Колонка не сжимает содержимое, когда окно упирается в высоту экрана
@@ -380,6 +403,7 @@ describe('Dialog: прокручивается только тело', () => {
       </Dialog>,
     );
     const panel = screen.getByRole('dialog');
+
     expect(screen.getByText('body').parentElement).toBe(panel);
     expect(classes(panel)).toContain('max-h-full');
     expect(classes(panel)).not.toContain('scroll-p-1');
@@ -393,6 +417,7 @@ describe('Dialog: прокручивается только тело', () => {
     );
     const panel = screen.getByRole('dialog');
     const body = screen.getByText('body').parentElement!;
+
     expect(body.parentElement).toBe(panel);
     expect(classes(body)).toEqual(
       expect.arrayContaining(['overflow-y-auto', 'shrink!', 'min-h-20', '-m-1', 'p-1']),

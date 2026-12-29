@@ -6,9 +6,16 @@ export type ShortcutAction =
 
 /** A field where the system owns the keys: its own undo and redo, text selection. */
 function isEditable(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) return false;
-  if (target.closest('input, textarea, select') !== null) return true;
+  if (!(target instanceof Element)) {
+    return false;
+  }
+
+  if (target.closest('input, textarea, select') !== null) {
+    return true;
+  }
+
   const editable = target.closest('[contenteditable]');
+
   return editable !== null && editable.getAttribute('contenteditable') !== 'false';
 }
 
@@ -16,8 +23,14 @@ const PHYSICAL_LETTERS: Record<string, string> = { KeyZ: 'z', KeyS: 's', KeyA: '
 
 /** The Latin letter of the key; a layout with other letters (ru, uk) is read by the physical key. */
 function letterOf(event: KeyboardEvent): string | null {
-  if (/^[a-z]$/i.test(event.key)) return event.key.toLowerCase();
-  if (!/^\p{L}$/u.test(event.key)) return null;
+  if (/^[a-z]$/i.test(event.key)) {
+    return event.key.toLowerCase();
+  }
+
+  if (!/^\p{L}$/u.test(event.key)) {
+    return null;
+  }
+
   return PHYSICAL_LETTERS[event.code] ?? null;
 }
 
@@ -26,11 +39,26 @@ function letterOf(event: KeyboardEvent): string | null {
  * for a layout that has it on another key (German `+`).
  */
 function zoomKeyOf(event: KeyboardEvent): 'zoomIn' | 'zoomOut' | 'zoomReset' | null {
-  if (event.code === 'Equal' || event.code === 'NumpadAdd') return 'zoomIn';
-  if (event.code === 'Minus' || event.code === 'NumpadSubtract') return 'zoomOut';
-  if (event.code === 'Digit0' || event.code === 'Numpad0') return 'zoomReset';
-  if (event.key === '+' || event.key === '=') return 'zoomIn';
-  if (event.key === '-') return 'zoomOut';
+  if (event.code === 'Equal' || event.code === 'NumpadAdd') {
+    return 'zoomIn';
+  }
+
+  if (event.code === 'Minus' || event.code === 'NumpadSubtract') {
+    return 'zoomOut';
+  }
+
+  if (event.code === 'Digit0' || event.code === 'Numpad0') {
+    return 'zoomReset';
+  }
+
+  if (event.key === '+' || event.key === '=') {
+    return 'zoomIn';
+  }
+
+  if (event.key === '-') {
+    return 'zoomOut';
+  }
+
   return null;
 }
 
@@ -39,9 +67,16 @@ function zoomKeyOf(event: KeyboardEvent): 'zoomIn' | 'zoomOut' | 'zoomReset' | n
  * of '+' on many layouts, but not of the others.
  */
 function zoomActionOf(event: KeyboardEvent): 'zoomIn' | 'zoomOut' | 'zoomReset' | null {
-  if (event.altKey || !(event.ctrlKey || event.metaKey)) return null;
+  if (event.altKey || !(event.ctrlKey || event.metaKey)) {
+    return null;
+  }
+
   const zoom = zoomKeyOf(event);
-  if (zoom === 'zoomIn') return zoom;
+
+  if (zoom === 'zoomIn') {
+    return zoom;
+  }
+
   return event.shiftKey ? null : zoom;
 }
 
@@ -50,9 +85,16 @@ function zoomActionOf(event: KeyboardEvent): 'zoomIn' | 'zoomOut' | 'zoomReset' 
  * but the browser would undo the field behind the window and write that back into the model.
  */
 function nativeHistoryUnderOverlay(event: KeyboardEvent): boolean {
-  if (event.altKey || !(event.ctrlKey || event.metaKey)) return false;
+  if (event.altKey || !(event.ctrlKey || event.metaKey)) {
+    return false;
+  }
+
   const letter = letterOf(event);
-  if (letter !== 'z' && letter !== 'y') return false;
+
+  if (letter !== 'z' && letter !== 'y') {
+    return false;
+  }
+
   return !isEditable(event.target) && isOverlayOpen();
 }
 
@@ -62,20 +104,48 @@ function nativeHistoryUnderOverlay(event: KeyboardEvent): boolean {
  * is left to the system while the focus is in a field, and does not touch the sheet under a modal window.
  */
 export function shortcutFor(event: KeyboardEvent): ShortcutAction | null {
-  if (event.altKey) return null;
+  if (event.altKey) {
+    return null;
+  }
+
   const withCommandKey = event.ctrlKey || event.metaKey;
   const letter = withCommandKey ? letterOf(event) : null;
-  if (letter === 's') return event.shiftKey ? null : 'save';
-  const isFit = !withCommandKey && event.shiftKey && event.code === 'Digit1';
-  if (!withCommandKey && !isFit) return null;
-  if (isEditable(event.target) || isOverlayOpen()) return null;
-  if (isFit) return 'zoomFit';
 
-  if (letter === 'z') return event.shiftKey ? 'redo' : 'undo';
+  if (letter === 's') {
+    return event.shiftKey ? null : 'save';
+  }
+
+  const isFit = !withCommandKey && event.shiftKey && event.code === 'Digit1';
+
+  if (!withCommandKey && !isFit) {
+    return null;
+  }
+
+  if (isEditable(event.target) || isOverlayOpen()) {
+    return null;
+  }
+
+  if (isFit) {
+    return 'zoomFit';
+  }
+
+  if (letter === 'z') {
+    return event.shiftKey ? 'redo' : 'undo';
+  }
+
   // Cmd+Y is not redo: it is Ctrl+Y that every platform knows
-  if (letter === 'y') return event.ctrlKey && !event.metaKey && !event.shiftKey ? 'redo' : null;
-  if (letter === 'a') return event.shiftKey ? null : 'selectAll';
-  if (letter !== null) return null;
+  if (letter === 'y') {
+    return event.ctrlKey && !event.metaKey && !event.shiftKey ? 'redo' : null;
+  }
+
+  if (letter === 'a') {
+    return event.shiftKey ? null : 'selectAll';
+  }
+
+  if (letter !== null) {
+    return null;
+  }
+
   return zoomActionOf(event);
 }
 
@@ -87,31 +157,48 @@ export function shortcutFor(event: KeyboardEvent): ShortcutAction | null {
  */
 export function useEditorShortcuts(handlers: Partial<Record<ShortcutAction, () => void>>) {
   const latest = useRef(handlers);
+
   useEffect(() => {
     latest.current = handlers;
   });
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const action = shortcutFor(event);
+
       if (action === null) {
         // the browser and the webview zoom the whole page with these keys, in a field and under a dialog too
-        if (zoomActionOf(event) !== null || nativeHistoryUnderOverlay(event))
+        if (zoomActionOf(event) !== null || nativeHistoryUnderOverlay(event)) {
           event.preventDefault();
+        }
+
         return;
       }
+
       const handler = latest.current[action];
-      if (handler === undefined) return;
+
+      if (handler === undefined) {
+        return;
+      }
+
       event.preventDefault();
       handler();
     };
+
     // The browser's undo stack is one for the whole document, and a history step aims at the field where
     // the step was made, not at the focused one; it would move the focus there and write that field to the model.
     const onBeforeInput = (event: InputEvent) => {
-      if (event.inputType !== 'historyUndo' && event.inputType !== 'historyRedo') return;
-      if (event.target !== document.activeElement) event.preventDefault();
+      if (event.inputType !== 'historyUndo' && event.inputType !== 'historyRedo') {
+        return;
+      }
+
+      if (event.target !== document.activeElement) {
+        event.preventDefault();
+      }
     };
+
     window.addEventListener('keydown', onKeyDown);
     document.addEventListener('beforeinput', onBeforeInput, true);
+
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('beforeinput', onBeforeInput, true);

@@ -14,6 +14,7 @@ const flow = vi.hoisted(() => ({ props: null as unknown }));
 
 vi.mock('@xyflow/react', async (importOriginal) => {
   const { withCapturedReactFlow } = await import('./fixtures-dom');
+
   return withCapturedReactFlow(await importOriginal<typeof import('@xyflow/react')>(), flow);
 });
 
@@ -31,8 +32,10 @@ afterEach(() => {
 /** Draws the sheet over the sample schema, then runs `change` on the store: the sheet is already open. */
 function openThenChange(change: (store: EditorStore) => void): EditorStore {
   const store = mountSheet();
+
   expect(flow.props).not.toBeNull();
   act(() => change(store));
+
   return store;
 }
 
@@ -45,6 +48,7 @@ const addNode = (store: EditorStore, id: string, type = 'service') =>
 describe('Canvas handlers see the schema of the event, not of the opening', () => {
   it('onConnect adds the edge to a node that was added after the sheet opened', () => {
     const store = openThenChange((s) => addNode(s, 'n_new'));
+
     act(() =>
       handlers().onConnect?.({
         source: 'n_ui',
@@ -54,6 +58,7 @@ describe('Canvas handlers see the schema of the event, not of the opening', () =
       }),
     );
     const edges = store.getState().schema.edges;
+
     expect(edges).toHaveLength(2);
     expect(edges[1]).toMatchObject({ from: { node: 'n_ui' }, to: { node: 'n_new' } });
   });
@@ -61,6 +66,7 @@ describe('Canvas handlers see the schema of the event, not of the opening', () =
   it('onConnectEnd adds the edge when a drag ends on the body of a node that was added after opening', () => {
     const store = openThenChange((s) => addNode(s, 'n_new'));
     const body = document.createElement('div');
+
     body.dataset.nodeId = 'n_new';
     // the node under the pointer is the one the browser lists at the point of the release; jsdom
     // has no `elementsFromPoint`
@@ -69,6 +75,7 @@ describe('Canvas handlers see the schema of the event, not of the opening', () =
       value: () => [body],
     });
     const event = new MouseEvent('mouseup', { clientX: 10, clientY: 10 });
+
     try {
       act(() =>
         handlers().onConnectEnd?.(event, {
@@ -79,7 +86,9 @@ describe('Canvas handlers see the schema of the event, not of the opening', () =
     } finally {
       Reflect.deleteProperty(document, 'elementsFromPoint');
     }
+
     const edges = store.getState().schema.edges;
+
     expect(edges).toHaveLength(2);
     expect(edges[1]).toMatchObject({ from: { node: 'n_ui' }, to: { node: 'n_new' } });
   });
@@ -111,6 +120,7 @@ describe('Canvas handlers see the schema of the event, not of the opening', () =
     const changes = [
       { type: 'position', id: 'n_new', position: { x: 80, y: 40 }, dragging: false },
     ];
+
     act(() =>
       handlers().onNodesChange?.({ toArray: () => changes } as unknown as Parameters<
         NonNullable<ReactFlowProps['onNodesChange']>
@@ -127,6 +137,7 @@ describe('Canvas handlers see the schema of the event, not of the opening', () =
       }),
     );
     const before = handlers().onBeforeDelete;
+
     await act(async () => {
       await before?.({ nodes: [], edges: [{ id: 'e_new' }] } as unknown as Parameters<
         NonNullable<typeof before>

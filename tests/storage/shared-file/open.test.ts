@@ -28,14 +28,19 @@ afterEach(cleanup);
 
 async function openWith(w: World) {
   const tap = new Tap(w.inner);
+
   return { tap, answer: await openProject(tap, w.dir) };
 }
+
 async function listWith(w: World) {
   const tap = new Tap(w.inner);
   const all = ok(await listProjects(tap, w.root));
+
   expect(all).toHaveLength(1);
+
   return { tap, listed: all[0]! };
 }
+
 const codeOf = (one: OpenResult | ProjectListing): string | undefined =>
   'error' in one ? one.error.code : undefined;
 const readsInSchemas = (tap: Tap): string[] =>
@@ -49,16 +54,23 @@ describe.each(KINDS)('%s', (kind) => {
     'S-1 the sheet of %s is in the file: its entry stays in its place',
     async (_l, inside, left, out) => {
       const w = await broken({ kind, inside });
+
       await putContracts(w, inside);
       const { answer } = await openWith(w);
+
       expect(answer).toMatchObject({
         ok: true,
         shared: [{ file: SHARED, kept: inside.name, removed: [out.name] }],
       });
       const one = await w.open();
+
       expect(namesIn(one)).toEqual(left.map((s) => s.name));
       expect(one.project.manifest.schemas).toEqual(left.map(entryOf));
-      for (const { id } of left) expect(ok(await one.load(id)).nodes[0]!.name).toBe(`Of ${id}`);
+
+      for (const { id } of left) {
+        expect(ok(await one.load(id)).nodes[0]!.name).toBe(`Of ${id}`);
+      }
+
       expect(ok(await one.loadContracts(inside.id))).toEqual({
         kind: 'ours',
         doc: contractsOf(inside.id),
@@ -98,11 +110,13 @@ describe.each(KINDS)('%s', (kind) => {
     ],
   ])('S-4 the owner is not seen, %s: corrupt, every file whole', async (_l, arrange, entries) => {
     const w = await broken({ kind, entries });
+
     await arrange(w);
     const before = await w.snap();
     const { answer } = await openWith(w);
     const { listed } = await listWith(w);
-    for (const one of [answer, listed])
+
+    for (const one of [answer, listed]) {
       expect(one).toMatchObject({
         error: {
           code: 'corrupt',
@@ -112,11 +126,14 @@ describe.each(KINDS)('%s', (kind) => {
           ]) as unknown,
         },
       });
+    }
+
     expect(await w.snap()).toEqual(before);
   });
 
   it('S-4 the control: the owner comes back, and the same project opens', async () => {
     const w = await broken({ kind, entries: [{ ...X, id: '123' }, Z, Y] });
+
     for (const inside of [null, '<<<<', sheet(Y, { id: 123 }), { id: 'constructor' }]) {
       await put(w, inside);
       expect((await openWith(w)).answer.ok).toBe(false);
@@ -132,6 +149,7 @@ const many = (n: number, one: Seed, file = SHARED) =>
 describe('S-2 more entries and more shared files', () => {
   const W = seed('sch_w', 'Склад', SHARED);
   const [A, B] = [seed('sch_a', 'A', 'schemas/a.json'), seed('sch_b', 'B', 'schemas/a.json')];
+
   it.each<[string, readonly Seed[], string[], object[]]>([
     [
       'three of one file, the owner in the middle',
@@ -168,21 +186,33 @@ describe('S-2 more entries and more shared files', () => {
     ],
   ])('%s', async (_l, entries, left, shared) => {
     const w = await broken({ entries });
-    if (entries.includes(A)) await w.put(A.file, sheet(B));
+
+    if (entries.includes(A)) {
+      await w.put(A.file, sheet(B));
+    }
+
     const { answer } = await openWith(w);
+
     expect(answer).toMatchObject({ ok: true, shared });
     expect((answer as OpenResult).shared).toHaveLength(shared.length);
     const one = await w.open();
+
     expect(idsIn(one)).toEqual(left);
+
     // every one of them opens with what is its own
-    for (const id of left) expect(ok(await one.load(id)).nodes[0]!.name).toBe(`Of ${id}`);
+    for (const id of left) {
+      expect(ok(await one.load(id)).nodes[0]!.name).toBe(`Of ${id}`);
+    }
+
     const { listed } = await listWith(w);
+
     expect(listed).toMatchObject({ manifest: { schemas: left.map((id) => ({ id })) } });
   });
 
   it('entries of X.json and x.json alone are no damage (G-4)', async () => {
     const w = await broken({ entries: [X, Z, { ...Y, file: 'schemas/X.json' }], inside: X });
     const { tap, answer } = await openWith(w);
+
     expect(answer).not.toHaveProperty('shared');
     expect(answer).toMatchObject({ value: { manifest: { schemas: { length: 3 } } } });
     expect(readsInSchemas(tap)).toEqual([]);
@@ -200,6 +230,7 @@ describe('S-3 only the id is asked of the shared file', () => {
     layout,
     'x-big': 'ы'.repeat(2_700_000),
   };
+
   it.each<[string, string, string?]>([
     ['starts with a BOM', `\uFEFF${sheet(Y)}`],
     ['is over 5 MB, the key `id` the last', text({ ...big, id: Y.id })],
@@ -213,16 +244,23 @@ describe('S-3 only the id is asked of the shared file', () => {
     ],
     ['is of a newer format', sheet(Y, { formatVersion: 99 }), 'newer_version'],
   ])('%s', async (label, content, refusal) => {
-    if (label.includes('5 MB')) expect(Buffer.byteLength(content)).toBeGreaterThan(5_000_000);
+    if (label.includes('5 MB')) {
+      expect(Buffer.byteLength(content)).toBeGreaterThan(5_000_000);
+    }
+
     const w = await broken({ inside: content });
     const one = await w.open();
+
     expect(idsIn(one)).toEqual([Z.id, Y.id]);
     const y = await one.load(Y.id);
-    if (refusal === undefined) expect(ok(y).id).toBe(Y.id);
-    else {
+
+    if (refusal === undefined) {
+      expect(ok(y).id).toBe(Y.id);
+    } else {
       expect(y).toMatchObject({ ok: false, error: { code: refusal, path: w.path(SHARED) } });
       expect((y as { error: { formatErrors: unknown[] } }).error.formatErrors).not.toEqual([]);
     }
+
     expect(ok(await one.load(Z.id)).nodes[0]!.name).toBe(`Of ${Z.id}`);
   });
 });
@@ -243,12 +281,14 @@ describe('S-5 the shared file cannot be read: io, never "damaged", and asked aga
     const w = await broken();
     const before = await w.snap();
     const tap = new Tap(w.inner);
+
     tap.break('readBytes', SHARED);
     tap.break('readText', SHARED);
     expect(await act(tap, w)).toMatchObject(answer);
     expect(await w.snap()).toEqual(before);
     tap.mend();
     const good = await act(tap, w);
+
     expect(good).not.toHaveProperty('error');
     expect(await w.snap()).toEqual(before);
   });
@@ -257,6 +297,7 @@ describe('S-5 the shared file cannot be read: io, never "damaged", and asked aga
     const w = await broken();
     const one = await w.open();
     const before = await w.snap();
+
     one.st.break('readBytes', SHARED);
     expect(await one.create('N')).toMatchObject({
       ok: false,
@@ -273,6 +314,7 @@ describe('S-6 a shared file beside another damage is not repaired', () => {
   const raw = (w: World, change: (all: Record<string, unknown>) => object) => async () =>
     w.put('project.json', text(change(await w.raw())));
   const OUT = 'schemas/../x.json';
+
   it.each<[string, readonly Seed[], ((w: World) => Promise<unknown>) | null, string]>([
     ['the entry of Y twice', [X, Z, Y, Y], null, 'corrupt'],
     [
@@ -319,12 +361,14 @@ describe('S-6 a shared file beside another damage is not repaired', () => {
     ],
   ])('%s', async (_l, entries, arrange, code) => {
     const w = await broken({ entries: [X, Z, Y] });
+
     await w.put('x.json', sheet(Y));
     await w.edit(() => entries.map(entryOf) as never);
     await arrange?.(w);
     const before = await w.snap();
     const { tap, answer } = await openWith(w);
     const { tap: of, listed } = await listWith(w);
+
     expect([codeOf(answer), codeOf(listed)]).toEqual([code, code]);
     expect(await w.snap()).toEqual(before);
     expect([...readsInSchemas(tap), ...readsInSchemas(of)]).toEqual([]);
@@ -333,6 +377,7 @@ describe('S-6 a shared file beside another damage is not repaired', () => {
 
   it('the control: the same journal sees the read of a project that is repaired', async () => {
     const w = await broken();
+
     expect(readsInSchemas((await openWith(w)).tap)).toEqual([w.path(SHARED)]);
     expect(readsInSchemas((await listWith(w)).tap)).toEqual([w.path(SHARED)]);
   });
@@ -341,8 +386,10 @@ describe('S-6 a shared file beside another damage is not repaired', () => {
 it('S-9 the list: the broken project keeps its place by date, with the schemas that stay', async () => {
   const A = seed('sch_a', 'A', 'schemas/a.json');
   const w = await broken({ entries: [X, A, Z, Y, { ...A, id: 'sch_b' }] });
+
   await w.put(A.file, sheet(A));
   const older = w.inner.join(w.root, 'older');
+
   await w.inner.mkdir(older);
   await w.inner.writeText(
     w.inner.join(older, 'project.json'),
@@ -355,6 +402,7 @@ it('S-9 the list: the broken project keeps its place by date, with the schemas t
     }),
   );
   const all = ok(await listProjects(new Tap(w.inner), w.root));
+
   expect(all.map((p) => 'manifest' in p && [p.manifest.name, p.manifest.schemas.length])).toEqual([
     ['Proj', 3],
     ['Older', 0],

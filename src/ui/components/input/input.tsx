@@ -12,6 +12,7 @@ export type InputProps = Omit<ComponentProps<'input'>, 'children'> & {
 export function Input({ label, hideLabel = false, id, className, ...rest }: InputProps) {
   const autoId = useId();
   const inputId = id ?? autoId;
+
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor={inputId} className={hideLabel ? 'sr-only' : 'text-caption text-muted'}>

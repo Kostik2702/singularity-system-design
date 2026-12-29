@@ -22,12 +22,14 @@ function setup(autosave: boolean, save?: (schema: SchemaFile) => Promise<unknown
     getAutosave: () => autosave,
   });
   const edit = (name: string) => store.getState().dispatch({ type: 'renameSchema', name });
+
   return { store, p, write, written, edit };
 }
 
 describe('saveAll', () => {
   it('nothing unsaved: true, and nothing is written', async () => {
     const { p, write } = setup(false);
+
     expect(await p.saveAll()).toBe(true);
     expect(write).not.toHaveBeenCalled();
     p.dispose();
@@ -35,6 +37,7 @@ describe('saveAll', () => {
 
   it('autosave off: writes the unsaved schema, which flush alone would leave', async () => {
     const { p, written, edit } = setup(false);
+
     edit('v1');
     await p.flush();
     expect(p.hasUnsavedChanges()).toBe(true);
@@ -48,6 +51,7 @@ describe('saveAll', () => {
 
   it('autosave on, the quiet period not over: one write, of the latest state', async () => {
     const { p, written, edit } = setup(true);
+
     edit('v1');
     edit('v2');
 
@@ -62,8 +66,10 @@ describe('saveAll', () => {
       release = resolve;
     });
     const { p, written, edit } = setup(true, () => held);
+
     edit('v1');
     const saving = p.saveAll();
+
     await Promise.resolve();
     edit('v2');
     release();
@@ -75,6 +81,7 @@ describe('saveAll', () => {
 
   it('a failed write: false, the error stays, the schema stays unsaved', async () => {
     const { p, edit } = setup(false, () => Promise.reject(new Error('disk gone')));
+
     edit('v1');
 
     expect(await p.saveAll()).toBe(false);
@@ -86,6 +93,7 @@ describe('saveAll', () => {
 
   it('autosave on and the write fails: the repeat by save() is made, then false', async () => {
     const { p, write, edit } = setup(true, () => Promise.reject(new Error('disk gone')));
+
     edit('v1');
 
     expect(await p.saveAll()).toBe(false);
@@ -99,6 +107,7 @@ describe('saveAll', () => {
     const { p, written, edit } = setup(false, () =>
       fail ? Promise.reject(new Error('disk gone')) : Promise.resolve(),
     );
+
     edit('v1');
     expect(await p.saveAll()).toBe(false);
 

@@ -8,6 +8,7 @@ import { renderJsonSchemas } from './json-schema';
 describe('generated JSON Schema files', () => {
   it('schema/ matches the generator output (run `npm run gen:schema` after changing the Zod schemas)', () => {
     const generated = renderJsonSchemas();
+
     expect(Object.keys(generated).sort()).toEqual([
       'contracts.schema.json',
       'project.schema.json',
@@ -23,10 +24,12 @@ describe('generated JSON Schema files', () => {
       required: string[];
       properties: Record<string, unknown>;
     };
+
     expect(s.required).toEqual(
       expect.arrayContaining(['formatVersion', 'id', 'kind', 'name', 'nodes', 'edges', 'layout']),
     );
     const p = JSON.parse(projectOnDisk) as { required: string[] };
+
     expect(p.required).toEqual(
       expect.arrayContaining(['formatVersion', 'id', 'name', 'createdAt', 'updatedAt', 'schemas']),
     );
@@ -55,6 +58,7 @@ describe('JSON Schema and an edge from a node to itself', () => {
 
   it('still refuses an edge without an end (control: the check can say no)', () => {
     const broken = file('n_srv', 'n_srv') as { edges: { to?: unknown }[] };
+
     delete broken.edges[0]!.to;
     expect(validate(broken)).toBe(false);
   });
@@ -86,6 +90,7 @@ describe('contracts.schema.json', () => {
     expect(validate(file())).toBe(true);
     expect(validate({ ...file(), futureKey: 1 })).toBe(true);
     const withFuture = file();
+
     Object.assign(withFuture.edges.e_auth[0]!, { futureKey: [1] });
     expect(validate(withFuture)).toBe(true);
   });
@@ -101,15 +106,18 @@ describe('contracts.schema.json', () => {
         { id: 'c6', form: 'http', method: 'GET', path: '/' },
       ],
     };
+
     expect(validate({ ...file(), edges })).toBe(true);
   });
 
   it('refuses what the full schema refuses (control: it can say no)', () => {
     const noMethod = file();
+
     delete (noMethod.edges.e_auth[0] as { method?: string }).method;
     expect(validate(noMethod)).toBe(false);
     expect(validate({ ...file(), formatVersion: 2 })).toBe(false);
     const unknownForm = file();
+
     unknownForm.edges.e_auth[0]!.form = 'graphql';
     expect(validate(unknownForm)).toBe(false);
   });
@@ -155,6 +163,7 @@ describe('schema.schema.json and the index of contracts', () => {
       };
     };
     const edge = s.properties.edges.items;
+
     expect(edge.properties.contractCount).toMatchObject({ type: 'integer', minimum: 1 });
     expect(edge.required).not.toContain('contractCount');
   });

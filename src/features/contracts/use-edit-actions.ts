@@ -57,13 +57,21 @@ export function useEditActions(
   // `rev` - отметка документа после присоединения: ниже неё шаг отменён и уведомления нет (SSD-813, G-9).
   const [joined, setJoined] = useState<{ id: string; rev: number } | null>(null);
   const state = () => store.getState();
-  if (joined !== null && state().contractsRev < joined.rev) setJoined(null);
+
+  if (joined !== null && state().contractsRev < joined.rev) {
+    setJoined(null);
+  }
 
   const run = (command: ContractCommand): boolean => {
     const result = state().dispatch(command);
-    if (!result.ok) announce(t('editFailed'));
+
+    if (!result.ok) {
+      announce(t('editFailed'));
+    }
+
     return result.ok;
   };
+
   const copiesIn = (
     groups: readonly QueueMessageGroup[] | null | undefined,
     edgeId: string,
@@ -71,17 +79,26 @@ export function useEditActions(
   ): Copies => groupOfRecord(groups ?? [], edgeId, contractId)?.copies ?? [];
   const docOf = () => {
     const phase = state().contracts;
+
     return phase.kind === 'ready' ? phase.doc : null;
   };
+
   const copiesNow = (edgeId: string, contractId: string): Copies => {
     const doc = docOf();
-    if (slice.queue === null || doc === null) return [];
+
+    if (slice.queue === null || doc === null) {
+      return [];
+    }
+
     return copiesIn(queueMessages(state().schema, doc, slice.queue.id), edgeId, contractId);
   };
+
   const linksOf = (edgeId: string, contractId: string): number => {
     const doc = docOf();
+
     return doc === null ? 1 : usageCount(state().schema, doc, edgeId, contractId);
   };
+
   // Группы среза посчитаны по документу и схеме этой отрисовки. Пока оба те же, копии «до» берутся из них: один
   // `queueMessages` на команду. Между двумя командами одной отрисовки (черновик, затем «Удалить») - из стора (G-15).
   const sliceDoc = docOf();
@@ -95,26 +112,37 @@ export function useEditActions(
   const undo = (restores?: AnnouncementAction['restores']): AnnouncementAction => {
     const { contractsRev, schemaRev } = state();
     const stands = () => state().contractsRev === contractsRev && state().schemaRev === schemaRev;
+
     return {
       label: t('undo'),
       stands,
       ...(restores === undefined ? {} : { restores }),
       run: () => {
-        if (!stands() || latest.current.historyHeld?.()) return false;
+        if (!stands() || latest.current.historyHeld?.()) {
+          return false;
+        }
+
         state().undo();
+
         return true;
       },
     };
   };
+
   // Слияние - записей группы стало больше; в тексте - другие связи присоединившихся записей, но не меньше 1:
   // слияние внутри одной связи тоже объявляется (SSD-815, G-9).
   const announceMerged = (before: Copies, after: Copies, edgeId: string) => {
-    if (before.length === 0 || after.length <= before.length) return;
+    if (before.length === 0 || after.length <= before.length) {
+      return;
+    }
+
     const was = new Set(before.map(recordKey));
     const links = new Set(after.filter((c) => !was.has(recordKey(c))).map((c) => c.edgeId));
+
     links.delete(edgeId);
     announce(t('queue.merged', { count: Math.max(1, links.size) }), undo());
   };
+
   const announceJoined = (id: string) => {
     setJoined({ id, rev: state().contractsRev });
     announce(t('queue.joined'));
@@ -128,8 +156,15 @@ export function useEditActions(
   ): boolean => {
     const counting = edge.queueEnd !== null;
     const before = counting ? copiesBefore(edge.id, contractId) : [];
-    if (!run(command)) return false;
-    if (counting) announceMerged(before, copiesNow(edge.id, contractId), edge.id);
+
+    if (!run(command)) {
+      return false;
+    }
+
+    if (counting) {
+      announceMerged(before, copiesNow(edge.id, contractId), edge.id);
+    }
+
     return true;
   };
 
@@ -138,11 +173,13 @@ export function useEditActions(
     const doc = docOf();
     const list = (doc === null ? [] : contractsOf(doc, edgeId)) as readonly (Raw | null)[];
     const entries = Object.entries(list.find((c) => c?.['id'] === contractId) ?? {});
+
     return JSON.stringify(entries.filter(([key]) => key !== 'name' && key !== 'channel'));
   };
 
   const duplicatePlaces = (edgeId: string) => {
     const doc = docOf();
+
     return doc === null ? null : duplicateMessageIds(doc, edgeId);
   };
 
@@ -161,6 +198,7 @@ export function useEditActions(
     historyHeld,
   };
   const latest = useRef(api);
+
   useLayoutEffect(() => {
     latest.current = api;
   });
@@ -170,6 +208,7 @@ export function useEditActions(
       id: edgeId,
       queueEnd: latest.current.slice.edges.find((e) => e.id === edgeId)?.queueEnd ?? null,
     });
+
     return {
       set: (path, value) => {
         latest.current.runCounting(
@@ -202,14 +241,21 @@ export function useEditActions(
       // Переименование и подстановка описания - одна команда и один шаг истории (SSD-813, FR-1).
       fixMessage: (path, value) => {
         const now = latest.current;
+
         now.setJoined(null);
         const before = now.copiesBefore(edgeId, contractId);
         const content = now.contentOf(edgeId, contractId);
-        if (!now.run({ type: CONTRACT_COMMAND.joinQueueMessage, ...ids, path, value })) return;
-        if (now.contentOf(edgeId, contractId) !== content) {
-          now.announceJoined(contractId);
+
+        if (!now.run({ type: CONTRACT_COMMAND.joinQueueMessage, ...ids, path, value })) {
           return;
         }
+
+        if (now.contentOf(edgeId, contractId) !== content) {
+          now.announceJoined(contractId);
+
+          return;
+        }
+
         now.announceMerged(before, now.copiesNow(edgeId, contractId), edgeId);
       },
     };
@@ -218,7 +264,10 @@ export function useEditActions(
   return {
     commandsFor,
     dataFor(row, edge) {
-      if (!row.read.known || row.duplicateId) return null;
+      if (!row.read.known || row.duplicateId) {
+        return null;
+      }
+
       const raw = row.read.contract as unknown as Raw;
       const contractId = row.contractId;
       const group =
@@ -227,6 +276,7 @@ export function useEditActions(
           : (groupOfRecord(slice.queue?.groups ?? [], edge.id, contractId) ?? null);
       const end = edge.queueEnd;
       const participant = end === 'from' ? edge.to : edge.from;
+
       return {
         edge,
         contractId,
@@ -250,22 +300,34 @@ export function useEditActions(
     },
     addContract(edge) {
       const graphEdge = slice.graph.edges.find((e) => e.id === edge.id);
-      if (graphEdge === undefined) return null;
+
+      if (graphEdge === undefined) {
+        return null;
+      }
+
       const form = formOfEdgeType(edge.type);
       const contract = CONTRACT_FORMS[form].create({
         edge: graphEdge,
         queueEnd: edge.queueEnd,
         newId: () => newId(ID_PREFIX.contract),
       });
+
       return run({ type: CONTRACT_COMMAND.addContract, edgeId: edge.id, contract })
         ? contract.id
         : null;
     },
     addMessage(edge, source) {
-      if (source === null) return this.addContract(edge);
-      if (edge.queueEnd === null) return null;
+      if (source === null) {
+        return this.addContract(edge);
+      }
+
+      if (edge.queueEnd === null) {
+        return null;
+      }
+
       const id = newId(ID_PREFIX.contract);
       const role = queueRole('forward', edge.queueEnd);
+
       return run({
         type: CONTRACT_COMMAND.attachQueueMessage,
         edgeId: edge.id,
@@ -290,12 +352,16 @@ export function useEditActions(
         edge,
         contractId,
       );
+
       return ok ? id : null;
     },
     remove(edge, contractId) {
-      if (!run({ type: CONTRACT_COMMAND.removeContract, edgeId: edge.id, contractId }))
+      if (!run({ type: CONTRACT_COMMAND.removeContract, edgeId: edge.id, contractId })) {
         return false;
+      }
+
       announce(t('announce.deleted'), undo({ edgeId: edge.id, contractId }));
+
       return true;
     },
     move(edge, contractId, to) {
@@ -315,6 +381,7 @@ export function useEditActions(
                 edges: Object.fromEntries(
                   Object.keys(contracts.doc.edges).map((edgeId) => {
                     const reads = readEdgeContracts(contracts.doc, edgeId);
+
                     return [
                       edgeId,
                       contractsOf(contracts.doc, edgeId).filter(
@@ -326,6 +393,7 @@ export function useEditActions(
               },
               slice.queue.id,
             );
+
       return groups.filter(
         (g) => g.key.name.trim() !== '' && g.copies.some((c) => c.edgeId !== edge.id),
       );

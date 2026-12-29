@@ -29,14 +29,20 @@ export function leftoverTempDirs(): string[] {
 export async function createMemoryBackend(): Promise<Backend> {
   const adapter = new MemoryStorage();
   const root = '/work';
+
   await adapter.mkdir(root);
   const walk = async (dir: string, prefix: string, out: Map<string, string>): Promise<void> => {
     for (const entry of await adapter.list(dir)) {
       const full = adapter.join(dir, entry.name);
-      if (entry.kind === 'dir') await walk(full, `${prefix}${entry.name}/`, out);
-      else out.set(`${prefix}${entry.name}`, await adapter.readText(full));
+
+      if (entry.kind === 'dir') {
+        await walk(full, `${prefix}${entry.name}/`, out);
+      } else {
+        out.set(`${prefix}${entry.name}`, await adapter.readText(full));
+      }
     }
   };
+
   return {
     name: 'memory',
     adapter,
@@ -44,7 +50,9 @@ export async function createMemoryBackend(): Promise<Backend> {
     readRaw: (file) => adapter.readText(file),
     tree: async (dir) => {
       const out = new Map<string, string>();
+
       await walk(dir, '', out);
+
       return out;
     },
     cleanup: async () => {},
@@ -55,14 +63,20 @@ export async function createDiskBackend(
   adapter: StorageAdapter = new NodeFsAdapter(),
 ): Promise<Backend> {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ssd42-'));
+
   created.push(root);
   const walk = async (dir: string, prefix: string, out: Map<string, string>): Promise<void> => {
     for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) await walk(full, `${prefix}${entry.name}/`, out);
-      else out.set(`${prefix}${entry.name}`, await fs.readFile(full, 'utf8'));
+
+      if (entry.isDirectory()) {
+        await walk(full, `${prefix}${entry.name}/`, out);
+      } else {
+        out.set(`${prefix}${entry.name}`, await fs.readFile(full, 'utf8'));
+      }
     }
   };
+
   return {
     name: 'disk',
     adapter,
@@ -70,7 +84,9 @@ export async function createDiskBackend(
     readRaw: (file) => fs.readFile(file, 'utf8'),
     tree: async (dir) => {
       const out = new Map<string, string>();
+
       await walk(dir, '', out);
+
       return out;
     },
     cleanup: async () => {
@@ -91,6 +107,7 @@ export async function createBackend(
   wrap?: (inner: StorageAdapter) => StorageAdapter,
 ): Promise<Backend> {
   const base = name === 'memory' ? await createMemoryBackend() : await createDiskBackend();
+
   return wrap ? { ...base, adapter: wrap(base.adapter) } : base;
 }
 
@@ -102,6 +119,7 @@ export async function createBackend(
 export function failWriteAt(storage: ScriptedStorage, k: number): void {
   let seen = 0;
   const kth = () => (seen += 1) === k;
+
   storage.failOn('writeText', kth);
   storage.failOn('writeBytes', kth);
 }
@@ -137,9 +155,16 @@ export class SchemaWriteGate extends ScriptedStorage {
   /** Отпускает самую раннюю удержанную запись; `fail` — она падает, а не пишется. */
   releaseNext(fail = false): void {
     const next = this.waiting.shift();
-    if (next === undefined) throw new Error('no held write to release');
-    if (fail) next.fail();
-    else next.release();
+
+    if (next === undefined) {
+      throw new Error('no held write to release');
+    }
+
+    if (fail) {
+      next.fail();
+    } else {
+      next.release();
+    }
   }
 
   held(): number {
@@ -154,13 +179,19 @@ export class SchemaWriteGate extends ScriptedStorage {
   override async writeText(path: string, text: string): Promise<void> {
     this.active += 1;
     this.maxActive = Math.max(this.maxActive, this.active);
+
     try {
       if (path === this.watched) {
         this.attempts.push(text);
+
         // отказ, назначенный failNext, срабатывает раньше удержания: удержание ему не готовим
-        if (this.failing > 0) this.failing -= 1;
-        else if (this.holding) this.waiting.push(this.hold('writeText', (p) => p === this.watched));
+        if (this.failing > 0) {
+          this.failing -= 1;
+        } else if (this.holding) {
+          this.waiting.push(this.hold('writeText', (p) => p === this.watched));
+        }
       }
+
       await super.writeText(path, text);
       this.done.push({ path, text });
     } finally {

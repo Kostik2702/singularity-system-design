@@ -28,9 +28,17 @@ const docOf = (schemaId: string, name: string, edgeCount = 5): ContractsFile => 
 async function setup() {
   const storage = new MemoryStorage();
   const created = await createProject(storage, '/projects', 'P', { now: () => new Date(0) });
-  if (!created.ok) throw new Error('project');
+
+  if (!created.ok) {
+    throw new Error('project');
+  }
+
   const made = await createSchema(storage, created.value, 'S', { now: () => new Date(0) });
-  if (!made.ok) throw new Error('schema');
+
+  if (!made.ok) {
+    throw new Error('schema');
+  }
+
   const { project, schema } = made.value;
   const cPath = '/projects/p/schemas/s.contracts.json';
 
@@ -49,14 +57,22 @@ async function setup() {
     linkedHalfSaved: false,
     markSaved: (part) => {
       marked.push(part);
-      if (part === 'contracts') set({ contractsDirty: false });
+
+      if (part === 'contracts') {
+        set({ contractsDirty: false });
+      }
     },
   };
   const set = (patch: Partial<PersistableState>) => {
     const prev = state;
+
     state = { ...state, ...patch };
-    for (const l of [...listeners]) l(state, prev);
+
+    for (const l of [...listeners]) {
+      l(state, prev);
+    }
   };
+
   const store: PersistableStore = {
     getState: () => state,
     subscribe: (l) => (listeners.add(l), () => listeners.delete(l)),
@@ -73,10 +89,14 @@ async function setup() {
     saveContracts: async (doc) => {
       markedAtWriteStart.push(marked.length);
       const result = await saveContracts(storage, project, schema.id, doc, { kind: 'absent' });
-      if (!result.ok) throw new Error(result.error.code);
+
+      if (!result.ok) {
+        throw new Error(result.error.code);
+      }
     },
     getAutosave: () => false,
   });
+
   return {
     storage,
     cPath,
@@ -92,6 +112,7 @@ async function setup() {
 /** Every read of the clock moves it by 10 ms: each entry of `edges` fills a slice. */
 const slowClock = (): void => {
   let now = 0;
+
   vi.spyOn(performance, 'now').mockImplementation(() => (now += 10));
 };
 
@@ -102,12 +123,19 @@ describe('a sliced write of the contracts and the revision of the part', () => {
       await setup();
     const diskAfterFirstWrite: string[] = [];
     let yields = 0;
+
     (globalThis as { scheduler?: unknown }).scheduler = {
       yield: async () => {
         yields += 1;
-        if (yields === 2) editContracts('v1');
+
+        if (yields === 2) {
+          editContracts('v1');
+        }
+
         // the first write is over when the second one starts: what was on disk by then is its text
-        if (yields === 6) diskAfterFirstWrite.push(await storage.readText(cPath));
+        if (yields === 6) {
+          diskAfterFirstWrite.push(await storage.readText(cPath));
+        }
       },
     };
 
@@ -125,9 +153,11 @@ describe('a sliced write of the contracts and the revision of the part', () => {
     slowClock();
     const { storage, cPath, p, marked, schemaId } = await setup();
     let yields = 0;
+
     (globalThis as { scheduler?: unknown }).scheduler = {
       yield: () => {
         yields += 1;
+
         return Promise.resolve();
       },
     };

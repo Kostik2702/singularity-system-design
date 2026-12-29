@@ -94,7 +94,11 @@ function logged(
   return new Proxy(a, {
     get(target, key) {
       const member = Reflect.get(target, key) as unknown;
-      if (typeof member !== 'function' || key === 'join') return member;
+
+      if (typeof member !== 'function' || key === 'join') {
+        return member;
+      }
+
       return async (...args: unknown[]) => {
         ops.push(`${String(key)} ${String(args[0])}`);
         const more = extra?.(String(key), String(args[0]));
@@ -102,15 +106,18 @@ function logged(
           target,
           args,
         );
+
         if (more) {
           ops.push(`readText ${more}`);
           await target.readText(more);
         }
+
         return result;
       };
     },
   });
 }
+
 const editor = (w: World) => w.open().store.getState();
 const rename = (w: World) =>
   void editor(w).dispatch({ type: 'updateNode', id: 'orders', patch: { name: 'Renamed' } });
@@ -180,6 +187,7 @@ const PATHS: Record<string, { autosave?: boolean; walk: (w: World) => Promise<vo
     walk: async (w) => {
       reverse(w);
       const closing = closeWindow(w);
+
       await untilReal(() => expect(closing.kinds).toEqual(['unsaved']));
       closing.guard.answer('discard');
       await closing.done;
@@ -201,9 +209,14 @@ async function runPath(
     other: true,
     wrap: (a) => logged(a, ops, (op, p) => added.more?.(op, p) ?? null),
   });
+
   expect(ops.length, 'the log sees the opening').toBeGreaterThan(0);
   ops.length = 0;
-  if (extra) added.more = extra(w);
+
+  if (extra) {
+    added.more = extra(w);
+  }
+
   await walk(w);
   await calm();
   vi.useRealTimers();
@@ -215,6 +228,7 @@ async function runPath(
     [`${w.dir}/${other.file}`, 'other schema'],
     [w.dir, '<project>'],
   ];
+
   return ops.map((op) => names.reduce((line, [abs, short]) => line.replace(abs, short), op));
 }
 
@@ -235,6 +249,7 @@ describe('S-25: the journal of the storage without failures', () => {
       name,
       (w) => (op, p) => (op === 'writeText' && p === w.sAbs ? w.mAbs : null),
     );
+
     expect(read).not.toEqual(REFERENCE[name]);
     expect(read).toHaveLength(REFERENCE[name]!.length + 1);
   });

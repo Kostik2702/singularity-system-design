@@ -20,6 +20,7 @@ const DENSE_ABOVE = 8192;
 const MAX_SIDE = 16384;
 // Half the width of a selected line, the widest there is.
 const EDGE_HALF = 2;
+
 export const SETTLE_TIMEOUT_MS = 3000;
 
 interface PaneSize {
@@ -37,6 +38,7 @@ export function paneSize({ schema }: SheetJob): PaneSize {
   const hasNodes = schema.nodes.length > 0;
   const width = hasNodes ? bounds.width * FIT_ROOM + 2 * MARGIN : 0;
   const height = hasNodes ? bounds.height * FIT_ROOM + 2 * MARGIN : 0;
+
   return {
     width: Math.ceil(Math.max(width, STAMP_WIDTH + 2 * STAMP_INSET)),
     height: Math.ceil(Math.max(height, MIN_PANE_HEIGHT)),
@@ -75,6 +77,7 @@ export function denseFrame(content: Box, stampRow: number): Frame {
     contentHeight + 2 * margin(contentHeight, MAX_SIDE - stampRow),
     MIN_PANE_HEIGHT,
   );
+
   return {
     width,
     height,
@@ -90,7 +93,11 @@ export function denseFrame(content: Box, stampRow: number): Frame {
 function drawnBox(sheet: HTMLElement): Box | null {
   const pane = sheet.querySelector('.react-flow');
   const mark = sheet.querySelector('[data-canvas-viewport]');
-  if (pane === null || mark === null) return null;
+
+  if (pane === null || mark === null) {
+    return null;
+  }
+
   const [x = 0, y = 0, zoom = 1] = (mark.getAttribute('data-canvas-viewport') ?? '')
     .split(',')
     .map(Number);
@@ -99,15 +106,18 @@ function drawnBox(sheet: HTMLElement): Box | null {
   const drawn = sheet.querySelectorAll(
     '.react-flow__node, .react-flow__edge path, [data-testid=canvas-edge-label]',
   );
+
   for (const element of drawn) {
     const rect = element.getBoundingClientRect();
     // the box of a path is that of its middle line
     const half = element.tagName === 'path' ? EDGE_HALF : 0;
+
     box.left = Math.min(box.left, (rect.left - origin.left - x) / zoom - half);
     box.top = Math.min(box.top, (rect.top - origin.top - y) / zoom - half);
     box.right = Math.max(box.right, (rect.right - origin.left - x) / zoom + half);
     box.bottom = Math.max(box.bottom, (rect.bottom - origin.top - y) / zoom + half);
   }
+
   return drawn.length === 0 ? null : box;
 }
 
@@ -124,6 +134,7 @@ function ExportSheet({
 }) {
   const [store] = useState(() => createEditorStore(job.schema));
   const size = frame ?? paneSize(job);
+
   return (
     <EditorProvider store={store}>
       {/* The picture is read where there are no forced colours: the system must not repaint it. */}
@@ -159,6 +170,7 @@ export async function settle(settled: Promise<void>): Promise<void> {
   const timeout = new Promise<void>((resolve) => {
     timer = setTimeout(resolve, SETTLE_TIMEOUT_MS);
   });
+
   try {
     await Promise.race([settled, timeout]);
   } finally {
@@ -173,16 +185,22 @@ async function drawn<T>(
   take: (sheet: HTMLElement, stampRow: number) => Promise<T>,
 ): Promise<T> {
   const host = document.createElement('div');
+
   host.setAttribute('aria-hidden', 'true');
   host.style.cssText = 'position:fixed;left:-100000px;top:0;pointer-events:none;';
+
   // Else the styles of an SVG carry the `-webkit-locale` of the window.
-  if (job.language !== undefined) host.lang = job.language;
+  if (job.language !== undefined) {
+    host.lang = job.language;
+  }
+
   document.body.append(host);
   const root = createRoot(host);
   let onSettled = () => {};
   const settled = new Promise<void>((resolve) => {
     onSettled = resolve;
   });
+
   try {
     const element = <ExportSheet job={job} frame={frame} onSettled={onSettled} />;
     // A clone fixed on the language of the export: the stamp, its date and the spoken names stay in it.
@@ -194,15 +212,23 @@ async function drawn<T>(
           {element}
         </I18nextProvider>
       );
+
     flushSync(() => root.render(content));
     const sheet = host.querySelector<HTMLElement>('[data-testid=export-sheet]');
-    if (sheet === null) throw new Error('The export sheet was not drawn');
+
+    if (sheet === null) {
+      throw new Error('The export sheet was not drawn');
+    }
+
     const stampRow = sheet.querySelector<HTMLElement>('[data-testid=export-sheet-stamp]');
     const stamp = sheet.querySelector<HTMLElement>('[data-testid=title-block]');
+
     if (stampRow !== null && stamp !== null) {
       stampRow.style.height = `${stamp.offsetHeight + 2 * STAMP_INSET}px`;
     }
+
     await settle(settled);
+
     return await take(sheet, stampRow?.offsetHeight ?? 0);
   } finally {
     root.unmount();
@@ -222,9 +248,14 @@ async function withSheet<T>(
     const { width, height } = paneSize(job);
     const long = width > DENSE_ABOVE || height + stampRow > DENSE_ABOVE;
     const content = long ? drawnBox(sheet) : null;
-    if (content === null) return { picture: await capture(sheet) };
+
+    if (content === null) {
+      return { picture: await capture(sheet) };
+    }
+
     return { frame: denseFrame(content, stampRow) };
   });
+
   return 'frame' in first ? drawn(job, first.frame, capture) : first.picture;
 }
 

@@ -22,6 +22,7 @@ export interface ContractDescription {
 const parses = (text: string): boolean => {
   try {
     JSON.parse(text);
+
     return true;
   } catch {
     return false;
@@ -36,12 +37,24 @@ const KEPT_VERDICTS = 16;
 const verdicts = new Map<string, boolean>();
 
 const isJson = (text: string): boolean => {
-  if (text.length < LONG_EXAMPLE) return parses(text);
+  if (text.length < LONG_EXAMPLE) {
+    return parses(text);
+  }
+
   const known = verdicts.get(text);
-  if (known !== undefined) return known;
+
+  if (known !== undefined) {
+    return known;
+  }
+
   const verdict = parses(text);
-  if (verdicts.size >= KEPT_VERDICTS) verdicts.delete(verdicts.keys().next().value as string);
+
+  if (verdicts.size >= KEPT_VERDICTS) {
+    verdicts.delete(verdicts.keys().next().value as string);
+  }
+
   verdicts.set(text, verdict);
+
   return verdict;
 };
 
@@ -59,6 +72,7 @@ export function describeContract(read: ContractRead, edgeType: string): Contract
       typeof read.raw === 'object' && read.raw !== null
         ? (read.raw as Record<string, unknown>)
         : {};
+
     return {
       title: nonBlankString(raw.title),
       signature: nonBlankString(raw.form) ?? '',
@@ -69,10 +83,12 @@ export function describeContract(read: ContractRead, edgeType: string): Contract
       warnings: [],
     };
   }
+
   const c = read.contract;
   const def = formDefOf(c);
   const signature = def.signature(c);
   const missing = def.missing(c);
+
   return {
     title: nonBlankString(c.title) ?? nonBlankString(signature),
     signature,

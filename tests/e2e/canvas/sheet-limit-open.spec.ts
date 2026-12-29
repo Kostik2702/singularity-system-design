@@ -28,6 +28,7 @@ const old: Sheet = {
 /** Ждёт в странице дольше задержки автосохранения. */
 const longerThanAutosave = async (page: Page) => {
   const from = await page.evaluate(() => performance.now());
+
   await page.waitForFunction((t) => performance.now() - t > 4000, from, { timeout: 15_000 });
 };
 
@@ -35,6 +36,7 @@ test('S-10 места прежние, «Сохранено», файл байт 
   page,
 }) => {
   const dialogs: string[] = [];
+
   page.on('dialog', (d) => {
     dialogs.push(d.type());
     void d.accept();
@@ -65,6 +67,7 @@ test('S-10 контроль: сдвиг узла автосохранение п
   const saved = JSON.parse(await fileOf(page)) as {
     layout: { nodes: Record<string, unknown>; edges: Record<string, unknown> };
   };
+
   expect(saved.layout.nodes).toEqual({
     A: { x: 20000, y: 0 },
     B: { x: -9001, y: 12345 },

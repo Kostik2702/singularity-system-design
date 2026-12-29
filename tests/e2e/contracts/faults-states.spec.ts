@@ -40,7 +40,11 @@ const back = (page: Page) => btn(page, 'Back to schema').first();
 
 async function setAutosave(page: Page, on: boolean): Promise<void> {
   const sw = page.locator('[data-testid=autosave-switch]:visible').first();
-  if ((await sw.getAttribute('aria-checked')) !== String(on)) await sw.click();
+
+  if ((await sw.getAttribute('aria-checked')) !== String(on)) {
+    await sw.click();
+  }
+
   await expect(sw).toHaveAttribute('aria-checked', String(on));
 }
 
@@ -52,19 +56,23 @@ async function diskPaths(page: Page, re: RegExp): Promise<string[]> {
     ) as {
       nodes: { path: string; kind: string }[];
     };
+
     return snap.nodes.filter((n) => n.kind === 'file').map((n) => n.path);
   });
+
   return all.filter((p) => re.test(p));
 }
 
 async function schemaIdOf(page: Page, cPath: string): Promise<string> {
   const s = await diskText(page, sPathOf(cPath), (t) => t !== null);
+
   return (JSON.parse(s!) as { id: string }).id;
 }
 
 /** Исправный C этой схемы: контракты `TOKEN` и «Profile» у связи Web App → Auth Service. */
 async function goodC(page: Page, cPath: string): Promise<string> {
   const edges = { e_web_auth: [TOKEN, { id: 'c_p', form: 'http', method: 'GET', path: '/me' }] };
+
   return JSON.stringify({ formatVersion: 1, schemaId: await schemaIdOf(page, cPath), edges });
 }
 
@@ -84,6 +92,7 @@ async function enterAuth(page: Page): Promise<void> {
 /** Любая запись приложения переносит «диск» хранилища в снимок; правка листа — шаг схемы. */
 async function moveAndSaveSchema(page: Page, sPath: string): Promise<void> {
   const s0 = await fileText(page, sPath);
+
   await dragNode(page, tid(page, 'canvas-node').filter({ hasText: 'Billing' }), 60, 40);
   await page.keyboard.press(SAVE);
   await diskText(page, sPath, (t) => t !== null && t !== s0);
@@ -95,7 +104,9 @@ const CORRUPT = '{"formatVersion": 1, "edges": [oops';
 /** Схема с контрактом по индексу, а на месте C — не JSON (openWorld разбирает тело как JSON, поэтому putFile отдельно). */
 async function openCorrupt(page: Page): Promise<{ cPath: string }> {
   const { cPath } = await openWorld(page, promised());
+
   await put(page, cPath, CORRUPT);
+
   return { cPath };
 }
 
@@ -103,6 +114,7 @@ test('S-16.10 файл не найден: путь и число 2, «Try again�
   page,
 }) => {
   const { cPath } = await openWorld(page, promised());
+
   await enterAuth(page);
   await expect(page.getByRole('heading', { name: 'Contracts file not found' })).toBeVisible();
   await expect(panel(page)).toContainText(cPath);
@@ -121,6 +133,7 @@ test('S-16.11 / С-08 повреждённый файл: путь и перва�
   page,
 }) => {
   const { cPath } = await openCorrupt(page);
+
   await enterAuth(page);
   await expect(page.getByRole('heading', { name: 'Contracts file is damaged' })).toBeVisible();
   await expect(panel(page)).toContainText(`${cPath}:`);
@@ -134,6 +147,7 @@ test('S-16.11 / С-08 повреждённый файл: путь и перва�
   await dragNode(page, tid(page, 'canvas-node').filter({ hasText: 'Web App' }), 40, 40);
   await saved(page);
   const log = await takeLog(page);
+
   expect(writesTo(log, sPathOf(cPath)).length).toBeGreaterThan(0);
   expect(writesTo(log, cPath)).toEqual([]);
   expect(await fileText(page, cPath)).toBe(CORRUPT);
@@ -143,9 +157,11 @@ test('S-16.12 / С-08 «Start over» с копией: копия байт в б�
   page,
 }) => {
   const { cPath } = await openCorrupt(page);
+
   await enterAuth(page);
   await btn(page, 'Start over').click();
   const dlg = page.getByRole('dialog');
+
   await expect(dlg).toContainText(
     'kept next to it as a .bak.json copy; its name will appear after the write',
   );
@@ -155,10 +171,12 @@ test('S-16.12 / С-08 «Start over» с копией: копия байт в б�
   await expect(btn(page, 'Add contract')).toBeVisible();
   await expect(rows(page)).toHaveCount(0);
   const baks = await diskPaths(page, BAK);
+
   expect(baks).toHaveLength(1);
   expect(baks[0]!.startsWith(cPath.replace(/\.contracts\.json$/, '.contracts.'))).toBe(true);
   expect(await fileText(page, baks[0]!)).toBe(CORRUPT);
   const c = await diskC(page, cPath, () => true);
+
   expect(c.edges).toEqual({});
   await back(page).click();
   await selectEdge(page, 'Web App', 'Auth Service');
@@ -169,6 +187,7 @@ test('S-16.13 / С-08 «Start over»: «Cancel» ничего не меняет;
   page,
 }) => {
   const { cPath } = await openCorrupt(page);
+
   await enterAuth(page);
   await startLog(page);
   await btn(page, 'Start over').click();
@@ -183,6 +202,7 @@ test('S-16.13 / С-08 «Start over»: «Cancel» ничего не меняет;
   await expect(panel(page)).toContainText('Could not start over');
   await expect(page.getByRole('heading', { name: 'Contracts file is damaged' })).toBeVisible();
   const log = await takeLog(page);
+
   expect(writesTo(log, cPath)).toEqual([]);
   // копия пыталась записаться (контроль: сбой случился именно на ней)
   expect(log.filter((e) => /^write/.test(e.op) && BAK.test(e.path)).length).toBe(1);
@@ -196,14 +216,17 @@ test('S-16.14 файл не найден: «Start over» без копии — �
   page,
 }) => {
   const { cPath } = await openWorld(page, promised());
+
   await enterAuth(page);
   await btn(page, 'Start over').click();
   const dlg = page.getByRole('dialog');
+
   await expect(dlg).toContainText('nothing to copy');
   await expect(dlg).not.toContainText('.bak.json');
   await dlg.getByRole('button', { name: 'Start over', exact: true }).click();
   await expect(btn(page, 'Add contract')).toBeVisible();
   const c = await diskC(page, cPath, () => true);
+
   expect(c.edges).toEqual({});
   expect(await diskPaths(page, BAK)).toEqual([]);
   await back(page).click();
@@ -230,16 +253,19 @@ test.describe('S-16.15 прочие состояния: ни автосохра�
       owner: 'will not be changed',
     },
   ] as const;
+
   for (const k of cases) {
     test(`S-16.15 ${k.state}: «${k.title}», кнопок «Try again» ${k.retry}, «Start over» ${k.startOver}`, async ({
       page,
     }) => {
       const { cPath } = await openWorld(page, { ...tokenWorld(), contracts: null });
+
       // живая схема-владелец «Payments» в проекте (C неизвестной схемы — остаток, не чужой файл)
       await moveAndSaveSchema(page, sPathOf(cPath));
       await addSchemaEntry(page, 'schemas/payments.json');
       await reopenChat(page);
       const raw = k.raw(await schemaIdOf(page, cPath));
+
       await put(page, cPath, raw);
       await enterAuth(page);
       await expect(page.getByRole('heading', { name: k.title })).toBeVisible();
@@ -255,6 +281,7 @@ test.describe('S-16.15 прочие состояния: ни автосохра�
       await dragNode(page, tid(page, 'canvas-node').filter({ hasText: 'Web App' }), 40, 40);
       await saved(page);
       const log = await takeLog(page);
+
       expect(writesTo(log, sPathOf(cPath)).length).toBeGreaterThan(0);
       expect(writesTo(log, cPath)).toEqual([]);
       expect(await fileText(page, cPath)).toBe(raw);
@@ -266,11 +293,14 @@ test.describe('S-16.15 прочие состояния: ни автосохра�
     page,
   }) => {
     const uncaught: string[] = [];
+
     page.on('pageerror', (e) => uncaught.push(e.message));
     const { cPath } = await openWorld(page, tokenWorld());
     let aborted = 0;
+
     await page.route('**/src/storage/projects/contracts.ts*', (r) => {
       aborted += 1;
+
       return r.abort();
     });
     await enterAuth(page);
@@ -302,6 +332,7 @@ async function addSchemaEntry(page: Page, file: string): Promise<void> {
     const dir = pj.path.slice(0, -'/project.json'.length);
     const project = JSON.parse(dec(pj.data!)) as { schemas: Record<string, unknown>[] };
     const first = project.schemas[0]!;
+
     project.schemas.push({ ...first, id: 'sch_payments', name: 'Payments', file: rel });
     pj.data = enc(JSON.stringify(project, null, 2));
     const firstPath = `${dir}/${String(first['file'])}`;
@@ -317,8 +348,13 @@ async function addSchemaEntry(page: Page, file: string): Promise<void> {
     };
     const path = `${dir}/${rel}`;
     const node = snap.nodes.find((n) => n.path === path);
-    if (node) node.data = enc(JSON.stringify(body));
-    else snap.nodes.push({ ...firstNode, path, data: enc(JSON.stringify(body)) });
+
+    if (node) {
+      node.data = enc(JSON.stringify(body));
+    } else {
+      snap.nodes.push({ ...firstNode, path, data: enc(JSON.stringify(body)) });
+    }
+
     window.sessionStorage.setItem(KEY, JSON.stringify(snap));
   }, file);
 }
@@ -333,10 +369,13 @@ test('S-16.17 / С-20 путь C занят схемой «Payments»: толь�
   page,
 }) => {
   const { cPath } = await openWorld(page, tokenWorld());
+
   await moveAndSaveSchema(page, sPathOf(cPath));
   const rel = `schemas/${cPath.split('/').pop()!}`;
+
   await addSchemaEntry(page, rel);
   const held = await fileText(page, cPath);
+
   await reopenChat(page);
   await enterAuth(page);
   await expect(
@@ -370,6 +409,7 @@ test('S-16.19 / С-21 файл появился после чтения: коп�
   page,
 }) => {
   const { cPath } = await openWorld(page, NO_C);
+
   await setAutosave(page, true);
   await enterAuth(page);
   await expect(btn(page, 'Add contract')).toBeVisible();
@@ -378,19 +418,24 @@ test('S-16.19 / С-21 файл появился после чтения: коп�
     schemaId: await schemaIdOf(page, cPath),
     edges: { e_web_auth: [{ id: 'c_sync', form: 'http', method: 'DELETE', path: '/sync' }] },
   });
+
   await put(page, cPath, appeared);
   await btn(page, 'Add contract').click();
   const pathBox = page.getByRole('textbox', { name: 'Path', exact: true });
+
   await pathBox.fill('/me');
   await diskC(page, cPath, (c) => c.edges.e_web_auth?.[0]?.path === '/me');
   await saved(page);
   const bar = page.getByText(/appeared on disk after the contracts were read/);
+
   await expect(bar).toBeVisible();
   const baks = await diskPaths(page, BAK);
+
   expect(baks).toHaveLength(1);
   await expect(bar).toContainText(baks[0]!.split('/').pop()!);
   expect(await fileText(page, baks[0]!)).toBe(appeared);
   const c = await diskC(page, cPath, () => true);
+
   expect(c.edges.e_web_auth?.map((r) => r['path'])).toEqual(['/me']);
   await expect(pathBox).toBeFocused();
   await page.getByRole('button', { name: 'Dismiss' }).click();
@@ -404,6 +449,7 @@ test('S-16.19 / С-21 файл появился после чтения: коп�
 
 test('S-16.20 файл не появлялся: копии и полосы нет', async ({ page }) => {
   const { cPath } = await openWorld(page, NO_C);
+
   await setAutosave(page, true);
   await enterAuth(page);
   await btn(page, 'Add contract').click();
@@ -420,6 +466,7 @@ test('S-16.20 / С-21 файл появился, копию создать не 
   page,
 }) => {
   const { cPath } = await openWorld(page, NO_C);
+
   await setAutosave(page, true);
   await enterAuth(page);
   await expect(btn(page, 'Add contract')).toBeVisible();
@@ -428,6 +475,7 @@ test('S-16.20 / С-21 файл появился, копию создать не 
     schemaId: await schemaIdOf(page, cPath),
     edges: {},
   });
+
   await put(page, cPath, appeared);
   await page.evaluate(() => window.__SSD_TEST__!.failNextWrite('.bak.json'));
   await startLog(page);
@@ -435,6 +483,7 @@ test('S-16.20 / С-21 файл появился, копию создать не 
   await page.getByRole('textbox', { name: 'Path', exact: true }).fill('/me');
   await expect(saveStatus(page)).toHaveAttribute('data-state', 'error', { timeout: 15_000 });
   const log = await takeLog(page);
+
   expect(writesTo(log, cPath)).toEqual([]);
   expect(log.filter((e) => /^write/.test(e.op) && BAK.test(e.path)).length).toBeGreaterThan(0);
   await expect(page.getByRole('textbox', { name: 'Path', exact: true })).toHaveValue('/me');
@@ -445,6 +494,7 @@ test('S-16.20 / С-21 файл появился, копию создать не 
   await diskC(page, cPath, (c) => c.edges.e_web_auth?.[0]?.path === '/me');
   await saved(page);
   const baks = await diskPaths(page, BAK);
+
   expect(baks).toHaveLength(1);
   expect(await fileText(page, baks[0]!)).toBe(appeared);
 });
@@ -457,13 +507,17 @@ test.describe('С-05 / С-04 сбой одной из двух записей: �
   async function tokenEdit(page: Page, autosave: boolean) {
     const { cPath } = await openWorld(page, tokenWorld());
     const sPath = sPathOf(cPath);
+
     await setAutosave(page, false);
     await moveAndSaveSchema(page, sPath);
     await setAutosave(page, autosave);
+
     return { cPath, sPath };
   }
+
   const behavior = (page: Page) =>
     editor(page).getByRole('textbox', { name: 'Behavior', exact: true });
+
   async function openEdit(page: Page) {
     await enterAuth(page);
     await rows(page).first().locator('[data-row-key]').click();
@@ -475,8 +529,10 @@ test.describe('С-05 / С-04 сбой одной из двух записей: �
     page,
   }) => {
     const { cPath, sPath } = await tokenEdit(page, false);
+
     await dragNode(page, tid(page, 'canvas-node').filter({ hasText: 'Billing' }), 50, 30);
     const s0 = await fileText(page, sPath);
+
     await openEdit(page);
     await behavior(page).fill('xyz');
     await blurField(page);
@@ -485,9 +541,11 @@ test.describe('С-05 / С-04 сбой одной из двух записей: �
     await page.keyboard.press(SAVE);
     await expect(saveStatus(page)).toHaveAttribute('data-state', 'error', { timeout: 15_000 });
     const c = await diskC(page, cPath, (x) => x.edges.e_web_auth?.[0]?.description === 'xyz');
+
     expect(c.edges.e_web_auth).toHaveLength(1);
     expect(await fileText(page, sPath)).toBe(s0);
     const log = await takeLog(page);
+
     expect(writesTo(log, sPath)).toHaveLength(1);
     expect(writesTo(log, cPath)).toHaveLength(1);
   });
@@ -496,6 +554,7 @@ test.describe('С-05 / С-04 сбой одной из двух записей: �
     page,
   }) => {
     const { cPath, sPath } = await tokenEdit(page, true);
+
     await openEdit(page);
     await page.evaluate(() => window.__SSD_TEST__!.failNextWrite('.contracts.json'));
     await startLog(page);
@@ -504,10 +563,12 @@ test.describe('С-05 / С-04 сбой одной из двух записей: �
     await blurField(page);
     await expect(saveStatus(page)).toHaveAttribute('data-state', 'error');
     const log = await takeLog(page);
+
     expect(writesTo(log, cPath).length).toBeGreaterThan(0);
     expect(writesTo(log, cPath).length).toBeLessThanOrEqual(2);
     expect(writesTo(log, sPath)).toEqual([]);
     const c = await diskC(page, cPath, () => true);
+
     expect(c.edges.e_web_auth?.[0]?.description).toBe('abc');
   });
 });
@@ -520,8 +581,10 @@ const confirmStartOver = async (page: Page, start: RegExp, confirm: RegExp) => {
   await page.getByRole('button', { name: start }).first().click();
   await page.getByRole('dialog').getByRole('button', { name: confirm }).click();
 };
+
 const seriousAxe = async (page: Page) => {
   const res = await new AxeBuilder({ page }).analyze();
+
   return res.violations
     .filter((v) => v.impact === 'serious' || v.impact === 'critical')
     .map((v) => v.id);
@@ -556,6 +619,7 @@ const SO = {
     /Додати контракт/,
   ],
 } as const;
+
 for (const [lang, [locale, startRe, dlgRe, annRe, closeRe, barPrefix]] of Object.entries(SO)) {
   test.describe(`SSD-598 corrupt ${lang}`, () => {
     test.use({ locale });
@@ -563,17 +627,21 @@ for (const [lang, [locale, startRe, dlgRe, annRe, closeRe, barPrefix]] of Object
       page,
     }) => {
       const { cPath } = await openCorrupt(page);
+
       await enterAuth(page);
       await page.getByRole('button', { name: startRe }).first().click();
       const dlg = page.getByRole('dialog');
+
       await expect(dlg).toContainText(dlgRe);
       await expect(dlg).not.toContainText(/\d{8}T\d{6}Z/);
       await expect(dlg).not.toContainText(cPath.split('/').pop()!.replace('.contracts.json', ''));
       expect(await seriousAxe(page)).toEqual([]);
       await dlg.getByRole('button', { name: startRe }).click();
       const bar = barOf(page);
+
       await expect(bar).toHaveCount(1);
       const baks = await diskPaths(page, BAK);
+
       expect(baks).toHaveLength(1);
       expect(await fileText(page, baks[0]!)).toBe(CORRUPT);
       await expect(bar).toHaveText(`${barPrefix}${baks[0]!}.`);
@@ -597,10 +665,12 @@ test('SSD-598 foreign: dialog without name, bar names the copy, announcement wit
   page,
 }) => {
   const { cPath } = await openWorld(page, { ...tokenWorld(), contracts: null });
+
   await moveAndSaveSchema(page, sPathOf(cPath));
   await addSchemaEntry(page, 'schemas/payments.json');
   await reopenChat(page);
   const raw = JSON.stringify({ formatVersion: 1, schemaId: 'sch_payments', edges: {} });
+
   await put(page, cPath, raw);
   await enterAuth(page);
   await expect(
@@ -608,11 +678,13 @@ test('SSD-598 foreign: dialog without name, bar names the copy, announcement wit
   ).toBeVisible();
   await btn(page, 'Start over').click();
   const dlg = page.getByRole('dialog');
+
   await expect(dlg).toContainText('its name will appear after the write');
   await expect(dlg).not.toContainText(/\d{8}T\d{6}Z/);
   await dlg.getByRole('button', { name: 'Start over', exact: true }).click();
   await expect(btn(page, 'Add contract')).toBeVisible();
   const baks = await diskPaths(page, BAK);
+
   expect(baks).toHaveLength(1);
   expect(await fileText(page, baks[0]!)).toBe(raw);
   await expect(barOf(page)).toContainText(
@@ -625,12 +697,14 @@ test('SSD-598 written:true (stamp fails): the bar with the copy is shown, no err
   page,
 }) => {
   const { cPath } = await openCorrupt(page);
+
   await enterAuth(page);
   await page.evaluate(() => window.__SSD_TEST__!.failNextWrite('project.json'));
   await confirmStartOver(page, /^Start over$/, /^Start over$/);
   await expect(btn(page, 'Add contract')).toBeVisible();
   await expect(page.getByText(/Could not start over/)).toHaveCount(0);
   const baks = await diskPaths(page, BAK);
+
   expect(baks).toHaveLength(1);
   await expect(barOf(page)).toContainText(baks[0]!);
   expect((await diskC(page, cPath, () => true)).edges).toEqual({});
@@ -645,6 +719,7 @@ test('SSD-598 written:false (C write fails): no bar; the repeat — the bar name
   await confirmStartOver(page, /^Start over$/, /^Start over$/);
   await expect(page.getByText(/Could not start over/)).toBeVisible();
   const baks = await diskPaths(page, BAK);
+
   expect(baks).toHaveLength(1);
   // control: this query finds a bar once it is there (below)
   await expect(barOf(page)).toHaveCount(0);
@@ -660,6 +735,7 @@ test('SSD-598 missing without a file: no bar, announcement without a copy; missi
   page,
 }) => {
   const { cPath } = await openWorld(page, promised());
+
   await enterAuth(page);
   await btn(page, 'Start over').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Start over', exact: true }).click();
@@ -674,6 +750,7 @@ test('SSD-598 missing with an appeared file: the old С-21 bar (kind contractsAs
   page,
 }) => {
   const { cPath } = await openWorld(page, promised());
+
   await enterAuth(page);
   await put(page, cPath, '{"formatVersion":1,"schemaId":"x","edges":{}}');
   await btn(page, 'Start over').click();

@@ -36,8 +36,16 @@ const nodes = Array.from({ length: NODES }, (_, i) => ({
 
 // Связи те же и в том же порядке, что у big-500-700: по строке (i -> i+1), затем по столбцу (i -> i+COLS).
 const pairs: Array<[number, number]> = [];
-for (let i = 0; i < NODES; i++) if (i % COLS !== COLS - 1) pairs.push([i, i + 1]);
-for (let i = 0; i + COLS < NODES && pairs.length < EDGES; i++) pairs.push([i, i + COLS]);
+
+for (let i = 0; i < NODES; i++) {
+  if (i % COLS !== COLS - 1) {
+    pairs.push([i, i + 1]);
+  }
+}
+
+for (let i = 0; i + COLS < NODES && pairs.length < EDGES; i++) {
+  pairs.push([i, i + COLS]);
+}
 
 const edges = pairs.map(([a, b], k) => ({
   id: `e_${pad(k)}`,
@@ -49,16 +57,21 @@ const edges = pairs.map(([a, b], k) => ({
 
 /** Изломы на прямой от ручки до ручки (по строке — правая к левой, по столбцу — нижняя к верхней). */
 function bends(k: number): Array<{ x: number; y: number }> {
-  if (k % 2 !== 0) return [];
+  if (k % 2 !== 0) {
+    return [];
+  }
+
   const count = 2 + ((k / 2) % 3);
   const [a, b] = pairs[k]!;
   const from = corner(a);
   const to = corner(b);
   const horizontal = b === a + 1;
   const points: Array<{ x: number; y: number }> = [];
+
   for (let j = 1; j <= count; j++) {
     const t = j / (count + 1);
     const swing = j % 2 === 1 ? -SWING : SWING;
+
     points.push(
       horizontal
         ? {
@@ -71,6 +84,7 @@ function bends(k: number): Array<{ x: number; y: number }> {
           },
     );
   }
+
   return points;
 }
 

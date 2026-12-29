@@ -66,9 +66,11 @@ async function analyse(page: Page, bytes: number[], canvas: Rgb): Promise<Analys
     async ([data, cv]) => {
       const bmp = await createImageBitmap(new Blob([Uint8Array.from(data)], { type: 'image/png' }));
       const c = document.createElement('canvas');
+
       c.width = bmp.width;
       c.height = bmp.height;
       const ctx = c.getContext('2d')!;
+
       ctx.drawImage(bmp, 0, 0);
       const { width: w, height: h } = bmp;
       const px = ctx.getImageData(0, 0, w, h).data;
@@ -77,36 +79,53 @@ async function analyse(page: Page, bytes: number[], canvas: Rgb): Promise<Analys
         Math.abs(px[i + 1]! - ref[1]!) <= t &&
         Math.abs(px[i + 2]! - ref[2]!) <= t;
       let dark = 0;
+
       for (let i = 0; i < px.length; i += 4) {
         const luma = 0.299 * px[i]! + 0.587 * px[i + 1]! + 0.114 * px[i + 2]!;
-        if (luma < 64) dark += 1;
+
+        if (luma < 64) {
+          dark += 1;
+        }
       }
+
       // Штамп: нижние 112 css-px листа (28 * 4) при pixelRatio 2 = 224 px, правая треть.
       const inkIn = (x0: number, y0: number, x1: number, y1: number) => {
         let n = 0;
-        for (let y = y0; y < y1; y += 1)
+
+        for (let y = y0; y < y1; y += 1) {
           for (let x = x0; x < x1; x += 1) {
             const i = (y * w + x) * 4;
-            if (!near(i, cv!, 12)) n += 1;
+
+            if (!near(i, cv!, 12)) {
+              n += 1;
+            }
           }
+        }
+
         return n;
       };
+
       let far = -1;
       let gridDot: number[] = [];
-      for (let y = 0; y < 100; y += 1)
+
+      for (let y = 0; y < 100; y += 1) {
         for (let x = 0; x < 100; x += 1) {
           const i = (y * w + x) * 4;
           const d =
             Math.abs(px[i]! - cv![0]!) +
             Math.abs(px[i + 1]! - cv![1]!) +
             Math.abs(px[i + 2]! - cv![2]!);
+
           if (d > far) {
             far = d;
             gridDot = [px[i]!, px[i + 1]!, px[i + 2]!];
           }
         }
+      }
+
       const band = 224;
       const x0 = Math.floor((w * 2) / 3);
+
       return {
         width: w,
         height: h,
@@ -117,6 +136,7 @@ async function analyse(page: Page, bytes: number[], canvas: Rgb): Promise<Analys
           [w - 1, h - 1],
         ].map(([x, y]) => {
           const i = (y! * w + x!) * 4;
+
           return [px[i]!, px[i + 1]!, px[i + 2]!] as Rgb;
         }),
         darkShare: dark / (w * h),
@@ -141,7 +161,9 @@ async function setTheme(page: Page, theme: Mode | 'system'): Promise<void> {
 async function exportPng(page: Page): Promise<number[]> {
   await runExport(page, 'Текущая схема', 'png');
   const files = await writtenFiles(page, '.png');
+
   expect(files).toHaveLength(1);
+
   return files[0]!.bytes;
 }
 
@@ -177,6 +199,7 @@ test.describe('PNG-экспорт повторяет тему приложени
       expect(await attr(page), 'тема применена к документу').toBe(mode);
       const other: Mode = mode === 'light' ? 'dark' : 'light';
       const png = await analyse(page, await exportPng(page), CANVAS[mode]);
+
       expectRgb(png.corner, CANVAS[mode], 'левый верхний пиксель');
       png.otherCorners.forEach((c, k) => expectRgb(c, CANVAS[mode], `угол ${k + 2}`));
       // контроль: ожидание отличается от цвета листа другой темы, значит проверка различает темы
@@ -184,8 +207,13 @@ test.describe('PNG-экспорт повторяет тему приложени
       expect(await liveCanvas(page), 'живая переменная темы совпадает с ожиданием').toBe(
         mode === 'light' ? '#eef0f3' : '#1a1d22',
       );
-      if (mode === 'light') expect(png.darkShare, 'доля тёмных пикселей').toBeLessThanOrEqual(0.1);
-      else expect(png.darkShare, 'контроль: в тёмной теме тёмных много').toBeGreaterThan(0.5);
+
+      if (mode === 'light') {
+        expect(png.darkShare, 'доля тёмных пикселей').toBeLessThanOrEqual(0.1);
+      } else {
+        expect(png.darkShare, 'контроль: в тёмной теме тёмных много').toBeGreaterThan(0.5);
+      }
+
       // Сетка есть: в углу без узлов есть точки, и их цвет — --color-grid темы, как на экране (SSD-358).
       expect(png.gridInk, 'точки сетки в левом верхнем углу').toBeGreaterThan(0);
       expectRgb(png.gridDot, GRID[mode], 'цвет точки сетки');
@@ -201,6 +229,7 @@ test.describe('PNG-экспорт повторяет тему приложени
           (c) => c.getAttribute('style') ?? '',
         ),
       );
+
       expect(dots.length, 'контроль: кружок сетки в живом холсте найден').toBeGreaterThan(0);
       dots.forEach((s) =>
         expect(s, 'инлайн-стиль кружка после экспорта').not.toMatch(/fill|stroke/),
@@ -214,11 +243,13 @@ test.describe('PNG-экспорт повторяет тему приложени
     await openSeeded(page, 'Theme', 'Лист');
     await setTheme(page, 'light');
     const first = await analyse(page, await exportPng(page), CANVAS.light);
+
     await setTheme(page, 'dark');
     // второй экспорт добавляет второй файл в то же хранилище; берём последний по порядку записи
     await runExport(page, 'Текущая схема', 'png');
     const files = await writtenFiles(page, '.png');
     const second = await analyse(page, files[files.length - 1]!.bytes, CANVAS.dark);
+
     expectRgb(first.corner, CANVAS.light, 'первый экспорт, светлая тема');
     expectRgb(second.corner, CANVAS.dark, 'второй экспорт, тёмная тема');
     // точки второго экспорта — сетка тёмной темы, а не залипшая заливка первого захвата
@@ -235,8 +266,13 @@ test.describe('PNG-экспорт повторяет тему приложени
       await setTheme(page, 'system');
       expect(await attr(page), 'система разрешилась в тему').toBe(scheme);
       const png = await analyse(page, await exportPng(page), CANVAS[scheme]);
+
       expectRgb(png.corner, CANVAS[scheme], 'левый верхний пиксель');
-      if (scheme === 'light') expect(png.darkShare).toBeLessThanOrEqual(0.1);
+
+      if (scheme === 'light') {
+        expect(png.darkShare).toBeLessThanOrEqual(0.1);
+      }
+
       expect(png.gridInk, 'точки сетки').toBeGreaterThan(0);
     });
   }

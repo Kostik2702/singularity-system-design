@@ -61,6 +61,7 @@ describe('S-14 lost schemas that are not open leave the list in silence', () => 
     ['Y', [Y], 'deletes Z', ({ user }) => drop(user, z), [x, v]],
     ['Y', [Y], 'creates W', ({ user }) => create(user, 'Ещё'), [x, z, v, 'Ещё']],
   ];
+
   it.each(
     ROWS.map(
       ([label, gone, act, ...rest]) =>
@@ -68,18 +69,24 @@ describe('S-14 lost schemas that are not open leave the list in silence', () => 
     ),
   )('%s', async (_l, gone, does, left) => {
     const room = await enter();
+
     await take(room.w, ...gone);
     expect(listed()).toEqual([x, y, z, v]);
     await does(room);
     await waitFor(() => expect(listed()).toEqual(left));
     quiet();
     const ids = await idsOnDisk(room.w);
-    for (const one of gone) expect(ids).not.toContain(one.id);
+
+    for (const one of gone) {
+      expect(ids).not.toContain(one.id);
+    }
+
     await waitFor(() => expect(state()).toBe('saved'));
   });
 
   it('Y and Z taken out: the person changes a contract of X, and it is saved', async () => {
     const { w, user } = await enter();
+
     await toContracts(user);
     await take(w, Y, Z);
     send({
@@ -98,8 +105,10 @@ describe('S-14 lost schemas that are not open leave the list in silence', () => 
 
   it('another schema has the file of Y and an entry: it is listed, Y is not', async () => {
     const { w } = await enter();
+
     await occupy(w, Y);
     const theirs = await w.get(Y.file);
+
     await autosaved(w);
     await waitFor(() => expect(listed()).toEqual([x, z, v, Q.name]));
     quiet();
@@ -108,6 +117,7 @@ describe('S-14 lost schemas that are not open leave the list in silence', () => 
 
   it('AC-10 the open one stays while it is open and goes when it is left', async () => {
     const { w, user } = await enter({ autosave: false });
+
     await take(w, X, Y);
     await rename(user, z, 'Новая');
     // the entry the disk does not have goes last (as before the ticket)
@@ -123,29 +133,36 @@ describe('S-14 lost schemas that are not open leave the list in silence', () => 
 describe.each(['memory', 'disk'] as const)('S-15 everything counts what is seen: %s', (kind) => {
   async function lost(): Promise<Room> {
     const room = await enter({ kind, seeds: [X, Y, Z] });
+
     await take(room.w, Y);
     expect(stamp()).toContain('1 из 3');
     await autosaved(room.w);
     await waitFor(() => expect(listed()).toEqual([x, z]));
+
     return room;
   }
+
   it('the stamp of the sheet, both sheets', async () => {
     const { user } = await lost();
+
     expect(stamp()).toContain('1 из 2');
     await select(user, z);
     expect(stamp()).toContain('2 из 2');
   });
   it('the question of a deletion', async () => {
     const { user } = await lost();
+
     expect((await askDelete(user, z)).textContent).toContain(`Удалить схему «${z}» (2 из 2)?`);
   });
   it('the name offered for a new one', async () => {
     const { user } = await lost();
+
     await user.click(screen.getByTestId('create-schema'));
     expect(nameField().value).toBe('Схема 3');
   });
   it('a new schema of the name of Y: no warning, and not at the path of Y', async () => {
     const { w, user } = await lost();
+
     await user.click(screen.getByTestId('create-schema'));
     await user.clear(nameField());
     await user.type(nameField(), y);
@@ -159,6 +176,7 @@ describe.each(['memory', 'disk'] as const)('S-15 everything counts what is seen:
     await waitFor(() => expect(listed()).toEqual([x, z, y]));
     await waitFor(() => expect(active()).toBe(y));
     const made = (await w.entries()).find((e) => e.name === y)!;
+
     expect(made.id).not.toBe(Y.id);
     expect(made.file).not.toBe(Y.file);
   });
@@ -169,12 +187,15 @@ describe.each(['memory', 'disk'] as const)('S-15 everything counts what is seen:
       await user.click(await screen.findByText('Весь проект'));
       await user.click(screen.getByTestId('export-run'));
     };
+
     await exported();
     await screen.findByTestId('export-success');
     expect(screen.queryByTestId('export-error')).toBeNull();
     const files = screen.getAllByTestId('export-result-file').map((one) => one.textContent);
+
     expect(files).toEqual(['x.md', 'z.md', 'index.md']);
     const index = await w.inner.readText(w.inner.join(w.dir, 'export', 'index.md'));
+
     expect(index).toContain(z);
     expect(index).not.toContain(y);
   });
@@ -190,11 +211,13 @@ describe('S-16 a schema that is back on the disk is in the list again', () => {
     ],
   ])('%s', async (_label, more, list) => {
     const { w, user } = await enter({ seeds: [X, Y, Z] });
+
     await take(w, Y);
     await autosaved(w);
     await waitFor(() => expect(listed()).toEqual([x, z]));
     const back = { ...Y, ...more };
     const sheet = schemaOf(back.id, back.name) as unknown as { layout: { nodes: object } };
+
     sheet.layout.nodes = { ...sheet.layout.nodes, n_1: { x: 777, y: 0 } };
     await w.put(back.file, text(sheet));
     await w.edit((all) => [{ id: back.id, name: back.name, file: back.file }, ...all]);
@@ -228,10 +251,13 @@ describe('S-17 a schema that is on the disk, or cannot be judged, stays in the l
     ['project.json is damaged', ({ w }) => w.put(MANIFEST, '<<<<<<< HEAD'), false],
     ['project.json was erased', ({ w }) => w.remove(MANIFEST), true],
   ];
+
   it.each(ROWS)('%s', async (_label, does, passes) => {
     const room = await enter({ seeds: [X, Y, Z] });
+
     await does(room);
     await rename(room.user, z, 'Новая');
+
     if (passes) {
       await waitFor(() => expect(listed()).toHaveLength(3));
       await waitFor(() => expect(listed()).toContain('Новая'));
@@ -255,6 +281,7 @@ describe('S-18 a row with an open field or question does not go from under the h
     const { w, tap, user } = room;
     const gate = deferred();
     const reached = vi.fn();
+
     await take(w, Y);
     tap.before('writeText', MANIFEST, 1, async () => {
       reached();
@@ -268,8 +295,10 @@ describe('S-18 a row with an open field or question does not go from under the h
       await gate.promise;
     });
     await waitFor(() => expect(state()).toBe('saved'));
+
     return { ...room, before: await w.snap() };
   }
+
   const field = (user: Room['user']) => editName(user, y, 'Счета');
   const inField = () => {
     expect(nameField().value).toBe('Счета');
@@ -279,6 +308,7 @@ describe('S-18 a row with an open field or question does not go from under the h
     const order = [
       ...list.querySelectorAll('[data-testid="schema-item"], [data-testid="schema-name-editor"]'),
     ];
+
     expect(order.map((el) => (el as HTMLElement).dataset['schemaId'] ?? 'field')).toEqual([
       X.id,
       'field',
@@ -288,6 +318,7 @@ describe('S-18 a row with an open field or question does not go from under the h
 
   it('the field, Enter: the reason, the field stays with what was typed', async () => {
     const { w, user, before } = await held(field);
+
     inField();
     await user.keyboard('{Enter}');
     await waitFor(() => expect(alerts()).toHaveLength(1));
@@ -300,6 +331,7 @@ describe('S-18 a row with an open field or question does not go from under the h
   });
   it('the field, Escape: the row goes, nothing is written, the focus is on the next row', async () => {
     const { w, user, before } = await held(field);
+
     inField();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(listed()).toEqual([x, z]));
@@ -311,6 +343,7 @@ describe('S-18 a row with an open field or question does not go from under the h
   it('the question, «Отмена»: the row goes', async () => {
     const { user } = await held((u) => askDelete(u, y));
     const dialog = screen.getByRole('dialog');
+
     expect(dialog.textContent).toContain(`Удалить схему «${y}» (2 из 3)?`);
     expect(dialog.contains(document.activeElement)).toBe(true);
     // the row is under the question: the application behind a modal window is hidden from roles
@@ -322,20 +355,26 @@ describe('S-18 a row with an open field or question does not go from under the h
   });
   it('the question, «Удалить»: the row goes, no error, the other files are whole', async () => {
     const { w, user, before } = await held((u) => askDelete(u, y));
+
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Удалить' }));
     await waitFor(() => expect(listed()).toEqual([x, z]));
     await waitFor(() => expect(document.activeElement).toBe(opener(z)));
     quiet();
     const after = await w.snap();
-    for (const file of [X.file, Z.file, 'schemas/x.contracts.json', 'schemas/z.contracts.json'])
+
+    for (const file of [X.file, Z.file, 'schemas/x.contracts.json', 'schemas/z.contracts.json']) {
       expect(after[file], file).toBe(before[file]);
+    }
+
     expect(await idsOnDisk(w)).toEqual([X.id, Z.id]);
   });
   it('the question about Y whose path another schema took: «Удалить» does not touch that schema', async () => {
     const { w, user } = await enter({ seeds: [X, Y, Z] });
+
     await occupy(w, Y);
     const theirs = await w.get(Y.file);
     const dialog = await askDelete(user, y);
+
     await user.click(within(dialog).getByRole('button', { name: 'Удалить' }));
     await waitFor(() => expect(listed()).toEqual([x, z, Q.name]));
     quiet();
@@ -348,6 +387,7 @@ describe('the question of a deletion moved out of the list looks and works as be
   it('its words, its buttons, the focus, Escape, and a held Enter', async () => {
     const { w, user } = await enter({ seeds: [X, Y, Z], autosave: false });
     const dialog = await askDelete(user, y);
+
     expect(within(dialog).getByRole('heading').textContent).toBe('Удалить схему');
     expect(dialog.textContent).toContain(
       `Удалить схему «${y}» (2 из 3)? Это действие нельзя отменить.`,
@@ -364,6 +404,7 @@ describe('the question of a deletion moved out of the list looks and works as be
     expect(await idsOnDisk(w)).toEqual([X.id, Y.id, Z.id]);
     // the focus is where the question took it from
     const trash = within(item(y)).getByRole('button', { name: 'Удалить схему' });
+
     await waitFor(() => expect(document.activeElement).toBe(trash));
     await drop(user, y);
     await waitFor(() => expect(listed()).toEqual([x, z]));
@@ -378,8 +419,10 @@ it('a schema whose id has a quote in it leaves the list as any other, the focus 
   const errors: string[] = [];
   const raised = (event: ErrorEvent) => (event.preventDefault(), void errors.push(event.message));
   const thrown = (cause: unknown) => void errors.push(String(cause));
+
   window.addEventListener('error', raised);
   process.on('uncaughtException', thrown);
+
   try {
     await take(w, odd);
     opener(y).focus();

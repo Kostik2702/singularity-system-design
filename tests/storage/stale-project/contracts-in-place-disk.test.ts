@@ -11,22 +11,31 @@ import { Tap, X, Z, contractsOf, makeWorld, ok, text } from './support';
 import type { World } from './support';
 
 const roots: string[] = [];
+
 afterEach(async () => {
-  for (const root of roots.splice(0)) await fs.rm(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    await fs.rm(root, { recursive: true, force: true });
+  }
 });
 const XC = 'schemas/x.contracts.json';
 const BAK = 'schemas/x.contracts.20260101T000000Z.bak.json';
+
 async function world(): Promise<{ w: World; at: (rel: string) => string }> {
   const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ssd-798-')));
+
   roots.push(root);
   const w = await makeWorld(new NodeFsAdapter(), root, [X, Z]);
+
   return { w, at: (rel) => path.join(w.dir, rel) };
 }
+
 const dropEntry = async (file: string) => {
   const raw = JSON.parse(await fs.readFile(file, 'utf8')) as { schemas: { id: string }[] };
+
   raw.schemas = raw.schemas.filter((e) => e.id !== X.id);
   await fs.writeFile(file, JSON.stringify(raw));
 };
+
 const listed = async (dir: string) => (await fs.readdir(dir)).sort();
 
 describe('F5 on a real disk', () => {
@@ -43,34 +52,48 @@ describe('F5 on a real disk', () => {
     const one = await w.open();
     const sheet = await fs.readFile(at(X.file));
     let copy: Buffer | null = null;
+
     one.st.before('readText', 'project.json', 2, async () => {
       await dropEntry(at('project.json'));
       await act(at);
-      if (more.length > 0) copy = await fs.readFile(at(BAK));
+
+      if (more.length > 0) {
+        copy = await fs.readFile(at(BAK));
+      }
     });
     const r = ok(await one.contracts(X.id, '/edit'));
 
     const raw = JSON.parse(await fs.readFile(at('project.json'), 'utf8')) as {
       schemas: { id: string; file: string }[];
     };
+
     expect(raw.schemas.find((e) => e.id === X.id)?.file).toBe(X.file);
     expect(JSON.parse(await fs.readFile(at(XC), 'utf8'))).toMatchObject({
       schemaId: X.id,
       edges: { e_1: [{ path: '/edit' }] },
     });
     expect((await fs.readFile(at(X.file))).equals(sheet)).toBe(true);
-    if (copy !== null) expect((await fs.readFile(at(BAK))).equals(copy)).toBe(true);
+
+    if (copy !== null) {
+      expect((await fs.readFile(at(BAK))).equals(copy)).toBe(true);
+    }
+
     const names = await listed(at('schemas'));
     const copies = names.filter((n) => n.endsWith('.bak.json'));
+
     if (label.includes('not in the project')) {
       expect(copies.map((n) => at(`schemas/${n}`))).toEqual([r.aside]);
       expect(await fs.readFile(r.aside!, 'utf8')).toBe(text(contractsOf('sch_gone')));
-    } else expect(copies.map((n) => `schemas/${n}`)).toEqual(more);
+    } else {
+      expect(copies.map((n) => `schemas/${n}`)).toEqual(more);
+    }
+
     expect(names.filter((n) => n.endsWith('.tmp') || n.startsWith('.'))).toEqual([]);
 
     // a new start of the application: the project opens and shows the edit, and the copy is still there
     const anew = new Tap(new NodeFsAdapter());
     const project = ok(await openProject(anew, w.dir));
+
     expect(ok(await loadContracts(anew, project, X.id))).toMatchObject({
       kind: 'ours',
       doc: { edges: { e_1: [{ path: '/edit' }] } },
@@ -81,11 +104,14 @@ describe('F5 on a real disk', () => {
   it('erased in the repeat too: refused, and the entry is not there', async () => {
     const { w, at } = await world();
     const one = await w.open();
-    for (const nth of [2, 4])
+
+    for (const nth of [2, 4]) {
       one.st.before('readText', 'project.json', nth, async () => {
         await dropEntry(at('project.json'));
         await fs.unlink(at(XC));
       });
+    }
+
     expect(await one.contracts(X.id, '/edit')).toMatchObject({
       ok: false,
       written: false,

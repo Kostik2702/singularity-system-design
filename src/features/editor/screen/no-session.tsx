@@ -18,6 +18,7 @@ export function NoSession({
   onBack(): void;
 }) {
   const { t } = useTranslation();
+
   return (
     <div
       data-testid="editor-no-sheet"

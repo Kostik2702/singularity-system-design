@@ -22,6 +22,7 @@ const edge = (id: string, source: string, target: string, bent = false): In => (
 describe('laneAssignments: which edges share a pair of nodes (SSD-355)', () => {
   it('gives a single edge no lane: it is drawn as it always was', () => {
     const lanes = laneAssignments([edge('e1', 'a', 'b'), edge('e2', 'a', 'c')]);
+
     expect(lanes.size).toBe(0);
   });
 
@@ -31,6 +32,7 @@ describe('laneAssignments: which edges share a pair of nodes (SSD-355)', () => {
       edge('e1', 'a', 'b'),
       edge('e3', 'a', 'c'),
     ]);
+
     expect(lanes.get('e1')).toEqual({ index: 0, count: 2, reversed: false });
     expect(lanes.get('e2')).toEqual({ index: 1, count: 2, reversed: false });
     expect(lanes.has('e3')).toBe(false);
@@ -42,6 +44,7 @@ describe('laneAssignments: which edges share a pair of nodes (SSD-355)', () => {
       edge('e2', 'b', 'a'),
       edge('e3', 'a', 'b'),
     ]);
+
     expect([...lanes.values()].map((lane) => lane.count)).toEqual([3, 3, 3]);
     expect(lanes.get('e1')?.reversed).toBe(false);
     expect(lanes.get('e2')?.reversed).toBe(true);
@@ -56,6 +59,7 @@ describe('laneAssignments: which edges share a pair of nodes (SSD-355)', () => {
       edge('e2', 'b', 'a', true),
       edge('e3', 'b', 'a'),
     ]);
+
     expect(three.has('e2')).toBe(false);
     expect(three.get('e1')?.count).toBe(2);
   });
@@ -67,9 +71,11 @@ describe('laneAssignments: which edges share a pair of nodes (SSD-355)', () => {
   it('is worked out once per set of edges: the same list, or one that is equal, gives the very map, and an untouched group keeps its lane objects', () => {
     const first = [edge('e1', 'a', 'b'), edge('e2', 'a', 'b'), edge('e3', 'c', 'd')];
     const lanes = laneAssignments(first);
+
     expect(laneAssignments(first)).toBe(lanes);
     expect(laneAssignments(first.map((e) => ({ ...e })))).toBe(lanes);
     const more = laneAssignments([...first, edge('e4', 'c', 'd')]);
+
     expect(more).not.toBe(lanes);
     expect(more.get('e1')).toBe(lanes.get('e1'));
     expect(more.get('e3')?.count).toBe(2);
@@ -79,6 +85,7 @@ describe('laneAssignments: which edges share a pair of nodes (SSD-355)', () => {
 /** The anchors of an edge from the node at `from` to the node at `to`, the way the sheet draws it. */
 function anchors(from: Point, to: Point) {
   const sides = nearestSides(from, to);
+
   return { source: handleAnchor(from, sides.source), target: handleAnchor(to, sides.target) };
 }
 
@@ -102,6 +109,7 @@ function groupLines(b: Point, count: number, reversedAt: number[] = []) {
     const reversed = reversedAt.includes(index);
     const { source, target } = reversed ? anchors(b, A) : anchors(A, b);
     const drawn = lanePath(source, target, lane(index, count, reversed), EDGE_CORNER_RADIUS);
+
     return { reversed, drawn, source, target };
   });
 }
@@ -114,13 +122,21 @@ function shareStretch(p: readonly Point[], q: readonly Point[]): boolean {
       const row = a.y === b.y && c.y === d.y && a.y === c.y;
       const col = a.x === b.x && c.x === d.x && a.x === c.x;
       const along = row ? 'x' : 'y';
-      if (!row && !col) continue;
+
+      if (!row && !col) {
+        continue;
+      }
+
       const shared =
         Math.min(Math.max(a[along], b[along]), Math.max(c[along], d[along])) -
         Math.max(Math.min(a[along], b[along]), Math.min(c[along], d[along]));
-      if (shared > 0) return true;
+
+      if (shared > 0) {
+        return true;
+      }
     }
   }
+
   return false;
 }
 
@@ -131,6 +147,7 @@ describe('lanePath: the edges of one pair run side by side, a grid step apart (S
       for (const count of [2, 3, 4, 5]) {
         for (const reversedAt of [[], [1], [0, 2]]) {
           const lines = groupLines(b, count, reversedAt);
+
           for (let i = 0; i < count; i++) {
             for (let j = i + 1; j < count; j++) {
               expect(
@@ -149,17 +166,21 @@ describe('lanePath: the edges of one pair run side by side, a grid step apart (S
     const ys = [0, 1, 2, 3].map((index) => {
       const drawn = lanePath(source, target, lane(index, 4), EDGE_CORNER_RADIUS)!;
       const pts = drawn.points;
+
       for (let i = 1; i < pts.length; i++) {
         expect(pts[i]!.x === pts[i - 1]!.x || pts[i]!.y === pts[i - 1]!.y).toBe(true);
       }
+
       return pts[0]!.y - source.y;
     });
+
     expect(ys).toEqual([-1.5, -0.5, 0.5, 1.5].map((k) => k * SNAP_STEP));
   });
 
   it('keeps the middle line of an odd group on the line the edge had alone, byte for byte (no path of its own)', () => {
     const { source, target } = anchors(A, { x: 360, y: 120 });
     const drawn = lanePath(source, target, lane(1, 3), EDGE_CORNER_RADIUS)!;
+
     expect(drawn.path).toBeNull();
     expect(drawn.points).toEqual(smoothStepCorners(source, target));
   });
@@ -167,6 +188,7 @@ describe('lanePath: the edges of one pair run side by side, a grid step apart (S
   it('draws the lines of the edges that run both ways in different places, with the arrows at their own ends', () => {
     const b = { x: 360, y: 120 };
     const [forward, back] = groupLines(b, 2, [1]);
+
     expect(forward!.drawn!.points[0]).toEqual(expect.objectContaining({ x: forward!.source.x }));
     expect(back!.drawn!.points[0]!.x).toBe(back!.source.x);
     expect(back!.drawn!.points.at(-1)!.x).toBe(back!.target.x);
@@ -182,6 +204,7 @@ describe('lanePath: the edges of one pair run side by side, a grid step apart (S
       bottom: c.y + NODE_HEIGHT,
     });
     const heading = { top: [0, -1], right: [1, 0], bottom: [0, 1], left: [-1, 0] } as const;
+
     for (const b of PLACES) {
       for (const line of groupLines(b, 4, [1, 2])) {
         const pts = line.drawn!.points;
@@ -189,11 +212,13 @@ describe('lanePath: the edges of one pair run side by side, a grid step apart (S
         const first = [Math.sign(pts[1]!.x - pts[0]!.x), Math.sign(pts[1]!.y - pts[0]!.y)];
         const last = pts.at(-1)!;
         const before = pts.at(-2)!;
+
         expect(first).toEqual([...out]);
         expect([Math.sign(last.x - before.x), Math.sign(last.y - before.y)]).toEqual([
           0 - into[0],
           0 - into[1],
         ]);
+
         for (const node of [rect(A), rect(b)]) {
           for (let i = 1; i < pts.length; i++) {
             const [p, q] = [pts[i - 1]!, pts[i]!];
@@ -202,6 +227,7 @@ describe('lanePath: the edges of one pair run side by side, a grid step apart (S
               Math.min(p.x, q.x) < node.right &&
               Math.max(p.y, q.y) > node.top &&
               Math.min(p.y, q.y) < node.bottom;
+
             expect(through, `${JSON.stringify(b)} leg ${i}`).toBe(false);
           }
         }
@@ -214,14 +240,17 @@ describe('lanePath: the edges of one pair run side by side, a grid step apart (S
     // the outer line of five is moved
     const { source, target } = anchors(A, { x: NODE_WIDTH + 52, y: 48 });
     const drawn = lanePath(source, target, lane(0, 5), EDGE_CORNER_RADIUS);
+
     expect(drawn.path).toBeNull();
     expect(drawn.points).toEqual(smoothStepCorners(source, target));
   });
 
   it('does not take the end of a line off the side of its node, however many edges there are', () => {
     const { source, target } = anchors(A, { x: 360, y: 120 });
+
     for (const index of [0, 6]) {
       const drawn = lanePath(source, target, lane(index, 7), EDGE_CORNER_RADIUS)!;
+
       expect(Math.abs(drawn.points[0]!.y - source.y)).toBeLessThan(NODE_HEIGHT / 2);
     }
   });
@@ -246,6 +275,7 @@ describe('lanePath: the names of the lines of one pair do not cover each other (
           const boxes = groupLines(b, count, reversedAt).map(({ drawn }) =>
             box(drawn!.labelX, drawn!.labelY),
           );
+
           for (let i = 0; i < count; i++) {
             for (let j = i + 1; j < count; j++) {
               expect(overlap(boxes[i]!, boxes[j]!), `${count} ${reversedAt}: ${i} and ${j}`).toBe(
@@ -272,6 +302,7 @@ describe('lanePath: the names are put apart by their measured heights (SSD-355)'
       ? groupLines(b, 3).map(({ drawn }) => drawn!.labelY)
       : Array.from({ length: heights.length }, (_, index) => {
           const { source, target } = anchors(A, b);
+
           return lanePath(source, target, lane(index, heights.length), EDGE_CORNER_RADIUS, heights)
             .labelY;
         });
@@ -287,9 +318,11 @@ describe('lanePath: the names are put apart by their measured heights (SSD-355)'
       ]) {
         const ys = labelYs(b, heights);
         const boxes = ys.map((y, i) => boxAt(y, heights[i]!));
+
         for (let i = 0; i < 3; i++) {
           for (let j = i + 1; j < 3; j++) {
             const apart = boxes[i]!.bottom <= boxes[j]!.top || boxes[j]!.bottom <= boxes[i]!.top;
+
             expect(apart, `${heights} ${i}/${j}`).toBe(true);
           }
         }
@@ -300,6 +333,7 @@ describe('lanePath: the names are put apart by their measured heights (SSD-355)'
   it('puts the names the old step apart when they are of one line, measured or not', () => {
     for (const b of PLACES) {
       const unmeasured = labelYs(b, undefined);
+
       expect(labelYs(b, [27, 27, 27])).toEqual(unmeasured);
       expect(labelYs(b, [0, 0, 0])).toEqual(unmeasured);
       expect(labelYs(b, [1, 20, 27])).toEqual(unmeasured);
@@ -309,6 +343,7 @@ describe('lanePath: the names are put apart by their measured heights (SSD-355)'
   it('keeps the row centred on where the names were: the drift is the same whatever the heights', () => {
     const b = PLACES[1]!;
     const middle = (ys: number[]) => (Math.min(...ys) + Math.max(...ys)) / 2;
+
     expect(Math.abs(middle(labelYs(b, [60, 60, 60])) - middle(labelYs(b, undefined)))).toBeLessThan(
       2,
     );
@@ -325,8 +360,10 @@ describe('laneMembers: the edges of the group of an edge (SSD-355)', () => {
 
   it('keeps the very list while the group is the same, and gives a new one when it is not', () => {
     const first = [edge('e1', 'a', 'b'), edge('e2', 'a', 'b')];
+
     laneAssignments(first);
     const kept = laneMembers('e1');
+
     laneAssignments([...first.map((e) => ({ ...e })), edge('e9', 'x', 'y')]);
     expect(laneMembers('e1')).toBe(kept);
     laneAssignments([edge('e1', 'a', 'b'), edge('e3', 'a', 'b')]);
@@ -339,15 +376,20 @@ describe('laneMembers: the edges of the group of an edge (SSD-355)', () => {
 function edgesSource(first: In[]) {
   let edges = first;
   const listeners = new Set<(state: { edges: In[] }) => void>();
+
   return {
     set(next: In[]) {
       edges = next;
-      for (const listener of [...listeners]) listener({ edges });
+
+      for (const listener of [...listeners]) {
+        listener({ edges });
+      }
     },
     listeners,
     getState: () => ({ edges }),
     subscribe(listener: (state: { edges: In[] }) => void) {
       listeners.add(listener);
+
       return () => listeners.delete(listener);
     },
   };
@@ -359,6 +401,7 @@ describe('laneWatch: readers hear of the lanes, not of every change of the edges
   it('tells a reader when the lanes change, and not when the edges change in what the lanes do not read', () => {
     const source = edgesSource(pair());
     let told = 0;
+
     laneWatch(source)(() => told++);
     source.set(pair().map((e) => ({ ...e, data: { ...e.data, moving: true } })));
     source.set(pair());
@@ -372,8 +415,10 @@ describe('laneWatch: readers hear of the lanes, not of every change of the edges
   it('has one watch of the store for any number of readers, and drops it with the last of them', () => {
     const source = edgesSource(pair());
     const watch = laneWatch(source);
+
     expect(laneWatch(source)).toBe(watch);
     const stops = [watch(() => {}), watch(() => {}), watch(() => {})];
+
     expect(source.listeners.size).toBe(1);
     stops[0]!();
     stops[1]!();
@@ -388,6 +433,7 @@ describe('laneWatch: readers hear of the lanes, not of every change of the edges
     const one = edgesSource(pair());
     const other = edgesSource(pair());
     let told = 0;
+
     laneWatch(one)(() => told++);
     expect(laneWatch(other)).not.toBe(laneWatch(one));
     other.set([...pair(), edge('e4', 'c', 'd')]);

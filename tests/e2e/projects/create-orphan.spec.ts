@@ -17,7 +17,11 @@ const SETTINGS = JSON.stringify({
 async function storedPaths(page: Page): Promise<string[]> {
   return page.evaluate((key) => {
     const raw = sessionStorage.getItem(key);
-    if (raw === null) return [];
+
+    if (raw === null) {
+      return [];
+    }
+
     return (JSON.parse(raw) as { nodes: { path: string }[] }).nodes.map((n) => n.path).sort();
   }, SNAPSHOT_KEY);
 }
@@ -28,8 +32,12 @@ const underProjects = (paths: string[]): string[] =>
 test('O1: сбой записи → нет папки-сироты → повтор даёт то же имя', async ({ page }) => {
   await page.addInitScript(
     ([key, settings]) => {
-      if (sessionStorage.getItem(key)) return;
+      if (sessionStorage.getItem(key)) {
+        return;
+      }
+
       const b64 = btoa(settings);
+
       sessionStorage.setItem(
         key,
         JSON.stringify({
@@ -45,6 +53,7 @@ test('O1: сбой записи → нет папки-сироты → повт�
 
   await tid(page, 'create-project').click();
   const dialog = page.getByRole('dialog');
+
   await dialog.locator('input').fill('Chat App');
   await page.evaluate(() =>
     (window as unknown as { __SSD_TEST__: { failNextWrite(): void } }).__SSD_TEST__.failNextWrite(),
@@ -59,6 +68,7 @@ test('O1: сбой записи → нет папки-сироты → повт�
   await page.keyboard.press('Enter');
   await expect(tid(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
   const after = underProjects(await storedPaths(page));
+
   // контроль присутствия: тот же запрос находит созданный проект
   expect(after).toContain('/projects/chat-app/project.json');
   expect(after.filter((p) => p.startsWith('/projects/chat-app-2'))).toEqual([]);
@@ -66,6 +76,7 @@ test('O1: сбой записи → нет папки-сироты → повт�
   // состояние после перезагрузки
   await page.reload();
   const reloaded = underProjects(await storedPaths(page));
+
   expect(reloaded).toContain('/projects/chat-app/project.json');
   expect(
     reloaded.filter((p) => !p.startsWith('/projects/chat-app/') && p !== '/projects/chat-app'),

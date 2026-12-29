@@ -9,9 +9,16 @@ let open = false;
 
 function onMutation(): void {
   const next = isOverlayOpen();
-  if (next === open) return;
+
+  if (next === open) {
+    return;
+  }
+
   open = next;
-  for (const listener of [...listeners]) listener();
+
+  for (const listener of [...listeners]) {
+    listener();
+  }
 }
 
 function subscribe(listener: () => void): () => void {
@@ -25,9 +32,12 @@ function subscribe(listener: () => void): () => void {
       attributeFilter: ['role', 'aria-modal', 'aria-hidden', 'inert'],
     });
   }
+
   listeners.add(listener);
+
   return () => {
     listeners.delete(listener);
+
     if (listeners.size === 0) {
       observer?.disconnect();
       observer = null;
@@ -57,9 +67,14 @@ export function useOverlayOpen(): boolean {
 export function useBlurOnOverlayOpen<T extends HTMLElement>(): RefObject<T | null> {
   const ref = useRef<T | null>(null);
   const overlayOpen = useOverlayOpen();
+
   useEffect(() => {
     const el = ref.current;
-    if (overlayOpen && el && document.activeElement === el) el.blur();
+
+    if (overlayOpen && el && document.activeElement === el) {
+      el.blur();
+    }
   }, [overlayOpen]);
+
   return ref;
 }

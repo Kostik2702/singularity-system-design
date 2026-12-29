@@ -26,7 +26,10 @@ class Swapping extends MemoryStorage {
   after: () => Promise<void> = async () => {};
 
   private async fire(op: string, path: string) {
-    if (this.trigger?.op !== op || !path.startsWith(this.trigger.path)) return;
+    if (this.trigger?.op !== op || !path.startsWith(this.trigger.path)) {
+      return;
+    }
+
     this.trigger = null;
     await this.after();
   }
@@ -36,7 +39,9 @@ class Swapping extends MemoryStorage {
   }
   override async readBytes(path: string) {
     const bytes = await super.readBytes(path);
+
     await this.fire('readBytes', path);
+
     return bytes;
   }
   override async mkdir(path: string) {
@@ -48,11 +53,17 @@ class Swapping extends MemoryStorage {
 /** Every file and folder of the project, each file with its text. */
 async function tree(storage: StorageAdapter, dir = DIR): Promise<Record<string, string>> {
   const found: Record<string, string> = {};
+
   for (const entry of await storage.list(dir)) {
     const path = storage.join(dir, entry.name);
-    if (entry.kind === 'dir') Object.assign(found, { [path]: '' }, await tree(storage, path));
-    else found[path] = await storage.readText(path);
+
+    if (entry.kind === 'dir') {
+      Object.assign(found, { [path]: '' }, await tree(storage, path));
+    } else {
+      found[path] = await storage.readText(path);
+    }
   }
+
   return found;
 }
 
@@ -60,23 +71,37 @@ async function tree(storage: StorageAdapter, dir = DIR): Promise<Record<string, 
 async function chat(storage: StorageAdapter, names: string[]) {
   let project: Project = unwrap(await createProject(storage, '/p', 'Chat'));
   const ids: string[] = [];
+
   for (const name of names) {
     const made = unwrap(await createSchema(storage, project, name));
     const id = made.schema.id;
+
     ids.push(id);
     const saved = await saveContracts(storage, made.project, id, docOf(id), { kind: 'absent' });
-    if (!saved.ok) throw new Error(saved.error.code);
+
+    if (!saved.ok) {
+      throw new Error(saved.error.code);
+    }
+
     project = saved.value.project;
   }
+
   return { project, ids };
 }
 
 /** The files of `from` take the place of those in the folder. */
 async function put(storage: StorageAdapter, files: Record<string, string>) {
-  for (const [path, text] of Object.entries(await tree(storage)))
-    if (text !== '') await storage.remove(path);
-  for (const [path, text] of Object.entries(files))
-    if (text !== '') await storage.writeText(path, text);
+  for (const [path, text] of Object.entries(await tree(storage))) {
+    if (text !== '') {
+      await storage.remove(path);
+    }
+  }
+
+  for (const [path, text] of Object.entries(files)) {
+    if (text !== '') {
+      await storage.writeText(path, text);
+    }
+  }
 }
 
 /** The old project, open in a window, and the files of the new one, whose schema Y lies in `x.json`. */
@@ -88,6 +113,7 @@ async function setup() {
   const made = await chat(other, ['X']);
   const theirs = await tree(other);
   const swap = () => put(storage, theirs);
+
   return { storage, project: old.project, x, z, theirs, swap, y: made.ids[0]! };
 }
 
@@ -112,9 +138,11 @@ const loadedBefore = async (_: Ctx, id: string) => held.get(id)!;
 
 async function swapped() {
   const c = await setup();
+
   held.set(c.x, await loadSchema(c.storage, c.project, c.x));
   held.set(c.z, await loadSchema(c.storage, c.project, c.z));
   await c.swap();
+
   return c;
 }
 
@@ -129,31 +157,37 @@ describe('another project in the folder (SSD-799)', () => {
     const c = await swapped();
     const before = await tree(c.storage);
     const result = await writers[name]!(c);
+
     expect(result).toStrictEqual(refused(/contracts|start/.test(name)));
     expect(await tree(c.storage)).toStrictEqual(before);
   });
 
   it.each(['x', 'z'] as const)('open %s: the other project is told', async (key) => {
     const c = await swapped();
+
     expect(await loadSchema(c.storage, c.project, c[key])).toStrictEqual(refused(false));
   });
 
   it.each(['{broken', '{"formatVersion":99}'])('open a schema file %s of theirs', async (text) => {
     const c = await swapped();
+
     await c.storage.writeText(`${SCHEMAS}/x.json`, text);
     expect(await loadSchema(c.storage, c.project, c.x)).toStrictEqual(refused(false));
   });
 
   it('open a missing file of the own project: not_found, as before', async () => {
     const c = await setup();
+
     await c.storage.remove(`${SCHEMAS}/x.json`);
     const result = await loadSchema(c.storage, c.project, c.x);
+
     expect(result.ok ? null : result.error.code).toBe('not_found');
   });
 
   it('an id that differs in case is another project', async () => {
     const c = await swapped();
     const manifest = { ...c.project.manifest, id: c.project.manifest.id.toUpperCase() };
+
     await c.storage.writeText(MANIFEST, JSON.stringify(manifest));
     expect(await writers['save X']!(c)).toStrictEqual(refused(false));
   });
@@ -161,6 +195,7 @@ describe('another project in the folder (SSD-799)', () => {
   it('the same id is the same project, whatever else the file says', async () => {
     const c = await setup();
     const manifest = { ...c.project.manifest, name: 'Renamed', schemas: [] };
+
     await c.storage.writeText(MANIFEST, JSON.stringify(manifest));
     expect((await createSchema(c.storage, c.project, 'W')).ok).toBe(true);
   });
@@ -171,9 +206,15 @@ describe('another project in the folder (SSD-799)', () => {
   ])('project.json %s: the rules of before', async (text, answer) => {
     const c = await setup();
     const schema = unwrap(await loadSchema(c.storage, c.project, c.x));
-    if (text === null) await c.storage.remove(MANIFEST);
-    else await c.storage.writeText(MANIFEST, text);
+
+    if (text === null) {
+      await c.storage.remove(MANIFEST);
+    } else {
+      await c.storage.writeText(MANIFEST, text);
+    }
+
     const result = await saveSchema(c.storage, c.project, schema);
+
     expect(result.ok ? 'ok' : result.error.code).toBe(answer);
   });
 });
@@ -189,18 +230,29 @@ describe('the folder is swapped between two reads of project.json (SSD-799)', ()
 
   it.each(between)('%s: nothing is written after the swap', async (name, run) => {
     const c = await setup();
+
     held.set(c.x, await loadSchema(c.storage, c.project, c.x));
     let after: Record<string, string> = {};
+
     c.storage.trigger = { op: 'writeText', path: `${SCHEMAS}/` };
     c.storage.after = async () => {
       await c.swap();
       after = await tree(c.storage);
     };
+
     const result = await run(c);
+
     expect(result).toMatchObject({ ok: false, error: { code: 'project_mismatch' } });
     expect(result).not.toHaveProperty('error.schemaLost');
-    if (/contracts|start/.test(name)) expect(result).toMatchObject({ written: false });
-    if (name === 'start over X') expect(result).toHaveProperty('aside', expect.any(String));
+
+    if (/contracts|start/.test(name)) {
+      expect(result).toMatchObject({ written: false });
+    }
+
+    if (name === 'start over X') {
+      expect(result).toHaveProperty('aside', expect.any(String));
+    }
+
     expect(await tree(c.storage)).toStrictEqual(after);
   });
 });
@@ -220,9 +272,11 @@ describe('a project that appears in the folder being created (SSD-799)', () => {
     ['{broken', 'manifest_unreadable'],
   ])('%s: refused, nothing of the folder is removed', async (text, code) => {
     const storage = new Swapping();
+
     storage.trigger = { op: 'mkdir', path: SCHEMAS };
     storage.after = () => storage.writeText(MANIFEST, text);
     const result = await createProject(storage, '/p', 'Chat');
+
     expect(result.ok ? null : result.error.code).toBe(code);
     expect(await tree(storage)).toStrictEqual({ [MANIFEST]: text, [SCHEMAS]: '' });
   });
@@ -239,10 +293,13 @@ describe('reads of project.json by operations that pass', () => {
     ['start over X', 2],
   ])('%s: %i', async (name, reads) => {
     const c = await setup();
+
     held.set(c.x, await loadSchema(c.storage, c.project, c.x));
     const log = new ScriptedStorage(c.storage);
+
     expect((await writers[name]!({ ...c, storage: log as never })).ok).toBe(true);
     const made = log.log.filter((call) => call.op === 'readText' && call.path === MANIFEST);
+
     expect(made).toHaveLength(reads);
   });
 
@@ -251,8 +308,13 @@ describe('reads of project.json by operations that pass', () => {
     ['a schema whose file is gone', 1],
   ])('open %s: %i', async (name, reads) => {
     const c = await setup();
-    if (name.includes('gone')) await c.storage.remove(`${SCHEMAS}/x.json`);
+
+    if (name.includes('gone')) {
+      await c.storage.remove(`${SCHEMAS}/x.json`);
+    }
+
     const log = new ScriptedStorage(c.storage);
+
     await loadSchema(log, c.project, c.x);
     expect(log.log.filter((call) => call.path === MANIFEST)).toHaveLength(reads);
   });

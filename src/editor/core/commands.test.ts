@@ -27,8 +27,10 @@ describe('mergePolicy: moveNodes', () => {
 
   it('is a key with the keyboard mark, equal for the same set of nodes whatever the order and the positions', () => {
     const policy = mergePolicy(move('a', 'b'), { keyboard: true });
+
     expect(policy).not.toBeNull();
     const key = policy?.key;
+
     expect(mergePolicy(move('b', 'a'), { keyboard: true })?.key).toBe(key);
     const moved: SchemaCommand = {
       type: 'moveNodes',
@@ -38,11 +40,13 @@ describe('mergePolicy: moveNodes', () => {
         { id: 'a', x: 98, y: 98 },
       ],
     };
+
     expect(mergePolicy(moved, { keyboard: true })?.key).toBe(key);
   });
 
   it('differs for another set of nodes, a subset, and an empty set', () => {
     const key = mergePolicy(move('a', 'b'), { keyboard: true })?.key;
+
     expect(mergePolicy(move('a', 'c'), { keyboard: true })?.key).not.toBe(key);
     expect(mergePolicy(move('a'), { keyboard: true })?.key).not.toBe(key);
     expect(mergePolicy(move(), { keyboard: true })?.key).not.toBe(key);
@@ -50,6 +54,7 @@ describe('mergePolicy: moveNodes', () => {
 
   it('differs from the keys of the text edits, even for a node with the same id', () => {
     const edit = mergePolicy({ type: 'updateNode', id: 'a', patch: { name: 'x' } })?.key;
+
     expect(mergePolicy(move('a'), { keyboard: true })?.key).not.toBe(edit);
   });
 
@@ -59,6 +64,7 @@ describe('mergePolicy: moveNodes', () => {
       type: 'addNode',
       args: { id: 'z', type: 'service', name: 'Z', position: { x: 0, y: 0 } },
     };
+
     expect(mergePolicy(rename, { keyboard: true })).toEqual(mergePolicy(rename));
     expect(mergePolicy(add, { keyboard: true })).toBeNull();
   });
@@ -79,14 +85,17 @@ describe('mergePolicy: setEdgeWaypoints', () => {
 
   it('is one key for the same edge and gesture, whatever the points', () => {
     const policy = mergePolicy(waypoints('e1', 1), { gesture: 'g1' });
+
     expect(policy).not.toBeNull();
     const key = policy?.key;
+
     expect(mergePolicy(waypoints('e1', 5, 6, 7), { gesture: 'g1' })?.key).toBe(key);
     expect(mergePolicy(waypoints('e1'), { gesture: 'g1' })?.key).toBe(key);
   });
 
   it('differs for another gesture, another edge, and from the keys of other commands', () => {
     const key = mergePolicy(waypoints('e1', 1), { gesture: 'g1' })?.key;
+
     expect(mergePolicy(waypoints('e1', 1), { gesture: 'g2' })?.key).not.toBe(key);
     expect(mergePolicy(waypoints('e2', 1), { gesture: 'g1' })?.key).not.toBe(key);
     expect(mergePolicy({ type: 'updateEdge', id: 'e1', patch: { name: 'x' } })?.key).not.toBe(key);
@@ -101,10 +110,15 @@ describe('mergePolicy: setEdgeWaypoints', () => {
       mergePolicy({ type: 'renameSchema', name: 'x' })?.key,
       mergePolicy(move('e1'), { keyboard: true })?.key,
     ];
+
     for (const gesture of ['name', 'description', 'keyboard-move', 'waypoints', 'schema', '']) {
       const policy = mergePolicy(waypoints('e1', 1), { gesture });
+
       expect(policy).not.toBeNull();
-      for (const edit of edits) expect(edit).not.toBe(policy?.key);
+
+      for (const edit of edits) {
+        expect(edit).not.toBe(policy?.key);
+      }
     }
   });
 
@@ -121,6 +135,7 @@ describe('mergePolicy: setEdgeWaypoints from the arrow keys', () => {
 
   it('is one key for the same edge and bend, whatever the points, closed by the merge window', () => {
     const policy = arrow('e1', 0, 1);
+
     expect(policy).not.toBeNull();
     expect(policy?.gesture).toBe(false);
     expect(arrow('e1', 0, 5, 6, 7)?.key).toBe(policy?.key);
@@ -128,6 +143,7 @@ describe('mergePolicy: setEdgeWaypoints from the arrow keys', () => {
 
   it('differs for another bend and another edge', () => {
     const key = arrow('e1', 0, 1)?.key;
+
     expect(arrow('e1', 1, 1)?.key).not.toBe(key);
     expect(arrow('e2', 0, 1)?.key).not.toBe(key);
   });
@@ -135,6 +151,7 @@ describe('mergePolicy: setEdgeWaypoints from the arrow keys', () => {
   it('never equals the key of a drag gesture or of another command', () => {
     const key = arrow('e1', 0, 1)?.key;
     const drag = mergePolicy(waypoints('e1', 1), { gesture: '0' })?.key;
+
     expect(drag).not.toBe(key);
     const others = [
       mergePolicy({ type: 'updateEdge', id: 'e1', patch: { name: 'x' } })?.key,
@@ -142,6 +159,7 @@ describe('mergePolicy: setEdgeWaypoints from the arrow keys', () => {
       mergePolicy({ type: 'renameSchema', name: 'x' })?.key,
       mergePolicy(move('e1'), { keyboard: true })?.key,
     ];
+
     for (const other of others) {
       expect(other).not.toBe(key);
       expect(other).not.toBe(drag);
@@ -154,6 +172,7 @@ describe('mergePolicy: setEdgeWaypoints from the arrow keys', () => {
       args: { id: 'z', type: 'service', name: 'Z', position: { x: 0, y: 0 } },
     };
     const commands: SchemaCommand[] = [move('a'), add, { type: 'renameSchema', name: 'R' }];
+
     for (const command of commands) {
       expect(mergePolicy(command, { arrowBend: 0 })).toEqual(mergePolicy(command));
     }
@@ -183,6 +202,7 @@ describe('applyCommand: setEdgeWaypoints', () => {
 
   it('sets the waypoints of the edge in the layout', () => {
     const next = produce(schema(), (d) => applyCommand(d, waypoints('e1', 1, 2)));
+
     expect(next.layout.edges.e1).toEqual({
       waypoints: [
         { x: 1, y: 0 },
@@ -195,8 +215,10 @@ describe('applyCommand: setEdgeWaypoints', () => {
     const withPoint = produce(schema(), (d) => applyCommand(d, waypoints('e1', 1)));
     const patches = (from: SchemaFile, command: SchemaCommand) =>
       produceWithPatches(from, (d) => applyCommand(d, command))[1];
+
     expect(patches(withPoint, waypoints('e1', 1))).toEqual([]);
     const cleared = produce(withPoint, (d) => applyCommand(d, waypoints('e1')));
+
     expect(cleared.layout.edges.e1).toEqual({ waypoints: [] });
     expect(patches(cleared, waypoints('e1'))).toEqual([]);
     expect(patches(schema(), waypoints('e1'))).toEqual([]);
@@ -206,6 +228,7 @@ describe('applyCommand: setEdgeWaypoints', () => {
     const two = produce(schema(), (d) => applyCommand(d, waypoints('e1', 1, 2)));
     const patches = (command: SchemaCommand) =>
       produceWithPatches(two, (d) => applyCommand(d, command))[1];
+
     expect(patches(waypoints('e1', 1))).not.toEqual([]);
     expect(patches(waypoints('e1', 1, 2, 3))).not.toEqual([]);
     expect(patches(waypoints('e1', 2, 1))).not.toEqual([]);
@@ -222,6 +245,7 @@ describe('applyCommand: setEdgeWaypoints', () => {
       id: 'e1',
       waypoints: [{ x: Number.NaN, y: 0 }],
     };
+
     expect(() => produce(schema(), (d) => applyCommand(d, bad))).toThrow(
       expect.objectContaining({ code: 'invalid_position' }) as ModelError,
     );
@@ -244,10 +268,13 @@ describe('deleteSelection', () => {
 
   function sent(target: DeleteTarget, accept = () => true) {
     const commands: EditorCommand[] = [];
+
     deleteSelection(schema, target, (command) => {
       commands.push(command);
+
       return accept();
     });
+
     return commands;
   }
 
@@ -281,6 +308,7 @@ describe('deleteSelection', () => {
   it('takes readonly id lists', () => {
     const nodes: readonly string[] = ['a'];
     const edges: readonly string[] = ['e2'];
+
     expect(sent({ nodes, edges })).toEqual([
       { type: 'removeSelection', nodes: ['a'], edges: ['e2'] },
     ]);
@@ -322,6 +350,7 @@ describe('joinQueueMessage with a rename (SSD-813)', () => {
       expect.objectContaining({ code: 'invalid_path' }),
     );
     const next = produce(doc, (d) => applyContractCommand(d, graph, rename('M')));
+
     expect(next.edges['e1']).toEqual([{ id: 'a', form: 'async', name: 'M', direction: 'forward' }]);
   });
 });

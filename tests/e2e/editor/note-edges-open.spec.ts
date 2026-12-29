@@ -50,6 +50,7 @@ function sheet(edgeList: EdgeSpec[]): string {
       edges: Object.fromEntries(edgeList.map(([id]) => [id, { waypoints: [] }])),
     },
   };
+
   return JSON.stringify(doc, null, 2) + '\n';
 }
 
@@ -67,6 +68,7 @@ const storedData = (page: Page): Promise<string> =>
     const snap = JSON.parse(sessionStorage.getItem(key)!) as {
       nodes: { path: string; kind: string; data?: string }[];
     };
+
     return snap.nodes.find((n) => n.kind === 'file' && /\/schemas\/[^/]+\.json$/.test(n.path))!
       .data!;
   }, SNAPSHOT_KEY);
@@ -84,7 +86,9 @@ async function openWithFile(page: Page, text: string): Promise<string> {
   await setAutosave(page, true);
   await expectState(page, 'saved');
   const written = await replaceEmptySheet(page, text);
+
   await reopen(page);
+
   return written;
 }
 
@@ -114,6 +118,7 @@ test.describe('SSD-266: opening a schema with edges at a note', () => {
     await expect(tid(page, 'inspector-edge-row')).toHaveCount(1);
     await blank(page);
     const message = noteBar(page);
+
     await expect(message).toHaveCount(1);
     await expect(message).toBeVisible();
     await expect(message).toContainText('Opening the diagram removed 4 edges attached to notes');
@@ -135,6 +140,7 @@ test.describe('SSD-266: opening a schema with edges at a note', () => {
     await expect.poll(() => storedData(page)).not.toBe(written);
     await expectState(page, 'saved');
     const onDisk = decode(await storedData(page));
+
     expect(onDisk.edges.map((e) => e.id)).toEqual(['e_keep']);
     expect(Object.keys(onDisk.layout.edges)).toEqual(['e_keep']);
 
@@ -155,6 +161,7 @@ test.describe('SSD-266: opening a schema with edges at a note', () => {
         ['e_back', 'n_beta', 'n_alpha'],
       ]),
     );
+
     await expect(edges(page)).toHaveCount(2);
     await expect(noteBar(page)).toHaveCount(0);
     await expect(page.getByRole('alert')).toHaveCount(0);
@@ -169,6 +176,7 @@ test.describe('SSD-266: the message in Russian', () => {
   test('O3: four edges at a note — «убраны 4 связи»', async ({ page }) => {
     // the language follows the browser locale; the sheet is prepared by the same steps as in English
     const written = await openWithFile(page, sheet(WITH_NOTE_EDGES));
+
     await expect(edges(page)).toHaveCount(1);
     await expect(noteBar(page)).toContainText('убраны 4 связи');
     expect(await storedData(page)).toBe(written);

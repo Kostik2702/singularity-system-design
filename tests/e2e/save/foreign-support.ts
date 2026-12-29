@@ -71,6 +71,7 @@ export type Fake = Window & {
   __TAURI_INTERNALS__: { invoke(cmd: string, args: unknown): Promise<unknown> };
 };
 let built = '';
+
 /** Call in `beforeAll` of the spec, before `openOld`. */
 export async function buildOnce(): Promise<void> {
   built = await buildPage();
@@ -81,17 +82,24 @@ export const folder = async (page: Page): Promise<Files> =>
 /** The folder goes away whole and one with these files takes its place; gives what lay there. */
 export async function swap(page: Page, files: Files): Promise<Files> {
   const was = await folder(page);
+
   await page.evaluate(
     async ([dir, all]) => {
       const w = window as unknown as Fake;
+
       await w.__TAURI_INTERNALS__.invoke('remove_entry', { path: dir });
-      for (const [path, text] of Object.entries(all)) w.__FAKE_TAURI__.put(path, text);
+
+      for (const [path, text] of Object.entries(all)) {
+        w.__FAKE_TAURI__.put(path, text);
+      }
     },
     [DIR, files] as const,
   );
   expect(await folder(page)).toEqual(files);
+
   return was;
 }
+
 /** The window with X of the old project open. */
 export async function openOld(
   page: Page,
@@ -105,9 +113,13 @@ export async function openOld(
     ...OLD,
     [SETTINGS_FILE]: JSON.stringify({ formatVersion: 1, language, autosave, ...settings }),
   };
+
   await page.addInitScript((files) => {
     const w = window as unknown as Fake;
-    for (const [path, text] of Object.entries(files)) w.__FAKE_TAURI__.put(path, text);
+
+    for (const [path, text] of Object.entries(files)) {
+      w.__FAKE_TAURI__.put(path, text);
+    }
   }, start);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(APP_URL);

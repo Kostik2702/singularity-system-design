@@ -18,6 +18,7 @@ describe('sameValue', () => {
 
   it('массивы и простые объекты - по содержимому, на любой глубине', () => {
     const path = (id: string) => ['body', { id }, 'name'];
+
     expect(sameValue(path('p_1'), path('p_1'))).toBe(true);
     expect(sameValue({ a: [1, { b: 2 }], c: 'x' }, { c: 'x', a: [1, { b: 2 }] })).toBe(true);
     expect(sameValue(path('p_1'), path('p_2'))).toBe(false);
@@ -37,10 +38,12 @@ describe('sameValue', () => {
 
   it('функции, экземпляры классов и элементы React - только по ссылке', () => {
     const f = () => 1;
+
     expect(sameValue({ run: f }, { run: f })).toBe(true);
     expect(sameValue({ run: f }, { run: () => 1 })).toBe(false);
     expect(sameValue(new Date(0), new Date(0))).toBe(false);
     const d = new Date(0);
+
     expect(sameValue(d, d)).toBe(true);
     expect(sameValue(createElement('b', null, 'x'), createElement('b', null, 'x'))).toBe(false);
     expect(sameValue({ node: createElement('b') }, { node: createElement('b') })).toBe(false);
@@ -48,6 +51,7 @@ describe('sameValue', () => {
 
   it('объект без прототипа равен простому объекту с тем же содержимым', () => {
     const bare = Object.assign(Object.create(null) as Record<string, number>, { a: 1 });
+
     expect(sameValue(bare, { a: 1 })).toBe(true);
   });
 });

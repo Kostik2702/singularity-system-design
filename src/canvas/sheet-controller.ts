@@ -45,9 +45,11 @@ import { spokenNames } from './spoken-names';
  */
 export function useLatest<T>(value: T): RefObject<T> {
   const ref = useRef(value);
+
   useEffect(() => {
     ref.current = value;
   }, [value]);
+
   return ref;
 }
 
@@ -61,6 +63,7 @@ export function useLatest<T>(value: T): RefObject<T> {
 export function focusAfterRemoval(element: Element, index: number, count: number): void {
   const siblings = element.parentElement?.querySelectorAll<SVGElement>('[data-waypoint-index]');
   const neighbour = index === count - 1 ? siblings?.[index - 1] : undefined;
+
   (neighbour ?? (count === 1 ? element.closest<SVGElement>('.react-flow__edge') : null))?.focus();
 }
 
@@ -110,7 +113,11 @@ export function useSheetController(
   const resync = useCallback((ids: readonly string[]) => {
     setRenewed((previous) => {
       const next = new Map(previous);
-      for (const id of ids) next.set(id, (next.get(id) ?? 0) + 1);
+
+      for (const id of ids) {
+        next.set(id, (next.get(id) ?? 0) + 1);
+      }
+
       return next;
     });
   }, []);
@@ -209,18 +216,25 @@ export function useSheetController(
   // key, and one that stopped being listened to would delete on its repeat or stay stuck.
   const onBeforeDelete = useCallback<OnBeforeDelete<SchemaFlowNode>>(
     async ({ nodes: doomed, edges: removed }) => {
-      if (isOverlayOpen() || isSheetUnavailable(flow.optionsStore.getState().domNode)) return false;
+      if (isOverlayOpen() || isSheetUnavailable(flow.optionsStore.getState().domNode)) {
+        return false;
+      }
+
       handleDelete(
         { nodes: doomed.map((node) => node.id), edges: removed.map((edge) => edge.id) },
         { ...deps, getSchema },
       );
+
       return false;
     },
     [deps, getSchema, flow],
   );
 
   const onDragOver = useCallback((event: DragEvent) => {
-    if (!acceptsNodeDrag(event)) return;
+    if (!acceptsNodeDrag(event)) {
+      return;
+    }
+
     event.preventDefault();
     event.dataTransfer.dropEffect = 'copy';
   }, []);
@@ -231,6 +245,7 @@ export function useSheetController(
       // the corner is snapped once, in handleDrop; snapping the pointer here too would add the errors up
       const toFlowPosition = (screenPoint: Point) =>
         screenToFlowPosition(screenPoint, { snapToGrid: false });
+
       handleDrop(event, {
         ...deps,
         getSchema,

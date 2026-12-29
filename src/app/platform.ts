@@ -64,7 +64,11 @@ export async function pickDirectory(options?: {
     ...(options?.defaultPath === undefined ? {} : { defaultPath: options.defaultPath }),
     ...(options?.title === undefined ? {} : { title: options.title }),
   });
-  if (picked === null) return null;
+
+  if (picked === null) {
+    return null;
+  }
+
   return WINDOWS_PATH.test(picked) ? toSlashes(picked) : picked;
 }
 
@@ -101,6 +105,7 @@ async function createWebPlatform(): Promise<Platform> {
   const storage = new MemoryStorage(
     persistent ? { snapshot: { store: window.sessionStorage, key: WEB_SNAPSHOT_KEY } } : {},
   );
+
   // One storage per page load (see `loadWebPlatform`), so the handle always acts on the app's storage.
   window.__SSD_TEST__ = {
     failNextWrite: (pathSuffix) => storage.failNextWrite(pathSuffix),
@@ -110,12 +115,17 @@ async function createWebPlatform(): Promise<Platform> {
       const slash = path.lastIndexOf('/');
       // No '/' → the path is a root-level name; slice(0, -1) would cut its last character into a bogus parent.
       const parent = slash < 0 ? '' : path.slice(0, slash);
-      if (parent !== '') await storage.mkdir(parent);
+
+      if (parent !== '') {
+        await storage.mkdir(parent);
+      }
+
       await storage.writeBytes(path, bytes);
     },
     startLog: () => storage.startLog(),
     takeLog: () => storage.takeLog(),
   };
+
   return {
     kind: 'web',
     storage,
@@ -134,8 +144,10 @@ let webPlatform: Promise<Platform> | undefined;
 function loadWebPlatform(): Promise<Platform> {
   webPlatform ??= createWebPlatform().catch((error: unknown) => {
     webPlatform = undefined;
+
     throw error;
   });
+
   return webPlatform;
 }
 
@@ -150,6 +162,7 @@ async function loadTauriPlatform(): Promise<Platform> {
   // The `destroy` calls sent and not refused, any of which may still close the window. One count for the
   // platform: every subscription closes the same window. An accepted call stays: the window is about to go.
   let unrefused = 0;
+
   return {
     kind: 'tauri',
     storage,
@@ -159,20 +172,29 @@ async function loadTauriPlatform(): Promise<Platform> {
     onCloseRequested: async (handler, onCloseFailed) => {
       const { getCurrentWindow } = await import('@tauri-apps/api/window');
       const win = getCurrentWindow();
+
       // The API closes the window after the handler with no catch: a refused `destroy` would leave the
       // window open and nobody told. So the close is done here, and the API is told it was handled.
       return win.onCloseRequested(async (request) => {
         await handler(request);
-        if (request.isPreventDefault()) return;
+
+        if (request.isPreventDefault()) {
+          return;
+        }
+
         request.preventDefault();
         unrefused += 1;
+
         try {
           await win.destroy();
         } catch (error) {
           console.error('The window could not be closed', error);
           // Counted down first: `onCloseFailed` may itself throw.
           unrefused -= 1;
-          if (unrefused === 0) onCloseFailed(error);
+
+          if (unrefused === 0) {
+            onCloseFailed(error);
+          }
         }
       });
     },

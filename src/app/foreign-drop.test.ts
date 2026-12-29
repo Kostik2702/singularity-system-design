@@ -21,17 +21,22 @@ beforeAll(async () => {
 beforeEach(() => {
   added = [];
   const add = window.addEventListener.bind(window) as typeof window.addEventListener;
+
   vi.spyOn(window, 'addEventListener').mockImplementation(
     (type: string, listener: unknown, options?: boolean | AddEventListenerOptions) => {
-      if ((DRAG_EVENTS as readonly string[]).includes(type))
+      if ((DRAG_EVENTS as readonly string[]).includes(type)) {
         added.push([type, listener as EventListener, options]);
+      }
+
       add(type, listener as EventListener, options);
     },
   );
 });
 afterEach(() => {
-  for (const [type, listener, options] of added)
+  for (const [type, listener, options] of added) {
     window.removeEventListener(type, listener, options);
+  }
+
   cleanup();
   document.body.replaceChildren();
   Reflect.deleteProperty(window, '__TAURI_INTERNALS__');
@@ -41,8 +46,10 @@ afterEach(() => {
 
 function put(html: string): HTMLElement {
   const box = document.createElement('div');
+
   box.innerHTML = html;
   document.body.append(box);
+
   return box;
 }
 
@@ -55,8 +62,10 @@ interface Answer {
 function send(on: Element, type: string, types: readonly string[] | null): Answer {
   const data = types && { types: Object.freeze([...types]), dropEffect: 'move' };
   const event = new Event(type, { bubbles: true, cancelable: true });
+
   Object.defineProperty(event, 'dataTransfer', { value: data });
   const refused = !on.dispatchEvent(event);
+
   return { refused, effect: data?.dropEffect };
 }
 
@@ -72,6 +81,7 @@ describe('S-8 what is dropped and where decides', () => {
 
   const TEXT = ['text/plain'];
   const FIELD = '<input>';
+
   it.each([
     [TEXT, 'an input', FIELD, LET_THROUGH],
     [['text/plain', 'text/html'], 'a textarea', '<textarea></textarea>', LET_THROUGH],
@@ -107,20 +117,26 @@ describe('S-8 what is dropped and where decides', () => {
   ])('%j on %s', (types, _name, html, expected) => {
     const box = put(html);
     const on = box.querySelector('input') ?? box.firstElementChild!;
+
     expect(refusals(on, types)).toEqual(expected);
   });
 
   it('a refused drag is told "not here", the data of a text for a field is not touched', () => {
     const box = put('<p></p><input>');
     const place = box.querySelector('p')!;
-    for (const types of [['Files'], ['text/uri-list', 'text/plain'], TEXT, []])
+
+    for (const types of [['Files'], ['text/uri-list', 'text/plain'], TEXT, []]) {
       expect(send(place, 'dragover', types)).toEqual({ refused: true, effect: 'none' });
+    }
+
     const field = box.querySelector('input')!;
+
     expect(send(field, 'dragover', TEXT)).toEqual({ refused: false, effect: 'move' });
   });
 
   it('the field is asked at the moment of the event: read-only under a window opened later, and back', () => {
     const field = put(FIELD).querySelector('input')!;
+
     expect(refusals(field, TEXT)).toEqual(LET_THROUGH);
     field.readOnly = true;
     expect(refusals(field, TEXT)).toEqual(REFUSED);
@@ -131,12 +147,15 @@ describe('S-8 what is dropped and where decides', () => {
   it('a page handler after the guard has the last word on the effect: this is how the sheet takes a node', () => {
     const sheet = put('<div><b></b></div>').firstElementChild!;
     const seen: string[] = [];
+
     sheet.addEventListener('dragover', (event) => {
       const data = (event as DragEvent).dataTransfer!;
+
       seen.push(data.dropEffect);
       data.dropEffect = 'copy';
     });
     const on = sheet.querySelector('b')!;
+
     expect(send(on, 'dragover', ['application/x-ssd-node-type'])).toEqual({
       refused: true,
       effect: 'copy',
@@ -149,11 +168,14 @@ describe('S-8 what is dropped and where decides', () => {
     let seed = 845;
     const pick = <T>(from: readonly T[]): T => {
       seed = (seed * 1103515245 + 12345) % 2 ** 31;
+
       return from[Math.floor((seed / 2 ** 31) * from.length)]!;
     };
+
     const INPUTS = 'text search email url tel password number checkbox radio range color file date';
     const leaf = () => {
       const state = pick(['', '', '', ' readonly', ' disabled']);
+
       return pick([
         () => `<input type="${pick(INPUTS.split(' '))}"${state} data-on>`,
         () => `<input${state} data-on>`,
@@ -163,6 +185,7 @@ describe('S-8 what is dropped and where decides', () => {
         () => `<button${state} data-on>x</button>`,
       ])();
     };
+
     const wraps = [
       (inner: string) => `<div>${inner}</div>`,
       (inner: string) => `<div contenteditable>${inner}</div>`,
@@ -173,16 +196,23 @@ describe('S-8 what is dropped and where decides', () => {
       (inner: string) => `<label>${inner}</label>`,
     ];
     const answers = { allowed: 0, refused: 0 };
+
     for (let i = 0; i < 1500; i += 1) {
       let html = leaf();
-      for (let depth = pick([0, 1, 2, 3]); depth > 0; depth -= 1) html = pick(wraps)(html);
+
+      for (let depth = pick([0, 1, 2, 3]); depth > 0; depth -= 1) {
+        html = pick(wraps)(html);
+      }
+
       const box = put(html);
       const on = box.querySelector('[data-on]')!;
       const allowed = allowsSystemMenu(on, 5, 5);
+
       answers[allowed ? 'allowed' : 'refused'] += 1;
       expect(refusals(on, TEXT), html).toEqual(allowed ? LET_THROUGH : REFUSED);
       box.remove();
     }
+
     expect(Math.min(answers.allowed, answers.refused), 'both answers are met').toBeGreaterThan(300);
   });
 });
@@ -191,6 +221,7 @@ describe('S-13 the guard depends neither on the screen nor on other handlers', (
   /** A file is refused on the place; a text for the field next to it is not. */
   const expectGuard = (place: Element) => {
     const field = put('<input>').querySelector('input')!;
+
     expect(refusals(place, ['Files'])).toEqual(REFUSED);
     expect(refusals(place, ['text/plain'])).toEqual(REFUSED);
     expect(refusals(field, ['text/plain'])).toEqual(LET_THROUGH);
@@ -206,6 +237,7 @@ describe('S-13 the guard depends neither on the screen nor on other handlers', (
     const Broken = () => {
       throw new Error('broken screen');
     };
+
     render(createElement(ScreenBoundary, { onBack: () => {}, children: createElement(Broken) }));
     expectGuard(screen.getByRole('alert'));
     expectGuard(screen.getByRole('heading'));
@@ -214,6 +246,7 @@ describe('S-13 the guard depends neither on the screen nor on other handlers', (
   it('the React tree is taken off the page', () => {
     installForeignDropGuard();
     const { unmount, container } = render(createElement('p', null, 'x'));
+
     act(() => unmount());
     expect(container.childNodes).toHaveLength(0);
     expectGuard(container);
@@ -223,19 +256,25 @@ describe('S-13 the guard depends neither on the screen nor on other handlers', (
   it('the element under the mouse stops the event, in either phase', () => {
     installForeignDropGuard();
     const place = put('<p>x</p>').firstElementChild!;
-    for (const type of DRAG_EVENTS)
+
+    for (const type of DRAG_EVENTS) {
       for (const capture of [true, false]) {
         place.addEventListener(type, (e) => e.stopImmediatePropagation(), capture);
         place.parentElement!.addEventListener(type, (e) => e.stopPropagation(), capture);
       }
+    }
+
     expectGuard(place);
   });
 
   it('the guard is installed a second time', () => {
     installForeignDropGuard();
     installForeignDropGuard();
-    for (const type of DRAG_EVENTS)
+
+    for (const type of DRAG_EVENTS) {
       expect(new Set(added.filter(([t]) => t === type).map(([, l]) => l)).size, type).toBe(1);
+    }
+
     expectGuard(put('<p>x</p>').firstElementChild!);
   });
 
@@ -243,6 +282,7 @@ describe('S-13 the guard depends neither on the screen nor on other handlers', (
     installForeignDropGuard();
     vi.resetModules();
     const again = await import('./foreign-drop');
+
     expect(again.installForeignDropGuard, 'another copy').not.toBe(installForeignDropGuard);
     again.installForeignDropGuard();
     expect(added).toHaveLength(4);
@@ -279,7 +319,11 @@ describe('S-13 main.tsx installs the guard everywhere, before the first drawing'
     { where: 'in a browser', tauri: false, dev: true },
   ])('$where, development $dev', async ({ tauri, dev }) => {
     vi.stubEnv('DEV', dev);
-    if (tauri) Object.assign(window, { __TAURI_INTERNALS__: {} });
+
+    if (tauri) {
+      Object.assign(window, { __TAURI_INTERNALS__: {} });
+    }
+
     await import('./main');
     expect(seen.atRender, 'when the page is first drawn').toEqual(REFUSED);
     expect(refusals(document.body, ['Files']), 'and after it').toEqual(REFUSED);

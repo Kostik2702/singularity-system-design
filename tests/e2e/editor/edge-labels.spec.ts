@@ -21,7 +21,11 @@ type Rect = { x: number; y: number; width: number; height: number };
 
 async function rect(l: Locator): Promise<Rect> {
   const b = await l.boundingBox();
-  if (!b) throw new Error('no bounding box');
+
+  if (!b) {
+    throw new Error('no bounding box');
+  }
+
   return b;
 }
 
@@ -42,8 +46,10 @@ async function pathPoints(page: Page, id: string, count: number): Promise<Point[
       const p = el as unknown as SVGPathElement;
       const m = p.getScreenCTM()!;
       const total = p.getTotalLength();
+
       return Array.from({ length: n }, (_, i) => {
         const pt = p.getPointAtLength((total * (i + 0.5)) / n);
+
         return { x: pt.x * m.a + pt.y * m.c + m.e, y: pt.x * m.b + pt.y * m.d + m.f };
       });
     }, count);
@@ -53,9 +59,17 @@ async function pathPoints(page: Page, id: string, count: number): Promise<Point[
 async function topAt(page: Page, p: Point): Promise<string> {
   return page.evaluate(({ x, y }) => {
     const el = document.elementFromPoint(x, y);
-    if (!el) return 'nothing';
+
+    if (!el) {
+      return 'nothing';
+    }
+
     const label = el.closest('[data-testid=canvas-edge-label]') as HTMLElement | null;
-    if (label) return `label:${label.dataset.edgeId}`;
+
+    if (label) {
+      return `label:${label.dataset.edgeId}`;
+    }
+
     return `other:${el.tagName.toLowerCase()}.${el.getAttribute('class') ?? ''}`;
   }, p);
 }
@@ -67,15 +81,19 @@ async function twoCrossingEdges(page: Page) {
   const service = await place(page, 'service', 600, 300, 'Beta');
   const database = await place(page, 'database', 375, 80, 'Gamma');
   const queue = await place(page, 'queue', 375, 430, 'Delta');
+
   await connect(page, client, 'right', service, 'left');
   await expect(edges(page)).toHaveCount(1);
   const first = (await snapshot(page)).edges[0]!.id;
+
   await connect(page, database, 'bottom', queue, 'top');
   await expect(edges(page)).toHaveCount(2);
   const second = (await snapshot(page)).edges.find((e) => e.id !== first)!.id;
+
   await expect(edgeLabel(page, first)).toHaveText(EDGE_LABEL.generic);
   await expect(edgeLabel(page, second)).toHaveText(EDGE_LABEL.generic);
   await blank(page);
+
   return { first, second, database };
 }
 
@@ -90,15 +108,18 @@ test.describe('Редактор: подписи связей в слое над 
       const box = await rect(firstLabel);
       // условие опыта: линия второй связи проходит под подписью первой (иначе проверять нечего)
       const crossing = (await pathPoints(page, second, 400)).filter((p) => inside(box, p));
+
       expect(
         crossing.length,
         `${stage}: линия второй связи проходит под подписью первой`,
       ).toBeGreaterThan(3);
+
       for (const p of crossing) {
         expect(await topAt(page, p), `${stage}: точка линии (${p.x | 0}, ${p.y | 0})`).toBe(
           `label:${first}`,
         );
       }
+
       expect(await topAt(page, centre(box)), `${stage}: центр подписи`).toBe(`label:${first}`);
     };
 
@@ -106,6 +127,7 @@ test.describe('Редактор: подписи связей в слое над 
 
     // выделенная связь: библиотека поднимает её линию над остальными
     const p = (await pathPoints(page, second, 10))[1]!;
+
     await page.mouse.click(p.x, p.y);
     await expect(edgeEl(page, second)).toHaveAttribute('data-selected', 'true');
     await expectLabelOnTop('вторая связь выделена');
@@ -137,8 +159,10 @@ test.describe('Редактор: подписи связей в слое над 
     const under = (await pathPoints(page, second, 400)).filter(
       (p) => inside(firstBox, p) && !inside(secondBox, p),
     );
+
     expect(under.length, 'есть точка линии второй связи под подписью первой').toBeGreaterThan(0);
     const spot = under[Math.floor(under.length / 2)]!;
+
     expect(await topAt(page, spot), 'в точке сверху подпись первой связи').toBe(`label:${first}`);
     await page.mouse.click(spot.x, spot.y);
     await expect(edgeEl(page, first)).toHaveAttribute('data-selected', 'true');
@@ -149,13 +173,16 @@ test.describe('Редактор: подписи связей в слое над 
   test('E26: щелчок по подписи петли выделяет петлю', async ({ page }) => {
     await openEmptySheet(page);
     const a = await place(page, 'client', 200, 300, 'Alpha');
+
     await connect(page, a, 'right', a, 'top');
     await expect(edges(page)).toHaveCount(1);
     const id = (await snapshot(page)).edges[0]!.id;
+
     await blank(page);
     await expect(edgeEl(page, id)).toHaveAttribute('data-selected', 'false');
 
     const c = centre(await rect(edgeLabel(page, id)));
+
     await page.mouse.click(c.x, c.y);
     await expect(edgeEl(page, id)).toHaveAttribute('data-selected', 'true');
     await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'edge');

@@ -40,8 +40,11 @@ export function Switch({ size = 'md', className, onKeyDown, ...rest }: SwitchPro
       {...rest}
       onKeyDown={(event) => {
         onKeyDown?.(event);
+
         // one held Enter toggles once (SSD-921); the space toggles on release by itself
-        if (event.repeat && event.key === 'Enter') event.preventDefault();
+        if (event.repeat && event.key === 'Enter') {
+          event.preventDefault();
+        }
       }}
       className={cx(
         `inline-flex ${trackSize[size]}${hitArea[size]} shrink-0 cursor-pointer items-center rounded-full bg-border enabled:hover:bg-edge data-[state=checked]:bg-accent data-[state=checked]:enabled:hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 data-preview-hover:bg-edge data-[state=checked]:data-preview-hover:bg-accent-hover ${offFrame} ${forcedTrack} ${focusRing}`,

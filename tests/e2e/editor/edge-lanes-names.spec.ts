@@ -22,7 +22,9 @@ const SHOTS = process.env.LANES_SHOTS;
 async function newEdge(page: Page, before: string[]): Promise<string> {
   const now = (await snapshot(page)).edges.map((e) => e.id);
   const added = now.filter((id) => !before.includes(id));
+
   expect(added, 'ровно одна новая связь').toHaveLength(1);
+
   return added[0]!;
 }
 
@@ -38,13 +40,16 @@ async function selectEdge(page: Page, node: Locator, id: string): Promise<void> 
 type Box = { x: number; y: number; width: number; height: number };
 
 async function shot(page: Page, name: string): Promise<void> {
-  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name) });
+  if (SHOTS) {
+    await page.screenshot({ path: path.join(SHOTS, name) });
+  }
 }
 
 async function twoNodes(page: Page) {
   await openEmptySheet(page, 'Chat', '/?storage=session');
   const a = await place(page, 'client', 300, 300, 'Alpha');
   const b = await place(page, 'service', 750, 300, 'Beta');
+
   return { a, b };
 }
 
@@ -63,24 +68,36 @@ type Built = { ids: string[]; a: Locator; b: Locator };
 async function build(page: Page, specs: Spec[]): Promise<Built> {
   const { a, b } = await twoNodes(page);
   const ids_: string[] = [];
+
   for (const sp of specs) {
-    if (sp.dir === 'ab') await connect(page, a, 'right', b, 'left');
-    else await connect(page, b, 'left', a, 'right');
+    if (sp.dir === 'ab') {
+      await connect(page, a, 'right', b, 'left');
+    } else {
+      await connect(page, b, 'left', a, 'right');
+    }
+
     await expect(edges(page)).toHaveCount(ids_.length + 1);
     const id = await newEdge(page, ids_);
+
     ids_.push(id);
     await selectEdge(page, a, id);
-    if (sp.type) await setType(page, sp.type);
+
+    if (sp.type) {
+      await setType(page, sp.type);
+    }
+
     await tid(page, 'inspector-name').fill(sp.name);
     await blank(page);
   }
+
   return { ids: ids_, a, b };
 }
 
 /** Минимальный зазор между bbox подписей по всем парам (px); > 0 = не пересекаются. */
 function minGap(boxes: Box[]): number {
   let m = Infinity;
-  for (let i = 0; i < boxes.length; i++)
+
+  for (let i = 0; i < boxes.length; i++) {
     for (let j = i + 1; j < boxes.length; j++) {
       const a = boxes[i]!;
       const b = boxes[j]!;
@@ -90,32 +107,40 @@ function minGap(boxes: Box[]): number {
         b.y - (a.y + a.height),
         a.y - (b.y + b.height),
       );
+
       m = Math.min(m, g);
     }
+  }
+
   return m;
 }
 
 async function labelBoxes(page: Page, list: string[]): Promise<Box[]> {
   const out: Box[] = [];
+
   for (const id of list) {
     await expect(edgeLabel(page, id)).toBeVisible();
     out.push((await edgeLabel(page, id).boundingBox())!);
   }
+
   return out;
 }
 
 async function check(page: Page, tag: string, list: string[]): Promise<void> {
   let g = -Infinity;
   let hs = '';
+
   // измерение высот и перекладка полос оседают за несколько кадров: ждём итоговое состояние
   await expect(async () => {
     const boxes = await labelBoxes(page, list);
+
     g = minGap(boxes);
     hs = JSON.stringify(boxes.map((x) => Math.round(x.height)));
     expect(g, `${tag}: подписи не пересекаются`).toBeGreaterThan(0);
   }).toPass({ timeout: 5000 });
   console.log('D1GAP', tag, 'min gap px =', Math.round(g * 100) / 100, 'heights', hs);
   const first = (await labelBoxes(page, list))[0]!;
+
   expect(
     minGap([first, { ...first }]),
     'контроль: совпадающие bbox дают зазор <= 0',
@@ -124,6 +149,7 @@ async function check(page: Page, tag: string, list: string[]): Promise<void> {
 
 async function dragB(page: Page, b: Locator): Promise<void> {
   const bb = (await b.boundingBox())!;
+
   await page.mouse.move(bb.x + bb.width / 2, bb.y + 10);
   await page.mouse.down();
   await page.mouse.move(bb.x + bb.width / 2, bb.y + 130, { steps: 8 });
@@ -188,8 +214,10 @@ const CASES: { tag: string; specs: Spec[]; z: boolean }[] = [
 for (const c of CASES) {
   test(`D1 ${c.tag}`, async ({ page }) => {
     const { ids: list, b } = await build(page, c.specs);
+
     await shot(page, `sheet-${c.tag.split(' ')[0]}-straight.png`);
     await check(page, `${c.tag} прямая`, list);
+
     if (c.z) {
       await dragB(page, b);
       await shot(page, `sheet-${c.tag.split(' ')[0]}-Z.png`);
@@ -200,28 +228,34 @@ for (const c of CASES) {
 
 test('D1 экспорт SVG и PNG: длинные подписи пары не перекрываются', async ({ page }) => {
   const { ids: list, b } = await build(page, CASES[3]!.specs);
+
   await dragB(page, b);
   await check(page, 'export-sheet Z', list);
   await runExport(page, 'Текущая схема', 'svg');
   await runExport(page, 'Текущая схема', 'png');
   const svg = await writtenFiles(page, '.svg');
   const png = await writtenFiles(page, '.png');
+
   expect(svg).toHaveLength(1);
   expect(png).toHaveLength(1);
   const text = asText(svg[0]!);
   // подписи в SVG: div с transform: matrix(1, 0, 0, 1, x, y) и размером width/height в стиле
   const re = /<div data-testid="canvas-edge-label" data-edge-id="([^"]+)"[^>]*?style="([^"]*)"/g;
   const inSvg: Box[] = [];
+
   for (const m of text.matchAll(re)) {
     const st = m[2]!;
     const t = /matrix\(1, 0, 0, 1, ([\d.-]+), ([\d.-]+)\)/.exec(st);
     const w = /(?<![-\w])width: ([\d.]+)px/.exec(st);
     const h = /(?<![-\w])height: ([\d.]+)px/.exec(st);
+
     expect(t && w && h, `подпись ${m[1]} в SVG с координатами и размером`).toBeTruthy();
     inSvg.push({ x: Number(t![1]), y: Number(t![2]), width: Number(w![1]), height: Number(h![1]) });
   }
+
   expect(inSvg, 'три подписи в SVG').toHaveLength(list.length);
   expect(minGap(inSvg), 'подписи в SVG не пересекаются').toBeGreaterThan(0);
+
   if (SHOTS) {
     writeFileSync(path.join(SHOTS, 'export-pair.svg'), text);
     writeFileSync(path.join(SHOTS, 'export-pair.png'), Uint8Array.from(png[0]!.bytes));

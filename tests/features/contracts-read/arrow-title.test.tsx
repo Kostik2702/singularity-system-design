@@ -23,11 +23,15 @@ async function rowOf(type: string, contract: Raw) {
     [edge('e1', type, 'a', 'b')],
     { e1: [{ id: 'c1', form: type, ...contract } as unknown as Contract] },
   );
+
   mount(store, { kind: 'edge', edgeId: 'e1' });
+
   return rowButton(await screen.findByTestId('contract-row'));
 }
+
 const MESSAGE = 'OrderCreatedAndConfirmedByTheWarehouseOfTheRegion';
 const CHANNEL = 'orders.created.and.confirmed.v2';
+
 async function chainRow() {
   const contract = (id: string) =>
     ({ id, form: 'async', title: 'Created', name: MESSAGE, channel: CHANNEL }) as const;
@@ -37,7 +41,9 @@ async function chainRow() {
     [edge('e1', 'async', 's1', 'q'), edge('e2', 'async', 'q', 's2')],
     { e1: [sent('m1')], e2: [sent('m2')] },
   );
+
   mount(store, { kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] });
+
   return rowButton(await screen.findByTestId('contract-row'));
 }
 
@@ -146,16 +152,21 @@ describe('S-6 подсказка подписи стрелки равна пол
     ],
   ])('%s', async (_name, open, name, expected) => {
     const row = await open();
+
     expect(row.getAttribute('aria-label')).toBe(name);
     expect(arrows(row).map(titles)).toEqual(expected);
+
     // схема скрыта от диктора: подсказка второй раз не звучит (G-5)
-    for (const arrow of arrows(row)) expect(arrow.closest('[aria-hidden="true"]')).not.toBeNull();
+    for (const arrow of arrows(row)) {
+      expect(arrow.closest('[aria-hidden="true"]')).not.toBeNull();
+    }
   });
 });
 
 describe('S-7 подсказки нет там, где нет текста, и в полной схеме детали', () => {
   it('Async без имени и канала: стрелка без подсказки, служебных слов в строке нет', async () => {
     const row = await rowOf('async', { title: 'T', name: '', direction: 'forward' });
+
     expect(arrows(row).map(titles)).toEqual([[]]);
     expect(row.outerHTML).not.toMatch(/undefined|null/);
   });
@@ -166,6 +177,7 @@ describe('S-7 подсказки нет там, где нет текста, и �
       path: '/ws',
       message: { name: 'chat.send', direction: 'forward' },
     });
+
     expect(arrows(row).map(text)).toEqual(['chat.send']);
   });
 
@@ -176,10 +188,12 @@ describe('S-7 подсказки нет там, где нет текста, и �
       path: PATH,
       responses: [{ id: 'r1', status: 200 }],
     });
+
     // контроль: у той же подписи в строке списка подсказка есть
     expect(arrows(row).map(titles)).toEqual([[`POST ${PATH}`], ['200']]);
     await userEvent.setup().click(row);
     const shown = arrows(await screen.findByTestId('contract-detail'));
+
     expect(shown).toHaveLength(2);
     expect(text(shown[0]!)).toContain(PATH);
     expect(shown.map(titles)).toEqual([[], []]);

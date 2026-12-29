@@ -40,6 +40,7 @@ async function createByEnter(page: Page, name: string): Promise<void> {
 
 async function openRename(page: Page, name: string): Promise<void> {
   const row = item(page, name);
+
   await row.hover();
   await row.getByRole('button', { name: 'Переименовать' }).click();
   await expect(field(page)).toBeFocused();
@@ -56,9 +57,17 @@ async function reloadProject(page: Page): Promise<void> {
 const focused = (page: Page) =>
   page.evaluate(() => {
     const el = document.activeElement as HTMLElement | null;
-    if (el === null || el === document.body) return 'body';
+
+    if (el === null || el === document.body) {
+      return 'body';
+    }
+
     const row = el.closest<HTMLElement>('[data-testid="schema-item"]');
-    if (row !== null) return `row:${(row.textContent ?? '').trim()}:${el.tagName}`;
+
+    if (row !== null) {
+      return `row:${(row.textContent ?? '').trim()}:${el.tagName}`;
+    }
+
     return `tid:${el.dataset['testid'] ?? el.tagName}`;
   });
 
@@ -67,6 +76,7 @@ async function deleteByKeyboard(page: Page, name: string): Promise<void> {
   await item(page, name).getByRole('button', { name: 'Удалить схему' }).focus();
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog');
+
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Удалить', exact: true }).focus();
   await page.keyboard.press('Enter');
@@ -242,6 +252,7 @@ test.describe('UX-09 поле имени схемы', () => {
       el.selectionStart,
       el.selectionEnd,
     ]);
+
     expect(selection).toEqual([0, 'Схема 2'.length]);
     // набор поверх выделения заменяет текст целиком
     await page.keyboard.type('Платежи');
@@ -311,12 +322,14 @@ test.describe('UX-09 поле имени схемы', () => {
     await createByEnter(page, 'Дубль');
     await createByEnter(page, 'Дубль');
     const dialog = page.getByRole('dialog');
+
     for (const [index, name] of [
       [2, 'Дубль'],
       [3, 'Дубль'],
       [1, FIRST],
     ] as const) {
       const row = items(page).nth(index - 1);
+
       await row.hover();
       await row.getByRole('button', { name: 'Удалить схему' }).click();
       await expect(dialog).toContainText(
@@ -325,6 +338,7 @@ test.describe('UX-09 поле имени схемы', () => {
       await dialog.getByRole('button', { name: 'Отмена' }).click();
       await expect(dialog).toHaveCount(0);
     }
+
     await expect(items(page)).toHaveCount(3);
   });
 
@@ -650,11 +664,19 @@ test.describe('SSD-382 запись кончается между нажатие
     moved = true,
   ): Promise<void> {
     const box = await target.boundingBox();
-    if (box === null) throw new Error('цель клика не видна');
+
+    if (box === null) {
+      throw new Error('цель клика не видна');
+    }
+
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
+
     // сдвиг на 1 px после нажатия: движение с нажатой кнопкой снимает предел ожидания отпускания (SSD-876), как в leave-reversal (SSD-890)
-    if (moved) await page.mouse.move(box.x + box.width / 2 + 1, box.y + box.height / 2);
+    if (moved) {
+      await page.mouse.move(box.x + box.width / 2 + 1, box.y + box.height / 2);
+    }
+
     await written();
     await page.mouse.up();
   }
@@ -805,17 +827,22 @@ test.describe('SSD-382 запись кончается между нажатие
     // в одной задаче: pointerup прежнего клика (его отложенное отпускание ещё в очереди), нажатие на строку, blur поля
     await page.evaluate(() => {
       const w = window as unknown as { __up: boolean; __early: boolean };
+
       w.__up = false;
       w.__early = false;
       new MutationObserver(() => {
         const opened = [
           ...document.querySelectorAll<HTMLElement>('[data-testid="schema-item"]'),
         ].some((e) => e.dataset['active'] === 'true' && (e.textContent ?? '').trim() === 'Новая');
-        if (opened && !w.__up) w.__early = true;
+
+        if (opened && !w.__up) {
+          w.__early = true;
+        }
       }).observe(document.body, { subtree: true, childList: true, attributes: true });
       const row = [...document.querySelectorAll('[data-testid="schema-item"]')].find((e) =>
         (e.textContent ?? '').includes('Схема 1'),
       );
+
       document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
       row?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
       (document.activeElement as HTMLElement | null)?.blur();
@@ -846,8 +873,10 @@ test.describe('SSD-382 запись кончается между нажатие
     await field(page).fill('Клавиатура');
     await page.evaluate(() => {
       const w = window as unknown as { __created: Promise<number> };
+
       w.__created = new Promise((resolve) => {
         let start = 0;
+
         document.addEventListener('keydown', () => void (start ||= performance.now()), {
           capture: true,
           once: true,
@@ -858,11 +887,13 @@ test.describe('SSD-382 запись кончается между нажатие
           ].some(
             (e) => e.dataset['active'] === 'true' && (e.textContent ?? '').trim() === 'Клавиатура',
           );
+
           if (on && start > 0) {
             obs.disconnect();
             resolve(performance.now() - start);
           }
         });
+
         obs.observe(document.body, {
           subtree: true,
           childList: true,
@@ -876,6 +907,7 @@ test.describe('SSD-382 запись кончается между нажатие
     const ms = await page.evaluate(
       () => (window as unknown as { __created: Promise<number> }).__created,
     );
+
     // ограничитель ожидания отпускания — 1000 мс (решение по SSD-382): при ожидании создание длится не меньше
     expect(ms).toBeLessThan(1000);
   });
@@ -891,7 +923,11 @@ test.describe('SSD-382 запись кончается между нажатие
     await page.keyboard.press('Enter');
     await expect(item(page, 'Разогрев')).toHaveAttribute('data-active', 'true');
     const box = await canvasOf(page).boundingBox();
-    if (box === null) throw new Error('лист не виден');
+
+    if (box === null) {
+      throw new Error('лист не виден');
+    }
+
     await page.mouse.move(box.x + 40, box.y + 40);
     await page.mouse.down();
     await tid(page, 'create-schema').focus();
@@ -899,6 +935,7 @@ test.describe('SSD-382 запись кончается между нажатие
     await field(page).fill('Клавиатура');
     await page.evaluate(() => {
       const w = window as unknown as { __t: { start: number; end: number } };
+
       w.__t = { start: 0, end: 0 };
       document.addEventListener('keydown', () => void (w.__t.start ||= performance.now()), {
         capture: true,
@@ -908,11 +945,13 @@ test.describe('SSD-382 запись кончается между нажатие
         const on = [...document.querySelectorAll<HTMLElement>('[data-testid="schema-item"]')].some(
           (e) => (e.textContent ?? '').trim() === 'Клавиатура',
         );
+
         if (on && w.__t.start > 0 && !w.__t.end) {
           w.__t.end = performance.now();
           obs.disconnect();
         }
       });
+
       obs.observe(document.body, { subtree: true, childList: true, attributes: true });
     });
     await page.keyboard.press('Enter');
@@ -922,8 +961,10 @@ test.describe('SSD-382 запись кончается между нажатие
     await expect(item(page, 'Клавиатура')).toHaveAttribute('data-active', 'false');
     const ms = await page.evaluate(() => {
       const t = (window as unknown as { __t: { start: number; end: number } }).__t;
+
       return t.end - t.start;
     });
+
     await page.mouse.up();
     await expect(item(page, 'Клавиатура')).toHaveAttribute('data-active', 'true');
     // ограничитель ожидания отпускания — 1000 мс (решение SSD-382); без ожидания запись идёт десятки мс
@@ -938,17 +979,25 @@ test.describe('SSD-382 запись кончается между нажатие
     await field(page).fill('Новая');
     await page.evaluate(() => {
       const w = window as unknown as { __up: boolean; __early: boolean };
+
       w.__up = false;
       w.__early = false;
       new MutationObserver(() => {
         const opened = [
           ...document.querySelectorAll<HTMLElement>('[data-testid="schema-item"]'),
         ].some((e) => e.dataset['active'] === 'true' && (e.textContent ?? '').trim() === 'Новая');
-        if (opened && !w.__up) w.__early = true;
+
+        if (opened && !w.__up) {
+          w.__early = true;
+        }
       }).observe(document.body, { subtree: true, childList: true, attributes: true });
     });
     const box = await item(page, FIRST).boundingBox();
-    if (box === null) throw new Error('цель клика не видна');
+
+    if (box === null) {
+      throw new Error('цель клика не видна');
+    }
+
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
     // сдвиг на 1 px после нажатия: движение с нажатой кнопкой снимает предел ожидания отпускания (SSD-876), как в leave-reversal (SSD-890)

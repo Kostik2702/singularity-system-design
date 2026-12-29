@@ -17,9 +17,11 @@ const labels: MarkdownLabels = {
 function edgeSection(markdown: string): string[] {
   const lines = markdown.split('\n');
   const start = lines.indexOf('## Edges');
+
   expect(start, 'раздел «Edges» есть').toBeGreaterThanOrEqual(0);
   const rest = lines.slice(start + 1);
   const end = rest.findIndex((l) => l.startsWith('## '));
+
   return (end === -1 ? rest : rest.slice(0, end)).filter((l) => l.trim() !== '');
 }
 
@@ -28,6 +30,7 @@ describe('Экспорт Markdown: связь узла с самим собой'
 
   it('описана как обычная связь, один узел на обоих концах, с типом и именем', () => {
     const edges = edgeSection(exportSchemaMarkdown(schema(), labels));
+
     expect(edges).toEqual([
       '- Delivery Worker → Delivery Worker, Async: Повтор.',
       '- Retry Queue → Delivery Worker, Data.',
@@ -37,13 +40,16 @@ describe('Экспорт Markdown: связь узла с самим собой'
   it('не теряется и не двоится: ровно одна строка с узлом на обоих концах', () => {
     const md = exportSchemaMarkdown(schema(), labels);
     const loops = md.split('\n').filter((l) => /^- (.+) → \1, /.test(l));
+
     expect(loops).toHaveLength(1);
   });
 
   it('тип берётся из связи: смена типа петли меняет строку', () => {
     const s = schema();
+
     s.edges.find((e) => e.id === 'e_retry')!.type = 'http';
     const edges = edgeSection(exportSchemaMarkdown(s, labels));
+
     expect(edges[0]).toBe('- Delivery Worker → Delivery Worker, HTTP: Повтор.');
   });
 });

@@ -74,6 +74,7 @@ describe('contractEntry: the table of FR-03', () => {
       kind: 'chain',
       selection: { kind: 'chain', queueId: 'orders', edges: ['pub', 'read'] },
     };
+
     expect(pick([], ['pub', 'read'])).toEqual(expected);
     expect(pick([], ['read', 'pub'])).toEqual(expected);
   });
@@ -103,8 +104,10 @@ describe('contractEntry: the table of FR-03', () => {
 describe('contractEntry: the refusals of FR-76', () => {
   const refusal = (a: string, b: string) => {
     const entry = pick([], [a, b]);
+
     return entry.kind === 'hint' ? entry : entry.kind;
   };
+
   const hint = (r: string) => ({ kind: 'hint', reason: 'notChain', refusal: r });
 
   it('at least one edge is not Async', () => {
@@ -140,6 +143,7 @@ describe('contractEntry: the refusals of FR-76', () => {
 
   it('a chain through the other end of a queue edge: direction and order of selection do not matter (FR-75)', () => {
     const entry = pick([], ['db-pub', 'read']);
+
     expect(entry).toEqual({
       kind: 'chain',
       selection: { kind: 'chain', queueId: 'orders', edges: ['read', 'db-pub'] },

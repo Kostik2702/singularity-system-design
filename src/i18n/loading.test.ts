@@ -12,13 +12,17 @@ function file(lang: 'ru' | 'uk', save: string) {
     arrive = resolve;
     refuse = () => reject(new Error('404'));
   });
+
   gate.catch(() => {}); // отказать можно раньше, чем файл успели запросить
   const requested = vi.fn();
+
   vi.doMock(`./locales/${lang}.json`, async () => {
     requested();
     await gate;
+
     return { default: { common: { save } } };
   });
+
   return { arrive, refuse, requested };
 }
 
@@ -56,6 +60,7 @@ describe('загрузка перевода', () => {
 
   it('до прихода файла прежние строки и lang, потом новые', async () => {
     const chosen = mod.setLanguage('ru');
+
     await vi.waitFor(() => expect(ru.requested).toHaveBeenCalled());
     expect(screen()).toEqual(['Save', 'en']);
     ru.arrive();
@@ -66,6 +71,7 @@ describe('загрузка перевода', () => {
   it('последний выбор побеждает, даже если его файл пришёл раньше', async () => {
     const first = mod.setLanguage('ru');
     const second = mod.setLanguage('uk');
+
     uk.arrive();
     await second;
     expect(screen()).toEqual(['Зберегти', 'uk']);
@@ -77,6 +83,7 @@ describe('загрузка перевода', () => {
 
   it('загруженный язык после нового выбора не перебивает его', async () => {
     const first = mod.setLanguage('ru');
+
     await mod.setLanguage('en');
     ru.arrive();
     await first;
@@ -85,6 +92,7 @@ describe('загрузка перевода', () => {
 
   it('уже загруженный язык включается в том же вызове и без файла', async () => {
     const loaded = mod.setLanguage('ru');
+
     ru.arrive();
     await loaded;
     void mod.setLanguage('en');
@@ -97,9 +105,11 @@ describe('загрузка перевода', () => {
   it('отказ не выходит наружу, на экране прежний язык, причина в консоли', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const loaded = mod.setLanguage('uk');
+
     uk.arrive();
     await loaded;
     const failed = mod.setLanguage('ru');
+
     ru.refuse();
     await expect(failed).resolves.toBeUndefined();
     expect(screen()).toEqual(['Зберегти', 'uk']);
@@ -108,8 +118,10 @@ describe('загрузка перевода', () => {
 
   it('предел: 2999 мс ещё ждём, на 3000 мс идём дальше на прежнем языке', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+
     vi.useFakeTimers();
     let done = false;
+
     void mod.setLanguage('ru', mod.STARTUP_LIMIT_MS).then(() => (done = true));
     await vi.advanceTimersByTimeAsync(2999);
     expect(done).toBe(false);
@@ -121,10 +133,12 @@ describe('загрузка перевода', () => {
 
   it('второе ожидание того же файла не удваивает предел', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+
     vi.useFakeTimers();
     void mod.setLanguage('ru', mod.STARTUP_LIMIT_MS);
     await vi.advanceTimersByTimeAsync(3000);
     let done = false;
+
     void mod.setLanguage('ru', mod.STARTUP_LIMIT_MS).then(() => (done = true));
     await vi.advanceTimersByTimeAsync(0);
     expect(done).toBe(true);
@@ -135,6 +149,7 @@ describe('загрузка перевода', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.useFakeTimers();
     const late = mod.setLanguage('ru', mod.STARTUP_LIMIT_MS);
+
     await vi.advanceTimersByTimeAsync(3000);
     await late;
     vi.useRealTimers();
@@ -149,6 +164,7 @@ describe('загрузка перевода', () => {
   it('без предела ждёт дольше 3 с', async () => {
     vi.useFakeTimers();
     let done = false;
+
     void mod.setLanguage('ru').then(() => (done = true));
     await vi.advanceTimersByTimeAsync(60_000);
     expect(done).toBe(false);

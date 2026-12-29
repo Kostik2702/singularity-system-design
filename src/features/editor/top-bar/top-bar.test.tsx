@@ -39,7 +39,9 @@ function setup(over: Partial<Pick<TopBarProps, 'canUndo' | 'canRedo'>> = {}) {
     ...fns,
     ...over,
   };
+
   render(<TopBar {...props} />);
+
   return fns;
 }
 
@@ -68,8 +70,10 @@ describe('TopBar', () => {
       onOpenSettings: () => screen.getByTestId('btn-settings'),
       onBack: () => screen.getByRole('button', { name: /Чат-приложение/ }),
     };
+
     for (const name of handlers) {
       await userEvent.click(click[name]());
+
       for (const other of handlers) {
         expect(p[other], `${name} -> ${other}`).toHaveBeenCalledTimes(other === name ? 1 : 0);
         p[other].mockClear();
@@ -91,6 +95,7 @@ describe('TopBar', () => {
   describe('сочетания клавиш в подсказках', () => {
     const platform = (name: string) =>
       Object.defineProperty(navigator, 'platform', { value: name, configurable: true });
+
     afterEach(() => void Reflect.deleteProperty(navigator, 'platform'));
 
     it.each([
@@ -141,8 +146,10 @@ describe('TopBar', () => {
   it('кнопка настроек стоит последней, после «Экспорт», и имеет подпись из переводов', () => {
     setup();
     const settings = screen.getByRole('button', { name: 'Настройки' });
+
     expect(settings).toBe(screen.getByTestId('btn-settings'));
     const buttons = screen.getAllByRole('button');
+
     expect(buttons[buttons.length - 1]).toBe(settings);
     expect(buttons[buttons.length - 2]).toBe(screen.getByTestId('btn-export'));
   });
@@ -151,6 +158,7 @@ describe('TopBar', () => {
     const p = setup({ canUndo: false, canRedo: false });
     const undo = screen.getByTestId<HTMLButtonElement>('btn-undo');
     const redo = screen.getByTestId<HTMLButtonElement>('btn-redo');
+
     for (const button of [undo, redo]) {
       expect(button.getAttribute('aria-disabled')).toBe('true');
       expect(button.hasAttribute('disabled')).toBe(false);
@@ -160,6 +168,7 @@ describe('TopBar', () => {
       await userEvent.keyboard(' ');
       expect(document.activeElement).toBe(button);
     }
+
     expect(p.onUndo).not.toHaveBeenCalled();
     expect(p.onRedo).not.toHaveBeenCalled();
   });
@@ -200,15 +209,21 @@ describe('TopBar', () => {
     const userText = new Set(['P1', 'S1', '/']);
     const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
     const raw: string[] = [];
+
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       const s = (n.textContent ?? '').trim();
-      if (s && !userText.has(s)) raw.push(s);
+
+      if (s && !userText.has(s)) {
+        raw.push(s);
+      }
     }
+
     expect(raw.length).toBeGreaterThan(0);
     expect(raw.filter((s) => !/^⟦.*⟧$/.test(s))).toEqual([]);
     const labels = [...container.querySelectorAll('[aria-label]')].map((e) =>
       e.getAttribute('aria-label'),
     );
+
     expect(labels.length).toBe(3);
     expect(labels.filter((s) => !/^⟦.*⟧$/.test(s ?? ''))).toEqual([]);
   });
@@ -218,9 +233,13 @@ describe('TopBar without a schema', () => {
   it('has the project button and Settings, and no schema name or edit buttons', async () => {
     const onBack = vi.fn();
     const onOpenSettings = vi.fn();
+
     render(<TopBar projectName="Чат" onBack={onBack} onOpenSettings={onOpenSettings} />);
-    for (const id of ['btn-undo', 'btn-redo', 'btn-save', 'btn-export'])
+
+    for (const id of ['btn-undo', 'btn-redo', 'btn-save', 'btn-export']) {
       expect(screen.queryByTestId(id)).toBeNull();
+    }
+
     expect(screen.getByRole('banner')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Чат');
     await userEvent.click(screen.getByRole('button', { name: /К проектам/ }));
@@ -239,6 +258,7 @@ describe('TopBar without a schema', () => {
   it('shows the back arrow, not the chevron, also with a schema', () => {
     setup();
     const back = screen.getByTestId('btn-back');
+
     expect(back.querySelector('[data-icon="arrow-left"]')).not.toBeNull();
     expect(back.querySelector('[data-icon="chevron-down"]')).toBeNull();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
@@ -250,6 +270,7 @@ describe('TopBar without a schema', () => {
 describe('TopBar: the project button takes the focus on mount', () => {
   it('an Enter right after the autofocus does not go back', async () => {
     const onBack = vi.fn();
+
     render(<TopBar projectName="Чат" onBack={onBack} onOpenSettings={() => {}} />);
     expect(document.activeElement).toBe(screen.getByTestId('btn-back'));
     await userEvent.keyboard('{Enter}');
@@ -258,6 +279,7 @@ describe('TopBar: the project button takes the focus on mount', () => {
 
   it('a new Enter after the grace period goes back, and a click always does', async () => {
     const onBack = vi.fn();
+
     render(<TopBar projectName="Чат" onBack={onBack} onOpenSettings={() => {}} />);
     await new Promise((resolve) => setTimeout(resolve, 450));
     await userEvent.keyboard('{Enter}');
@@ -268,6 +290,7 @@ describe('TopBar: the project button takes the focus on mount', () => {
 
   it('an auto-repeat of a held Enter after the grace period does not go back', async () => {
     const onBack = vi.fn();
+
     render(<TopBar projectName="Чат" onBack={onBack} onOpenSettings={() => {}} />);
     await new Promise((resolve) => setTimeout(resolve, 450));
     // One real press (repeat=false) and two auto-repeats: only the press goes back.
@@ -281,6 +304,7 @@ describe('TopBar: the project button takes the focus on mount', () => {
 
   it('a click right after the mount works', async () => {
     const onBack = vi.fn();
+
     render(<TopBar projectName="Чат" onBack={onBack} onOpenSettings={() => {}} />);
     await userEvent.click(screen.getByTestId('btn-back'));
     expect(onBack).toHaveBeenCalledTimes(1);
@@ -321,6 +345,7 @@ describe('TopBar: long names', () => {
   it('shrinks both names with an ellipsis and keeps the bar on one line', () => {
     longSetup();
     const header = screen.getByRole('banner');
+
     expect(header.className).not.toContain('flex-wrap');
     expect(screen.getByText(LONG_SCHEMA).className).toMatch(
       /\bmin-w-0\b.*\btruncate\b|\btruncate\b.*\bmin-w-0\b/,
@@ -334,6 +359,7 @@ describe('TopBar: путь вида контрактов (FR-05, FR-06)', () => 
     const onSchema = vi.fn();
     const onUndo = vi.fn();
     const onRedo = vi.fn();
+
     render(
       <TopBar
         projectName="Чат-приложение"
@@ -350,14 +376,17 @@ describe('TopBar: путь вида контрактов (FR-05, FR-06)', () => 
         {...extra}
       />,
     );
+
     return { onSchema, onUndo, onRedo };
   };
 
   it('схема — ссылка назад, последнее звено — текущая страница, заголовок h1 называет выборку', () => {
     const { onSchema } = view();
+
     fireEvent.click(screen.getByRole('button', { name: 'Обзор системы' }));
     expect(onSchema).toHaveBeenCalledTimes(1);
     const current = screen.getByText('Клиент → Сервер');
+
     expect(current.getAttribute('aria-current')).toBe('page');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
       'Контракты: Клиент → Сервер',
@@ -373,11 +402,13 @@ describe('TopBar: путь вида контрактов (FR-05, FR-06)', () => 
 
   it('подсказка: кнопка остаётся доступной для фокуса, говорит почему, и не вызывает шаг', () => {
     const { onUndo, onRedo } = view({ undoHint: 'Шаг на схеме', redoHint: 'Шаг на схеме' });
+
     for (const [id, fn] of [
       ['btn-undo', onUndo],
       ['btn-redo', onRedo],
     ] as const) {
       const button = screen.getByTestId(id) as HTMLButtonElement;
+
       expect(button.disabled).toBe(false);
       expect(button.getAttribute('aria-disabled')).toBe('true');
       expect(button.getAttribute('aria-description')).toBe('Шаг на схеме');
@@ -389,6 +420,7 @@ describe('TopBar: путь вида контрактов (FR-05, FR-06)', () => 
   it('без подсказки и без шага кнопка просто выключена, а с шагом — вызывает его', () => {
     const { onUndo } = view();
     const off = screen.getByTestId('btn-undo') as HTMLButtonElement;
+
     expect(off.disabled).toBe(false);
     expect(off.getAttribute('aria-disabled')).toBe('true');
     expect(off.getAttribute('aria-description')).toBeNull();
@@ -396,6 +428,7 @@ describe('TopBar: путь вида контрактов (FR-05, FR-06)', () => 
     expect(onUndo).not.toHaveBeenCalled();
     cleanup();
     const on = view({ canUndo: true });
+
     fireEvent.click(screen.getByTestId('btn-undo'));
     expect(on.onUndo).toHaveBeenCalledTimes(1);
     expect(onUndo).not.toHaveBeenCalled();
@@ -427,10 +460,13 @@ describe('TopBar: пока разворот ждёт чтения контрак
     const view = render(bar({ onUndo, onRedo }));
     const undo = screen.getByTestId('btn-undo') as HTMLButtonElement;
     const names = ['aria-label', 'aria-keyshortcuts'].map((a) => undo.getAttribute(a));
+
     undo.focus();
     view.rerender(bar({ onUndo, onRedo, historyHeld: true }));
+
     for (const id of ['btn-undo', 'btn-redo']) {
       const button = screen.getByTestId(id) as HTMLButtonElement;
+
       expect(button.getAttribute('aria-disabled')).toBe('true');
       expect(button.disabled).toBe(false);
       expect(button.getAttribute('aria-description')).toBeNull();
@@ -439,6 +475,7 @@ describe('TopBar: пока разворот ждёт чтения контрак
       expect(button.classList.contains('aria-disabled:opacity-50')).toBe(true);
       fireEvent.click(button);
     }
+
     expect(onUndo).not.toHaveBeenCalled();
     expect(onRedo).not.toHaveBeenCalled();
     expect(['aria-label', 'aria-keyshortcuts'].map((a) => undo.getAttribute(a))).toEqual(names);
@@ -452,13 +489,17 @@ describe('TopBar: пока разворот ждёт чтения контрак
 
   it('кнопка без шага при ожидании - aria-disabled без disabled и без вызова шага', () => {
     const { onUndo, onRedo } = fns();
+
     render(bar({ canUndo: false, canRedo: false, historyHeld: true, onUndo, onRedo }));
+
     for (const id of ['btn-undo', 'btn-redo']) {
       const button = screen.getByTestId(id) as HTMLButtonElement;
+
       expect(button.disabled).toBe(false);
       expect(button.getAttribute('aria-disabled')).toBe('true');
       fireEvent.click(button);
     }
+
     expect(onUndo).not.toHaveBeenCalled();
     expect(onRedo).not.toHaveBeenCalled();
   });
@@ -470,6 +511,7 @@ describe('TopBar: пока разворот ждёт чтения контрак
   ])('без ожидания разметка та же, что без пропа: %s', (_, extra) => {
     render(bar(extra));
     const base = markup();
+
     cleanup();
     render(bar({ ...extra, historyHeld: false }));
     expect(markup()).toBe(base);
@@ -477,8 +519,10 @@ describe('TopBar: пока разворот ждёт чтения контрак
 
   it('подсказка FR-84 сильнее ожидания: разметка та же', () => {
     const extra = { canUndo: false, canRedo: false, undoHint: 'На схеме', redoHint: 'На схеме' };
+
     render(bar(extra));
     const base = markup();
+
     cleanup();
     render(bar({ ...extra, historyHeld: true }));
     expect(markup()).toBe(base);

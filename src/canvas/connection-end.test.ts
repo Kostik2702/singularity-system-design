@@ -3,26 +3,33 @@ import { nodeIdAtRelease, releasePoint, topNodeId } from './connection-end';
 
 function nodeBody(id: string): HTMLElement {
   const body = document.createElement('div');
+
   body.dataset.nodeId = id;
   const inner = document.createElement('span');
+
   body.append(inner);
   document.body.append(body);
+
   return inner;
 }
 
 function plain(): HTMLElement {
   const el = document.createElement('div');
+
   document.body.append(el);
+
   return el;
 }
 
 /** jsdom builds no TouchEvent with touches, and the lookup reads only `changedTouches`. */
 function touchEnd(changed: { clientX: number; clientY: number }[]): TouchEvent {
   const event = new Event('touchend');
+
   Object.defineProperties(event, {
     changedTouches: { value: changed },
     touches: { value: [] },
   });
+
   return event as unknown as TouchEvent;
 }
 
@@ -60,12 +67,14 @@ describe('nodeIdAtRelease', () => {
   it('asks for the elements at the point of the release, not at the target of the event', () => {
     const hit = doc([nodeBody('n_a')]);
     const event = new MouseEvent('mouseup', { clientX: 5, clientY: 6 });
+
     expect(nodeIdAtRelease(event, hit)).toBe('n_a');
     expect(hit.elementsFromPoint).toHaveBeenCalledWith(5, 6);
   });
 
   it('reads the point of a touch from changedTouches', () => {
     const hit = doc([nodeBody('n_a')]);
+
     expect(nodeIdAtRelease(touchEnd([{ clientX: 7, clientY: 8 }]), hit)).toBe('n_a');
     expect(hit.elementsFromPoint).toHaveBeenCalledWith(7, 8);
   });
@@ -80,6 +89,7 @@ describe('nodeIdAtRelease', () => {
 
   it('is null for a touch without a point', () => {
     const hit = doc([nodeBody('n_a')]);
+
     expect(nodeIdAtRelease(touchEnd([]), hit)).toBeNull();
     expect(hit.elementsFromPoint).not.toHaveBeenCalled();
   });

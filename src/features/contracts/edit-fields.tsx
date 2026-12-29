@@ -41,13 +41,20 @@ function memoByValue<P extends object>(Component: FunctionComponent<P>) {
 const NO_WARNINGS: readonly ContractWarning[] = [];
 
 const warningsAt = (warnings: readonly ContractWarning[], path: ContractPath) => {
-  if (warnings.length === 0) return NO_WARNINGS;
+  if (warnings.length === 0) {
+    return NO_WARNINGS;
+  }
+
   const key = pathKey(path);
+
   return warnings.filter((w) => pathKey(w.path as ContractPath) === key);
 };
 
 function WarningNotices({ warnings, t }: { warnings: readonly ContractWarning[]; t: T }) {
-  if (warnings.length === 0) return null;
+  if (warnings.length === 0) {
+    return null;
+  }
+
   return (
     <>
       {warnings.map((w, i) => (
@@ -63,6 +70,7 @@ function WarningNotices({ warnings, t }: { warnings: readonly ContractWarning[];
 export function FieldWarnings({ path }: { path: ContractPath }): ReactNode {
   const warnings = useEditSelect((d) => warningsAt(d.warnings, path));
   const { t } = useEditCommands();
+
   return <WarningNotices warnings={warnings} t={t} />;
 }
 
@@ -75,7 +83,11 @@ interface TextDraft {
 
 function flushTextDraft(ref: { current: TextDraft }): void {
   const now = ref.current;
-  if (!now.deferred || now.draft === now.value) return;
+
+  if (!now.deferred || now.draft === now.value) {
+    return;
+  }
+
   now.commit(now.draft);
 }
 
@@ -87,7 +99,9 @@ function flushTextDraft(ref: { current: TextDraft }): void {
 const draftSettlers = new Set<() => void>();
 
 function settleDrafts(): void {
-  for (const settle of [...draftSettlers]) settle();
+  for (const settle of [...draftSettlers]) {
+    settle();
+  }
 }
 
 /**
@@ -98,12 +112,15 @@ function settleDrafts(): void {
 function useFieldText(value: string, deferred: boolean, commit: (text: string) => void) {
   const [draft, setDraft] = useState(value);
   const [seen, setSeen] = useState(value);
+
   if (value !== seen) {
     // значение в модели изменилось не здесь (отмена, правка группы): черновик следует за ним
     setSeen(value);
     setDraft(value);
   }
+
   const latest = useRef<TextDraft>({ draft, value, deferred, commit });
+
   useEffect(() => {
     latest.current = { draft, value, deferred, commit };
   });
@@ -111,19 +128,27 @@ function useFieldText(value: string, deferred: boolean, commit: (text: string) =
     const flush = () => flushTextDraft(latest);
     const settle = () => {
       const now = latest.current;
-      if (!now.deferred || now.draft === now.value) return;
+
+      if (!now.deferred || now.draft === now.value) {
+        return;
+      }
+
       latest.current = { ...now, draft: now.value };
       setDraft(now.value);
       now.commit(now.draft);
     };
+
     const unregister = registerDraftFlusher(flush);
+
     draftSettlers.add(settle);
+
     return () => {
       unregister();
       draftSettlers.delete(settle);
       flush();
     };
   }, []);
+
   return {
     value: deferred ? draft : value,
     onChange: (text: string) => (deferred ? setDraft(text) : commit(text)),
@@ -143,6 +168,7 @@ function DraftInput({
   onCommit: (text: string) => void;
 }) {
   const text = useFieldText(value, deferred, onCommit);
+
   return (
     <Input
       {...rest}
@@ -189,6 +215,7 @@ const TextFieldView = memoByValue(function TextFieldView({
   placeholder: string | undefined;
 }) {
   const field = useFieldText(value, deferred, (text) => commands.set(path, text));
+
   return (
     <div className="flex flex-col gap-1">
       <Input
@@ -201,8 +228,13 @@ const TextFieldView = memoByValue(function TextFieldView({
         {...firstProps(first)}
         onChange={(e) => {
           const text = e.target.value;
-          if (!numeric) return field.onChange(text);
+
+          if (!numeric) {
+            return field.onChange(text);
+          }
+
           const digits = text.replace(/\D/g, '');
+
           commands.set(path, digits === '' ? undefined : Number(digits));
         }}
         onBlur={field.onBlur}
@@ -241,6 +273,7 @@ export function TextField({
   const commands = useEditCommands();
   const view = useEditSelect((d) => {
     const at = getAt(d.raw, path);
+
     return {
       deferred: !numeric && d.queue !== null,
       value: inputText(at, numeric),
@@ -248,6 +281,7 @@ export function TextField({
       warnings: warningsAt(d.warnings, path),
     };
   });
+
   return (
     <TextFieldView
       path={path}
@@ -278,6 +312,7 @@ const AreaFieldView = memoByValue(function AreaFieldView({
   deferred: boolean;
 }) {
   const field = useFieldText(value, deferred, (text) => commands.set(path, text));
+
   return (
     <div className="flex flex-col gap-1">
       <Textarea
@@ -313,6 +348,7 @@ export function AreaField({
     first: key === d.firstKey,
     warnings: warningsAt(d.warnings, path),
   }));
+
   return (
     <AreaFieldView
       path={path}
@@ -330,6 +366,7 @@ export function ExampleField({ path, label }: { path: ContractPath; label: strin
   const text = useEditSelect((d) => str(getAt(d.raw, path)));
   const { t } = useEditCommands();
   const notJson = useMemo(() => text.trim() !== '' && !isJsonText(text), [text]);
+
   return (
     <div className="flex flex-col gap-1">
       <AreaField path={path} label={label} mono rows={4} />
@@ -389,6 +426,7 @@ export function PickField({
     first: key === d.firstKey,
     warnings: warningsAt(d.warnings, path),
   }));
+
   return (
     <PickFieldView
       path={path}
@@ -440,6 +478,7 @@ export function SegField({
     value: str(getAt(d.raw, path)),
     first: key === d.firstKey,
   }));
+
   return <SegFieldView path={path} label={label} options={options} commands={commands} {...view} />;
 }
 
@@ -454,6 +493,7 @@ function partRows(root: unknown, path: ContractPath) {
   const ids = parts.map((part) => part['id'] as string);
   const addresses = partAddresses(ids);
   const keys = partKeys(ids);
+
   return parts.map((part, i) => ({ part, at: addresses[i]!, key: keys[i]! }));
 }
 
@@ -479,7 +519,9 @@ function moveRow(commands: EditCommandsCtx, path: ContractPath, at: PartAddress,
  * у «Добавить»: после удаления последней части фокус переходит на неё (SSD-808).
  */
 function noEnterRepeat(event: KeyboardEvent): void {
-  if (event.repeat && event.key === 'Enter') event.preventDefault();
+  if (event.repeat && event.key === 'Enter') {
+    event.preventDefault();
+  }
 }
 
 /**
@@ -506,7 +548,9 @@ function MoveButtons({
         className="rotate-180"
         aria-disabled={index <= 0 || undefined}
         onClick={() => {
-          if (index > 0) onMove(index - 1);
+          if (index > 0) {
+            onMove(index - 1);
+          }
         }}
       />
       <IconButton
@@ -515,7 +559,9 @@ function MoveButtons({
         aria-label={t('moveDown')}
         aria-disabled={index >= total - 1 || undefined}
         onClick={() => {
-          if (index < total - 1) onMove(index + 1);
+          if (index < total - 1) {
+            onMove(index + 1);
+          }
         }}
       />
     </>
@@ -552,6 +598,7 @@ const NameCell = memoByValue(function NameCell({
   commands,
 }: CellProps & { name: string; deferred: boolean; warnings: readonly ContractWarning[] }) {
   const { t } = commands;
+
   return (
     <div className="flex flex-col gap-1">
       <DraftInput
@@ -612,6 +659,7 @@ const DescriptionCell = memoByValue(function DescriptionCell({
   const text = useFieldText(description, deferred, (next) =>
     commands.set(cellPath(path, at, 'description'), next),
   );
+
   return (
     <Textarea
       label={commands.t('field.description')}
@@ -633,6 +681,7 @@ const ActionsCell = memoByValue(function ActionsCell({
   commands,
 }: CellProps & { name: string; index: number; total: number }) {
   const { t } = commands;
+
   return (
     <div className="flex h-8 items-center gap-0.5">
       <MoveButtons
@@ -673,14 +722,23 @@ const FieldBlockView = memoByValue(function FieldBlockView({
   const path = useMemo(() => JSON.parse(pathJson) as ContractPath, [pathJson]);
   const root = useRef<HTMLDivElement>(null);
   const pendingFocus = useRef<string | null>(null);
+
   // FR-101: after «Добавить поле» the focus goes to the name of the new field, once it is rendered.
   useEffect(() => {
     const id = pendingFocus.current;
-    if (id === null) return;
+
+    if (id === null) {
+      return;
+    }
+
     const input = Array.from(
       root.current?.querySelectorAll<HTMLInputElement>('[data-field-name]') ?? [],
     ).find((el) => el.dataset['fieldName'] === id);
-    if (input === undefined) return;
+
+    if (input === undefined) {
+      return;
+    }
+
     pendingFocus.current = null;
     input.focus();
   });
@@ -729,10 +787,14 @@ const FieldBlockView = memoByValue(function FieldBlockView({
               />
             ),
           };
+
     nextKept.set(f.key, { inputs, cells });
+
     return { key: f.key, cells };
   });
+
   kept.current = nextKept;
+
   return (
     <div ref={root} data-block={path.join('.')} className="flex flex-col gap-1">
       <h4 className="text-caption font-semibold text-muted">{label}</h4>
@@ -758,6 +820,7 @@ const FieldBlockView = memoByValue(function FieldBlockView({
           onKeyDown={noEnterRepeat}
           onClick={() => {
             const id = newId(ID_PREFIX.part);
+
             pendingFocus.current = id;
             commands.addPart(path, { id, name: '', type: FIELD_TYPES[0] });
           }}
@@ -789,6 +852,7 @@ export function FieldBlock({ path, label }: { path: ContractPath; label: string 
         ? NO_WARNINGS
         : d.warnings.filter((w) => pathKey(w.path as ContractPath).startsWith(own)),
   }));
+
   return <FieldBlockView path={path} label={label} commands={commands} {...view} />;
 }
 
@@ -813,6 +877,7 @@ export function PartCards({
   const current = useEditGet();
   const commands = useEditCommands();
   const { t } = commands;
+
   return (
     <div data-parts={path.join('.')} className="flex flex-col gap-2">
       {cards.map(({ at, key: cardKey }, i) => (

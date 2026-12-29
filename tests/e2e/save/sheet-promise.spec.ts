@@ -52,6 +52,7 @@ interface Seen {
   y: number;
 }
 let errors: string[] = [];
+
 test.beforeEach(async ({ page }) => {
   errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -59,9 +60,11 @@ test.beforeEach(async ({ page }) => {
   // эффект читают последними, когда ответили все
   await page.addInitScript(() => {
     const seen: unknown[] = [];
+
     Object.assign(window, { __OVER__: seen });
     const note = (e: DragEvent) =>
       seen.push({ type: e.type, effect: e.dataTransfer?.dropEffect, x: e.clientX, y: e.clientY });
+
     window.addEventListener('dragover', note);
     // бросок, который забрала обёртка листа, до окна не всплывает
     window.addEventListener('drop', note, true);
@@ -78,18 +81,22 @@ const closed = async (page: Page) =>
     .locator('[inert]')
     .filter({ has: tid(page, 'canvas') })
     .count()) > 0;
+
 /** Последний `dragover` был в точке `at` и кончился с `effect`. */
 async function answers(page: Page, at: Point, effect: 'copy' | 'none'): Promise<void> {
   const last = (await seen(page)).at(-1)!;
+
   expect(last).toMatchObject({ type: 'dragover', effect });
   expect(Math.abs(last.x - at.x) + Math.abs(last.y - at.y), 'событие над листом').toBeLessThan(3);
 }
+
 /** Узел держат, мышь чуть сдвинули: без движения Playwright `dragover` не повторяет. */
 async function nudge(page: Page, at: Point): Promise<void> {
   await seen(page);
   await page.mouse.move(at.x + 3, at.y);
   await page.mouse.move(at.x, at.y);
 }
+
 const drops = async (page: Page) => (await seen(page)).filter((e) => e.type === 'drop').length;
 /** Сколько Queue в файле каждой схемы. */
 const queues = async (page: Page) =>
@@ -124,6 +131,7 @@ async function saving(page: Page): Promise<void> {
   await saveButton(page).click();
   await expectState(page, 'saving');
 }
+
 async function remove(page: Page, name: string): Promise<void> {
   await trash(page, name);
   await expect(dialogs(page)).toHaveCount(1);
@@ -131,15 +139,18 @@ async function remove(page: Page, name: string): Promise<void> {
   await answerDelete(page, 'Delete');
   await expect(dialogs(page)).toHaveCount(0);
 }
+
 async function renamed(page: Page, name: string, by: string): Promise<void> {
   await rename(page, name, NEW);
   await hold(page);
   await page.keyboard.press(by);
 }
+
 const read = async (page: Page) => {
   await hold(page);
   await choose(page, Y);
 };
+
 const leaving = async (page: Page) => {
   await saving(page);
   await tid(page, 'btn-back').click();
@@ -178,19 +189,24 @@ for (const row of [
     list: [NEW, Y],
     open: NEW,
   },
-])
+]) {
   test(`S-1: ${row.name}: «нельзя», узла нигде нет`, async ({ page }) => {
     await start(page, { autosave: row.autosave ?? true });
     await row.act(page);
     await waitParked(page);
     const at = await emptySpot(page);
+
     await carry(page, 'queue', at);
     expect(await closed(page), 'лист закрыт').toBe(true);
     await answers(page, at, 'none');
     await page.mouse.up();
     expect(await drops(page)).toBe(0);
     await release(page);
-    if (row.open !== '') return nowhere(page, row.list, row.open);
+
+    if (row.open !== '') {
+      return nowhere(page, row.list, row.open);
+    }
+
     await expect(tid(page, 'project-row')).toHaveCount(1);
     await expect(alerts(page)).toHaveCount(0);
     expect(await queues(page)).toEqual(none(row.list));
@@ -199,6 +215,7 @@ for (const row of [
     await expect(nodes(page)).toHaveCount(2);
     await nowhere(page, row.list, X);
   });
+}
 
 // S-2 --------------------------------------------------------------------------------------------------
 
@@ -208,17 +225,21 @@ async function toQueued(page: Page): Promise<void> {
   // отпустить только запись создания: следующая запись списка уже чужая
   await page.evaluate(() => {
     const { parked } = (window as unknown as { __HELD__: { parked: { go(): void }[] } }).__HELD__;
+
     parked.shift()!.go();
   });
   await expect.poll(() => onDisk(page)).toEqual([X, Y, Z]);
   await releaseTo(page, MANIFEST);
   expect(await onDisk(page)).toEqual([X, Y, Z]);
 }
+
 /** Нажатие на пустое место листа мимо поля, кнопку отпустили. */
 async function clickAside(page: Page): Promise<void> {
   const b = (await tid(page, 'canvas').boundingBox())!;
+
   await page.mouse.click(b.x + b.width * 0.5, b.y + b.height * 0.85);
 }
+
 const QUEUED = [
   {
     name: 'удаление Y',
@@ -238,6 +259,7 @@ const QUEUED = [
     list: [X, NEW, Z],
   },
 ];
+
 for (const row of QUEUED) {
   test(`S-2: создание, за ним ${row.name}: «нельзя», узла нигде нет`, async ({ page }) => {
     await start(page);
@@ -247,6 +269,7 @@ for (const row of QUEUED) {
     await row.confirm(page);
     await toQueued(page);
     const at = await emptySpot(page);
+
     await carry(page, 'queue', at);
     expect(await closed(page), 'лист закрыт').toBe(true);
     await answers(page, at, 'none');
@@ -266,6 +289,7 @@ for (const row of QUEUED) {
     await waitParked(page);
     await row.confirm(page);
     const at = await emptySpot(page);
+
     await carry(page, 'queue', at);
     await answers(page, at, 'copy');
     await release(page);
@@ -291,12 +315,15 @@ const plusOpen = async (page: Page) => {
   await expect(field(page)).toBeFocused();
   await hold(page);
 };
+
 const byKey = (key: string) => async (page: Page) => {
   await plusOpen(page);
   await page.keyboard.press(key);
   await waitParked(page);
 };
+
 const nothing = async () => {};
+
 for (const row of [
   { name: 'S-3: создали Z, Enter', act: byKey('Enter'), closed: true, to: Z },
   { name: 'S-3: создали Z, Enter, штамп', act: byKey('Enter'), closed: true, to: Z, at: stamp },
@@ -338,11 +365,12 @@ for (const row of [
   },
   { name: 'S-4: обычное время', act: nothing, closed: false, to: X },
   { name: 'S-4: обычное время, штамп', act: nothing, closed: false, to: X, at: stamp },
-])
+]) {
   test(`${row.name}: «можно», узел принят один раз`, async ({ page }) => {
     await start(page);
     await row.act(page);
     const at = await (row.at ?? emptySpot)(page);
+
     await carry(page, 'queue', at);
     expect(await closed(page), 'лист закрыт').toBe(row.closed);
     await answers(page, at, 'copy');
@@ -350,6 +378,7 @@ for (const row of [
     expect(await drops(page)).toBe(1);
     await release(page);
     const list = row.to === Z ? [X, Y, Z] : [row.to, Y];
+
     await settled(page, list);
     await expect.poll(() => openName(page)).toBe(row.to);
     await expect
@@ -358,6 +387,7 @@ for (const row of [
     expect((await typesOn(page)).filter((t) => t === 'queue')).toHaveLength(1);
     await expect(alerts(page)).toHaveCount(0);
   });
+}
 
 test('S-3: создали Z нажатием на узел X и сдвинули его: «можно», узел принят один раз', async ({
   page,
@@ -365,12 +395,14 @@ test('S-3: создали Z нажатием на узел X и сдвинули
   await start(page);
   await plusOpen(page);
   const alpha = await centre(page, nodeByName(page, 'Alpha'));
+
   await page.mouse.move(alpha.x, alpha.y);
   await page.mouse.down();
   await page.mouse.move(alpha.x + 96, alpha.y + 48, { steps: 6 });
   await page.mouse.up();
   await waitParked(page);
   const at = await emptySpot(page);
+
   await carry(page, 'queue', at);
   await answers(page, at, 'copy');
   await page.mouse.up();
@@ -392,6 +424,7 @@ test('S-5: Y открылась, пока узел держат: «нельзя�
   await read(page);
   await waitParked(page);
   const at = await emptySpot(page);
+
   await carry(page, 'queue', at);
   await answers(page, at, 'none');
   await release(page);
@@ -408,6 +441,7 @@ test('S-5: ушли к проектам, пока узел держат: «не�
   await start(page, { autosave: false });
   await leaving(page);
   const at = await emptySpot(page);
+
   await carry(page, 'queue', at);
   await answers(page, at, 'none');
   await release(page);
@@ -426,6 +460,7 @@ test('S-5: ушли к проектам, пока узел держат: «не�
 /** Файл с диска над `at`, затем бросок; сколько вкладок открыл браузер. */
 async function throwFile(page: Page, at: Point): Promise<number> {
   const path = test.info().outputPath('a.txt');
+
   writeFileSync(path, 'dropped');
   const data = { items: [], files: [path], dragOperationsMask: 1 | 2 | 16 };
   const context = page.context();
@@ -437,33 +472,45 @@ async function throwFile(page: Page, at: Point): Promise<number> {
       .filter((t) => t.type === 'page' && t.browserContextId === targetInfo.browserContextId)
       .map((t) => t.targetId);
   const before = await tabs();
-  for (const type of ['dragEnter', 'dragOver', 'drop'] as const)
+
+  for (const type of ['dragEnter', 'dragOver', 'drop'] as const) {
     await own.send('Input.dispatchDragEvent', { type, ...at, data });
+  }
+
   // вкладка, открытая броском, появляется раньше той, что открыта после него
   const later = await context.newPage();
   const opened = (await tabs()).filter((id) => !before.includes(id));
-  for (const targetId of opened) await browser.send('Target.closeTarget', { targetId });
+
+  for (const targetId of opened) {
+    await browser.send('Target.closeTarget', { targetId });
+  }
+
   await expect.poll(() => later.isClosed()).toBe(true);
   await browser.detach();
+
   return opened.length - 1;
 }
+
 for (const row of [
   { name: 'создали Z, Enter', act: byKey('Enter'), list: [X, Y, Z], open: Z },
   { name: 'выбрали Y, она читается', act: read, list: [X, Y], open: Y },
-])
+]) {
   test(`S-6: ${row.name}, над листом чужой файл: «нельзя»`, async ({ page }) => {
     await start(page);
     await row.act(page);
     await waitParked(page);
     expect(await closed(page), 'лист закрыт').toBe(true);
     const url = page.url();
+
     await seen(page);
     expect(await throwFile(page, await emptySpot(page)), 'вкладок').toBe(0);
     const events = await seen(page);
+
     expect(events[0]).toMatchObject({ type: 'dragover', effect: 'none' });
     expect(page.url()).toBe(url);
     // образец: на пустой странице тот же файл открывает вкладку
     const empty = await page.context().newPage();
+
     await empty.goto('about:blank');
     expect(await throwFile(empty, { x: 100, y: 100 }), 'образец').toBe(1);
     await empty.close();
@@ -471,3 +518,4 @@ for (const row of [
     await release(page);
     await nowhere(page, row.list, row.open);
   });
+}

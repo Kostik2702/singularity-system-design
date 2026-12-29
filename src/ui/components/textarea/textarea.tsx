@@ -52,6 +52,7 @@ export function Textarea({
       )}
     />
   );
+
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor={textareaId} className={hideLabel ? 'sr-only' : 'text-caption text-muted'}>

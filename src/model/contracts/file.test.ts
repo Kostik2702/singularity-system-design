@@ -37,6 +37,7 @@ describe('ContractsFileSchema', () => {
 
   it('accepts the example of 3.2.3 and returns it unchanged', () => {
     const result = ContractsFileSchema.safeParse(EXAMPLE);
+
     expect(result.success).toBe(true);
     expect(result.data).toStrictEqual(EXAMPLE);
   });
@@ -44,6 +45,7 @@ describe('ContractsFileSchema', () => {
   it('keeps unknown top-level keys', () => {
     const file = { ...EXAMPLE, futureKey: { a: [1, 2] } };
     const parsed = parseContractsFile(file);
+
     expect(parsed.ok && parsed.data).toStrictEqual(file);
   });
 
@@ -52,6 +54,7 @@ describe('ContractsFileSchema', () => {
       ...EXAMPLE,
       edges: { e_a: [{ form: 'future-form', x: 1 }, 'text', 7, null, { form: 'http' }] },
     };
+
     expect(parseContractsFile(file).ok).toBe(true);
   });
 
@@ -67,7 +70,9 @@ describe('ContractsFileSchema', () => {
     ['an edge entry that is not an array', { ...EXAMPLE, edges: { e_a: {} } }, 'edges.e_a'],
   ])('rejects %s, with the path of the problem', (_name, file, path) => {
     const parsed = parseContractsFile(file);
+
     expect(parsed.ok).toBe(false);
+
     if (!parsed.ok) {
       expect(parsed.errors.map((e) => e.path)).toContain(path);
       expect(parsed.errors.every((e) => e.code === 'invalid_shape')).toBe(true);
@@ -109,7 +114,9 @@ describe('the reserved key "__proto__" in the contracts file', () => {
     ],
   ])('is rejected %s, with its path', (_where, file, path) => {
     const parsed = parseContractsFile(file);
+
     expect(parsed.ok).toBe(false);
+
     if (!parsed.ok) {
       expect(parsed.errors).toContainEqual(expect.objectContaining({ code: 'reserved_key', path }));
     }
@@ -124,9 +131,11 @@ describe('the reserved key "__proto__" in the contracts file', () => {
         `{"formatVersion":1,"id":"s","kind":"k","name":"n","nodes":[],"edges":[],"layout":{"nodes":{},"edges":{}},"__proto__":{}}`,
       ),
     );
+
     expect(inContracts.ok || inSchema.ok).toBe(false);
     const pick = (r: ParseResult<unknown>) =>
       r.ok ? [] : r.errors.filter((e) => e.code === 'reserved_key');
+
     expect(pick(inContracts)).toStrictEqual(pick(inSchema));
     expect(pick(inContracts)).toHaveLength(1);
   });
@@ -137,6 +146,7 @@ describe('the reserved key "__proto__" in the contracts file', () => {
       proto: 1,
       edges: { e_a: [{ id: 'c', form: 'http', constructor: 1, prototype: 2 }], constructor: [] },
     };
+
     expect(parseContractsFile(file).ok).toBe(true);
   });
 });
@@ -144,6 +154,7 @@ describe('the reserved key "__proto__" in the contracts file', () => {
 describe('emptyContractsFile', () => {
   it('is the minimal valid file of the schema', () => {
     const file = emptyContractsFile('sch_a');
+
     expect(file).toStrictEqual({ formatVersion: 1, schemaId: 'sch_a', edges: {} });
     expect(Object.keys(file)).toEqual([...CONTRACTS_FILE_KEYS]);
   });
@@ -220,7 +231,11 @@ describe('contractCount of an edge read from a schema file (Gherkin of CT-01)', 
   });
   const countOf = (value: unknown) => {
     const r = parseSchemaFile(schemaWith(value));
-    if (!r.ok) throw new Error('the schema must open');
+
+    if (!r.ok) {
+      throw new Error('the schema must open');
+    }
+
     return contractCount(r.data.edges[0]!);
   };
 

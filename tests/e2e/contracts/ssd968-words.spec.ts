@@ -86,6 +86,7 @@ const contracts = (schemaId: string) =>
 
 type Fake = Window & { __FAKE_TAURI__: { put(path: string, text: string): void } };
 let built = '';
+
 test.beforeAll(async () => {
   test.setTimeout(180_000);
   built = await buildPage();
@@ -95,7 +96,9 @@ const files = async (page: Page): Promise<Files> =>
   Object.fromEntries(Object.entries(await diskFiles(page)).filter(([p]) => p.startsWith(DIR)));
 const copy = async (page: Page) => {
   const found = Object.keys(await files(page)).filter((p) => p.endsWith('.bak.json'));
+
   expect(found).toHaveLength(1);
+
   return found[0]!;
 };
 
@@ -111,7 +114,10 @@ async function open(
   await page.addInitScript(
     (all) => {
       const w = window as unknown as Fake;
-      for (const [path, text] of Object.entries(all)) w.__FAKE_TAURI__.put(path, text);
+
+      for (const [path, text] of Object.entries(all)) {
+        w.__FAKE_TAURI__.put(path, text);
+      }
     },
     {
       [MANIFEST]: manifest(rows(orders)),
@@ -135,24 +141,32 @@ async function open(
   await selectEdge(page, 'Web sch_b', 'Ledger');
   await enterContracts(page);
 }
+
 const view = (page: Page) => tid(page, 'contracts-view');
+
 async function addContract(page: Page, lang: Lang): Promise<void> {
   await view(page).getByRole('button', { name: T[lang].add, exact: true }).first().click();
   await page.getByRole('textbox', { name: T[lang].path, exact: true }).fill('/new');
 }
+
 const shot = async (page: Page, name: string) => {
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` });
+  if (SHOTS) {
+    await page.screenshot({ path: `${SHOTS}/${name}.png` });
+  }
 };
+
 const panelText = (page: Page) => tid(page, 'contracts-block-text');
+
 /** «Начать заново» of the panel and of its question. */
 async function startOver(page: Page, lang: Lang, name: string): Promise<void> {
   await view(page).getByRole('button', { name: T[lang].drop }).click();
   const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog'));
+
   await shot(page, `${name}-question`);
   await dialog.getByRole('button', { name: T[lang].drop }).click();
 }
 
-for (const lang of LANGS)
+for (const lang of LANGS) {
   for (const theme of ['light', 'dark'] as const) {
     test(`S-1 the strip after a write names the owner: ${lang} ${theme}`, async ({ page }) => {
       await open(page, lang, theme, LONG);
@@ -166,6 +180,7 @@ for (const lang of LANGS)
         file: 'orders.contracts.json',
       });
       const strip = page.getByRole('status').filter({ hasText: path });
+
       await expect(strip).toHaveCount(1);
       expect(await strip.textContent()).toContain(text);
       await shot(page, `bar-owner-${lang}-${theme}`);
@@ -184,6 +199,7 @@ for (const lang of LANGS)
       await expect(panelText(page)).toHaveCount(0);
       const path = await copy(page);
       const strip = page.getByRole('status').filter({ hasText: path });
+
       await expect(strip).toHaveCount(1);
       expect(await strip.textContent()).toContain(
         say('editor.screen.alerts.contractsStartedOverOwner', lang, {
@@ -212,6 +228,7 @@ for (const lang of LANGS)
       await expectState(page, 'saved', 15_000);
       const path = await copy(page);
       const strip = page.getByRole('status').filter({ hasText: path });
+
       await expect(strip).toHaveCount(1);
       expect(await strip.textContent()).toContain(
         say('editor.screen.alerts.contractsAsideOther', lang, { path }),
@@ -222,15 +239,17 @@ for (const lang of LANGS)
     for (const [variant, file] of [
       ['errors.contractsPathConflict', 'schemas/billing.contracts.json'],
       ['errors.contractsPathConflictContracts', 'schemas/billing'],
-    ] as const)
+    ] as const) {
       test(`S-6 ${variant}: ${lang} ${theme}`, async ({ page }) => {
         await open(page, lang, theme);
         await addContract(page, lang);
         await expectState(page, 'saved', 15_000);
         const before = (await files(page))[PLACE];
         const moved: Row[] = [['sch_o', ORDERS, file], rows(ORDERS)[1]!];
+
         await putOnDisk(page, `${DIR}/${file}`, sheet('sch_o', ORDERS));
         const there = (await files(page))[PLACE];
+
         await putOnDisk(page, MANIFEST, manifest(moved));
         await page.getByRole('textbox', { name: T[lang].path, exact: true }).fill('/changed');
         const wanted = say(variant, lang, {
@@ -239,13 +258,16 @@ for (const lang of LANGS)
           file: file.replace('schemas/', ''),
         });
         const alert = page.getByRole('alert').filter({ hasText: T[lang].failed });
+
         await expect(alert).toContainText(wanted, { timeout: 15_000 });
         await shot(page, `${variant.split('.')[1]}-${lang}-${theme}`);
         const now = await files(page);
+
         expect(now[PLACE]).toBe(there);
         expect(Object.keys(now).filter((p) => p.endsWith('.bak.json'))).toEqual([]);
         expect(before).toBeDefined();
       });
+    }
 
     test(`S-6 errors.contractsPathConflictNoOwner: ${lang} ${theme}`, async ({ page }) => {
       await open(page, lang, theme, ORDERS, { [PLACE]: '{oops' });
@@ -260,10 +282,13 @@ for (const lang of LANGS)
       const wanted = say('errors.contractsPathConflictNoOwner', lang, {
         path: at('b2.contracts.json'),
       });
+
       await expect(view(page)).toContainText(wanted, { timeout: 15_000 });
       await shot(page, `contractsPathConflictNoOwner-${lang}-${theme}`);
       const now = await files(page);
+
       expect(now[PLACE]).toBe('{oops');
       expect(Object.keys(now).filter((p) => p.endsWith('.bak.json'))).toEqual([]);
     });
   }
+}

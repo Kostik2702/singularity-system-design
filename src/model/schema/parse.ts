@@ -55,16 +55,24 @@ export function reservedKeyIssues(input: unknown): ModelIssue<ModelErrorCode>[] 
 function reservedKeys(input: unknown) {
   const found: { issue: ModelIssue<ModelErrorCode>; at: PropertyKey[] }[] = [];
   const stack: { value: unknown; path: PropertyKey[] }[] = [{ value: input, path: [] }];
+
   while (stack.length > 0) {
     const { value, path } = stack.pop()!;
-    if (typeof value !== 'object' || value === null) continue;
+
+    if (typeof value !== 'object' || value === null) {
+      continue;
+    }
+
     const keys = Object.keys(value);
+
     // Pushed in reverse so that issues come out in document order.
     for (let i = keys.length - 1; i >= 0; i--) {
       const key = keys[i]!;
       const child = Array.isArray(value) ? Number(key) : key;
+
       stack.push({ value: (value as Record<string, unknown>)[key], path: [...path, child] });
     }
+
     if (!Array.isArray(value) && Object.hasOwn(value, RESERVED_KEY)) {
       found.push({
         issue: {
@@ -76,6 +84,7 @@ function reservedKeys(input: unknown) {
       });
     }
   }
+
   return found;
 }
 
@@ -85,16 +94,24 @@ function inSection(
   [section, index]: PropertyKey[],
   word: string,
 ): ModelIssue<ModelErrorCode> {
-  if (section !== 'nodes' && section !== 'edges' && section !== 'layout') return issue;
+  if (section !== 'nodes' && section !== 'edges' && section !== 'layout') {
+    return issue;
+  }
+
   return { ...issue, reserved: { section, word, at: typeof index === 'number' ? index : 0 } };
 }
 
 export function formatPath(path: readonly PropertyKey[]): string {
   let out = '';
+
   for (const part of path) {
-    if (typeof part === 'number') out += `[${part}]`;
-    else out += out === '' ? String(part) : `.${String(part)}`;
+    if (typeof part === 'number') {
+      out += `[${part}]`;
+    } else {
+      out += out === '' ? String(part) : `.${String(part)}`;
+    }
   }
+
   return out;
 }
 
@@ -111,13 +128,22 @@ export function structuralErrors(error: z.ZodError): ModelIssue<ModelErrorCode>[
 function withoutBadContractCount(file: SchemaFile): SchemaFile {
   const bad = (e: SchemaFile['edges'][number]) =>
     'contractCount' in e && e.contractCount === undefined;
-  if (!file.edges.some(bad)) return file;
+
+  if (!file.edges.some(bad)) {
+    return file;
+  }
+
   return {
     ...file,
     edges: file.edges.map((e) => {
-      if (!bad(e)) return e;
+      if (!bad(e)) {
+        return e;
+      }
+
       const rest: Partial<typeof e> = { ...e };
+
       delete rest.contractCount;
+
       return rest as typeof e;
     }),
   };
@@ -127,29 +153,40 @@ function withoutBadContractCount(file: SchemaFile): SchemaFile {
 export function parseSchemaFile(input: unknown): ParseResult<SchemaFile> {
   const keyIssues = reservedKeys(input).map(({ issue, at }) => inSection(issue, at, RESERVED_KEY));
   const parsed = SchemaFileSchema.safeParse(input);
+
   if (!parsed.success) {
     return { ok: false, errors: [...keyIssues, ...structuralErrors(parsed.error)] };
   }
+
   const file = withoutBadContractCount(parsed.data);
 
   const errors: ModelIssue<ModelErrorCode>[] = [...keyIssues];
   const owners = new Map<string, string>();
   const register = (id: string, section: 'nodes' | 'edges', i: number) => {
     const path = `${section}[${i}].id`;
-    if (isReservedId(id)) errors.push(inSection(reservedIdIssue(path, id), [section, i], id));
+
+    if (isReservedId(id)) {
+      errors.push(inSection(reservedIdIssue(path, id), [section, i], id));
+    }
+
     const first = owners.get(id);
-    if (first === undefined) owners.set(id, path);
-    else
+
+    if (first === undefined) {
+      owners.set(id, path);
+    } else {
       errors.push({
         code: 'duplicate_id',
         path,
         message: `Duplicate id "${id}" (first used at ${first})`,
       });
+    }
   };
+
   file.nodes.forEach((n, i) => register(n.id, 'nodes', i));
   file.edges.forEach((e, i) => register(e.id, 'edges', i));
 
   const nodeIds = new Set(file.nodes.map((n) => n.id));
+
   file.edges.forEach((e, i) => {
     for (const end of ['from', 'to'] as const) {
       if (!nodeIds.has(e[end].node)) {
@@ -161,15 +198,20 @@ export function parseSchemaFile(input: unknown): ParseResult<SchemaFile> {
       }
     }
   });
-  if (errors.length > 0) return { ok: false, errors };
+
+  if (errors.length > 0) {
+    return { ok: false, errors };
+  }
 
   const edgeIds = new Set(file.edges.map((e) => e.id));
   const warnings: ModelIssue<ModelWarningCode>[] = [];
   const prune = <V>(entries: Record<string, V>, known: Set<string>, section: string) => {
     const kept: Record<string, V> = {};
+
     for (const [id, value] of Object.entries(entries)) {
-      if (known.has(id)) kept[id] = value;
-      else {
+      if (known.has(id)) {
+        kept[id] = value;
+      } else {
         warnings.push({
           code: 'orphan_layout',
           path: `layout.${section}.${id}`,
@@ -177,8 +219,10 @@ export function parseSchemaFile(input: unknown): ParseResult<SchemaFile> {
         });
       }
     }
+
     return kept;
   };
+
   const layout = {
     ...file.layout,
     nodes: prune(file.layout.nodes, nodeIds, 'nodes'),
@@ -192,17 +236,25 @@ export function parseSchemaFile(input: unknown): ParseResult<SchemaFile> {
 export function parseProjectFile(input: unknown, sharedFiles?: boolean): ParseResult<ProjectFile> {
   const keyIssues = reservedKeyIssues(input);
   const parsed = ProjectFileSchema.safeParse(input);
+
   if (!parsed.success) {
     return { ok: false, errors: [...keyIssues, ...structuralErrors(parsed.error)] };
   }
+
   const errors: ModelIssue<ModelErrorCode>[] = [...keyIssues];
   const seen = { id: new Map<string, number>(), file: new Map<string, number>() };
+
   parsed.data.schemas.forEach((entry, i) => {
-    if (isReservedId(entry.id)) errors.push(reservedIdIssue(`schemas[${i}].id`, entry.id));
+    if (isReservedId(entry.id)) {
+      errors.push(reservedIdIssue(`schemas[${i}].id`, entry.id));
+    }
+
     for (const key of ['id', 'file'] as const) {
       const first = seen[key].get(entry[key]);
-      if (first === undefined) seen[key].set(entry[key], i);
-      else if (!sharedFiles || key === 'id') {
+
+      if (first === undefined) {
+        seen[key].set(entry[key], i);
+      } else if (!sharedFiles || key === 'id') {
         errors.push({
           code: key === 'id' ? 'duplicate_id' : 'duplicate_file',
           path: `schemas[${i}].${key}`,
@@ -211,6 +263,10 @@ export function parseProjectFile(input: unknown, sharedFiles?: boolean): ParseRe
       }
     }
   });
-  if (errors.length > 0) return { ok: false, errors };
+
+  if (errors.length > 0) {
+    return { ok: false, errors };
+  }
+
   return { ok: true, data: parsed.data, warnings: [] };
 }

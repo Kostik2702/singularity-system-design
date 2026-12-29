@@ -41,31 +41,45 @@ export function ProjectsScreen({ onOpen, covered = false }: ProjectsScreenProps)
   useEffect(() => {
     if (windowOpen) {
       focused.current = false;
+
       return;
     }
-    if (list.status === 'loading' || focused.current) return;
+
+    if (list.status === 'loading' || focused.current) {
+      return;
+    }
+
     const place = () => {
       focused.current = true;
       const active = document.activeElement;
-      if (active !== null && active !== document.body) return;
+
+      if (active !== null && active !== document.body) {
+        return;
+      }
+
       const main = mainRef.current;
       const target =
         main?.querySelector<HTMLElement>('[data-testid="project-row"]:not(:disabled)') ??
         main?.querySelector<HTMLElement>('[data-testid="create-project-empty"]') ??
         main?.querySelector<HTMLElement>('[data-testid="create-project"]');
+
       // A long list scrolled by hand stays where it is: in WebKit this also runs after a window opened by
       // a click, which gave its button no focus.
       target?.focus({ preventScroll: true });
     };
+
     if (document.querySelector('[role="dialog"]') === null) {
       place();
+
       return;
     }
+
     // A closing window is still here with the focus in it, and returns the focus in a zero timer of its
     // own. Two timers in a row come after that one, whichever was set first.
     let timer = setTimeout(() => {
       timer = setTimeout(place);
     });
+
     return () => clearTimeout(timer);
   }, [list.status, windowOpen]);
 

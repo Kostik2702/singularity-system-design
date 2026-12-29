@@ -60,6 +60,7 @@ const HTTP = (id: string): Raw => ({ id, form: 'http', method: 'GET', path: '/a'
 const KEY_WARNING = /same key|unique "key"/;
 let errors: { mock: { calls: unknown[][] } };
 const keyWarnings = () => errors.mock.calls.filter((c) => KEY_WARNING.test(String(c[0])));
+
 beforeEach(() => {
   initI18n('en');
   Element.prototype.scrollIntoView = vi.fn();
@@ -69,6 +70,7 @@ afterEach(() => {
   flushContractDrafts('release');
   cleanup();
   const keys = keyWarnings();
+
   vi.restoreAllMocks();
   expect(keys).toEqual([]);
 });
@@ -76,6 +78,7 @@ afterEach(() => {
 /** Экран со своей выборкой: «Открыть на связи …» действительно открывает другую связь. */
 function Live({ store, first }: { store: EditorStore; first: ContractSelection }) {
   const [selection, setSelection] = useState(first);
+
   return (
     <ContractsScreen
       store={store}
@@ -88,13 +91,18 @@ function Live({ store, first }: { store: EditorStore; first: ContractSelection }
     />
   );
 }
+
 const storeOf = (lists: Lists) => newStore(NODES, EDGES, lists as Record<string, Contract[]>);
 const on = (edgeId: string): ContractSelection => ({ kind: 'edge', edgeId });
+
 function show(lists: Lists, first: ContractSelection = CHAIN) {
   const store = storeOf(lists);
+
   render(<Live store={store} first={first} />);
+
   return { store, user: userEvent.setup() };
 }
+
 type User = ReturnType<typeof userEvent.setup>;
 
 const rowsNow = () => screen.findAllByTestId('contract-row');
@@ -121,12 +129,15 @@ describe('S-1…S-3: строка цепочки - своя запись', () =>
   it('S-1 две строки со своими именами, «повтор идентификатора» только у второй', async () => {
     const { user } = show({ e1: [F1('x'), F2('x')], e2: [F1('r1'), F2('r2')] });
     const rows = await rowsNow();
+
     expect(rows).toHaveLength(2);
+
     for (const [i, name] of ['F1 @ orders', 'F2 @ orders'].entries()) {
       expect(nameOf(rows[i]!).startsWith(name)).toBe(true);
       expect(rows[i]!.textContent).toContain(`${name} · publishes`);
       expect(rows[i]!.textContent).toMatch(/reads\s*$/);
     }
+
     expect(rows.map((r) => /duplicate id/.test(nameOf(r)))).toEqual([false, true]);
     expect(rows.map((r) => /Message repeats/.test(nameOf(r)))).toEqual([false, false]);
     await openRow(user, 1);
@@ -137,6 +148,7 @@ describe('S-1…S-3: строка цепочки - своя запись', () =>
   it('S-1 у повтора с названием заголовок - название, подпись стрелки прежняя', async () => {
     show({ e1: [F1('x'), F2('x', { title: 'Second' })], e2: [F1('r1'), F2('r2')] });
     const second = (await rowsNow())[1]!;
+
     expect(nameOf(second).startsWith('Second')).toBe(true);
     expect(second.textContent).toContain('F2 @ orders · publishes');
   });
@@ -151,6 +163,7 @@ describe('S-1…S-3: строка цепочки - своя запись', () =>
     // содержимое копий разное, чтобы отличить запись одной связи от записи другой
     const reader = (id: string, name: string) => msg(id, name, `${name}-e2`);
     const { user } = show({ e1: [F1(a1), F2(a2)], e2: [reader(b1, 'F1'), reader(b2, 'F2')] });
+
     await openRow(user, 1);
     await press(user, GO[to]);
     expect(trail()).toContain(to === 'e1' ? 'Orders → Q' : 'Q → Billing');
@@ -165,6 +178,7 @@ describe('S-1…S-3: строка цепочки - своя запись', () =>
   ])('S-3 первой стоит %s', async (_name, first, position) => {
     const { user } = show({ e1: [first, F1('x')], e2: [F1('r1')] });
     const rows = await rowsNow();
+
     expect(rows).toHaveLength(1);
     expect(nameOf(rows[0]!).startsWith('F1 @ orders')).toBe(true);
     await openRow(user, 0);
@@ -205,9 +219,11 @@ describe('S-6, S-7, S-11: «Сообщение повторяется»', () => 
     ['без имени', [F1('x', { name: '' }), F1('x', { name: ' ' })], []],
   ])('S-6 %s', async (_name, records, marked) => {
     const model = modelOf({ e1: records });
+
     expect(model.rows.filter((r) => r.duplicateMessage).map((r) => r.index)).toEqual(marked);
     show({ e1: records }, on('e1'));
     const shown = (await rowsNow()).map((r) => /Message repeats/.test(nameOf(r)));
+
     expect(shown).toEqual(model.rows.map((r) => marked.includes(r.index)));
   });
 
@@ -216,6 +232,7 @@ describe('S-6, S-7, S-11: «Сообщение повторяется»', () => 
     [3, 1],
   ])('S-7 форма записи %i: отметок над полями %i', async (place, count) => {
     const { user } = show({ e1: [F1('x'), F2('x'), F2('y')] }, on('e1'));
+
     await openRow(user, place - 1);
     await press(user, 'Edit');
     await screen.findByRole('button', { name: 'Done' }); // контроль: форма открыта
@@ -225,15 +242,19 @@ describe('S-6, S-7, S-11: «Сообщение повторяется»', () => 
   // содержимое у «F2 (y)» своё: иначе это одно сообщение очереди, и имя сменилось бы у обеих записей
   it('S-7 отметка в форме уходит, когда имя стало другим, и возвращается после отмены', async () => {
     const { store, user } = show({ e1: [F1('x'), F2('x'), msg('y', 'F2', 'id3')] }, on('e1'));
+
     await openRow(user, 2);
     await press(user, 'Edit');
     const name = await screen.findByLabelText('Message name');
+
     await user.clear(name);
     await user.type(name, 'F3');
     await user.tab();
     expect(screen.queryAllByText('Message repeats')).toHaveLength(0);
     act(() => {
-      while (store.getState().canUndo) store.getState().undo();
+      while (store.getState().canUndo) {
+        store.getState().undo();
+      }
     });
     expect(screen.queryAllByText('Message repeats')).toHaveLength(1);
   });
@@ -241,6 +262,7 @@ describe('S-6, S-7, S-11: «Сообщение повторяется»', () => 
   it('S-11 повторены и id, и сообщение: одна строка, от первой записи', async () => {
     const { user } = show({ e1: [F1('x'), msg('x', 'F1', 'id2')], e2: [F1('r1')] });
     const rows = await rowsNow();
+
     expect(rows).toHaveLength(1);
     expect(nameOf(rows[0]!)).toContain('Message repeats');
     expect(nameOf(rows[0]!)).not.toContain('duplicate id');
@@ -252,11 +274,13 @@ describe('S-6, S-7, S-11: «Сообщение повторяется»', () => 
 describe('S-8, S-9: листание, фокус, одинаковый id на разных связях', () => {
   const inactive = (name: string) => {
     const b = screen.getByRole<HTMLButtonElement>('button', { name });
+
     return b.disabled || b.getAttribute('aria-disabled') === 'true';
   };
 
   it('S-8 «‹ ›» ходят между повторами, фокус возвращается на вторую строку', async () => {
     const { user } = show({ e1: [F1('x'), F2('x')], e2: [F1('x'), F2('x')] });
+
     await openRow(user, 1);
     expect(screen.getByText('2 of 2')).toBeTruthy();
     expect(inactive('Next contract')).toBe(true);
@@ -269,6 +293,7 @@ describe('S-8, S-9: листание, фокус, одинаковый id на �
     expect(marksIn(detail())).toEqual(['<id2>']);
     await user.keyboard('{Escape}');
     const rows = await rowsNow();
+
     await waitFor(() => expect(document.activeElement).toBe(rowButton(rows[1]!)));
   });
 
@@ -283,6 +308,7 @@ describe('S-8, S-9: листание, фокус, одинаковый id на �
     async (to) => {
       const { user } = show({ e1: [F1('x')], e2: [msg('x', 'F1', 'F1-e2')] });
       const rows = await rowsNow();
+
       expect(rows).toHaveLength(1);
       expect(nameOf(rows[0]!)).not.toMatch(/duplicate id|Message repeats/);
       await openRow(user, 0);
@@ -323,6 +349,7 @@ describe('S-10: без повторов модель прежняя', () => {
     ['mix', { e1: mix, e2: [F1('r1'), F2('r2')] }],
   ])('%s', (key, lists) => {
     const models = (l: Lists) => [modelOf(l), modelOf(l, CHAIN)];
+
     expect(
       createHash('sha256')
         .update(text(models(lists)))
@@ -336,6 +363,7 @@ describe('S-10: без повторов модель прежняя', () => {
         : new Proxy(raw, {
             get: (target, prop, self) => {
               reads++;
+
               return Reflect.get(target, prop, self) as unknown;
             },
           });
@@ -343,13 +371,18 @@ describe('S-10: без повторов модель прежняя', () => {
       edges: Object.fromEntries(Object.entries(lists).map(([e, l]) => [e, l.map(watch)])),
     };
     const fake = fakeStore(() => doc as unknown as ContractsFile);
-    for (const sel of [on('e1'), CHAIN]) buildListModel(createContractsSliceSnapshot(fake, sel)());
+
+    for (const sel of [on('e1'), CHAIN]) {
+      buildListModel(createContractsSliceSnapshot(fake, sel)());
+    }
+
     expect(reads).toBeGreaterThan(0);
     expect(reads).toBeLessThanOrEqual(GOLD[key].reads);
   });
 
   it('смесь: ключи, группы и роли посчитаны руками', () => {
     const m = modelOf({ e1: mix, e2: [F1('r1'), F2('r2')] });
+
     expect(groupsOf(m)).toEqual({ publishes: [0, 2], other: [1, 3, 4] });
     expect(m.rows.map((r) => r.key)).toEqual(['e1/a', 'e1/c', 'e1/b', 'e1#3', 'e1#4']);
     expect(m.rows.some((r) => r.duplicateId || r.duplicateMessage)).toBe(false);
@@ -359,10 +392,13 @@ describe('S-10: без повторов модель прежняя', () => {
 function fakeStore(doc: () => ContractsFile, edges = EDGES, nodes = NODES): EditorStore {
   const schema = { nodes, edges };
   let last: { doc: ContractsFile; state: unknown } | null = null;
+
   return {
     getState: () => {
-      if (last?.doc !== doc())
+      if (last?.doc !== doc()) {
         last = { doc: doc(), state: { schema, contracts: { kind: 'ready', doc: doc() } } };
+      }
+
       return last!.state;
     },
   } as unknown as EditorStore;
@@ -373,9 +409,11 @@ describe('рядом: правка соседних строк, пока пов�
 
   it('удалена первая запись с этим id: повтор стал первым, цепочка открывает его', async () => {
     const { user } = show({ e1: [F1('x'), F2('x')], e2: [F1('r1'), F2('r2')] }, on('e1'));
+
     await openRow(user, 0);
     await press(user, /^Delete/);
     const rows = await rowsNow();
+
     expect(rows).toHaveLength(1);
     expect(nameOf(rows[0]!)).not.toContain('duplicate id');
     await openRow(user, 0);
@@ -390,6 +428,7 @@ describe('рядом: правка соседних строк, пока пов�
     const store = storeOf(lists);
     const user = userEvent.setup();
     const first = render(<Live store={store} first={on('e1')} />);
+
     await user.click(within((await rowsNow())[0]!).getByRole('button', { name: /^Delete/ }));
     first.unmount();
     render(<Live store={store} first={view} />);
@@ -401,6 +440,7 @@ describe('рядом: правка соседних строк, пока пов�
     // G-11: ключ повтора - место; место сдвинулось, и открытой строки больше нет, чужую запись экран не показывает
     expect(screen.queryByTestId('contract-detail')).toBeNull();
     const rows = await rowsNow();
+
     expect(rows.map((r) => nameOf(r).split(',')[0])).toEqual(
       view.kind === 'chain'
         ? ['F1 @ orders', 'F2 @ orders']
@@ -417,6 +457,7 @@ describe('рядом: правка соседних строк, пока пов�
     const list = render(<Live store={store} first={on('e1')} />);
     const act1 = (name: string) => async () =>
       user.click(within((await rowsNow())[0]!).getByRole('button', { name }));
+
     await act1('Move down')();
     await act1('Duplicate')();
     list.unmount();
@@ -452,11 +493,15 @@ function randomOf(seed: number) {
   const next = () => {
     s = (s + 0x6d2b79f5) >>> 0;
     let x = Math.imul(s ^ (s >>> 15), 1 | s);
+
     x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+
     return ((x ^ (x >>> 14)) >>> 0) / 2 ** 32;
   };
+
   return <T,>(list: readonly T[]): T => list[Math.floor(next() * list.length)]!;
 }
+
 type Pick = ReturnType<typeof randomOf>;
 const SIZES = [0, 1, 2, 3, 4, 5, 6, 7];
 
@@ -470,9 +515,15 @@ function randomLists(pick: Pick): Lists {
       channel: pick(['orders', 'orders', 'orders', 'orders', 'refunds', undefined]),
       ...pick<Raw>([{}, {}, {}, { title: `T${n}` }, { title: ' ' }]),
     });
-    if (base['channel'] === undefined) delete base['channel'];
+
+    if (base['channel'] === undefined) {
+      delete base['channel'];
+    }
+
     const noId = { ...base };
+
     delete noId['id'];
+
     return pick<() => unknown>([
       ...Array.from({ length: 8 }, () => () => base),
       () => HTTP(id),
@@ -485,13 +536,16 @@ function randomLists(pick: Pick): Lists {
       () => 'junk',
     ])();
   };
+
   return Object.fromEntries(
     G_EDGES.map((e) => {
       const list: unknown[] = [];
+
       for (let i = pick(SIZES); i > 0; i--) {
         // та же самая запись дважды: один объект на двух местах
         list.push(list.length > 0 && pick([0, 0, 0, 0, 0, 1]) === 1 ? pick(list) : record());
       }
+
       return [e.id, list];
     }),
   );
@@ -508,8 +562,10 @@ const objectOf = (raw: unknown): Raw =>
   typeof raw === 'object' && raw !== null ? (raw as Raw) : {};
 const idAt = (raw: unknown): string | null => {
   const id = objectOf(raw)['id'];
+
   return typeof id === 'string' && id !== '' ? id : null;
 };
+
 const isRepeat = (list: readonly unknown[], i: number) =>
   idAt(list[i]) !== null && list.slice(0, i).some((raw) => idAt(raw) === idAt(list[i]));
 const keyAt = (edgeId: string, list: readonly unknown[], i: number) =>
@@ -517,9 +573,12 @@ const keyAt = (edgeId: string, list: readonly unknown[], i: number) =>
 const isMessage = (raw: unknown) => objectOf(raw)['form'] === 'async' && idAt(raw) !== null;
 const keyOfMessage = (raw: unknown) => {
   const r = objectOf(raw);
+
   return JSON.stringify([r['name'], r['channel'] ?? '']);
 };
+
 const named = (raw: unknown) => String(objectOf(raw)['name']).trim() !== '';
+
 function wantRow(edgeId: string, list: readonly unknown[], i: number): Want {
   const raw = objectOf(list[i]);
   const known = isMessage(raw) && ['forward', 'backward'].includes(String(raw['direction']));
@@ -546,6 +605,7 @@ function wantRow(edgeId: string, list: readonly unknown[], i: number): Want {
     marked: isMessage(raw) && named(raw) && list.some(twin),
   };
 }
+
 const got = (r: ListModel['rows'][number]): Want => ({
   key: r.key,
   index: r.index,
@@ -553,6 +613,7 @@ const got = (r: ListModel['rows'][number]): Want => ({
   repeat: r.duplicateId,
   marked: r.duplicateMessage,
 });
+
 function wantGroups(edgeId: string, list: readonly unknown[]) {
   const all = list.map((_, i) => wantRow(edgeId, list, i));
   const groups: [string, Want[]][] =
@@ -562,6 +623,7 @@ function wantGroups(edgeId: string, list: readonly unknown[]) {
           key,
           all.filter((w) => (w.role ?? 'other') === key),
         ]);
+
   return TOWARD[edgeId] === undefined ? groups : groups.filter(([, rows]) => rows.length > 0);
 }
 
@@ -571,6 +633,7 @@ interface Pair {
   pub: { edgeId: string; index: number };
   read: { edgeId: string; index: number };
 }
+
 function wantChain(lists: Lists, [a, b]: readonly [string, string]): Pair[] {
   const find = (edgeId: string, role: string, key: string) =>
     lists[edgeId]!.findIndex(
@@ -578,16 +641,26 @@ function wantChain(lists: Lists, [a, b]: readonly [string, string]): Pair[] {
         wantRow(edgeId, lists[edgeId]!, i).role === role && named(raw) && keyOfMessage(raw) === key,
     );
   const pairs: Pair[] = [];
+
   for (const [from, to] of [
     [a, b],
     [b, a],
   ] as const) {
     for (const [i, raw] of lists[from]!.entries()) {
       const key = keyOfMessage(raw);
-      if (!isMessage(raw) || find(from, 'publishes', key) !== i) continue;
+
+      if (!isMessage(raw) || find(from, 'publishes', key) !== i) {
+        continue;
+      }
+
       const j = find(to, 'reads', key);
-      if (j < 0) continue;
+
+      if (j < 0) {
+        continue;
+      }
+
       const [name, channel] = JSON.parse(key) as [string, string];
+
       pairs.push({
         name,
         channel,
@@ -609,11 +682,13 @@ function wantChain(lists: Lists, [a, b]: readonly [string, string]): Pair[] {
 
     return 0;
   };
+
   return pairs
     .map((p, i) => ({ p, i }))
     .sort((x, y) => cmp(x.p.name, y.p.name) || cmp(x.p.channel, y.p.channel) || x.i - y.i)
     .map(({ p }) => p);
 }
+
 const labelOf = (p: Pair) => (p.channel === '' ? p.name.trim() : `${p.name.trim()} @ ${p.channel}`);
 const PAIRS = [
   ['e1', 'e2'],
@@ -630,26 +705,39 @@ describe('случайная сверка с требованиями', () => {
       const slice = snapshot(on(id));
       const model = buildListModel(slice)!;
       const want = wantGroups(id, lists[id]!);
+
       expect(model.groups.map((g) => [g.key, g.rows.map(got)])).toEqual(want);
       const keys = model.rows.map((r) => r.key);
+
       expect(new Set(keys).size).toBe(keys.length);
+
       for (const w of want.flatMap(([, rows]) => rows)) {
         const one = buildDetailModel(slice, w.key)!;
+
         expect([one.keys, got(one.row!)]).toEqual([keys, w]);
         expect(one.row!.read.known ? '' : one.row!.read.raw).toEqual(
           one.row!.read.known ? '' : lists[id]![w.index],
         );
         met.rows++;
-        if (w.repeat) met.repeats++;
-        if (w.marked) met.marked++;
+
+        if (w.repeat) {
+          met.repeats++;
+        }
+
+        if (w.marked) {
+          met.marked++;
+        }
       }
     }
+
     for (const edges of PAIRS) {
       const model = buildListModel(snapshot({ kind: 'chain', queueId: 'q', edges: [...edges] }))!;
       const want = wantChain(lists, edges);
+
       expect(model.rows.map((r) => ({ ...got(r), edgeId: r.edgeId, peer: r.peer }))).toEqual(
         want.map(({ pub, read }) => {
           const readers = lists[read.edgeId]!;
+
           return {
             ...wantRow(pub.edgeId, lists[pub.edgeId]!, pub.index),
             edgeId: pub.edgeId,
@@ -661,23 +749,34 @@ describe('случайная сверка с требованиями', () => {
           };
         }),
       );
+
       for (const [i, r] of model.rows.entries()) {
         const raw = objectOf(lists[r.edgeId]![r.index]);
         const title = String(raw['title'] ?? '').trim();
+
         // испорченная запись без повтора показана формой, как до SSD-820
         if (r.duplicateId || r.read.known) {
           expect(r.steps[0]!.label).toBe(labelOf(want[i]!));
           expect(r.description.title).toBe(title === '' ? labelOf(want[i]!) : title);
         }
-        if (r.duplicateId) met.chainRepeats++;
-        if (r.peer!.index !== undefined) met.peerRepeats++;
+
+        if (r.duplicateId) {
+          met.chainRepeats++;
+        }
+
+        if (r.peer!.index !== undefined) {
+          met.peerRepeats++;
+        }
       }
+
       expect(new Set(model.rows.map((r) => r.key)).size).toBe(model.rows.length);
     }
   }
+
   it.each([1, 2, 3, 4])('списки и цепочки, до и после правок, зерно %i', (seed) => {
     met = { rows: 0, repeats: 0, chainRepeats: 0, peerRepeats: 0, marked: 0 };
     const pick = randomOf(seed);
+
     for (let round = 0; round < 150; round++) {
       let doc = {
         formatVersion: 1,
@@ -689,19 +788,30 @@ describe('случайная сверка с требованиями', () => {
       const snaps = new Map<string, () => ContractsSlice>();
       const snapshot = (sel: ContractSelection) => {
         const key = JSON.stringify(sel);
-        if (!snaps.has(key)) snaps.set(key, createContractsSliceSnapshot(store, sel));
+
+        if (!snaps.has(key)) {
+          snaps.set(key, createContractsSliceSnapshot(store, sel));
+        }
+
         return snaps.get(key)!();
       };
+
       const start = doc;
       const listsNow = () =>
         Object.fromEntries(G_EDGES.map((e) => [e.id, (doc.edges[e.id] ?? []) as unknown[]]));
+
       compare(listsNow(), snapshot);
       const graph = { nodes: G_NODES, edges: G_EDGES };
+
       for (let step = 0; step < 2; step++) {
         const edgeId = pick(['e1', 'e2']);
         const list = listsNow()[edgeId]!;
         const contractId = list.length === 0 ? null : idAt(pick(list));
-        if (contractId === null) continue;
+
+        if (contractId === null) {
+          continue;
+        }
+
         const run = pick<(d: ContractsFile) => void>([
           (d) => removeContract(d, graph, { edgeId, contractId }),
           (d) => moveContract(d, graph, { edgeId, contractId, to: pick(list.map((_, i) => i)) }),
@@ -714,43 +824,56 @@ describe('случайная сверка с требованиями', () => {
               queueNameSuffix: 'Copy',
             }),
         ]);
+
         doc = produce(doc, (d) => run(d as unknown as ContractsFile));
         compare(listsNow(), snapshot);
       }
+
       doc = start; // отмена
       compare(listsNow(), snapshot);
     }
+
     // контроль: сверка встретила то, ради чего написана
-    for (const count of Object.values(met)) expect(count).toBeGreaterThan(20);
+    for (const count of Object.values(met)) {
+      expect(count).toBeGreaterThan(20);
+    }
   });
 
   it.each([11, 12, 13])('экран: каждая строка цепочки и оба перехода, зерно %i', async (seed) => {
     const pick = randomOf(seed);
     const user = userEvent.setup();
     let repeats = 0;
+
     for (let round = 0; round < 60; round++) {
       const lists = randomLists(pick);
       const want = wantChain(lists, ['e1', 'e2']);
       const store = newStore(G_NODES, G_EDGES, lists as Record<string, Contract[]>);
       const markOf = (at: Pair['pub']) =>
         /<u\d+>/.exec(JSON.stringify(lists[at.edgeId]![at.index]))![0];
+
       for (const [i, pair] of want.entries()) {
         for (const [button, at] of [
           [0, pair.pub.edgeId === 'e1' ? pair.pub : pair.read],
           [1, pair.pub.edgeId === 'e2' ? pair.pub : pair.read],
         ] as const) {
           const view = render(<Live store={store} first={CHAIN} />);
+
           expect(await rowsNow()).toHaveLength(want.length);
           await openRow(user, i);
           expect(marksIn(detail())).toEqual([markOf(pair.pub)]);
           await user.click(screen.getAllByRole('button', { name: /^Open on connection/ })[button]!);
           expect(trail()).toContain(button === 0 ? 'Orders → Q' : 'Q → Billing');
           expect(marksIn(detail())).toEqual([markOf(at)]);
-          if (isRepeat(lists[at.edgeId]!, at.index)) repeats++;
+
+          if (isRepeat(lists[at.edgeId]!, at.index)) {
+            repeats++;
+          }
+
           view.unmount();
         }
       }
     }
+
     expect(repeats).toBeGreaterThan(0);
   });
 });

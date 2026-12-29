@@ -40,19 +40,23 @@ function failingWork(error: Error = new Error('disk full')): UnsavedWork {
 describe('CloseGuardDialog', () => {
   it('shows nothing until a question is open', () => {
     const guard = createCloseGuard({ getWork: () => null, getAutosave: () => false });
+
     render(<CloseGuardDialog guard={guard} />);
     expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
   });
 
   it('shows the error of a failed save inside the window and keeps the buttons', async () => {
     const guard = createCloseGuard({ getWork: failingWork, getAutosave: () => false });
+
     render(<CloseGuardDialog guard={guard} />);
     const request = { preventDefault: vi.fn() };
+
     void guard.onCloseRequest(request);
     await screen.findByTestId('close-guard-dialog');
     expect(screen.queryByRole('alert')).toBeNull();
     await userEvent.click(screen.getByTestId('close-guard-save'));
     const alert = await screen.findByRole('alert');
+
     expect(alert.textContent).toBe('Could not save the diagram. The changes are still unsaved.');
     expect(screen.getByRole('dialog').contains(alert)).toBe(true);
     await userEvent.click(screen.getByTestId('close-guard-cancel'));
@@ -73,14 +77,17 @@ describe('CloseGuardDialog', () => {
         getWork: () => failingWork(error),
         getAutosave: () => true,
       });
+
       render(<CloseGuardDialog guard={guard} />);
       void guard.onCloseRequest({ preventDefault: vi.fn() });
+
       return (await screen.findByRole('alert')).textContent ?? '';
     }
 
     it('names the file in the language of the interface, without the technical string', async () => {
       const error = new ProjectOpError({ code: 'io', path: '/notes/a.json' });
       const text = await failedText(error);
+
       expect(text).toContain(expectedReason);
       expect(text).not.toContain('Project operation failed');
     });
@@ -90,11 +97,13 @@ describe('CloseGuardDialog', () => {
         projectError: { code: 'io', path: '/notes/a.json' },
       });
       const text = await failedText(lookalike);
+
       expect(text).not.toContain('/notes/a.json');
     });
 
     it('an error of unknown shape gets the general text only', async () => {
       const text = await failedText(new Error('Project operation failed: boom'));
+
       expect(text).not.toContain('Project operation failed');
       expect(text).not.toContain('boom');
       expect(text.length).toBeGreaterThan(10);
@@ -116,6 +125,7 @@ describe('CloseGuardDialog', () => {
     it('the three texts differ from each other, so swapped keys are visible', async () => {
       await initI18n(lng);
       const texts = Object.values(keys).map((key) => i18n.t(key, { path }));
+
       expect(new Set(texts).size).toBe(3);
     });
 
@@ -128,9 +138,11 @@ describe('CloseGuardDialog', () => {
           getWork: () => failingWork(error),
           getAutosave: () => true,
         });
+
         render(<CloseGuardDialog guard={guard} />);
         void guard.onCloseRequest({ preventDefault: vi.fn() });
         const text = (await screen.findByRole('alert')).textContent ?? '';
+
         expect(text).toBe(`${i18n.t('closing.failed')} ${i18n.t(key, { path })}`);
         expect(text).toContain(path);
         expect(text).not.toContain('Project operation failed');
@@ -146,13 +158,16 @@ describe('CloseGuardDialog', () => {
     it('is the translated text, not the English one', async () => {
       await initI18n('en');
       const english = i18n.t('closing.failed');
+
       await initI18n(lng);
       const translated = i18n.t('closing.failed');
+
       expect(translated).not.toBe(english);
       const guard = createCloseGuard({
         getWork: () => failingWork(new Error('boom')),
         getAutosave: () => true,
       });
+
       render(<CloseGuardDialog guard={guard} />);
       void guard.onCloseRequest({ preventDefault: vi.fn() });
       expect((await screen.findByRole('alert')).textContent).toBe(translated);
@@ -164,13 +179,17 @@ describe('CloseGuardDialog', () => {
       getWork: () => failingWork(new Error('boom')),
       getAutosave: () => true,
     });
+
     render(<CloseGuardDialog guard={guard} />);
     void guard.onCloseRequest({ preventDefault: vi.fn() });
     const english = (await screen.findByRole('alert')).textContent;
+
     expect(english).toBe(i18n.t('closing.failed'));
     await setLanguage('ru');
     const russian = i18n.t('closing.failed');
+
     expect(russian).not.toBe(english);
+
     try {
       await vi.waitFor(() => expect(screen.getByRole('alert').textContent).toBe(russian));
     } finally {
@@ -180,8 +199,10 @@ describe('CloseGuardDialog', () => {
 
   it('Esc is the same as "Cancel"', async () => {
     const guard = createCloseGuard({ getWork: failingWork, getAutosave: () => false });
+
     render(<CloseGuardDialog guard={guard} />);
     const request = { preventDefault: vi.fn() };
+
     void guard.onCloseRequest(request);
     await screen.findByTestId('close-guard-dialog');
     await userEvent.keyboard('{Escape}');
@@ -190,9 +211,11 @@ describe('CloseGuardDialog', () => {
 
   it('the marker holds the description text while the question is open', async () => {
     const guard = createCloseGuard({ getWork: failingWork, getAutosave: () => false });
+
     render(<CloseGuardDialog guard={guard} />);
     void guard.onCloseRequest({ preventDefault: () => {} });
     const marker = await screen.findByTestId('close-guard-dialog');
+
     expect(marker.textContent).toBe('You have unsaved changes in the open diagram.');
     expect(screen.getByRole('dialog').getAttribute('aria-describedby')).toBe(
       marker.parentElement?.id,
@@ -218,9 +241,11 @@ describe('CloseGuardDialog', () => {
       unfreeze: () => {},
     };
     const guard = createCloseGuard({ getWork: () => work, getAutosave: () => false });
+
     render(<CloseGuardDialog guard={guard} />);
     const request = { preventDefault: vi.fn() };
     const settled = guard.onCloseRequest(request);
+
     await screen.findByTestId('close-guard-dialog');
     await userEvent.click(screen.getByTestId(testId));
     await settled;
@@ -246,18 +271,22 @@ describe('CloseGuardDialog', () => {
       unfreeze: () => {},
     };
     const guard = createCloseGuard({ getWork: () => work, getAutosave: () => false });
+
     render(<CloseGuardDialog guard={guard} />);
     const request = { preventDefault: vi.fn() };
     const settled = guard.onCloseRequest(request);
+
     await screen.findByTestId('close-guard-dialog');
     expect(screen.getByTestId('close-guard-save').textContent).toBe('Save');
     await userEvent.click(screen.getByTestId('close-guard-save'));
     await vi.waitFor(() =>
       expect(screen.getByTestId('close-guard-save').textContent).toBe('Saving…'),
     );
+
     for (const id of ['close-guard-save', 'close-guard-discard', 'close-guard-cancel']) {
       expect((screen.getByTestId(id) as HTMLButtonElement).disabled).toBe(true);
     }
+
     await userEvent.keyboard('{Escape}');
     expect(guard.getState()).toMatchObject({ open: true, busy: true });
     expect(request.preventDefault).not.toHaveBeenCalled();
@@ -287,15 +316,18 @@ describe('CloseGuardDialog: the wait for the writes and a failed operation', () 
   async function openSlow() {
     vi.useFakeTimers();
     const guard = createCloseGuard({ getWork: hungWork, getAutosave: () => true });
+
     render(<CloseGuardDialog guard={guard} />);
     const request = { preventDefault: vi.fn() };
     let settled = false;
+
     void guard.onCloseRequest(request).then(() => {
       settled = true;
     });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(CLOSE_WAIT_LIMIT_MS);
     });
+
     return { guard, request, settled: () => settled };
   }
 
@@ -303,6 +335,7 @@ describe('CloseGuardDialog: the wait for the writes and a failed operation', () 
     it('shows the translated question and the two buttons; "close anyway" lets the window close', async () => {
       await initI18n(lng);
       const { request, settled } = await openSlow();
+
       expect(screen.getByTestId('close-guard-dialog').textContent).toBe(
         i18n.t('closing.slowDescription'),
       );
@@ -324,12 +357,15 @@ describe('CloseGuardDialog: the wait for the writes and a failed operation', () 
 
   it('the texts of the question exist in all three languages and differ from English', async () => {
     const keys = ['slowDescription', 'keepWaiting', 'closeAnyway', 'operationDescription'] as const;
+
     await initI18n('en');
     const english = keys.map((key) => i18n.t(`closing.${key}`));
+
     for (const lng of ['ru', 'uk'] as const) {
       await initI18n(lng);
       keys.forEach((key, index) => {
         const text = i18n.t(`closing.${key}`);
+
         expect(text).not.toBe(`closing.${key}`);
         expect(text).not.toBe(english[index]);
       });
@@ -338,6 +374,7 @@ describe('CloseGuardDialog: the wait for the writes and a failed operation', () 
 
   it('Esc and "Keep waiting" never close the window', async () => {
     const { request, settled } = await openSlow();
+
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
@@ -363,8 +400,10 @@ describe('CloseGuardDialog: the wait for the writes and a failed operation', () 
       unfreeze: () => {},
     };
     const guard = createCloseGuard({ getWork: () => work, getAutosave: () => true });
+
     render(<CloseGuardDialog guard={guard} />);
     const request = { preventDefault: vi.fn() };
+
     void guard.onCloseRequest(request);
     await screen.findByTestId('close-guard-dialog');
     expect(screen.getByTestId('close-guard-dialog').textContent).toBe(
@@ -393,14 +432,18 @@ describe('a bend drag that is not finished', () => {
     { x: 130, y: 70 },
     { x: 200, y: 40 },
   ];
+
   beforeAll(stubSheetDom);
   afterAll(() => {
     vi.unstubAllGlobals();
   });
   // the spies of one test; the ones of `beforeAll` stay for the whole describe
   const spies: { mockRestore(): void }[] = [];
+
   afterEach(() => {
-    for (const spy of spies.splice(0)) spy.mockRestore();
+    for (const spy of spies.splice(0)) {
+      spy.mockRestore();
+    }
   });
 
   /** The schema files written: the writes are logged by the storage, a write can be held by the test. */
@@ -424,14 +467,28 @@ describe('a bend drag that is not finished', () => {
   async function setup(autosave: boolean): Promise<Rig> {
     const storage = new ScriptedStorage(new MemoryStorage());
     const created = await createProject(storage, '/p', 'Chat');
-    if (!created.ok) throw new Error('setup');
+
+    if (!created.ok) {
+      throw new Error('setup');
+    }
+
     const made = await createSchema(storage, created.value, 'Alpha');
-    if (!made.ok) throw new Error('setup');
+
+    if (!made.ok) {
+      throw new Error('setup');
+    }
+
     const schema = { ...sampleSchema(), id: made.value.schema.id, name: 'Alpha' };
+
     schema.layout.edges['e_1'] = { waypoints: BENDS.map((p) => ({ ...p })) };
     const saved = await saveSchema(storage, made.value.project, schema);
-    if (!saved.ok) throw new Error('setup');
+
+    if (!saved.ok) {
+      throw new Error('setup');
+    }
+
     const project = saved.value;
+
     storage.log.length = 0;
 
     const work: { current: UnsavedWork | null } = { current: null };
@@ -448,13 +505,21 @@ describe('a bend drag that is not finished', () => {
 
     function Bomb() {
       const [exploded, setExploded] = useState(false);
+
       control.crash = () => setExploded(true);
-      if (exploded) throw new Error('the screen crashed');
+
+      if (exploded) {
+        throw new Error('the screen crashed');
+      }
+
       return null;
     }
+
     function Root() {
       const [shown, setShown] = useState(true);
+
       control.reopen = () => setShown(true);
+
       return shown ? (
         <ScreenBoundary onBack={() => {}}>
           <AppContextProvider value={value}>
@@ -470,6 +535,7 @@ describe('a bend drag that is not finished', () => {
         </ScreenBoundary>
       ) : null;
     }
+
     render(
       <>
         <Root />
@@ -478,6 +544,7 @@ describe('a bend drag that is not finished', () => {
     );
     await screen.findByTestId('canvas-edge');
     const file = storage.join(project.dir, 'schemas/alpha.json');
+
     return {
       storage,
       project,
@@ -498,29 +565,37 @@ describe('a bend drag that is not finished', () => {
     )
       .split(',')
       .map(Number);
+
     return { clientX: p.x * zoom + x, clientY: p.y * zoom + y };
   };
+
   const press = () =>
     fireEvent.pointerDown(handle(), { pointerId: 1, button: 0, buttons: 1, ...client(BENDS[0]!) });
   const move = (...points: Point[]) => {
-    for (const p of points)
+    for (const p of points) {
       fireEvent.pointerMove(handle(), { pointerId: 1, buttons: 1, ...client(p) });
+    }
   };
+
   const release = () => fireEvent.pointerUp(handle(), { pointerId: 1 });
   const selectEdge = () => fireEvent.click(screen.getByTestId('canvas-edge'));
   const closeRequest = (rig: Rig) => {
     const event = { preventDefault: vi.fn() };
+
     return { event, done: rig.guard.onCloseRequest(event) };
   };
+
   const quiet = () => new Promise((resolve) => setTimeout(resolve, AUTOSAVE_DELAY_MS + 300));
   const undoDisabled = () =>
     screen.getByTestId('btn-undo').getAttribute('aria-disabled') === 'true';
 
   async function drag(autosave: boolean) {
     const rig = await setup(autosave);
+
     selectEdge();
     press();
     move(...DRAG);
+
     return rig;
   }
 
@@ -528,6 +603,7 @@ describe('a bend drag that is not finished', () => {
     it('Save: the file gets the bends where the pointer was, in one write, and the window closes', async () => {
       const rig = await drag(false);
       const { event, done } = closeRequest(rig);
+
       await screen.findByTestId('close-guard-dialog');
       expect(schemaWrites(rig.storage)).toHaveLength(0);
       await userEvent.click(screen.getByTestId('close-guard-save'));
@@ -544,6 +620,7 @@ describe('a bend drag that is not finished', () => {
     it('autosave on: no question; the flush writes where the pointer was before the window closes', async () => {
       const rig = await drag(true);
       const { event, done } = closeRequest(rig);
+
       await done;
       expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
       expect(event.preventDefault).not.toHaveBeenCalled();
@@ -553,6 +630,7 @@ describe('a bend drag that is not finished', () => {
     it('"Don\'t save": nothing is written and the file keeps the bends from before the drag', async () => {
       const rig = await drag(false);
       const { event, done } = closeRequest(rig);
+
       await screen.findByTestId('close-guard-dialog');
       await userEvent.click(screen.getByTestId('close-guard-discard'));
       await done;
@@ -564,6 +642,7 @@ describe('a bend drag that is not finished', () => {
     it('Cancel: the drag goes on, and it is still one history entry that one undo takes back', async () => {
       const rig = await drag(false);
       const { event, done } = closeRequest(rig);
+
       await screen.findByTestId('close-guard-dialog');
       await userEvent.click(screen.getByTestId('close-guard-cancel'));
       await done;
@@ -578,12 +657,14 @@ describe('a bend drag that is not finished', () => {
 
     it('a drag that did not move anything is neither a change nor a history entry: the window closes without a question', async () => {
       const rig = await setup(false);
+
       selectEdge();
       press();
       move(BENDS[0]!);
       release();
       expect(undoDisabled()).toBe(true);
       const { event, done } = closeRequest(rig);
+
       await done;
       expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
       expect(event.preventDefault).not.toHaveBeenCalled();
@@ -592,10 +673,12 @@ describe('a bend drag that is not finished', () => {
 
     it('without any drag the guard asks about other unsaved changes as before', async () => {
       const rig = await setup(false);
+
       selectEdge();
       handle().focus();
       await userEvent.keyboard('{ArrowRight}');
       const { done } = closeRequest(rig);
+
       await screen.findByTestId('close-guard-dialog');
       await userEvent.click(screen.getByTestId('close-guard-save'));
       await done;
@@ -607,12 +690,15 @@ describe('a bend drag that is not finished', () => {
     it('writes where the pointer was once, then nothing: no listener of the window left, no write or error after', async () => {
       const rig = await setup(false);
       const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+
       spies.push(errors);
       const added: string[] = [];
       const removed: string[] = [];
+
       for (const target of [window, document]) {
         const add = target.addEventListener.bind(target);
         const remove = target.removeEventListener.bind(target);
+
         spies.push(
           vi.spyOn(target, 'addEventListener').mockImplementation((type, ...rest) => {
             added.push(type);
@@ -624,9 +710,11 @@ describe('a bend drag that is not finished', () => {
           }),
         );
       }
+
       selectEdge();
       const stale = handle();
       const before = added.length;
+
       press();
       move(...DRAG);
       // a drag listens on the handle itself (the pointer is captured there): nothing is put on the window
@@ -649,21 +737,29 @@ describe('a bend drag that is not finished', () => {
       expect(schemaWrites(rig.storage)).toHaveLength(1);
       expect(await rig.bendsOnDisk()).toEqual([DRAGGED, BENDS[1]]);
       expect(errors).not.toHaveBeenCalled();
+
       // and the events a drag follows are not heard anywhere else
-      for (const type of ['pointermove', 'mousemove']) expect(added).not.toContain(type);
+      for (const type of ['pointermove', 'mousemove']) {
+        expect(added).not.toContain(type);
+      }
+
       // UX-11: the modal question of the leave locks the page scroll (touchmove/wheel on the document)
       // while it is open; nothing of it outlives the screen
       const count = (list: string[], type: string) => list.filter((t) => t === type).length;
-      for (const type of ['touchmove', 'wheel'])
+
+      for (const type of ['touchmove', 'wheel']) {
         expect(count(removed, type), type).toBe(count(added, type));
+      }
     });
 
     it('a move that comes while the write runs is written too; the screen is left only when the file is current', async () => {
       const rig = await setup(false);
+
       selectEdge();
       press();
       move(DRAG[0]!);
       const held = rig.storage.hold('writeText', (path) => path.includes('/schemas/'));
+
       await userEvent.click(screen.getByRole('button', { name: /Back to projects/ }));
       // the question comes before any write: nothing is held yet
       expect(schemaWrites(rig.storage)).toHaveLength(0);
@@ -678,6 +774,7 @@ describe('a bend drag that is not finished', () => {
 
     it('opened again: the next command is its own history entry, and one undo goes back to what was written', async () => {
       const rig = await setup(false);
+
       selectEdge();
       press();
       move(...DRAG);
@@ -702,8 +799,10 @@ describe('a bend drag that is not finished', () => {
 
     it('"Don\'t save" (UX-11): leaves at once, nothing is written, the file keeps the bends from before the drag', async () => {
       const rig = await setup(false);
+
       selectEdge();
       const stale = handle();
+
       press();
       move(...DRAG);
       await userEvent.click(screen.getByRole('button', { name: /Back to projects/ }));
@@ -722,6 +821,7 @@ describe('a bend drag that is not finished', () => {
 
     it('the screen crashes in the middle of it (autosave on): the final save writes where the pointer was', async () => {
       const rig = await setup(true);
+
       spies.push(vi.spyOn(console, 'error').mockImplementation(() => {}));
       selectEdge();
       press();
@@ -730,6 +830,7 @@ describe('a bend drag that is not finished', () => {
       expect(screen.getByRole('alert')).toBeTruthy();
       await waitFor(async () => expect(await rig.bendsOnDisk()).toEqual([DRAGGED, BENDS[1]]));
       const writes = schemaWrites(rig.storage).length;
+
       await quiet();
       expect(schemaWrites(rig.storage)).toHaveLength(writes);
     });

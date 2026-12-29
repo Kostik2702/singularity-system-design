@@ -39,8 +39,10 @@ const probe: { store: EditorStore | null } = { store: null };
 
 vi.mock('../../../canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../canvas')>();
+
   function Canvas() {
     const select = useEditor((state) => state.select);
+
     return (
       <div data-testid="canvas" className="react-flow">
         {['e1', 'e2', 'e3'].map((id) => (
@@ -53,6 +55,7 @@ vi.mock('../../../canvas', async (importOriginal) => {
       </div>
     );
   }
+
   return {
     ...original,
     Canvas,
@@ -64,10 +67,12 @@ vi.mock('../../../canvas', async (importOriginal) => {
 });
 vi.mock('../../../editor', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../editor')>();
+
   return {
     ...original,
     EditorProvider: (props: Parameters<typeof EditorProvider>[0]) => {
       probe.store = props.store;
+
       return original.EditorProvider(props);
     },
   };
@@ -104,6 +109,7 @@ async function world(
   const storage = new ScriptedStorage(new MemoryStorage());
   let project: Project = unwrap(await createProject(storage, '/p', 'Chat', { now: NOW }));
   const first = unwrap(await createSchema(storage, project, 'Alpha', { now: NOW }));
+
   project = first.project;
   const schemaId = first.schema.id;
   const edges = options.edges ?? EDGES;
@@ -120,6 +126,7 @@ async function world(
       edges: Object.fromEntries(edges.map((e) => [e.id, { waypoints: [] }])),
     },
   });
+
   project = unwrap(await saveSchema(storage, project, schema, { now: NOW }));
   const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
   const file = (edgesOfC: Edges): string =>
@@ -136,9 +143,13 @@ async function world(
 
     return options.c;
   };
+
   const given = givenText();
 
-  if (given !== null) await storage.writeText(cPath, given);
+  if (given !== null) {
+    await storage.writeText(cPath, given);
+  }
+
   return { storage, project, schemaId, cPath, file };
 }
 
@@ -150,10 +161,12 @@ async function openSession(w: Awaited<ReturnType<typeof world>>) {
     getAutosave: () => false,
     onLeave: vi.fn(),
   });
+
   session.start();
   await settleAll();
   const open = () => session.getSnapshot().session!;
   const mark = w.storage.log.length;
+
   return {
     open,
     reads: () =>
@@ -180,6 +193,7 @@ function mountHook(
       }),
     { wrapper },
   );
+
   return { report, hook };
 }
 
@@ -189,7 +203,11 @@ const ends = (store: EditorStore, id: string) =>
   `${edgeOf(store, id).from.node}>${edgeOf(store, id).to.node}`;
 const respOf = (store: EditorStore) => {
   const phase = store.getState().contracts;
-  if (phase.kind !== 'ready') return phase.kind;
+
+  if (phase.kind !== 'ready') {
+    return phase.kind;
+  }
+
   return (phase.doc.edges['e1']?.[0] as { responsibility?: unknown } | undefined)?.responsibility;
 };
 
@@ -198,10 +216,12 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
     const w = await world();
     const s = await openSession(w);
     const { store, contracts } = s.open();
+
     await contracts.enter();
     store.getState().select({ nodes: [], edges: ['e1'] });
     const { report, hook } = mountHook(s.open());
     const settled = hook.result.current.reverseEdge('e1');
+
     expect(settled).toBeUndefined();
     expect(ends(store, 'e1')).toBe('b>a');
     expect(respOf(store)).toEqual({ to: 'A' });
@@ -220,6 +240,7 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
     const { store } = s.open();
     const { report, hook } = mountHook(s.open());
     const pending = hook.result.current.reverseEdge('e1');
+
     expect(pending).toBeInstanceOf(Promise);
     expect(ends(store, 'e1')).toBe('a>b');
     await act(() => pending!);
@@ -236,6 +257,7 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
     const s = await openSession(w);
     const { store } = s.open();
     const { report, hook } = mountHook(s.open());
+
     await act(() => hook.result.current.reverseEdge('e2')!);
     expect(s.reads()).toBe(1);
     expect(ends(store, 'e2')).toBe('b>a');
@@ -251,6 +273,7 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
     const held = w.storage.hold('readText', isC);
     const { hook } = mountHook(s.open());
     const first = hook.result.current.reverseEdge('e1');
+
     await held.reached;
     expect(store.getState().contracts.kind).toBe('loading');
     expect(hook.result.current.reverseEdge('e1')).toBeUndefined();
@@ -274,6 +297,7 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
     const s = await openSession(w);
     const { store } = s.open();
     const { report, hook } = mountHook(s.open());
+
     await act(() => hook.result.current.reverseEdge('e1')!);
     expect(report).toHaveBeenCalledExactlyOnceWith({ kind: 'reverseBlocked', path: w.cPath });
     expect(
@@ -292,6 +316,7 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
     const s = await openSession(w);
     const { store } = s.open();
     const { report, hook } = mountHook(s.open());
+
     await act(() => hook.result.current.reverseEdge('e2')!);
     expect(report).toHaveBeenLastCalledWith({ kind: 'reverseBlocked', path: w.cPath });
     expect(ends(store, 'e2')).toBe('a>b');
@@ -309,6 +334,7 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
     const w = await world({ c: '{ not json' });
     const s = await openSession(w);
     const { report, hook } = mountHook(s.open());
+
     await act(() => hook.result.current.reverseEdge('e1')!);
     await act(() => hook.result.current.reverseEdge('e1')!);
     expect(s.reads()).toBe(2);
@@ -320,6 +346,7 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
     const w = await world({ c: null });
     const s = await openSession(w);
     const { report, hook } = mountHook(s.open());
+
     await act(() => hook.result.current.reverseEdge('e1')!);
     expect(report).toHaveBeenCalledExactlyOnceWith({ kind: 'reverseBlocked', path: w.cPath });
     expect(ends(s.open().store, 'e1')).toBe('a>b');
@@ -333,6 +360,7 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
     });
     const s = await openSession(w);
     const { report, hook } = mountHook(s.open());
+
     await act(() => hook.result.current.reverseEdge('e2')!);
     expect(ends(s.open().store, 'e2')).toBe('b>a');
     expect(report).not.toHaveBeenCalled();
@@ -344,6 +372,7 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
     });
     const s = await openSession(w);
     const { report, hook } = mountHook(s.open());
+
     await act(() => hook.result.current.reverseEdge('e1')!);
     expect(report).toHaveBeenCalledExactlyOnceWith({ kind: 'reverseNewerVersion' });
     expect(ends(s.open().store, 'e1')).toBe('a>b');
@@ -359,6 +388,7 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
     const withContracts = vi.fn(real.contracts.withContracts);
     const session = { ...real, contracts: { ...real.contracts, withContracts } };
     const { report, hook } = mountHook(session as typeof real);
+
     await act(() => hook.result.current.reverseEdge('e1')!);
     expect(withContracts).toHaveBeenCalledTimes(1);
     expect(s.reads()).toBe(1);
@@ -378,8 +408,10 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
     const { store } = s.open();
     const held = w.storage.hold('readText', isC);
     const { hook } = mountHook(s.open());
+
     expect(hook.result.current.reversePending).toBe(false);
     let first: Promise<void> | undefined;
+
     act(() => {
       first = hook.result.current.reverseEdge('e1');
     });
@@ -404,6 +436,7 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
     });
     const s = await openSession(w);
     const { report, hook } = mountHook(s.open());
+
     await act(() => hook.result.current.reverseEdge('e1')!);
     expect(report).toHaveBeenCalledExactlyOnceWith({ kind: 'reverseBlocked', path: w.cPath });
     expect(ends(s.open().store, 'e1')).toBe('a>b');
@@ -421,6 +454,7 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
     const s = await openSession(w);
     const { store } = s.open();
     const { report, hook } = mountHook(s.open());
+
     await act(() => hook.result.current.reverseEdge('e1')!);
     expect(report).toHaveBeenCalledExactlyOnceWith({ kind: 'reverseUnknownForm' });
     expect(ends(store, 'e1')).toBe('a>b');
@@ -432,8 +466,10 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
     const w = await world();
     const s = await openSession(w);
     const { store, contracts } = s.open();
+
     await contracts.enter();
     const { report, hook } = mountHook(s.open());
+
     hook.result.current.reverseEdge('e3');
     expect(report).toHaveBeenCalledTimes(1);
     expect(report.mock.calls[0]![0]).toMatchObject({
@@ -446,8 +482,10 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
   it('an edge that is gone: rejected with not_found', async () => {
     const w = await world();
     const s = await openSession(w);
+
     await s.open().contracts.enter();
     const { report, hook } = mountHook(s.open());
+
     hook.result.current.reverseEdge('ghost');
     expect(report.mock.calls[0]![0]).toMatchObject({
       kind: 'rejected',
@@ -462,6 +500,7 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
     const s = await openSession(w);
     const { store } = s.open();
     const { report, hook } = mountHook(s.open());
+
     await act(() => hook.result.current.reverseEdge('e1')!);
     expect(ends(store, 'e1')).toBe('b>a');
     expect(report).toHaveBeenCalledExactlyOnceWith({
@@ -478,9 +517,11 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
     const real = s.open();
     const session = { ...real, contracts: { ...real.contracts, withContracts: async () => null } };
     const { report, hook } = mountHook(session as typeof real);
+
     await act(() => hook.result.current.reverseEdge('e1')!);
     expect(report).toHaveBeenCalledTimes(1);
     const notice = report.mock.calls[0]![0]!;
+
     expect(notice).toMatchObject({ kind: 'rejected' });
     expect((notice as { error: unknown }).error).toBeInstanceOf(ModelError);
     expect(noticeText(((k: string) => k) as never, notice)).toBe('editor.screen.alerts.rejected');
@@ -497,6 +538,7 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
     const session = { ...real, contracts: { ...real.contracts, withContracts: () => late } };
     const { report, hook } = mountHook(session as unknown as typeof real);
     const pending = hook.result.current.reverseEdge('e1')!;
+
     hook.unmount();
     finish();
     await pending;
@@ -515,6 +557,7 @@ describe('SSD-751 tester: unmount while the contracts are read', () => {
     const session = { ...real, contracts: { ...real.contracts, withContracts: () => late } };
     const { hook } = mountHook(session as unknown as typeof real);
     const pending = hook.result.current.reverseEdge('e1')!;
+
     await act(async () => {});
     expect(hook.result.current.reversePending).toBe(true);
     hook.unmount();
@@ -530,6 +573,7 @@ describe('noticeText of the refusals of the reversal', () => {
   it('names the file for a blocked read and says nothing of a path for the others', () => {
     const t = ((key: string, options?: { path?: string }) =>
       options?.path === undefined ? key : `${key}:${options.path}`) as never;
+
     expect(noticeText(t, { kind: 'reverseBlocked', path: '/p/x.contracts.json' })).toBe(
       'editor.screen.alerts.reverseBlocked:/p/x.contracts.json',
     );
@@ -545,14 +589,17 @@ describe('noticeText of the refusals of the reversal', () => {
 describe('the screen: the button of the inspector, as the user meets it', () => {
   async function openScreen(options: Parameters<typeof world>[0] = {}) {
     const w = await world(options);
+
     render(
       <AppContextProvider value={fakeAppContext({ storage: w.storage })}>
         <EditorScreen dir={w.project.dir} onBack={vi.fn()} />
       </AppContextProvider>,
     );
     await screen.findByTestId('title-block');
+
     return w;
   }
+
   const pick = (id: string) => fireEvent.click(screen.getByTestId(`pick-${id}`));
   const text = (testId: string) => screen.getByTestId(testId).textContent;
   const button = () => screen.getByTestId('inspector-reverse');
@@ -562,6 +609,7 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
   it('unloaded, index > 0: busy while the file is read (no text, not clickable twice), then From and To are swapped, the count is the same, the selection stays', async () => {
     const w = await openScreen();
     const held = w.storage.hold('readText', isC);
+
     pick('e1');
     expect(text('inspector-from')).toBe('A');
     expect(text('inspector-to')).toBe('B');
@@ -614,10 +662,12 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
     await openScreen();
     pick('e3');
     const b = button();
+
     expect(b.getAttribute('aria-disabled')).toBe('true');
     expect(b.hasAttribute('disabled')).toBe(false);
     expect(b.getAttribute('tabindex')).toBeNull();
     const hint = document.getElementById(b.getAttribute('aria-describedby')!);
+
     expect(hint?.textContent).toBe('A loop cannot be reversed: both ends are the same node.');
     b.focus();
     expect(document.activeElement).toBe(b);
@@ -637,9 +687,11 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
 
   it('blocked: the red bar names the file, the edge is as it was, and the button is available again', async () => {
     const w = await openScreen({ c: '{ not json' });
+
     pick('e1');
     fireEvent.click(button());
     const bar = await screen.findByRole('alert');
+
     expect(bar.textContent).toContain(
       `The edge was not reversed: the contracts file ${w.cPath} could not be read.`,
     );
@@ -654,6 +706,7 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
     pick('e1');
     fireEvent.click(button());
     const bar = await screen.findByRole('alert');
+
     expect(bar.textContent).toContain('written by a newer version of the app. Update the app.');
     expect(text('inspector-from')).toBe('A');
   });
@@ -670,6 +723,7 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
     pick('e1');
     fireEvent.click(button());
     const bar = await screen.findByRole('alert');
+
     expect(bar.textContent).toContain('contracts of an unknown kind');
     expect(text('inspector-from')).toBe('A');
     expect(probe.store!.getState().canUndo).toBe(false);
@@ -683,6 +737,7 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
     fireEvent.click(button());
     await waitFor(() => expect(text('inspector-from')).toBe('B'));
     const bar = await screen.findByRole('alert');
+
     expect(bar.textContent).toContain('B');
     expect(bar.textContent).toContain('HTTP');
   });
@@ -701,6 +756,7 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
     it('the button of another selected edge is busy too and does nothing; free after the read, and reverses', async () => {
       const w = await openScreen();
       const held = w.storage.hold('readText', isC);
+
       pick('e1');
       fireEvent.click(button());
       await held.reached;
@@ -726,12 +782,14 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
 
     it('undo is not done meanwhile (keys and button), nothing is announced; after the read it undoes the reversal', async () => {
       const w = await openScreen();
+
       pick('e2');
       fireEvent.click(button());
       await waitFor(() => expect(ends(probe.store!, 'e2')).toBe('b>a'));
       await idle();
       await waitFor(() => expect(probe.store!.getState().contracts.kind).toBe('unloaded'));
       const held = w.storage.hold('readText', isC);
+
       pick('e1');
       fireEvent.click(button());
       await held.reached;
@@ -754,6 +812,7 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
 
     it('redo is not done meanwhile (keys and button), nothing is announced', async () => {
       const w = await openScreen();
+
       pick('e2');
       fireEvent.click(button());
       await waitFor(() => expect(ends(probe.store!, 'e2')).toBe('b>a'));
@@ -763,6 +822,7 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
       await waitFor(() => expect(probe.store!.getState().contracts.kind).toBe('unloaded'));
       const before = status();
       const held = w.storage.hold('readText', isC);
+
       pick('e1');
       fireEvent.click(button());
       await held.reached;
@@ -782,9 +842,11 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
       const w = await openScreen({
         c: (id) => JSON.stringify({ formatVersion: 99, schemaId: id, edges: {} }),
       });
+
       pick('e1');
       fireEvent.click(button());
       const first = await screen.findByRole('alert');
+
       expect(first.textContent).toContain('Update the app');
       await waitFor(() => expect(probe.store!.getState().contracts.kind).toBe('blocked'));
       await idle();
@@ -792,6 +854,7 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
         w.storage.log.filter((call) => call.op === 'readText' && isC(call.path)).length;
       const text0 = await w.storage.readText(w.cPath);
       const before = reads();
+
       fireEvent.click(button());
       await screen.findByRole('alert');
       expect(reads()).toBe(before);
@@ -822,6 +885,7 @@ describe('SSD-744 acc: the refusals of the reversal', () => {
         },
       };
       const { report, hook } = mountHook(session as typeof real);
+
       await act(() => hook.result.current.reverseEdge('e1')!);
       expect(report).toHaveBeenCalledExactlyOnceWith({ kind: 'reverseBlocked', path: block.path });
       expect(ends(real.store, 'e1')).toBe('a>b');
@@ -831,9 +895,12 @@ describe('SSD-744 acc: the refusals of the reversal', () => {
 
   it('the four bars in Russian, word for word from the locale', async () => {
     const { i18n, setLanguage } = await import('../../../i18n');
+
     await setLanguage('ru');
+
     try {
       const t = i18n.t.bind(i18n) as never;
+
       expect(noticeText(t, { kind: 'reverseBlocked', path: '/p/Альфа.contracts.json' })).toBe(
         'Связь не развёрнута: файл контрактов /p/Альфа.contracts.json не прочитан. Причина и действия — в «Контракты» этой связи.',
       );
@@ -861,8 +928,13 @@ describe('SSD-744 acc: the refusals of the reversal', () => {
     const held = w.storage.hold('readText', isC);
     const { report, hook } = mountHook(s.open());
     const first = hook.result.current.reverseEdge('e1')!;
+
     await held.reached;
-    for (let i = 0; i < 3; i += 1) hook.result.current.reverseEdge('e1');
+
+    for (let i = 0; i < 3; i += 1) {
+      hook.result.current.reverseEdge('e1');
+    }
+
     held.release();
     await act(() => first);
     expect(s.reads()).toBe(1);
@@ -889,14 +961,18 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
       getAutosave: () => options.autosave ?? true,
       onLeave,
     });
+
     session.start();
     await settleAll();
     const real = session.getSnapshot().session!;
     let lose: () => void = () => {};
+
     if (options.noChunk) {
       const none = new Promise<null>((resolve) => (lose = () => resolve(null)));
+
       real.contracts.withContracts = () => none;
     }
+
     const held = w.storage.hold('readText', isC);
     const mark = w.storage.log.length;
     const hook = renderHook(
@@ -925,6 +1001,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
       w.storage.log.slice(mark).filter((c) => c.op === 'readText' && c.path === w.cPath).length;
     const openId = () => session.getSnapshot().session?.schemaId;
     const notice = () => session.getSnapshot().notice;
+
     return { ...w, beta, session, real, hook, reverse, release, reads, openId, notice, onLeave };
   }
 
@@ -948,6 +1025,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
     '%s: not taken until the read ends, then taken with both parts reversed on disk',
     async (name) => {
       const t = await waiting();
+
       await t.reverse();
       expect(t.session.unsavedWork.hasUnsavedChanges()).toBe(true);
       await act(async () => {
@@ -962,6 +1040,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
       const schema = unwrap(
         await loadSchema(t.storage, t.session.getSnapshot().project, t.schemaId),
       );
+
       expect(schema.edges[0]!.from.node).toBe('b');
       expect(await t.storage.readText(t.cPath)).toContain('"to": "A"');
     },
@@ -971,6 +1050,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
     '%s: a refused reversal stops it and the reason stays; the next one goes',
     async (name) => {
       const t = await waiting({ c: '{' });
+
       await t.reverse();
       await act(async () => ways[name].go(t));
       await t.release();
@@ -989,6 +1069,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
 
   it('autosave off: one question, only after the read', async () => {
     const t = await waiting({ autosave: false });
+
     t.real.store.getState().dispatch({ type: 'updateNode', id: 'a', patch: { name: 'Z' } });
     await t.reverse();
     await act(async () => t.session.leave());
@@ -1000,6 +1081,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
 
   it('nothing waits: the question opens in the same call', async () => {
     const t = await waiting({ autosave: false });
+
     t.real.store.getState().dispatch({ type: 'updateNode', id: 'a', patch: { name: 'Z' } });
     act(() => {
       t.session.leave();
@@ -1009,9 +1091,11 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
 
   it('the window waits in flush, and a refusal no sheet could tell is told', async () => {
     const t = await waiting({ noChunk: true });
+
     await t.reverse();
     t.hook.unmount();
     let flushed = false;
+
     void t.session.unsavedWork.flush().then(() => (flushed = true));
     await act(settleAll);
     expect(flushed).toBe(false);
@@ -1025,9 +1109,14 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
     [false, undefined],
   ])('no sheet, a way out chosen: %s; the bar is %s', async (leaves, kind) => {
     const t = await waiting({ noChunk: true });
+
     await t.reverse();
     t.hook.unmount();
-    if (leaves) await act(async () => t.session.select(t.beta));
+
+    if (leaves) {
+      await act(async () => t.session.select(t.beta));
+    }
+
     await t.release();
     expect(t.openId()).toBe(t.schemaId);
     expect(t.notice()?.kind).toBe(kind);
@@ -1035,6 +1124,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
 
   it('an edge that is gone is no refusal: the way out goes, its bar is not shown over the other schema', async () => {
     const t = await waiting();
+
     await t.reverse();
     t.real.store.getState().dispatch({ type: 'removeEdges', ids: ['e1'] });
     await act(async () => t.session.select(t.beta));
@@ -1049,16 +1139,26 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
     async (order) => {
       const after = order === 'refused first, chosen after';
       const t = await waiting({ c: '{' });
+
       await t.reverse();
       const write = t.storage.hold('writeText', (path) => !isC(path));
       let renamed: Promise<unknown> = Promise.resolve();
+
       await act(async () => {
         renamed = t.session.rename(t.schemaId, 'Renamed');
         await write.reached;
       });
-      if (!after) await act(async () => t.session.select(t.beta));
+
+      if (!after) {
+        await act(async () => t.session.select(t.beta));
+      }
+
       await t.release();
-      if (after) await act(async () => t.session.select(t.beta));
+
+      if (after) {
+        await act(async () => t.session.select(t.beta));
+      }
+
       await act(async () => {
         write.release();
         await renamed;
@@ -1071,12 +1171,14 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
 
   it('a rename that failed before the click still keeps the way out, as before (G-24)', async () => {
     const t = await waiting();
+
     await t.reverse();
     await t.release();
     t.storage.failOn('writeText', (path) => !isC(path));
     await act(async () => {
       document.dispatchEvent(new Event('pointerdown'));
       const renamed = t.session.rename(t.schemaId, 'Renamed');
+
       await settleAll();
       t.session.select(t.beta);
       document.dispatchEvent(new Event('pointerup'));
@@ -1089,8 +1191,10 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
 
   it('the delete of the open schema does not wait, and nothing is told or waited for after it', async () => {
     const t = await waiting();
+
     await t.reverse();
     let flushed = false;
+
     void t.session.unsavedWork.flush().then(() => (flushed = true));
     await act(async () => void (await t.session.remove(t.schemaId)));
     // the screen takes the old sheet down with its session
@@ -1107,23 +1211,33 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
     'a deleted schema whose read ends %s: not written afterwards, no bar over the neighbour',
     async (when) => {
       const t = await waiting();
+
       await t.reverse();
       const alpha = t.project.manifest.schemas.find((e) => e.id === t.schemaId)!.file;
       const record = t.storage.hold('writeText', (p) => p.endsWith('project.json'));
       const next = t.storage.hold('readText', (p) => !isC(p) && /beta/i.test(p));
       let removed: Promise<unknown> = Promise.resolve();
+
       await act(async () => {
         removed = t.session.remove(t.schemaId);
         await record.reached;
       });
+
       // read before the files are removed it reverses, after that it finds no file and refuses
-      if (when === 'while the delete is written') await t.release();
+      if (when === 'while the delete is written') {
+        await t.release();
+      }
+
       await act(async () => {
         record.release();
         await next.reached;
       });
       const mark = t.storage.log.length;
-      if (when === 'while the neighbour is read') await t.release();
+
+      if (when === 'while the neighbour is read') {
+        await t.release();
+      }
+
       await act(async () => {
         await t.real.persistence.save();
         next.release();
@@ -1133,6 +1247,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
         .slice(mark)
         .filter((call) => call.op === 'writeText')
         .map((call) => call.path);
+
       expect(written.filter((p) => p === t.cPath || p.endsWith(alpha))).toEqual([]);
       expect(t.openId()).toBe(t.beta);
       expect(t.notice()).toBeNull();
@@ -1141,10 +1256,12 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
 
   it('after dispose the window does not wait for the read, and a waiting way out is dropped', async () => {
     const t = await waiting();
+
     await t.reverse();
     await act(async () => t.session.leave());
     t.session.dispose();
     let flushed = false;
+
     void t.session.unsavedWork.flush().then(() => (flushed = true));
     await act(settleAll);
     expect(flushed).toBe(true);

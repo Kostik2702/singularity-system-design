@@ -10,6 +10,7 @@ function flatten(obj: object, prefix = ''): string[] {
     v !== null && typeof v === 'object' ? flatten(v, `${prefix}${k}.`) : [`${prefix}${k}`],
   );
 }
+
 const has = (keys: Set<string>, key: string) =>
   keys.has(key) || ['_one', '_other', '_few', '_many'].some((s) => keys.has(key + s));
 
@@ -31,6 +32,7 @@ describe('ключи, которые вид контрактов читает л
     expect(used.size).toBeGreaterThan(80);
     expect(used.has('queue.renameQuestion')).toBe(true);
   });
+
   for (const [lang, bundle] of [
     ['en', en],
     ['ru', ru],
@@ -38,6 +40,7 @@ describe('ключи, которые вид контрактов читает л
   ] as const) {
     it(`${lang}: каждый ключ существует`, () => {
       const keys = new Set(flatten(bundle));
+
       expect([...used].filter((k) => !has(keys, k))).toEqual([]);
     });
   }

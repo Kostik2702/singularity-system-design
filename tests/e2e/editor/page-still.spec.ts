@@ -32,6 +32,7 @@ async function addSchemas(page: Page, more: number): Promise<void> {
       };
       const record = project.schemas[0]!;
       const source = snap.nodes.find((n) => n.path === dir + record.file)!;
+
       for (let i = 0; i < count; i++) {
         const copy = {
           ...record,
@@ -40,6 +41,7 @@ async function addSchemas(page: Page, more: number): Promise<void> {
           file: `schemas/copy${i}.json`,
         };
         const doc = JSON.parse(atob(source.data!)) as Record<string, unknown>;
+
         project.schemas.push(copy);
         snap.nodes.push({
           ...source,
@@ -47,6 +49,7 @@ async function addSchemas(page: Page, more: number): Promise<void> {
           data: btoa(JSON.stringify({ ...doc, id: copy.id, name: copy.name })),
         });
       }
+
       manifest.data = btoa(JSON.stringify(project));
       sessionStorage.setItem(key, JSON.stringify(snap));
     },
@@ -63,13 +66,16 @@ test('S-1 страница не выше и не шире окна: 100 схем
   await openWorld(page, AUTH_WORLD, { viewport: VIEW });
   await addSchemas(page, 99);
   const last = tid(page, 'schema-item').last();
+
   await areaToEnd(last);
   await last.hover();
   await last.getByRole('button', { name: /Rename/ }).click();
   const field = page.getByRole('complementary').getByRole('textbox');
+
   await expect(field).toBeFocused();
   await expect(field).toHaveValue('S 98');
   const open = await placeOf(field);
+
   expectAreaScrolls(open);
   expect(open.area.top, 'колонка прокручена').toBeGreaterThan(100);
   await expectWhole(field);
@@ -88,14 +94,18 @@ test('S-1 страница не выше и не шире окна: правая
     from: 'n_web',
     to: 'n_auth',
   }));
+
   await openWorld(page, { ...AUTH_WORLD, edges, contracts: null }, { viewport: VIEW });
   await tid(page, 'canvas-node').filter({ hasText: 'Web App' }).click();
   const rows = tid(page, 'inspector-edge-row');
+
   await expect(rows).toHaveCount(200);
   const start = await placeOf(rows.first());
+
   expectAreaScrolls(start);
   expectPageStill(start);
   const end = await areaToEnd(rows.first());
+
   expect(end.area.top).toBeGreaterThan(start.area.top);
   await expectWhole(rows.last());
   await wheelDown(page, tid(page, 'inspector'), 4);
@@ -105,6 +115,7 @@ test('S-1 страница не выше и не шире окна: правая
 test('S-6 список из 16 проектов по-прежнему прокручивается страницей', async ({ page }) => {
   await page.setViewportSize(VIEW);
   await page.goto('/?storage=session');
+
   for (let i = 0; i < 16; i++) {
     await tid(page, 'create-project').click();
     await page.getByRole('dialog').locator('input').fill(`P${i}`);
@@ -113,7 +124,9 @@ test('S-6 список из 16 проектов по-прежнему прокр
     await tid(page, 'btn-back').click();
     await expect(tid(page, 'project-row')).toHaveCount(i + 1);
   }
+
   const root = tid(page, 'projects-root');
+
   await expect(root).not.toBeInViewport();
   await page.mouse.move(640, 400);
   await page.mouse.wheel(0, 3000);

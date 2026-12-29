@@ -2,13 +2,17 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { isOverlayOpen, isSheetUnavailable } from './delete-keys';
 
 const added: Element[] = [];
+
 afterEach(() => {
   added.splice(0).forEach((element) => element.remove());
 });
+
 function add(html: string): void {
   const host = document.createElement('div');
+
   host.innerHTML = html;
   const element = host.firstElementChild as Element;
+
   document.body.append(element);
   added.push(element);
 }
@@ -39,6 +43,7 @@ describe('isOverlayOpen', () => {
 describe('isSheetUnavailable', () => {
   const sheetIn = (attrs: string) => {
     add(`<div ${attrs}><div><section></section></div></div>`);
+
     return added.at(-1)!.querySelector('section');
   };
 

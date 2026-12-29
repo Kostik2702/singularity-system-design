@@ -19,9 +19,17 @@ export function useChangeProjectsFolder(): ChangeProjectsFolder {
   const change = async (): Promise<boolean> => {
     setFailed(false);
     const picked = await platform.pickDirectory();
-    if (picked === null || picked === projectsRoot) return false;
+
+    if (picked === null || picked === projectsRoot) {
+      return false;
+    }
+
     const saved = await updateSettings({ projectsRoot: picked });
-    if (!saved.ok) setFailed(true);
+
+    if (!saved.ok) {
+      setFailed(true);
+    }
+
     return !saved.ok;
   };
 

@@ -29,6 +29,7 @@ import type { T } from './use-t';
 const isJson = (text: string): boolean => {
   try {
     JSON.parse(text);
+
     return true;
   } catch {
     return false;
@@ -40,6 +41,7 @@ function FieldsTable({ item, t }: { item: Extract<Item, { kind: 'fields' }>; t: 
   const keys = partKeys(item.fields.map((f) => f.id));
   const rows: DataTableRow[] = item.fields.map((f, i) => {
     const name = fieldName(f.name);
+
     return {
       key: keys[i]!,
       depth: name.depth,
@@ -61,6 +63,7 @@ function FieldsTable({ item, t }: { item: Extract<Item, { kind: 'fields' }>; t: 
       },
     };
   });
+
   return (
     <DataTable
       label={t(item.label)}
@@ -96,14 +99,28 @@ function copyLabels(
   t: T,
 ): { names: CopyNames; raw: string | null } {
   const entries: { key: Item | null; label: string }[] = [];
-  if (raw !== null) entries.push({ key: null, label: raw });
+
+  if (raw !== null) {
+    entries.push({ key: null, label: raw });
+  }
+
   for (const section of sections) {
     for (const item of section.items) {
-      if (item.kind === 'example') entries.push({ key: item, label: t(item.caption) });
-      if (item.kind !== 'outcome') continue;
+      if (item.kind === 'example') {
+        entries.push({ key: item, label: t(item.caption) });
+      }
+
+      if (item.kind !== 'outcome') {
+        continue;
+      }
+
       for (const inner of item.items) {
-        if (inner.kind !== 'example') continue;
+        if (inner.kind !== 'example') {
+          continue;
+        }
+
         const caption = t(inner.caption);
+
         entries.push({
           key: inner,
           label: item.code.trim() === '' ? caption : `${caption}, ${item.code}`,
@@ -111,27 +128,46 @@ function copyLabels(
       }
     }
   }
+
   // Подписи нормализуются как в accname (trim + схлопывание пробелов): иначе «Ack» и «Ack » дали бы одно имя у читалки.
-  for (const e of entries) e.label = e.label.trim().replace(/\s+/g, ' ');
+  for (const e of entries) {
+    e.label = e.label.trim().replace(/\s+/g, ' ');
+  }
+
   const total = new Map<string, number>();
-  for (const e of entries) total.set(e.label, (total.get(e.label) ?? 0) + 1);
+
+  for (const e of entries) {
+    total.set(e.label, (total.get(e.label) ?? 0) + 1);
+  }
+
   const taken = new Set(entries.filter((e) => total.get(e.label) === 1).map((e) => e.label));
   const next = new Map<string, number>();
   const names = new Map<Item, string>();
   let rawName: string | null = null;
+
   for (const e of entries) {
     let label = e.label;
+
     if (total.get(e.label)! > 1) {
       // Номер пропускает занятые итоговые имена: буквальная подпись «Ack (1)» не должна совпасть с номерным «Ack (1)».
       let n = next.get(e.label) ?? 1;
-      while (taken.has(`${e.label} (${n})`)) n++;
+
+      while (taken.has(`${e.label} (${n})`)) {
+        n++;
+      }
+
       label = `${e.label} (${n})`;
       taken.add(label);
       next.set(e.label, n + 1);
     }
-    if (e.key === null) rawName = label;
-    else names.set(e.key, label);
+
+    if (e.key === null) {
+      rawName = label;
+    } else {
+      names.set(e.key, label);
+    }
   }
+
   return { names, raw: rawName };
 }
 
@@ -188,6 +224,7 @@ function ItemView({
       );
     case 'codes': {
       const keys = partKeys(item.rows.map((r) => r.key));
+
       return (
         <DataTable
           label={t('field.code')}
@@ -205,6 +242,7 @@ function ItemView({
         />
       );
     }
+
     case 'outcome':
       return (
         <div className="flex flex-col gap-2 rounded-md border border-border p-2.5">
@@ -250,6 +288,7 @@ function SectionView({
 
 const Lane = memo(function Lane({ end, role, t }: { end: EndInfo; role: string; t: T }) {
   const def = getNodeType(end.type);
+
   return (
     <>
       <TypeTile colorToken={def.colorToken} icon={def.icon} size="sm" />
@@ -326,6 +365,7 @@ export function ContractDetail({
       : undefined;
     const caption =
       streamCaption ?? captionText(captionOf(captions, step.key === 'request', forward), t);
+
     return {
       key: step.key,
       from: step.from,
@@ -348,6 +388,7 @@ export function ContractDetail({
   ];
   const ends = { from: shownName(edge.from), to: shownName(edge.to) };
   const described = sides.some((s) => (s.text ?? '').trim() !== '');
+
   return (
     <article
       data-testid="contract-detail"

@@ -16,18 +16,24 @@ export function queueEndOf(schema: SchemaGraph, edge: SchemaEdge): EdgeEndKey | 
 function endOf(isQueue: (id: string) => boolean, edge: SchemaEdge): EdgeEndKey | null {
   const from = isQueue(edge.from.node);
   const to = isQueue(edge.to.node);
-  if (from === to) return null;
+
+  if (from === to) {
+    return null;
+  }
+
   return from ? 'from' : 'to';
 }
 
 /** The message goes to the queue end: it publishes; away from it: it reads (FR-68). */
 export function queueRole(direction: MessageDirection, queueEnd: EdgeEndKey): QueueRole {
   const towardQueue = (direction === 'forward') === (queueEnd === 'to');
+
   return towardQueue ? 'publishes' : 'reads';
 }
 
 export function directionFor(role: QueueRole, queueEnd: EdgeEndKey): MessageDirection {
   const forward = (role === 'publishes') === (queueEnd === 'to');
+
   return forward ? 'forward' : 'backward';
 }
 
@@ -81,13 +87,19 @@ export const isOwnKey = (key: string): boolean => OWN.has(key);
 export function compareCodePoints(a: string, b: string): number {
   let i = 0;
   let j = 0;
+
   while (i < a.length && j < b.length) {
     const x = a.codePointAt(i)!;
     const y = b.codePointAt(j)!;
-    if (x !== y) return x < y ? -1 : 1;
+
+    if (x !== y) {
+      return x < y ? -1 : 1;
+    }
+
     i += x > 0xffff ? 2 : 1;
     j += y > 0xffff ? 2 : 1;
   }
+
   return Math.sign(a.length - i - (b.length - j));
 }
 
@@ -98,13 +110,18 @@ export function compareCodePoints(a: string, b: string): number {
  * an empty list is not a missing block, a text is exact.
  */
 function canonical(value: unknown, inArray = false): string {
-  if (Array.isArray(value)) return `[${value.map((v) => canonical(v, true)).join(',')}]`;
+  if (Array.isArray(value)) {
+    return `[${value.map((v) => canonical(v, true)).join(',')}]`;
+  }
+
   if (isRecord(value)) {
     const keys = Object.keys(value)
       .filter((k) => value[k] !== undefined && !(inArray && k === 'id'))
       .sort();
+
     return `{${keys.map((k) => `${JSON.stringify(k)}:${canonical(value[k])}`).join(',')}}`;
   }
+
   return JSON.stringify(value) ?? 'undefined';
 }
 
@@ -142,12 +159,23 @@ export function memberOf(
   queueEnd: EdgeEndKey | null,
   raw: unknown,
 ): QueueMember | null {
-  if (queueEnd === null || !isRecord(raw) || raw['form'] !== 'async') return null;
+  if (queueEnd === null || !isRecord(raw) || raw['form'] !== 'async') {
+    return null;
+  }
+
   const direction = raw['direction'];
   const id = raw['id'];
-  if (typeof id !== 'string' || id === '') return null;
-  if (direction !== 'forward' && direction !== 'backward') return null;
+
+  if (typeof id !== 'string' || id === '') {
+    return null;
+  }
+
+  if (direction !== 'forward' && direction !== 'backward') {
+    return null;
+  }
+
   const other = queueEnd === 'from' ? edge.to.node : edge.from.node;
+
   return {
     edge,
     queueEnd,
@@ -171,21 +199,41 @@ export function queueMembers(
 ): QueueMember[] {
   const queues = new Set(schema.nodes.filter((n) => n.type === 'queue').map((n) => n.id));
   const out: QueueMember[] = [];
+
   for (const edge of schema.edges) {
-    if (edge.from.node !== queueId && edge.to.node !== queueId) continue;
+    if (edge.from.node !== queueId && edge.to.node !== queueId) {
+      continue;
+    }
+
     const queueEnd = endOf((id) => queues.has(id), edge);
-    if (queueEnd === null) continue;
-    if ((queueEnd === 'from' ? edge.from.node : edge.to.node) !== queueId) continue;
+
+    if (queueEnd === null) {
+      continue;
+    }
+
+    if ((queueEnd === 'from' ? edge.from.node : edge.to.node) !== queueId) {
+      continue;
+    }
+
     const taken = new Set<unknown>();
+
     for (const [index, raw] of contractsOf(contracts, edge.id).entries()) {
       const member = memberOf(edge, queueEnd, raw);
+
       if (member !== null) {
-        if (taken.has(member.copy.contractId)) member.copy.index = index;
+        if (taken.has(member.copy.contractId)) {
+          member.copy.index = index;
+        }
+
         out.push(member);
       }
-      if (isRecord(raw)) taken.add(raw['id']);
+
+      if (isRecord(raw)) {
+        taken.add(raw['id']);
+      }
     }
   }
+
   return out;
 }
 
@@ -203,23 +251,37 @@ export function groupMembers(
   members: readonly QueueMember[],
 ): QueueMessageGroup[] {
   const byKey = new Map<string, QueueMember[]>();
+
   for (const [i, m] of members.entries()) {
     const k = isNamed(m.name) ? JSON.stringify([m.channel, m.name]) : JSON.stringify(['', i]);
     const bucket = byKey.get(k);
-    if (bucket === undefined) byKey.set(k, [m]);
-    else bucket.push(m);
+
+    if (bucket === undefined) {
+      byKey.set(k, [m]);
+    } else {
+      bucket.push(m);
+    }
   }
+
   const groups: QueueMessageGroup[] = [];
+
   for (const bucket of byKey.values()) {
     const parts = new Map<string, QueueMember[]>();
+
     for (const m of bucket) {
       const c = bucket.length === 1 ? '' : canonical(sharedContent(m.raw));
       const part = parts.get(c);
-      if (part === undefined) parts.set(c, [m]);
-      else part.push(m);
+
+      if (part === undefined) {
+        parts.set(c, [m]);
+      } else {
+        part.push(m);
+      }
     }
+
     for (const part of parts.values()) {
       const first = part[0]!;
+
       groups.push({
         key: { queueId, channel: first.channel, name: first.name },
         copies: part.map((m) => m.copy),
@@ -228,8 +290,10 @@ export function groupMembers(
       });
     }
   }
+
   const order = new Map(members.map((m, i) => [m.copy, i]));
   const at = (g: QueueMessageGroup): number => order.get(g.copies[0]!)!;
+
   return groups.sort(
     (a, b) =>
       compareCodePoints(a.key.name, b.key.name) ||
@@ -276,17 +340,30 @@ export function queueGroupOf(
   contractId: string,
 ): QueueMessageGroup | null {
   const edge = schema.edges.find((e) => e.id === edgeId);
-  if (edge === undefined) return null;
+
+  if (edge === undefined) {
+    return null;
+  }
+
   const queueEnd = queueEndOf(schema, edge);
-  if (queueEnd === null) return null;
+
+  if (queueEnd === null) {
+    return null;
+  }
+
   const queueId = queueEnd === 'from' ? edge.from.node : edge.to.node;
   const members = queueMembers(schema, contracts, queueId);
   const mine = members.find(
     ({ copy }) =>
       copy.edgeId === edgeId && copy.contractId === contractId && copy.index === undefined,
   );
-  if (mine === undefined) return null;
+
+  if (mine === undefined) {
+    return null;
+  }
+
   const sameKey = members.filter((m) => m.channel === mine.channel && m.name === mine.name);
+
   return groupOfRecord(groupMembers(queueId, sameKey), edgeId, contractId) ?? null;
 }
 
@@ -298,6 +375,7 @@ export function usageCount(
   contractId: string,
 ): number {
   const group = queueGroupOf(schema, contracts, edgeId, contractId);
+
   return group === null ? 0 : linkCount(group.copies);
 }
 
@@ -309,14 +387,27 @@ export function usageCount(
  */
 export function duplicateMessageIds(contracts: ContractsFile, edgeId: string): ReadonlySet<number> {
   const byKey = new Map<string, number[]>();
+
   for (const [index, raw] of contractsOf(contracts, edgeId).entries()) {
-    if (!isRecord(raw) || raw['form'] !== 'async') continue;
+    if (!isRecord(raw) || raw['form'] !== 'async') {
+      continue;
+    }
+
     const id = raw['id'];
-    if (typeof id !== 'string' || id === '' || !isNamed(text(raw['name']))) continue;
+
+    if (typeof id !== 'string' || id === '' || !isNamed(text(raw['name']))) {
+      continue;
+    }
+
     const k = JSON.stringify([text(raw['name']), text(raw['channel']), raw['direction']]);
     const places = byKey.get(k);
-    if (places === undefined) byKey.set(k, [index]);
-    else places.push(index);
+
+    if (places === undefined) {
+      byKey.set(k, [index]);
+    } else {
+      places.push(index);
+    }
   }
+
   return new Set([...byKey.values()].filter((places) => places.length > 1).flat());
 }

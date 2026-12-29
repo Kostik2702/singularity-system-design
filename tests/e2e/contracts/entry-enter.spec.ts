@@ -20,6 +20,7 @@ async function expectNoSheet(page: Page): Promise<void> {
   await expect(page.locator('.react-flow')).toHaveCount(0);
   await expect(canvasOf(page)).toHaveCount(0);
 }
+
 const trail = (page: Page) => page.getByRole('navigation', { name: 'Contracts' });
 
 test.describe('вход из панели', () => {
@@ -31,6 +32,7 @@ test.describe('вход из панели', () => {
     await expect(page.locator('.react-flow')).toHaveCount(1);
     await selectEdge(page, 'Web App', 'Auth Service');
     const entry = tid(page, 'contracts-entry');
+
     await expect(entry).toHaveAccessibleName('Contracts (2)');
     await entry.click();
     await expectNoSheet(page);
@@ -50,6 +52,7 @@ test.describe('вход из панели', () => {
     ['Data', 'e_data', 'data'],
     ['Generic', 'e_generic', 'generic'],
   ];
+
   for (const [label, edgeId] of TYPES) {
     test(`S-01.2 действие есть у связи любого типа без контрактов: ${label}`, async ({ page }) => {
       await openWorld(page, TYPES_WORLD);
@@ -93,16 +96,20 @@ test.describe('вход из панели', () => {
   }) => {
     await openWorld(page, TYPES_WORLD);
     const entry = tid(page, 'contracts-entry');
+
     // контроль: у выделенной связи вход есть тем же запросом
     await selectEdge(page, 'A http', 'B http');
     await expect(entry).toHaveCount(1);
+
     for (const name of ['Auth Service', 'Orders Queue', 'TODO']) {
       await tid(page, 'canvas-node').filter({ hasText: name }).first().click();
       await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'node');
       await expect(entry, name).toHaveCount(0);
       await expect(tid(page, 'contracts-hint'), name).toHaveCount(0);
     }
+
     const c = (await canvasOf(page).boundingBox())!;
+
     await page.mouse.click(c.x + c.width - 30, c.y + 30);
     await expect(entry).toHaveCount(0);
     await expect(tid(page, 'contracts-hint')).toHaveCount(0);
@@ -181,6 +188,7 @@ test.describe('цепочка через очередь', () => {
     ['e_qb', 'e_bau', 'общий конец не Queue', false],
     ['e_oq', 'e_qb_http', 'вторая связь не Async', false],
   ];
+
   for (const [a, b, label, has] of PAIRS) {
     test(`S-13.3 две связи — цепочка: ${label} (${has ? 'вход есть' : 'входа нет'})`, async ({
       page,
@@ -188,8 +196,10 @@ test.describe('цепочка через очередь', () => {
       await openWorld(page, QUEUE_WORLD);
       await clickEdge(page, a);
       await clickEdge(page, b, 'Shift');
-      if (has) await expect(chainEntry(page)).toHaveCount(1);
-      else {
+
+      if (has) {
+        await expect(chainEntry(page)).toHaveCount(1);
+      } else {
         await expect(chainEntry(page)).toHaveCount(0);
         await expect(tid(page, 'contracts-hint')).toBeVisible();
       }
@@ -205,6 +215,7 @@ test.describe('цепочка через очередь', () => {
     await page.getByRole('button', { name: 'Back to schema' }).click();
     await expect(canvasOf(page)).toBeVisible();
     const selected = page.locator('[data-testid=canvas-edge][data-selected=true]');
+
     await expect(selected).toHaveCount(2);
     await expect(selected.nth(0)).toHaveAttribute('data-edge-id', /e_oq|e_qb/);
     await expect(selected.nth(1)).toHaveAttribute('data-edge-id', /e_oq|e_qb/);

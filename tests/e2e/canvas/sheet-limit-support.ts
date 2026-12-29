@@ -72,8 +72,12 @@ export const fileOf = async (page: Page): Promise<string> =>
   asText((await writtenFiles(page, FILE))[0]!);
 
 export async function save(page: Page): Promise<Layout> {
-  if (await tid(page, 'btn-save').isEnabled()) await tid(page, 'btn-save').click();
+  if (await tid(page, 'btn-save').isEnabled()) {
+    await tid(page, 'btn-save').click();
+  }
+
   await expect(tid(page, 'save-status')).toHaveAttribute('data-state', 'saved');
+
   return (JSON.parse(await fileOf(page)) as { layout: Layout }).layout;
 }
 
@@ -81,45 +85,61 @@ export async function save(page: Page): Promise<Layout> {
 export async function toScreen(page: Page, p: Pt): Promise<Pt> {
   const c = (await canvasOf(page).boundingBox())!;
   const v = await viewOf(page);
+
   return { x: c.x + v.x + p.x * v.zoom, y: c.y + v.y + p.y * v.zoom };
 }
 
 /** Прокручивает лист мышью так, чтобы точка листа `p` стала на `at` от левого верхнего угла листа. */
 export async function panTo(page: Page, p: Pt, at: Pt): Promise<void> {
   const c = (await canvasOf(page).boundingBox())!;
+
   for (let i = 0; i < 6; i++) {
     const now = await toScreen(page, p);
     const dx = c.x + at.x - now.x;
     const dy = c.y + at.y - now.y;
+
     if (Math.abs(dx) < 1 && Math.abs(dy) < 1) {
       // d3-zoom гасит щелчок, пока не сработает его таймер после прокрутки: дать странице кадр
       await page.mouse.move(c.x + c.width / 2, c.y + 12, { steps: 3 });
       await page.evaluate(
         () => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0))),
       );
+
       return;
     }
+
     const from = await page.evaluate(({ x, y, width, height }) => {
-      for (let py = y + 30; py < y + height - 30; py += 20)
-        for (let px = x + 30; px < x + width - 30; px += 20)
-          if (document.elementFromPoint(px, py)?.classList.contains('react-flow__pane'))
+      for (let py = y + 30; py < y + height - 30; py += 20) {
+        for (let px = x + 30; px < x + width - 30; px += 20) {
+          if (document.elementFromPoint(px, py)?.classList.contains('react-flow__pane')) {
             return { x: px, y: py };
+          }
+        }
+      }
+
       return null;
     }, c);
+
     expect(from, 'на листе есть пустое место').not.toBeNull();
     await page.mouse.move(from!.x, from!.y);
     await page.mouse.down();
     await page.mouse.move(from!.x + dx, from!.y + dy, { steps: 2 });
     await page.mouse.up();
   }
+
   throw new Error('лист не прокрутился к нужному месту');
 }
 
 const xy = (t: string | null): Pt => {
   const m = /translate\((-?[\d.]+)(?:px)?[ ,]+(-?[\d.]+)(?:px)?\)/.exec(t ?? '');
-  if (!m) throw new Error(`нет translate в «${t}»`);
+
+  if (!m) {
+    throw new Error(`нет translate в «${t}»`);
+  }
+
   return { x: Number(m[1]), y: Number(m[2]) };
 };
+
 export const nodeEl = (page: Page, id: string): Locator =>
   page.locator(`.react-flow__node[data-id="${id}"]`);
 /** Место узла на листе: то, что нарисовано. */
@@ -138,6 +158,7 @@ export const expectBends = (page: Page, at: Pt[], label = 'изломы') =>
 
 export async function centre(l: Locator): Promise<Pt> {
   const b = (await l.boundingBox())!;
+
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 }
 
@@ -147,9 +168,11 @@ export async function centre(l: Locator): Promise<Pt> {
  */
 export async function grab(page: Page, l: Locator): Promise<Pt> {
   const c = await centre(l);
+
   await page.mouse.move(c.x, c.y);
   await page.mouse.down();
   await page.mouse.move(c.x + 2, c.y);
+
   return { x: c.x + 2, y: c.y };
 }
 
@@ -160,6 +183,7 @@ export async function grab(page: Page, l: Locator): Promise<Pt> {
 export async function moveAndSettle(page: Page, p: Pt): Promise<void> {
   const c = (await canvasOf(page).boundingBox())!;
   const edge = Math.min(p.x - c.x, p.y - c.y, c.x + c.width - p.x, c.y + c.height - p.y);
+
   expect(edge, 'указатель вне полос прокрутки у края').toBeGreaterThan(40);
   await page.mouse.move(p.x, p.y);
   await expect
@@ -170,6 +194,7 @@ export async function moveAndSettle(page: Page, p: Pt): Promise<void> {
             new Promise<boolean>((done) => {
               const view = document.querySelector<HTMLElement>('.react-flow__viewport')!;
               const before = view.style.transform;
+
               requestAnimationFrame(() =>
                 requestAnimationFrame(() => done(view.style.transform === before)),
               );
@@ -191,14 +216,20 @@ export async function pickEdge(page: Page, id: string): Promise<void> {
       const m = path.getScreenCTM()!;
       const owner = el.closest('.react-flow__edge');
       const length = path.getTotalLength();
+
       for (let l = 24; l < length; l += 12) {
         const q = path.getPointAtLength(l);
         const p = { x: q.x * m.a + q.y * m.c + m.e, y: q.x * m.b + q.y * m.d + m.f };
         const hit = document.elementFromPoint(p.x, p.y);
-        if (hit !== null && owner !== null && hit.closest('.react-flow__edge') === owner) return p;
+
+        if (hit !== null && owner !== null && hit.closest('.react-flow__edge') === owner) {
+          return p;
+        }
       }
+
       return null;
     });
+
   expect(at, 'линия связи видна на листе').not.toBeNull();
   await page.mouse.click(at!.x, at!.y);
   await expect(edge).toHaveAttribute('data-selected', 'true');
@@ -212,6 +243,7 @@ export async function expectUntouched(page: Page): Promise<void> {
   await expect(tid(page, 'btn-undo')).toBeDisabled();
   await expect(tid(page, 'save-status')).toHaveAttribute('data-state', 'saved');
 }
+
 /** Правка сделана, и она одна: одна отмена, и отменять больше нечего. */
 export async function undoOnly(page: Page): Promise<void> {
   await expect(tid(page, 'btn-undo')).toBeEnabled();

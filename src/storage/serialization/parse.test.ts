@@ -16,7 +16,11 @@ const schemaJson = (overrides: Record<string, unknown> = {}, drop: string[] = []
     layout: { nodes: { a: { x: 0, y: 0 }, b: { x: 1, y: 1 } }, edges: { e: { waypoints: [] } } },
     ...overrides,
   };
-  for (const key of drop) delete base[key];
+
+  for (const key of drop) {
+    delete base[key];
+  }
+
   return JSON.stringify(base);
 };
 
@@ -32,7 +36,10 @@ const projectJson = (overrides: Record<string, unknown> = {}): string =>
   });
 
 function errorsOf(result: { ok: boolean; errors?: FormatError[] }): FormatError[] {
-  if (result.ok || result.errors === undefined) throw new Error('expected a failure');
+  if (result.ok || result.errors === undefined) {
+    throw new Error('expected a failure');
+  }
+
   return result.errors;
 }
 
@@ -41,8 +48,13 @@ describe('an edge from a node to itself', () => {
 
   it('is a valid file, without errors or warnings', () => {
     const result = parseSchemaFile(schemaJson({ edges: loop }));
+
     expect(result.ok).toBe(true);
-    if (!result.ok) return;
+
+    if (!result.ok) {
+      return;
+    }
+
     expect(result.warnings).toEqual([]);
     expect(result.data.edges).toEqual(loop);
     expect(result.data.layout.edges).toEqual({ e: { waypoints: [] } });
@@ -50,6 +62,7 @@ describe('an edge from a node to itself', () => {
 
   it('is still checked for its node: a loop on a missing node is dangling at both ends', () => {
     const ghost = [{ id: 'e', type: 'http', from: { node: 'ghost' }, to: { node: 'ghost' } }];
+
     expect(errorsOf(parseSchemaFile(schemaJson({ edges: ghost })))).toEqual([
       expect.objectContaining({ code: 'dangling_edge', path: 'edges[0].from.node' }),
       expect.objectContaining({ code: 'dangling_edge', path: 'edges[0].to.node' }),
@@ -61,10 +74,12 @@ describe('parse errors, one per code', () => {
   it('invalid_json: text that is not JSON, and empty text', () => {
     for (const text of ['{', '', 'not json', '{"a":1,}']) {
       const errors = errorsOf(parseSchemaFile(text));
+
       expect(errors).toHaveLength(1);
       expect(errors[0]?.code).toBe('invalid_json');
       expect(errors[0]?.message.length).toBeGreaterThan(0);
     }
+
     expect(errorsOf(parseProjectFile('{'))[0]?.code).toBe('invalid_json');
   });
 
@@ -79,6 +94,7 @@ describe('parse errors, one per code', () => {
   it('invalid_shape: formatVersion is not an integer', () => {
     for (const version of ['1', 1.5, null, true, [1], { v: 1 }]) {
       const text = schemaJson({ formatVersion: version });
+
       expect(errorsOf(parseSchemaFile(text))).toEqual([
         expect.objectContaining({ code: 'invalid_shape', path: 'formatVersion' }),
       ]);
@@ -89,6 +105,7 @@ describe('parse errors, one per code', () => {
     const errors = errorsOf(
       parseSchemaFile(schemaJson({ nodes: [{ id: 'a', type: 'client', name: 7 }] })),
     );
+
     expect(errors).toContainEqual(
       expect.objectContaining({ code: 'invalid_shape', path: 'nodes[0].name' }),
     );
@@ -137,10 +154,12 @@ describe('parse errors, one per code', () => {
       { id: 'b', type: 'client', name: 'B' },
       { id: 'a', type: 'client', name: 'A2' },
     ];
+
     expect(errorsOf(parseSchemaFile(schemaJson({ nodes })))).toEqual([
       expect.objectContaining({ code: 'duplicate_id', path: 'nodes[2].id' }),
     ]);
     const edges = [{ id: 'a', type: 'http', from: { node: 'a' }, to: { node: 'b' } }];
+
     expect(errorsOf(parseSchemaFile(schemaJson({ edges })))).toEqual([
       expect.objectContaining({ code: 'duplicate_id', path: 'edges[0].id' }),
     ]);
@@ -148,6 +167,7 @@ describe('parse errors, one per code', () => {
       { id: 's1', file: 'a.json', name: 'A' },
       { id: 's1', file: 'b.json', name: 'B' },
     ];
+
     expect(errorsOf(parseProjectFile(projectJson({ schemas })))).toEqual([
       expect.objectContaining({ code: 'duplicate_id', path: 'schemas[1].id' }),
     ]);
@@ -158,6 +178,7 @@ describe('parse errors, one per code', () => {
       { id: 's1', file: 'a.json', name: 'A' },
       { id: 's2', file: 'a.json', name: 'B' },
     ];
+
     expect(errorsOf(parseProjectFile(projectJson({ schemas })))).toEqual([
       expect.objectContaining({ code: 'duplicate_file', path: 'schemas[1].file' }),
     ]);
@@ -165,10 +186,12 @@ describe('parse errors, one per code', () => {
 
   it('dangling_edge: an edge end points to a missing node', () => {
     const edges = [{ id: 'e', type: 'http', from: { node: 'a' }, to: { node: 'ghost' } }];
+
     expect(errorsOf(parseSchemaFile(schemaJson({ edges })))).toEqual([
       expect.objectContaining({ code: 'dangling_edge', path: 'edges[0].to.node' }),
     ]);
     const edgesFrom = [{ id: 'e', type: 'http', from: { node: 'ghost' }, to: { node: 'b' } }];
+
     expect(errorsOf(parseSchemaFile(schemaJson({ edges: edgesFrom })))).toEqual([
       expect.objectContaining({ code: 'dangling_edge', path: 'edges[0].from.node' }),
     ]);
@@ -176,10 +199,12 @@ describe('parse errors, one per code', () => {
 
   it('reserved_id: "__proto__" as an element id and as a schema id', () => {
     const nodes = [{ id: '__proto__', type: 'client', name: 'A' }];
+
     expect(errorsOf(parseSchemaFile(schemaJson({ nodes, edges: [] })))).toContainEqual(
       expect.objectContaining({ code: 'reserved_id', path: 'nodes[0].id' }),
     );
     const schemas = [{ id: '__proto__', file: 'a.json', name: 'A' }];
+
     expect(errorsOf(parseProjectFile(projectJson({ schemas })))).toEqual([
       expect.objectContaining({ code: 'reserved_id', path: 'schemas[0].id' }),
     ]);
@@ -190,14 +215,17 @@ describe('parse errors, one per code', () => {
       '{"formatVersion":1,',
       '{"__proto__":1,"formatVersion":1,',
     );
+
     expect(errorsOf(parseSchemaFile(schemaText))).toEqual([
       expect.objectContaining({ code: 'reserved_key', path: '__proto__' }),
     ]);
     const nested = schemaJson().replace('{"id":"b",', '{"id":"b","props":{"x":{"__proto__":1}},');
+
     expect(errorsOf(parseSchemaFile(nested))).toEqual([
       expect.objectContaining({ code: 'reserved_key', path: 'nodes[1].props.x.__proto__' }),
     ]);
     const projectText = projectJson().replace('{"id":"s1",', '{"__proto__":1,"id":"s1",');
+
     expect(errorsOf(parseProjectFile(projectText))).toEqual([
       expect.objectContaining({ code: 'reserved_key', path: 'schemas[0].__proto__' }),
     ]);
@@ -210,6 +238,7 @@ describe('parse errors, one per code', () => {
     ];
     const edges = [{ id: 'e', type: 'http', from: { node: 'a' }, to: { node: 'ghost' } }];
     const codes = errorsOf(parseSchemaFile(schemaJson({ nodes, edges }))).map((e) => e.code);
+
     expect(codes).toEqual(['duplicate_id', 'dangling_edge']);
   });
 });
@@ -223,7 +252,11 @@ describe('warnings', () => {
       },
     });
     const result = parseSchemaFile(text);
-    if (!result.ok) throw new Error(JSON.stringify(result.errors));
+
+    if (!result.ok) {
+      throw new Error(JSON.stringify(result.errors));
+    }
+
     expect(result.warnings.map((w) => [w.code, w.path])).toEqual([
       ['orphan_layout', 'layout.nodes.ghost'],
       ['orphan_layout', 'layout.edges.gone'],
@@ -234,6 +267,7 @@ describe('warnings', () => {
 
   it('a clean file has no warnings', () => {
     const result = parseSchemaFile(schemaJson());
+
     expect(result.ok && result.warnings).toEqual([]);
   });
 });
@@ -243,6 +277,7 @@ describe('migrations through parse', () => {
   const v0: MigrationTable = {
     0: (raw) => {
       const { title, ...rest } = raw;
+
       return { ...rest, name: title };
     },
   };
@@ -250,7 +285,11 @@ describe('migrations through parse', () => {
   it('a version 0 file is migrated and read as version 1', () => {
     const text = schemaJson({ formatVersion: 0, title: 'Old' }, ['name']);
     const result = parseSchemaFile(text, v0);
-    if (!result.ok) throw new Error(JSON.stringify(result.errors));
+
+    if (!result.ok) {
+      throw new Error(JSON.stringify(result.errors));
+    }
+
     expect(result.data.formatVersion).toBe(1);
     expect(result.data.name).toBe('Old');
     expect(result.data).not.toHaveProperty('title');
@@ -267,13 +306,18 @@ describe('migrations through parse', () => {
       schemas: [],
     });
     const result = parseProjectFile(text, table);
-    if (!result.ok) throw new Error(JSON.stringify(result.errors));
+
+    if (!result.ok) {
+      throw new Error(JSON.stringify(result.errors));
+    }
+
     expect(result.data).toMatchObject({ formatVersion: 1, updatedAt: 'c' });
   });
 
   it('the model still checks the migrated file', () => {
     const text = schemaJson({ formatVersion: 0 }, ['name']);
     const errors = errorsOf(parseSchemaFile(text, { 0: (raw) => raw }));
+
     expect(errors).toContainEqual(expect.objectContaining({ code: 'invalid_shape', path: 'name' }));
   });
 
@@ -285,6 +329,7 @@ describe('migrations through parse', () => {
 
   it('without the step the artificial version 0 is not readable', () => {
     const text = schemaJson({ formatVersion: 0, title: 'Old' }, ['name']);
+
     expect(errorsOf(parseSchemaFile(text))).toEqual([
       expect.objectContaining({ code: 'invalid_shape', path: 'formatVersion' }),
     ]);
@@ -294,6 +339,7 @@ describe('migrations through parse', () => {
 describe('the reserved word of a schema file (SSD-201)', () => {
   it('reaches the format error', () => {
     const nodes = [{ id: 'constructor', type: 'client', name: 'A' }];
+
     expect(errorsOf(parseSchemaFile(schemaJson({ nodes, edges: [] })))).toEqual([
       expect.objectContaining({ reserved: { section: 'nodes', word: 'constructor', at: 0 } }),
     ]);

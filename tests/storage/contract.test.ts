@@ -18,12 +18,15 @@ import {
 
 describeStorageContract('memory', async () => {
   const adapter = new MemoryStorage();
+
   await adapter.mkdir('/contract');
+
   return { adapter, root: '/contract' };
 });
 
 describeStorageContract('node fs on a temporary directory', async () => {
   const backend = await createDiskBackend();
+
   return { adapter: backend.adapter, root: backend.root, cleanup: () => backend.cleanup() };
 });
 
@@ -36,10 +39,13 @@ describe.each(BACKENDS)('BOM при чтении, $name', ({ create }) => {
     ['только BOM', BOM, '', BOM],
     ['без BOM (контроль)', [0x7b, 0x7d], '{}', [0x7b, 0x7d]],
   ];
+
   it.each(cases)('%s: readText без U+FEFF, readBytes с BOM', async (_n, bytes, text, kept) => {
     const backend = await create();
+
     try {
       const file = backend.adapter.join(backend.root, 'bom.json');
+
       await backend.adapter.writeBytes(file, new Uint8Array(bytes));
       expect(await backend.adapter.readText(file)).toBe(text);
       expect([...(await backend.adapter.readBytes(file))]).toEqual(kept);
@@ -52,10 +58,13 @@ describe.each(BACKENDS)('BOM при чтении, $name', ({ create }) => {
 describe.each(BACKENDS)('атомарность записи, $name', ({ create }) => {
   it('отказ записи поверх существующего файла: прежний текст цел, временных файлов нет, код io', async () => {
     const backend = await create();
+
     try {
       const file = backend.adapter.join(backend.root, 'data.json');
+
       await backend.adapter.writeText(file, 'OLD CONTENT');
       const failing = armOneFailure(backend);
+
       await expectIo(failing.writeText(file, 'NEW CONTENT'));
       expect(await backend.readRaw(file)).toBe('OLD CONTENT');
       expect(await backend.adapter.list(backend.root)).toEqual([
@@ -68,8 +77,10 @@ describe.each(BACKENDS)('атомарность записи, $name', ({ create 
 
   it('отказ записи нового файла: файл не появился', async () => {
     const backend = await create();
+
     try {
       const file = backend.adapter.join(backend.root, 'new.json');
+
       await expectIo(armOneFailure(backend).writeText(file, 'X'));
       expect(await backend.adapter.exists(file)).toBe(false);
       expect(await backend.adapter.list(backend.root)).toEqual([]);
@@ -80,8 +91,10 @@ describe.each(BACKENDS)('атомарность записи, $name', ({ create 
 
   it('отказ writeBytes поверх файла: прежние байты целы', async () => {
     const backend = await create();
+
     try {
       const file = backend.adapter.join(backend.root, 'b.bin');
+
       await backend.adapter.writeBytes(file, new Uint8Array([0x6f, 0x6c, 0x64]));
       await expectIo(armOneFailure(backend).writeBytes(file, new Uint8Array([0x6e, 0x65, 0x77])));
       expect(await backend.readRaw(file)).toBe('old');
@@ -92,10 +105,13 @@ describe.each(BACKENDS)('атомарность записи, $name', ({ create 
 
   it('после неудачи следующая запись проходит и заменяет файл целиком', async () => {
     const backend = await create();
+
     try {
       const file = backend.adapter.join(backend.root, 'again.txt');
+
       await backend.adapter.writeText(file, 'v1');
       const failing = armOneFailure(backend);
+
       await expectIo(failing.writeText(file, 'v2'));
       await failing.writeText(file, 'v3');
       expect(await backend.readRaw(file)).toBe('v3');
@@ -109,15 +125,20 @@ describe.each(BACKENDS)('атомарность записи, $name', ({ create 
 
   it('читатель во время перезаписи видит либо целый старый, либо целый новый текст, не смесь', async () => {
     const backend = await create();
+
     try {
       const { adapter, root } = backend;
       const file = adapter.join(root, 'big.txt');
       const a = 'A'.repeat(512 * 1024);
       const b = 'B'.repeat(512 * 1024);
+
       await adapter.writeText(file, a);
       let done = false;
       const writer = (async () => {
-        for (let i = 0; i < 20; i += 1) await adapter.writeText(file, i % 2 === 0 ? b : a);
+        for (let i = 0; i < 20; i += 1) {
+          await adapter.writeText(file, i % 2 === 0 ? b : a);
+        }
+
         done = true;
       })();
 
@@ -132,14 +153,18 @@ describe.each(BACKENDS)('атомарность записи, $name', ({ create 
 
         return 'MIXED';
       };
+
       const seen = new Set<string>();
       let reads = 0;
+
       while (!done) {
         const text = await adapter.readText(file);
+
         reads += 1;
         expect(text.length).toBe(a.length);
         seen.add(versionOf(text));
       }
+
       await writer;
       expect(reads).toBeGreaterThan(0);
       expect([...seen].filter((x) => x === 'MIXED')).toEqual([]);
@@ -152,19 +177,23 @@ describe.each(BACKENDS)('атомарность записи, $name', ({ create 
 describe('атомарность: обрыв процесса посреди записи (только диск)', () => {
   it('временный файл остаётся мусором, целевой файл цел и читается', async () => {
     const backend = await createDiskBackend();
+
     try {
       const file = backend.adapter.join(backend.root, 'settings.json');
+
       await backend.adapter.writeText(file, '{"old":true}');
       const crashing = new NodeFsAdapter({
         onBeforeRename: () => {
           throw new SimulatedCrash('process killed');
         },
       });
+
       await expect(crashing.writeText(file, '{"new":true}')).rejects.toBeInstanceOf(SimulatedCrash);
       expect(await backend.readRaw(file)).toBe('{"old":true}');
       const debris = (await backend.adapter.list(backend.root)).filter(
         (e) => e.name !== 'settings.json',
       );
+
       // Проверка самого стенда: обрыв действительно оставил недописанный временный файл.
       expect(debris).toHaveLength(1);
       expect(debris[0]?.kind).toBe('file');
@@ -189,9 +218,11 @@ describe('join: единая спецификация на памяти, дис�
     [['', ''], ''],
     [['/'], '/'],
   ];
+
   it.each(cases)('join(%j) = %j', async (parts, expected) => {
     const memory = await createMemoryBackend();
     const disk = new NodeFsAdapter();
+
     expect(memory.adapter.join(...parts)).toBe(expected);
     expect(disk.join(...parts)).toBe(expected);
     expect(joinPath(...parts)).toBe(expected);
@@ -205,6 +236,7 @@ describe('стенд', () => {
   });
   it('временные папки диска создаются и убираются', async () => {
     const backend = await createDiskBackend();
+
     expect(await backend.adapter.exists(backend.root)).toBe(true);
     await backend.cleanup();
     expect(await backend.adapter.exists(backend.root)).toBe(false);
@@ -222,13 +254,17 @@ const expectIo = async (promise: Promise<unknown>): Promise<void> => {
 function armOneFailure(backend: Backend): StorageAdapter {
   if (backend.name === 'memory') {
     (backend.adapter as MemoryStorage).failNextWrite();
+
     return backend.adapter;
   }
+
   let armed = true;
+
   return new NodeFsAdapter({
     onBeforeRename: () => {
       if (armed) {
         armed = false;
+
         throw new Error('disk full');
       }
     },

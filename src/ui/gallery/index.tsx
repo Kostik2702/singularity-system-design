@@ -28,7 +28,11 @@ function currentTheme(): ResolvedTheme {
  */
 function ExampleBody({ example, label }: { example: GalleryExample; label: string }) {
   const [shown, setShown] = useState(false);
-  if (!example.overlay) return <>{example.render()}</>;
+
+  if (!example.overlay) {
+    return <>{example.render()}</>;
+  }
+
   return (
     <>
       {shown ? example.render() : null}
@@ -54,6 +58,7 @@ export default function Gallery() {
           value={theme}
           onValueChange={(value) => {
             const next = value === 'light' ? 'light' : 'dark';
+
             applyTheme(next);
             setTheme(next);
           }}
@@ -65,6 +70,7 @@ export default function Gallery() {
           <div className="flex flex-wrap items-start gap-3">
             {gallery.examples.map((example) => {
               const label = `${gallery.title} / ${example.name}`;
+
               return (
                 <figure
                   key={example.name}

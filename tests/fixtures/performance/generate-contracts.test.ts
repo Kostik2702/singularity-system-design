@@ -61,6 +61,7 @@ type List = Array<{ id: string; name: string; type: string }>;
 /** Главный список полей и пример формы — своя таблица теста, по types.ts, независимо от генератора. */
 function mainOf(c: AnyContract): { list: List; example: string } {
   const at = (o: unknown, k: string) => (o as Record<string, unknown>)[k];
+
   switch (c.form) {
     case 'http':
       return { list: c['body'] as List, example: c['example'] as string };
@@ -89,28 +90,49 @@ function mainOf(c: AnyContract): { list: List; example: string } {
 async function loadThroughProduct(name: FixtureName) {
   const storage = new MemoryStorage();
   const created = await createProject(storage, '/projects', 'Big', NOW);
-  if (!created.ok) throw new Error(JSON.stringify(created.error));
+
+  if (!created.ok) {
+    throw new Error(JSON.stringify(created.error));
+  }
+
   const withSchema = await createSchema(storage, created.value, 'Overview', NOW);
-  if (!withSchema.ok) throw new Error(JSON.stringify(withSchema.error));
+
+  if (!withSchema.ok) {
+    throw new Error(JSON.stringify(withSchema.error));
+  }
+
   const id = withSchema.value.schema.id;
   const entry = withSchema.value.project.manifest.schemas.find((s) => s.id === id)!;
   const pair = buildFixture(name, id);
   const sPath = storage.join(created.value.dir, entry.file);
+
   await storage.writeText(sPath, pair.schema);
-  if (pair.contracts !== null)
+
+  if (pair.contracts !== null) {
     await storage.writeText(sPath.replace(/\.json$/, '.contracts.json'), pair.contracts);
+  }
+
   const project = await openProject(storage, created.value.dir);
-  if (!project.ok) throw new Error(JSON.stringify(project.error));
+
+  if (!project.ok) {
+    throw new Error(JSON.stringify(project.error));
+  }
+
   const schema = await loadSchema(storage, project.value, id);
   const contracts = await loadContracts(storage, project.value, id);
+
   return { pair, id, schema, contracts };
 }
 
 const dirs: string[] = [];
+
 afterAll(() => {
-  for (const d of dirs) rmSync(d, { recursive: true, force: true });
+  for (const d of dirs) {
+    rmSync(d, { recursive: true, force: true });
+  }
 });
 const sizes: string[] = [];
+
 afterAll(() => console.log(`SSD608 sizes\n${sizes.join('\n')}`));
 
 describe('SSD-608: генератор пар S+C', () => {
@@ -118,27 +140,32 @@ describe('SSD-608: генератор пар S+C', () => {
     // суммы, а не строки: diff двух разных строк по 12 МБ вешает раннер (подсадка P4, SSD-608)
     const a = buildFixture(name);
     const b = buildFixture(name);
+
     expect(sha256(b.schema)).toBe(sha256(a.schema));
     expect(b.contracts === null ? null : sha256(b.contracts)).toBe(
       a.contracts === null ? null : sha256(a.contracts),
     );
     const d1 = mkdtempSync(join(tmpdir(), 'ssd608-a-'));
     const d2 = mkdtempSync(join(tmpdir(), 'ssd608-b-'));
+
     dirs.push(d1, d2);
     const w1 = writeFixture(name, d1);
     const w2 = writeFixture(name, d2);
     const fileSha = (path: string) => sha256(readFileSync(path, 'utf8'));
+
     expect(fileSha(w2.schemaPath)).toBe(fileSha(w1.schemaPath));
     expect(w2.schemaSha).toBe(w1.schemaSha);
     expect(w2.contractsSha).toBe(w1.contractsSha);
     // контроль: сумма — от файла на диске и от того, что в памяти, а не от пустого
     expect(fileSha(w1.schemaPath)).toBe(w1.schemaSha);
     expect(w1.schemaSha).toBe(sha256(a.schema));
+
     if (w1.contractsPath !== null) {
       expect(fileSha(w2.contractsPath!)).toBe(fileSha(w1.contractsPath));
       expect(fileSha(w1.contractsPath)).toBe(w1.contractsSha);
       expect(w1.contractsSha).toBe(sha256(a.contracts!));
     }
+
     sizes.push(
       `${name}: S ${w1.schemaBytes} B, C ${w1.contractsBytes} B (одной строкой ${w1.compactBytes} B), контрактов ${w1.contractTotal}, sha S ${w1.schemaSha.slice(0, 12)} C ${w1.contractsSha?.slice(0, 12) ?? '-'}`,
     );
@@ -146,12 +173,14 @@ describe('SSD-608: генератор пар S+C', () => {
 
   it('контроль детерминизма: другой id схемы и другая фикстура дают другие байты', () => {
     const c = (name: FixtureName, id?: string) => sha256(buildFixture(name, id).contracts!);
+
     expect(c('PERF500-C1', 'sch_other')).not.toBe(c('PERF500-C1'));
     expect(c('PERF500-C1')).not.toBe(c('HEAVY1'));
   });
 
   it('PERF500 — эталон байт в байт, без индекса и без C', () => {
     const p = buildFixture('PERF500');
+
     expect(p.schema).toBe(perf500Text());
     expect(p.contracts).toBeNull();
     expect(p.schema).not.toContain('contractCount');
@@ -162,27 +191,35 @@ describe('SSD-608: генератор пар S+C', () => {
     async (name) => {
       const want = EXPECTED[name];
       const { pair, id, schema, contracts } = await loadThroughProduct(name);
+
       expect(schema.ok, JSON.stringify(!schema.ok && schema.error)).toBe(true);
       expect(contracts.ok, JSON.stringify(!contracts.ok && contracts.error)).toBe(true);
+
       if (!schema.ok || !contracts.ok || contracts.value.kind !== 'ours') {
         throw new Error(`C прочитан как ${JSON.stringify(contracts)}`);
       }
+
       const doc = contracts.value.doc;
       const sheet: SchemaFile = schema.value;
+
       expect(doc.schemaId).toBe(id);
       // канонический текст: продукт записал бы ровно эти байты
       expect(sha256(serializeContracts(doc))).toBe(sha256(pair.contracts!));
 
       // индекс S против C — сверкой продукта: на согласованной паре она ничего не меняет
       const synced = structuredClone(sheet);
+
       syncContractCounts(synced, doc);
       expect(synced).toEqual(sheet);
       // и руками: связь с контрактами — индекс равен длине списка, без контрактов — нет ни ключа, ни записи в C
       const withIndex = sheet.edges.filter((e) => 'contractCount' in e);
+
       expect(withIndex).toHaveLength(want.edges);
       expect(Object.keys(doc.edges)).toHaveLength(want.edges);
+
       for (const e of sheet.edges) {
         const n = contractsOf(doc, e.id).length;
+
         expect(e.contractCount ?? 0, e.id).toBe(n);
       }
 
@@ -190,19 +227,27 @@ describe('SSD-608: генератор пар S+C', () => {
       let total = 0;
       let big = 0;
       const formsSeen = new Set<string>();
+
       for (const e of withIndex) {
         const reads = readEdgeContracts(doc, e.id);
+
         expect(reads).toHaveLength(
           e.id === pair.hot.edgeId ? (want.hot ?? want.perEdge) : want.perEdge,
         );
+
         for (const [k, r] of reads.entries()) {
           expect(r.known, `${e.id}[${k}] ${JSON.stringify(!r.known && r.reason)}`).toBe(true);
           const c = (r as unknown as { contract: AnyContract }).contract;
+
           expect(c.form, `${e.id} типа ${e.type}`).toBe(formOfEdgeType(e.type));
           formsSeen.add(c.form);
           const { list, example } = mainOf(c);
           const isBig = want.big !== undefined && k === 0;
-          if (isBig) big++;
+
+          if (isBig) {
+            big++;
+          }
+
           expect(list, `${e.id}[${k}] полей`).toHaveLength(isBig ? want.big!.fields : 10);
           expect(example.split('\n'), `${e.id}[${k}] строк примера`).toHaveLength(
             isBig ? want.big!.lines : 20,
@@ -211,9 +256,11 @@ describe('SSD-608: генератор пар S+C', () => {
           total++;
         }
       }
+
       expect(total).toBe(want.total);
       expect(pair.contractTotal).toBe(want.total);
       expect(big).toBe(want.big === undefined ? 0 : 1);
+
       if (name === 'PERF500-C' || name === 'PERF500-C50') {
         expect([...formsSeen].sort()).toEqual([
           'async',
@@ -231,13 +278,18 @@ describe('SSD-608: генератор пар S+C', () => {
       // всё, кроме индекса и id схемы, — эталон без изменений
       const source = JSON.parse(perf500Text()) as SchemaFile;
       const stripped = JSON.parse(pair.schema) as SchemaFile;
-      for (const e of stripped.edges) delete e.contractCount;
+
+      for (const e of stripped.edges) {
+        delete e.contractCount;
+      }
+
       expect({ ...stripped, id: source.id }).toEqual(source);
       // и байты: без вставок индекса и с прежним id это ровно текст эталона
       const bare = pair.schema
         .replace(/,\n {6}"contractCount": \d+\n/g, '\n')
         .replace(/, "contractCount": \d+ \}/g, ' }')
         .replace(`"id": ${JSON.stringify(id)},`, '"id": "sch_big500",');
+
       expect(sha256(bare)).toBe(sha256(perf500Text()));
     },
     120_000,
@@ -258,30 +310,37 @@ describe('SSD-608: генератор пар S+C', () => {
       >;
     };
     const list = doc.edges['e_000']!;
+
     expect(list).toHaveLength(200);
     const [big, ...rest] = list;
+
     expect(big!.form).toBe('http');
     expect(big!.responses).toHaveLength(20);
     expect(new Set(big!.responses.map((r) => r.status)).size).toBe(20);
     expect(new Set(big!.responses.map((r) => r.description)).size).toBe(20);
     expect(new Set(big!.responses.map((r) => r.id)).size).toBe(20);
+
     for (const r of big!.responses) {
       expect(Number.isInteger(r.status) && r.status >= 100 && r.status <= 599, r.id).toBe(true);
     }
+
     expect(big!.body).toHaveLength(50);
     expect(big!.example.split('\n').length).toBeGreaterThanOrEqual(1000);
     expect(Buffer.byteLength(big!.example)).toBeGreaterThanOrEqual(100 * 1024);
     // остальные 199 — как в PERF500-C
     expect(rest).toHaveLength(199);
+
     for (const c of rest) {
       expect(c.responses, c.id).toHaveLength(2);
       expect(c.body, c.id).toHaveLength(10);
       expect(c.example.split('\n'), c.id).toHaveLength(20);
     }
+
     // контроль: считаем тем же способом, что и у обычного контракта в PERF500-C1 — там цифры малые
     const small = (JSON.parse(buildFixture('PERF500-C1').contracts!) as typeof doc).edges[
       'e_000'
     ]![0]!;
+
     expect(small.responses).toHaveLength(2);
     expect(Buffer.byteLength(small.example)).toBeLessThan(100 * 1024);
   });
@@ -297,22 +356,30 @@ describe('SSD-608: генератор пар S+C', () => {
     ['PERF500-C50', 'e8261c758dfd', '902c3ea5bab6'],
   ] as const)('%s: S (и C, кроме EDGE200) байт в байт прежние', (name, schemaSha, contractsSha) => {
     const p = buildFixture(name);
+
     expect(sha256(p.schema).slice(0, 12)).toBe(schemaSha);
-    if (contractsSha !== null) expect(sha256(p.contracts!).slice(0, 12)).toBe(contractsSha);
+
+    if (contractsSha !== null) {
+      expect(sha256(p.contracts!).slice(0, 12)).toBe(contractsSha);
+    }
   });
 
   // S-10 (SSD-875): числа руками — 5 общих сообщений, по 5 контрактов у двух связей, 50 у e_000, всего 3545. Суммы
   // «остального» сняты на fd5a633 (до правки): файл C без e_045 и e_501, те же ключи и тот же отступ.
   it('PERF500-C50: у цепочки e_045 + e_501 пять общих сообщений, остальные связи прежние', async () => {
     const { schema, contracts } = await loadThroughProduct('PERF500-C50');
-    if (!schema.ok || !contracts.ok || contracts.value.kind !== 'ours')
+
+    if (!schema.ok || !contracts.ok || contracts.value.kind !== 'ours') {
       throw new Error('C не прочитан');
+    }
+
     const doc = contracts.value.doc;
     const chain = chainMessages(schema.value, doc, {
       kind: 'chain',
       queueId: 'n_046',
       edges: ['e_045', 'e_501'],
     });
+
     expect(chain.items).toHaveLength(5);
     expect(chain.conflicts).toBe(0);
     expect(new Set(chain.items.map((i) => i.key.name)).size).toBe(5);
@@ -325,6 +392,7 @@ describe('SSD-608: генератор пар S+C', () => {
     const rest = JSON.parse(buildFixture('PERF500-C50').contracts!) as {
       edges: Record<string, unknown>;
     };
+
     delete rest.edges['e_045'];
     delete rest.edges['e_501'];
     expect(sha256(JSON.stringify(rest, null, 2)).slice(0, 12)).toBe('7d7d63888c4d');
@@ -333,6 +401,7 @@ describe('SSD-608: генератор пар S+C', () => {
   it('каталог вывода по умолчанию — в .gitignore', () => {
     const { contractsPath } = fixturePaths('PERF500-C', DEFAULT_OUT_DIR);
     const out = execFileSync('git', ['check-ignore', contractsPath], { encoding: 'utf8' });
+
     expect(out.trim()).toBe(contractsPath);
   });
 });

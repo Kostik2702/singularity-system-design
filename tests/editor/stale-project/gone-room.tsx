@@ -22,12 +22,15 @@ configure({ asyncUtilTimeout: 15_000 });
 vi.setConfig({ testTimeout: 60_000 });
 
 const probe: { store: EditorStore | null } = { store: null };
+
 vi.mock('../../../src/editor', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../src/editor')>();
+
   return {
     ...original,
     EditorProvider: (props: Parameters<typeof EditorProvider>[0]) => {
       probe.store = props.store;
+
       return original.EditorProvider(props);
     },
   };
@@ -53,18 +56,22 @@ export interface Options {
 export async function enter(options: Options = {}) {
   const { autosave = true, language = 'ru' } = options;
   const w = await world(options.kind ?? 'memory', options.seeds ?? [X, Y, Z, V]);
+
   for (const one of options.seeds ?? [X, Y, Z, V]) {
     const sheet = schemaOf(one.id, one.name) as unknown as { edges: object[] };
+
     await w.put(
       one.file,
       text({ ...sheet, edges: sheet.edges.map((e) => ({ ...e, contractCount: 1 })) }),
     );
   }
+
   await options.prepare?.(w);
   await w.inner.mkdir(
     SETTINGS_DIR.startsWith('/') && options.kind === 'disk' ? w.root : SETTINGS_DIR,
   );
   const settings = options.kind === 'disk' ? w.inner.join(w.root, '.settings.json') : SETTINGS_PATH;
+
   await saveSettings(w.inner, settings, {
     ...DEFAULT_SETTINGS,
     autosave,
@@ -77,13 +84,17 @@ export async function enter(options: Options = {}) {
     settingsPath: settings,
     onCloseRequested: async () => () => undefined,
   };
+
   render(<App platform={async () => platform} />);
   const user = userEvent.setup();
+
   await user.click(await screen.findByTestId('project-row'));
   await screen.findByTestId('title-block');
   tap.log = [];
+
   return { w, tap, user };
 }
+
 export type Room = Awaited<ReturnType<typeof enter>>;
 export async function shut(): Promise<void> {
   cleanup();
@@ -95,6 +106,7 @@ export async function shut(): Promise<void> {
 
 const rows = (): HTMLElement[] => screen.queryAllByTestId('schema-item');
 const main = (row: HTMLElement): HTMLElement => within(row).getAllByRole('button')[0]!;
+
 export const listed = (): string[] => rows().map((row) => main(row).textContent!);
 export const item = (name: string): HTMLElement =>
   rows().find((row) => main(row).textContent === name)!;
@@ -110,8 +122,12 @@ export const quiet = () => {
   expect(alerts()).toEqual([]);
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(body()).not.toMatch(LATER);
-  for (const one of Object.values(REMOVED)) expect(body()).not.toContain(one);
+
+  for (const one of Object.values(REMOVED)) {
+    expect(body()).not.toContain(one);
+  }
 };
+
 export const state = () => screen.getByTestId('save-status').dataset['state'];
 
 export const send = (command: object) =>
@@ -119,12 +135,15 @@ export const send = (command: object) =>
     expect(probe.store!.getState().dispatch(command as EditorCommand)).toMatchObject({ ok: true });
   });
 let place = 40;
+
 /** An edit of the open sheet; gives the new place of its node. */
 export const move = (): number => {
   place += 8;
   send({ type: 'moveNodes', moves: [{ id: 'n_1', x: place, y: 80 }] });
+
   return place;
 };
+
 export const placeOf = async (w: World, rel: string): Promise<number> =>
   (JSON.parse(await w.get(rel)) as { layout: { nodes: { n_1: { x: number } } } }).layout.nodes.n_1
     .x;
@@ -132,6 +151,7 @@ export const placeHere = (): number => probe.store!.getState().schema.layout.nod
 /** X is edited, and the automatic save has written it. */
 export async function autosaved(w: World, file = X.file): Promise<void> {
   const x = move();
+
   await waitFor(async () => expect(await placeOf(w, file)).toBe(x));
   await waitFor(() => expect(state()).toBe('saved'));
 }
@@ -141,6 +161,7 @@ export const select = async (user: Room['user'], name: string) => {
   await waitFor(() => expect(active()).toBe(name));
   await screen.findByTestId('title-block');
 };
+
 export const nameField = () =>
   screen.getByRole<HTMLInputElement>('textbox', { name: 'Название схемы' });
 export async function editName(user: Room['user'], from: string, to: string) {
@@ -148,18 +169,24 @@ export async function editName(user: Room['user'], from: string, to: string) {
   await user.clear(nameField());
   await user.type(nameField(), to);
 }
+
 export async function rename(user: Room['user'], from: string, to: string) {
   await editName(user, from, to);
   await user.keyboard('{Enter}');
 }
+
 export async function askDelete(user: Room['user'], name: string): Promise<HTMLElement> {
   await user.click(within(item(name)).getByRole('button', { name: 'Удалить схему' }));
+
   return screen.findByRole('dialog');
 }
+
 export async function drop(user: Room['user'], name: string) {
   const dialog = await askDelete(user, name);
+
   await user.click(within(dialog).getByRole('button', { name: 'Удалить' }));
 }
+
 export async function create(user: Room['user'], name: string) {
   await user.click(screen.getByTestId('create-schema'));
   await user.clear(nameField());
@@ -171,12 +198,15 @@ export async function toContracts(user: Room['user']) {
   await user.click(await screen.findByTestId('contracts-entry'));
   await screen.findAllByRole('button', { name: 'К схеме' });
 }
+
 /** «Начать заново», confirmed. */
 export async function startOver(user: Room['user']) {
   await user.click(screen.getByRole('button', { name: 'Начать заново' }));
   const dialog = await screen.findByRole('dialog');
+
   await user.click(within(dialog).getByRole('button', { name: 'Начать заново' }));
 }
+
 /** What stands in the panel of the blocked view as an answer to «Начать заново»; null while there is none. */
 export const refusal = (): string | null =>
   [...screen.getByTestId('contracts-block-text').children].find((el) => el.tagName !== 'P')

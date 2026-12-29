@@ -21,6 +21,7 @@ const contracts = Object.fromEntries(LANGS.map((l) => [l, read(`contracts/${l}`)
 >;
 const at = (tree: Tree, key: string): string =>
   key.split('.').reduce<string | Tree>((node, part) => (node as Tree)[part]!, tree) as string;
+
 /** Строка основного перевода и перевода контрактов, как она записана в файле языка. */
 export const mainText = (lang: Lang, key: string): string => at(main[lang], key);
 export const contractsText = (lang: Lang, key: string): string => at(contracts[lang], key);
@@ -31,15 +32,26 @@ const NOT_TEXT = new Set<string>([
   ...Object.values(EDGE_LABEL),
   'Diagram 1',
 ]);
+
 /** Каждая строка без подстановок -> языки, в файлах которых она есть. */
 function dictionary(): Record<string, Lang[]> {
   const found = new Map<string, Set<Lang>>();
   const walk = (lang: Lang, node: string | Tree): void => {
-    if (typeof node !== 'string') return Object.values(node).forEach((next) => walk(lang, next));
-    if (node.includes('{{') || NOT_TEXT.has(node)) return;
+    if (typeof node !== 'string') {
+      return Object.values(node).forEach((next) => walk(lang, next));
+    }
+
+    if (node.includes('{{') || NOT_TEXT.has(node)) {
+      return;
+    }
+
     found.set(node, (found.get(node) ?? new Set()).add(lang));
   };
-  for (const lang of LANGS) [main[lang], contracts[lang]].forEach((tree) => walk(lang, tree));
+
+  for (const lang of LANGS) {
+    [main[lang], contracts[lang]].forEach((tree) => walk(lang, tree));
+  }
+
   return Object.fromEntries([...found].map(([text, langs]) => [text, [...langs]]));
 }
 
@@ -56,12 +68,21 @@ export async function gate(page: Page, kind: 'main' | 'contracts', lang: Lang): 
   let release!: () => void;
   const opened = new Promise<void>((done) => (release = done));
   const folder = kind === 'main' ? 'i18n/locales' : 'locales/contracts';
+
   await page.route(new RegExp(`/${folder}/${lang}\\.json`), async (route) => {
     reads += 1;
-    if (mode === 'abort') return route.abort();
-    if (mode === 'hold') await opened;
+
+    if (mode === 'abort') {
+      return route.abort();
+    }
+
+    if (mode === 'hold') {
+      await opened;
+    }
+
     return route.continue();
   });
+
   return { reads: () => reads, release, set: (next) => (mode = next) };
 }
 
@@ -89,29 +110,43 @@ type Watched = Window & { __watch?: Watch };
 export async function watch(page: Page): Promise<void> {
   await page.evaluate((dict) => {
     const log: Watch = { frames: [], langs: [], focused: [] };
+
     (window as Watched).__watch = log;
     const root = document.documentElement;
     const texts = (): string[] => {
       const out: string[] = [];
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-      while (walker.nextNode()) out.push(walker.currentNode.textContent!.trim());
-      for (const el of document.body.querySelectorAll('[aria-label]'))
+
+      while (walker.nextNode()) {
+        out.push(walker.currentNode.textContent!.trim());
+      }
+
+      for (const el of document.body.querySelectorAll('[aria-label]')) {
         out.push(el.getAttribute('aria-label')!);
+      }
+
       return out;
     };
+
     let entry: 'none' | 'loading' | 'shown' = 'none';
+
     document.addEventListener(
       'click',
       (event) => {
         const pressed = (event.target as Element).closest('[data-testid=contracts-entry]');
-        if (entry === 'none' && pressed) entry = 'loading';
+
+        if (entry === 'none' && pressed) {
+          entry = 'loading';
+        }
       },
       true,
     );
     let last = '';
     const frame = () => {
-      if (entry === 'loading' && document.querySelector('[data-testid=contracts-view]'))
+      if (entry === 'loading' && document.querySelector('[data-testid=contracts-view]')) {
         entry = 'shown';
+      }
+
       const all = texts();
       const known = all.filter((text) => Object.hasOwn(dict, text));
       const now: Frame = {
@@ -122,10 +157,15 @@ export async function watch(page: Page): Promise<void> {
         blank: entry === 'loading' && all.every((text) => !text),
       };
       const text = JSON.stringify(now);
-      if (text !== last) log.frames.push(now);
+
+      if (text !== last) {
+        log.frames.push(now);
+      }
+
       last = text;
       requestAnimationFrame(frame);
     };
+
     frame();
     new MutationObserver((records) => records.forEach(() => log.langs.push(root.lang))).observe(
       root,
@@ -134,10 +174,12 @@ export async function watch(page: Page): Promise<void> {
     document.addEventListener('focusin', (event) => {
       const el = event.target as HTMLElement;
       const place = el.closest('[data-testid=contracts-view]') ? 'view' : 'elsewhere';
+
       log.focused.push(`${place}: ${el.dataset.testid ?? el.tagName}`);
     });
   }, dictionary());
 }
+
 export const watched = (page: Page): Promise<Watch> =>
   page.evaluate(() => (window as Watched).__watch!);
 /**
@@ -152,15 +194,19 @@ export async function mixedFrames(
 ): Promise<Frame[]> {
   const { frames } = await watched(page);
   const judged = firstEntry ? frames.filter((f) => !f.blank) : frames;
+
   expect(judged.length).toBeGreaterThan(0);
   expect(Math.min(...judged.map((f) => f.known))).toBeGreaterThan(5);
+
   return frames.filter((f) => f.foreign.length > 0);
 }
 
 /** Десять отрисованных кадров: смена, которая могла случиться, уже случилась бы. */
 export const settle = (page: Page): Promise<void> =>
   page.evaluate(async () => {
-    for (let i = 0; i < 10; i++) await new Promise((done) => requestAnimationFrame(done));
+    for (let i = 0; i < 10; i++) {
+      await new Promise((done) => requestAnimationFrame(done));
+    }
   });
 
 export const view = (page: Page): Locator => tid(page, 'contracts-view');
@@ -173,15 +219,18 @@ export async function openSettings(page: Page, shown: Lang): Promise<void> {
   await settingsButton(page, shown).click();
   await expect(settingsDialog(page)).toBeVisible();
 }
+
 export async function closeSettings(page: Page): Promise<void> {
   await tid(page, 'settings-done').click();
   await expect(settingsDialog(page)).toHaveCount(0);
 }
+
 export async function pick(page: Page, lang: Lang): Promise<void> {
   await langBox(page).click();
   await page.getByRole('option', { name: NAMES[lang], exact: true }).click();
   await expect(langBox(page)).toHaveText(NAMES[lang]);
 }
+
 export const htmlLang = (page: Page): Locator => page.locator('html');
 export async function expectLang(page: Page, lang: Lang): Promise<void> {
   await expect(htmlLang(page)).toHaveAttribute('lang', lang);
@@ -190,11 +239,14 @@ export async function expectLang(page: Page, lang: Lang): Promise<void> {
 /** Записи консоли о файле языка и необработанные отказы. */
 export function complaints(page: Page, lang: Lang): { told: string[]; unhandled: string[] } {
   const out = { told: [] as string[], unhandled: [] as string[] };
+
   page.on('pageerror', (error) => out.unhandled.push(error.message));
   page.on('console', (message) => {
-    if (message.type() === 'error' && message.text().includes(`"${lang}"`))
+    if (message.type() === 'error' && message.text().includes(`"${lang}"`)) {
       out.told.push(message.text());
+    }
   });
+
   return out;
 }
 
@@ -202,16 +254,29 @@ export function complaints(page: Page, lang: Lang): { told: string[]; unhandled:
 export async function rawKeys(page: Page): Promise<string[]> {
   const keys: string[] = [];
   const walk = (node: string | Tree, path: string[]): void => {
-    if (typeof node === 'string') keys.push(path.join('.').replace(/_(one|few|many|other)$/, ''));
-    else for (const [part, next] of Object.entries(node)) walk(next, [...path, part]);
+    if (typeof node === 'string') {
+      keys.push(path.join('.').replace(/_(one|few|many|other)$/, ''));
+    } else {
+      for (const [part, next] of Object.entries(node)) {
+        walk(next, [...path, part]);
+      }
+    }
   };
+
   walk(contracts.en, []);
+
   return page.evaluate((all) => {
     const shown: string[] = [];
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    while (walker.nextNode()) shown.push(walker.currentNode.textContent!.trim());
-    for (const el of document.body.querySelectorAll('[aria-label]'))
+
+    while (walker.nextNode()) {
+      shown.push(walker.currentNode.textContent!.trim());
+    }
+
+    for (const el of document.body.querySelectorAll('[aria-label]')) {
       shown.push(el.getAttribute('aria-label')!);
+    }
+
     return shown.filter((text) => all.includes(text));
   }, keys);
 }

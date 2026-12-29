@@ -9,8 +9,12 @@ export function useStepsHeard(
   announce: (text: string, action?: AnnouncementAction, quiet?: boolean) => void,
 ): void {
   const heard = useRef(said?.id);
+
   useEffect(() => {
-    if (!said || said.id === heard.current) return;
+    if (!said || said.id === heard.current) {
+      return;
+    }
+
     heard.current = said.id;
     announce(said.text, undefined, true);
   }, [said, announce]);
@@ -27,11 +31,19 @@ export function useStandingAction(
 ): void {
   useLayoutEffect(() => {
     const stands = action?.stands;
-    if (stands === undefined) return;
+
+    if (stands === undefined) {
+      return;
+    }
+
     const check = () => {
-      if (!stands()) dismiss();
+      if (!stands()) {
+        dismiss();
+      }
     };
+
     check();
+
     return store.subscribe(check);
   }, [store, action, dismiss]);
 }
@@ -45,12 +57,18 @@ export function useLostFocus(
 ): (lost: AnnouncementAction) => void {
   const pending = useRef<AnnouncementAction | null>(null);
   const run = useEffectEvent(refocus);
+
   useLayoutEffect(() => {
     const lost = pending.current;
-    if (lost === null) return;
+
+    if (lost === null) {
+      return;
+    }
+
     pending.current = null;
     run(lost);
   });
+
   return useCallback((lost) => {
     pending.current = lost;
   }, []);
@@ -67,13 +85,18 @@ function ActionButton({
 }) {
   const ref = useRef<HTMLButtonElement>(null);
   const lost = useEffectEvent(() => onFocusLost(action));
+
   // Кнопка исчезает вместе с объявлением; фокус, стоявший на ней, иначе уходит на body (SSD-808, G-12).
   useLayoutEffect(() => {
     const button = ref.current;
+
     return () => {
-      if (document.activeElement === button) lost();
+      if (document.activeElement === button) {
+        lost();
+      }
     };
   }, []);
+
   return (
     <Button ref={ref} size="xs" variant="quiet" onClick={() => onRun(action)}>
       {action.label}

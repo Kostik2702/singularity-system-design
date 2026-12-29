@@ -33,19 +33,32 @@ const base = (p: string): string => p.slice(p.lastIndexOf('/') + 1);
 /** К какому из двух файлов относится операция (временный файл атомарной записи носит имя целевого). */
 function kindOf(cPath: string, path: string): Kind {
   const b = base(path);
-  if (b.includes(base(cPath))) return 'C';
-  if (b.includes(base(sPathOf(cPath)))) return 'S';
+
+  if (b.includes(base(cPath))) {
+    return 'C';
+  }
+
+  if (b.includes(base(sPathOf(cPath)))) {
+    return 'S';
+  }
+
   return 'other';
 }
+
 const isWrite = (e: Entry): boolean => /^write/.test(e.op);
 
 /** Последовательность записываемых файлов без повторов подряд: ['S', 'C'] — сначала S, затем C. */
 function writeOrder(cPath: string, log: Entry[]): Kind[] {
   const seq: Kind[] = [];
+
   for (const e of log.filter(isWrite)) {
     const k = kindOf(cPath, e.path);
-    if (k !== 'other' && seq[seq.length - 1] !== k) seq.push(k);
+
+    if (k !== 'other' && seq[seq.length - 1] !== k) {
+      seq.push(k);
+    }
   }
+
   return seq;
 }
 
@@ -61,20 +74,24 @@ async function settle(page: Page, cPath: string): Promise<{ s: string; c: string
   await page.getByRole('button', { name: 'Back to list' }).click();
   await page.getByRole('button', { name: 'Back to schema' }).click();
   const s0 = await fileText(page, sPathOf(cPath));
+
   await dragNode(page, nodeByName(page, 'Billing'), 60, 0);
   await diskText(page, sPathOf(cPath), (t) => t !== null && t !== s0);
   await saved(page);
+
   return { s: (await fileText(page, sPathOf(cPath)))!, c: (await fileText(page, cPath))! };
 }
 
 test('S-16.8 правка листа (C не загружен) пишет S и не читает и не пишет C', async ({ page }) => {
   const { cPath } = await openWorld(page, tokenWorld());
   const s0 = await fileText(page, sPathOf(cPath));
+
   await startLog(page);
   await dragNode(page, nodeByName(page, 'Billing'), 60, 0);
   await diskText(page, sPathOf(cPath), (t) => t !== null && t !== s0);
   await saved(page);
   const log = await takeLog(page);
+
   // контроль журнала: запись S в нём есть
   expect(log.filter((e) => isWrite(e) && kindOf(cPath, e.path) === 'S').length).toBeGreaterThan(0);
   expect(log.filter((e) => kindOf(cPath, e.path) === 'C')).toEqual([]);
@@ -89,11 +106,13 @@ test('S-16.8 правка листа после входа в контракты
 }) => {
   const { cPath } = await openWorld(page, tokenWorld());
   const before = await settle(page, cPath);
+
   await startLog(page);
   await dragNode(page, nodeByName(page, 'Web App'), 0, 60);
   await diskText(page, sPathOf(cPath), (t) => t !== null && t !== before.s);
   await saved(page);
   const log = await takeLog(page);
+
   expect(log.filter((e) => isWrite(e) && kindOf(cPath, e.path) === 'S').length).toBeGreaterThan(0);
   expect(log.filter((e) => isWrite(e) && kindOf(cPath, e.path) === 'C')).toEqual([]);
   expect(await fileText(page, cPath)).toBe(before.c);
@@ -104,6 +123,7 @@ test('S-16.9 правка описания контракта на связи с
 }) => {
   const { cPath } = await openWorld(page, tokenWorld([TOKEN, PROFILE]));
   const before = await settle(page, cPath);
+
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
   await expect(rows(page)).toHaveCount(2);
@@ -116,8 +136,10 @@ test('S-16.9 правка описания контракта на связи с
     cPath,
     (f) => f.edges.e_web_auth?.[1]?.description === 'Профиль пользователя',
   );
+
   await saved(page);
   const log = await takeLog(page);
+
   expect(log.filter((e) => isWrite(e) && kindOf(cPath, e.path) === 'C').length).toBeGreaterThan(0);
   expect(log.filter((e) => isWrite(e) && kindOf(cPath, e.path) === 'S')).toEqual([]);
   expect(await fileText(page, sPathOf(cPath))).toBe(before.s);
@@ -126,6 +148,7 @@ test('S-16.9 правка описания контракта на связи с
 
 test('критерий 4: добавление контракта пишет S, затем C; индекс S = 2', async ({ page }) => {
   const { cPath } = await openWorld(page, tokenWorld());
+
   await settle(page, cPath);
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
@@ -138,12 +161,14 @@ test('критерий 4: добавление контракта пишет S, 
   const s = JSON.parse((await fileText(page, sPathOf(cPath)))!) as {
     edges: { id: string; contractCount?: number }[];
   };
+
   expect(s.edges.find((e) => e.id === 'e_web_auth')!.contractCount).toBe(2);
   expect(s.edges.find((e) => e.id === 'e_auth_bill')!.contractCount).toBeUndefined();
 });
 
 test('критерий 4: удаление контракта пишет S, затем C; индекс S = 1', async ({ page }) => {
   const { cPath } = await openWorld(page, tokenWorld([TOKEN, PROFILE]));
+
   await settle(page, cPath);
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
@@ -157,6 +182,7 @@ test('критерий 4: удаление контракта пишет S, за
   const s = JSON.parse((await fileText(page, sPathOf(cPath)))!) as {
     edges: { id: string; contractCount?: number }[];
   };
+
   expect(s.edges.find((e) => e.id === 'e_web_auth')!.contractCount).toBe(1);
 });
 
@@ -166,6 +192,7 @@ test('S-16.16 / С-04 сбой записи C при удачной записи
   const { cPath } = await openWorld(page, tokenWorld());
   const before = await settle(page, cPath);
   const sw = page.locator('[data-testid=autosave-switch]:visible').first();
+
   await sw.click();
   await expect(sw).toHaveAttribute('aria-checked', 'false');
   await dragNode(page, nodeByName(page, 'Web App'), 0, 60);

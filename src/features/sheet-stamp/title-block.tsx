@@ -54,6 +54,7 @@ export function TitleBlock({
   ref,
 }: TitleBlockProps) {
   const { t, i18n } = useTranslation();
+
   return (
     <dl
       ref={ref}

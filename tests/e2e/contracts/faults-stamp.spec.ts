@@ -29,8 +29,10 @@ async function bakPaths(page: Page): Promise<string[]> {
     const snap = JSON.parse(window.sessionStorage.getItem(key) ?? '{"nodes":[]}') as {
       nodes: { path: string; kind: string }[];
     };
+
     return snap.nodes.filter((n) => n.kind === 'file').map((n) => n.path);
   }, KEY);
+
   return all.filter((p) => BAK.test(p));
 }
 
@@ -41,16 +43,21 @@ async function bakPaths(page: Page): Promise<string[]> {
 function armStampFailure(page: Page): Promise<void> {
   return page.evaluate(async () => {
     const h = window.__SSD_TEST__!;
+
     h.startLog();
     h.takeLog();
     h.setDelay(80);
+
     for (let i = 0; i < 1500; i++) {
       if (h.takeLog().some((e) => e.op === 'writeText' && e.path.endsWith('.contracts.json'))) {
         h.failNextWrite('project.json');
+
         return;
       }
+
       await new Promise((r) => setTimeout(r, 5));
     }
+
     throw new Error('no write of C seen');
   });
 }
@@ -60,7 +67,11 @@ test('R1-2 B: a C appeared, the save fails at the stamp — the copy is named at
 }) => {
   const { cPath } = await openWorld(page, { ...tokenWorld(), contracts: null });
   const sw = page.locator('[data-testid=autosave-switch]:visible').first();
-  if ((await sw.getAttribute('aria-checked')) === 'true') await sw.click();
+
+  if ((await sw.getAttribute('aria-checked')) === 'true') {
+    await sw.click();
+  }
+
   await expect(sw).toHaveAttribute('aria-checked', 'false');
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
@@ -71,10 +82,12 @@ test('R1-2 B: a C appeared, the save fails at the stamp — the copy is named at
     schemaId: (JSON.parse(s!) as { id: string }).id,
     edges: { e_web_auth: [{ id: 'c_sync', form: 'http', method: 'DELETE', path: '/sync' }] },
   });
+
   await page.evaluate(([p, t]) => window.__SSD_TEST__!.putFile(p!, t!), [cPath, appeared] as const);
   await btn(page, 'Add contract').click();
   await page.getByRole('textbox', { name: 'Path', exact: true }).fill('/me');
   const armed = armStampFailure(page);
+
   await page.keyboard.press('ControlOrMeta+s');
   await armed;
   // C is ours on disk (the write went through), the save is reported as failed: the failure was the stamp
@@ -82,6 +95,7 @@ test('R1-2 B: a C appeared, the save fails at the stamp — the copy is named at
   await expect(page.getByText(/Could not save the diagram's contracts/)).toBeVisible();
   await page.evaluate(() => window.__SSD_TEST__!.setDelay(0));
   const baks = await bakPaths(page);
+
   expect(baks).toHaveLength(1);
   await expect(asideBar(page)).toBeVisible();
   await expect(asideBar(page)).toContainText(baks[0]!);
@@ -97,6 +111,7 @@ test('R1-2 A: «Start over» on a damaged C with a failed stamp — empty list b
   page,
 }) => {
   const { cPath } = await openWorld(page, { ...tokenWorld(), rawC: BROKEN });
+
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
   await expect(page.getByRole('heading', { name: 'Contracts file is damaged' })).toBeVisible();
@@ -107,8 +122,10 @@ test('R1-2 A: «Start over» on a damaged C with a failed stamp — empty list b
   await expect(rows(page)).toHaveCount(0);
   await expect(page.getByText(/Could not start over/)).toHaveCount(0);
   const c = await diskC(page, cPath, () => true);
+
   expect(c.edges).toEqual({});
   const baks = await bakPaths(page);
+
   expect(baks).toHaveLength(1);
   expect(await diskText(page, baks[0]!, (t) => t !== null)).toBe(BROKEN);
   // a reload reads the disk: the empty file, no block

@@ -44,17 +44,31 @@ const MAIN = 1;
 async function setup() {
   const storage = new MemoryStorage();
   const created = await createProject(storage, '/p', 'Chat');
-  if (!created.ok) throw new Error('setup');
+
+  if (!created.ok) {
+    throw new Error('setup');
+  }
+
   const made = await createSchema(storage, created.value, 'Alpha');
-  if (!made.ok) throw new Error('setup');
+
+  if (!made.ok) {
+    throw new Error('setup');
+  }
+
   const schema = { ...sampleSchema(), id: made.value.schema.id, name: 'Alpha' };
+
   schema.layout.edges['e_1'] = { waypoints: BENDS.map((p) => ({ ...p })) };
   const saved = await saveSchema(storage, made.value.project, schema);
-  if (!saved.ok) throw new Error('setup');
+
+  if (!saved.ok) {
+    throw new Error('setup');
+  }
+
   const project = saved.value;
 
   const work: { current: UnsavedWork | null } = { current: null };
   const guard = createCloseGuard({ getWork: () => work.current, getAutosave: () => false });
+
   render(
     <>
       <AppContextProvider
@@ -78,11 +92,14 @@ async function setup() {
   /** Closes the window, answers "Save" and reads the first bend from the file. */
   const bendSavedOnClose = async (): Promise<Point | undefined> => {
     const done = guard.onCloseRequest({ preventDefault: () => {} });
+
     await userEvent.click(await screen.findByTestId('close-guard-save'));
     await done;
     const written = JSON.parse(await storage.readText(file)) as typeof schema;
+
     return written.layout.edges['e_1']?.waypoints?.[0];
   };
+
   return { bendSavedOnClose };
 }
 
@@ -90,16 +107,20 @@ const handle = () => screen.getAllByTestId('canvas-waypoint')[0] as unknown as S
 /** The first bend as the screen draws it. */
 const bendOnScreen = (): Point => {
   const match = /translate\((-?[\d.]+) (-?[\d.]+)\)/.exec(handle().getAttribute('transform') ?? '');
+
   return { x: Number(match?.[1]), y: Number(match?.[2]) };
 };
+
 const client = (p: Point) => {
   const [x = 0, y = 0, zoom = 1] = (
     document.querySelector('[data-canvas-viewport]')?.getAttribute('data-canvas-viewport') ?? ''
   )
     .split(',')
     .map(Number);
+
   return { clientX: p.x * zoom + x, clientY: p.y * zoom + y };
 };
+
 const press = () =>
   fireEvent.pointerDown(handle(), {
     pointerId: 1,
@@ -116,6 +137,7 @@ describe('a bend drag with more than one mouse button held', () => {
     ['the middle button', MAIN + 4],
   ])('goes on with %s held too, and the closed window saves the last position', async (_, held) => {
     const rig = await setup();
+
     press();
     move(FIRST);
     expect(bendOnScreen()).toEqual(FIRST_SNAPPED);

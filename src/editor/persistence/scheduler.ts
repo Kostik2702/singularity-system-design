@@ -41,7 +41,10 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
   let contractsRun: Promise<boolean> | null = null;
 
   const clearTimer = () => {
-    if (timer !== null) clearTimeout(timer);
+    if (timer !== null) {
+      clearTimeout(timer);
+    }
+
     timer = null;
   };
 
@@ -55,19 +58,32 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
   function afterWrite(ok: boolean) {
     // decided after the writer recorded the outcome: after an undo during the write the store looks clean
     const repeat = ok && rerun && isDirty() && getAutosave();
+
     rerun = false;
-    if (repeat) startWrite();
+
+    if (repeat) {
+      startWrite();
+    }
+
     onChange();
   }
 
   const onTimer = () => {
     timer = null;
-    if (disposed || !getAutosave()) return;
-    if (writer.inFlight !== null) {
-      rerun = true;
+
+    if (disposed || !getAutosave()) {
       return;
     }
-    if (isDirty()) startWrite();
+
+    if (writer.inFlight !== null) {
+      rerun = true;
+
+      return;
+    }
+
+    if (isDirty()) {
+      startWrite();
+    }
   };
 
   const arm = () => {
@@ -79,15 +95,20 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
       return disposed;
     },
     begin: () => {
-      if (isDirty()) arm();
+      if (isDirty()) {
+        arm();
+      }
     },
     schemaChanged: () => {
       // the timer is always armed and `getAutosave` is read when it fires, so a switch of the
       // setting between the edit and the firing is honoured
       clearTimer();
+
       // during a write the store may look clean (undo to the state before it): the timer still has
       // to look at the result
-      if (isDirty() || writer.inFlight !== null) arm();
+      if (isDirty() || writer.inFlight !== null) {
+        arm();
+      }
     },
     writeContracts: () => {
       // the timer of the sheet stays armed, and what it asked for during the cycle stands also after a failure
@@ -98,11 +119,19 @@ export function createScheduler(options: SchedulerOptions): Scheduler {
     settle: async (mayStart, afterDetach = false) => {
       for (;;) {
         const running = writer.inFlight;
+
         if (running !== null) {
-          if (!(await running) && running !== contractsRun) return;
+          if (!(await running) && running !== contractsRun) {
+            return;
+          }
+
           continue;
         }
-        if ((disposed && !afterDetach) || !isDirty() || !mayStart()) return;
+
+        if ((disposed && !afterDetach) || !isDirty() || !mayStart()) {
+          return;
+        }
+
         startWrite();
       }
     },

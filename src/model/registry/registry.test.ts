@@ -123,12 +123,18 @@ describe('registry lists', () => {
 
   it('every node type matches the contract', () => {
     expect(NODE_TYPES).toEqual(EXPECTED_NODES);
-    for (const exp of EXPECTED_NODES) expect(getNodeType(exp.key)).toEqual(exp);
+
+    for (const exp of EXPECTED_NODES) {
+      expect(getNodeType(exp.key)).toEqual(exp);
+    }
   });
 
   it('every edge type matches the contract', () => {
     expect(EDGE_TYPES).toEqual(EXPECTED_EDGES);
-    for (const exp of EXPECTED_EDGES) expect(getEdgeType(exp.key)).toEqual(exp);
+
+    for (const exp of EXPECTED_EDGES) {
+      expect(getEdgeType(exp.key)).toEqual(exp);
+    }
   });
 
   it('only note is non-semantic', () => {
@@ -137,7 +143,10 @@ describe('registry lists', () => {
 
   it('only note takes no edges, each type says so', () => {
     expect(NODE_TYPES.filter((n) => !n.takesEdges).map((n) => n.key)).toEqual(['note']);
-    for (const key of NODE_TYPE_KEYS) expect(getNodeType(key).takesEdges).toBe(key !== 'note');
+
+    for (const key of NODE_TYPE_KEYS) {
+      expect(getNodeType(key).takesEdges).toBe(key !== 'note');
+    }
   });
 
   it('known keys are recognised by the guards', () => {
@@ -195,6 +204,7 @@ describe('icon and color token names', () => {
   it('every icon and colorToken, also of the generic type, is in the lists', () => {
     const icons: readonly string[] = ICON_NAMES;
     const tokens: readonly string[] = COLOR_TOKEN_NAMES;
+
     for (const def of [...NODE_TYPES, getNodeType('mystery')]) {
       expect(icons).toContain(def.icon);
       expect(tokens).toContain(def.colorToken);
@@ -206,17 +216,23 @@ describe('immutability', () => {
   it('descriptions and lists are frozen at runtime', () => {
     expect(Object.isFrozen(NODE_TYPES)).toBe(true);
     expect(Object.isFrozen(EDGE_TYPES)).toBe(true);
+
     for (const d of NODE_TYPES) {
       expect(Object.isFrozen(d)).toBe(true);
       expect(Object.isFrozen(d.fields)).toBe(true);
     }
-    for (const d of EDGE_TYPES) expect(Object.isFrozen(d)).toBe(true);
+
+    for (const d of EDGE_TYPES) {
+      expect(Object.isFrozen(d)).toBe(true);
+    }
+
     expect(Object.isFrozen(getNodeType('mystery'))).toBe(true);
     expect(Object.isFrozen(getEdgeType('mystery'))).toBe(true);
   });
 
   it('a mutation does not compile', () => {
     const n = getNodeType('client');
+
     // @ts-expect-error readonly property
     expect(() => (n.label = 'x')).toThrow();
     // @ts-expect-error readonly array has no push
@@ -229,6 +245,7 @@ describe('edgeArrow', () => {
     for (const def of EDGE_TYPES) {
       expect(edgeArrow(def.key)).toBe(def.arrows === 'both' ? '↔' : '→');
     }
+
     expect(edgeArrow('websocket')).toBe('↔');
     expect(edgeArrow('http')).toBe('→');
   });

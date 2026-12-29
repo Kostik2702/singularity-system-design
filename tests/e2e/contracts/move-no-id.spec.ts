@@ -14,17 +14,24 @@ const DOWN = { name: 'Move down', exact: true } as const;
 const names = async (page: Page) => {
   const out: string[] = [];
   const n = await rows(page).count();
-  for (let i = 0; i < n; i++)
+
+  for (let i = 0; i < n; i++) {
     out.push(
       (await rowTarget(page, i).getAttribute('aria-label')) ??
         (await rowTarget(page, i).innerText()),
     );
+  }
+
   return out;
 };
 
 const shapeOf = (text: string | null) => {
-  if (text === null) return null;
+  if (text === null) {
+    return null;
+  }
+
   const doc = JSON.parse(text) as { edges: Record<string, unknown[]> };
+
   return (doc.edges['e_web_auth'] ?? []).map((c) =>
     c === null || typeof c !== 'object' ? c : ((c as { id?: unknown }).id ?? 'obj-no-id'),
   );
@@ -35,9 +42,11 @@ async function open(page: Page, records: unknown[]): Promise<string> {
     ...AUTH_WORLD,
     contracts: { e_web_auth: records as Record<string, unknown>[] },
   });
+
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
   await expect(rows(page)).toHaveCount(records.length);
+
   return cPath;
 }
 
@@ -82,6 +91,7 @@ for (const c of CASES) {
     const cPath = await open(page, c.records);
     const before = await names(page);
     const fileBefore = shapeOf(JSON.stringify({ edges: { e_web_auth: c.records } }));
+
     await rows(page).nth(c.at).getByRole('button', c.btn).click();
     await expect.poll(() => names(page)).toEqual(c.perm.map((i) => before[i]));
     await save(page);

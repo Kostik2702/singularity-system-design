@@ -8,12 +8,16 @@ async function foreignStrings(page: Page, allowed: string[]): Promise<string[]> 
     const visible = (el: Element) => {
       const r = el.getBoundingClientRect();
       const st = getComputedStyle(el);
+
       return r.width > 0 && r.height > 0 && st.visibility !== 'hidden' && st.display !== 'none';
     };
+
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       const text = (n.textContent ?? '').trim();
       const parent = n.parentElement;
+
       if (
         text &&
         parent &&
@@ -24,23 +28,47 @@ async function foreignStrings(page: Page, allowed: string[]): Promise<string[]> 
         out.push(text);
       }
     }
+
     for (const el of document.querySelectorAll('[aria-label],[title],[placeholder]')) {
-      if (!visible(el)) continue;
+      if (!visible(el)) {
+        continue;
+      }
+
       for (const a of ['aria-label', 'title', 'placeholder']) {
         const v = el.getAttribute(a)?.trim();
-        if (v) out.push(`@${a}: ${v}`);
+
+        if (v) {
+          out.push(`@${a}: ${v}`);
+        }
       }
     }
+
     return out;
   });
+
   return found.filter((s) => {
     const text = s.replace(/^@[a-z-]+: /, '');
-    if (/⟦.*⟧/s.test(text)) return false; // строка из переводов
-    if (!/\p{L}/u.test(text)) return false; // цифры и знаки
+
+    if (/⟦.*⟧/s.test(text)) {
+      // строка из переводов
+      return false;
+    }
+
+    if (!/\p{L}/u.test(text)) {
+      // цифры и знаки
+      return false;
+    }
+
     // данные, а не надписи: путь к папке проектов, идентификатор узла или связи, дата штампа
     // (дату форматирует Intl, для псевдоязыка он отдаёт английский формат)
-    if (/^\/[\w./-]*$/.test(text) || /^[ne]_[a-z0-9]+$/.test(text)) return false;
-    if (/^[A-Z][a-z]+ \d{1,2}, \d{4}$/.test(text)) return false;
+    if (/^\/[\w./-]*$/.test(text) || /^[ne]_[a-z0-9]+$/.test(text)) {
+      return false;
+    }
+
+    if (/^[A-Z][a-z]+ \d{1,2}, \d{4}$/.test(text)) {
+      return false;
+    }
+
     return !allowed.includes(text);
   });
 }
@@ -90,6 +118,7 @@ test.describe('Строки не из переводов в псевдоязык
 
     const a = await place(page, 'client', 100, 200, 'Alpha');
     const b = await place(page, 'service', 500, 200, 'Beta');
+
     await place(page, 'note', 300, 500, 'Note text');
     await screen('редактор, узлы, ничего не выделено');
     await a.click();
@@ -109,12 +138,14 @@ test.describe('Строки не из переводов в псевдоязык
     // контроль: обход находит чужую строку, если она есть
     await page.evaluate(() => {
       const stray = document.createElement('p');
+
       stray.textContent = 'Stray english label';
       document.body.append(stray);
     });
     expect(await foreignStrings(page, allowed)).toContain('Stray english label');
 
     const dirty = Object.fromEntries(Object.entries(report).filter(([, v]) => v.length > 0));
+
     expect(dirty, 'строки не из переводов').toEqual({});
   });
 });

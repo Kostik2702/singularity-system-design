@@ -39,6 +39,7 @@ describe.each(KINDS)('%s', (kind) => {
     ],
   ])('S-20 beside lies: %s', async (_l, beside, name, expected) => {
     const w = await shop(kind, [F, O]);
+
     await putBytes(w, PLACE, FILE_F);
     const { st, project } = await w.open();
     const session = createProjectSession({
@@ -47,9 +48,11 @@ describe.each(KINDS)('%s', (kind) => {
       getAutosave: () => false,
       onLeave: vi.fn(),
     });
+
     session.start();
     await until(() => expect(session.getSnapshot().session?.schemaId).toBe(F.id));
     const open = () => session.getSnapshot().session!;
+
     await open().contracts.enter();
     const dispatch = (command: unknown) =>
       expect(
@@ -57,6 +60,7 @@ describe.each(KINDS)('%s', (kind) => {
           .store.getState()
           .dispatch(command as never),
       ).toMatchObject({ ok: true });
+
     dispatch({ type: 'moveNodes', moves: [{ id: 'n_1', x: 55, y: 7 }] });
     dispatch({
       type: 'setContractValue',
@@ -67,17 +71,27 @@ describe.each(KINDS)('%s', (kind) => {
     });
 
     const sheetM = text(schemaOf(M.id, M.name));
+
     await w.put(SHEET, sheetM);
-    for (const [rel, content] of Object.entries(beside)) await putBytes(w, rel, content);
+
+    for (const [rel, content] of Object.entries(beside)) {
+      await putBytes(w, rel, content);
+    }
+
     await w.edit((all) =>
       all.map((e) => (e.id === F.id ? { id: M.id, file: SHEET, name: M.name } : e)),
     );
     await open().persistence.save();
+
     // the pair may need the second save when the schema has moved in the first one
-    if (open().persistence.status !== 'saved') await open().persistence.save();
+    if (open().persistence.status !== 'saved') {
+      await open().persistence.save();
+    }
+
     expect(open().persistence.status).toBe('saved');
 
     const places = Object.fromEntries(await w.places());
+
     expect(places).toEqual({
       [M.id]: SHEET,
       [O.id]: O.file,
@@ -87,16 +101,22 @@ describe.each(KINDS)('%s', (kind) => {
       schemaId: string;
       edges: { e_1: { title?: string }[] };
     };
+
     expect(mine).toMatchObject({ schemaId: F.id, edges: { e_1: [{ title: 'edited' }] } });
     expect(JSON.parse(await w.get(`schemas/${name}.json`))).toMatchObject({
       id: F.id,
       layout: { nodes: { n_1: { x: 55, y: 7 } } },
     });
     const snap = await w.snap();
+
     expect(snap[SHEET]).toBe(latin(sheetM));
     expect(snap[PLACE]).toBe(latin(FILE_F));
     expect(await copies(w)).toEqual(expected);
-    if (name === 'billing-3') expect(snap[PLACE_2]).toBe(latin(OTHERS));
+
+    if (name === 'billing-3') {
+      expect(snap[PLACE_2]).toBe(latin(OTHERS));
+    }
+
     session.dispose();
   });
 });

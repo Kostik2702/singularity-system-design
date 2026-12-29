@@ -11,6 +11,7 @@ interface NavigatorWithBrands extends Navigator {
 export function isApplePlatform(): boolean {
   const nav: NavigatorWithBrands = navigator;
   const platform = nav.userAgentData?.platform ?? nav.platform;
+
   return /mac|iphone|ipad|ipod/i.test(platform);
 }
 

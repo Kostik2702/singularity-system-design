@@ -18,27 +18,37 @@ const rowTarget = (page: Page, i: number) => rows(page).nth(i).locator('[data-ro
 const view = (page: Page) => tid(page, 'contracts-view');
 
 type CFile = { edges: Record<string, Record<string, unknown>[]> };
+
 /** Файл контрактов на «диске» хранилища после автосохранения. */
 async function diskC(page: Page, cPath: string, until: (c: CFile) => boolean): Promise<CFile> {
   let last: CFile = { edges: {} };
+
   await expect
     .poll(
       async () => {
         const text = await fileText(page, cPath);
-        if (text === null) return false;
+
+        if (text === null) {
+          return false;
+        }
+
         last = JSON.parse(text) as CFile;
+
         return until(last);
       },
       { timeout: 15_000 },
     )
     .toBe(true);
+
   return last;
 }
 
 async function openAuth(page: Page) {
   const { cPath } = await openWorld(page, AUTH_WORLD);
+
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
+
   return cPath;
 }
 
@@ -47,12 +57,14 @@ test.describe('создание, изменение, удаление', () => {
     page,
   }) => {
     const cPath = await openAuth(page);
+
     await page.getByRole('button', { name: 'Add contract' }).click();
     await expect(tid(page, 'contract-editor')).toBeVisible();
     await page.getByRole('textbox', { name: 'Path', exact: true }).fill('/orders');
     await page.getByRole('textbox', { name: 'Title', exact: true }).fill('List orders');
     await page.getByRole('textbox', { name: 'Behavior', exact: true }).fill('Returns the orders');
     const c = await diskC(page, cPath, (f) => f.edges.e_web_auth?.length === 3);
+
     expect(c.edges.e_web_auth![2]).toMatchObject({
       form: 'http',
       path: '/orders',
@@ -67,6 +79,7 @@ test.describe('создание, изменение, удаление', () => {
     page,
   }) => {
     const cPath = await openAuth(page);
+
     await rowTarget(page, 0).click();
     await page.getByRole('button', { name: 'Edit' }).click();
     await page.getByRole('textbox', { name: 'Request body example' }).fill('not json {');
@@ -76,6 +89,7 @@ test.describe('создание, изменение, удаление', () => {
 
   test('S-04.6 удаление контракта без диалога и его отмена', async ({ page }) => {
     const cPath = await openAuth(page);
+
     await rows(page).first().getByRole('button', { name: 'Delete contract' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(rows(page)).toHaveCount(1);
@@ -103,18 +117,22 @@ test.describe('шесть форм', () => {
     ['S-10 Data', 'data'],
     ['S-11 Generic', 'generic'],
   ];
+
   for (const [label, key] of FORMS) {
     test(`${label}: контракт формы «${key}» создаётся, поле сохраняется, форма совпадает с типом связи`, async ({
       page,
     }) => {
       const { cPath } = await openWorld(page, TYPES_WORLD);
+
       await selectEdge(page, `A ${key}`, `B ${key}`);
       await enterContracts(page);
       await page.getByRole('button', { name: 'Add contract' }).click();
       const first = page.getByRole('article').getByRole('textbox').first();
+
       await first.fill('Probe42');
       await first.blur();
       const c = await diskC(page, cPath, (f) => (f.edges[`e_${key}`]?.length ?? 0) === 1);
+
       expect(c.edges[`e_${key}`]![0]!.form).toBe(key);
       expect(JSON.stringify(c.edges[`e_${key}`]![0])).toContain('Probe42');
       // негатив: другой тип связи файла не тронут
@@ -128,6 +146,7 @@ test.describe('дубль и порядок', () => {
     page,
   }) => {
     const cPath = await openAuth(page);
+
     await rows(page).first().getByRole('button', { name: 'Duplicate' }).click();
     await expect(tid(page, 'contract-editor')).toBeVisible();
     await diskC(page, cPath, (f) => f.edges.e_web_auth?.length === 3);
@@ -137,15 +156,18 @@ test.describe('дубль и порядок', () => {
 
   test('S-22.1 перемещение вниз меняет порядок в списке и в файле', async ({ page }) => {
     const cPath = await openAuth(page);
+
     await rows(page).first().getByRole('button', { name: 'Move down' }).click();
     await expect(rowTarget(page, 0)).toHaveAccessibleName('GET /me, GET /me');
     const c = await diskC(page, cPath, (f) => f.edges.e_web_auth?.[0]?.id === 'c2');
+
     expect(c.edges.e_web_auth!.map((x) => x.id)).toEqual(['c2', 'c1']);
   });
 
   test('S-22.2/S-22.3 фильтр: совпадение и отсутствие совпадений', async ({ page }) => {
     await openAuth(page);
     const filter = page.getByRole('searchbox', { name: 'Filter' });
+
     await filter.fill('login');
     await expect(rows(page)).toHaveCount(1);
     await filter.fill('zzzz-no-match');

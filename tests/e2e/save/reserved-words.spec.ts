@@ -72,9 +72,11 @@ interface Sheet {
     edges: Record<string, unknown>;
   };
 }
+
 /** A valid diagram of `count` nodes n0, n1, ... and the edge e0 between the first two. */
 function sheet(id: string, name: string, count = 2): Sheet {
   const ids = Array.from({ length: count }, (_, i) => `n${i}`);
+
   return {
     formatVersion: 1,
     id,
@@ -90,23 +92,36 @@ function sheet(id: string, name: string, count = 2): Sheet {
     },
   };
 }
+
 const text = (doc: unknown): string => JSON.stringify(doc, null, 2).replaceAll(PROTO_KEY, PROTO);
+
 /** The «Оплата» file after `change`. */
 function pay(change: (s: Sheet) => void = () => {}, count = 2): string {
   const s = sheet('sch_pay', PAY, count);
+
   change(s);
+
   return text(s);
 }
+
 /** Gives node number `at` the id everywhere it is written: the node, the ends of edges, the layout. */
 function renameNode(s: Sheet, at: number, id: string): void {
   const was = s.nodes[at]!.id as string;
+
   s.nodes[at]!.id = id;
-  for (const e of s.edges)
-    for (const end of ['from', 'to'] as const)
-      if ((e[end] as { node: string }).node === was) e[end] = { node: id };
+
+  for (const e of s.edges) {
+    for (const end of ['from', 'to'] as const) {
+      if ((e[end] as { node: string }).node === was) {
+        e[end] = { node: id };
+      }
+    }
+  }
+
   s.layout.nodes[id] = s.layout.nodes[was];
   delete s.layout.nodes[was];
 }
+
 function renameEdge(s: Sheet, id: string): void {
   s.edges[0]!.id = id;
   s.layout.edges = { [id]: { waypoints: [] } };
@@ -132,22 +147,26 @@ async function start(page: Page, payText: string, name = PAY, folder = 'shop', f
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?storage=session');
 }
+
 async function openMain(page: Page): Promise<void> {
   await tid(page, 'project-row').filter({ hasText: 'Shop' }).click();
   await schemaItem(page, MAIN).click();
   await mainIsOpen(page);
 }
+
 async function mainIsOpen(page: Page): Promise<void> {
   await expect(tid(page, 'title-block')).toContainText(MAIN);
   await expect(nodes(page)).toHaveCount(2);
   await expect(nodes(page).first()).toContainText(MAIN);
 }
+
 /** Every file of the projects as it lies in the storage: path to base64. */
 const files = (page: Page): Promise<Record<string, string>> =>
   page.evaluate(() => {
     const snap = JSON.parse(sessionStorage.getItem('ssd.web-storage.v1')!) as {
       nodes: { path: string; kind: string; data?: string }[];
     };
+
     return Object.fromEntries(
       snap.nodes
         .filter((n) => n.kind === 'file' && n.path !== '/settings.json')
@@ -162,6 +181,7 @@ const edit = (page: Page, path: string, body: string) =>
   ] as const);
 const exported = async (page: Page) =>
   Object.keys(await files(page)).filter((p) => /\.(md|png|svg)$/.test(p));
+
 async function exportWhole(page: Page, lang: Lang, format: Format): Promise<void> {
   await openExportDialog(page);
   await tid(page, 'export-scope').getByText(T[lang].whole, { exact: true }).click();
@@ -201,10 +221,11 @@ const S4: Record<string, { section: Section; text: string }> = {
 
 for (const lang of LANGS) {
   const say = T[lang];
+
   test.describe(lang, () => {
     test.use({ locale: LOCALE[lang] });
 
-    for (const [where, row] of Object.entries(S1))
+    for (const [where, row] of Object.entries(S1)) {
       test(`S-1 ${lang}, ${where}: названы раздел, слово и путь, файл прежний, «Главная» открыта`, async ({
         page,
       }) => {
@@ -212,6 +233,7 @@ for (const lang of LANGS) {
         await openMain(page);
         await expect(alerts(page)).toHaveCount(0);
         const before = await files(page);
+
         await schemaItem(page, PAY).click();
         await expect(alerts(page)).toHaveText([
           `${say.open(PAY)} ${say.reserved(say.sections[row.section], row.word, PATH)}`,
@@ -220,6 +242,7 @@ for (const lang of LANGS) {
         await mainIsOpen(page);
         expect(await files(page)).toEqual(before);
       });
+    }
 
     test(`S-2 ${lang}: переименование называет слово, название и файлы прежние`, async ({
       page,
@@ -231,6 +254,7 @@ for (const lang of LANGS) {
       await openMain(page);
       const before = await files(page);
       const item = schemaItem(page, PAY);
+
       await item.hover();
       await item.getByRole('button', { name: say.renameButton, exact: true }).click();
       await tid(page, 'schema-list').getByRole('textbox').fill('Платежи');
@@ -244,7 +268,7 @@ for (const lang of LANGS) {
       expect(await files(page)).toEqual(before);
     });
 
-    for (const format of FORMATS)
+    for (const format of FORMATS) {
       test(`S-3 ${lang}, ${format}: экспорт называет слово и ничего не пишет; после замены слова пишет`, async ({
         page,
       }) => {
@@ -254,6 +278,7 @@ for (const lang of LANGS) {
         );
         await openMain(page);
         const before = await files(page);
+
         await exportWhole(page, lang, format);
         await expect(tid(page, 'export-error')).toHaveText(
           `${say.export} ${say.reserved(say.sections.nodes, 'prototype', PATH)}`,
@@ -267,8 +292,9 @@ for (const lang of LANGS) {
         await expect(tid(page, 'export-result')).toBeVisible({ timeout: 30_000 });
         expect((await exported(page)).length).toBeGreaterThanOrEqual(2);
       });
+    }
 
-    for (const [where, row] of Object.entries(S4))
+    for (const [where, row] of Object.entries(S4)) {
       test(`S-4 ${lang}, ключ __proto__ ${where}: раздел по месту слова`, async ({ page }) => {
         await start(page, row.text);
         await openMain(page);
@@ -277,6 +303,7 @@ for (const lang of LANGS) {
           `${say.open(PAY)} ${say.reserved(say.sections[row.section], PROTO, PATH)}`,
         ]);
       });
+    }
 
     test(`S-5 ${lang}: слова названы по одному, после последней замены схема открыта`, async ({
       page,
@@ -291,14 +318,30 @@ for (const lang of LANGS) {
       ];
       const after = (done: number) =>
         pay((s) => {
-          if (done < 5) s.layout.nodes[PROTO_KEY] = { x: 0, y: 0 };
-          if (done < 4) s.edges[0]![PROTO_KEY] = 'x';
-          if (done < 3) renameNode(s, 10, 'constructor');
-          if (done < 2) s.nodes[2]!.props = { [PROTO_KEY]: 'x' };
-          if (done < 1) renameNode(s, 2, 'prototype');
+          if (done < 5) {
+            s.layout.nodes[PROTO_KEY] = { x: 0, y: 0 };
+          }
+
+          if (done < 4) {
+            s.edges[0]![PROTO_KEY] = 'x';
+          }
+
+          if (done < 3) {
+            renameNode(s, 10, 'constructor');
+          }
+
+          if (done < 2) {
+            s.nodes[2]!.props = { [PROTO_KEY]: 'x' };
+          }
+
+          if (done < 1) {
+            renameNode(s, 2, 'prototype');
+          }
         }, 12);
+
       await start(page, after(0));
       await openMain(page);
+
       for (const [i, [section, word]] of steps.entries()) {
         await edit(page, PATH, after(i));
         await schemaItem(page, PAY).click();
@@ -306,6 +349,7 @@ for (const lang of LANGS) {
           `${say.open(PAY)} ${say.reserved(say.sections[section], word, PATH)}`,
         ]);
       }
+
       await edit(page, PATH, after(steps.length));
       await schemaItem(page, PAY).click();
       await expect(tid(page, 'title-block')).toContainText(PAY);
@@ -338,11 +382,13 @@ test.describe('прежние тексты', () => {
     'ключ __proto__ в nodesOld': pay((s) => (s.nodesOld = [{ [PROTO_KEY]: {} }])),
     'метка больших чисел на месте id узла': pay((s) => renameNode(s, 1, MARK)),
   };
-  for (const [trouble, body] of Object.entries(S6))
+
+  for (const [trouble, body] of Object.entries(S6)) {
     test(`S-6 ${trouble}: при открытии и при экспорте прежний текст`, async ({ page }) => {
       await start(page, body);
       await openMain(page);
       const before = await files(page);
+
       await schemaItem(page, PAY).click();
       await expect(alerts(page)).toHaveText([`${T.ru.open(PAY)} ${damaged(PATH)}`]);
       await mainIsOpen(page);
@@ -350,6 +396,7 @@ test.describe('прежние тексты', () => {
       await expect(tid(page, 'export-error')).toHaveText(`${T.ru.export} ${unread(PATH)}`);
       expect(await files(page)).toEqual(before);
     });
+  }
 
   test('S-7 лишняя запись constructor в layout: схема открыта, отказа нет', async ({ page }) => {
     await start(
@@ -379,10 +426,12 @@ test.describe('прежние тексты', () => {
     'ключ __proto__ в разделе layout': manifest('sch_pay', { layout: { [PROTO_KEY]: {} } }),
     'ключ __proto__ в разделе edges': manifest('sch_pay', { edges: { [PROTO_KEY]: {} } }),
   };
-  for (const [what, body] of Object.entries(S8))
+
+  for (const [what, body] of Object.entries(S8)) {
     test(`S-8 project.json, ${what}: сам проект и список говорят по-прежнему`, async ({ page }) => {
       await start(page, pay());
       const row = tid(page, 'project-row').filter({ hasText: 'Shop' });
+
       await expect(row).toHaveCount(1);
       // broken after the list was read: the project itself meets it
       await edit(page, MANIFEST, body);
@@ -397,12 +446,14 @@ test.describe('прежние тексты', () => {
       ).toHaveCount(1);
       await expect(page.getByText(/служебное слово/)).toHaveCount(0);
     });
+  }
 
-  for (const section of ['edges', 'layout'])
+  for (const section of ['edges', 'layout']) {
     test(`S-8 файл контрактов, ключ __proto__ в разделе ${section}: вид «Контракты» говорит по-прежнему`, async ({
       page,
     }) => {
       const body = { formatVersion: 1, schemaId: 'sch_main', edges: {} };
+
       await start(page, pay());
       await openMain(page);
       await edit(
@@ -420,18 +471,22 @@ test.describe('прежние тексты', () => {
         `/projects/shop/schemas/main.contracts.json: содержимое не похоже на файл контрактов (${section}.${PROTO}). Исправьте файл или верните его из git и нажмите «Повторить».`,
       );
     });
+  }
 });
 
 test.describe('знаки разметки и подстановки', () => {
   test.use({ locale: LOCALE.ru });
-  for (const odd of ['<b>x', '{{id}} {{path}}', '$t(errors.sectionEdges)', "$& $1 $'"])
+
+  for (const odd of ['<b>x', '{{id}} {{path}}', '$t(errors.sectionEdges)', "$& $1 $'"]) {
     test(`название, папка и файл «${odd}» показаны как есть`, async ({ page }) => {
       const path = `/projects/${odd}/schemas/${odd}.json`;
       const s = sheet('sch_pay', odd);
+
       renameNode(s, 1, 'constructor');
       await start(page, text(s), odd, odd, `${odd}.json`);
       await openMain(page);
       const reason = T.ru.reserved('Узлы', 'constructor', path);
+
       await tid(page, 'schema-item').nth(1).click();
       await expect(alerts(page)).toHaveCount(1);
       expect(await alerts(page).textContent()).toBe(`${T.ru.open(odd)} ${reason}`);
@@ -440,4 +495,5 @@ test.describe('знаки разметки и подстановки', () => {
       await expect(tid(page, 'export-error')).toBeVisible();
       expect(await tid(page, 'export-error').textContent()).toBe(`${T.ru.export} ${reason}`);
     });
+  }
 });

@@ -35,11 +35,18 @@ export const fieldNames = (block: readonly ContractField[] | undefined): string[
 export function compareCodes(a: string, b: string): number {
   const na = /^\d+/.exec(a);
   const nb = /^\d+/.exec(b);
+
   if (na && nb) {
     const diff = Number(na[0]) - Number(nb[0]);
-    if (diff !== 0) return diff;
-  } else if (na) return -1;
-  else if (nb) return 1;
+
+    if (diff !== 0) {
+      return diff;
+    }
+  } else if (na) {
+    return -1;
+  } else if (nb) {
+    return 1;
+  }
 
   if (a < b) {
     return -1;
@@ -69,12 +76,17 @@ export function mergeArrows(
   const out: Arrow[] = [];
   const dirs: MessageDirection[] =
     requestDir === 'forward' ? ['forward', 'backward'] : ['backward', 'forward'];
+
   for (const dir of dirs) {
     const same = parts.filter((p) => p.dir === dir);
     const tags = same.flatMap((p) => p.tags);
     const stream = same.some((p) => p.stream);
-    if (tags.length > 0 || stream) out.push({ dir, stream, tags });
+
+    if (tags.length > 0 || stream) {
+      out.push({ dir, stream, tags });
+    }
   }
+
   return out;
 }
 
@@ -86,20 +98,34 @@ export function fieldWarnings(
   block: readonly ContractField[] | undefined,
   base: ContractWarning['path'],
 ): ContractWarning[] {
-  if (!block) return [];
+  if (!block) {
+    return [];
+  }
+
   const counts = new Map<string, number>();
+
   for (const f of block) {
     const name = f.name.trim();
-    if (name !== '') counts.set(name, (counts.get(name) ?? 0) + 1);
+
+    if (name !== '') {
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
   }
+
   const out: ContractWarning[] = [];
   const addresses = partAddresses(block.map((f) => f.id));
+
   for (const [i, f] of block.entries()) {
     const name = f.name.trim();
     const path = [...base, partStep(addresses[i]!), 'name'];
-    if (name === '') out.push({ code: 'field_no_name', path });
-    else if (counts.get(name)! > 1) out.push({ code: 'duplicate_field', path, params: { name } });
+
+    if (name === '') {
+      out.push({ code: 'field_no_name', path });
+    } else if (counts.get(name)! > 1) {
+      out.push({ code: 'duplicate_field', path, params: { name } });
+    }
   }
+
   return out;
 }
 

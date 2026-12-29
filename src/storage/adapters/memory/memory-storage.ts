@@ -48,9 +48,11 @@ type SnapshotNode = { path: string; kind: 'dir' } | { path: string; kind: 'file'
 
 function toBase64(bytes: Uint8Array): string {
   let binary = '';
+
   for (let i = 0; i < bytes.length; i += 0x8000) {
     binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   }
+
   return btoa(binary);
 }
 
@@ -86,7 +88,10 @@ export class MemoryStorage implements StorageAdapter {
   constructor(options: MemoryStorageOptions = {}) {
     this.delayMs = options.delayMs ?? 0;
     this.snapshot = options.snapshot;
-    if (this.snapshot !== undefined) this.restore(this.snapshot);
+
+    if (this.snapshot !== undefined) {
+      this.restore(this.snapshot);
+    }
   }
 
   /**
@@ -108,17 +113,30 @@ export class MemoryStorage implements StorageAdapter {
    */
   async putFile(path: string, text: string): Promise<void> {
     const key = this.key(path);
-    if (key === '/') throw new StorageError('io', 'Cannot write to the root', { path });
-    if (this.nodes.get(key)?.kind === 'dir')
+
+    if (key === '/') {
+      throw new StorageError('io', 'Cannot write to the root', { path });
+    }
+
+    if (this.nodes.get(key)?.kind === 'dir') {
       throw new StorageError('io', `Is a directory: ${path}`, { path });
+    }
+
     let ancestor = '';
+
     for (const segment of segmentsOf(path).slice(0, -1)) {
       ancestor += `/${segment}`;
       const node = this.nodes.get(ancestor);
-      if (node?.kind === 'file')
+
+      if (node?.kind === 'file') {
         throw new StorageError('not_a_directory', `Not a directory: ${ancestor}`, { path });
-      if (node === undefined) this.nodes.set(ancestor, { kind: 'dir' });
+      }
+
+      if (node === undefined) {
+        this.nodes.set(ancestor, { kind: 'dir' });
+      }
     }
+
     this.nodes.set(key, { kind: 'file', bytes: new TextEncoder().encode(text) });
   }
 
@@ -130,7 +148,11 @@ export class MemoryStorage implements StorageAdapter {
   /** Test helper: the operations since `startLog` (or the last call); the log is emptied and stays on. */
   takeLog(): readonly StorageLogEntry[] {
     const taken = this.log ?? [];
-    if (this.log !== undefined) this.log = [];
+
+    if (this.log !== undefined) {
+      this.log = [];
+    }
+
     return taken;
   }
 
@@ -144,8 +166,15 @@ export class MemoryStorage implements StorageAdapter {
     await this.pause();
     await this.afterChanges(path);
     const node = this.nodes.get(this.key(path));
-    if (node === undefined) throw new StorageError('not_found', `No such file: ${path}`, { path });
-    if (node.kind === 'dir') throw new StorageError('io', `Is a directory: ${path}`, { path });
+
+    if (node === undefined) {
+      throw new StorageError('not_found', `No such file: ${path}`, { path });
+    }
+
+    if (node.kind === 'dir') {
+      throw new StorageError('io', `Is a directory: ${path}`, { path });
+    }
+
     return new TextDecoder().decode(node.bytes);
   }
 
@@ -154,8 +183,15 @@ export class MemoryStorage implements StorageAdapter {
     await this.pause();
     await this.afterChanges(path);
     const node = this.nodes.get(this.key(path));
-    if (node === undefined) throw new StorageError('not_found', `No such file: ${path}`, { path });
-    if (node.kind === 'dir') throw new StorageError('io', `Is a directory: ${path}`, { path });
+
+    if (node === undefined) {
+      throw new StorageError('not_found', `No such file: ${path}`, { path });
+    }
+
+    if (node.kind === 'dir') {
+      throw new StorageError('io', `Is a directory: ${path}`, { path });
+    }
+
     return node.bytes.slice();
   }
 
@@ -168,6 +204,7 @@ export class MemoryStorage implements StorageAdapter {
         text.length > SLICED_ABOVE_CHARS
           ? await encodeTextSliced(text)
           : new TextEncoder().encode(text);
+
       this.commit(path, () => this.write(path, bytes));
     });
   }
@@ -176,6 +213,7 @@ export class MemoryStorage implements StorageAdapter {
     this.record('writeBytes', path);
     // Copied now: the caller may reuse its buffer while an earlier change of the path is still pending.
     const copy = bytes.slice();
+
     await this.pause();
     await this.ordered(this.key(path), async () => {
       this.commit(path, () => this.write(path, copy));
@@ -188,6 +226,7 @@ export class MemoryStorage implements StorageAdapter {
     await this.pause();
     await this.afterChanges(path);
     const key = this.key(path);
+
     return key === '/' || this.nodes.has(key);
   }
 
@@ -196,14 +235,23 @@ export class MemoryStorage implements StorageAdapter {
     await this.pause();
     await this.afterChanges(dir);
     const key = this.key(dir);
+
     this.expectDir(key, dir);
     const prefix = key === '/' ? '/' : `${key}/`;
     const entries: StorageEntry[] = [];
+
     for (const [nodeKey, node] of this.nodes) {
-      if (!nodeKey.startsWith(prefix)) continue;
+      if (!nodeKey.startsWith(prefix)) {
+        continue;
+      }
+
       const name = nodeKey.slice(prefix.length);
-      if (name !== '' && !name.includes('/')) entries.push({ name, kind: node.kind });
+
+      if (name !== '' && !name.includes('/')) {
+        entries.push({ name, kind: node.kind });
+      }
     }
+
     return entries.sort((a, b) => compareCodeUnits(a.name, b.name));
   }
 
@@ -212,15 +260,19 @@ export class MemoryStorage implements StorageAdapter {
     await this.pause();
     await this.ordered(this.key(dir), async () => {
       const segments = segmentsOf(dir);
+
       this.commit(dir, () => {
         let key = '';
+
         segments.forEach((segment, index) => {
           key += `/${segment}`;
           const node = this.nodes.get(key);
+
           if (node === undefined) {
             this.nodes.set(key, { kind: 'dir' });
           } else if (node.kind === 'file') {
             const isTarget = index === segments.length - 1;
+
             throw new StorageError(
               isTarget ? 'already_exists' : 'not_a_directory',
               isTarget ? `A file already exists at ${dir}` : `Not a directory: ${key}`,
@@ -237,13 +289,22 @@ export class MemoryStorage implements StorageAdapter {
     await this.pause();
     await this.ordered(this.key(path), async () => {
       const key = this.key(path);
-      if (key === '/') throw new StorageError('io', 'Cannot remove the root', { path });
-      if (!this.nodes.has(key))
+
+      if (key === '/') {
+        throw new StorageError('io', 'Cannot remove the root', { path });
+      }
+
+      if (!this.nodes.has(key)) {
         throw new StorageError('not_found', `No such path: ${path}`, { path });
+      }
+
       const prefix = `${key}/`;
+
       this.commit(path, () => {
         for (const nodeKey of [...this.nodes.keys()]) {
-          if (nodeKey === key || nodeKey.startsWith(prefix)) this.nodes.delete(nodeKey);
+          if (nodeKey === key || nodeKey.startsWith(prefix)) {
+            this.nodes.delete(nodeKey);
+          }
         }
       });
     });
@@ -255,17 +316,29 @@ export class MemoryStorage implements StorageAdapter {
     await this.ordered(this.key(path), async () => {
       // No await from here to the delete: the emptiness is checked and the directory removed in one step.
       const key = this.key(path);
-      if (key === '/') throw new StorageError('io', 'Cannot remove the root', { path });
-      const node = this.nodes.get(key);
-      if (node === undefined)
-        throw new StorageError('not_found', `No such path: ${path}`, { path });
-      if (node.kind === 'file')
-        throw new StorageError('not_a_directory', `Not a directory: ${path}`, { path });
-      const prefix = `${key}/`;
-      for (const nodeKey of this.nodes.keys()) {
-        if (nodeKey.startsWith(prefix))
-          throw new StorageError('not_empty', `Directory is not empty: ${path}`, { path });
+
+      if (key === '/') {
+        throw new StorageError('io', 'Cannot remove the root', { path });
       }
+
+      const node = this.nodes.get(key);
+
+      if (node === undefined) {
+        throw new StorageError('not_found', `No such path: ${path}`, { path });
+      }
+
+      if (node.kind === 'file') {
+        throw new StorageError('not_a_directory', `Not a directory: ${path}`, { path });
+      }
+
+      const prefix = `${key}/`;
+
+      for (const nodeKey of this.nodes.keys()) {
+        if (nodeKey.startsWith(prefix)) {
+          throw new StorageError('not_empty', `Directory is not empty: ${path}`, { path });
+        }
+      }
+
       this.commit(path, () => this.nodes.delete(key));
     });
   }
@@ -277,24 +350,46 @@ export class MemoryStorage implements StorageAdapter {
   private restore({ store, key }: NonNullable<MemoryStorageOptions['snapshot']>): void {
     try {
       const raw = store.getItem(key);
-      if (raw === null) return;
+
+      if (raw === null) {
+        return;
+      }
+
       const parsed: unknown = JSON.parse(raw);
-      if (typeof parsed !== 'object' || parsed === null) return;
+
+      if (typeof parsed !== 'object' || parsed === null) {
+        return;
+      }
+
       const { version, nodes } = parsed as { version?: unknown; nodes?: unknown };
-      if (version !== SNAPSHOT_VERSION || !Array.isArray(nodes)) return;
+
+      if (version !== SNAPSHOT_VERSION || !Array.isArray(nodes)) {
+        return;
+      }
+
       const restored = new Map<string, Node>();
+
       for (const item of nodes as SnapshotNode[]) {
-        if (typeof item.path !== 'string') return;
-        if (item.kind === 'dir') restored.set(item.path, { kind: 'dir' });
-        else if (item.kind === 'file' && typeof item.data === 'string')
+        if (typeof item.path !== 'string') {
+          return;
+        }
+
+        if (item.kind === 'dir') {
+          restored.set(item.path, { kind: 'dir' });
+        } else if (item.kind === 'file' && typeof item.data === 'string') {
           restored.set(item.path, {
             kind: 'file',
             bytes: fromBase64(item.data),
             encoded: item.data,
           });
-        else return;
+        } else {
+          return;
+        }
       }
-      for (const [path, node] of restored) this.nodes.set(path, node);
+
+      for (const [path, node] of restored) {
+        this.nodes.set(path, node);
+      }
     } catch {
       // A broken snapshot means an empty storage, not a failed start.
       this.nodes.clear();
@@ -308,17 +403,26 @@ export class MemoryStorage implements StorageAdapter {
    */
   private commit(path: string, mutate: () => void): void {
     const { snapshot } = this;
+
     if (snapshot === undefined) {
       mutate();
+
       return;
     }
+
     const before = new Map(this.nodes);
+
     mutate();
+
     try {
       this.persist(snapshot, path);
     } catch (error) {
       this.nodes.clear();
-      for (const [key, node] of before) this.nodes.set(key, node);
+
+      for (const [key, node] of before) {
+        this.nodes.set(key, node);
+      }
+
       throw error;
     }
   }
@@ -329,14 +433,20 @@ export class MemoryStorage implements StorageAdapter {
   ): void {
     // Over the limit the old snapshot stays as it is, exactly as after a `setItem` that threw.
     const estimate = this.estimateSnapshotChars();
-    if (estimate > SNAPSHOT_MAX_CHARS)
+
+    if (estimate > SNAPSHOT_MAX_CHARS) {
       throw new StorageError('io', `Session snapshot is too large to save: ${path}`, { path });
-    if (this.refusedAtChars !== undefined && estimate >= this.refusedAtChars.chars)
+    }
+
+    if (this.refusedAtChars !== undefined && estimate >= this.refusedAtChars.chars) {
       throw new StorageError('io', `Session snapshot was not saved: ${path}`, {
         path,
         cause: this.refusedAtChars.cause,
       });
+    }
+
     const nodes: SnapshotNode[] = [];
+
     for (const [nodePath, node] of this.nodes) {
       if (node.kind === 'dir') {
         nodes.push({ path: nodePath, kind: 'dir' });
@@ -345,21 +455,28 @@ export class MemoryStorage implements StorageAdapter {
         nodes.push({ path: nodePath, kind: 'file', data: node.encoded });
       }
     }
+
     try {
       store.setItem(key, JSON.stringify({ version: SNAPSHOT_VERSION, nodes }));
       this.refusedAtChars = undefined;
     } catch (cause) {
       this.refusedAtChars = { chars: estimate, cause };
+
       throw new StorageError('io', `Session snapshot was not saved: ${path}`, { path, cause });
     }
   }
 
   private estimateSnapshotChars(): number {
     let chars = SNAPSHOT_ENVELOPE_CHARS;
+
     for (const [path, node] of this.nodes) {
       chars += path.length + SNAPSHOT_NODE_CHARS;
-      if (node.kind === 'file') chars += Math.ceil(node.bytes.length / 3) * 4;
+
+      if (node.kind === 'file') {
+        chars += Math.ceil(node.bytes.length / 3) * 4;
+      }
     }
+
     return chars;
   }
 
@@ -370,7 +487,10 @@ export class MemoryStorage implements StorageAdapter {
   /** Waits for the changes of this path called before now; with none pending it awaits nothing itself (the read still takes its own microtasks). */
   private async afterChanges(path: string): Promise<void> {
     const pending = this.ordered.settled(this.key(path));
-    if (pending !== undefined) await pending;
+
+    if (pending !== undefined) {
+      await pending;
+    }
   }
 
   private record(op: StorageLogEntry['op'], path: string): void {
@@ -378,16 +498,25 @@ export class MemoryStorage implements StorageAdapter {
   }
 
   private async pause(): Promise<void> {
-    if (this.delayMs > 0) await new Promise<void>((resolve) => setTimeout(resolve, this.delayMs));
+    if (this.delayMs > 0) {
+      await new Promise<void>((resolve) => setTimeout(resolve, this.delayMs));
+    }
   }
 
   private expectDir(key: string, path: string): void {
-    if (key === '/') return;
+    if (key === '/') {
+      return;
+    }
+
     const node = this.nodes.get(key);
-    if (node === undefined)
+
+    if (node === undefined) {
       throw new StorageError('not_found', `No such directory: ${path}`, { path });
-    if (node.kind === 'file')
+    }
+
+    if (node.kind === 'file') {
       throw new StorageError('not_a_directory', `Not a directory: ${path}`, { path });
+    }
   }
 
   private write(path: string, bytes: Uint8Array): void {
@@ -396,22 +525,38 @@ export class MemoryStorage implements StorageAdapter {
       (this.failNext.pathSuffix === undefined || path.endsWith(this.failNext.pathSuffix))
     ) {
       this.failNext = undefined;
+
       throw new StorageError('io', `Injected write failure: ${path}`, { path });
     }
+
     const key = this.key(path);
-    if (key === '/') throw new StorageError('io', 'Cannot write to the root', { path });
+
+    if (key === '/') {
+      throw new StorageError('io', 'Cannot write to the root', { path });
+    }
+
     const existing = this.nodes.get(key);
-    if (existing?.kind === 'dir') throw new StorageError('io', `Is a directory: ${path}`, { path });
+
+    if (existing?.kind === 'dir') {
+      throw new StorageError('io', `Is a directory: ${path}`, { path });
+    }
+
     const segments = segmentsOf(path);
     let ancestor = '';
+
     for (const segment of segments.slice(0, -1)) {
       ancestor += `/${segment}`;
       const node = this.nodes.get(ancestor);
-      if (node === undefined)
+
+      if (node === undefined) {
         throw new StorageError('not_found', `Parent directory missing: ${path}`, { path });
-      if (node.kind === 'file')
+      }
+
+      if (node.kind === 'file') {
         throw new StorageError('not_a_directory', `Not a directory: ${ancestor}`, { path });
+      }
     }
+
     this.nodes.set(key, { kind: 'file', bytes });
   }
 }

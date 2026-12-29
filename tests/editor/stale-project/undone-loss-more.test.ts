@@ -36,11 +36,13 @@ describe('the autosave writes by its timer, nobody presses Ctrl+S', () => {
   it.each(LOSSES)('%s gone, undone while the contracts are written: X is whole', async (loss) => {
     vi.useFakeTimers();
     const s = await room({ autosave: true });
+
     s.retitle('t1');
     const hook = atLook(s, async () => {
       await lose(s, loss);
       undo(s);
     });
+
     await sleep(5000);
     expect(hook.fired()).toBe(true);
     await whole(s);
@@ -50,6 +52,7 @@ describe('the autosave writes by its timer, nobody presses Ctrl+S', () => {
     async (loss) => {
       vi.useFakeTimers();
       const s = await room({ autosave: true });
+
       s.retitle('t1');
       refuseSheet(s);
       atLook(s, async () => {
@@ -59,6 +62,7 @@ describe('the autosave writes by its timer, nobody presses Ctrl+S', () => {
       await sleep(5000);
       owes(s);
       const calls = s.calls().length;
+
       await sleep(60_000);
       expect(s.calls().length - calls).toBeLessThanOrEqual(10);
       owes(s);
@@ -75,6 +79,7 @@ describe('the autosave writes by its timer, nobody presses Ctrl+S', () => {
 describe('«Вернуть» after the refusal and «Отменить»', () => {
   it.each(LOSSES)('%s gone: the edit stands again, X goes back with it', async (loss) => {
     const s = await room();
+
     await refused(s, loss, 'after the refusal');
     redo(s);
     owes(s);
@@ -85,9 +90,11 @@ describe('«Вернуть» after the refusal and «Отменить»', () => 
   });
   it.each(LOSSES)('%s gone, X came back from outside: its sheet stays', async (loss) => {
     const s = await room();
+
     await refused(s, loss, 'the contracts are written');
     await comesBack(s);
     const sheet = await s.w.get(X.file);
+
     redo(s);
     s.st.mend();
     await s.save();
@@ -99,6 +106,7 @@ describe('«Вернуть» after the refusal and «Отменить»', () => 
     '%s gone, undone, then the sheet itself is edited: it is written',
     async (loss) => {
       const s = await room();
+
       await refused(s, loss, 'the contracts are written');
       s.move(50);
       s.st.mend();
@@ -110,6 +118,7 @@ describe('«Вернуть» after the refusal and «Отменить»', () => 
     '%s gone, the sheet edited, half written, then undone: the disk is what the window shows',
     async (loss) => {
       const s = await room();
+
       await refused(s, loss, 'the contracts are written');
       s.st.mend();
       s.move(50);
@@ -130,6 +139,7 @@ describe('another schema is opened while the refusal stands', () => {
     '%s gone: «Сохранить» in the question puts X back, and X opens again',
     async (loss) => {
       const s = await room();
+
       await refused(s, loss, 'the contracts are written');
       s.st.mend();
       s.session.select(Z.id);
@@ -148,12 +158,17 @@ describe('another schema is opened while the refusal stands', () => {
     '%s gone: «Сохранить» is refused again: X stays open and asks on',
     async (loss) => {
       const s = await room();
+
       await refused(s, loss, 'the contracts are written');
       s.session.select(Z.id);
       await until(() => expect(s.question()).not.toBeNull());
       s.session.answerLeave('save');
       await until(() => expect(s.session.getSnapshot().busy && s.question() === null).toBe(false));
-      if (s.question() !== null) await cancelQuestion(s);
+
+      if (s.question() !== null) {
+        await cancelQuestion(s);
+      }
+
       expect(s.open().schemaId).toBe(X.id);
       owes(s);
       await asks(s);
@@ -161,6 +176,7 @@ describe('another schema is opened while the refusal stands', () => {
   );
   it('the entry stayed, «Не сохранять», then back to X: refused, Z works on and nothing is written', async () => {
     const s = await room();
+
     await refused(s, 'files', 'the contracts are written');
     s.session.select(Z.id);
     await until(() => expect(s.question()).not.toBeNull());
@@ -168,6 +184,7 @@ describe('another schema is opened while the refusal stands', () => {
     await until(() => expect(s.open().schemaId).toBe(Z.id));
     s.st.mend();
     const from = s.st.log.length;
+
     s.session.select(X.id);
     await until(() =>
       expect(s.session.getSnapshot()).toMatchObject({ busy: false, loading: false }),
@@ -185,17 +202,23 @@ describe('a reversal: the contracts are first, the return of the sheet is refuse
     ),
   )('%s gone, %s: no half on the disk, then the whole pair', async (loss, edit) => {
     const s = await room();
+
     s.reverse();
     refuseSheet(s);
     const hook = atLook(s, async () => {
       await lose(s, loss);
-      if (edit === 'undone') undo(s);
+
+      if (edit === 'undone') {
+        undo(s);
+      }
     });
+
     await s.save();
     expect(hook.fired()).toBe(true);
     owes(s);
     expect([await s.w.has(X.file), await s.w.has(XC)]).toEqual([false, false]);
     const question = await s.leave();
+
     expect(question.linkedHalfSaved ?? false).toBe(false);
     await cancelQuestion(s);
     s.st.mend();
@@ -207,6 +230,7 @@ describe('a reversal: the contracts are first, the return of the sheet is refuse
     '%s gone, undone after the refusal, X came back from outside: it stays',
     async (loss) => {
       const s = await room();
+
       s.reverse();
       refuseSheet(s);
       atLook(s, () => lose(s, loss));
@@ -215,6 +239,7 @@ describe('a reversal: the contracts are first, the return of the sheet is refuse
       owes(s);
       await comesBack(s);
       const before = part(await s.w.snap(), [X.file, XC]);
+
       s.st.mend();
       await s.save();
       expect(part(await s.w.snap(), [X.file, XC])).toEqual(before);
@@ -228,6 +253,7 @@ describe('X is lost twice', () => {
     '%s gone again before the contracts of the return: unsaved, the next save puts it back',
     async (loss) => {
       const s = await room();
+
       s.retitle('t1');
       atLook(s, async () => {
         await lose(s, loss);
@@ -235,6 +261,7 @@ describe('X is lost twice', () => {
       });
       // look 1 finds the loss; the return of the sheet looks twice; look 4 is of the contracts
       const again = atLook(s, () => lose(s, loss), 4);
+
       await s.save();
       expect(again.fired()).toBe(true);
       owes(s);
@@ -247,12 +274,14 @@ describe('X is lost twice', () => {
     '%s gone once more after a save that put it back, with an edit undone again',
     async (loss) => {
       const s = await room();
+
       for (const title of ['t1', 't2']) {
         s.retitle(title);
         const hook = atLook(s, async () => {
           await lose(s, loss);
           undo(s);
         });
+
         await s.save();
         expect(hook.fired()).toBe(true);
         await whole(s);
@@ -267,12 +296,14 @@ describe('Y takes the place while the refusal stands', () => {
     LOSSES.flatMap((loss) => ([true, false] as const).map((undone) => [loss, undone] as const)),
   )('%s gone, undone: %s: X lies beside, Y is untouched', async (loss, undone) => {
     const s = await room();
+
     await refused(s, loss, undone ? 'the contracts are written' : null);
     await s.dropEntry();
     await s.w.put(X.file, text(schemaOf('sch_y', 'y')));
     await s.w.put(XC, text(contractsOf('sch_y')));
     await s.w.edit((all) => [...all, { id: 'sch_y', file: X.file, name: 'y' }]);
     const before = part(await s.w.snap(), [X.file, XC]);
+
     s.st.mend();
     await s.save();
     await whole(s, { file: 'schemas/x-2.json', title: undone ? 'loaded' : 't1' });
@@ -288,6 +319,7 @@ describe('another action while the refusal stands', () => {
     'D is deleted': (s) => s.session.remove(D.id),
     'X is renamed': (s) => s.session.rename(X.id, 'x'),
   };
+
   it.each(
     Object.keys(ACTIONS).flatMap((what) =>
       LOSSES.flatMap((loss) =>
@@ -296,14 +328,24 @@ describe('another action while the refusal stands', () => {
     ),
   )('%s; %s gone, the disk is well by then: %s', async (what, loss, mended) => {
     const s = await room();
+
     await refused(s, loss, 'the contracts are written');
-    if (mended) s.st.mend();
+
+    if (mended) {
+      s.st.mend();
+    }
+
     await ACTIONS[what]!(s);
     await until(() => expect(s.session.getSnapshot().busy).toBe(false));
     await until(() => expect(s.open().persistence.underWay()).toBeNull());
+
     // «Сохранено» only over a whole X
-    if (s.status() === 'saved') await whole(s);
-    else await asks(s);
+    if (s.status() === 'saved') {
+      await whole(s);
+    } else {
+      await asks(s);
+    }
+
     s.st.mend();
     await s.save();
     await whole(s);
@@ -317,6 +359,7 @@ describe('the files of X came back without its entry, and a rename of Z brings t
     ['the return was refused', false],
   ])('%s, the edit is undone: the sheet that came back stays', async (_n, written) => {
     const s = await room();
+
     if (written) {
       s.move(50);
       s.retitle('t1');
@@ -329,12 +372,16 @@ describe('the files of X came back without its entry, and a rename of Z brings t
         3,
       );
       await s.save();
-    } else await refused(s, 'whole', 'the contracts are written');
+    } else {
+      await refused(s, 'whole', 'the contracts are written');
+    }
+
     owes(s);
     s.st.mend();
     await comesBack(s);
     await s.dropEntry();
     const sheet = await s.w.get(X.file);
+
     expect(await s.session.rename(Z.id, 'New')).toEqual({ ok: true });
     await until(() => expect(s.open().persistence.underWay()).toBeNull());
     expect(await s.w.fileOf(X.id)).toBe(X.file);
@@ -343,6 +390,7 @@ describe('the files of X came back without its entry, and a rename of Z brings t
     expect(await s.w.get(X.file)).toBe(sheet);
     // the contracts that came with it are on the disk still: in their place or in a copy
     const all = await s.w.snap();
+
     expect(Object.values(all).some((content) => content.includes('"theirs"'))).toBe(true);
   });
 });

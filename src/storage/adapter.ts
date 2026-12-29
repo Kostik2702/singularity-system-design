@@ -89,13 +89,22 @@ export const compareCodeUnits = (a: string, b: string): number => {
 export function joinPath(...parts: string[]): string {
   const nonEmpty = parts.filter((part) => part !== '');
   const first = nonEmpty[0];
-  if (first === undefined) return '';
+
+  if (first === undefined) {
+    return '';
+  }
+
   const body = nonEmpty
     .join('/')
     .split('/')
     .filter((segment) => segment !== '')
     .join('/');
-  if (!first.startsWith('/')) return body;
+
+  if (!first.startsWith('/')) {
+    return body;
+  }
+
   const network = first.startsWith('//') && !first.startsWith('///');
+
   return `${network && body !== '' ? '//' : '/'}${body}`;
 }

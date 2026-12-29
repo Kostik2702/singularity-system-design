@@ -54,6 +54,7 @@ describe('the record of the open project', () => {
   it.each(['getItem', 'removeItem'] as const)('reports nothing when %s throws', (method) => {
     window.sessionStorage.setItem(OPEN_PROJECT_KEY, '/p/a');
     const errors = vi.spyOn(console, 'error');
+
     vi.spyOn(Storage.prototype, method).mockImplementation(() => {
       throw new Error('refused');
     });

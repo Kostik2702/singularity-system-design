@@ -87,6 +87,7 @@ function modelOf(type: string, contract: Contract) {
     { e1: [contract] },
   );
   const slice = createContractsSliceSnapshot(store, { kind: 'edge', edgeId: 'e1' })();
+
   return { store, model: buildListModel(slice)! };
 }
 
@@ -133,9 +134,11 @@ describe('строка списка: подпись, стрелки и теги 
     const { model } = modelOf(type, contract);
     const want = EXPECTED[type]!;
     const [row] = model.rows;
+
     expect(row!.steps[0]!.label).toBe(want.label);
     expect(row!.steps[0]!.dashed).toBe(want.dashed);
     expect(row!.steps[0]!.from).toBe(0);
+
     if (want.outcomes === null) {
       expect(row!.steps).toHaveLength(1);
     } else {
@@ -149,10 +152,13 @@ describe('строка списка: подпись, стрелки и теги 
     '$type: DOM строки показывает подпись и теги из ux.md',
     async ({ type, contract }) => {
       const { store } = modelOf(type, contract);
+
       mount(store, { kind: 'edge', edgeId: 'e1' });
       const want = EXPECTED[type]!;
       const row = await screen.findByTestId('contract-row');
+
       expect(within(row).getByText(want.label, { selector: 'span.font-mono' })).toBeTruthy();
+
       for (const tag of want.outcomes ?? []) {
         expect(within(row).getAllByText(tag.text).length).toBeGreaterThan(0);
       }
@@ -176,12 +182,14 @@ describe('строка списка: подпись, стрелки и теги 
           ],
         },
       );
+
       return {
         model: buildListModel(
           createContractsSliceSnapshot(store, { kind: 'edge', edgeId: 'e1' })(),
         ),
       };
     })();
+
     expect(model!.kind).toBe('queue');
     expect(model!.groups.map((g) => g.key)).toEqual(['publishes']);
     expect(model!.rows[0]!.steps).toHaveLength(1);
@@ -194,6 +202,7 @@ describe('строка списка: подпись, стрелки и теги 
       text: String(200 + i),
       tone: 'success' as const,
     }));
+
     expect(trimTags(tags)).toEqual({ shown: tags.slice(0, 6), hidden: 5 });
     expect(trimTags(tags.slice(0, 6)).hidden).toBe(0);
   });
@@ -207,18 +216,22 @@ describe('SSD-665: ключ строки уникален, синтетичес�
       { [edgeId]: records as Contract[] },
     );
     const model = buildListModel(createContractsSliceSnapshot(store, { kind: 'edge', edgeId })())!;
+
     return model.rows.map((r) => r.key);
   };
+
   const http = (id: string) => ({ id, form: 'http', method: 'GET', path: `/${id}` });
 
   it('[null, {id:"#0"}]: два разных ключа', () => {
     const keys = keysOf([null, http('#0')]);
+
     expect(keys).toHaveLength(2);
     expect(new Set(keys).size).toBe(2);
   });
 
   it('[{id:"#1"}, 0, {id:"#1x"}]: ключи уникальны, ключ строки с id остаётся «связь/id»', () => {
     const keys = keysOf([http('#1'), 0, http('#1x')]);
+
     expect(new Set(keys).size).toBe(3);
     expect(keys[0]).toBe('e1/#1');
     expect(keys[2]).toBe('e1/#1x');
@@ -227,12 +240,14 @@ describe('SSD-665: ключ строки уникален, синтетичес�
   it('несколько строк без id и любые id вида «#N», «#N…», «/…»: ключи уникальны', () => {
     const ids = ['#0', '#1', '#2', '#3', '#0x', '/#0', '#', ''];
     const keys = keysOf([null, 0, 'x', { form: 'http' }, ...ids.map((id) => http(id))]);
+
     expect(new Set(keys).size).toBe(keys.length);
   });
 
   it('ключ строки без id не начинается с «связь/», даже если id связи содержит «#» или «/»', () => {
     for (const edgeId of ['e1', 'e#1', 'e/1', 'e1/#0']) {
       const [noId, own] = keysOf([null, http('#0')], edgeId) as [string, string];
+
       expect(noId.startsWith(`${edgeId}/`)).toBe(false);
       expect(own).toBe(`${edgeId}/#0`);
     }
@@ -249,8 +264,10 @@ describe('SSD-668: два контракта связи с одним насто
     const model = buildListModel(
       createContractsSliceSnapshot(store, { kind: 'edge', edgeId: 'e1' })(),
     )!;
+
     return model.rows.map((r) => r.key);
   };
+
   const http = (id: string) => ({ id, form: 'http', method: 'GET', path: `/${id}` });
 
   it('[{id:"x"}, {id:"x"}]: первая «связь/x», вторая «связь#1»', () => {
@@ -259,12 +276,14 @@ describe('SSD-668: два контракта связи с одним насто
 
   it('[null, x, x]: ключи уникальны, первая строка с id сохраняет «связь/x»', () => {
     const keys = keysOf([null, http('x'), http('x')]);
+
     expect(new Set(keys).size).toBe(3);
     expect(keys[1]).toBe('e1/x');
   });
 
   it('три повтора id и «#N»-id рядом: ключи уникальны', () => {
     const keys = keysOf([http('x'), http('#2'), http('x'), http('x'), http('#2')]);
+
     expect(new Set(keys).size).toBe(5);
     expect(keys[0]).toBe('e1/x');
     expect(keys[1]).toBe('e1/#2');
@@ -276,6 +295,7 @@ describe('срез выборки: мемоизация', () => {
     const { store } = modelOf('http', FORMS[0]!.contract);
     const snap = createContractsSliceSnapshot(store, { kind: 'edge', edgeId: 'e1' });
     const first = snap();
+
     store.getState().dispatch({ type: 'moveNodes', moves: [{ id: 'a', x: 5, y: 5 }] } as never);
     expect(snap()).toBe(first);
     store.getState().dispatch({
@@ -295,6 +315,7 @@ describe('срез выборки: мемоизация', () => {
       'loading',
     );
     const slice = createContractsSliceSnapshot(store, { kind: 'edge', edgeId: 'e1' })();
+
     expect(slice.edges[0]!.contracts).toBeNull();
     expect(slice.edges[0]!.from.name).toBe('a');
   });
@@ -322,12 +343,15 @@ describe('код вида: без выбора по форме, ключи пе�
     const key = `['"\\x60](http|grpc|websocket|async|data|generic)['"\\x60]`;
     const comparison = new RegExp(`[=!]==?\\s*${key}|${key}\\s*[=!]==?`, 'g');
     const found: Record<string, number> = {};
+
     for (const { f, text } of sources) {
       for (const m of text.matchAll(comparison)) {
         const id = `${f} ${m[1] ?? m[2]}`;
+
         found[id] = (found[id] ?? 0) + 1;
       }
     }
+
     expect(Object.entries(found).filter(([id, n]) => n > (KNOWN[id] ?? 0))).toEqual([]);
     // контроль: поиск находит существующее сравнение
     expect(found['rows.ts async']).toBe(1);
@@ -337,20 +361,31 @@ describe('код вида: без выбора по форме, ключи пе�
     const flat = new Set<string>();
     const walk = (o: object, p = '') => {
       for (const [k, v] of Object.entries(o)) {
-        if (typeof v === 'object') walk(v, `${p}${k}.`);
-        else flat.add(`${p}${k}`.replace(/_(one|other)$/, ''));
+        if (typeof v === 'object') {
+          walk(v, `${p}${k}.`);
+        } else {
+          flat.add(`${p}${k}`.replace(/_(one|other)$/, ''));
+        }
       }
     };
+
     walk(en);
     const missing: string[] = [];
+
     for (const { f, text } of sources) {
       for (const m of text.matchAll(/\bt\(\s*'([a-zA-Z0-9_.]+)'(?!\s*,\s*\{\s*ns:)/g)) {
-        if (!flat.has(m[1]!)) missing.push(`${f}: ${m[1]}`);
+        if (!flat.has(m[1]!)) {
+          missing.push(`${f}: ${m[1]}`);
+        }
       }
+
       for (const m of text.matchAll(/'((?:section|block|example|form|empty|flow)\.[a-zA-Z]+)'/g)) {
-        if (!flat.has(m[1]!)) missing.push(`${f}: ${m[1]}`);
+        if (!flat.has(m[1]!)) {
+          missing.push(`${f}: ${m[1]}`);
+        }
       }
     }
+
     expect(missing).toEqual([]);
   });
 });
@@ -388,12 +423,14 @@ describe('счётчик: склонения для 0, 1, 2, 5, 11, 21, 22, 101 
       '101 контракт',
     ],
   };
+
   it.each(['en', 'ru', 'uk'])('%s', async (lng) => {
     i18n.addResourceBundle('en', 'contracts', en, true, true);
     i18n.addResourceBundle('ru', 'contracts', ru, true, true);
     i18n.addResourceBundle('uk', 'contracts', uk, true, true);
     await i18n.changeLanguage(lng);
     const t = i18n.getFixedT(lng, 'contracts') as unknown as (k: string, o: object) => string;
+
     expect([0, 1, 2, 5, 11, 21, 22, 101].map((count) => t('count', { count }))).toEqual(
       EXPECT[lng],
     );
@@ -408,12 +445,14 @@ describe('счётчик предупреждений: склонения (SSD-5
     uk: ['1 попередження', '2 попередження', '5 попереджень', '21 попередження'],
   };
   const COUNTS = [1, 2, 5, 21];
+
   it.each(['en', 'ru', 'uk'])('%s', async (lng) => {
     i18n.addResourceBundle('en', 'contracts', en, true, true);
     i18n.addResourceBundle('ru', 'contracts', ru, true, true);
     i18n.addResourceBundle('uk', 'contracts', uk, true, true);
     await i18n.changeLanguage(lng);
     const t = i18n.getFixedT(lng, 'contracts') as unknown as (k: string, o: object) => string;
+
     expect(
       COUNTS.slice(0, EXPECT[lng]!.length).map((count) => t('warningCount', { count })),
     ).toEqual(EXPECT[lng]);
@@ -434,8 +473,10 @@ describe('repeated id of a queue message: each row is its own record (SSD-820)',
       selection === 'edge'
         ? ({ kind: 'edge', edgeId: 'e1' } as const)
         : ({ kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] } as const);
+
     return buildListModel(createContractsSliceSnapshot(store, sel)())!;
   };
+
   const groupsOf = (model: ReturnType<typeof listOf>) =>
     model.groups.map((g) => [g.key, g.rows.map((r) => r.index)]);
 
@@ -452,6 +493,7 @@ describe('repeated id of a queue message: each row is its own record (SSD-820)',
 
   it('a record of another form takes no role from the repeat that shares its id', () => {
     const other = { id: 'x', form: 'http', method: 'GET', path: '/a' } as Contract;
+
     expect(groupsOf(listOf([other, msg('x', 'F1')]))).toEqual([
       ['publishes', [1]],
       ['other', [0]],
@@ -463,6 +505,7 @@ describe('repeated id of a queue message: each row is its own record (SSD-820)',
       listOf(rows)
         .rows.filter((r) => r.duplicateMessage)
         .map((r) => r.index);
+
     expect(marked([msg('x', 'F1'), msg('x', 'F2'), msg('y', 'F2')])).toEqual([1, 2]);
     expect(marked([msg('x', 'F1'), msg('x', 'F2')])).toEqual([]);
   });
@@ -472,6 +515,7 @@ describe('repeated id of a queue message: each row is its own record (SSD-820)',
       msg('x', 'F1'),
       msg('x', 'F2'),
     ]);
+
     expect(
       model.rows.map((r) => [r.key, r.index, r.description.title, r.steps[0]!.label, r.peer]),
     ).toEqual([

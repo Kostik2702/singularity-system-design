@@ -34,6 +34,7 @@ const W = 'Flow 3';
 const V = 'Flow 4';
 
 let errors: string[] = [];
+
 test.beforeEach(({ page }) => {
   errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -45,15 +46,19 @@ const choose = async (page: Page, name: string) => {
   await expect.poll(() => openOrNone(page), { timeout: 10_000 }).toBe(name);
   await expect(page.locator('main [inert]')).toHaveCount(0);
 };
+
 const texts = async (page: Page) => (await disk(page)).texts;
+
 /** Файлы схем, чей текст изменился (или появился) после `act`. */
 async function changed(page: Page, act: () => Promise<unknown>, until: () => Promise<boolean>) {
   const before = await texts(page);
+
   await act();
   await expect.poll(until, { timeout: 10_000 }).toBe(true);
   await expectState(page, 'saved', 10_000);
   await pause(page, 250);
   const after = await texts(page);
+
   return {
     files: Object.keys(after).filter((name) => after[name] !== before[name]),
     gone: Object.keys(before).filter((name) => !(name in after)),
@@ -90,16 +95,23 @@ const WAYS: Record<string, [string, (page: Page) => Promise<void>]> = {
   'три смены подряд': [
     Y,
     async (page) => {
-      for (const name of [Y, V, Y]) await choose(page, name);
+      for (const name of [Y, V, Y]) {
+        await choose(page, name);
+      }
     },
   ],
   'три смены, не дожидаясь': [
     Y,
     async (page) => {
-      for (const name of [V, W, Y])
+      for (const name of [V, W, Y]) {
         await schemaItem(page, name).getByText(name, { exact: true }).click();
+      }
+
       await pause(page, 1500);
-      if ((await openOrNone(page)) !== Y) await choose(page, Y);
+
+      if ((await openOrNone(page)) !== Y) {
+        await choose(page, Y);
+      }
     },
   ],
   '«Контракты» и назад': [
@@ -125,8 +137,8 @@ const WAYS: Record<string, [string, (page: Page) => Promise<void>]> = {
   ],
 };
 
-for (const ms of [0, 120])
-  for (const [way, [open, go]] of Object.entries(WAYS))
+for (const ms of [0, 120]) {
+  for (const [way, [open, go]] of Object.entries(WAYS)) {
     test(`${ms} мс, ${way}: каждое действие колонки и шапки только в открытой`, async ({
       page,
     }) => {
@@ -212,6 +224,7 @@ for (const ms of [0, 120])
       await tid(page, 'export-run').click();
       await expect(tid(page, 'export-result')).toBeVisible({ timeout: 15_000 });
       const written = await tid(page, 'export-result').innerText();
+
       // файл выгрузки назван по файлу схемы
       expect(written.trim()).toBe(
         (await fileOf(page, open)).replace(/^schemas\/(.*)\.json$/, '$1.md'),
@@ -225,7 +238,9 @@ for (const ms of [0, 120])
         await page.keyboard.type(to);
         await page.keyboard.press('Enter');
       };
+
       const listed = (name: string) => async () => (await disk(page)).names.includes(name);
+
       expect(await changed(page, rename(other, 'Other'), listed('Other'))).toEqual({
         files: ['Other'],
         gone: [other],
@@ -262,6 +277,8 @@ for (const ms of [0, 120])
       await expect.poll(() => openOrNone(page)).toBe('Last');
       expect(await nodes(page).count()).toBe(0);
     });
+  }
+}
 
 test('проект закрыли и открыли другой: из колонки прежнего ничего не осталось', async ({
   page,
@@ -274,16 +291,21 @@ test('проект закрыли и открыли другой: из коло�
       nodes: { path: string; data?: string }[];
     };
     const root = snap.nodes.find((n) => n.path.endsWith('/project.json'))!.path.slice(0, -13);
+
     for (const n of snap.nodes.filter((e) => e.path === root || e.path.startsWith(`${root}/`))) {
       const copy = { ...n, path: `${root}-two${n.path.slice(root.length)}` };
+
       if (n.path.endsWith('/project.json')) {
         const manifest = JSON.parse(atob(n.data!)) as { id: string; name: string };
+
         manifest.id = 'prj_two';
         manifest.name = 'Second';
         copy.data = btoa(JSON.stringify(manifest));
       }
+
       snap.nodes.push(copy);
     }
+
     sessionStorage.setItem(key, JSON.stringify(snap));
   });
   await reloadToProjects(page);

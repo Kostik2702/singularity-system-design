@@ -26,8 +26,10 @@ const count = () => screen.getByTestId('contracts-entry-count');
 describe('ContractsEntry', () => {
   it('shows the number of the index in the name and in the pill, and opens the edge', () => {
     const onOpen = vi.fn();
+
     render(<ContractsEntry entry={edge(3)} onOpen={onOpen} />);
     const button = screen.getByRole('button', { name: 'Contracts (3)' });
+
     expect(count().textContent).toBe('3');
     expect(count().getAttribute('aria-hidden')).toBe('true');
     fireEvent.click(button);
@@ -52,6 +54,7 @@ describe('ContractsEntry', () => {
   ] as const)('blocked %s: "!" instead of the number, the name says why', (blocked, tone) => {
     render(<ContractsEntry entry={edge(2)} blocked={blocked} onOpen={vi.fn()} />);
     const button = screen.getByTestId('contracts-entry');
+
     expect(button.getAttribute('aria-label')).toBe('Contracts (2): contracts file unavailable');
     expect(button.getAttribute('title')).toBe('Contracts (2): contracts file unavailable');
     expect(count().textContent).toBe('!');
@@ -60,8 +63,10 @@ describe('ContractsEntry', () => {
 
   it('the chain button names both ends and the queue, and opens the chain', () => {
     const onOpen = vi.fn();
+
     render(<ContractsEntry entry={chain} onOpen={onOpen} />);
     const button = screen.getByRole('button', { name: 'Contracts Orders ⇄ Billing via Kafka' });
+
     expect(
       screen.getByText('Only messages one of them publishes and the other reads.'),
     ).toBeTruthy();
@@ -79,6 +84,7 @@ describe('ContractsEntry', () => {
       render(<ContractsEntry entry={chain} blocked={blocked} onOpen={vi.fn()} />);
       const button = screen.getByTestId('contracts-entry');
       const name = 'Contracts Orders ⇄ Billing via Kafka: contracts file unavailable';
+
       expect(button.getAttribute('aria-label')).toBe(name);
       expect(button.getAttribute('title')).toBe(name);
       expect(count().textContent).toBe('!');
@@ -90,6 +96,7 @@ describe('ContractsEntry', () => {
   it('not blocked chain: no pill, no title, the plain name', () => {
     render(<ContractsEntry entry={chain} blocked={null} onOpen={vi.fn()} />);
     const button = screen.getByTestId('contracts-entry');
+
     expect(button.getAttribute('aria-label')).toBe('Contracts Orders ⇄ Billing via Kafka');
     expect(button.hasAttribute('title')).toBe(false);
     expect(screen.queryByTestId('contracts-entry-count')).toBeNull();
@@ -97,6 +104,7 @@ describe('ContractsEntry', () => {
 
   it('a blocked chain still opens the chain', () => {
     const onOpen = vi.fn();
+
     render(<ContractsEntry entry={chain} blocked="danger" onOpen={onOpen} />);
     fireEvent.click(screen.getByTestId('contracts-entry'));
     expect(onOpen).toHaveBeenCalledWith({ kind: 'chain', queueId: 'q', edges: ['e2', 'e3'] });
@@ -110,6 +118,7 @@ describe('ContractsEntry', () => {
 
   it('nothing to open: nothing is drawn', () => {
     const { container } = render(<ContractsEntry entry={{ kind: 'none' }} onOpen={vi.fn()} />);
+
     expect(container.innerHTML).toBe('');
   });
 
@@ -119,6 +128,7 @@ describe('ContractsEntry', () => {
       await setLanguage(lang);
       render(<ContractsEntry entry={edge(4)} onOpen={vi.fn()} />);
       const name = screen.getByTestId('contracts-entry').getAttribute('aria-label') ?? '';
+
       expect(name).toContain('4');
       expect(name).not.toMatch(/contracts\.|\{\{/);
     },

@@ -26,6 +26,7 @@ import { CLOCK_1, CLOCK_2, createDiskBackend, json, type Backend } from './suppo
 // подставной плагин fs ставит команды Tauri на window, а в окружении node его нет
 vi.hoisted(() => {
   const root = globalThis as { window?: unknown };
+
   root.window ??= globalThis;
 });
 vi.mock(
@@ -54,8 +55,13 @@ const docOf = (id: string, label = LABEL): Record<string, unknown> => ({
 /** Вставляет байты сразу после первого вхождения `marker`. */
 function insertAfter(bytes: Buffer, marker: string, extra: Buffer): Buffer {
   const at = bytes.indexOf(marker);
-  if (at < 0) throw new Error(`no "${marker}" in the fixture`);
+
+  if (at < 0) {
+    throw new Error(`no "${marker}" in the fixture`);
+  }
+
   const cut = at + Buffer.byteLength(marker);
+
   return Buffer.concat([bytes.subarray(0, cut), extra, bytes.subarray(cut)]);
 }
 
@@ -88,6 +94,7 @@ describe('renameSchema on a real disk', () => {
     backend = await createDiskBackend();
     const made = unwrap(await createProject(backend.adapter, backend.root, 'Chat', CLOCK_1));
     const created = unwrap(await createSchema(backend.adapter, made, 'Alpha', CLOCK_1));
+
     id = created.schema.id;
     manifest = path.join(made.dir, 'project.json');
     file = path.join(made.dir, 'schemas/alpha.json');
@@ -115,6 +122,7 @@ describe('renameSchema on a real disk', () => {
       refusal: 'the write of project.json fails',
       run: () => {
         storage.failOn('writeText', manifest);
+
         return rename('Renamed');
       },
       error: () => ({ code: 'io', path: manifest, storageCode: 'io' }),
@@ -127,6 +135,7 @@ describe('renameSchema on a real disk', () => {
         await expect(fs.writeFile(path.join(project.dir, 'probe'), '')).rejects.toMatchObject({
           code: 'EACCES',
         });
+
         return rename('Renamed');
       },
       error: () => ({ code: 'io', path: manifest, storageCode: 'io' }),
@@ -136,9 +145,11 @@ describe('renameSchema on a real disk', () => {
       run: async () => {
         const parked = storage.hold('writeText', file);
         const renaming = rename('Renamed');
+
         await parked.reached;
         await fs.writeFile(manifest, '{bad');
         parked.release();
+
         return renaming;
       },
       error: () => ({ code: 'manifest_unreadable', reason: 'corrupt', path: manifest }),
@@ -148,6 +159,7 @@ describe('renameSchema on a real disk', () => {
   describe.each(REFUSALS)('$refusal', ({ run, error }) => {
     it.each(FILES)('a schema file with $file is put back byte for byte', async ({ make }) => {
       const original = make(id);
+
       await fs.writeFile(file, original);
 
       const result = await run();
@@ -179,6 +191,7 @@ describe('renameSchema on a real disk', () => {
 
   it.each(FILES)('a rename that succeeds, $file: valid UTF-8 without a BOM', async (entry) => {
     const original = entry.make(id);
+
     await fs.writeFile(file, original);
 
     unwrap(await rename('Renamed'));
@@ -190,9 +203,11 @@ describe('renameSchema on a real disk', () => {
     const label = original.includes(Buffer.concat([Buffer.from('Сер'), BROKEN]))
       ? 'Сер\uFFFD\uFFFD(вис'
       : LABEL;
+
     expect(json(text)).toEqual({ ...docOf(id, label), name: 'Renamed' });
     expect(writesOn(file)).toEqual(['writeText']);
     const reopened = unwrap(await openProject(storage, project.dir));
+
     expect(reopened.manifest.schemas.map((schema) => schema.name)).toEqual(['Renamed']);
     expect(unwrap(await loadSchema(storage, reopened, id)).name).toBe('Renamed');
   });
@@ -203,6 +218,7 @@ describe('renameSchema on a real disk', () => {
     ['invalid bytes outside a string', () => insertAfter(plain(id), '{', BROKEN)],
   ])('%s: corrupt, ahead of a broken project.json, nothing written', async (_file, make) => {
     const original = make();
+
     await fs.writeFile(file, original);
     await fs.writeFile(manifest, '{bad');
 
@@ -237,6 +253,7 @@ const STANDS: { name: string; create: () => Promise<Stand> }[] = [
     name: 'tauri',
     create: async () => {
       fake.reset();
+
       return {
         adapter: createTauriStorage(),
         root: '/work',
@@ -252,6 +269,7 @@ const STANDS: { name: string; create: () => Promise<Stand> }[] = [
     name: 'node fs',
     create: async () => {
       const backend = await createDiskBackend(new NodeFsAdapter());
+
       return {
         adapter: backend.adapter,
         root: backend.root,
@@ -277,6 +295,7 @@ describe.each(STANDS)('renameSchema on the $name adapter', ({ name: adapterName,
     stand = await create();
     const made = unwrap(await createProject(stand.adapter, stand.root, 'Chat', CLOCK_1));
     const created = unwrap(await createSchema(stand.adapter, made, 'Alpha', CLOCK_1));
+
     project = created.project;
     id = created.schema.id;
     file = stand.adapter.join(project.dir, 'schemas/alpha.json');
@@ -307,6 +326,7 @@ describe.each(STANDS)('renameSchema on the $name adapter', ({ name: adapterName,
       code: 'not_found',
       apply: async () => {
         const folder = stand.adapter.join(project.dir, 'schemas');
+
         await stand.adapter.remove(folder);
         await stand.adapter.writeText(folder, 'x');
       },
@@ -349,6 +369,7 @@ describe.each(STANDS)('renameSchema on the $name adapter', ({ name: adapterName,
 
     beforeEach(async () => {
       const text = JSON.stringify(docOf(id, label));
+
       expect(text.length).toBeGreaterThan(SLICED_ABOVE_CHARS);
       original = Buffer.concat([BOM, Buffer.from(text)]);
       await stand.adapter.writeBytes(file, original);
@@ -376,9 +397,13 @@ describe.each(STANDS)('renameSchema on the $name adapter', ({ name: adapterName,
       // третье чтение файла — начало второго переименования: к нему откат первого уже закончен (второе — перед откатом)
       let reads = 0;
       const onThirdRead = (at: string) => {
-        if (at === file && ++reads === 3) restored = isOriginal();
+        if (at === file && ++reads === 3) {
+          restored = isOriginal();
+        }
+
         return false;
       };
+
       storage.failOn('readText', onThirdRead);
       storage.failOn('readBytes', onThirdRead);
 
@@ -400,6 +425,7 @@ describe.each(STANDS)('renameSchema on the $name adapter', ({ name: adapterName,
 
     it('two renames at once, the second is rolled back: the file keeps what the first wrote', async () => {
       let writes = 0;
+
       storage.failOn('writeText', (at) => at === manifest && ++writes === 2);
 
       const [first, second] = await Promise.all([rename('One'), rename('Two')]);

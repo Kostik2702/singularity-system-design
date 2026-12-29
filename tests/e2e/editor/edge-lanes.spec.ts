@@ -31,8 +31,10 @@ async function samples(page: Page, id: string, n: number): Promise<Pt[]> {
   return lineOf(page, id).evaluate((el, count) => {
     const p = el as unknown as SVGPathElement;
     const total = p.getTotalLength();
+
     return Array.from({ length: count }, (_, i) => {
       const q = p.getPointAtLength((total * i) / (count - 1));
+
       return { x: q.x, y: q.y };
     });
   }, n);
@@ -43,14 +45,18 @@ async function gap(page: Page, a: string, b: string): Promise<number> {
   const pa = (await samples(page, a, 41)).slice(8, 33);
   const pb = await samples(page, b, 801);
   const ds = pa.map((p) => Math.min(...pb.map((q) => Math.hypot(p.x - q.x, p.y - q.y))));
+
   ds.sort((x, y) => x - y);
+
   return ds[Math.floor(ds.length / 2)]!;
 }
 
 async function newEdge(page: Page, before: string[]): Promise<string> {
   const now = (await snapshot(page)).edges.map((e) => e.id);
   const added = now.filter((id) => !before.includes(id));
+
   expect(added, 'ровно одна новая связь').toHaveLength(1);
+
   return added[0]!;
 }
 
@@ -73,31 +79,50 @@ const overlap = (a: Box, b: Box): boolean =>
 
 async function expectLabelsApart(page: Page, list: string[]): Promise<Box[]> {
   const boxes: Box[] = [];
+
   for (const id of list) {
     await expect(edgeLabel(page, id)).toBeVisible();
     boxes.push((await edgeLabel(page, id).boundingBox())!);
   }
-  for (let i = 0; i < boxes.length; i++)
-    for (let j = i + 1; j < boxes.length; j++)
+
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
       expect(overlap(boxes[i]!, boxes[j]!), `подписи ${list[i]} и ${list[j]} не пересекаются`).toBe(
         false,
       );
+    }
+  }
+
   // контроль предиката: подпись пересекает саму себя
   expect(overlap(boxes[0]!, boxes[0]!)).toBe(true);
+
   return boxes;
 }
 
 async function expectLanes(page: Page, list: string[]): Promise<Record<string, string>> {
   const ds: Record<string, string> = {};
-  for (const id of list) ds[id] = await dOf(page, id);
+
+  for (const id of list) {
+    ds[id] = await dOf(page, id);
+  }
+
   expect(new Set(Object.values(ds)).size, 'у каждой связи пары своя линия').toBe(list.length);
   const gaps: number[] = [];
-  for (let i = 0; i < list.length; i++)
-    for (let j = i + 1; j < list.length; j++) gaps.push(await gap(page, list[i]!, list[j]!));
+
+  for (let i = 0; i < list.length; i++) {
+    for (let j = i + 1; j < list.length; j++) {
+      gaps.push(await gap(page, list[i]!, list[j]!));
+    }
+  }
+
   gaps.sort((a, b) => a - b);
   expect(gaps[0]!, 'соседние полосы на шаг сетки').toBeCloseTo(GRID, 0);
+
   // полосы стоят ровно на шагах сетки: 12, 24, ...
-  for (const g of gaps) expect(Math.abs(g / GRID - Math.round(g / GRID))).toBeLessThan(0.05);
+  for (const g of gaps) {
+    expect(Math.abs(g / GRID - Math.round(g / GRID))).toBeLessThan(0.05);
+  }
+
   return ds;
 }
 
@@ -105,6 +130,7 @@ async function twoNodes(page: Page) {
   await openEmptySheet(page, 'Chat', '/?storage=session');
   const a = await place(page, 'client', 300, 300, 'Alpha');
   const b = await place(page, 'service', 750, 300, 'Beta');
+
   return { a, b };
 }
 
@@ -113,17 +139,20 @@ test.describe.configure({ timeout: 90_000 });
 
 test('L1: одиночная связь — линия как до SSD-355 (прямая и Z)', async ({ page }) => {
   const { a, b } = await twoNodes(page);
+
   await connect(page, a, 'right', b, 'left');
   await expect(edges(page)).toHaveCount(1);
   const [e1] = await ids(page);
   const straight = await dOf(page, e1!);
   const bb = (await b.boundingBox())!;
+
   await page.mouse.move(bb.x + bb.width / 2, bb.y + 10);
   await page.mouse.down();
   await page.mouse.move(bb.x + bb.width / 2, bb.y + 130, { steps: 8 });
   await page.mouse.up();
   await blank(page);
   const z = await dOf(page, e1!);
+
   // эталоны сняты на BASE 0678884 (до SSD-355) тем же сценарием
   expect(straight).toBe('M394 296L654 296');
   expect(z).toBe('M394 296L 519,296Q 524,296 524,301L 524,399Q 524,404 529,404L654 404');
@@ -133,18 +162,22 @@ test('L2: пара из двух связей разных типов: поло�
   page,
 }) => {
   const { a, b } = await twoNodes(page);
+
   await connect(page, a, 'right', b, 'left');
   await expect(edges(page)).toHaveCount(1);
   const e1 = (await ids(page))[0]!;
   const alone = await dOf(page, e1);
+
   await selectEdge(page, a, e1);
   await setType(page, 'HTTP');
   await blank(page);
   await connect(page, a, 'right', b, 'left');
   await expect(edges(page)).toHaveCount(2);
   const e2 = await newEdge(page, [e1]);
+
   await blank(page);
   const pair = await expectLanes(page, [e1, e2]);
+
   expect(pair[e1], 'первая связь пары сдвинута').not.toBe(alone);
   await expectLabelsApart(page, [e1, e2]);
 
@@ -172,8 +205,10 @@ test('L2: пара из двух связей разных типов: поло�
   const mid = (await samples(page, e2, 41))[14]!;
   const at = await lineOf(page, e2).evaluate((el, p) => {
     const m = (el as unknown as SVGPathElement).getScreenCTM()!;
+
     return { x: p.x * m.a + p.y * m.c + m.e, y: p.x * m.b + p.y * m.d + m.f };
   }, mid);
+
   await page.mouse.dblclick(at.x, at.y);
   await expect.poll(() => dOf(page, e2)).not.toBe(pair[e2]);
   await expect.poll(() => dOf(page, e1)).toBe(alone);
@@ -183,41 +218,52 @@ test('L3: три связи пары — два типа и встречная; 
   page,
 }) => {
   const { a, b } = await twoNodes(page);
+
   await connect(page, a, 'right', b, 'left');
   await expect(edges(page)).toHaveCount(1);
   const e1 = (await ids(page))[0]!;
+
   await selectEdge(page, a, e1);
   await setType(page, 'HTTP');
   await blank(page);
   await connect(page, a, 'right', b, 'left');
   await expect(edges(page)).toHaveCount(2);
   const e2 = await newEdge(page, [e1]);
+
   await blank(page);
   await connect(page, b, 'left', a, 'right');
   await expect(edges(page)).toHaveCount(3);
   const e3 = await newEdge(page, [e1, e2]);
+
   await blank(page);
   await expectLanes(page, [e1, e2, e3]);
   await expectLabelsApart(page, [e1, e2, e3]);
 
   // Z: узел Beta ниже на 120 px — средняя нога вертикальная
   const bb = (await b.boundingBox())!;
+
   await page.mouse.move(bb.x + bb.width / 2, bb.y + 10);
   await page.mouse.down();
   await page.mouse.move(bb.x + bb.width / 2, bb.y + 130, { steps: 8 });
   await page.mouse.up();
   await blank(page);
   const zds = await expectLanes(page, [e1, e2, e3]);
+
   await expectLabelsApart(page, [e1, e2, e3]);
 
   await runExport(page, 'Текущая схема', 'svg');
   await runExport(page, 'Текущая схема', 'png');
   const svg = await writtenFiles(page, '.svg');
   const png = await writtenFiles(page, '.png');
+
   expect(svg).toHaveLength(1);
   expect(png).toHaveLength(1);
   const text = asText(svg[0]!);
   const inSvg = [...text.matchAll(/ d="([^"]+)"/g)].map((m) => m[1]!);
-  for (const id of [e1, e2, e3]) expect(inSvg, `линия ${id} в SVG`).toContain(zds[id]);
+
+  for (const id of [e1, e2, e3]) {
+    expect(inSvg, `линия ${id} в SVG`).toContain(zds[id]);
+  }
+
   expect(new Set([e1, e2, e3].map((id) => zds[id])).size).toBe(3);
 });

@@ -44,6 +44,7 @@ export async function openGallery(page: Page, theme: Theme): Promise<void> {
   // Атрибут data-theme галерея сама не ставит: нужная тема задаётся переключением туда и обратно,
   // потому что выбор уже выбранного значения событие не порождает.
   const other: Theme = theme === 'dark' ? 'light' : 'dark';
+
   await switcher.getByRole('radio', { name: other }).click();
   await switcher.getByRole('radio', { name: theme }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
@@ -58,8 +59,10 @@ export async function openLive(page: Page, theme: Theme): Promise<void> {
   await openGallery(page, theme);
   await page.evaluate(async (url) => {
     const mod = await import(/* @vite-ignore */ url);
+
     document.body.replaceChildren();
     const container = document.createElement('div');
+
     document.body.append(container);
     mod.mountLive(container);
   }, harnessUrl);
@@ -72,6 +75,7 @@ export async function axeScan(page: Page) {
   const blocking = results.violations.filter(
     (v) => v.impact === 'serious' || v.impact === 'critical',
   );
+
   return { results, blocking };
 }
 
@@ -86,6 +90,7 @@ export const describeViolations = (
 export async function focusLook(el: Locator): Promise<string> {
   return el.evaluate((node) => {
     const s = getComputedStyle(node);
+
     return [
       `outline:${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor} off ${s.outlineOffset}`,
       `shadow:${s.boxShadow}`,
@@ -101,6 +106,7 @@ export async function hasFocusIndicator(el: Locator): Promise<boolean> {
     const s = getComputedStyle(node);
     const outline = s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0;
     const shadow = s.boxShadow !== 'none' && s.boxShadow !== '';
+
     return outline || shadow;
   });
 }
@@ -115,12 +121,21 @@ export async function tabTo(
   options: { from?: Locator; limit?: number } = {},
 ): Promise<number> {
   const limit = options.limit ?? 150;
-  if (options.from) await options.from.click();
-  else await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
+  if (options.from) {
+    await options.from.click();
+  } else {
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  }
+
   for (let i = 1; i <= limit; i++) {
     await page.keyboard.press('Tab');
-    if (await target.evaluate((node) => node === document.activeElement)) return i;
+
+    if (await target.evaluate((node) => node === document.activeElement)) {
+      return i;
+    }
   }
+
   throw new Error(`Tab не дошёл до элемента за ${limit} нажатий`);
 }
 
@@ -132,11 +147,13 @@ export const captionOf = (page: Page, label: string): Locator =>
 export async function countClicks(el: Locator): Promise<() => Promise<number>> {
   await el.evaluate((node) => {
     const w = node as HTMLElement & { __clicks?: number };
+
     w.__clicks = 0;
     node.addEventListener('click', () => {
       w.__clicks = (w.__clicks ?? 0) + 1;
     });
   });
+
   return () => el.evaluate((node) => (node as HTMLElement & { __clicks?: number }).__clicks ?? -1);
 }
 
@@ -147,6 +164,7 @@ export async function countClicks(el: Locator): Promise<() => Promise<number>> {
 export async function outlineVisible(el: Locator): Promise<boolean> {
   return el.evaluate((node) => {
     const s = getComputedStyle(node);
+
     return s.outlineStyle === 'solid' && parseFloat(s.outlineWidth) >= 2;
   });
 }

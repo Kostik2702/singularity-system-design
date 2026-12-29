@@ -82,6 +82,7 @@ describe('queueEndOf, queueRole, directionFor', () => {
       for (const direction of ['forward', 'backward'] as const) {
         expect(directionFor(queueRole(direction, end), end)).toBe(direction);
       }
+
       for (const role of ['publishes', 'reads'] as const) {
         expect(queueRole(directionFor(role, end), end)).toBe(role);
       }
@@ -98,6 +99,7 @@ describe('queueMessages', () => {
       in: [msg('c2', 'OrderCreated', 'forward', { channel: 'orders', ...created })],
     });
     const groups = queueMessages(graph, doc, 'orders');
+
     expect(groups).toEqual([
       {
         key: { queueId: 'orders', channel: 'orders', name: 'OrderCreated' },
@@ -129,6 +131,7 @@ describe('queueMessages', () => {
       ],
     });
     const groups = queueMessages(graph, doc, 'orders');
+
     expect(groups.map((g) => [g.key.name, g.copies.length, g.conflict])).toEqual([
       ['M', 2, false],
       ['N', 2, false],
@@ -142,6 +145,7 @@ describe('queueMessages', () => {
       pay: [msg('c3', 'M', 'forward', { description: 'two' })],
     });
     const groups = queueMessages(graph, doc, 'orders');
+
     expect(groups.map((g) => [g.copies.map((c) => c.contractId), g.conflict])).toEqual([
       [['c1'], true],
       [['c2', 'c3'], true],
@@ -154,6 +158,7 @@ describe('queueMessages', () => {
       in: [msg('c2', 'M', 'forward', { channel: 'b' })],
     });
     const groups = queueMessages(graph, doc, 'orders');
+
     expect(groups.map((g) => g.copies.length)).toEqual([1, 1, 1]);
     expect(groups.some((g) => g.conflict)).toBe(false);
   });
@@ -176,6 +181,7 @@ describe('queueMessages', () => {
       ghost: [msg('c8', 'M', 'forward')],
     });
     const groups = queueMessages(graph, doc, 'orders');
+
     expect(groups.flatMap((g) => g.copies.map((c) => c.contractId))).toEqual(['c1']);
     expect(
       queueMessages(graph, doc, 'audit').flatMap((g) => g.copies.map((c) => c.contractId)),
@@ -184,6 +190,7 @@ describe('queueMessages', () => {
 
   it('the type of the edge does not matter: a message stays a member after Async → HTTP (А-03)', () => {
     const doc = docOf({ pay: [msg('c1', 'M', 'forward')], in: [msg('c2', 'M', 'forward')] });
+
     expect(queueMessages(graph, doc, 'orders')[0]!.copies.map((c) => c.contractId)).toEqual([
       'c2',
       'c1',
@@ -201,6 +208,7 @@ describe('queueMessages', () => {
         msg('f', 'B', 'forward'),
       ],
     });
+
     expect(queueMessages(graph, doc, 'orders').map((g) => g.copies[0]!.contractId)).toEqual([
       'f',
       'c',
@@ -236,6 +244,7 @@ describe('queueMessages', () => {
           { [block]: [field('p_a'), field('p_b', { name: 'x' })] },
           { [block]: [field('q_a'), field('q_b', { name: 'x' })] },
         );
+
         expect(groups.map((g) => [g.copies.length, g.conflict])).toEqual([[2, false]]);
       },
     );
@@ -245,6 +254,7 @@ describe('queueMessages', () => {
         out: [msg('c1', 'M', 'forward', { payload: [field('p_a')] })],
         in: [msg('c2', 'M', 'forward', { payload: [field('q_a')] })],
       });
+
       expect(usageCount(graph, doc, 'out', 'c1')).toBe(2);
       expect(queueGroupOf(graph, doc, 'in', 'c2')!.copies).toHaveLength(2);
     });
@@ -252,10 +262,12 @@ describe('queueMessages', () => {
     it('ids inside nested lists of parts do not count either', () => {
       const reply = (id: string, h: string) => [{ id, status: 200, headers: [field(h)] }];
       const groups = two({ replies: reply('r1', 'h1') }, { replies: reply('r2', 'h2') });
+
       expect(groups.map((g) => [g.copies.length, g.conflict])).toEqual([[2, false]]);
     });
 
     const base = () => ({ payload: [field('p'), field('p2', { name: 'x' })], description: 'd' });
+
     it.each([
       [
         'a name of a field',
@@ -278,6 +290,7 @@ describe('queueMessages', () => {
       ['an empty list against no block', { ...base(), headers: [] }],
     ])('%s is another content: two groups, both a conflict', (_what, other) => {
       const groups = two(base(), other);
+
       expect(groups.map((g) => [g.copies.length, g.conflict])).toEqual([
         [1, true],
         [1, true],
@@ -289,6 +302,7 @@ describe('queueMessages', () => {
         { description: 'a', extra: { id: 'x' } },
         { description: 'a', extra: { id: 'y' } },
       );
+
       expect(groups.map((g) => [g.copies.length, g.conflict])).toEqual([
         [1, true],
         [1, true],
@@ -304,6 +318,7 @@ describe('queueMessages', () => {
       });
       const doc = docOf({ out: [unnamed('m1', 'p_a')], in: [unnamed('m2', 'p_b')] });
       const groups = queueMessages(graph, doc, 'orders');
+
       expect(groups.map((g) => [g.copies.length, g.conflict])).toEqual([
         [1, false],
         [1, false],
@@ -312,6 +327,7 @@ describe('queueMessages', () => {
 
     it('3500 messages in 5 keys with ids of their own make 5 groups of 700', () => {
       const edges: Record<string, unknown[]> = { out: [], in: [] };
+
       for (let i = 0; i < 3500; i++) {
         edges[i % 2 === 0 ? 'out' : 'in']!.push(
           msg(`c${i}`, `M${i % 5}`, 'forward', {
@@ -319,7 +335,9 @@ describe('queueMessages', () => {
           }),
         );
       }
+
       const groups = queueMessages(graph, docOf(edges), 'orders');
+
       expect(groups.map((g) => [g.copies.length, g.conflict])).toEqual(
         Array.from({ length: 5 }, () => [700, false]),
       );
@@ -342,6 +360,7 @@ describe('queueMessages', () => {
         const withName = (id: string) => blank(id, name === undefined ? {} : { name });
         const doc = docOf({ out: [withName('m1')], in: [withName('m2')] });
         const groups = queueMessages(graph, doc, 'orders');
+
         expect(groups.map((g) => g.copies.map((c) => c.contractId))).toEqual([['m1'], ['m2']]);
         expect(groups.map((g) => g.conflict)).toEqual([false, false]);
         expect(usageCount(graph, doc, 'out', 'm1')).toBe(1);
@@ -354,6 +373,7 @@ describe('queueMessages', () => {
 
     it('the copy stays in the slice of its edge: it is a group, with its role and participant', () => {
       const doc = docOf({ in: [blank('m2', { name: ' ', direction: 'forward' })] });
+
       expect(queueMessages(graph, doc, 'orders')).toEqual([
         {
           key: { queueId: 'orders', channel: 'c', name: ' ' },
@@ -370,6 +390,7 @@ describe('queueMessages', () => {
         in: [blank('m2', { name: '' })],
         pay: [msg('n3', 'M', 'forward', { channel: 'c', description: 'same' })],
       });
+
       expect(
         queueMessages(graph, doc, 'orders').map((g) => g.copies.map((c) => c.contractId)),
       ).toEqual([['m2'], ['n1', 'n3']]);
@@ -384,6 +405,7 @@ describe('queueMessages', () => {
         out: [same('m1', { channel: 'c' }), same('m3', {})],
         in: [same('m2', { channel: 'c' }), same('m4', {})],
       });
+
       expect(
         queueMessages(graph, named, 'orders').map((g) => g.copies.map((c) => c.contractId)),
       ).toEqual([
@@ -401,6 +423,7 @@ describe('queueMessages', () => {
 
   it('nothing for a node that is not a queue, a missing queue or an empty document', () => {
     const doc = docOf({ out: [msg('c1', 'M', 'forward')] });
+
     expect(queueMessages(graph, doc, 'order')).toEqual([]);
     expect(queueMessages(graph, doc, 'gone')).toEqual([]);
     expect(queueMessages(graph, emptyContractsFile('sch'), 'orders')).toEqual([]);
@@ -461,6 +484,7 @@ describe('duplicateMessageIds (FR-61)', () => {
       ],
       in: [msg('g', 'M', 'forward', { channel: 'c' })],
     });
+
     expect([...duplicateMessageIds(doc, 'out')].sort()).toEqual([0, 1, 4, 5]);
     expect([...duplicateMessageIds(doc, 'in')]).toEqual([]);
   });
@@ -477,6 +501,7 @@ describe('duplicateMessageIds (FR-61)', () => {
         msg('y', 'N', 'forward'),
       ],
     });
+
     expect([...duplicateMessageIds(doc, 'plain')].sort()).toEqual([5, 6]);
     expect([...duplicateMessageIds(doc, 'missing')]).toEqual([]);
   });
@@ -485,6 +510,7 @@ describe('duplicateMessageIds (FR-61)', () => {
     const doc = docOf({
       plain: [msg('a', '  ', 'forward'), msg('b', '  ', 'forward'), msg('c', '\t', 'forward')],
     });
+
     expect([...duplicateMessageIds(doc, 'plain')]).toEqual([]);
   });
 
@@ -492,6 +518,7 @@ describe('duplicateMessageIds (FR-61)', () => {
     const doc = docOf({
       plain: [msg('x', 'A', 'forward'), msg('x', 'B', 'forward'), msg('y', 'B', 'forward')],
     });
+
     expect([...duplicateMessageIds(doc, 'plain')]).toEqual([1, 2]);
   });
 });
@@ -511,6 +538,7 @@ describe('a contract id that repeats on an edge (SSD-802)', () => {
   it('only a repeat has its place in the list of the edge, whatever the earlier record is', () => {
     const copies = queueMessages(graph, doc, 'orders').flatMap((g) => g.copies);
     const places = copies.map((c) => [c.edgeId, c.contractId, 'index' in c ? c.index : 'none']);
+
     expect(places).toEqual([
       ['out', 'c1', 2],
       ['out', 'c2', 4],

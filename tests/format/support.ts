@@ -95,8 +95,14 @@ export function readFixture(sub: 'good' | 'bad', name: string): string {
 }
 
 export function kindOf(name: string): FileKind {
-  if (name.includes('.schema.')) return 'schema';
-  if (name.includes('.project.')) return 'project';
+  if (name.includes('.schema.')) {
+    return 'schema';
+  }
+
+  if (name.includes('.project.')) {
+    return 'project';
+  }
+
   throw new Error(`Fixture name "${name}" says neither .schema. nor .project.`);
 }
 
@@ -124,16 +130,19 @@ export function ajvValue(kind: FileKind, value: unknown): AjvVerdict {
   const messages = (validate.errors ?? []).map(
     (e) => `${e.instancePath || '/'} ${e.message ?? ''}`,
   );
+
   return { valid, stage: 'schema', messages };
 }
 
 export function ajvText(kind: FileKind, text: string): AjvVerdict {
   let value: unknown;
+
   try {
     value = JSON.parse(text);
   } catch (e) {
     return { valid: false, stage: 'json', messages: [String(e)] };
   }
+
   return ajvValue(kind, value);
 }
 
@@ -143,31 +152,46 @@ export function appParse(kind: FileKind, text: string): FormatResult<SchemaFile 
 
 export function appErrors(kind: FileKind, text: string): FormatError[] {
   const result = appParse(kind, text);
-  if (result.ok) throw new Error('expected the file to be rejected, but the app accepted it');
+
+  if (result.ok) {
+    throw new Error('expected the file to be rejected, but the app accepted it');
+  }
+
   return result.errors;
 }
 
 export function mustParseSchema(text: string): SchemaFile {
   const result = parseSchemaFile(text);
-  if (!result.ok) throw new Error(`schema rejected: ${JSON.stringify(result.errors)}`);
+
+  if (!result.ok) {
+    throw new Error(`schema rejected: ${JSON.stringify(result.errors)}`);
+  }
+
   return result.data;
 }
 
 export function mustParseProject(text: string): ProjectFile {
   const result = parseProjectFile(text);
-  if (!result.ok) throw new Error(`project rejected: ${JSON.stringify(result.errors)}`);
+
+  if (!result.ok) {
+    throw new Error(`project rejected: ${JSON.stringify(result.errors)}`);
+  }
+
   return result.data;
 }
 
 /** Walks a dotted path ("nodes.0.x-color"); throws when a step is missing so a lost field is loud. */
 export function at(value: unknown, dotted: string): unknown {
   let cur: unknown = value;
+
   for (const step of dotted.split('.')) {
     if (typeof cur !== 'object' || cur === null || !Object.hasOwn(cur, step)) {
       throw new Error(`path "${dotted}" is missing at "${step}"`);
     }
+
     cur = (cur as Record<string, unknown>)[step];
   }
+
   return cur;
 }
 
@@ -176,6 +200,7 @@ export function selfLoopEdgeIds(text: string): string[] {
   const doc = JSON.parse(text) as {
     edges?: { id: string; from?: { node?: unknown }; to?: { node?: unknown } }[];
   };
+
   return (doc.edges ?? [])
     .filter((e) => e.from?.node !== undefined && e.from.node === e.to?.node)
     .map((e) => e.id);
@@ -191,7 +216,10 @@ export function sub(value: unknown, dotted: string): Doc {
 
 /** Same data, every object's keys in reverse insertion order (arrays keep their order). */
 export function reverseKeys(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(reverseKeys);
+  if (Array.isArray(value)) {
+    return value.map(reverseKeys);
+  }
+
   if (typeof value === 'object' && value !== null) {
     return Object.fromEntries(
       Object.entries(value)
@@ -199,37 +227,48 @@ export function reverseKeys(value: unknown): unknown {
         .map(([k, v]) => [k, reverseKeys(v)]),
     );
   }
+
   return value;
 }
 
 /** Deterministic PRNG (mulberry32) so "random" orders are the same on every run. */
 export function seeded(seed: number): () => number {
   let a = seed >>> 0;
+
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
     let t = a;
+
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
 
 export function shuffled<T>(items: readonly T[], rnd: () => number): T[] {
   const out = [...items];
+
   for (let i = out.length - 1; i > 0; i -= 1) {
     const j = Math.floor(rnd() * (i + 1));
+
     [out[i], out[j]] = [out[j] as T, out[i] as T];
   }
+
   return out;
 }
 
 /** Same data, every object's keys in a seeded random order. */
 export function shuffleKeys(value: unknown, rnd: () => number): unknown {
-  if (Array.isArray(value)) return value.map((v) => shuffleKeys(v, rnd));
+  if (Array.isArray(value)) {
+    return value.map((v) => shuffleKeys(v, rnd));
+  }
+
   if (typeof value === 'object' && value !== null) {
     return Object.fromEntries(
       shuffled(Object.entries(value), rnd).map(([k, v]) => [k, shuffleKeys(v, rnd)]),
     );
   }
+
   return value;
 }

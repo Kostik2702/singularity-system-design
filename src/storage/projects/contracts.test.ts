@@ -41,8 +41,10 @@ async function setup(): Promise<Fixture> {
   const storage = scripted();
   const created = unwrap(await createProject(storage, ROOT, 'Chat App', at(T0)));
   const { project, schema } = unwrap(await createSchema(storage, created, 'Orders', at(T0)));
+
   expect(project.manifest.schemas[0]!.file).toBe('schemas/orders.json');
   storage.log.length = 0;
+
   return { storage, project, schema, cPath: `${SCHEMAS}/orders.contracts.json` };
 }
 
@@ -74,7 +76,10 @@ const onDiskToo = async (storage: StorageAdapter, project: Project): Promise<voi
   storage.writeText(`${DIR}/project.json`, JSON.stringify(project.manifest));
 
 function errorOf(result: ProjectResult<unknown>) {
-  if (result.ok) throw new Error(`expected an error, got ${JSON.stringify(result.value)}`);
+  if (result.ok) {
+    throw new Error(`expected an error, got ${JSON.stringify(result.value)}`);
+  }
+
   return result.error;
 }
 
@@ -143,6 +148,7 @@ describe('the one rule of the copy name (contracts-sweep)', () => {
 
   it.each([1, 2, 3, 10, 123])('a name asideName makes (n = %i) is a copy, in any case', (n) => {
     const name = asideName('a.contracts', STAMP, n);
+
     expect(isAsideTailKey(pathKey(name).slice('a.contracts.'.length))).toBe(true);
     expect(isReservedContractsName(name)).toBe(true);
     expect(isReservedContractsName(name.toUpperCase())).toBe(true);
@@ -164,24 +170,28 @@ describe('loadContracts', () => {
   it('ours: the file of the schema with its own id', async () => {
     const { storage, project, schema, cPath } = await setup();
     const doc = docOf(schema.id);
+
     await put(storage, cPath, textOf(doc));
     expect(unwrap(await loadContracts(storage, project, schema.id))).toEqual({ kind: 'ours', doc });
   });
 
   it('absent: no file; nothing is written', async () => {
     const { storage, project, schema } = await setup();
+
     expect(unwrap(await loadContracts(storage, project, schema.id))).toEqual({ kind: 'absent' });
     expect(storage.log.filter((c) => c.op !== 'readText' && c.op !== 'exists')).toEqual([]);
   });
 
   it('absent: the schemas folder itself is missing', async () => {
     const { storage, project, schema } = await setup();
+
     await storage.remove(SCHEMAS);
     expect(unwrap(await loadContracts(storage, project, schema.id))).toEqual({ kind: 'absent' });
   });
 
   it('leftover: the file of a schema that is not in the project (С-12)', async () => {
     const { storage, project, schema, cPath } = await setup();
+
     await put(storage, cPath, textOf(docOf('sch_gone')));
     expect(unwrap(await loadContracts(storage, project, schema.id))).toEqual({
       kind: 'leftover',
@@ -192,6 +202,7 @@ describe('loadContracts', () => {
   it('foreign: the file of another live schema of the project (С-13)', async () => {
     const { storage, project, schema, cPath } = await setup();
     const second = unwrap(await createSchema(storage, project, 'Billing', at(T0)));
+
     await put(storage, cPath, textOf(docOf(second.schema.id)));
     expect(unwrap(await loadContracts(storage, second.project, schema.id))).toEqual({
       kind: 'foreign',
@@ -216,11 +227,14 @@ describe('loadContracts', () => {
         '{"formatVersion":1,"id":"prj_1","name":"P","schemas":[]}',
       ],
     ];
+
     it.each(cases)('%s', async (_name, text) => {
       const { storage, project, schema, cPath } = await setup();
+
       await put(storage, cPath, text);
       storage.log.length = 0;
       const error = errorOf(await loadContracts(storage, project, schema.id));
+
       expect(error.code).toBe('corrupt');
       expect(error.path).toBe(cPath);
       expect(error.formatErrors?.length).toBeGreaterThan(0);
@@ -232,14 +246,17 @@ describe('loadContracts', () => {
   it('newer_version: a file of version 2 is reported and left alone (С-09)', async () => {
     const { storage, project, schema, cPath } = await setup();
     const text = '{"formatVersion":2,"schemaId":"x","edges":{},"somethingNew":true}';
+
     await put(storage, cPath, text);
     const error = errorOf(await loadContracts(storage, project, schema.id));
+
     expect(error).toMatchObject({ code: 'newer_version', path: cPath });
     expect(await storage.readText(cPath)).toBe(text);
   });
 
   it('io: a read that fails, and a folder where the file should be', async () => {
     const { storage, project, schema, cPath } = await setup();
+
     await put(storage, cPath, textOf(docOf(schema.id)));
     storage.failOn('readText', cPath);
     expect(errorOf(await loadContracts(storage, project, schema.id))).toMatchObject({
@@ -257,10 +274,12 @@ describe('loadContracts', () => {
 
   it('schema_not_found and unsafe_path come from the schema entry, as for loadSchema', async () => {
     const { storage, project } = await setup();
+
     expect(errorOf(await loadContracts(storage, project, 'sch_nope')).code).toBe(
       'schema_not_found',
     );
     const bad = withSchemas(project, [{ id: 'sch_bad', file: '../x.json', name: 'Bad' }]);
+
     expect(errorOf(await loadContracts(storage, bad, 'sch_bad')).code).toBe('unsafe_path');
   });
 
@@ -273,9 +292,11 @@ describe('loadContracts', () => {
           ...project.manifest.schemas,
           { id: 'sch_other', file: otherFile, name: 'Other' },
         ]);
+
         await put(storage, cPath, textOf(docOf('sch_other')));
         storage.log.length = 0;
         const error = errorOf(await loadContracts(storage, crowded, schema.id));
+
         expect(error).toMatchObject({
           code: 'contracts_path_conflict',
           path: cPath,
@@ -293,6 +314,7 @@ describe('loadContracts', () => {
         { id: 'sch_twin1', file: 'schemas/t1.json', name: 'Twin' },
         { id: 'sch_twin2', file: 'schemas/orders.contracts.json', name: 'Twin' },
       ]);
+
       expect(errorOf(await loadContracts(storage, crowded, schema.id))).toMatchObject({
         code: 'contracts_path_conflict',
         ownerName: 'Twin',
@@ -306,6 +328,7 @@ describe('loadContracts', () => {
         { id: 'sch_a', file: 'schemas/caf\u00e9.json', name: 'A' },
         { id: 'sch_b', file: 'schemas/cafe\u0301.contracts.json', name: 'B' },
       ]);
+
       storage.log.length = 0;
       expect(errorOf(await loadContracts(storage, crowded, 'sch_a'))).toMatchObject({
         code: 'contracts_path_conflict',
@@ -335,6 +358,7 @@ describe('loadContracts', () => {
           { id: 'sch_a', file: `schemas/${own}.json`, name: 'A' },
           { id: 'sch_b', file: `schemas/${other}.contracts.json`, name: 'B' },
         ]);
+
         storage.log.length = 0;
         expect(errorOf(await loadContracts(storage, crowded, 'sch_a'))).toMatchObject({
           code: 'contracts_path_conflict',
@@ -351,7 +375,9 @@ describe('loadContracts', () => {
         { id: 'sch_other', file: 'schemas/orders.contracts.json', name: 'Other' },
       ]);
       const before = await storage.readText(`${DIR}/project.json`);
+
       storage.log.length = 0;
+
       for (const result of [
         await loadContracts(storage, crowded, schema.id),
         await saveContracts(storage, crowded, schema.id, docOf(schema.id), { kind: 'absent' }),
@@ -363,6 +389,7 @@ describe('loadContracts', () => {
           ownerName: 'Other',
         });
       }
+
       expect(storage.log).toEqual([]);
       expect(await storage.exists(cPath)).toBe(false);
       expect(await storage.readText(`${DIR}/project.json`)).toBe(before);
@@ -379,12 +406,15 @@ describe('loadContracts', () => {
         { id: 'sch_a', file: fileA, name: 'A' },
         { id: 'sch_b', file: fileB, name: 'B' },
       ]);
+
       // the two files are one on the disk of the folder, whichever way the names are written
       expect(pathKey(contractsFileOf(fileA))).toBe(pathKey(contractsFileOf(fileB)));
       const path = `${SCHEMAS}/${cName}`;
       const bytes = textOf(docOf('sch_a'));
+
       await put(storage, path, bytes);
       const manifest = await storage.readText(`${DIR}/project.json`);
+
       storage.log.length = 0;
 
       for (const [own, other, ownName, ownFile] of [
@@ -397,6 +427,7 @@ describe('loadContracts', () => {
           await saveContracts(storage, crowded, own, docOf(own), { kind: 'absent' }),
           await setAsideContracts(storage, crowded, own),
         ];
+
         for (const result of refused) {
           expect(errorOf(result)).toMatchObject({
             code: 'contracts_path_conflict',
@@ -407,6 +438,7 @@ describe('loadContracts', () => {
           });
         }
       }
+
       expect(storage.log).toEqual([]);
       expect(await storage.readText(path)).toBe(bytes);
       expect((await names(storage)).filter((n) => n.includes('contracts'))).toEqual([cName]);
@@ -419,8 +451,10 @@ describe('loadContracts', () => {
         { id: 'sch_a', file: 'schemas/a.json', name: 'A' },
         { id: 'sch_b', file: 'schemas/a', name: 'B' },
       ];
+
       for (const order of [entries, [...entries].reverse()]) {
         const crowded = withSchemas(project, order);
+
         expect(errorOf(await loadContracts(storage, crowded, 'sch_a'))).toMatchObject({
           ownerId: 'sch_b',
         });
@@ -437,6 +471,7 @@ describe('loadContracts', () => {
         { id: 'sch_other', file: 'schemas/orders.contracts.json', name: 'Other' },
       ]);
       const error = errorOf(await loadContracts(storage, crowded, schema.id));
+
       expect(error.ownerId).toBe('sch_other');
       expect(error).not.toHaveProperty('clash');
       expect(error).not.toHaveProperty('ownerFile');
@@ -448,12 +483,15 @@ describe('loadContracts', () => {
         { id: 'sch_a', file: 'schemas/a.json', name: 'A' },
         { id: 'sch_b', file: 'schemas/b.json', name: 'B' },
       ]);
+
       await onDiskToo(storage, crowded);
       const path = `${SCHEMAS}/a.contracts.json`;
+
       await put(storage, path, textOf(docOf('sch_a')));
       expect(unwrap(await loadContracts(storage, crowded, 'sch_a')).kind).toBe('ours');
       expect(unwrap(await loadContracts(storage, crowded, 'sch_b')).kind).toBe('absent');
       const doc = docOf('sch_a', { e_2: [] });
+
       unwrap(await saveContracts(storage, crowded, 'sch_a', doc, { kind: 'ours' }));
       expect(await storage.readText(path)).toBe(textOf(doc));
     });
@@ -461,10 +499,12 @@ describe('loadContracts', () => {
 
   it('waits for the writes of the project started before it (С-16)', async () => {
     const { storage, project, schema, cPath } = await setup();
+
     await put(storage, cPath, textOf(docOf(schema.id)));
     const held = storage.hold('writeText', cPath);
     const next = docOf(schema.id, { e_2: [{ id: 'c_2', form: 'generic', operation: 'op' }] });
     const saving = saveContracts(storage, project, schema.id, next, { kind: 'ours' });
+
     await held.reached;
     // the read must start after the write has ended: both are seen at the inner storage, in the order they reach it
     const inner = storage.inner;
@@ -472,16 +512,26 @@ describe('loadContracts', () => {
     const innerRead = inner.readText.bind(inner);
     let writeDone = false;
     let writeDoneAtRead: boolean | null = null;
+
     inner.writeText = async (path, text) => {
       await innerWrite(path, text);
-      if (path === cPath) writeDone = true;
+
+      if (path === cPath) {
+        writeDone = true;
+      }
     };
+
     inner.readText = (path) => {
-      if (path === cPath) writeDoneAtRead = writeDone;
+      if (path === cPath) {
+        writeDoneAtRead = writeDone;
+      }
+
       return innerRead(path);
     };
+
     storage.log.length = 0;
     const loading = loadContracts(storage, project, schema.id);
+
     held.release();
     unwrap(await saving);
     expect(unwrap(await loading)).toEqual({ kind: 'ours', doc: next });
@@ -498,6 +548,7 @@ describe('saveContracts', () => {
     const saved = unwrap(
       await saveContracts(storage, project, schema.id, doc, { kind: 'ours' }, at(T1)),
     );
+
     expect(saved.aside).toBeNull();
     expect(await storage.readText(cPath)).toBe(textOf(doc));
     expect(saved.project.manifest.updatedAt).toBe(T1);
@@ -529,11 +580,13 @@ describe('saveContracts', () => {
         at(T1),
       ),
     );
+
     expect(first.aside).toBeNull();
     const next = docOf(schema.id, { e_2: [{ id: 'c_2', form: 'generic', operation: 'op' }] });
     const second = unwrap(
       await saveContracts(storage, first.project, schema.id, next, { kind: 'ours' }, at(T1)),
     );
+
     expect(second.aside).toBeNull();
     expect(await names(storage)).toEqual(['orders.contracts.json', 'orders.json']);
     expect(await storage.readText(cPath)).toBe(textOf(next));
@@ -551,6 +604,7 @@ describe('saveContracts', () => {
         at(T1),
       ),
     );
+
     expect(saved.aside).toBeNull();
     expect(await names(storage)).toEqual(['orders.contracts.json', 'orders.json']);
     expect(await storage.exists(cPath)).toBe(true);
@@ -559,6 +613,7 @@ describe('saveContracts', () => {
   it('base absent, the file appeared: it goes to a copy first, then ours is written (С-21)', async () => {
     const { storage, project, schema, cPath } = await setup();
     const appeared = 'text from git pull\n';
+
     await put(storage, cPath, appeared);
     storage.log.length = 0;
     const doc = docOf(schema.id);
@@ -566,11 +621,13 @@ describe('saveContracts', () => {
       await saveContracts(storage, project, schema.id, doc, { kind: 'absent' }, at(T1)),
     );
     const copy = `${SCHEMAS}/orders.contracts.${STAMP}.bak.json`;
+
     expect(saved.aside).toBe(copy);
     expect(await storage.readText(copy)).toBe(appeared);
     expect(await storage.readText(cPath)).toBe(textOf(doc));
     expect(isReservedContractsName('orders.contracts.20261218T102030Z.bak.json')).toBe(true);
     const writes = storage.log.filter((c) => c.op.startsWith('write')).map((c) => c.path);
+
     expect(writes).toEqual([copy, cPath, `${DIR}/project.json`]);
     expect(storage.log.find((c) => c.path === copy)?.op).toBe('writeBytes');
   });
@@ -583,6 +640,7 @@ describe('saveContracts', () => {
     'base absent, the file that appeared is %s: kept byte for byte in the copy, never lost',
     async (_n, text) => {
       const { storage, project, schema, cPath } = await setup();
+
       await put(storage, cPath, text);
       const saved = unwrap(
         await saveContracts(
@@ -594,6 +652,7 @@ describe('saveContracts', () => {
           at(T1),
         ),
       );
+
       expect(saved.aside).not.toBeNull();
       expect(await storage.readText(saved.aside!)).toBe(text);
     },
@@ -601,6 +660,7 @@ describe('saveContracts', () => {
 
   it('base leftover: the same remnant goes to a copy before ours is written (SSD-804)', async () => {
     const { storage, project, schema, cPath } = await setup();
+
     await put(storage, cPath, textOf(docOf('sch_gone')));
     const saved = unwrap(
       await saveContracts(
@@ -612,6 +672,7 @@ describe('saveContracts', () => {
         at(T1),
       ),
     );
+
     expect(saved.aside).toBe(`${SCHEMAS}/orders.contracts.${STAMP}.bak.json`);
     expect(await storage.readText(saved.aside!)).toBe(textOf(docOf('sch_gone')));
   });
@@ -623,6 +684,7 @@ describe('saveContracts', () => {
   ])('base leftover, the owner changed to %s: copied first (С-21)', async (_n, text) => {
     const { storage, project, schema, cPath } = await setup();
     const now = text.replace('SELF', schema.id);
+
     await put(storage, cPath, now);
     const saved = unwrap(
       await saveContracts(
@@ -634,6 +696,7 @@ describe('saveContracts', () => {
         at(T1),
       ),
     );
+
     expect(saved.aside).toBe(`${SCHEMAS}/orders.contracts.${STAMP}.bak.json`);
     expect(await storage.readText(saved.aside!)).toBe(now);
   });
@@ -650,6 +713,7 @@ describe('saveContracts', () => {
         at(T1),
       ),
     );
+
     expect(saved.aside).toBeNull();
   });
 
@@ -661,12 +725,15 @@ describe('saveContracts', () => {
     async (_n, base) => {
       const { storage, project, schema, cPath } = await setup();
       const newer = '{"formatVersion":2,"schemaId":"sch_gone","edges":{}}';
+
       await put(storage, cPath, newer);
       const manifest = await storage.readText(`${DIR}/project.json`);
+
       storage.log.length = 0;
       const error = errorOf(
         await saveContracts(storage, project, schema.id, docOf(schema.id), base, at(T1)),
       );
+
       expect(error).toMatchObject({ code: 'newer_version', path: cPath });
       expect(withoutManifestRead(storage).filter((c) => c.op !== 'readBytes')).toEqual([]);
       expect(await storage.readText(cPath)).toBe(newer);
@@ -677,6 +744,7 @@ describe('saveContracts', () => {
 
   it('base ours: a file of a newer version is not looked at, the write goes through (no read)', async () => {
     const { storage, project, schema, cPath } = await setup();
+
     await put(storage, cPath, '{"formatVersion":2,"schemaId":"x","edges":{}}');
     storage.log.length = 0;
     unwrap(
@@ -694,12 +762,15 @@ describe('saveContracts', () => {
     async (_n, base) => {
       const { storage, project, schema, cPath } = await setup();
       const before = textOf(docOf(schema.id));
+
       await put(storage, cPath, before);
       const manifest = await storage.readText(`${DIR}/project.json`);
+
       storage.log.length = 0;
       const error = errorOf(
         await saveContracts(storage, project, schema.id, docOf('sch_gone'), base, at(T1)),
       );
+
       expect(error).toMatchObject({ code: 'schema_mismatch', path: cPath, schemaId: 'sch_gone' });
       expect(storage.log).toEqual([]);
       expect(await storage.readText(cPath)).toBe(before);
@@ -710,8 +781,10 @@ describe('saveContracts', () => {
   it('a failed copy: the file is not written, the error is returned, nothing else changes (С-21)', async () => {
     const { storage, project, schema, cPath } = await setup();
     const appeared = 'appeared\n';
+
     await put(storage, cPath, appeared);
     const manifest = await storage.readText(`${DIR}/project.json`);
+
     storage.failOn('writeBytes', (path) => path.endsWith('.bak.json'));
     const error = errorOf(
       await saveContracts(
@@ -723,6 +796,7 @@ describe('saveContracts', () => {
         at(T1),
       ),
     );
+
     expect(error.code).toBe('io');
     expect(await storage.readText(cPath)).toBe(appeared);
     expect(await names(storage)).toEqual(['orders.contracts.json', 'orders.json']);
@@ -732,8 +806,10 @@ describe('saveContracts', () => {
   it('a failed write of the file: the error is returned, the old text stands', async () => {
     const { storage, project, schema, cPath } = await setup();
     const old = textOf(docOf(schema.id));
+
     await put(storage, cPath, old);
     const manifest = await storage.readText(`${DIR}/project.json`);
+
     storage.failOn('writeText', cPath);
     const error = errorOf(
       await saveContracts(
@@ -745,6 +821,7 @@ describe('saveContracts', () => {
         at(T1),
       ),
     );
+
     expect(error).toMatchObject({ code: 'io', path: cPath });
     expect(await storage.readText(cPath)).toBe(old);
     expect(await storage.readText(`${DIR}/project.json`)).toBe(manifest);
@@ -752,6 +829,7 @@ describe('saveContracts', () => {
 
   it('a failed read of the disk with a base other than ours: error, nothing written', async () => {
     const { storage, project, schema, cPath } = await setup();
+
     await put(storage, cPath, 'x');
     storage.failOn('readBytes', cPath);
     expect(
@@ -765,11 +843,13 @@ describe('saveContracts', () => {
 
   it('when project.json fails after the file was written, the file stands and the error is returned', async () => {
     const { storage, project, schema, cPath } = await setup();
+
     storage.failOn('writeText', `${DIR}/project.json`);
     const doc = docOf(schema.id);
     const error = errorOf(
       await saveContracts(storage, project, schema.id, doc, { kind: 'ours' }, at(T1)),
     );
+
     expect(error.code).toBe('io');
     expect(await storage.readText(cPath)).toBe(textOf(doc));
   });
@@ -777,6 +857,7 @@ describe('saveContracts', () => {
   it('only the stamp failed, the file appeared meanwhile: written is true and the copy is told (R1-2, С-21)', async () => {
     const { storage, project, schema, cPath } = await setup();
     const appeared = textOf(docOf(schema.id, { e_9: [] }));
+
     await put(storage, cPath, appeared);
     storage.failOn('writeText', `${DIR}/project.json`);
     const doc = docOf(schema.id);
@@ -788,6 +869,7 @@ describe('saveContracts', () => {
       { kind: 'absent' },
       at(T1),
     );
+
     expect(failure).toMatchObject({
       ok: false,
       error: { code: 'io', path: `${DIR}/project.json` },
@@ -800,6 +882,7 @@ describe('saveContracts', () => {
 
   it('only the stamp failed, the base is ours: written is true and there is no copy (R1-2)', async () => {
     const { storage, project, schema } = await setup();
+
     storage.failOn('writeText', `${DIR}/project.json`);
     const failure = await saveContracts(
       storage,
@@ -809,12 +892,14 @@ describe('saveContracts', () => {
       { kind: 'ours' },
       at(T1),
     );
+
     expect(failure).toMatchObject({ ok: false, written: true, aside: null });
   });
 
   it('a failure before the file was written is not written: no copy, or the copy that lies already (R1-2)', async () => {
     const { storage, project, schema, cPath } = await setup();
     const doc = docOf(schema.id);
+
     // the file itself fails with the base ours
     storage.failOn('writeText', cPath);
     expect(
@@ -831,6 +916,7 @@ describe('saveContracts', () => {
 
   it('the copy was made and the file itself failed: written is false, the copy is named (R1-2)', async () => {
     const { storage, project, schema, cPath } = await setup();
+
     await put(storage, cPath, 'old');
     storage.failOn('writeText', cPath);
     const failure = await saveContracts(
@@ -841,6 +927,7 @@ describe('saveContracts', () => {
       { kind: 'absent' },
       at(T1),
     );
+
     expect(failure).toMatchObject({
       ok: false,
       written: false,
@@ -857,8 +944,10 @@ describe('saveContracts', () => {
     it('failed file, failed file, success: one copy, the same path in every result', async () => {
       const { storage, project, schema, cPath } = await setup();
       const doc = docOf(schema.id);
+
       await put(storage, cPath, 'old');
       const copy = `${SCHEMAS}/orders.contracts.${STAMP}.bak.json`;
+
       storage.failOn('writeText', cPath);
       const first = await saveContracts(
         storage,
@@ -868,6 +957,7 @@ describe('saveContracts', () => {
         { kind: 'absent' },
         at(T1),
       );
+
       expect(first).toMatchObject({ ok: false, written: false, aside: copy });
       // later by the clock: another copy would get another name
       storage.failOn('writeText', cPath);
@@ -879,6 +969,7 @@ describe('saveContracts', () => {
         { kind: 'absent' },
         { now: () => new Date(T2), reuseAside: copy },
       );
+
       expect(second).toMatchObject({ ok: false, written: false, aside: copy });
       const third = await saveContracts(
         storage,
@@ -888,6 +979,7 @@ describe('saveContracts', () => {
         { kind: 'absent' },
         { now: () => new Date(T2), reuseAside: copy },
       );
+
       expect(third).toMatchObject({ ok: true, value: { aside: copy } });
       expect(await copies(storage)).toEqual([`orders.contracts.${STAMP}.bak.json`]);
       expect(await storage.readText(copy)).toBe('old');
@@ -897,8 +989,10 @@ describe('saveContracts', () => {
     it('the file changed between the attempts: a copy of its own, the old one stays', async () => {
       const { storage, project, schema, cPath } = await setup();
       const doc = docOf(schema.id);
+
       await put(storage, cPath, 'old');
       const first = `${SCHEMAS}/orders.contracts.${STAMP}.bak.json`;
+
       storage.failOn('writeText', cPath);
       await saveContracts(storage, project, schema.id, doc, { kind: 'absent' }, at(T1));
       // the same length, so a comparison of lengths alone would call it the same file
@@ -912,6 +1006,7 @@ describe('saveContracts', () => {
         { now: () => new Date(T2), reuseAside: first },
       );
       const second = `${SCHEMAS}/orders.contracts.20261218T102045Z.bak.json`;
+
       expect(saved).toMatchObject({ ok: true, value: { aside: second } });
       expect(await storage.readText(first)).toBe('old');
       expect(await storage.readText(second)).toBe('olt');
@@ -920,6 +1015,7 @@ describe('saveContracts', () => {
 
     it('the copy is gone or cannot be read: a new copy, as before', async () => {
       const { storage, project, schema, cPath } = await setup();
+
       await put(storage, cPath, 'old');
       const gone = `${SCHEMAS}/orders.contracts.20200101T000000Z.bak.json`;
       const saved = await saveContracts(
@@ -930,6 +1026,7 @@ describe('saveContracts', () => {
         { kind: 'absent' },
         { ...at(T1), reuseAside: gone },
       );
+
       expect(saved).toMatchObject({
         ok: true,
         value: { aside: `${SCHEMAS}/orders.contracts.${STAMP}.bak.json` },
@@ -939,8 +1036,10 @@ describe('saveContracts', () => {
 
     it('a reuseAside without a copy to make (base ours) changes nothing', async () => {
       const { storage, project, schema, cPath } = await setup();
+
       await put(storage, cPath, 'old');
       const kept = `${SCHEMAS}/orders.contracts.${STAMP}.bak.json`;
+
       await storage.writeBytes(kept, new TextEncoder().encode('old'));
       const saved = await saveContracts(
         storage,
@@ -950,6 +1049,7 @@ describe('saveContracts', () => {
         { kind: 'ours' },
         { ...at(T1), reuseAside: kept },
       );
+
       expect(saved).toMatchObject({ ok: true, value: { aside: null } });
       expect(await copies(storage)).toEqual([`orders.contracts.${STAMP}.bak.json`]);
     });
@@ -957,6 +1057,7 @@ describe('saveContracts', () => {
 
   it('a success carries no written flag and the copy, as before (R1-2)', async () => {
     const { storage, project, schema, cPath } = await setup();
+
     await put(storage, cPath, 'old');
     const saved = await saveContracts(
       storage,
@@ -966,6 +1067,7 @@ describe('saveContracts', () => {
       { kind: 'absent' },
       at(T1),
     );
+
     expect(saved).toMatchObject({
       ok: true,
       value: { aside: `${SCHEMAS}/orders.contracts.${STAMP}.bak.json` },
@@ -980,9 +1082,11 @@ describe('saveContracts', () => {
       await saveContracts(storage, project, schema.id, doc, { kind: 'ours' }, at(T1)),
     );
     const contractsBytes = await storage.readText(cPath);
+
     storage.log.length = 0;
 
     const sheet = unwrap(await loadSchema(storage, saved.project, schema.id));
+
     unwrap(await saveSchema(storage, saved.project, { ...sheet, name: 'Renamed' }, at(T1)));
     expect(touchedContracts(storage)).toEqual([]);
     expect(await storage.readText(cPath)).toBe(contractsBytes);
@@ -997,6 +1101,7 @@ describe('saveContracts', () => {
   it('copy names: the first clash gives exactly -2, not -3', async () => {
     const { storage, project, schema, cPath } = await setup();
     const base = `${SCHEMAS}/orders.contracts.${STAMP}`;
+
     await put(storage, `${base}.bak.json`, 'first');
     await put(storage, cPath, 'appeared');
     const saved = unwrap(
@@ -1009,6 +1114,7 @@ describe('saveContracts', () => {
         at(T1),
       ),
     );
+
     expect(saved.aside).toBe(`${base}-2.bak.json`);
     expect(await storage.readText(`${base}-2.bak.json`)).toBe('appeared');
   });
@@ -1016,6 +1122,7 @@ describe('saveContracts', () => {
   it('copy names: -2, -3 on a clash, without case', async () => {
     const { storage, project, schema, cPath } = await setup();
     const base = `orders.contracts.${STAMP}`;
+
     await put(storage, `${SCHEMAS}/${base}.bak.json`, 'first');
     await put(storage, `${SCHEMAS}/ORDERS.CONTRACTS.${STAMP}-2.BAK.JSON`, 'second');
     await put(storage, cPath, 'appeared');
@@ -1029,22 +1136,26 @@ describe('saveContracts', () => {
         at(T1),
       ),
     );
+
     expect(saved.aside).toBe(`${SCHEMAS}/${base}-3.bak.json`);
     expect(await storage.readText(`${SCHEMAS}/${base}.bak.json`)).toBe('first');
   });
 
   it('the copy lies next to a schema in a subfolder of schemas/', async () => {
     const { storage, project, schema } = await setup();
+
     await storage.mkdir(`${SCHEMAS}/sub`);
     const deep = withSchemas(project, [
       { id: schema.id, file: 'schemas/sub/orders.json', name: 'Orders' },
     ]);
+
     await put(storage, `${SCHEMAS}/sub/orders.json`, serializeSchema(schema));
     await put(storage, `${SCHEMAS}/sub/orders.contracts.json`, 'appeared');
     await onDiskToo(storage, deep);
     const saved = unwrap(
       await saveContracts(storage, deep, schema.id, docOf(schema.id), { kind: 'absent' }, at(T1)),
     );
+
     expect(saved.aside).toBe(`${SCHEMAS}/sub/orders.contracts.${STAMP}.bak.json`);
   });
 });
@@ -1053,10 +1164,12 @@ describe('setAsideContracts', () => {
   it('copies the present file next to it, then writes an empty one', async () => {
     const { storage, project, schema, cPath } = await setup();
     const damaged = '{не json';
+
     await put(storage, cPath, damaged);
     storage.log.length = 0;
     const result = unwrap(await setAsideContracts(storage, project, schema.id, at(T1)));
     const copy = `${SCHEMAS}/orders.contracts.${STAMP}.bak.json`;
+
     expect(result.aside).toBe(copy);
     expect(result.doc).toEqual({ formatVersion: 1, schemaId: schema.id, edges: {} });
     expect(await storage.readText(copy)).toBe(damaged);
@@ -1076,6 +1189,7 @@ describe('setAsideContracts', () => {
   it('with no file there is no copy, the empty file is written', async () => {
     const { storage, project, schema } = await setup();
     const result = unwrap(await setAsideContracts(storage, project, schema.id, at(T1)));
+
     expect(result.aside).toBeNull();
     expect(await names(storage)).toEqual(['orders.contracts.json', 'orders.json']);
   });
@@ -1087,8 +1201,10 @@ describe('setAsideContracts', () => {
       ...project.manifest.schemas,
       { id: 'sch_other', file: 'schemas/other.json', name: 'Other' },
     ]);
+
     await put(storage, cPath, foreign);
     const result = unwrap(await setAsideContracts(storage, crowded, schema.id, at(T1)));
+
     expect(await storage.readText(result.aside!)).toBe(foreign);
     expect(await storage.readText(cPath)).toBe(textOf(result.doc));
   });
@@ -1096,9 +1212,11 @@ describe('setAsideContracts', () => {
   it('the first clash of a name gives exactly -2, not -3', async () => {
     const { storage, project, schema, cPath } = await setup();
     const base = `${SCHEMAS}/orders.contracts.${STAMP}`;
+
     await put(storage, `${base}.bak.json`, 'one');
     await put(storage, cPath, 'two');
     const result = unwrap(await setAsideContracts(storage, project, schema.id, at(T1)));
+
     expect(result.aside).toBe(`${base}-2.bak.json`);
     expect(await storage.readText(`${base}-2.bak.json`)).toBe('two');
   });
@@ -1106,10 +1224,12 @@ describe('setAsideContracts', () => {
   it('the name does not clash with an existing copy: -2, -3', async () => {
     const { storage, project, schema, cPath } = await setup();
     const base = `${SCHEMAS}/orders.contracts.${STAMP}`;
+
     await put(storage, `${base}.bak.json`, 'one');
     await put(storage, `${base}-2.bak.json`, 'two');
     await put(storage, cPath, 'three');
     const result = unwrap(await setAsideContracts(storage, project, schema.id, at(T1)));
+
     expect(result.aside).toBe(`${base}-3.bak.json`);
     expect(await storage.readText(`${base}.bak.json`)).toBe('one');
     expect(await storage.readText(`${base}-2.bak.json`)).toBe('two');
@@ -1118,8 +1238,10 @@ describe('setAsideContracts', () => {
 
   it('a failed copy changes nothing on disk (С-08)', async () => {
     const { storage, project, schema, cPath } = await setup();
+
     await put(storage, cPath, '{не json');
     const manifest = await storage.readText(`${DIR}/project.json`);
+
     storage.failOn('writeBytes', (path) => path.endsWith('.bak.json'));
     expect(errorOf(await setAsideContracts(storage, project, schema.id, at(T1))).code).toBe('io');
     expect(await storage.readText(cPath)).toBe('{не json');
@@ -1130,8 +1252,10 @@ describe('setAsideContracts', () => {
   it('a file of a newer version is refused: no copy, no empty file (С-09)', async () => {
     const { storage, project, schema, cPath } = await setup();
     const newer = '{"formatVersion":2,"schemaId":"x","edges":{}}';
+
     await put(storage, cPath, newer);
     const error = errorOf(await setAsideContracts(storage, project, schema.id, at(T1)));
+
     expect(error).toMatchObject({ code: 'newer_version', path: cPath });
     expect(await storage.readText(cPath)).toBe(newer);
     expect(await names(storage)).toEqual(['orders.contracts.json', 'orders.json']);
@@ -1139,6 +1263,7 @@ describe('setAsideContracts', () => {
 
   it('when the empty file cannot be written the copy is already there and the old text stands', async () => {
     const { storage, project, schema, cPath } = await setup();
+
     await put(storage, cPath, 'old');
     storage.failOn('writeText', cPath);
     expect(errorOf(await setAsideContracts(storage, project, schema.id, at(T1))).code).toBe('io');
@@ -1148,9 +1273,11 @@ describe('setAsideContracts', () => {
 
   it('only the stamp failed: written is true, the empty file and the copy lie there (R1-2)', async () => {
     const { storage, project, schema, cPath } = await setup();
+
     await put(storage, cPath, '{не json');
     storage.failOn('writeText', `${DIR}/project.json`);
     const failure = await setAsideContracts(storage, project, schema.id, at(T1));
+
     expect(failure).toMatchObject({
       ok: false,
       error: { code: 'io', path: `${DIR}/project.json` },
@@ -1168,6 +1295,7 @@ describe('setAsideContracts', () => {
 
   it('only the stamp failed and there was no file: written is true, no copy (R1-2)', async () => {
     const { storage, project, schema } = await setup();
+
     storage.failOn('writeText', `${DIR}/project.json`);
     expect(await setAsideContracts(storage, project, schema.id, at(T1))).toMatchObject({
       ok: false,
@@ -1183,8 +1311,10 @@ describe('setAsideContracts', () => {
 
     it('failed file, failed file, success: one copy, the empty file written at last', async () => {
       const { storage, project, schema, cPath } = await setup();
+
       await put(storage, cPath, 'broken');
       const copy = `${SCHEMAS}/orders.contracts.${STAMP}.bak.json`;
+
       storage.failOn('writeText', cPath);
       expect(await setAsideContracts(storage, project, schema.id, at(T1))).toMatchObject({
         ok: false,
@@ -1193,12 +1323,14 @@ describe('setAsideContracts', () => {
       });
       storage.failOn('writeText', cPath);
       const again = { now: () => new Date(T2), reuseAside: copy };
+
       expect(await setAsideContracts(storage, project, schema.id, again)).toMatchObject({
         ok: false,
         written: false,
         aside: copy,
       });
       const done = await setAsideContracts(storage, project, schema.id, again);
+
       expect(done).toMatchObject({ ok: true, value: { aside: copy } });
       expect(await copies(storage)).toEqual([`orders.contracts.${STAMP}.bak.json`]);
       expect(await storage.readText(copy)).toBe('broken');
@@ -1206,8 +1338,10 @@ describe('setAsideContracts', () => {
 
     it('the file changed between the attempts: a copy of its own, the old one stays', async () => {
       const { storage, project, schema, cPath } = await setup();
+
       await put(storage, cPath, 'broken');
       const first = `${SCHEMAS}/orders.contracts.${STAMP}.bak.json`;
+
       storage.failOn('writeText', cPath);
       await setAsideContracts(storage, project, schema.id, at(T1));
       await put(storage, cPath, 'brokeN');
@@ -1216,6 +1350,7 @@ describe('setAsideContracts', () => {
         reuseAside: first,
       });
       const second = `${SCHEMAS}/orders.contracts.20261218T102045Z.bak.json`;
+
       expect(done).toMatchObject({ ok: true, value: { aside: second } });
       expect(await storage.readText(first)).toBe('broken');
       expect(await storage.readText(second)).toBe('brokeN');
@@ -1224,6 +1359,7 @@ describe('setAsideContracts', () => {
 
   it('a failure before the empty file is not written; after a copy it names the copy (R1-2)', async () => {
     const { storage, project, schema, cPath } = await setup();
+
     await put(storage, cPath, 'old');
     storage.failOn('writeBytes', (path) => path.endsWith('.bak.json'));
     expect(await setAsideContracts(storage, project, schema.id, at(T1))).toMatchObject({
@@ -1232,6 +1368,7 @@ describe('setAsideContracts', () => {
       aside: null,
     });
     const second = await setup();
+
     await put(second.storage, second.cPath, 'old');
     second.storage.failOn('writeText', second.cPath);
     expect(
@@ -1261,14 +1398,18 @@ describe('a copy of a file that is not clean UTF-8 is byte for byte (R1-1)', () 
   ];
   const copyOf = async (storage: StorageAdapter): Promise<string> => {
     const copies = (await names(storage)).filter((name) => name.endsWith('.bak.json'));
+
     expect(copies).toHaveLength(1);
+
     return `${SCHEMAS}/${copies[0]}`;
   };
 
   it.each(cases)('"Start over": %s', async (_name, bytes) => {
     const { storage, project, schema, cPath } = await setup();
+
     await storage.writeBytes(cPath, new Uint8Array(bytes));
     const result = unwrap(await setAsideContracts(storage, project, schema.id, at(T1)));
+
     expect([...(await storage.readBytes(await copyOf(storage)))]).toEqual(bytes);
     expect(await storage.readText(cPath)).toBe(textOf(result.doc));
   });
@@ -1277,8 +1418,10 @@ describe('a copy of a file that is not clean UTF-8 is byte for byte (R1-1)', () 
     'a file that appeared under a base other than ours (С-21): %s',
     async (_name, bytes) => {
       const { storage, project, schema, cPath } = await setup();
+
       await storage.writeBytes(cPath, new Uint8Array(bytes));
       const doc = docOf(schema.id);
+
       unwrap(await saveContracts(storage, project, schema.id, doc, { kind: 'absent' }, at(T1)));
       expect([...(await storage.readBytes(await copyOf(storage)))]).toEqual(bytes);
       expect(await storage.readText(cPath)).toBe(textOf(doc));
@@ -1288,6 +1431,7 @@ describe('a copy of a file that is not clean UTF-8 is byte for byte (R1-1)', () 
   it('a valid file with a BOM is copied with the BOM', async () => {
     const { storage, project, schema, cPath } = await setup();
     const bytes = [0xef, 0xbb, 0xbf, ...utf8(textOf(docOf(schema.id)))];
+
     await storage.writeBytes(cPath, new Uint8Array(bytes));
     unwrap(await setAsideContracts(storage, project, schema.id, at(T1)));
     expect([...(await storage.readBytes(await copyOf(storage)))]).toEqual(bytes);
@@ -1295,6 +1439,7 @@ describe('a copy of a file that is not clean UTF-8 is byte for byte (R1-1)', () 
 
   it.each(cases)('a failed copy leaves the original bytes untouched: %s', async (_name, bytes) => {
     const { storage, project, schema, cPath } = await setup();
+
     await storage.writeBytes(cPath, new Uint8Array(bytes));
     storage.failOn('writeBytes', (path) => path.endsWith('.bak.json'), 2);
     expect(errorOf(await setAsideContracts(storage, project, schema.id, at(T1))).code).toBe('io');
@@ -1317,16 +1462,20 @@ describe('reuseAside is accepted only for a copy of the contracts file of this s
   const later = (reuseAside: string) => ({ now: () => new Date(T2), reuseAside });
 
   const mkdirs = async (storage: StorageAdapter, dir: string): Promise<void> => {
-    if (dir !== SCHEMAS) await storage.mkdir(dir);
+    if (dir !== SCHEMAS) {
+      await storage.mkdir(dir);
+    }
   };
 
   /** The project with a broken C ('old') and a file at `reuse` that holds the very same bytes. */
   async function withLookalike(reuse: string) {
     const fixture = await setup();
+
     await put(fixture.storage, fixture.cPath, 'old');
     await mkdirs(fixture.storage, reuse.slice(0, reuse.lastIndexOf('/')));
     await fixture.storage.writeBytes(reuse, bytesOf('old'));
     fixture.storage.log.length = 0;
+
     return fixture;
   }
 
@@ -1370,6 +1519,7 @@ describe('reuseAside is accepted only for a copy of the contracts file of this s
         { kind: 'absent' },
         later(reuse),
       );
+
       expect(saved).toMatchObject({ ok: true, value: { aside: fresh } });
       expect(await storage.readText(fresh)).toBe('old');
       expect(storage.log.filter((call) => call.path === reuse)).toEqual([]);
@@ -1381,6 +1531,7 @@ describe('reuseAside is accepted only for a copy of the contracts file of this s
     it('is not read and not written: a copy of its own', async () => {
       const { storage, project, schema } = await withLookalike(reuse);
       const done = await setAsideContracts(storage, project, schema.id, later(reuse));
+
       expect(done).toMatchObject({ ok: true, value: { aside: fresh } });
       expect(await storage.readText(fresh)).toBe('old');
       expect(storage.log.filter((call) => call.path === reuse)).toEqual([]);
@@ -1389,6 +1540,7 @@ describe('reuseAside is accepted only for a copy of the contracts file of this s
 
   it('a lookalike in the project folder after a real failure: the failed copy of C is not mistaken for it', async () => {
     const { storage, project, schema, cPath } = await setup();
+
     await put(storage, cPath, 'old');
     storage.failOn('writeText', cPath);
     const failed = await saveContracts(
@@ -1399,6 +1551,7 @@ describe('reuseAside is accepted only for a copy of the contracts file of this s
       { kind: 'absent' },
       at(T1),
     );
+
     expect(failed).toMatchObject({ ok: false, written: false, aside: own });
     const saved = await saveContracts(
       storage,
@@ -1408,6 +1561,7 @@ describe('reuseAside is accepted only for a copy of the contracts file of this s
       { kind: 'absent' },
       later(own),
     );
+
     expect(saved).toMatchObject({ ok: true, value: { aside: own } });
     expect(await names(storage)).toContain(`orders.contracts.${STAMP}.bak.json`);
     expect(
@@ -1429,6 +1583,7 @@ describe('reuseAside is accepted only for a copy of the contracts file of this s
       { kind: 'absent' },
       later(reuse),
     );
+
     expect(saved).toMatchObject({ ok: true, value: { aside: reuse } });
     expect(
       (await names(storage)).filter((name) => name.toLowerCase().endsWith('.bak.json')),
@@ -1438,6 +1593,7 @@ describe('reuseAside is accepted only for a copy of the contracts file of this s
   it('setAsideContracts accepts the copy of this file as before', async () => {
     const { storage, project, schema } = await withLookalike(own);
     const done = await setAsideContracts(storage, project, schema.id, later(own));
+
     expect(done).toMatchObject({ ok: true, value: { aside: own } });
     expect(
       (await names(storage)).filter((name) => name.toLowerCase().endsWith('.bak.json')),
@@ -1451,6 +1607,7 @@ describe('reuseAside is accepted only for a copy of the contracts file of this s
     ]);
     const nestedC = `${SCHEMAS}/sub/orders.contracts.json`;
     const nestedCopy = `${SCHEMAS}/sub/orders.contracts.${STAMP}.bak.json`;
+
     await storage.mkdir(`${SCHEMAS}/sub`);
     await put(storage, `${SCHEMAS}/sub/orders.json`, serializeSchema(schema));
     await put(storage, nestedC, 'old');
@@ -1465,6 +1622,7 @@ describe('reuseAside is accepted only for a copy of the contracts file of this s
       { kind: 'absent' },
       later(own),
     );
+
     expect(wrong).toMatchObject({
       ok: true,
       value: { aside: `${SCHEMAS}/sub/orders.contracts.20261218T102045Z.bak.json` },
@@ -1478,6 +1636,7 @@ describe('reuseAside is accepted only for a copy of the contracts file of this s
       { kind: 'absent' },
       later(nestedCopy),
     );
+
     expect(right).toMatchObject({ ok: true, value: { aside: nestedCopy } });
   });
 });
@@ -1491,8 +1650,10 @@ describe('a write of C counts the entries another writer added to project.json (
     entry: { id: string; file: string; name: string },
   ): Promise<string> {
     const manifest = JSON.parse(await storage.readText(MANIFEST)) as { schemas: unknown[] };
+
     manifest.schemas.push(entry);
     await storage.writeText(MANIFEST, JSON.stringify(manifest));
+
     return storage.readText(MANIFEST);
   }
 
@@ -1517,20 +1678,24 @@ describe('a write of C counts the entries another writer added to project.json (
         const fixture = await setup();
         const { storage, cPath } = fixture;
         const cBytes = textOf(docOf(fixture.schema.id));
+
         await put(storage, cPath, cBytes);
         const manifestBefore = await addOnDisk(storage, { id: 'sch_ext', file, name: 'Ext' });
         const memoryBefore = JSON.stringify(fixture.project);
+
         storage.log.length = 0;
 
         const result = await run(fixture);
 
         const error = errorOf(result as ProjectResult<unknown> & { ok: false });
+
         expect(error).toMatchObject({
           code: 'contracts_path_conflict',
           path: cPath,
           ownerName: 'Ext',
           ownerId: 'sch_ext',
         });
+
         if (clash === undefined) {
           expect(error).not.toHaveProperty('clash');
           expect(error).not.toHaveProperty('ownerFile');
@@ -1538,6 +1703,7 @@ describe('a write of C counts the entries another writer added to project.json (
           expect(error).toHaveProperty('clash', clash);
           expect(error).toHaveProperty('ownerFile', file);
         }
+
         expect(result).toMatchObject({ ok: false, written: false, aside: null });
         expect(withoutManifestRead(storage)).toEqual([]);
         expect(await storage.readText(cPath)).toBe(cBytes);
@@ -1551,9 +1717,11 @@ describe('a write of C counts the entries another writer added to project.json (
   it('control: an added entry of another path does not stop the write, and the stamp brings it in', async () => {
     const fixture = await setup();
     const { storage, project, schema, cPath } = fixture;
+
     await addOnDisk(storage, { id: 'sch_ext', file: 'schemas/ext.json', name: 'Ext' });
     const doc = docOf(schema.id, { e_2: [] });
     const saved = unwrap(await saveContracts(storage, project, schema.id, doc, { kind: 'absent' }));
+
     expect(await storage.readText(cPath)).toBe(textOf(doc));
     expect(saved.project.manifest.schemas.map((s) => s.id)).toEqual([schema.id, 'sch_ext']);
   });
@@ -1561,6 +1729,7 @@ describe('a write of C counts the entries another writer added to project.json (
   it('control: no outside change, the write passes as before', async () => {
     const { storage, project, schema, cPath } = await setup();
     const doc = docOf(schema.id);
+
     unwrap(await saveContracts(storage, project, schema.id, doc, { kind: 'absent' }));
     expect(await storage.readText(cPath)).toBe(textOf(doc));
   });
@@ -1569,10 +1738,12 @@ describe('a write of C counts the entries another writer added to project.json (
     'a project.json on disk that cannot be read as a manifest (%j): the write is refused before C, nothing is written (SSD-710)',
     async (garbage) => {
       const { storage, project, schema, cPath } = await setup();
+
       await storage.writeText(MANIFEST, garbage);
       const saved = await saveContracts(storage, project, schema.id, docOf(schema.id), {
         kind: 'absent',
       });
+
       expect(saved).toEqual({
         ok: false,
         error: { code: 'manifest_unreadable', reason: 'corrupt', path: MANIFEST },
@@ -1586,10 +1757,12 @@ describe('a write of C counts the entries another writer added to project.json (
 
   it('a project.json that fails to read: the write is refused before C, nothing is written (SSD-710)', async () => {
     const { storage, project, schema, cPath } = await setup();
+
     storage.failOn('readText', MANIFEST);
     const saved = await saveContracts(storage, project, schema.id, docOf(schema.id), {
       kind: 'absent',
     });
+
     expect(saved).toEqual({
       ok: false,
       error: { code: 'manifest_unreadable', reason: 'io', path: MANIFEST },
@@ -1610,12 +1783,18 @@ describe('the first write over a remnant asks again whose it is (SSD-778)', () =
   async function withRemnant(bytes = utf8(textOf(docOf(GONE.id)))) {
     const fixture = await setup();
     const { storage, project, schema, cPath } = fixture;
+
     await storage.writeBytes(cPath, bytes);
     const base = unwrap(await loadContracts(storage, project, schema.id));
-    if (base.kind !== 'leftover') throw new Error(`expected a leftover, got ${base.kind}`);
+
+    if (base.kind !== 'leftover') {
+      throw new Error(`expected a leftover, got ${base.kind}`);
+    }
+
     storage.log.length = 0;
     const save = (options: Parameters<typeof saveContracts>[5] = at(T1), known = project) =>
       saveContracts(storage, known, schema.id, docOf(schema.id), base, options);
+
     return { ...fixture, bytes, save };
   }
 
@@ -1625,6 +1804,7 @@ describe('the first write over a remnant asks again whose it is (SSD-778)', () =
     edit: (schemas: unknown[]) => unknown[],
   ): Promise<void> {
     const manifest = JSON.parse(await storage.inner.readText(MANIFEST)) as { schemas: unknown[] };
+
     manifest.schemas = edit(manifest.schemas);
     await storage.inner.writeText(MANIFEST, JSON.stringify(manifest));
   }
@@ -1635,6 +1815,7 @@ describe('the first write over a remnant asks again whose it is (SSD-778)', () =
   /** Every file of the project with its bytes. */
   async function snapshot(storage: ScriptedStorage<MemoryStorage>) {
     const files = [MANIFEST, ...(await names(storage.inner)).map((name) => `${SCHEMAS}/${name}`)];
+
     return Promise.all(
       files.map(async (path) => [path, [...(await storage.inner.readBytes(path))]] as const),
     );
@@ -1644,13 +1825,16 @@ describe('the first write over a remnant asks again whose it is (SSD-778)', () =
     'the owner is back in project.json (%s entry): its contracts go to a copy, then ours are written',
     async (place) => {
       const { storage, schema, cPath, bytes, save } = await withRemnant();
+
       await editManifest(storage, (all) => (place === 'first' ? [GONE, ...all] : [...all, GONE]));
       const saved = unwrap(await save());
+
       expect(saved.aside).toBe(COPY);
       expect(await copies(storage)).toHaveLength(1);
       expect(await storage.readBytes(COPY)).toEqual(bytes);
       expect(await storage.readText(cPath)).toBe(textOf(docOf(schema.id)));
       const ids = unwrap(await openProject(storage, DIR)).manifest.schemas.map((s) => s.id);
+
       expect([...ids].sort()).toEqual([schema.id, GONE.id].sort());
     },
   );
@@ -1658,6 +1842,7 @@ describe('the first write over a remnant asks again whose it is (SSD-778)', () =
   it('the owner is back in the project in memory only: copied too', async () => {
     const { storage, project, bytes, save } = await withRemnant();
     const known = withSchemas(project, [...project.manifest.schemas, GONE]);
+
     expect(unwrap(await save(at(T1), known)).aside).toBe(COPY);
     expect(await storage.readBytes(COPY)).toEqual(bytes);
   });
@@ -1669,6 +1854,7 @@ describe('the first write over a remnant asks again whose it is (SSD-778)', () =
     ['an id with a trailing space', [{ ...GONE, id: 'sch_gone ' }]],
   ])('the owner is not back, %s was added: copied all the same (SSD-804)', async (_n, added) => {
     const { storage, schema, cPath, bytes, save } = await withRemnant();
+
     await editManifest(storage, (all) => [...all, ...added]);
     expect(unwrap(await save()).aside).toBe(COPY);
     expect(await storage.readBytes(COPY)).toEqual(bytes);
@@ -1678,6 +1864,7 @@ describe('the first write over a remnant asks again whose it is (SSD-778)', () =
 
   it('the owner is back: one listing of the folder and one write of the copy more, nothing else', async () => {
     const { storage, cPath, save } = await withRemnant();
+
     await editManifest(storage, (all) => [...all, GONE]);
     unwrap(await save());
     expect(storage.log).toEqual([
@@ -1694,6 +1881,7 @@ describe('the first write over a remnant asks again whose it is (SSD-778)', () =
 
   it('project.json is gone: the owner cannot be checked, the remnant is copied', async () => {
     const { storage, schema, cPath, bytes, save } = await withRemnant();
+
     await storage.inner.remove(MANIFEST);
     expect(unwrap(await save()).aside).toBe(COPY);
     expect(await storage.readBytes(COPY)).toEqual(bytes);
@@ -1708,6 +1896,7 @@ describe('the first write over a remnant asks again whose it is (SSD-778)', () =
     const { storage, bytes, save } = await withRemnant(
       new Uint8Array([...utf8(head), ...bad, ...utf8(tail)]),
     );
+
     expect(unwrap(await save()).aside).toBe(COPY);
     expect(await storage.readBytes(COPY)).toEqual(bytes);
   });
@@ -1717,8 +1906,10 @@ describe('the first write over a remnant asks again whose it is (SSD-778)', () =
     ['the listing for its name', 'list'],
   ] as const)('the owner is back and %s fails: io, every file as it was', async (_n, op) => {
     const { storage, save } = await withRemnant();
+
     await editManifest(storage, (all) => [...all, GONE]);
     const before = await snapshot(storage);
+
     storage.failOn(op);
     expect(await save()).toMatchObject({
       ok: false,
@@ -1734,12 +1925,18 @@ describe('the first write over a remnant asks again whose it is (SSD-778)', () =
     ['is gone again: the same copy all the same (SSD-804)', true, COPY],
   ])('the repeat after a failed file, the owner %s', async (_n, goneAgain, aside) => {
     const { storage, schema, cPath, bytes, save } = await withRemnant();
+
     await editManifest(storage, (all) => [...all, GONE]);
     storage.failOn('writeText', cPath);
     expect(await save()).toMatchObject({ ok: false, written: false, aside: COPY });
     expect(await storage.readBytes(cPath)).toEqual(bytes);
-    if (goneAgain) await editManifest(storage, (all) => all.slice(0, -1));
+
+    if (goneAgain) {
+      await editManifest(storage, (all) => all.slice(0, -1));
+    }
+
     const later = { ...at('2026-12-18T10:20:45.000Z'), reuseAside: COPY };
+
     expect(unwrap(await save(later)).aside).toBe(aside);
     expect(await copies(storage)).toHaveLength(1);
     expect(await storage.readBytes(COPY)).toEqual(bytes);
@@ -1748,8 +1945,10 @@ describe('the first write over a remnant asks again whose it is (SSD-778)', () =
 
   it('the owner is back with its old file, only its entry in project.json: refused before the copy', async () => {
     const { storage, save } = await withRemnant();
+
     await editManifest(storage, () => [{ ...GONE, file: 'schemas/orders.json' }]);
     const before = await snapshot(storage);
+
     expect(await save()).toMatchObject({
       ok: false,
       error: { code: 'contracts_path_conflict' },
@@ -1761,6 +1960,7 @@ describe('the first write over a remnant asks again whose it is (SSD-778)', () =
 
   it('the owner is back with its old file, both entries: left out, its contracts copied (SSD-796)', async () => {
     const { storage, schema, cPath, bytes, save } = await withRemnant();
+
     await editManifest(storage, (all) => [...all, { ...GONE, file: 'schemas/orders.json' }]);
     expect(unwrap(await save()).aside).toBe(COPY);
     expect(await storage.readBytes(COPY)).toEqual(bytes);
@@ -1770,9 +1970,11 @@ describe('the first write over a remnant asks again whose it is (SSD-778)', () =
 
   it('the owner is back and the file became one of a newer version: newer_version, no copy', async () => {
     const { storage, cPath, save } = await withRemnant();
+
     await editManifest(storage, (all) => [...all, GONE]);
     await put(storage.inner, cPath, `{"formatVersion":2,"schemaId":"${GONE.id}","edges":{}}`);
     const before = await snapshot(storage);
+
     expect(await save()).toMatchObject({
       ok: false,
       error: { code: 'newer_version' },
@@ -1787,9 +1989,12 @@ describe('the contracts of a schema that another writer deleted or moved (SSD-78
   const MANIFEST = `${DIR}/project.json`;
   const gone = async () => {
     const made = await setup();
+
     await onDiskToo(made.storage, withSchemas(made.project, []));
+
     return { ...made, file: `${SCHEMAS}/orders.json` };
   };
+
   const writes = (storage: ScriptedStorage) =>
     storage.log.filter((c) => c.op.startsWith('write') || c.op === 'remove');
 
@@ -1813,6 +2018,7 @@ describe('the contracts of a schema that another writer deleted or moved (SSD-78
   it.each(rows)('%s: neither a write nor "Start over" writes anything', async (code, apply) => {
     const made = await gone();
     const { storage, project, schema, cPath } = made;
+
     await put(storage, cPath, textOf(docOf(schema.id)));
     await apply(made);
     storage.log.length = 0;
@@ -1820,13 +2026,16 @@ describe('the contracts of a schema that another writer deleted or moved (SSD-78
     for (const result of [
       await saveContracts(storage, project, schema.id, docOf(schema.id), { kind: 'ours' }),
       await setAsideContracts(storage, project, schema.id),
-    ])
+    ]) {
       expect(result).toMatchObject({ ok: false, error: { code }, written: false, aside: null });
+    }
+
     expect(writes(storage)).toEqual([]);
   });
 
   it('the file is gone and its contracts lie there: they are written, project.json is not (G-26)', async () => {
     const { storage, project, schema, file, cPath } = await gone();
+
     await put(storage, cPath, textOf(docOf(schema.id)));
     await storage.remove(file);
     storage.log.length = 0;
@@ -1834,6 +2043,7 @@ describe('the contracts of a schema that another writer deleted or moved (SSD-78
     const result = await saveContracts(storage, project, schema.id, docOf(schema.id), {
       kind: 'ours',
     });
+
     expect(result).toMatchObject({ ok: true, lost: true, value: { aside: null } });
     expect(result.ok && result.value.project).toBe(project);
     expect(writes(storage).map((c) => c.path)).toEqual([cPath]);
@@ -1860,14 +2070,21 @@ describe('the contracts of a schema that another writer deleted or moved (SSD-78
     const { storage, project, schema, cPath } = made;
     const entry = { ...project.manifest.schemas[0]!, file: 'schemas/moved.json' };
     const other = { id: 'sch_other', file: 'schemas/other.json', name: 'Other' };
+
     await onDiskToo(storage, withSchemas(project, [entry, other]));
     await put(storage, `${SCHEMAS}/moved.json`, serializeSchema(schema));
     await put(storage, cPath, textOf(docOf(schema.id)));
     const target = `${SCHEMAS}/moved.contracts.json`;
-    if (there !== null) await put(storage, target, there);
+
+    if (there !== null) {
+      await put(storage, target, there);
+    }
+
     const base = { kind: 'ours', file: 'schemas/orders.contracts.json' } as const;
+
     return { ...made, target, base };
   };
+
   const copies = async (storage: StorageAdapter): Promise<string[]> =>
     (await names(storage)).filter((name) => name.endsWith('.bak.json'));
 
@@ -1879,8 +2096,11 @@ describe('the contracts of a schema that another writer deleted or moved (SSD-78
   ])('ours moved, %s there: written, %#', async (_, there, count) => {
     const made = await moved(null);
     const { storage, project, schema, target, base } = made;
-    if (there !== null)
+
+    if (there !== null) {
       await put(storage, target, there === 'own' ? textOf(docOf(schema.id)) : there);
+    }
+
     const doc = docOf(schema.id, { e_2: [] });
 
     const saved = unwrap(await saveContracts(storage, project, schema.id, doc, base, at(T1)));
@@ -1893,23 +2113,27 @@ describe('the contracts of a schema that another writer deleted or moved (SSD-78
   it('ours moved onto the contracts of another schema: schema_mismatch, both files as they were', async () => {
     const theirs = textOf(docOf('sch_other'));
     const { storage, project, schema, target, base } = await moved(theirs);
+
     storage.log.length = 0;
 
     for (const result of [
       await saveContracts(storage, project, schema.id, docOf(schema.id), base, at(T1)),
       await setAsideContracts(storage, project, schema.id, at(T1)),
-    ])
+    ]) {
       expect(result).toMatchObject({
         ok: false,
         error: { code: 'schema_mismatch', path: target, schemaId: 'sch_other' },
         written: false,
         aside: null,
       });
+    }
+
     expect(writes(storage)).toEqual([]);
   });
 
   it('ours without a file reads nothing at the path the disk names', async () => {
     const { storage, project, schema, target } = await moved(textOf(docOf('sch_other')));
+
     storage.log.length = 0;
 
     unwrap(await saveContracts(storage, project, schema.id, docOf(schema.id), { kind: 'ours' }));
@@ -1921,12 +2145,15 @@ describe('the contracts of a schema that another writer deleted or moved (SSD-78
     'the path given away between the two reads (%s): the file is removed, written false',
     async (operation) => {
       const { storage, project, schema, cPath } = await setup();
+
       await put(storage, cPath, textOf(docOf(schema.id)));
       const read = storage.readText.bind(storage);
       let reads = 0;
+
       storage.readText = async (path) => {
         const text = await read(path);
-        if (path === MANIFEST && ++reads === 1)
+
+        if (path === MANIFEST && ++reads === 1) {
           await storage.inner.writeText(
             MANIFEST,
             JSON.stringify({
@@ -1934,6 +2161,8 @@ describe('the contracts of a schema that another writer deleted or moved (SSD-78
               schemas: [{ id: 'sch_y', file: 'schemas/orders.json', name: 'Y' }],
             }),
           );
+        }
+
         return text;
       };
 
@@ -1964,11 +2193,14 @@ describe('the contracts and a project.json that changes by the second read (SSD-
     const fixture = await setup();
     const { storage, schema, cPath } = fixture;
     const previous = textOf(docOf(schema.id));
+
     await put(storage, cPath, previous);
     storage.log.length = 0;
     const edit = docOf(schema.id, { e_2: [] });
+
     return { ...fixture, previous, edit };
   }
+
   type Made = Awaited<ReturnType<typeof made>>;
 
   const entriesOf = async ({ storage }: Made): Promise<Project['manifest']['schemas']> =>
@@ -1976,6 +2208,7 @@ describe('the contracts and a project.json that changes by the second read (SSD-
   const putEntries = async (m: Made, schemas: Project['manifest']['schemas']): Promise<void> => {
     await onDiskToo(m.storage.inner, withSchemas(m.project, schemas));
   };
+
   const point = async (m: Made, file: string): Promise<void> =>
     putEntries(
       m,
@@ -1984,14 +2217,19 @@ describe('the contracts and a project.json that changes by the second read (SSD-
   /** The other program moves both files of the schema and corrects its entry. */
   const move = async (m: Made): Promise<void> => {
     const { inner } = m.storage;
+
     for (const [from, to] of [
       [`${SCHEMAS}/orders.json`, `${SCHEMAS}/moved.json`],
       [m.cPath, MOVED_C],
     ] as const) {
-      if (!(await inner.exists(from))) continue;
+      if (!(await inner.exists(from))) {
+        continue;
+      }
+
       await inner.writeText(to, await inner.readText(from));
       await inner.remove(from);
     }
+
     await point(m, MOVED);
   };
 
@@ -2005,20 +2243,29 @@ describe('the contracts and a project.json that changes by the second read (SSD-
   ): void => {
     const real = storage[op].bind(storage) as (path: string, text?: string) => Promise<unknown>;
     let seen = 0;
+
     storage[op] = (async (called: string, text?: string) => {
-      if (called === path && calls.includes(++seen)) await act(seen);
+      if (called === path && calls.includes(++seen)) {
+        await act(seen);
+      }
+
       return real(called, text);
     }) as never;
   };
+
   type When = 'before the write' | 'after the write';
   const WHEN: When[] = ['before the write', 'after the write'];
   const around = (m: Made, when: When, path: string, act: () => Promise<void>): void => {
-    if (when === 'before the write') during(m, 'writeText', path, [1], act);
-    else during(m, 'readText', MANIFEST, [2], act);
+    if (when === 'before the write') {
+      during(m, 'writeText', path, [1], act);
+    } else {
+      during(m, 'readText', MANIFEST, [2], act);
+    }
   };
 
   it.each(WHEN)('a write, the files moved %s: the edit is next to the schema', async (when) => {
     const m = await made();
+
     around(m, when, m.cPath, () => move(m));
 
     const saved = unwrap(
@@ -2034,6 +2281,7 @@ describe('the contracts and a project.json that changes by the second read (SSD-
 
   it.each(WHEN)('"Start over", the files moved %s: empty, the old ones in a copy', async (when) => {
     const m = await made();
+
     around(m, when, m.cPath, () => move(m));
 
     const done = unwrap(await setAsideContracts(m.storage, m.project, m.schema.id, at(T1)));
@@ -2048,6 +2296,7 @@ describe('the contracts and a project.json that changes by the second read (SSD-
   /** The entry of the schema is pointed at `x-3.json`, whose contracts path is the file of another schema. */
   const refused = async (m: Made): Promise<void> => {
     const other = { id: 'sch_q', file: 'schemas/x-3.contracts.json', name: 'Q' };
+
     await putEntries(m, [...(await entriesOf(m)), other]);
     await point(m, 'schemas/x-3.json');
   };
@@ -2055,6 +2304,7 @@ describe('the contracts and a project.json that changes by the second read (SSD-
   it('the repeat is refused: its refusal, written false, the files of the schema stay', async () => {
     for (const operation of ['write', 'start over']) {
       const m = await made();
+
       around(m, 'after the write', m.cPath, () => refused(m));
 
       const result =
@@ -2069,15 +2319,22 @@ describe('the contracts and a project.json that changes by the second read (SSD-
       });
       expect(await m.storage.inner.exists(m.cPath)).toBe(true);
       const { aside } = result as { aside: string | null };
-      if (operation === 'write') expect(aside).toBeNull();
-      else await expect(m.storage.inner.readText(aside!)).resolves.toBe(m.previous);
+
+      if (operation === 'write') {
+        expect(aside).toBeNull();
+      } else {
+        await expect(m.storage.inner.readText(aside!)).resolves.toBe(m.previous);
+      }
     }
   });
 
   it('the file changes again during the repeat: io on project.json, written false, one repeat', async () => {
     const m = await made();
-    for (const call of [2, 4])
+
+    for (const call of [2, 4]) {
       await put(m.storage.inner, `${SCHEMAS}/moved-${call}.json`, serializeSchema(m.schema));
+    }
+
     during(m, 'readText', MANIFEST, [2, 4], (call) => point(m, `schemas/moved-${call}.json`));
 
     const result = await saveContracts(m.storage, m.project, m.schema.id, m.edit, ours, at(T1));
@@ -2094,6 +2351,7 @@ describe('the contracts and a project.json that changes by the second read (SSD-
 
   it('a path corrected in case only: the contracts file is not removed', async () => {
     const m = await made();
+
     await put(m.storage.inner, `${SCHEMAS}/Orders.json`, serializeSchema(m.schema));
     around(m, 'before the write', m.cPath, () => point(m, 'schemas/Orders.json'));
 
@@ -2128,6 +2386,7 @@ describe('the contracts and a project.json that changes by the second read (SSD-
     ['cannot be removed', (m) => m.storage.failOn('remove', m.cPath), true],
   ])('the path given away and the contracts file %s: written %#', async (_, also, written) => {
     const m = await made();
+
     takeOver(m, () => also(m));
 
     const result = await saveContracts(m.storage, m.project, m.schema.id, m.edit, ours, at(T1));
@@ -2141,6 +2400,7 @@ describe('the contracts and a project.json that changes by the second read (SSD-
 
   it('"Start over" whose empty file is gone by the cleanup: written false, the old contracts in a copy', async () => {
     const m = await made();
+
     takeOver(m, () => m.storage.inner.remove(m.cPath));
 
     const result = await setAsideContracts(m.storage, m.project, m.schema.id, at(T1));
@@ -2151,11 +2411,13 @@ describe('the contracts and a project.json that changes by the second read (SSD-
       written: false,
     });
     const { aside } = result as { aside: string | null };
+
     await expect(m.storage.inner.readText(aside!)).resolves.toBe(m.previous);
   });
 
   it('the contracts path of a lost schema given away between the reads: refused (FR-14)', async () => {
     const m = await made();
+
     await putEntries(m, []);
     around(m, 'after the write', m.cPath, async () => {
       await putEntries(m, [{ id: 'sch_q', file: 'schemas/orders.contracts.json', name: 'Q' }]);
@@ -2176,14 +2438,19 @@ describe('the contracts and a project.json that changes by the second read (SSD-
   /** Another window deletes the schema: its entry, then both of its files. */
   const drop = async (m: Made): Promise<void> => {
     await putEntries(m, []);
-    for (const path of [`${SCHEMAS}/orders.json`, m.cPath])
-      if (await m.storage.inner.exists(path)) await m.storage.inner.remove(path);
+
+    for (const path of [`${SCHEMAS}/orders.json`, m.cPath]) {
+      if (await m.storage.inner.exists(path)) {
+        await m.storage.inner.remove(path);
+      }
+    }
   };
 
   it.each(['write', 'start over'])(
     '%s, the schema deleted after the write: schema_not_found, no entry comes back (FR-19)',
     async (operation) => {
       const m = await made();
+
       around(m, 'after the write', m.cPath, () => drop(m));
 
       const result =
@@ -2204,6 +2471,7 @@ describe('the contracts and a project.json that changes by the second read (SSD-
     '%s, the entry lost after the write, the schema file there: it comes back, one pass (FR-19)',
     async (operation) => {
       const m = await made();
+
       around(m, 'after the write', m.cPath, () => putEntries(m, []));
 
       const result =
@@ -2222,6 +2490,7 @@ describe('the contracts and a project.json that changes by the second read (SSD-
   describe('written after a repeat that was refused (SSD-864)', () => {
     const AGAIN_C = `${SCHEMAS}/again.contracts.json`;
     const manifestRead = { op: 'readText', path: MANIFEST };
+
     type Operation = 'write' | 'start over';
     const run = (m: Made, operation: Operation) =>
       operation === 'write'
@@ -2246,6 +2515,7 @@ describe('the contracts and a project.json that changes by the second read (SSD-
       '%s, the files moved and the repeat refused: written, one read more, the last',
       async (operation) => {
         const m = await made();
+
         movedAndRefused(m);
 
         const result = await run(m, operation);
@@ -2254,16 +2524,24 @@ describe('the contracts and a project.json that changes by the second read (SSD-
         await expect(m.storage.inner.readText(MOVED_C)).resolves.toBe(sent(m, operation));
         expect(lastCall(m)).toEqual({ op: 'readBytes', path: MOVED_C });
         const { aside } = result as { aside: string | null };
-        if (operation === 'write') expect(aside).toBeNull();
-        else await expect(m.storage.inner.readText(aside!)).resolves.toBe(m.previous);
+
+        if (operation === 'write') {
+          expect(aside).toBeNull();
+        } else {
+          await expect(m.storage.inner.readText(aside!)).resolves.toBe(m.previous);
+        }
       },
     );
 
     it('project.json cannot be read on the repeat: written, by the name seen before', async () => {
       const m = await made();
+
       during(m, 'readText', MANIFEST, [2, 3], async (call) => {
-        if (call === 2) await move(m);
-        else m.storage.failOn('readText', MANIFEST);
+        if (call === 2) {
+          await move(m);
+        } else {
+          m.storage.failOn('readText', MANIFEST);
+        }
       });
 
       const result = await run(m, 'write');
@@ -2279,8 +2557,10 @@ describe('the contracts and a project.json that changes by the second read (SSD-
 
     it('the schema alone moved: not written, the file at the new name is looked at', async () => {
       const m = await made();
+
       meddle(m, async () => {
         const { inner } = m.storage;
+
         await inner.writeText(
           `${SCHEMAS}/moved.json`,
           await inner.readText(`${SCHEMAS}/orders.json`),
@@ -2298,6 +2578,7 @@ describe('the contracts and a project.json that changes by the second read (SSD-
 
     it('another text at the new name: not written', async () => {
       const m = await made();
+
       meddle(m, async () => {
         await move(m);
         await m.storage.inner.writeText(MOVED_C, m.previous);
@@ -2312,9 +2593,14 @@ describe('the contracts and a project.json that changes by the second read (SSD-
 
     it('moved twice: written, by the last name', async () => {
       const m = await made();
+
       during(m, 'readText', MANIFEST, [2, 4], async (call) => {
-        if (call === 2) return move(m);
+        if (call === 2) {
+          return move(m);
+        }
+
         const { inner } = m.storage;
+
         await inner.writeText(AGAIN_C, await inner.readText(MOVED_C));
         await inner.remove(MOVED_C);
         await point(m, 'schemas/again.json');
@@ -2328,6 +2614,7 @@ describe('the contracts and a project.json that changes by the second read (SSD-
 
     it('the entry and the schema file gone: written, by the path of the first pass', async () => {
       const m = await made();
+
       meddle(m, async () => {
         await m.storage.inner.remove(`${SCHEMAS}/orders.json`);
         await putEntries(m, []);
@@ -2345,6 +2632,7 @@ describe('the contracts and a project.json that changes by the second read (SSD-
       ['start over', false],
     ])('%s, the file at the new name cannot be read: written %s', async (operation, written) => {
       const m = await made();
+
       meddle(m, async () => {
         await move(m);
         m.storage.failOn('readBytes', MOVED_C, Infinity);
@@ -2357,6 +2645,7 @@ describe('the contracts and a project.json that changes by the second read (SSD-
 
     it('a name outside schemas/: not written, nothing there is read', async () => {
       const m = await made();
+
       meddle(m, async () => {
         await m.storage.inner.writeText(`${ROOT}/outside.contracts.json`, sent(m, 'write'));
         await point(m, '../outside.json');
@@ -2380,7 +2669,10 @@ describe('the contracts and a project.json that changes by the second read (SSD-
       'nobody meddles, the write of project.json refused %s: the same five calls',
       async (refused) => {
         const m = await made();
-        if (refused) m.storage.failOn('writeText', MANIFEST);
+
+        if (refused) {
+          m.storage.failOn('writeText', MANIFEST);
+        }
 
         const result = await run(m, 'write');
 
@@ -2394,6 +2686,7 @@ describe('the contracts and a project.json that changes by the second read (SSD-
 describe('the schema file under an entry that is whole (SSD-829)', () => {
   const writes = (storage: ScriptedStorage) =>
     storage.log.filter((c) => c.op.startsWith('write') || c.op === 'remove');
+
   type Made = Awaited<ReturnType<typeof setup>>;
   const file = `${SCHEMAS}/orders.json`;
   const rows: [string, string, (made: Made) => Promise<void> | void][] = [
@@ -2410,27 +2703,35 @@ describe('the schema file under an entry that is whole (SSD-829)', () => {
     for (const manifest of ['whole', 'absent']) {
       const made = await setup();
       const { storage, project, schema, cPath } = made;
+
       await put(storage, cPath, textOf(docOf(schema.id)));
-      if (manifest === 'absent') await storage.remove(`${DIR}/project.json`);
+
+      if (manifest === 'absent') {
+        await storage.remove(`${DIR}/project.json`);
+      }
+
       await apply(made);
       storage.log.length = 0;
 
       for (const result of [
         await saveContracts(storage, project, schema.id, docOf(schema.id), { kind: 'ours' }),
         await setAsideContracts(storage, project, schema.id),
-      ])
+      ]) {
         expect(result, manifest).toMatchObject({
           ok: false,
           error: { code },
           written: false,
           aside: null,
         });
+      }
+
       expect(writes(storage), manifest).toEqual([]);
     }
   });
 
   it('no project.json and no schema file: refused, the schema is to be saved first (SSD-877)', async () => {
     const { storage, project, schema } = await setup();
+
     await storage.remove(`${DIR}/project.json`);
     await storage.remove(file);
     expect(
@@ -2452,13 +2753,19 @@ describe('the schema file under an entry that is whole (SSD-829)', () => {
     async (name, owner, code) => {
       const { storage, project, schema, cPath } = await setup();
       const moved = `${SCHEMAS}/moved.contracts.json`;
+
       await storage.writeText(`${SCHEMAS}/moved.json`, await storage.readText(file));
-      if (name !== 'nothing') await put(storage, moved, textOf(docOf(owner ?? schema.id)));
+
+      if (name !== 'nothing') {
+        await put(storage, moved, textOf(docOf(owner ?? schema.id)));
+      }
+
       const entry = project.manifest.schemas[0]!;
       const now = withSchemas(project, [
         { ...entry, file: 'schemas/moved.json' },
         ...(owner ? [{ id: owner, file: 'schemas/live.json', name: 'Live' }] : []),
       ]);
+
       await onDiskToo(storage, now);
       await put(storage, cPath, textOf(docOf(schema.id)));
       storage.log.length = 0;
@@ -2482,13 +2789,18 @@ describe('contracts of another schema are not replaced without a copy (SSD-804)'
 
   it('the bytes go to one copy; the next write reads nothing and copies nothing', async () => {
     const { storage, project, schema, cPath } = await setup();
+
     await storage.writeBytes(cPath, FOREIGN);
     const base = unwrap(await loadContracts(storage, project, schema.id));
-    if (base.kind !== 'leftover') throw new Error(`expected a leftover, got ${base.kind}`);
+
+    if (base.kind !== 'leftover') {
+      throw new Error(`expected a leftover, got ${base.kind}`);
+    }
 
     storage.log.length = 0;
     const doc = docOf(schema.id);
     const first = unwrap(await saveContracts(storage, project, schema.id, doc, base, at(T1)));
+
     expect(first.aside).toBe(COPY);
     expect(storage.log).toHaveLength(8);
     expect(storage.log.filter((c) => c.op === 'list' || c.op === 'writeBytes')).toHaveLength(2);
@@ -2500,6 +2812,7 @@ describe('contracts of another schema are not replaced without a copy (SSD-804)'
     const again = unwrap(
       await saveContracts(storage, first.project, schema.id, second, own, at(T1)),
     );
+
     expect(again.aside).toBeNull();
     expect(storage.log).toHaveLength(5);
     expect((await names(storage)).filter((n) => n.endsWith('.bak.json'))).toHaveLength(1);
@@ -2515,6 +2828,7 @@ describe('the contracts of edges the session never had (SSD-893)', () => {
   const world = async (extra: Record<string, unknown[]> = lost) => {
     const fixture = await setup();
     const there = textOf(docOf(fixture.schema.id, extra));
+
     await put(fixture.storage, fixture.cPath, there);
     fixture.storage.log.length = 0;
     const found: [string, boolean][] = [];
@@ -2531,6 +2845,7 @@ describe('the contracts of edges the session never had (SSD-893)', () => {
       });
     const copies = async () =>
       (await names(fixture.storage)).filter((n) => n.endsWith('.bak.json'));
+
     return { ...fixture, there, found, save, copies };
   };
 
@@ -2538,9 +2853,11 @@ describe('the contracts of edges the session never had (SSD-893)', () => {
     const w = await world();
     const value = unwrap(await w.save(unsure));
     const copy = `${SCHEMAS}/orders.contracts.${STAMP}.bak.json`;
+
     expect(value).toMatchObject({ aside: copy, dropped: true });
     expect(await w.storage.readText(copy)).toBe(w.there);
     const written = textOf(docOf(w.schema.id));
+
     expect(await w.storage.readText(w.cPath)).toBe(written);
     expect(w.found).toEqual([
       [w.there, true],
@@ -2551,6 +2868,7 @@ describe('the contracts of edges the session never had (SSD-893)', () => {
   it('an empty list of an unknown edge is nothing to lose: no copy', async () => {
     const w = await world({ gone: [] });
     const value = unwrap(await w.save(unsure));
+
     expect(value.aside).toBeNull();
     expect(value).not.toHaveProperty('dropped');
     expect(await w.copies()).toEqual([]);
@@ -2559,10 +2877,12 @@ describe('the contracts of edges the session never had (SSD-893)', () => {
   it('the very text the window saw is not parsed again: what it said then is what holds', async () => {
     const w = await world();
     const clean = unwrap(await w.save({ kind: 'unsure', seen: { text: w.there, dropped: false } }));
+
     expect(clean.aside).toBeNull();
     expect(await w.copies()).toEqual([]);
     await put(w.storage, w.cPath, w.there);
     const again = unwrap(await w.save({ kind: 'unsure', seen: { text: w.there, dropped: true } }));
+
     expect(again).toMatchObject({ dropped: true });
     expect(await w.copies()).toHaveLength(1);
   });
@@ -2570,6 +2890,7 @@ describe('the contracts of edges the session never had (SSD-893)', () => {
   it('another text than the one seen is parsed and judged', async () => {
     const w = await world();
     const value = unwrap(await w.save({ kind: 'unsure', seen: { text: 'other', dropped: false } }));
+
     expect(value).toMatchObject({ dropped: true });
     expect(await w.copies()).toHaveLength(1);
   });
@@ -2578,23 +2899,29 @@ describe('the contracts of edges the session never had (SSD-893)', () => {
     const big = { gone: [{ id: 'c_9', form: 'generic', operation: 'x'.repeat(3 << 20) }] };
     const w = await world(big);
     const near = `${w.there.slice(0, -2)} ${w.there.slice(-1)}`;
+
     expect(near).toHaveLength(w.there.length);
     const value = unwrap(await w.save({ kind: 'unsure', seen: { text: near, dropped: false } }));
+
     expect(value).toMatchObject({ dropped: true });
   });
 
   it('a copy that fails leaves the file as it was and writes nothing', async () => {
     const w = await world();
+
     w.storage.failOn('writeBytes', (path) => path.endsWith('.bak.json'));
     const result = await w.save(unsure);
+
     expect(result).toMatchObject({ ok: false, written: false, aside: null });
     expect(await w.storage.readText(w.cPath)).toBe(w.there);
   });
 
   it('a write that fails after the copy says why the copy was made', async () => {
     const w = await world();
+
     w.storage.failOn('writeText', (path) => path === w.cPath);
     const result = await w.save(unsure);
+
     expect(result).toMatchObject({ ok: false, written: false, dropped: true });
     expect(result.ok ? null : result.aside).not.toBeNull();
   });
@@ -2602,6 +2929,7 @@ describe('the contracts of edges the session never had (SSD-893)', () => {
   it('a file that is left as it lay still tells what it holds, with no copy', async () => {
     const w = await world();
     const value = unwrap(await w.save({ kind: 'unsure', keep: true }));
+
     expect(value.aside).toBeNull();
     expect(value).not.toHaveProperty('dropped');
     expect(w.found).toEqual([[w.there, true]]);
@@ -2610,19 +2938,23 @@ describe('the contracts of edges the session never had (SSD-893)', () => {
 
   it('base `ours` of the same file reads nothing: nothing changes for a window that saw none', async () => {
     const w = await world({});
+
     unwrap(await w.save({ kind: 'ours' }));
     expect(w.storage.log.filter((c) => c.path === w.cPath).map((c) => c.op)).toEqual(['writeText']);
   });
 
   it('a file that appeared over `absent` and holds them is copied for that reason', async () => {
     const w = await world();
+
     expect(unwrap(await w.save({ kind: 'absent' }))).toMatchObject({ dropped: true });
   });
 
   it('a schema whose file is gone: its own contracts are read and copied first (G-15)', async () => {
     const w = await world();
+
     await w.storage.remove(`${SCHEMAS}/orders.json`);
     const value = unwrap(await w.save({ kind: 'ours' }));
+
     expect(value).toMatchObject({ dropped: true });
     expect(await w.copies()).toHaveLength(1);
   });
@@ -2637,6 +2969,7 @@ describe('the contracts of edges the session never had (SSD-893)', () => {
         ...at(T1),
       }),
     );
+
     expect(value.dropped).toBeUndefined();
     expect(value.other).toBeUndefined();
     expect(found).toEqual([[w.there, true]]);
@@ -2645,8 +2978,10 @@ describe('the contracts of edges the session never had (SSD-893)', () => {
   it('loadContracts gives the text of the file only when asked', async () => {
     const w = await world();
     const plain = unwrap(await loadContracts(w.storage, w.project, w.schema.id));
+
     expect(plain).not.toHaveProperty('text');
     const full = unwrap(await loadContracts(w.storage, w.project, w.schema.id, true));
+
     expect(full).toMatchObject({ kind: 'ours', text: w.there });
   });
 });

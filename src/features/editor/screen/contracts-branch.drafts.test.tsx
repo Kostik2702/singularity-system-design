@@ -8,6 +8,7 @@ import { fakeAppContext } from '../../app-context/test-support';
 import { ContractsBranch, type ContractsBranchProps } from './contracts-branch';
 
 const flush = vi.hoisted(() => vi.fn());
+
 vi.mock('../../contracts', () => ({ ContractsScreen: () => null, flushContractDrafts: flush }));
 vi.mock('./editor-layout', () => ({ EditorLayout: () => null }));
 vi.mock('./export-host', () => ({ ExportHost: () => null }));
@@ -49,18 +50,22 @@ function mountBranch() {
       </EditorProvider>
     </AppContextProvider>,
   );
+
   return { view, setDraftFlusher: unsavedWork.setDraftFlusher };
 }
 
 describe('the draft hook of the contracts view (FR-98, SSD-587)', () => {
   it('the hook hands every request to the feature, and the view unmounting lets a hold go', async () => {
     const { view, setDraftFlusher } = mountBranch();
+
     await waitFor(() => expect(setDraftFlusher).toHaveBeenCalledWith(expect.any(Function)));
     const hook = setDraftFlusher.mock.calls[0]![0] as (request: string) => void;
+
     for (const request of ['leave', 'hold', 'release']) {
       hook(request);
       expect(flush).toHaveBeenLastCalledWith(request);
     }
+
     flush.mockClear();
     view.unmount();
     expect(flush).toHaveBeenCalledExactlyOnceWith('release');
@@ -72,6 +77,7 @@ describe('the draft hook of the contracts view (FR-98, SSD-587)', () => {
     // a control view mounted right after: its `import()` callback runs after the first view's, so once it
     // has taken the feature the first one has been through its callback too
     const control = mountBranch();
+
     view.unmount();
     await waitFor(() => expect(control.setDraftFlusher).toHaveBeenCalledWith(expect.any(Function)));
     expect(flush).not.toHaveBeenCalled();

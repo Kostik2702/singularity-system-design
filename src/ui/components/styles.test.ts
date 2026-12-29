@@ -16,7 +16,9 @@ describe('styles', () => {
   });
 
   it('поле несёт кольцо фокуса слово в слово', () => {
-    for (const token of focusRing.split(' ')) expect(fieldClass.split(' ')).toContain(token);
+    for (const token of focusRing.split(' ')) {
+      expect(fieldClass.split(' ')).toContain(token);
+    }
   });
 
   it('поле в покое берёт рамку цвета элементов ввода', () => {

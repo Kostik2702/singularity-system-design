@@ -89,6 +89,7 @@ describe('S-8: the open X without edits is gone: one bar', () => {
   ])('%s', async (what, trigger) => {
     const room = await enter();
     const { w, user, seen } = room;
+
     await takeOut(w, X);
     await trigger(room);
     await barComes();
@@ -100,6 +101,7 @@ describe('S-8: the open X without edits is gone: one bar', () => {
     expect(await w.has(XC)).toBe(false);
     // one more write: Z, or Y when Z is not there any more
     const last = listed().findLast((name) => name !== X.name)!;
+
     await rename(user, last, 'Ещё раз');
     await waitFor(() => expect(listed()).toContain('Ещё раз'));
     await settle();
@@ -111,6 +113,7 @@ describe('S-8: the open X without edits is gone: one bar', () => {
 
   it('«Начать заново» was refused in the contracts view', async () => {
     const { w, user, seen } = await enter({ prepare: (w) => w.put(XC, '<<<<<<< HEAD') });
+
     await toContracts();
     await screen.findByTestId('contracts-block-text');
     await takeOut(w, X);
@@ -135,13 +138,17 @@ describe('S-8: the open X without edits is gone: one bar', () => {
 describe('S-9: the bar, the edits and the automatic save', () => {
   const stand = async (autosave: boolean) => {
     const room = await enter({ autosave });
+
     await takeOut(room.w, X);
     await learn(room.user);
     await barComes();
+
     return room;
   };
+
   it('off: X is edited: the bar stands, no window, X is not on the disk', async () => {
     const { w, seen } = await stand(false);
+
     move();
     await settle();
     expect(seen).toMatchObject({ windows: [], bar: '+' });
@@ -149,6 +156,7 @@ describe('S-9: the bar, the edits and the automatic save', () => {
   });
   it('off: X is edited and the edit undone: the bar never went', async () => {
     const { user, seen } = await stand(false);
+
     move();
     await is('dirty');
     await user.click(screen.getByTestId('btn-undo'));
@@ -159,6 +167,7 @@ describe('S-9: the bar, the edits and the automatic save', () => {
   it('off: X is edited and the automatic save is turned on: no bar, one window', async () => {
     const { w, user, seen } = await stand(false);
     const x = move();
+
     await user.click(screen.getByTestId('autosave-switch'));
     await barGoes();
     await placed(w, X.file, x);
@@ -171,6 +180,7 @@ describe('S-9: the bar, the edits and the automatic save', () => {
   it('on: X is edited: the bar goes at once, then one window, and the bar is not back', async () => {
     const { w, user, seen } = await stand(true);
     const x = move();
+
     expect(bars()).toEqual([]);
     await placed(w, X.file, x);
     await comes();
@@ -185,22 +195,30 @@ describe('S-10: the bar goes when it is not true any more', () => {
   const stand = async () => {
     const room = await enter({ autosave: false });
     const taken = await takeOut(room.w, X);
+
     await learn(room.user);
     await barComes();
+
     return { ...room, taken };
   };
+
   it('X is back outside, Z renamed: no bar, x.json is as it was put', async () => {
     const { w, user, taken, seen } = await stand();
+
     await putBack(w, taken);
     await learn(user, 'Опять');
     await barGoes();
     await settle();
-    for (const [file, content] of Object.entries(taken.files))
+
+    for (const [file, content] of Object.entries(taken.files)) {
       expect(await w.get(file)).toBe(content);
+    }
+
     expect(seen).toMatchObject({ windows: [], bar: '+-' });
   });
   it('Y is opened: no bar, X is not in the list, nobody asked', async () => {
     const { w, user, seen } = await stand();
+
     await select(user, 'Оплата');
     await settle();
     expect(bars()).toEqual([]);
@@ -210,6 +228,7 @@ describe('S-10: the bar goes when it is not true any more', () => {
   });
   it('closed by its cross, Z renamed: no bar', async () => {
     const { user, seen } = await stand();
+
     await user.click(barCross());
     await learn(user, 'Опять');
     await settle();
@@ -218,6 +237,7 @@ describe('S-10: the bar goes when it is not true any more', () => {
   });
   it('closed, X back, Z renamed, X away again, Z renamed: the bar is there', async () => {
     const { w, user, taken } = await stand();
+
     await user.click(barCross());
     await putBack(w, taken);
     await learn(user, 'Раз');
@@ -232,6 +252,7 @@ describe('S-10: the bar goes when it is not true any more', () => {
 describe('S-11: the bar and the other messages stand side by side', () => {
   it('the rename of X was refused', async () => {
     const { w, user } = await enter();
+
     await takeOut(w, X);
     await learn(user);
     await barComes();
@@ -240,6 +261,7 @@ describe('S-11: the bar and the other messages stand side by side', () => {
     expect(bars()).toHaveLength(1);
     // the yellow one stands above the red one
     const red = screen.getByRole('alert');
+
     expect(bar().compareDocumentPosition(red)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     await user.click(nameField());
     await user.keyboard('{Escape}');
@@ -249,6 +271,7 @@ describe('S-11: the bar and the other messages stand side by side', () => {
   });
   it('«Сохранить схему» was refused: neither wipes the other', async () => {
     const { w, tap, user } = await enter();
+
     await takeOut(w, X);
     await learn(user);
     await barComes();
@@ -282,11 +305,13 @@ describe('S-11: the bar and the other messages stand side by side', () => {
 
       return [];
     };
+
     const said = () =>
       [...document.querySelectorAll<HTMLElement>('[role=status],[role=alert]')]
         .filter((one) => !one.closest('[hidden]'))
         .map((one) => one.textContent!)
         .flatMap(kindsOf);
+
     expect(said()).toEqual(['shared']);
     await takeOut(w, X);
     await rename(user, 'Оплата', 'Счета');
@@ -301,6 +326,7 @@ describe('S-11: the bar and the other messages stand side by side', () => {
   });
   it('the setting of the automatic save was not written', async () => {
     const { w, tap, user } = await enter();
+
     await takeOut(w, X);
     await learn(user);
     await barComes();
@@ -323,14 +349,20 @@ describe('S-12: «Сохранить схему» brings X back with no window',
     const { w, user, seen } = await enter({ autosave: row.autosave });
     const loaded = row.contracts === 'loaded';
     let x: number | null = null;
+
     if (loaded) {
       await toContracts();
       await ready();
       retitle('загружен');
       await toSheet(user);
     }
+
     await takeOut(w, X);
-    if (row.edit) x = move();
+
+    if (row.edit) {
+      x = move();
+    }
+
     await learn(user);
     await barComes();
     await user.click(barButton());
@@ -353,7 +385,11 @@ describe('S-12: «Сохранить схему» brings X back with no window',
     // the next loss is told as usual
     await takeOut(w, X);
     move();
-    if (!row.autosave) await ctrlS(user);
+
+    if (!row.autosave) {
+      await ctrlS(user);
+    }
+
     await comes();
   });
 });
@@ -361,31 +397,45 @@ describe('S-12: «Сохранить схему» brings X back with no window',
 describe('S-13: «Сохранить схему»: a refusal, a repeat, a double press', () => {
   const stand = async () => {
     const room = await enter({ autosave: false });
+
     await takeOut(room.w, X);
     await learn(room.user);
     await barComes();
+
     return room;
   };
+
   it.each(['nothing', 'the button', 'Ctrl+S'])('project.json refused, then %s', async (then) => {
     const { w, tap, user, seen } = await stand();
+
     tap.break('writeText', 'project.json');
     await user.click(barButton());
     await is('error');
     await settle();
     expect(bars()).toHaveLength(1);
     tap.mend();
+
     if (then !== 'nothing') {
-      if (then === 'the button') await user.click(barButton());
-      else await ctrlS(user);
+      if (then === 'the button') {
+        await user.click(barButton());
+      } else {
+        await ctrlS(user);
+      }
+
       await barGoes();
       await is('saved');
       await recorded(w);
       expect(await w.has(X.file)).toBe(true);
     }
+
     await settle();
     expect(seen.windows).toEqual([]);
+
     // the control: a loss after it with an edit is told
-    if (then === 'nothing') return;
+    if (then === 'nothing') {
+      return;
+    }
+
     await takeOut(w, X);
     move();
     await save(user);
@@ -393,9 +443,11 @@ describe('S-13: «Сохранить схему»: a refusal, a repeat, a double
   });
   it('pressed twice while the write is held for 300 ms: one write, one entry', async () => {
     const { w, tap, user, seen } = await stand();
+
     tap.log = [];
     const gate = hold(tap, 'writeText', X.file);
     const button = barButton();
+
     await user.click(button);
     await waitFor(() => expect(gate.reached()).toBe(true));
     await user.click(button);
@@ -420,27 +472,39 @@ describe('S-38: «Сохранить схему» when X is on the disk again', 
   const stand = async (edit: boolean): Promise<Room & { taken: Taken; x: number | null }> => {
     const room = await enter({ autosave: false });
     const taken = await takeOut(room.w, X);
+
     await learn(room.user);
     await barComes();
     const x = edit ? move() : null;
+
     await putBack(room.w, taken, OTHER);
+
     return { ...room, taken, x };
   };
+
   it.each(['the button', 'Ctrl+S'])('no edits, %s: the files stay as they lie', async (how) => {
     const { w, user, taken, seen } = await stand(false);
-    if (how === 'Ctrl+S') await ctrlS(user);
-    else await user.click(barButton());
+
+    if (how === 'Ctrl+S') {
+      await ctrlS(user);
+    } else {
+      await user.click(barButton());
+    }
+
     await barGoes();
     await settle();
+
     for (const [file, content] of Object.entries(taken.files)) {
       expect(OTHER(content)).not.toBe(content);
       expect(await w.get(file)).toBe(OTHER(content));
     }
+
     await recorded(w);
     expect(seen.windows).toEqual([]);
   });
   it('an edit of X: the usual save', async () => {
     const { w, user, x, seen } = await stand(true);
+
     await user.click(barButton());
     await barGoes();
     await is('saved');
@@ -458,14 +522,18 @@ describe('S-39: while the bar stands the usual save is its button', () => {
     [false, 'the button of the header'],
   ])('autosave %s, %s', async (autosave, how) => {
     const { w, user, seen } = await enter({ autosave });
+
     await takeOut(w, X);
     await learn(user);
     await barComes();
-    if (how === 'Ctrl+S') await ctrlS(user);
-    else {
+
+    if (how === 'Ctrl+S') {
+      await ctrlS(user);
+    } else {
       expect(screen.getByTestId<HTMLButtonElement>('btn-save').disabled).toBe(false);
       await save(user);
     }
+
     await barGoes();
     await is('saved');
     await settle();

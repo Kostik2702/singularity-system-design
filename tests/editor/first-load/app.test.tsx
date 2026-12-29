@@ -23,12 +23,15 @@ configure({ asyncUtilTimeout: 15_000 });
 vi.setConfig({ testTimeout: 60_000 });
 
 const probe: { store: EditorStore | null } = { store: null };
+
 vi.mock('../../../src/editor', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../src/editor')>();
+
   return {
     ...original,
     EditorProvider: (props: Parameters<typeof EditorProvider>[0]) => {
       probe.store = props.store;
+
       return original.EditorProvider(props);
     },
   };
@@ -61,9 +64,11 @@ const choose = async (name: string) => {
   await click(within(row(name)).getByRole('button', { name }));
   await screen.findByTestId('title-block');
 };
+
 const remove = async (name: string) => {
   await click(within(row(name)).getByRole('button', { name: i18n.t('editor.left.deleteDiagram') }));
   const dialog = await screen.findByRole('dialog');
+
   await click(within(dialog).getByRole('button', { name: i18n.t('common.delete') }));
   await settle();
 };
@@ -71,6 +76,7 @@ const remove = async (name: string) => {
 /** The project is open on the screen, X is being read (twice in StrictMode). */
 async function openedProject(strict = false) {
   const disk = new LateDisk();
+
   await disk.inner.mkdir(SETTINGS_DIR);
   await saveSettings(disk.inner, SETTINGS_PATH, {
     ...DEFAULT_SETTINGS,
@@ -80,6 +86,7 @@ async function openedProject(strict = false) {
   await putProject(disk.inner, DIR);
   const reads = [disk.late('/x.json'), ...(strict ? [disk.late('/x.json')] : [])];
   const app = <App platform={async () => makePlatform(disk)} />;
+
   render(strict ? <StrictMode>{app}</StrictMode> : app);
   await click(await screen.findByTestId('project-row'));
   await settle();
@@ -87,9 +94,13 @@ async function openedProject(strict = false) {
   expect(seen()).toEqual(waiting);
   const end = (how: 'release' | 'fail') =>
     act(async () => {
-      for (const read of reads) read[how]();
+      for (const read of reads) {
+        read[how]();
+      }
+
       await calm();
     });
+
   return { files: folder(disk.inner, DIR), end };
 }
 
@@ -100,12 +111,14 @@ describe('S-3 the user sees the schema they chose, not the first one', () => {
     ['X has been read twice, StrictMode', true, 'release'],
   ] as const)('%s', async (_what, strict, how) => {
     const { files, end } = await openedProject(strict);
+
     await choose(Y.name);
     act(() => {
       const done = probe.store!.getState().dispatch({
         type: 'addNode',
         args: { id: 'n_N', type: 'service', name: 'N', position: { x: 900, y: 0 } },
       } as EditorCommand);
+
       expect(done).toMatchObject({ ok: true });
     });
 
@@ -113,11 +126,14 @@ describe('S-3 the user sees the schema they chose, not the first one', () => {
 
     expect(seen()).toEqual({ opening: false, sheet: true, marked: [Y.name], notice: null });
     const nodes = screen.getAllByTestId('canvas-node').map((n) => n.textContent);
-    for (const name of ['Of s_y', 'Billing', 'N'])
+
+    for (const name of ['Of s_y', 'Billing', 'N']) {
       expect(
         nodes.filter((n) => n!.includes(name)),
         name,
       ).toHaveLength(1);
+    }
+
     expect(nodes.filter((n) => n!.includes('Of s_x'))).toEqual([]);
     // the way back writes the edit into the file of Y
     await click(screen.getByRole('button', { name: new RegExp(i18n.t('common.backToProjects')) }));
@@ -130,11 +146,13 @@ describe('S-3 the user sees the schema they chose, not the first one', () => {
 
 it('S-15 on the screen: every schema is deleted while X is still being read', async () => {
   const { end } = await openedProject();
+
   await choose(Y.name);
   await remove(Y.name);
   await remove(X.name);
   const empty = () => screen.queryByText(i18n.t('editor.screen.emptyTitle')) !== null;
   const nothing = { opening: false, sheet: false, marked: [], notice: null };
+
   expect({ ...seen(), empty: empty() }).toEqual({ ...nothing, empty: true });
   await end('release');
   expect({ ...seen(), empty: empty() }).toEqual({ ...nothing, empty: true });
@@ -142,8 +160,10 @@ it('S-15 on the screen: every schema is deleted while X is still being read', as
 
 it('S-13 on the screen: X is deleted while it is being read, Y opens, the late failure is not told', async () => {
   const { end } = await openedProject();
+
   await remove(X.name);
   const open = { opening: false, sheet: true, marked: [Y.name], notice: null };
+
   expect(seen()).toEqual(open);
   await end('fail');
   expect(seen()).toEqual(open);
@@ -151,6 +171,7 @@ it('S-13 on the screen: X is deleted while it is being read, Y opens, the late f
 
 it('S-14 on the screen: nothing was done and X could not be read, a click on it reads it again', async () => {
   const { end } = await openedProject();
+
   await end('fail');
   expect(seen()).toMatchObject({ opening: false, sheet: false, marked: [] });
   expect(seen().notice).toContain('“X”');

@@ -26,12 +26,17 @@ export const put = (page: Page, path: string, text: string) =>
 
 export async function setAutosave(page: Page, on: boolean): Promise<void> {
   const sw = page.locator('[data-testid=autosave-switch]:visible').first();
-  if ((await sw.getAttribute('aria-checked')) !== String(on)) await sw.click();
+
+  if ((await sw.getAttribute('aria-checked')) !== String(on)) {
+    await sw.click();
+  }
+
   await expect(sw).toHaveAttribute('aria-checked', String(on));
 }
 
 export async function schemaIdOf(page: Page, cPath: string): Promise<string> {
   const s = await diskText(page, sPathOf(cPath), (t) => t !== null);
+
   return (JSON.parse(s!) as { id: string }).id;
 }
 
@@ -50,6 +55,7 @@ export async function enterAuth(page: Page): Promise<void> {
 /** Любая запись приложения переносит «диск» хранилища в снимок; правка листа — шаг схемы. */
 export async function moveAndSaveSchema(page: Page, sPath: string): Promise<void> {
   const s0 = await fileText(page, sPath);
+
   await dragNode(page, tid(page, 'canvas-node').filter({ hasText: 'Billing' }), 60, 40);
   await page.keyboard.press(SAVE);
   await diskText(page, sPath, (t) => t !== null && t !== s0);
@@ -74,6 +80,7 @@ export async function addPayments(page: Page, file: string, clone = false): Prom
       const dir = pj.path.slice(0, -'/project.json'.length);
       const project = JSON.parse(dec(pj.data!)) as { schemas: Record<string, unknown>[] };
       const first = project.schemas[0]!;
+
       project.schemas.push({ ...first, id: 'sch_payments', name: 'Payments', file: rel });
       pj.data = enc(JSON.stringify(project, null, 2));
       const firstNode = snap.nodes.find((n) => n.path === `${dir}/${String(first['file'])}`)!;
@@ -90,8 +97,13 @@ export async function addPayments(page: Page, file: string, clone = false): Prom
           };
       const path = `${dir}/${rel!}`;
       const node = snap.nodes.find((n) => n.path === path);
-      if (node) node.data = enc(JSON.stringify(body));
-      else snap.nodes.push({ ...firstNode, path, data: enc(JSON.stringify(body)) });
+
+      if (node) {
+        node.data = enc(JSON.stringify(body));
+      } else {
+        snap.nodes.push({ ...firstNode, path, data: enc(JSON.stringify(body)) });
+      }
+
       window.sessionStorage.setItem(KEY, JSON.stringify(snap));
     },
     [file, clone] as const,
@@ -140,7 +152,9 @@ export async function exportVia(
       : null;
   const success = await tid(page, 'export-success').count();
   const names = await tid(page, 'export-result-file').allTextContents();
+
   await tid(page, 'export-cancel').click();
   await expect(tid(page, 'export-dialog')).toHaveCount(0);
+
   return { error, success, names };
 }

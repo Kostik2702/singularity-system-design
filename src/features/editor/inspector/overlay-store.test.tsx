@@ -59,6 +59,7 @@ function renderInspector() {
 describe('Inspector: общий наблюдатель за окном', () => {
   it('несколько полей делят один наблюдатель; после размонтирования он отключён', () => {
     const view = renderInspector();
+
     expect(
       screen.getByTestId('inspector').querySelectorAll('input, textarea').length,
     ).toBeGreaterThan(1);
@@ -71,26 +72,31 @@ describe('Inspector: общий наблюдатель за окном', () => {
   it('ввод в поле не обходит документ в поисках окна', async () => {
     renderInspector();
     const name = screen.getByTestId('inspector-name');
+
     // Мутации монтирования доходят до наблюдателя микрозадачей: даём им отработать до шпиона.
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     const spy = vi.spyOn(document, 'querySelector');
+
     await userEvent.click(name);
     await userEvent.type(name, 'abc');
     const overlayLookups = spy.mock.calls.filter(([sel]) => String(sel).includes('aria-modal'));
+
     expect(overlayLookups.length).toBe(0);
   });
 
   it('inert у корня страницы делает поля readOnly, снятие возвращает', async () => {
     renderInspector();
     const root = document.createElement('div');
+
     root.setAttribute('data-test-overlay', '');
     act(() => {
       document.body.appendChild(root);
     });
     act(() => root.setAttribute('inert', ''));
     const name = screen.getByTestId('inspector-name') as HTMLInputElement;
+
     await waitFor(() => expect(name.readOnly).toBe(true));
     act(() => root.removeAttribute('inert'));
     await waitFor(() => expect(name.readOnly).toBe(false));

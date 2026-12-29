@@ -10,8 +10,11 @@ import { NodeFsAdapter } from '../node-fs-adapter';
 import { X, Z, contractsOf, makeWorld, text } from './support';
 
 const roots: string[] = [];
+
 afterEach(async () => {
-  for (const root of roots.splice(0)) await fs.rm(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    await fs.rm(root, { recursive: true, force: true });
+  }
 });
 
 it.each([
@@ -20,9 +23,11 @@ it.each([
 ])('the name differs in %s only: the disk answers', async (_what, file, named) => {
   expect(named).not.toBe(file);
   const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ssd-864-')));
+
   roots.push(root);
   const w = await makeWorld(new NodeFsAdapter(), root, [{ ...X, file }, Z]);
   const one = await w.open();
+
   one.st.break('writeText', contractsFileOf(named));
   one.st.before('readText', 'project.json', 2, () =>
     w.edit((all) => all.map((e) => (e.id === X.id ? { ...e, file: named } : e))),
@@ -32,8 +37,12 @@ it.each([
     (there) => there === text(contractsOf(X.id, '/edit')),
     () => false,
   );
+
   // macOS takes both forms for one name; a disk that does not is told apart in `written.test.ts` too
-  if (process.platform === 'darwin') expect(opens).toBe(true);
+  if (process.platform === 'darwin') {
+    expect(opens).toBe(true);
+  }
+
   expect(await fs.readFile(path.join(w.dir, contractsFileOf(file)), 'utf8')).toBe(
     text(contractsOf(X.id, '/edit')),
   );

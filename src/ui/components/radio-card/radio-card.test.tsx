@@ -14,6 +14,7 @@ const options: RadioCardOption[] = [
 
 function Controlled({ onChange }: { onChange?: (value: string) => void }) {
   const [value, setValue] = useState('png');
+
   return (
     <RadioCard
       aria-label="Format"
@@ -32,6 +33,7 @@ describe('RadioCard', () => {
     render(<Controlled />);
     expect(screen.getByRole('radiogroup', { name: 'Format' })).toBeTruthy();
     const png = screen.getByRole('radio', { name: 'PNG' });
+
     expect(png.getAttribute('aria-checked')).toBe('true');
     expect(png.getAttribute('aria-describedby')).toBeTruthy();
     expect(
@@ -42,6 +44,7 @@ describe('RadioCard', () => {
 
   it('стрелки меняют значение', async () => {
     const onChange = vi.fn();
+
     render(<Controlled onChange={onChange} />);
     await userEvent.tab();
     expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'PNG' }));
@@ -56,6 +59,7 @@ describe('RadioCard', () => {
 
   it('выключенная группа не меняет значение и не зовёт обработчик', async () => {
     const onValueChange = vi.fn();
+
     render(
       <RadioCard
         aria-label="Format"
@@ -66,6 +70,7 @@ describe('RadioCard', () => {
       />,
     );
     const svg = screen.getByRole('radio', { name: 'SVG' });
+
     await userEvent.click(svg);
     svg.focus();
     await userEvent.keyboard('{ArrowDown} ');
@@ -75,6 +80,7 @@ describe('RadioCard', () => {
 
   it('выключенная карточка не выбирается', async () => {
     const onValueChange = vi.fn();
+
     render(
       <RadioCard
         aria-label="Format"
@@ -107,6 +113,7 @@ describe('RadioCard', () => {
   it('корень несёт правило кольца фокуса превью отдельным классом и склеивается с className', () => {
     render(<RadioCard aria-label="Format" options={options} className="extra" />);
     const classes = screen.getByRole('radiogroup').className.split(' ');
+
     // Классы собраны из частей: Tailwind сканирует и тесты, цельный литерал здесь сам вывел бы правило в CSS
     // и скрыл бы откат корня на шаблонную строку (сканер её не видит).
     expect(classes).toContain(['data-preview-focus', '*', 'outline-2'].join(':'));
@@ -117,6 +124,7 @@ describe('RadioCard', () => {
   it('onValueChange получает значение опции типом опции', async () => {
     type Format = 'png' | 'svg';
     const picked: Format[] = [];
+
     render(
       <RadioCard<Format>
         aria-label="Format"
@@ -134,6 +142,7 @@ describe('RadioCard', () => {
   it('колонка текста сжимается и переносит слово без пробелов', () => {
     render(<Controlled />);
     const column = screen.getByText('PNG').parentElement!.className.split(' ');
+
     expect(column).toContain('min-w-0');
     expect(column).toContain('break-words');
     expect(column).not.toContain('break-all');
@@ -142,6 +151,7 @@ describe('RadioCard', () => {
   it('в покое рамка цвета элементов ввода', () => {
     render(<RadioCard aria-label="Format" options={options} />);
     const classes = screen.getAllByRole('radio')[0]!.className.split(' ');
+
     expect(classes).toContain('border-control');
     expect(classes).not.toContain('border-border');
   });
@@ -153,6 +163,7 @@ describe('RadioCard: высокая контрастность', () => {
   it('у выбранной рамка 2 px с отступом на 1 px меньше, кружок и точка Highlight', () => {
     render(<Controlled />);
     const card = screen.getByRole('radio', { name: 'PNG' });
+
     expect(forced(card)).toEqual(
       expect.arrayContaining([
         'forced-colors:data-[state=checked]:border-2',
@@ -162,6 +173,7 @@ describe('RadioCard: высокая контрастность', () => {
       ]),
     );
     const circle = card.firstElementChild!;
+
     expect(forced(circle)).toContain(
       'forced-colors:group-data-[state=checked]:group-enabled:border-[Highlight]',
     );
@@ -171,6 +183,7 @@ describe('RadioCard: высокая контрастность', () => {
   it('у недоступной выбранной рамка, кружок и точка GrayText; невыбранной правила не касаются', () => {
     render(<Controlled />);
     const card = screen.getByRole('radio', { name: 'PNG' });
+
     expect(forced(card)).toEqual(
       expect.arrayContaining([
         'forced-colors:data-[state=checked]:disabled:border-[GrayText]!',
@@ -181,6 +194,7 @@ describe('RadioCard: высокая контрастность', () => {
       forced(card).filter((c) => !c.startsWith('forced-colors:data-[state=checked]:')),
     ).toEqual([]);
     const circle = card.firstElementChild!;
+
     expect(forced(circle)).toContain(
       'forced-colors:group-data-[state=checked]:group-disabled:border-[GrayText]',
     );

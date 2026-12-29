@@ -33,6 +33,7 @@ function schema(e2Type = 'async'): SchemaFile {
     N('q', 'queue'),
     N('r', 'queue'),
   ];
+
   return blankSchema({
     nodes,
     edges: [
@@ -67,6 +68,7 @@ const list = (doc: ContractsFile, edgeId: string): Raw[] =>
 const names = (doc: ContractsFile, edgeId = 'e1') => list(doc, edgeId).map((c) => c['name']);
 
 let seq = 0;
+
 function dup(
   doc: ContractsFile,
   contractId = 'o',
@@ -83,14 +85,20 @@ function dup(
       queueNameSuffix: extra.queueNameSuffix ?? 'Copy',
     });
   });
+
   return { doc: next, copy: list(next, edgeId).find((c) => c['id'] === newId)! };
 }
 
 describe('S-1 три дубля одного сообщения', () => {
   it('имена, порядок и содержимое', () => {
     let doc = file({ e1: [order()] });
-    for (let i = 0; i < 3; i++) doc = dup(doc).doc;
+
+    for (let i = 0; i < 3; i++) {
+      doc = dup(doc).doc;
+    }
+
     expect(names(doc)).toEqual(['Order', 'OrderCopy3', 'OrderCopy2', 'OrderCopy']);
+
     for (const c of list(doc, 'e1').slice(1)) {
       expect(c).toMatchObject({
         channel: 'orders',
@@ -112,6 +120,7 @@ describe('S-2 освободившееся имя', () => {
       e1: all.map((n, i) => msg(i === 0 ? 'o' : n, n)),
       ...(onE2 ? { e2: [msg('z', 'OrderCopy2')] } : {}),
     });
+
     doc = produce(doc, (d) => {
       removeContract(d as ContractsFile, schema(), { edgeId: 'e1', contractId: removed });
     });
@@ -121,6 +130,7 @@ describe('S-2 освободившееся имя', () => {
 
 describe('S-3 какое имя считается занятым', () => {
   const taken = (extra: Raw = {}): Raw => msg('t', 'OrderCopy', { description: 'other', ...extra });
+
   it.each<[string, Record<string, Raw[]>, string, string?]>([
     ['на e2', { e2: [taken()] }, 'OrderCopy2'],
     ['на e1 с обратным направлением', { e1: [taken({ direction: 'backward' })] }, 'OrderCopy2'],
@@ -134,6 +144,7 @@ describe('S-3 какое имя считается занятым', () => {
   ])('%s', (_label, extra, want, e2Type) => {
     const { e1 = [], ...rest } = extra;
     const doc = file({ e1: [order(), ...e1], ...rest });
+
     expect(dup(doc, 'o', 'e1', { graph: schema(e2Type) }).copy['name']).toBe(want);
   });
 });
@@ -141,10 +152,16 @@ describe('S-3 какое имя считается занятым', () => {
 describe('S-4 пустой канал', () => {
   const withChannel = (id: string, name: string, channel: string | undefined): Raw => {
     const raw = msg(id, name);
-    if (channel === undefined) delete raw['channel'];
-    else raw['channel'] = channel;
+
+    if (channel === undefined) {
+      delete raw['channel'];
+    } else {
+      raw['channel'] = channel;
+    }
+
     return raw;
   };
+
   it.each([
     [undefined, '', 'OrderCopy2'],
     ['', undefined, 'OrderCopy2'],
@@ -153,6 +170,7 @@ describe('S-4 пустой канал', () => {
     const source = withChannel('o', 'Order', mine);
     const doc = file({ e1: [source], e2: [withChannel('t', 'OrderCopy', theirs)] });
     const { copy } = dup(doc);
+
     expect(copy['name']).toBe(want);
     expect(Object.hasOwn(copy, 'channel')).toBe(Object.hasOwn(source, 'channel'));
     expect(copy['channel']).toBe(source['channel']);
@@ -167,6 +185,7 @@ describe('S-5 в исходном имени уже есть суффикс', ()
   ])('%s', (name, first, second) => {
     const one = dup(file({ e1: [msg('o', name)] }));
     const two = dup(one.doc);
+
     expect([one.copy['name'], two.copy['name']]).toEqual([first, second]);
   });
 });
@@ -174,12 +193,18 @@ describe('S-5 в исходном имени уже есть суффикс', ()
 function storeOf(edges: Record<string, Raw[]>) {
   const store = createEditorStore(schema());
   const token = store.getState().beginContractsLoad();
+
   store.getState().settleContractsLoad(token, { kind: 'doc', doc: file(edges) });
   const doc = (): ContractsFile => {
     const { contracts } = store.getState();
-    if (contracts.kind !== 'ready') throw new Error(contracts.kind);
+
+    if (contracts.kind !== 'ready') {
+      throw new Error(contracts.kind);
+    }
+
     return contracts.doc;
   };
+
   const send = (command: EditorCommand) =>
     expect(store.getState().dispatch(command)).toEqual({ ok: true });
   const duplicate = (newId: string, contractId = 'o', edgeId = 'e1') =>
@@ -191,6 +216,7 @@ function storeOf(edges: Record<string, Raw[]>) {
       titleSuffix: '(копия)',
       queueNameSuffix: 'Copy',
     });
+
   return { store, doc, send, duplicate };
 }
 
@@ -234,6 +260,7 @@ describe('S-6 правка второго дубля других не меня�
     ],
   ])('%s', (_label, edit, check) => {
     const s = storeOf({ e1: [order()], e2: [order()] });
+
     s.duplicate('d1');
     s.duplicate('d2');
     s.send({
@@ -251,14 +278,17 @@ describe('S-6 правка второго дубля других не меня�
         list(s.doc(), 'e3'),
       ]);
     const before = others();
+
     edit(s.send);
     check(list(s.doc(), 'e1').find((c) => c['id'] === 'd2')!);
     expect(others()).toBe(before);
     const group = queueMessages(schema(), s.doc(), 'q').filter((g) => g.key.name === 'OrderCopy2');
+
     expect(group.map((g) => g.copies.map((c) => c.contractId))).toEqual([['d2']]);
     const keys = list(s.doc(), 'e1').map((c) =>
       JSON.stringify([c['name'], c['channel'], c['direction']]),
     );
+
     expect(new Set(keys).size).toBe(keys.length);
   });
 });
@@ -273,6 +303,7 @@ describe('S-7 дубли двух разных описаний одного и�
       queueMessages(schema(), s.doc(), 'q')
         .filter((g) => g.conflict)
         .map((g) => g.key.name);
+
     expect(conflicts()).toEqual(['Order', 'Order']);
     s.duplicate('d1', 'o', 'e1');
     s.duplicate('d2', 'p', 'e2');
@@ -295,6 +326,7 @@ describe('S-8 где имя не меняется', () => {
   ])('%s', (_label, edgeId, name) => {
     const one = dup(file({ [edgeId]: [msg('o', name)] }), 'o', edgeId);
     const two = dup(one.doc, 'o', edgeId);
+
     for (const { copy } of [one, two]) {
       expect(copy['name']).toBe(name);
       expect(Object.hasOwn(copy, 'name')).toBe(name !== undefined);
@@ -306,22 +338,28 @@ describe('S-9 одно нажатие - один шаг (стор)', () => {
   it('три отмены и три повтора', () => {
     const s = storeOf({ e1: [order()] });
     const bytes = () => [serializeSchema(s.store.getState().schema), serializeContracts(s.doc())];
+
     expect(s.store.getState().canUndo).toBe(false);
     const states = [bytes()];
+
     for (const id of ['d1', 'd2', 'd3']) {
       s.duplicate(id);
       states.push(bytes());
     }
+
     for (let i = 2; i >= 0; i--) {
       s.store.getState().undo();
       expect(bytes()).toEqual(states[i]);
       expect(list(s.doc(), 'e1')).toHaveLength(i + 1);
     }
+
     expect(s.store.getState().canUndo).toBe(false);
+
     for (let i = 1; i <= 3; i++) {
       s.store.getState().redo();
       expect(bytes()).toEqual(states[i]);
     }
+
     expect(list(s.doc(), 'e1').map((c) => [c['id'], c['name']])).toEqual([
       ['o', 'Order'],
       ['d3', 'OrderCopy3'],
@@ -336,18 +374,22 @@ describe('S-10 очередь с 200 сообщениями', () => {
   function counted(rest: string[]) {
     const e1 = [msg('o', 'Order')];
     const e2: Raw[] = [];
+
     rest.forEach((n, i) => (i % 2 === 0 ? e2 : e1).push(msg(`m${i}`, n)));
     const reads = { e2: 0, schemaEdges: 0 };
     const doc = file({ e1 });
+
     Object.defineProperty(doc.edges, 'e2', { enumerable: true, get: () => (reads.e2++, e2) });
     const base = schema();
     const graph = {
       nodes: base.nodes,
       get edges() {
         reads.schemaEdges++;
+
         return base.edges;
       },
     } as SchemaGraph;
+
     duplicateContract(doc, graph, {
       edgeId: 'e1',
       contractId: 'o',
@@ -355,14 +397,17 @@ describe('S-10 очередь с 200 сообщениями', () => {
       titleSuffix: '(копия)',
       queueNameSuffix: 'Copy',
     });
+
     return { reads, name: list(doc, 'e1')[1]!['name'], total: e1.length + e2.length - 1 };
   }
+
   it('дубль OrderCopy200, очередь обойдена столько же раз', () => {
     const many = counted([
       'OrderCopy',
       ...Array.from({ length: 198 }, (_, i) => `OrderCopy${i + 2}`),
     ]);
     const few = counted(['OrderCopy']);
+
     expect(many.total).toBe(200);
     expect(many.name).toBe('OrderCopy200');
     expect(few.name).toBe('OrderCopy2');
@@ -377,11 +422,13 @@ describe('необычные имена и пустые суффиксы', () =>
     (name) => {
       const one = dup(file({ e1: [msg('o', name)] }));
       const two = dup(one.doc);
+
       expect([one.copy['name'], two.copy['name']]).toEqual([`${name}Copy`, `${name}Copy2`]);
     },
   );
   it('пустой суффикс имени: дубль не сливается с исходным', () => {
     const one = dup(file({ e1: [order()] }), 'o', 'e1', { queueNameSuffix: '', titleSuffix: '' });
+
     expect(one.copy['name']).toBe('Order2');
     expect(one.copy['title']).toBe('Заказ ');
   });

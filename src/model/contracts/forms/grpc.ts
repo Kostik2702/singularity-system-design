@@ -21,6 +21,7 @@ export const GrpcContractSchema = z.looseObject({
 const signature = (c: GrpcContract): string => {
   const name = nonBlank([c.service.trim(), c.method.trim()]).join('.');
   const call = c.call.trim();
+
   return name === '' || call === '' || call === 'unary' ? name : `${name} · ${call}`;
 };
 
@@ -35,8 +36,10 @@ const serverStreams = (c: GrpcContract) =>
 const statuses = (c: GrpcContract): string[] => {
   const rank = (s: string) => {
     const i = GRPC_STATUSES.indexOf(s);
+
     return i === -1 ? GRPC_STATUSES.length : i;
   };
+
   return nonBlank((c.errors ?? []).map((e) => e.status.trim())).sort((a, b) => rank(a) - rank(b));
 };
 
@@ -51,6 +54,7 @@ export const grpcForm: ContractFormDef<GrpcContract> = {
   flow(c) {
     const method = c.method.trim();
     const label = method === '' ? '' : `${method}(${c.request?.message?.trim() ?? ''})`;
+
     return {
       request: { label, dir: 'forward', dashed: false, stream: clientStreams(c) },
       arrows: mergeArrows([
@@ -73,14 +77,21 @@ export const grpcForm: ContractFormDef<GrpcContract> = {
   warnings(c) {
     const errors = c.errors ?? [];
     const counts = new Map<string, number>();
+
     for (const e of errors) {
       const status = e.status.trim();
-      if (status !== '') counts.set(status, (counts.get(status) ?? 0) + 1);
+
+      if (status !== '') {
+        counts.set(status, (counts.get(status) ?? 0) + 1);
+      }
     }
+
     const out: ContractWarning[] = [];
     const addresses = partAddresses(errors.map((e) => e.id));
+
     for (const [i, e] of errors.entries()) {
       const status = e.status.trim();
+
       if (counts.get(status)! > 1) {
         out.push({
           code: 'duplicate_status',
@@ -89,6 +100,7 @@ export const grpcForm: ContractFormDef<GrpcContract> = {
         });
       }
     }
+
     return [
       ...out,
       ...blocksWarnings([

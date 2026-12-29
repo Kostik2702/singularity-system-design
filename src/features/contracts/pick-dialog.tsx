@@ -28,13 +28,17 @@ export function PickDialog({
   const [choice, setChoice] = useState<string>(NEW);
   const confirm = () => {
     const group = groups.find((_, i) => String(i) === choice);
+
     onConfirm(group === undefined ? null : group.sample);
   };
+
   return (
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open) {
+          onClose();
+        }
       }}
       title={t('queue.pickTitle')}
       description={t('queue.pickText', { queue: queueName })}

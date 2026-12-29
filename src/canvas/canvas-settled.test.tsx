@@ -24,9 +24,11 @@ const probe: { flow?: ReactFlowInstance } = {};
 
 function Probe() {
   const flow = useReactFlow();
+
   useEffect(() => {
     probe.flow = flow;
   }, [flow]);
+
   return null;
 }
 
@@ -47,6 +49,7 @@ describe('Canvas onSettled', () => {
   it('says so once, after the view has held still, and not at mount', async () => {
     vi.useFakeTimers();
     const onSettled = vi.fn();
+
     mount(sampleSchema(), onSettled);
     expect(onSettled).not.toHaveBeenCalled();
     await advance(1000);
@@ -58,12 +61,15 @@ describe('Canvas onSettled', () => {
   it('waits while the view still moves', async () => {
     vi.useFakeTimers();
     const onSettled = vi.fn();
+
     mount(sampleSchema(), onSettled);
     let x = 0;
+
     for (let i = 0; i < 20; i += 1) {
       act(() => void probe.flow?.setViewport({ x: (x += 10), y: 0, zoom: 1 }));
       await advance(20);
     }
+
     expect(onSettled).not.toHaveBeenCalled();
     await advance(1000);
     expect(onSettled).toHaveBeenCalledTimes(1);
@@ -72,6 +78,7 @@ describe('Canvas onSettled', () => {
   it('says so for a sheet without nodes, which has no fit to wait for', async () => {
     vi.useFakeTimers();
     const onSettled = vi.fn();
+
     mount(blankSchema(), onSettled);
     await advance(1000);
     expect(onSettled).toHaveBeenCalledTimes(1);
@@ -80,6 +87,7 @@ describe('Canvas onSettled', () => {
   it('does not say so again when the view moves after it has said so', async () => {
     vi.useFakeTimers();
     const onSettled = vi.fn();
+
     mount(sampleSchema(), onSettled);
     await advance(1000);
     expect(onSettled).toHaveBeenCalledTimes(1);

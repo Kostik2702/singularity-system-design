@@ -52,6 +52,7 @@ describe('delete then undo: the saved file', () => {
   it.each(COMMANDS)('%s: the text of the file is byte for byte the same', (_name, command) => {
     const store = fresh();
     const before = serializeSchema(store.getState().schema);
+
     expect(store.getState().dispatch(command)).toEqual({ ok: true });
     expect(serializeSchema(store.getState().schema)).not.toBe(before);
     store.getState().undo();
@@ -62,8 +63,10 @@ describe('delete then undo: the saved file', () => {
   it.each(COMMANDS)('%s: redo and a second undo keep the bytes too', (_name, command) => {
     const store = fresh();
     const before = serializeSchema(store.getState().schema);
+
     store.getState().dispatch(command);
     const removed = serializeSchema(store.getState().schema);
+
     store.getState().undo();
     store.getState().redo();
     expect(serializeSchema(store.getState().schema)).toBe(removed);
@@ -76,6 +79,7 @@ describe('delete then undo: the saved file', () => {
     // nodes / edges arrays (storage/serialization/serialize.ts, `keyedBy`). If this ever goes
     // red because undo restores the order, the byte tests above are still the ones that matter.
     const store = fresh();
+
     store.getState().dispatch({ type: 'removeNodes', ids: ['n2'] });
     store.getState().undo();
     expect(Object.keys(store.getState().schema.layout.nodes)).not.toEqual([

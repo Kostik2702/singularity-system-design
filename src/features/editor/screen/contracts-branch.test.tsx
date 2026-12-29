@@ -27,27 +27,33 @@ const seen: { store: EditorStore | null; dialog: ExportDialogProps | null } = {
 vi.mock('../../export', () => ({
   ExportDialog: (props: ExportDialogProps) => {
     seen.dialog = props;
+
     return null;
   },
 }));
 vi.mock('../../../canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../canvas')>();
+
   function Canvas() {
     const select = useEditor((state) => state.select);
+
     return (
       <button data-testid="pick-e1" onClick={() => select({ nodes: [], edges: ['e1'] })}>
         e1
       </button>
     );
   }
+
   return { ...original, Canvas };
 });
 vi.mock('../../../editor', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../editor')>();
+
   return {
     ...original,
     EditorProvider: (props: Parameters<typeof EditorProvider>[0]) => {
       seen.store = props.store;
+
       return original.EditorProvider(props);
     },
   };
@@ -64,6 +70,7 @@ async function open() {
   const storage = new MemoryStorage();
   let project = unwrap(await createProject(storage, '/p', 'Chat'));
   const added = unwrap(await createSchema(storage, project, 'Alpha'));
+
   project = added.project;
   const schema = blankSchema({
     id: added.schema.id,
@@ -78,12 +85,14 @@ async function open() {
       edges: { e1: { waypoints: [] } },
     },
   });
+
   project = unwrap(await saveSchema(storage, project, schema));
   const onDisk: ContractsFile = {
     formatVersion: 1,
     schemaId: added.schema.id,
     edges: { e1: [{ id: 'c1', form: 'http', method: 'GET', path: '/x', title: 'On disk' }] },
   } as ContractsFile;
+
   await storage.writeText(
     storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file)),
     serializeContracts(onDisk),
@@ -100,10 +109,19 @@ const titleOf = async () => {
   // the code of the window comes with its first opening
   await waitFor(() => expect(seen.dialog?.open).toBe(true));
   const read = seen.dialog?.readContracts;
-  if (read === undefined) throw new Error('the export dialog got no source of contracts');
+
+  if (read === undefined) {
+    throw new Error('the export dialog got no source of contracts');
+  }
+
   const result = await read();
-  if (!result.ok) throw new Error(`read failed: ${result.error.code}`);
+
+  if (!result.ok) {
+    throw new Error(`read failed: ${result.error.code}`);
+  }
+
   const contract = result.value?.edges.e1?.[0] as { title?: string } | undefined;
+
   return contract?.title;
 };
 

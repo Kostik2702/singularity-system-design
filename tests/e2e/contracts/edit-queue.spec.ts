@@ -19,22 +19,30 @@ test.use({ locale: 'en-US' });
 const rows = (page: Page) => tid(page, 'contract-row');
 const view = (page: Page) => tid(page, 'contracts-view');
 const editor = (page: Page) => tid(page, 'contract-editor');
+
 type Rec = Record<string, unknown> & { id: string };
 type CFile = { edges: Record<string, Rec[]> };
 
 async function diskC(page: Page, cPath: string, until: (c: CFile) => boolean): Promise<CFile> {
   let last: CFile = { edges: {} };
+
   await expect
     .poll(
       async () => {
         const text = await fileText(page, cPath);
-        if (text === null) return false;
+
+        if (text === null) {
+          return false;
+        }
+
         last = JSON.parse(text) as CFile;
+
         return until(last);
       },
       { timeout: 15_000 },
     )
     .toBe(true);
+
   return last;
 }
 
@@ -66,10 +74,13 @@ const SHARED: World = {
 
 async function openEdge(page: Page, w: World, edgeId: string) {
   const { cPath } = await openWorld(page, w);
+
   await clickEdge(page, edgeId);
   await enterContracts(page);
+
   return cPath;
 }
+
 const open = async (page: Page, i: number) => {
   await rows(page).nth(i).locator('[data-row-key]').click();
   await page.getByRole('button', { name: 'Edit' }).click();
@@ -81,6 +92,7 @@ test.describe('роли и участники', () => {
     page,
   }) => {
     const cPath = await openEdge(page, { ...QUEUE_WORLD, contracts: {} }, 'e_oq');
+
     await page.getByRole('button', { name: 'Add message' }).click();
     await page.getByRole('button', { name: 'Add', exact: true }).click(); // «New message» выбрано по умолчанию
     await expect(editor(page).getByRole('radio', { name: 'Publishes' })).toBeChecked();
@@ -115,6 +127,7 @@ test.describe('роли и участники', () => {
     );
     const pub = view(page).locator('[data-group="publishes"]');
     const rd = view(page).locator('[data-group="reads"]');
+
     await expect(pub).toContainText('OrderCreated');
     await expect(pub).not.toContainText('PaymentFailed');
     await expect(rd).toContainText('PaymentFailed');
@@ -135,6 +148,7 @@ test.describe('роли и участники', () => {
     await openEdge(page, SHARED, 'e_qb');
     await page.getByRole('button', { name: 'Add message' }).click();
     const dlg = tid(page, 'pick-message-dialog');
+
     await expect(dlg).toContainText('StockReserved');
     await expect(dlg).not.toContainText('Inventory');
   });
@@ -146,13 +160,19 @@ test.describe('роли и участники', () => {
       contracts: {},
     };
     const cPath = await openEdge(page, w, 'e_dq');
+
     await page.getByRole('button', { name: /^Add (contract|message)$/ }).click();
     const confirm = page.getByRole('button', { name: 'Add', exact: true });
-    if (await confirm.isVisible()) await confirm.click();
+
+    if (await confirm.isVisible()) {
+      await confirm.click();
+    }
+
     await expect(editor(page).getByRole('group', { name: 'Operation' })).toBeVisible();
     await expect(editor(page).getByRole('radio', { name: 'Publishes' })).toHaveCount(0);
     await expect(editor(page).getByRole('radio', { name: 'Reads' })).toHaveCount(0);
     const c = await diskC(page, cPath, (f) => f.edges.e_dq?.length === 1);
+
     expect(c.edges.e_dq![0]!.form).toBe('data');
   });
 });
@@ -162,6 +182,7 @@ test.describe('общее содержимое сообщения', () => {
     page,
   }) => {
     const cPath = await openEdge(page, SHARED, 'e_qb');
+
     await open(page, 0);
     await expect(editor(page)).toContainText('This message is used on 2 connections');
     await editor(page).getByRole('button', { name: 'Add field: Payload' }).click();
@@ -170,6 +191,7 @@ test.describe('общее содержимое сообщения', () => {
       .filter({ has: page.getByRole('heading', { name: 'Payload', exact: true }) })
       .getByRole('row')
       .last();
+
     await row.getByRole('textbox', { name: 'Field', exact: true }).fill('total');
     // Д-06 (SSD-578): текст сообщения очереди вносится при уходе из поля
     await page.keyboard.press('Tab');
@@ -178,6 +200,7 @@ test.describe('общее содержимое сообщения', () => {
       cPath,
       (f) => (f.edges.e_oq?.[0]?.payload as Rec[] | undefined)?.[1]?.name === 'total',
     );
+
     expect((c.edges.e_oq![0]!.payload as Rec[]).map((x) => x.name)).toEqual(['orderId', 'total']);
     expect((c.edges.e_qb![0]!.payload as Rec[]).map((x) => x.name)).toEqual(['orderId', 'total']);
   });
@@ -197,6 +220,7 @@ test.describe('общее содержимое сообщения', () => {
       },
     };
     const cPath = await openEdge(page, w, 'e_oq');
+
     await open(page, 0);
     await editor(page).getByRole('button', { name: 'Add field: Payload' }).click();
     await editor(page).getByRole('textbox', { name: 'Field', exact: true }).last().fill('total');
@@ -205,6 +229,7 @@ test.describe('общее содержимое сообщения', () => {
       cPath,
       (f) => (f.edges.e_oq?.[0]?.payload as Rec[] | undefined)?.length === 2,
     );
+
     expect((c.edges.e_bau![0]!.payload as Rec[]).map((x) => x.name)).toEqual(['auditId']);
   });
 
@@ -212,6 +237,7 @@ test.describe('общее содержимое сообщения', () => {
     page,
   }) => {
     const w: World = { ...SHARED, contracts: { e_oq: SHARED.contracts!.e_oq! } };
+
     await openEdge(page, w, 'e_qb');
     await page.getByRole('button', { name: 'Add message' }).click();
     await page.getByRole('button', { name: 'Add', exact: true }).click();
@@ -241,14 +267,17 @@ test.describe('общее содержимое сообщения', () => {
       },
     };
     const cPath = await openEdge(page, w, 'e_qb');
+
     await open(page, 0);
     const name = editor(page).getByRole('textbox', { name: 'Message name', exact: true });
+
     await name.fill('OrderCreated');
     await name.blur();
     await expect(editor(page)).toContainText(
       'The queue already has a message with this channel and name but a different description',
     );
     const c = await diskC(page, cPath, (f) => f.edges.e_qb?.[0]?.name === 'OrderCreated');
+
     expect((c.edges.e_qb![0]!.payload as Rec[]).map((x) => x.name)).toEqual(['id']);
   });
 
@@ -256,9 +285,11 @@ test.describe('общее содержимое сообщения', () => {
     page,
   }) => {
     const cPath = await openEdge(page, SHARED, 'e_qb');
+
     await rows(page).first().getByRole('button', { name: 'Delete contract' }).click();
     await diskC(page, cPath, (f) => (f.edges.e_qb?.length ?? 0) === 0);
     const c = JSON.parse((await fileText(page, cPath))!) as CFile;
+
     expect((c.edges.e_oq![0]!.payload as Rec[]).map((x) => x.name)).toEqual(['orderId']);
     await page.getByRole('button', { name: 'Back to schema' }).click();
     await clickEdge(page, 'e_oq');
@@ -279,8 +310,10 @@ test.describe('переименование группы (Н-2 B)', () => {
     page,
   }) => {
     const cPath = await openEdge(page, SHARED, 'e_qb');
+
     await open(page, 0);
     const name = editor(page).getByRole('textbox', { name: 'Message name', exact: true });
+
     await name.fill('OrderPlaced');
     await name.blur();
     await expect(
@@ -288,13 +321,16 @@ test.describe('переименование группы (Н-2 B)', () => {
     ).toBeVisible();
     await editor(page).getByRole('button', { name: 'Rename', exact: true }).click();
     const c = await diskC(page, cPath, (f) => f.edges.e_qb?.[0]?.name === 'OrderPlaced');
+
     expect(c.edges.e_oq![0]!.name).toBe('OrderPlaced');
   });
 
   test('S-12.R2 группа 2: «Revert» возвращает имя, файл не меняется', async ({ page }) => {
     const cPath = await openEdge(page, SHARED, 'e_qb');
+
     await open(page, 0);
     const name = editor(page).getByRole('textbox', { name: 'Message name', exact: true });
+
     await name.fill('OrderPlaced');
     await name.blur();
     await editor(page).getByRole('button', { name: 'Revert', exact: true }).click();
@@ -340,11 +376,13 @@ test.describe('S-13.8, S-21.2', () => {
         contracts: { e_web_auth: [http('c2', { method: 'GET', path: '/me' })] },
       })
     ).cPath;
+
     await selectEdge(page, 'Web App', 'Auth Service');
     await enterContracts(page);
     await rows(page).first().getByRole('button', { name: 'Duplicate' }).click();
     await expect(editor(page)).toBeVisible();
     const c = await diskC(page, cPath, (f) => f.edges.e_web_auth?.length === 2);
+
     expect(c.edges.e_web_auth![1]!.title ?? '').toBe('');
     await page.getByRole('button', { name: 'Back to list' }).click();
     await expect(rows(page).nth(1)).toContainText('GET /me');
@@ -356,12 +394,15 @@ test.describe('черновик без blur (FR-98), Ctrl+S', () => {
     page,
   }) => {
     const cPath = await openEdge(page, SHARED, 'e_iq');
+
     await open(page, 0);
     const name = editor(page).getByRole('textbox', { name: 'Message name', exact: true });
+
     await name.fill('StockHeld');
     await expect(name).toBeFocused();
     await page.keyboard.press('ControlOrMeta+S');
     const c = await diskC(page, cPath, (f) => f.edges.e_iq?.[0]?.name === 'StockHeld');
+
     expect(c.edges.e_iq![0]!.channel).toBe('stock'); // негатив: остальное не тронуто
     await expect(name).toBeFocused();
   });
@@ -370,8 +411,10 @@ test.describe('черновик без blur (FR-98), Ctrl+S', () => {
     page,
   }) => {
     const cPath = await openEdge(page, SHARED, 'e_qb');
+
     await open(page, 0);
     const name = editor(page).getByRole('textbox', { name: 'Message name', exact: true });
+
     await name.fill('OrderPlaced');
     await page.keyboard.press('ControlOrMeta+S');
     await expect(
@@ -380,8 +423,10 @@ test.describe('черновик без blur (FR-98), Ctrl+S', () => {
     await editor(page).getByRole('button', { name: 'Revert', exact: true }).click();
     await expect(name).toHaveValue('OrderCreated');
     const text = await fileText(page, cPath);
+
     if (text !== null) {
       const c = JSON.parse(text) as CFile;
+
       expect(c.edges.e_qb?.[0]?.name ?? 'OrderCreated').toBe('OrderCreated');
       expect(c.edges.e_oq?.[0]?.name ?? 'OrderCreated').toBe('OrderCreated');
     }

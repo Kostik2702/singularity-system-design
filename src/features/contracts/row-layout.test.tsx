@@ -16,6 +16,7 @@ async function openEditor() {
       e1: [http('c1', { title: 'one', body: [{ id: 'p_1', name: 'x', type: 'string' }] })],
     },
   );
+
   mount(store, { kind: 'edge', edgeId: 'e1' });
   await user.click(rowButton((await screen.findAllByTestId('contract-row'))[0]!));
   await user.click(await screen.findByRole('button', { name: 'Edit' }));
@@ -28,6 +29,7 @@ describe('строка действий и строка таблицы поле�
     await openEditor();
     const bar = document.querySelector('[data-actions]')!;
     const area = screen.getByTestId('contracts-view').parentElement!;
+
     // поле области p-5, высота строки действий 48 px
     expect(classes(area)).toEqual(expect.arrayContaining(['p-5', 'scroll-pt-12']));
     expect(classes(bar)).toEqual(expect.arrayContaining(['sticky', '-top-5']));
@@ -37,12 +39,14 @@ describe('строка действий и строка таблицы поле�
   it('выключатель и значки стоят по середине поля имени в первой строке', async () => {
     await openEditor();
     const row = screen.getAllByRole('row')[1]!;
+
     // поле 32 px; выключатель 16 px с отступом 8 px; значки в коробке 32 px по середине
     expect(classes(within(row).getByRole('textbox', { name: 'Field' }))).toContain('h-control-md');
     expect(classes(within(row).getByRole('switch'))).toEqual(
       expect.arrayContaining(['h-4', 'my-2', 'align-top']),
     );
     const actions = within(row).getByRole('button', { name: /Delete field/ }).parentElement!;
+
     expect(classes(actions)).toEqual(expect.arrayContaining(['flex', 'h-8', 'items-center']));
   });
 });

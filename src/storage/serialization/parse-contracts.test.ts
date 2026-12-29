@@ -7,13 +7,18 @@ const VALID = '{"formatVersion":1,"schemaId":"sch_1","edges":{"e_1":[{"id":"c_1"
 
 const errorsOf = (text: string, migrations?: MigrationTable) => {
   const result = parseContractsFile(text, migrations);
-  if (result.ok) throw new Error('expected a failure');
+
+  if (result.ok) {
+    throw new Error('expected a failure');
+  }
+
   return result.errors;
 };
 
 describe('parseContractsFile', () => {
   it('reads the envelope and leaves the contracts as they are', () => {
     const result = parseContractsFile(VALID);
+
     expect(result).toEqual({
       ok: true,
       data: { formatVersion: 1, schemaId: 'sch_1', edges: { e_1: [{ id: 'c_1', form: 'http' }] } },
@@ -25,6 +30,7 @@ describe('parseContractsFile', () => {
     const text =
       '{"formatVersion":1,"schemaId":"s","edges":{"e":[{"form":"http"},7,null]},"future":{"a":1}}';
     const result = parseContractsFile(text);
+
     expect(result.ok && result.data).toEqual(JSON.parse(text));
   });
 
@@ -59,6 +65,7 @@ describe('parseContractsFile', () => {
     const schema =
       '{"formatVersion":1,"id":"sch_1","kind":"architecture","name":"A","nodes":[],"edges":[]}';
     const project = '{"formatVersion":1,"id":"prj_1","name":"P","schemas":[]}';
+
     expect(errorsOf(schema)[0]!.code).toBe('invalid_shape');
     expect(errorsOf(project)[0]!.code).toBe('invalid_shape');
   });
@@ -68,10 +75,13 @@ describe('parseContractsFile', () => {
     const inContract =
       '{"formatVersion":1,"schemaId":"s","edges":{"e":[{"id":"c","__proto__":{}}]}}';
     const inRoot = '{"formatVersion":1,"schemaId":"s","edges":{},"__proto__":{"x":1}}';
+
     for (const text of [inEdges, inContract, inRoot]) {
       const found = errorsOf(text);
+
       expect(found.some((e) => e.code === 'reserved_key')).toBe(true);
     }
+
     expect(errorsOf(inContract).find((e) => e.code === 'reserved_key')!.path).toContain(
       '__proto__',
     );
@@ -81,6 +91,7 @@ describe('parseContractsFile', () => {
     const ran: number[] = [];
     const table: MigrationTable = { 1: (raw) => (ran.push(1), raw) };
     const found = errorsOf('{"formatVersion":2,"schemaId":"s","edges":{}}', table);
+
     expect(found).toHaveLength(1);
     expect(found[0]!.code).toBe('newer_version');
     expect(ran).toEqual([]);
@@ -89,13 +100,16 @@ describe('parseContractsFile', () => {
   it('runs the migration table it is given up to version 1', () => {
     const table: MigrationTable = { 0: (raw) => ({ ...raw, edges: {} }) };
     const result = parseContractsFile('{"formatVersion":0,"schemaId":"s"}', table);
+
     expect(result.ok && result.data).toEqual({ formatVersion: 1, schemaId: 's', edges: {} });
   });
 
   describe('the line of invalid JSON is computed by the app', () => {
     const lineOf = (text: string) => {
       const [error] = errorsOf(text);
+
       expect(error!.code).toBe('invalid_json');
+
       return error!.line;
     };
 
@@ -116,6 +130,7 @@ describe('parseContractsFile', () => {
     it('a BOM does not shift the line', () => expect(lineOf(`${BOM}{\n}}`)).toBe(2));
     it('does not depend on the engine message', () => {
       const [error] = errorsOf('{\n"a": nul}');
+
       expect(error!.line).toBe(2);
     });
   });
@@ -131,6 +146,7 @@ describe('parseContractsFile and numbers a JS number cannot hold (SSD-838)', () 
     ['next to other keys, inside a list', '"x":[0,{"a":1,"\\u0000\\u006e":"1e400"}]', 'x[1]'],
   ])('a file with the key of the mark of its own %s is refused (G-10)', (_name, rest, path) => {
     const result = parseContractsFile(file('1', rest));
+
     expect(result.ok ? [] : result.errors.map((e) => [e.code, e.path])).toEqual([
       ['reserved_key', path],
     ]);
@@ -138,6 +154,7 @@ describe('parseContractsFile and numbers a JS number cannot hold (SSD-838)', () 
 
   it('the name of the mark as a text is an ordinary text', () => {
     const result = parseContractsFile(file('1', '"x":"\\u0000n"'));
+
     expect(result.ok && result.data['x']).toBe('\u0000n');
   });
 
@@ -150,6 +167,7 @@ describe('parseContractsFile and numbers a JS number cannot hold (SSD-838)', () 
     'a version of 20 digits under %s is a newer version, not a damaged file',
     (key) => {
       const text = `{${key}:12345678901234567890,"schemaId":"s","edges":{}}`;
+
       expect(errorsOf(text)[0]!.code).toBe('newer_version');
     },
   );
@@ -162,6 +180,7 @@ describe('parseContractsFile and numbers a JS number cannot hold (SSD-838)', () 
     ['1', '"s"', '12345678901234567890', 'edges'],
   ])('version %s, schema id %s, edges %s: damaged at %s', (version, id, edges, path) => {
     const text = `{"formatVersion":${version},"schemaId":${id},"edges":${edges}}`;
+
     expect(errorsOf(text).map((e) => e.path)).toEqual([path]);
   });
 
@@ -171,6 +190,7 @@ describe('parseContractsFile and numbers a JS number cannot hold (SSD-838)', () 
 
   it('a bad number after a dangerous one keeps the line of the file as written', () => {
     const text = '{\n"formatVersion": 1,\n"a": 1e400,\n"b": 1e\n}';
+
     expect(errorsOf(text)[0]).toMatchObject({ code: 'invalid_json', line: 4 });
   });
 });

@@ -43,9 +43,11 @@ const T = {
     toSchema: 'Back to schema',
   },
 };
+
 type Lang = keyof typeof T;
 const LANGS = ['ru', 'en'] as const;
 const WAYS = ['уходит к проектам', 'закрывает окно'] as const;
+
 type Way = (typeof WAYS)[number];
 const ID: Record<Way, string> = { 'уходит к проектам': 'leave', 'закрывает окно': 'close-guard' };
 
@@ -56,6 +58,7 @@ type Fake = Window & {
 };
 
 let built = '';
+
 test.use({ colorScheme: 'light' });
 test.beforeAll(async () => {
   test.setTimeout(180_000);
@@ -74,6 +77,7 @@ interface Start {
   file?: string;
   size?: { width: number; height: number };
 }
+
 /** Проект из одной схемы: связь `e_1` с одним контрактом, открыт её лист. */
 async function start(page: Page, options: Start): Promise<Paths> {
   const { language, autosave, folder = 'chat', file = 'x' } = options;
@@ -128,16 +132,25 @@ async function start(page: Page, options: Start): Promise<Paths> {
       },
     }),
   };
+
   await serveBuilt(page, built);
   await fakeTauri(page);
   await page.addInitScript((all) => {
     const w = window as unknown as Fake;
-    for (const [path, text] of Object.entries(all)) w.__FAKE_TAURI__.put(path, text);
+
+    for (const [path, text] of Object.entries(all)) {
+      w.__FAKE_TAURI__.put(path, text);
+    }
+
     const inner = w.__TAURI_INTERNALS__.invoke;
+
     w.__TAURI_INTERNALS__.invoke = (cmd, args, init) => {
       const path = (init as { headers?: Record<string, string> } | undefined)?.headers?.['path'];
-      if (cmd === 'write_file_atomic' && w.__REFUSED__?.includes(decodeURIComponent(path!)))
+
+      if (cmd === 'write_file_atomic' && w.__REFUSED__?.includes(decodeURIComponent(path!))) {
         return Promise.reject(new Error('Permission denied (os error 13)'));
+      }
+
       return inner(cmd, args, init);
     };
   }, files);
@@ -147,61 +160,79 @@ async function start(page: Page, options: Start): Promise<Paths> {
   await expect(schemaItem(page, 'Xray')).toHaveAttribute('data-active', 'true');
   await expect(tid(page, 'canvas-node').filter({ hasText: 'Web App' })).toBeVisible();
   await expectState(page, 'saved');
+
   return paths;
 }
+
 /** С этого мига не пишутся ровно эти файлы. */
 const refuse = (page: Page, ...files: string[]) =>
   page.evaluate((all) => void ((window as unknown as Fake).__REFUSED__ = all), files);
+
 /** Путь контракта правят в «Контрактах», человек возвращается к листу. */
 async function editContract(page: Page, lang: Lang): Promise<void> {
   await clickEdge(page, 'e_1');
   await enterContracts(page);
   const view = tid(page, 'contracts-view');
+
   await tid(page, 'contract-row').first().locator('[data-row-key]').click();
   await view.getByRole('button', { name: T[lang].edit, exact: true }).click();
   const field = view.locator('input[value="/mine"]').first();
+
   await field.fill('/changed');
   await page.keyboard.press('Tab');
   await view.getByRole('button', { name: T[lang].toList, exact: true }).click();
   await view.getByRole('button', { name: T[lang].toSchema, exact: true }).first().click();
   await expect(tid(page, 'save-status')).toHaveCount(1);
 }
+
 async function nudge(page: Page): Promise<void> {
   await tid(page, 'canvas-node').filter({ hasText: 'Billing' }).click();
   await page.keyboard.press('ArrowRight');
 }
+
 async function go(page: Page, way: Way) {
-  if (way === 'закрывает окно') await requestClose(page);
-  else await tid(page, 'btn-back').click();
+  if (way === 'закрывает окно') {
+    await requestClose(page);
+  } else {
+    await tid(page, 'btn-back').click();
+  }
+
   await expect(tid(page, `${ID[way]}-save`)).toBeVisible();
+
   return page.getByRole('dialog');
 }
+
 /** Окно и полоса под ним: слова, причина и путь целиком. */
 async function bothTell(page: Page, lang: Lang, part: 'contracts' | 'schema', path: string) {
   const t = T[lang];
   const alert = page.getByRole('dialog').getByRole('alert');
+
   await expect(alert).toHaveText(`${t[part]} ${t.reason}${path}`);
   // под окном полоса скрыта от чтения с экрана, но видна
   const bar = page
     .getByRole('alert', { includeHidden: true })
     .filter({ hasText: `${part === 'contracts' ? t.barContracts : t.barSchema} ${t.reason}` });
+
   await expect(bar).toHaveCount(1);
   await expect(bar).toContainText(path);
   await expect(page.getByRole('alert', { includeHidden: true })).toHaveCount(2);
 }
+
 const destroyed = (page: Page) =>
   page.evaluate(() => (window as unknown as Fake).__FAKE_TAURI__.destroyed);
 
-for (const lang of LANGS)
+for (const lang of LANGS) {
   for (const way of WAYS) {
     test(`S-1, S-2 ${lang}: человек ${way}: отказали контракты, потом оба файла`, async ({
       page,
     }) => {
       const { sPath, cPath } = await start(page, { language: lang, autosave: true });
+
       await refuse(page, cPath);
       await editContract(page, lang);
       await expectState(page, 'error', 10_000);
       const dialog = await go(page, way);
+
       await bothTell(page, lang, 'contracts', cPath);
       await expect(dialog.getByRole('button')).toHaveText(T[lang].buttons);
       await page.keyboard.press('Escape');
@@ -231,9 +262,11 @@ for (const lang of LANGS)
       page,
     }) => {
       const { sPath, cPath } = await start(page, { language: lang, autosave: false });
+
       await editContract(page, lang);
       await nudge(page);
       const dialog = await go(page, way);
+
       await expect(dialog.getByRole('alert')).toHaveCount(0);
       await refuse(page, sPath, cPath);
       await page.keyboard.press('ControlOrMeta+s');
@@ -243,16 +276,23 @@ for (const lang of LANGS)
       await bothTell(page, lang, 'contracts', cPath);
       await refuse(page);
       await tid(page, `${ID[way]}-save`).click();
-      if (way === 'закрывает окно') await expect.poll(() => destroyed(page)).toBe(1);
-      else await expect(tid(page, 'project-row')).toHaveCount(1);
+
+      if (way === 'закрывает окно') {
+        await expect.poll(() => destroyed(page)).toBe(1);
+      } else {
+        await expect(tid(page, 'project-row')).toHaveCount(1);
+      }
+
       expect((await diskFiles(page))[cPath]).toContain('/changed');
       await expectFakeComplete(page);
     });
   }
+}
 
 // имена папки и файла в 200 знаков без пробела: перенести их по словам нельзя
 const LONG = { folder: 'p'.repeat(200), file: 's'.repeat(200) };
-for (const way of WAYS)
+
+for (const way of WAYS) {
   for (const what of ['разворот записан наполовину', 'в папке другой проект'] as const) {
     test(`окно 960 на 600, самый длинный путь, ${what}: ${way}`, async ({ page }) => {
       const { sPath, manifest } = await start(page, {
@@ -262,6 +302,7 @@ for (const way of WAYS)
         size: { width: 960, height: 600 },
       });
       const half = what === 'разворот записан наполовину';
+
       if (half) {
         await clickEdge(page, 'e_1');
         await tid(page, 'inspector-reverse').click();
@@ -270,26 +311,38 @@ for (const way of WAYS)
       } else {
         await nudge(page);
         const raw = JSON.parse((await diskFiles(page))[manifest]!) as object;
+
         await putOnDisk(page, manifest, JSON.stringify({ ...raw, id: 'prj_other' }));
       }
+
       const dialog = await go(page, way);
-      if (half) await tid(page, `${ID[way]}-save`).click();
-      else await page.keyboard.press('ControlOrMeta+s');
+
+      if (half) {
+        await tid(page, `${ID[way]}-save`).click();
+      } else {
+        await page.keyboard.press('ControlOrMeta+s');
+      }
+
       const alert = dialog.getByRole('alert');
+
       await expect(alert).toContainText(half ? sPath : manifest);
       await expect(dialog.getByRole('button')).toHaveText(
         half ? ['Отмена', 'Сохранить'] : T.ru.buttons,
       );
       const box = (await dialog.boundingBox())!;
+
       for (const button of await dialog.getByRole('button').all()) {
         await expect(button).toBeInViewport({ ratio: 1 });
         await button.click({ trial: true });
         const at = (await button.boundingBox())!;
+
         expect(at.x).toBeGreaterThanOrEqual(box.x);
         expect(at.x + at.width).toBeLessThanOrEqual(box.x + box.width);
         expect(at.y + at.height).toBeLessThanOrEqual(box.y + box.height);
       }
+
       // путь не уходит вбок
       expect(await alert.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
     });
   }
+}

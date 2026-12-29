@@ -36,6 +36,7 @@ const base = (): SchemaFile =>
 describe('dropNoteEdges', () => {
   it('removes the edges into, out of and looping at a note, and counts them', () => {
     const { schema, removed } = dropNoteEdges(base());
+
     expect(removed).toBe(3);
     expect(schema.edges.map((e) => e.id)).toEqual(['ok1', 'toUnknown', 'ok2']);
   });
@@ -43,6 +44,7 @@ describe('dropNoteEdges', () => {
   it('removes the layout entries of the removed edges only, and keeps the other layout as it was', () => {
     const source = base();
     const { schema } = dropNoteEdges(source);
+
     expect(Object.keys(schema.layout.edges)).toEqual(['ok1', 'toUnknown', 'ok2']);
     expect(schema.layout.edges['ok2']).toBe(source.layout.edges['ok2']);
     expect(schema.layout.nodes).toEqual(source.layout.nodes);
@@ -51,14 +53,17 @@ describe('dropNoteEdges', () => {
 
   it('keeps an edge at a node of an unknown type: the registry says it takes edges', () => {
     const { schema, removed } = dropNoteEdges(base());
+
     expect(schema.edges.find((e) => e.id === 'toUnknown')).toBeDefined();
     expect(removed).toBe(3);
   });
 
   it('keeps the node itself, and everything else of the file, unknown keys included', () => {
     const source = { ...base(), future: { a: 1 } } as SchemaFile;
+
     source.layout = { ...source.layout, extra: 1 } as SchemaFile['layout'];
     const { schema } = dropNoteEdges(source);
+
     expect(schema.nodes.map((n) => n.id)).toEqual(['a', 'b', 'n', 'u']);
     expect(schema).toMatchObject({ future: { a: 1 }, id: 'sch_1', name: 'Overview' });
     expect(schema.layout).toMatchObject({ extra: 1 });
@@ -68,23 +73,28 @@ describe('dropNoteEdges', () => {
   it('does not change its argument', () => {
     const source = base();
     const before = structuredClone(source);
+
     dropNoteEdges(source);
     expect(source).toEqual(before);
   });
 
   it('returns the same object when no edge is at a note', () => {
     const source = base();
+
     source.edges = source.edges.filter((e) => e.id.startsWith('ok') || e.id === 'toUnknown');
     const result = dropNoteEdges(source);
+
     expect(result.removed).toBe(0);
     expect(result.schema).toBe(source);
   });
 
   it('returns the same object for a schema with a note and no edges, and for an empty one', () => {
     const lone = blankSchema({ nodes: [{ id: 'n', type: 'note', name: 'N' }] });
+
     expect(dropNoteEdges(lone).removed).toBe(0);
     expect(dropNoteEdges(lone).schema).toBe(lone);
     const empty = blankSchema();
+
     expect(dropNoteEdges(empty).schema).toBe(empty);
   });
 
@@ -93,12 +103,14 @@ describe('dropNoteEdges', () => {
       nodes: [{ id: 'a', type: 'client', name: 'A' }],
       edges: [{ id: 'dangling', type: 'http', from: { node: 'a' }, to: { node: 'ghost' } }],
     });
+
     expect(dropNoteEdges(source).schema).toBe(source);
   });
 
   it('is idempotent', () => {
     const once = dropNoteEdges(base());
     const twice = dropNoteEdges(once.schema);
+
     expect(twice.removed).toBe(0);
     expect(twice.schema).toBe(once.schema);
   });
@@ -123,6 +135,7 @@ describe('dropNoteEdges', () => {
         }),
       ) as SchemaFile;
       const { schema, removed } = dropNoteEdges(source);
+
       expect(removed).toBe(1);
       expect(schema.edges.map((e) => e.id)).toEqual(['keep']);
       expect(Object.keys(schema.layout.edges)).toEqual(['keep']);
@@ -137,6 +150,7 @@ describe('dropNoteEdges', () => {
           "layout":{"nodes":{},"edges":{${JSON.stringify(id)}:{"waypoints":[]},"keep":{"waypoints":[]}}}}`,
       ) as SchemaFile;
       const { schema, removed } = dropNoteEdges(source);
+
       expect(removed).toBe(1);
       expect(Object.keys(schema.layout.edges)).toEqual(['keep']);
       expect(Object.getPrototypeOf(schema.layout.edges)).toBe(Object.prototype);
@@ -151,6 +165,7 @@ describe('dropNoteEdges', () => {
           "layout":{"nodes":{},"edges":{"x":{"waypoints":[]},"__proto__":{"waypoints":[{"x":1,"y":2}]}}}}`,
       ) as SchemaFile;
       const { schema } = dropNoteEdges(source);
+
       expect(Object.keys(schema.layout.edges)).toEqual(['__proto__']);
       expect(Object.getPrototypeOf(schema.layout.edges)).toBe(Object.prototype);
     });

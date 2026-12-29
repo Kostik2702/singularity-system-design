@@ -131,12 +131,21 @@ it.each(CASES.map((c) => [c.label, c] as const))(
   'writeManifest: %s',
   async (_label, { disk, memory, removedId, written }) => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ssd684wm-'));
+
     try {
-      if (disk !== null) await fs.writeFile(path.join(dir, 'project.json'), disk);
+      if (disk !== null) {
+        await fs.writeFile(path.join(dir, 'project.json'), disk);
+      }
+
       const passed = structuredClone(memory);
       const result = await writeManifest(new NodeFsAdapter(), dir, memory as never, removedId);
+
       expect(result.ok).toBe(true);
-      if (!result.ok) return;
+
+      if (!result.ok) {
+        return;
+      }
+
       expect(result.value.manifest).toEqual(base(written));
       expect(memory).toEqual(passed); // the manifest of the caller is not changed
       expect(await fs.readFile(path.join(dir, 'project.json'), 'utf8')).toBe(text(written));
@@ -183,10 +192,16 @@ it.each(REFUSED.map((c) => [c.label, c] as const))(
   async (_label, { disk, reason, unreadable }) => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ssd684wm-'));
     const file = path.join(dir, 'project.json');
+
     try {
       await fs.writeFile(file, disk);
-      if (unreadable) await fs.chmod(file, 0o000);
+
+      if (unreadable) {
+        await fs.chmod(file, 0o000);
+      }
+
       const result = await writeManifest(new NodeFsAdapter(), dir, base([A, B]) as never);
+
       await fs.chmod(file, 0o644);
       expect(result).toEqual({
         ok: false,

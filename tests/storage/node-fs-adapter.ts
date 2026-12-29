@@ -39,6 +39,7 @@ function fail(code: StorageErrorCode, path: string, cause: unknown): StorageErro
 
 function parentOf(path: string): string {
   const cut = path.lastIndexOf('/');
+
   return cut <= 0 ? '/' : path.slice(0, cut);
 }
 
@@ -53,13 +54,24 @@ async function notADirectoryCode(path: string): Promise<StorageErrorCode> {
     (stat) => stat,
     () => null,
   );
-  if (own === null) return 'not_found';
-  if (!own.isSymbolicLink()) return 'not_a_directory';
+
+  if (own === null) {
+    return 'not_found';
+  }
+
+  if (!own.isSymbolicLink()) {
+    return 'not_a_directory';
+  }
+
   const target = await fs.stat(path).then(
     (stat) => stat,
     () => null,
   );
-  if (target === null) return 'not_found';
+
+  if (target === null) {
+    return 'not_found';
+  }
+
   return target.isDirectory() ? 'io' : 'not_a_directory';
 }
 
@@ -76,7 +88,11 @@ export class NodeFsAdapter implements StorageAdapter {
       return new TextDecoder().decode(await fs.readFile(path));
     } catch (error) {
       const code = errno(error);
-      if (code === 'ENOENT' || code === 'ENOTDIR') throw fail('not_found', path, error);
+
+      if (code === 'ENOENT' || code === 'ENOTDIR') {
+        throw fail('not_found', path, error);
+      }
+
       throw fail('io', path, error);
     }
   }
@@ -87,7 +103,11 @@ export class NodeFsAdapter implements StorageAdapter {
       return new Uint8Array(await fs.readFile(path));
     } catch (error) {
       const code = errno(error);
-      if (code === 'ENOENT' || code === 'ENOTDIR') throw fail('not_found', path, error);
+
+      if (code === 'ENOENT' || code === 'ENOTDIR') {
+        throw fail('not_found', path, error);
+      }
+
       throw fail('io', path, error);
     }
   }
@@ -107,6 +127,7 @@ export class NodeFsAdapter implements StorageAdapter {
   async fileId(path: string): Promise<string | null> {
     try {
       const info = await fs.stat(path, { bigint: true });
+
       return `${info.dev}:${info.ino}`;
     } catch {
       return null;
@@ -116,6 +137,7 @@ export class NodeFsAdapter implements StorageAdapter {
   async exists(path: string): Promise<boolean> {
     try {
       await fs.stat(path);
+
       return true;
     } catch {
       return false;
@@ -124,14 +146,23 @@ export class NodeFsAdapter implements StorageAdapter {
 
   async list(dir: string): Promise<StorageEntry[]> {
     let names: import('node:fs').Dirent[];
+
     try {
       names = await fs.readdir(dir, { withFileTypes: true });
     } catch (error) {
       const code = errno(error);
-      if (code === 'ENOENT') throw fail('not_found', dir, error);
-      if (code === 'ENOTDIR') throw fail('not_a_directory', dir, error);
+
+      if (code === 'ENOENT') {
+        throw fail('not_found', dir, error);
+      }
+
+      if (code === 'ENOTDIR') {
+        throw fail('not_a_directory', dir, error);
+      }
+
       throw fail('io', dir, error);
     }
+
     return names
       .map((entry): StorageEntry => ({
         name: entry.name,
@@ -145,8 +176,15 @@ export class NodeFsAdapter implements StorageAdapter {
       await fs.mkdir(dir, { recursive: true });
     } catch (error) {
       const code = errno(error);
-      if (code === 'EEXIST') throw fail('already_exists', dir, error);
-      if (code === 'ENOTDIR') throw fail('not_a_directory', dir, error);
+
+      if (code === 'EEXIST') {
+        throw fail('already_exists', dir, error);
+      }
+
+      if (code === 'ENOTDIR') {
+        throw fail('not_a_directory', dir, error);
+      }
+
       throw fail('io', dir, error);
     }
   }
@@ -155,7 +193,10 @@ export class NodeFsAdapter implements StorageAdapter {
     try {
       await fs.rm(path, { recursive: true });
     } catch (error) {
-      if (errno(error) === 'ENOENT') throw fail('not_found', path, error);
+      if (errno(error) === 'ENOENT') {
+        throw fail('not_found', path, error);
+      }
+
       throw fail('io', path, error);
     }
   }
@@ -165,38 +206,70 @@ export class NodeFsAdapter implements StorageAdapter {
       await fs.rmdir(path);
     } catch (error) {
       const code = errno(error);
-      if (code === 'ENOENT') throw fail('not_found', path, error);
-      if (code === 'ENOTDIR') throw fail(await notADirectoryCode(path), path, error);
-      if (code === 'ENOTEMPTY' || code === 'EEXIST') throw fail('not_empty', path, error);
+
+      if (code === 'ENOENT') {
+        throw fail('not_found', path, error);
+      }
+
+      if (code === 'ENOTDIR') {
+        throw fail(await notADirectoryCode(path), path, error);
+      }
+
+      if (code === 'ENOTEMPTY' || code === 'EEXIST') {
+        throw fail('not_empty', path, error);
+      }
+
       throw fail('io', path, error);
     }
   }
 
   private async atomicWrite(path: string, data: Buffer): Promise<void> {
     const parent = parentOf(path);
+
     try {
       const parentStat = await fs.stat(parent);
-      if (!parentStat.isDirectory()) throw fail('not_a_directory', path, undefined);
+
+      if (!parentStat.isDirectory()) {
+        throw fail('not_a_directory', path, undefined);
+      }
     } catch (error) {
-      if (error instanceof StorageError) throw error;
+      if (error instanceof StorageError) {
+        throw error;
+      }
+
       const code = errno(error);
-      if (code === 'ENOENT') throw fail('not_found', path, error);
-      if (code === 'ENOTDIR') throw fail('not_a_directory', path, error);
+
+      if (code === 'ENOENT') {
+        throw fail('not_found', path, error);
+      }
+
+      if (code === 'ENOTDIR') {
+        throw fail('not_a_directory', path, error);
+      }
+
       throw fail('io', path, error);
     }
+
     const target = await fs.stat(path).then(
       (stat) => stat,
       () => null,
     );
-    if (target?.isDirectory()) throw fail('io', path, undefined);
+
+    if (target?.isDirectory()) {
+      throw fail('io', path, undefined);
+    }
 
     const tmp = `${parent === '/' ? '' : parent}/.${randomBytes(6).toString('hex')}.tmp`;
+
     try {
       await fs.writeFile(tmp, data);
       await this.options.onBeforeRename?.(path);
       await fs.rename(tmp, path);
     } catch (error) {
-      if (!(error instanceof SimulatedCrash)) await fs.rm(tmp, { force: true });
+      if (!(error instanceof SimulatedCrash)) {
+        await fs.rm(tmp, { force: true });
+      }
+
       throw error instanceof StorageError || error instanceof SimulatedCrash
         ? error
         : fail('io', path, error);

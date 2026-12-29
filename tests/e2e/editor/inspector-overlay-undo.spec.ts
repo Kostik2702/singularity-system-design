@@ -63,8 +63,10 @@ type Win = {
 async function addHost(page: Page): Promise<void> {
   await page.evaluate(() => {
     const host = document.createElement('div');
+
     host.id = 'acc-host';
     const input = document.createElement('input');
+
     input.setAttribute('data-testid', 'acc-window-input');
     host.append(input);
     document.body.append(host);
@@ -76,14 +78,24 @@ async function setOverlay(page: Page, attrs: { host: string[]; root: string }, o
     ({ attrs, on }) => {
       const host = document.getElementById('acc-host')!;
       const root = document.getElementById('root')!;
+
       for (const a of attrs.host) {
         const [k, v] = a.split('=') as [string, string];
-        if (on) host.setAttribute(k, v);
-        else host.removeAttribute(k);
+
+        if (on) {
+          host.setAttribute(k, v);
+        } else {
+          host.removeAttribute(k);
+        }
       }
+
       const [rk, rv] = attrs.root.split('=') as [string, string];
-      if (on) root.setAttribute(rk, rv);
-      else root.removeAttribute(rk);
+
+      if (on) {
+        root.setAttribute(rk, rv);
+      } else {
+        root.removeAttribute(rk);
+      }
     },
     { attrs, on },
   );
@@ -113,6 +125,7 @@ const WINDOWS: Win[] = [
       await openSettings(page);
       await page.getByRole('dialog').evaluate((dialog) => {
         const input = document.createElement('input');
+
         input.setAttribute('data-testid', 'acc-window-input');
         dialog.append(input);
       });
@@ -134,7 +147,11 @@ for (const win of WINDOWS) {
     test(`${UNDO} в пустом поле окна не меняет поля инспектора и модель`, async ({ page }) => {
       await withHistory(page);
       await win.open(page);
-      for (let i = 0; i < 3; i++) await page.keyboard.press(UNDO);
+
+      for (let i = 0; i < 3; i++) {
+        await page.keyboard.press(UNDO);
+      }
+
       await expectUnchanged(page);
       await expect(winInput(page)).toHaveValue('');
       await win.close(page);
@@ -146,7 +163,11 @@ for (const win of WINDOWS) {
       await win.open(page);
       await page.keyboard.type('abc');
       await expect(winInput(page)).toHaveValue('abc');
-      for (let i = 0; i < 5; i++) await page.keyboard.press(UNDO);
+
+      for (let i = 0; i < 5; i++) {
+        await page.keyboard.press(UNDO);
+      }
+
       await expect(winInput(page)).toHaveValue('');
       await expectUnchanged(page);
       await win.close(page);
@@ -192,6 +213,7 @@ test('Окно без увода фокуса: поле теряет фокус,
   // до окна поле показывает черновик, модель обрезает пробелы
   await expect(name(page)).toHaveValue(`${NAME}  `);
   const win = WINDOWS[1]!;
+
   await addHost(page);
   await setOverlay(
     page,
@@ -217,7 +239,11 @@ test('Три отмены под окном настроек, сохранени
 }) => {
   await withHistory(page);
   await WINDOWS[0]!.open(page);
-  for (let i = 0; i < 3; i++) await page.keyboard.press(UNDO);
+
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.press(UNDO);
+  }
+
   await WINDOWS[0]!.close(page);
   await saveButton(page).click();
   await expectState(page, 'saved');

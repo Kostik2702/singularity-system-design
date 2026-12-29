@@ -13,34 +13,43 @@ afterEach(() => {
 
 const edited = async (autosave: boolean) => {
   const t = await stand({ autosave });
+
   t.rename('Z');
+
   return t;
 };
+
 const STATES: Record<string, () => Promise<Stand>> = {
   'no edits': () => stand(),
   'autosave off, an edit': () => edited(false),
   'autosave on, an edit': () => edited(true),
   'autosave off, reversed with the contracts loaded': async () => {
     const t = await stand({ autosave: false });
+
     await t.alpha.contracts.enter();
     await t.press();
     expect(t.from()).toBe('b');
+
     return t;
   },
   'the contracts are read for their view and never come': async () => {
     const t = await stand();
     const held = t.storage.hold('readText', (p) => p === t.paths.contracts);
+
     void t.alpha.contracts.enter();
     await held.reached;
+
     return t;
   },
   'a newer file is known, "Reverse" was refused at once': async () => {
     const t = await stand({
       contracts: (ids) => contractsText(ids.alpha, {}, { formatVersion: 999 }),
     });
+
     await t.alpha.contracts.enter();
     await t.press();
     expect(t.notice()?.kind).toBe('reverseNewerVersion');
+
     return t;
   },
 };
@@ -111,10 +120,13 @@ const REFERENCE: Record<string, object> = {
 
 it.each(Object.keys(STATES))('%s', async (name) => {
   const leaving = await STATES[name]!();
+
   await calm();
   let mark = leaving.mark();
+
   leaving.session.select(leaving.ids.beta);
   const inTheCall = leaving.question() !== null;
+
   await calm();
   const left = {
     askedInTheCall: inTheCall,
@@ -122,12 +134,16 @@ it.each(Object.keys(STATES))('%s', async (name) => {
     open: leaving.openId() === leaving.ids.beta ? 'Beta' : 'Alpha',
     calls: leaving.calls(mark),
   };
+
   cleanup();
   const closing = await STATES[name]!();
+
   await calm();
   mark = closing.mark();
   const close = closing.closeWindow();
+
   await calm();
   const closed = { window: close.state, asked: closing.windowAsked, calls: closing.calls(mark) };
+
   expect({ left, closed }).toEqual(REFERENCE[name]);
 });

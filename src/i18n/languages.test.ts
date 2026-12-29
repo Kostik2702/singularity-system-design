@@ -4,7 +4,10 @@ import { LANGUAGES, LANGUAGE_NAMES, isLanguage } from './languages';
 
 describe('languages', () => {
   it('isLanguage accepts exactly the supported codes', () => {
-    for (const code of LANGUAGES) expect(isLanguage(code)).toBe(true);
+    for (const code of LANGUAGES) {
+      expect(isLanguage(code)).toBe(true);
+    }
+
     for (const other of ['de', 'EN', 'en-US', '', 'qps', null, undefined]) {
       expect(isLanguage(other)).toBe(false);
     }

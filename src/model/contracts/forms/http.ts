@@ -27,6 +27,7 @@ export const byStatus = (responses: readonly HttpResponse[]): HttpResponse[] =>
     if (a.status === undefined || b.status === undefined) {
       return Number(a.status === undefined) - Number(b.status === undefined);
     }
+
     return a.status - b.status;
   });
 
@@ -68,6 +69,7 @@ export const httpForm: ContractFormDef<HttpContract> = {
   signature,
   outcomes(c) {
     const responses = coded(c);
+
     return {
       ok: responses.filter((r) => !isErrorResponse(r)).map((r) => String(r.status)),
       errors: responses.filter(isErrorResponse).map((r) => String(r.status)),
@@ -75,6 +77,7 @@ export const httpForm: ContractFormDef<HttpContract> = {
   },
   flow(c) {
     const tags: FlowTag[] = coded(c).map((r) => tag(String(r.status), toneOf(r.status)));
+
     return {
       request: { label: signature(c), dir: 'forward', dashed: false, stream: false },
       arrows: mergeArrows([{ dir: 'backward', stream: false, tags }]),
@@ -88,32 +91,53 @@ export const httpForm: ContractFormDef<HttpContract> = {
   warnings(c) {
     const out: ContractWarning[] = [];
     const path = c.path.trim();
-    if (path !== '' && !path.startsWith('/')) out.push({ code: 'path_no_slash', path: ['path'] });
+
+    if (path !== '' && !path.startsWith('/')) {
+      out.push({ code: 'path_no_slash', path: ['path'] });
+    }
+
     // FR-45: `{id}` in the path that the block of path parameters does not describe.
     const declared = new Set((c.pathParams ?? []).map((p) => p.name.trim()));
     const seen = new Set<string>();
+
     for (const [, name] of c.path.matchAll(/\{([^{}]+)\}/g)) {
       const param = name!.trim();
-      if (param === '' || declared.has(param) || seen.has(param)) continue;
+
+      if (param === '' || declared.has(param) || seen.has(param)) {
+        continue;
+      }
+
       seen.add(param);
       out.push({ code: 'path_param_undeclared', path: ['path'], params: { name: param } });
     }
+
     const responses = c.responses ?? [];
     const sameStatus = new Map<number, number>();
+
     for (const r of responses) {
-      if (r.status !== undefined) sameStatus.set(r.status, (sameStatus.get(r.status) ?? 0) + 1);
+      if (r.status !== undefined) {
+        sameStatus.set(r.status, (sameStatus.get(r.status) ?? 0) + 1);
+      }
     }
+
     const steps = partAddresses(responses.map((r) => r.id)).map(partStep);
+
     for (const [i, r] of responses.entries()) {
-      if (r.status === undefined) continue;
+      if (r.status === undefined) {
+        continue;
+      }
+
       const at = ['responses', steps[i]!, 'status'];
+
       if (!validStatus(r.status)) {
         out.push({ code: 'status_range', path: at, params: { status: r.status } });
       }
+
       if (sameStatus.get(r.status)! > 1) {
         out.push({ code: 'duplicate_status', path: at, params: { status: r.status } });
       }
     }
+
     return [
       ...out,
       ...blocksWarnings([

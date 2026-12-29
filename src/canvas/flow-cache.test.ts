@@ -15,13 +15,16 @@ const NOT_DRAGGED = new Map<string, Point>();
 function sheet(store: EditorStore) {
   const flowNodes = createFlowNodes();
   const flowEdges = createFlowEdges();
+
   return {
     nodes: (dragged: ReadonlyMap<string, Point> = NOT_DRAGGED) => {
       const { schema, selection } = store.getState();
+
       return flowNodes(schema, new Set(selection.nodes), dragged);
     },
     edges: (dragged: ReadonlyMap<string, Point> = NOT_DRAGGED) => {
       const { schema, selection } = store.getState();
+
       return flowEdges(schema, new Set(selection.edges), dragged);
     },
   };
@@ -30,6 +33,7 @@ function sheet(store: EditorStore) {
 /** The layer of names for what the editor holds now: it is not in the edges, the sheet works it out. */
 function layerNow(store: EditorStore): number {
   const { schema, selection } = store.getState();
+
   return labelLayer(schema, new Set(selection.edges), new Set(selection.nodes));
 }
 
@@ -40,6 +44,7 @@ function bigStore() {
 /** Ids whose object is not the same one in both lists (lists of the same ids in the same order). */
 function changed<T extends { id: string }>(before: readonly T[], after: readonly T[]): string[] {
   expect(after.map((item) => item.id)).toEqual(before.map((item) => item.id));
+
   return after.filter((item, i) => item !== before[i]).map((item) => item.id);
 }
 
@@ -60,6 +65,7 @@ describe('the converters reuse what did not change (500 nodes, 700 edges)', () =
     expect(changed(nodesBefore, nodesAfter)).toEqual(['n3']);
     expect(nodesAfter.find((node) => node.id === 'n3')?.position).toEqual({ x: 7, y: 7 });
     const attached = touching(edgesBefore, 'n3');
+
     expect(attached.length).toBeGreaterThan(0);
     expect(changed(edgesBefore, edgesAfter).sort()).toEqual(attached.sort());
   });
@@ -75,6 +81,7 @@ describe('the converters reuse what did not change (500 nodes, 700 edges)', () =
       const edgesBefore = view.edges();
       const outgoing = edgesBefore.filter((edge) => edge.source === 'n3' && edge.target !== 'n3');
       const incoming = edgesBefore.filter((edge) => edge.target === 'n3' && edge.source !== 'n3');
+
       expect(outgoing.length).toBeGreaterThan(0);
       expect(incoming.length).toBeGreaterThan(0);
       const home = store.getState().schema.layout.nodes.n3 ?? { x: 0, y: 0 };
@@ -108,9 +115,11 @@ describe('the converters reuse what did not change (500 nodes, 700 edges)', () =
   it('selecting one node changes that node only, and no edge', () => {
     const store = bigStore();
     const view = sheet(store);
+
     store.getState().select({ nodes: ['n5'], edges: [] });
     const nodesBefore = view.nodes();
     const edgesBefore = view.edges();
+
     expect(layerNow(store)).toBe(EDGE_RAISE);
 
     store.getState().select({ nodes: ['n6'], edges: [] });
@@ -133,6 +142,7 @@ describe('the converters reuse what did not change (500 nodes, 700 edges)', () =
     const store = bigStore();
     const view = sheet(store);
     const edgesBefore = view.edges();
+
     expect(layerNow(store)).toBe(0);
 
     store.getState().select({ nodes: ['n3'], edges: [] });
@@ -168,6 +178,7 @@ describe('the converters reuse what did not change (500 nodes, 700 edges)', () =
   it('selecting one edge while another is selected changes those two edges only', () => {
     const store = bigStore();
     const view = sheet(store);
+
     store.getState().select({ nodes: [], edges: ['e10'] });
     const nodesBefore = view.nodes();
     const edgesBefore = view.edges();
@@ -187,10 +198,12 @@ describe('the converters reuse what did not change (500 nodes, 700 edges)', () =
     const step1 = new Map([['n3', { x: 40, y: 8 }]]);
     const nodes1 = view.nodes(step1);
     const edges1 = view.edges(step1);
+
     expect(changed(nodesBefore, nodes1)).toEqual(['n3']);
     expect(changed(edgesBefore, edges1).sort()).toEqual(touching(edgesBefore, 'n3').sort());
 
     const step2 = new Map([['n3', { x: 80, y: 16 }]]);
+
     expect(changed(nodes1, view.nodes(step2))).toEqual(['n3']);
     expect(changed(edges1, view.edges(step2)).sort()).toEqual(touching(edgesBefore, 'n3').sort());
   });
@@ -255,6 +268,7 @@ describe('the converters do not hand out what is out of date', () => {
     const store = bigStore();
     const view = sheet(store);
     const before = view.nodes().find((node) => node.id === 'n0');
+
     expect(before?.data.look).toBe('standard');
 
     store.getState().dispatch({ type: 'updateNode', id: 'n0', patch: { type: 'external' } });
@@ -268,15 +282,18 @@ describe('the converters do not hand out what is out of date', () => {
     const store = bigStore();
     const view = sheet(store);
     const before = view.edges();
+
     expect(before.find((edge) => edge.id === 'e5')?.data?.label).toBe('HTTP');
 
     store.getState().dispatch({ type: 'updateEdge', id: 'e5', patch: { name: 'Orders' } });
     const named = view.edges();
+
     expect(changed(before, named)).toEqual(['e5']);
     expect(named.find((edge) => edge.id === 'e5')?.data?.label).toBe('Orders');
 
     store.getState().dispatch({ type: 'updateEdge', id: 'e5', patch: { type: 'grpc' } });
     const typed = view.edges();
+
     expect(changed(named, typed)).toEqual(['e5']);
     expect(typed.find((edge) => edge.id === 'e5')?.data?.typeKey).toBe('grpc');
     expect(typed.find((edge) => edge.id === 'e5')?.domAttributes).toMatchObject({
@@ -294,6 +311,7 @@ describe('the converters do not hand out what is out of date', () => {
     store.getState().dispatch({ type: 'removeNodes', ids: ['n3'] });
     const nodesGone = view.nodes();
     const edgesGone = view.edges();
+
     expect(nodesGone.some((node) => node.id === 'n3')).toBe(false);
     expect(edgesGone.some((edge) => attached.includes(edge.id))).toBe(false);
 
@@ -301,9 +319,11 @@ describe('the converters do not hand out what is out of date', () => {
     const nodesBack = view.nodes();
     const edgesBack = view.edges();
     const node = nodesBack.find((candidate) => candidate.id === 'n3');
+
     expect(node).toBeDefined();
     expect(node).not.toBe(nodesBefore.find((candidate) => candidate.id === 'n3'));
     expect(node?.data.name).toBe('Node 3');
+
     for (const id of attached) {
       expect(edgesBack.find((edge) => edge.id === id)).not.toBe(
         edgesBefore.find((edge) => edge.id === id),
@@ -315,14 +335,20 @@ describe('the converters do not hand out what is out of date', () => {
     'an edge of the same id with another %s node is made anew, whatever the positions',
     (end) => {
       const first = bigSchema(10, 5);
+
       first.layout.nodes.n2 = { x: 400, y: 400 };
       first.layout.nodes.n7 = { x: 400, y: 400 };
       const second = structuredClone(first);
       const edgeIn = (schema: typeof first) => {
         const edge = schema.edges.find((candidate) => candidate.id === 'e1');
-        if (edge === undefined) throw new Error('no edge');
+
+        if (edge === undefined) {
+          throw new Error('no edge');
+        }
+
         return edge;
       };
+
       edgeIn(first)[end].node = 'n2';
       edgeIn(second)[end].node = 'n7';
       const flowEdges = createFlowEdges();
@@ -331,6 +357,7 @@ describe('the converters do not hand out what is out of date', () => {
       const after = flowEdges(second, new Set());
 
       const find = (flows: SchemaFlowEdge[]) => flows.find((candidate) => candidate.id === 'e1');
+
       expect(find(after)).not.toBe(find(before));
       expect(find(after)?.[end === 'from' ? 'source' : 'target']).toBe('n7');
     },
@@ -341,6 +368,7 @@ describe('the converters do not hand out what is out of date', () => {
     const first = sheet(store);
     const second = sheet(store);
     const n3 = first.nodes().find((node) => node.id === 'n3') as SchemaFlowNode;
+
     expect(second.nodes().find((node) => node.id === 'n3')).not.toBe(n3);
 
     store.getState().dispatch({ type: 'removeNodes', ids: ['n3'] });
@@ -354,6 +382,7 @@ describe('the converters do not hand out what is out of date', () => {
     const store = bigStore();
     const view = sheet(store);
     const loop = view.edges().find((edge) => edge.id === 'e0');
+
     expect(loop).toMatchObject({ type: 'selfLoop', sourceHandle: 'right', targetHandle: 'top' });
   });
 });

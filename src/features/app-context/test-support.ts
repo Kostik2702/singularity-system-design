@@ -29,6 +29,7 @@ export function fakeUpdateSettings({
 }: FakeSettingsHooks = {}): AppContextValue['updateSettings'] {
   return async (patch) => {
     await apply?.(patch);
+
     try {
       return (await write?.(patch)) ?? { ok: true };
     } catch (error) {
@@ -57,6 +58,7 @@ export function fakeAppContext(overrides: Partial<AppContextValue> = {}): AppCon
     settingsWarnings: [],
     setUnsavedWork: () => {},
   };
+
   // Descriptors, not a spread: a test may pass `get settings()` to show the value that is current now.
   return Object.defineProperties(base, Object.getOwnPropertyDescriptors(overrides));
 }
@@ -84,12 +86,15 @@ export function deferred() {
   const promise = new Promise<void>((resolve) => {
     release = resolve;
   });
+
   return { promise, release };
 }
 
 /** Lets everything that is ready to run in microtasks run; nothing else (no timers). */
 export async function drain() {
-  for (let i = 0; i < 50; i += 1) await Promise.resolve();
+  for (let i = 0; i < 50; i += 1) {
+    await Promise.resolve();
+  }
 }
 
 /** `drain` for a test that renders: the updates it lets through are inside `act`. */

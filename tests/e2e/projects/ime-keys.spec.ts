@@ -13,6 +13,7 @@ type Seen = { key: string; isComposing: boolean; keyCode: number; repeat: boolea
 async function listen(page: Page): Promise<void> {
   await page.evaluate(() => {
     const seen: unknown[] = [];
+
     Object.assign(window, { __seen: seen });
     document.addEventListener(
       'keydown',
@@ -22,6 +23,7 @@ async function listen(page: Page): Promise<void> {
     );
   });
 }
+
 const seen = (page: Page) =>
   page.evaluate(() => (window as unknown as { __seen: Seen[] }).__seen.splice(0));
 
@@ -31,8 +33,10 @@ const compose = (cdp: CDPSession, text: string) =>
     selectionStart: text.length,
     selectionEnd: text.length,
   });
+
 async function press(cdp: CDPSession, keyCode: number): Promise<void> {
   const key = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: keyCode };
+
   await cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...key });
   await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...key });
 }
@@ -47,6 +51,7 @@ test('S-7 окно «Создать проект»: Enter ввода проек�
   await gotoProjects(page);
   await tid(page, 'create-project').click();
   const field = projectField(page);
+
   await expect(field).toBeFocused();
   await listen(page);
   const cdp = await page.context().newCDPSession(page);
@@ -81,6 +86,7 @@ test('S-8 щелчок мимо посреди составного ввода �
   await expect(schemas(page)).toHaveCount(1);
   await tid(page, 'create-schema').click();
   const field = schemaField(page);
+
   await expect(field).toBeFocused();
   await listen(page);
   const cdp = await page.context().newCDPSession(page);
@@ -112,11 +118,14 @@ async function hold(page: Page): Promise<void> {
     await page.keyboard.down('Enter');
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)));
   }
+
   await page.keyboard.up('Enter');
 }
+
 /** Контроль: нажатие началось на кнопке, а автоповторы дошли до поля. */
 async function expectHeld(page: Page): Promise<void> {
   const keys = await seen(page);
+
   expect(keys[0]).toMatchObject({ repeat: false, field: false });
   expect(keys.filter((key) => key.repeat && key.field).length).toBeGreaterThan(1);
 }
@@ -129,6 +138,7 @@ test('FR-4 Enter зажат на «Создать проект»: окно от�
   await tid(page, 'create-project').focus();
   await hold(page);
   const field = projectField(page);
+
   await expect(field).toBeFocused();
   await expect(field).toHaveValue('');
   await expect(page.getByText('Enter a name')).toHaveCount(0);

@@ -15,11 +15,14 @@ for (const theme of THEMES) {
 
     for (const component of COMPONENTS) {
       const items = itemsOf(page, component);
+
       expect(await items.count(), `в галерее нет ${component}`).toBeGreaterThan(0);
       await expect(items.first()).toBeVisible();
     }
+
     // подписи заголовков разделов совпадают с рукописным списком: лишних компонентов нет
     const headings = await page.locator('main > section > h2').allTextContents();
+
     expect([...headings].sort()).toEqual([...COMPONENTS].sort());
     // кнопка переключения темы показывает выбранную тему
     await expect(
@@ -43,6 +46,7 @@ for (const theme of THEMES) {
     const section = page.locator('main > section', {
       has: page.getByRole('heading', { name: 'Color', exact: true }),
     });
+
     await expect(section).toHaveScreenshot(`color-${theme}.png`, {
       animations: 'disabled',
       caret: 'hide',
@@ -55,8 +59,10 @@ for (const theme of THEMES) {
 test('снимки тёмной и светлой тем различаются', async ({ page }) => {
   await openGallery(page, 'dark');
   const dark = await page.screenshot({ fullPage: true, animations: 'disabled' });
+
   await openGallery(page, 'light');
   const light = await page.screenshot({ fullPage: true, animations: 'disabled' });
+
   expect(dark.equals(light), 'темы дали одинаковые картинки').toBe(false);
 });
 

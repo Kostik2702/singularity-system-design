@@ -27,8 +27,10 @@ describe('S-13 contracts written at the moment of the swap are not taken for sav
     ['before the second reading of project.json', 'readText', MANIFEST, 2],
   ] as const)('the folder is swapped %s', async (_label, op, path, nth) => {
     const r = await room();
+
     await r.w.put(XC, BROKEN);
     const s = await r.start();
+
     await s.open().contracts.enter();
     expect(s.editor().contracts.kind).toBe('blocked');
     s.st.before(op, path, nth, r.swap);
@@ -39,18 +41,25 @@ describe('S-13 contracts written at the moment of the swap are not taken for sav
         () => 'done',
         (error: unknown) => s.codeOf(error),
       );
+
     expect(refused).toBe(MISMATCH);
     expect(s.editor().contracts.kind).toBe('blocked');
     await r.back();
     const copies = async () => (await r.w.names()).filter((n) => n.endsWith('.bak.json'));
+
     expect(await copies()).toHaveLength(1);
     expect(await s.open().contracts.startOver()).not.toBeNull();
     expect(s.editor().contracts.kind).toBe('ready');
     // the empty file of the refused start may get a copy of its own (G-18), the broken one has exactly one
     const kept = await Promise.all((await copies()).map((n) => r.w.get(`schemas/${n}`)));
+
     expect(kept.filter((content) => content === BROKEN)).toHaveLength(1);
+
     // the swap before the write left the broken file in place: its copy is taken again, not made anew
-    if (op === 'writeText') expect(kept).toHaveLength(1);
+    if (op === 'writeText') {
+      expect(kept).toHaveLength(1);
+    }
+
     expect(JSON.parse(await r.w.get(XC))).toEqual({ formatVersion: 1, schemaId: X.id, edges: {} });
   });
 });
@@ -59,11 +68,18 @@ describe('S-16 the question of a way out names the reason', () => {
   it.each(['the projects', 'Z'])('autosave on: the way to %s', async (where) => {
     const r = await room('memory', { autosave: true });
     const s = await r.start();
+
     await r.swap();
     s.move(40);
-    if (where === 'Z') s.session.select(Z.id);
-    else s.session.leave();
+
+    if (where === 'Z') {
+      s.session.select(Z.id);
+    } else {
+      s.session.leave();
+    }
+
     const question = await s.asked();
+
     expect(s.codeOf(question.error)).toBe(MISMATCH);
     expect(question.linkedHalfSaved ?? false).toBe(false);
     await r.intact();
@@ -72,16 +88,19 @@ describe('S-16 the question of a way out names the reason', () => {
   it.each([true, false])('the window is closed, autosave %s', async (autosave) => {
     const r = await room('memory', { autosave });
     const s = await r.start();
+
     await r.swap();
     s.move(40);
     const closing = s.close();
     let state = await s.closing();
+
     if (!autosave) {
       expect(state.error).toBeNull();
       s.guard.answer('save');
       await until(() => expect(s.guard.getState().error).not.toBeNull());
       state = await s.closing();
     }
+
     expect(s.codeOf(state.error)).toBe(MISMATCH);
     expect(state.linkedHalfSaved ?? false).toBe(false);
     await r.intact();
@@ -96,9 +115,11 @@ describe.each(KINDS)('S-19 the folder came back, nothing is opened anew: %s', (k
   it.each(['presses Save', 'moves one more node'])('the person %s', async (what) => {
     const r = await room(kind, { autosave: true });
     const s = await r.start();
+
     await s.open().contracts.enter();
     const files = Object.keys(await r.now()).sort();
     const list = s.list();
+
     await r.swap();
     s.move(40);
     s.retitle('edited');
@@ -107,8 +128,13 @@ describe.each(KINDS)('S-19 the folder came back, nothing is opened anew: %s', (k
     expect(s.editor().schema.layout.nodes.n_1).toMatchObject({ x: 40 });
     await r.intact();
     await r.back();
-    if (what === 'presses Save') await s.save();
-    else s.move(55);
+
+    if (what === 'presses Save') {
+      await s.save();
+    } else {
+      s.move(55);
+    }
+
     await until(() => expect(s.status()).toBe('saved'));
     expect(s.failure()).toBeNull();
     expect(s.session.unsavedWork.operationError()).toBeNull();
@@ -126,9 +152,12 @@ describe.each(KINDS)('S-20 "Don\'t save" lets go and nothing is written after it
   it.each(['to the projects', 'and closes the window'])('the person goes %s', async (way) => {
     const r = await room(kind, { autosave: true });
     const s = await r.start();
+
     await r.swap();
     const old = await treeOf(r.inner, r.aside);
+
     s.move(40);
+
     if (way === 'to the projects') {
       s.session.leave();
       await s.asked();
@@ -137,6 +166,7 @@ describe.each(KINDS)('S-20 "Don\'t save" lets go and nothing is written after it
       s.session.dispose();
       const list = ok(await listProjects(new Tap(r.inner), r.root));
       const shown = list.map((p) => ('error' in p ? p.dir : p.manifest));
+
       expect(shown).toContainEqual(
         expect.objectContaining({
           id: NEW_ID,
@@ -146,11 +176,13 @@ describe.each(KINDS)('S-20 "Don\'t save" lets go and nothing is written after it
       );
     } else {
       const closing = s.close();
+
       await s.closing();
       s.guard.answer('discard');
       await closing.done;
       expect(closing.stopped()).toBe(false);
     }
+
     await twoAutosaves();
     await r.intact();
     expect(await treeOf(r.inner, r.aside)).toEqual(old);
@@ -164,10 +196,12 @@ describe('S-22 a refusal does not change the list of the window', () => {
     'renames Z': (s) => s.session.rename(Z.id, 'New'),
     'deletes Z': (s) => s.session.remove(Z.id),
   };
+
   it.each(Object.keys(acts))('the person %s', async (what) => {
     const r = await room();
     const s = await r.start();
     const list = s.list();
+
     await r.swap();
     expect(await acts[what]!(s)).toMatchObject({ ok: false, error: { code: MISMATCH } });
     expect(s.list()).toEqual(list);
@@ -179,9 +213,11 @@ describe('S-22 a refusal does not change the list of the window', () => {
     expect(s.question()).toBeNull();
     await r.back();
     const again = await r.start();
+
     expect(again.list()).toEqual(list);
     expect(await acts[what]!(again)).toEqual({ ok: true });
     const names = (await r.w.entries()).map((e) => e.name);
+
     expect(names).toEqual(
       { 'creates W': ['x', 'z', 'w'], 'renames Z': ['x', 'New'], 'deletes Z': ['x'] }[what],
     );
@@ -192,18 +228,27 @@ describe('a reversal and the folder of another project', () => {
   const reversed = async (autosave = false) => {
     const r = await room('memory', { autosave });
     const s = await r.start();
+
     await s.open().contracts.enter();
     expect(await r.pair()).toEqual(FORWARD);
+
     return { r, s };
   };
+
   /** The contracts and the date are written into the own folder, the schema is not yet. */
   const half = async (autosave = false) => {
     const { r, s } = await reversed(autosave);
+
     s.st.log = [];
     s.st.before('readText', MANIFEST, 3, r.swap);
     s.reverse();
-    if (autosave) await until(() => expect(s.status()).toBe('error'));
-    else await s.save();
+
+    if (autosave) {
+      await until(() => expect(s.status()).toBe('error'));
+    } else {
+      await s.save();
+    }
+
     expect(s.st.log.map((c) => `${c.op} ${c.path.slice(r.dir.length + 1)}`)).toEqual([
       'readText project.json',
       'readBytes schemas/x.json',
@@ -216,11 +261,13 @@ describe('a reversal and the folder of another project', () => {
     expect(s.failure()).toBe(MISMATCH);
     expect(s.editor().linkedHalfSaved).toBe(true);
     await r.intact();
+
     return { r, s };
   };
 
   it('S-23 swapped before the save: not even half of it is written', async () => {
     const { r, s } = await reversed();
+
     s.reverse();
     await r.swap();
     await s.save();
@@ -230,6 +277,7 @@ describe('a reversal and the folder of another project', () => {
     await r.intact();
     s.session.leave();
     const question = await s.asked();
+
     expect(question.linkedHalfSaved ?? false).toBe(false);
     s.session.answerLeave('cancel');
     await until(() => expect(s.question()).toBeNull());
@@ -242,6 +290,7 @@ describe('a reversal and the folder of another project', () => {
 
   it('S-25 swapped between its halves: the folder comes back and the other half follows', async () => {
     const { r, s } = await half();
+
     // autosave off: the question is asked before a write is tried, the reason comes with "Save" (the lead, 27.12)
     s.session.leave();
     expect((await s.asked()).error).toBeNull();
@@ -267,6 +316,7 @@ describe('a reversal and the folder of another project', () => {
 
   it('S-25 the half is not forgotten: the own folder came back and cannot be written', async () => {
     const { r, s } = await half();
+
     await r.back();
     s.st.break('writeText', X.file);
     await s.save();
@@ -282,9 +332,11 @@ describe('a reversal and the folder of another project', () => {
     'S-26 half of it does not lock the person in: the way out %s',
     async (way) => {
       const { r, s } = await half();
+
       if (way === 'and closes the window') {
         const closing = s.close();
         const state = await s.closing();
+
         expect(state.linkedHalfSaved ?? false).toBe(false);
         // the reason is told once "Save" was tried under the question: a decision of the lead (27.12)
         s.guard.answer('save');
@@ -295,14 +347,24 @@ describe('a reversal and the folder of another project', () => {
         await closing.done;
         expect(closing.stopped()).toBe(false);
       } else {
-        if (way === 'to Z') s.session.select(Z.id);
-        else s.session.leave();
+        if (way === 'to Z') {
+          s.session.select(Z.id);
+        } else {
+          s.session.leave();
+        }
+
         const question = await s.asked();
+
         expect(question.linkedHalfSaved ?? false).toBe(false);
         s.session.answerLeave('discard');
-        if (way === 'to Z') await until(() => expect(s.question()).toBeNull());
-        else await until(() => expect(s.onLeave).toHaveBeenCalledTimes(1));
+
+        if (way === 'to Z') {
+          await until(() => expect(s.question()).toBeNull());
+        } else {
+          await until(() => expect(s.onLeave).toHaveBeenCalledTimes(1));
+        }
       }
+
       await twoAutosaves();
       await r.intact();
     },
@@ -310,8 +372,10 @@ describe('a reversal and the folder of another project', () => {
 
   it('S-26 autosave on: the question has the reason at once and lets go', async () => {
     const { r, s } = await half(true);
+
     s.session.leave();
     const question = await s.asked();
+
     expect(s.codeOf(question.error)).toBe(MISMATCH);
     expect(question.linkedHalfSaved ?? false).toBe(false);
     s.session.answerLeave('discard');

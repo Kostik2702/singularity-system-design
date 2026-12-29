@@ -24,12 +24,15 @@ const XC = 'schemas/x.contracts.json';
 const NOT_JSON = '<<<<<<< HEAD\n';
 const BAK = /\.bak\.json$/;
 const copies = async (w: World) => (await w.names()).filter((n) => BAK.test(n));
+
 /** Refused before anything was written: the code, `written: false`, no copy, every file as it was. */
 async function untouched(w: World, code: string, act: () => Promise<unknown>): Promise<void> {
   const before = await w.snap();
+
   expect(await act()).toMatchObject({ ok: false, error: { code }, written: false, aside: null });
   expect(await w.snap()).toEqual(before);
 }
+
 const lost = (w: World) => w.edit((all) => all.filter((e) => e.id !== X.id));
 
 it.each<[string, string, (w: World) => Promise<unknown>]>([
@@ -39,6 +42,7 @@ it.each<[string, string, (w: World) => Promise<unknown>]>([
     'schema_not_found',
     async (w) => {
       const two = await w.open();
+
       ok(await two.drop(X.id));
       ok(await two.create('other'));
     },
@@ -47,6 +51,7 @@ it.each<[string, string, (w: World) => Promise<unknown>]>([
 ])('S-20 no contracts for a schema that is not there: %s, %s', async (_label, code, arrange) => {
   const w = await memoryWorld();
   const one = await w.open();
+
   expect(ok(await one.loadContracts(X.id))).toMatchObject({ kind: 'ours' });
   await arrange(w);
   await untouched(w, code, () => one.contracts(X.id, '/edit'));
@@ -59,6 +64,7 @@ it.each<[string, (one: Window) => Promise<{ ok: boolean }>]>([
   const w = await memoryWorld([A, B]);
   const one = await w.open();
   const previous = await w.get('schemas/a.contracts.json');
+
   await w.move(A.file, 'schemas/moved.json');
   await w.move('schemas/a.contracts.json', 'schemas/moved.contracts.json');
   await w.edit((all) => all.map((e) => (e.id === A.id ? { ...e, file: 'schemas/moved.json' } : e)));
@@ -70,13 +76,20 @@ it.each<[string, (one: Window) => Promise<{ ok: boolean }>]>([
   expect(await w.has('schemas/a.contracts.json')).toBe(false);
   const again = ok(await (await w.open()).loadContracts(A.id));
   const over = label === 'starts them over';
+
   expect(again).toMatchObject({
     kind: 'ours',
     doc: over ? { schemaId: A.id } : contractsOf(A.id, '/edit'),
   });
-  if (over) expect((again as { doc: { edges: object } }).doc.edges).toEqual({});
+
+  if (over) {
+    expect((again as { doc: { edges: object } }).doc.edges).toEqual({});
+  }
+
   const baks = await copies(w);
+
   expect(baks).toHaveLength(over ? 1 : 0);
+
   if (over) {
     expect(baks[0]).toMatch(/^moved\.contracts\.\d{8}T\d{6}Z\.bak\.json$/);
     expect(await w.get(`schemas/${baks[0]}`)).toBe(previous);
@@ -89,6 +102,7 @@ describe('S-34 a name next to the contracts of another is taken', () => {
     await namesake(w);
     await w.put(file, content);
   };
+
   it.each<[string, string, (w: World) => Promise<void>, boolean]>([
     ['another schemaId in x-2.contracts.json', 'x-3', mate(two, text(contractsOf('sch_q'))), false],
     ['x-2.contracts.json is not JSON', 'x-3', mate(two, NOT_JSON), false],
@@ -113,6 +127,7 @@ describe('S-34 a name next to the contracts of another is taken', () => {
     const w = await memoryWorld();
     const one = await w.open();
     const base = one.ours(X.id);
+
     await arrange(w);
     const before = await w.snap();
 
@@ -121,9 +136,11 @@ describe('S-34 a name next to the contracts of another is taken', () => {
     ok(await one.contracts(X.id, '/edit', base));
 
     const made = [`schemas/${name}.json`, `schemas/${name}.contracts.json`];
+
     expect(await w.fileOf(X.id)).toBe(made[0]);
     expect(JSON.parse(await w.get(made[1]!))).toEqual(contractsOf(X.id, '/edit'));
     const after = await w.snap();
+
     expect(without(after, ...made, 'project.json')).toEqual(
       without(before, 'project.json', ...(own ? [two] : [])),
     );
@@ -137,6 +154,7 @@ it.each<[string, string, (w: World) => Promise<unknown>]>([
     'schema_not_found',
     async (w) => {
       const kept = await w.get(XC);
+
       ok(await (await w.open()).drop(X.id));
       await w.put(XC, kept);
     },
@@ -150,6 +168,7 @@ it.each<[string, string, (w: World) => Promise<unknown>]>([
 ])('S-35 "Start over" for a deleted schema writes nothing: %s, %s', async (_l, code, arrange) => {
   const w = await memoryWorld();
   const one = await w.open();
+
   await arrange(w);
   await untouched(w, code, () => one.startOver(X.id));
 });
@@ -179,11 +198,13 @@ describe('S-36 the entry is gone and the schema could not be saved: refused befo
       (w) => w.put(X.file, text(schemaOf('sch_third', 'third'))),
     ],
   ];
+
   it.each(
     files.flatMap(([f, code, put]) => acts.map(([a, act]) => [f, a, code, put, act] as const)),
   )('%s, window 1 %s: %s', async (_file, _act, code, put, act) => {
     const w = await memoryWorld();
     const one = await w.open();
+
     await lost(w);
     await put(w, one);
     await untouched(w, code, () => act(one));
@@ -199,10 +220,12 @@ it.each<[string, (w: World) => Promise<void>]>([
   async (_label, arrange) => {
     const w = await memoryWorld();
     const one = await w.open();
+
     await w.remove(X.file);
     await arrange(w);
     const before = await w.snap();
     const r = await one.contracts(X.id, '/edit');
+
     expect(r).toMatchObject({ ok: true, lost: true });
     expect(r).not.toHaveProperty('restored');
     expect(JSON.parse(await w.get(XC))).toEqual(contractsOf(X.id, '/edit'));
@@ -227,6 +250,7 @@ const swapSchemas = async (w: World): Promise<void> => {
     }),
   );
 };
+
 describe('S-50 the contracts of another schema at the corrected path are not replaced', () => {
   it.each<[string, (one: Window) => Promise<unknown>, (one: Window) => Promise<unknown>]>([
     ['A is written', async () => {}, (one) => one.contracts(A.id, '/edit', AT_A)],
@@ -239,6 +263,7 @@ describe('S-50 the contracts of another schema at the corrected path are not rep
   ])('%s', async (_label, earlier, act) => {
     const w = await memoryWorld([A, B, D]);
     const one = await w.open();
+
     await swapSchemas(w);
     await earlier(one);
     await untouched(w, 'schema_mismatch', () => act(one));
@@ -255,17 +280,20 @@ it.each<[string, string]>([
     const w = await memoryWorld([A, B]);
     const one = await w.open();
     const base = one.ours(A.id);
+
     await w.move(A.file, 'schemas/moved.json');
     await w.edit((all) =>
       all.map((e) => (e.id === A.id ? { ...e, file: 'schemas/moved.json' } : e)),
     );
     const target = 'schemas/moved.contracts.json';
+
     await w.put(target, there);
 
     const done = ok(await one.contracts(A.id, '/edit', base));
 
     expect(JSON.parse(await w.get(target))).toEqual(contractsOf(A.id, '/edit'));
     const baks = await copies(w);
+
     expect(baks).toHaveLength(1);
     expect(done.aside).toBe(w.path(`schemas/${baks[0]}`));
     expect(await w.get(`schemas/${baks[0]}`)).toBe(there);
@@ -284,16 +312,26 @@ it('Р-24: after the refusal a plain save of X lets the contracts through, under
     const w = await memoryWorld();
     const one = await w.open();
     const base = one.ours(X.id);
-    if (taken) await namesake(w);
-    else ok(await (await w.open()).drop(X.id));
+
+    if (taken) {
+      await namesake(w);
+    } else {
+      ok(await (await w.open()).drop(X.id));
+    }
+
     const before = await w.snap();
+
     expect((await one.contracts(X.id, '/edit', base)).ok).toBe(false);
     ok(await one.save(X.id, 'edit'));
     ok(await one.contracts(X.id, '/edit', base));
     const name = taken ? 'x-2' : 'x';
+
     expect(await w.fileOf(X.id)).toBe(`schemas/${name}.json`);
     expect(JSON.parse(await w.get(`schemas/${name}.contracts.json`)).schemaId).toBe(X.id);
-    if (taken) expect(part(await w.snap(), OF_Y)).toEqual(part(before, OF_Y));
+
+    if (taken) {
+      expect(part(await w.snap(), OF_Y)).toEqual(part(before, OF_Y));
+    }
   }
 });
 
@@ -303,6 +341,7 @@ it.each<[string, (one: Window) => Promise<{ ok: boolean }>]>([
 ])('FR-9 the contracts of Z are %s: the name another window gave to Z stays', async (_l, act) => {
   const w = await memoryWorld();
   const one = await w.open();
+
   ok(await (await w.open()).rename(Z.id, 'By window 2'));
   expect((await act(one)).ok).toBe(true);
   expect((await w.entries()).find((e) => e.id === Z.id)).toMatchObject({ name: 'By window 2' });
@@ -311,6 +350,7 @@ it.each<[string, (one: Window) => Promise<{ ok: boolean }>]>([
 it('the entry was corrected before the write and dropped in the middle of it: it comes back where C is', async () => {
   const w = await memoryWorld([A, B]);
   const one = await w.open();
+
   await w.move(A.file, 'schemas/moved.json');
   await w.edit((all) => all.map((e) => (e.id === A.id ? { ...e, file: 'schemas/moved.json' } : e)));
   one.st.before('readText', 'project.json', 2, () =>
@@ -324,6 +364,7 @@ it('the entry was corrected before the write and dropped in the middle of it: it
 it('S-34 the contracts file next to the free name cannot be read: the name is taken', async () => {
   const w = await memoryWorld();
   const one = await w.open();
+
   await namesake(w);
   await w.put('schemas/x-2.contracts.json', text(contractsOf(X.id)));
   one.st.break('readBytes', 'schemas/x-2.contracts.json');
@@ -334,6 +375,7 @@ it('S-34 the contracts file next to the free name cannot be read: the name is ta
 it('S-34 an entry names x-2.contracts.json as its schema file, with no file there: the name is taken (3.2.2)', async () => {
   const w = await memoryWorld();
   const one = await w.open();
+
   await namesake(w);
   await w.edit((all) => [...all, { id: 'sch_q', file: 'schemas/x-2.contracts.json', name: 'q' }]);
   ok(await one.save(X.id, 'edit'));

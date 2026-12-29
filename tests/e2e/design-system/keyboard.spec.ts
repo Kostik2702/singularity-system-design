@@ -52,8 +52,10 @@ for (const theme of THEMES) {
     ] as const) {
       test(`${component}: Tab, фокус виден, Enter и пробел срабатывают`, async ({ page }) => {
         const target = item(page, label).getByRole('button');
+
         await expect(target).toHaveCount(1);
         const clicks = await countClicks(target);
+
         await expectFocusRingByTab(page, target, captionOf(page, label));
         expect(await clicks()).toBe(0);
         await page.keyboard.press('Enter');
@@ -67,8 +69,10 @@ for (const theme of THEMES) {
 
     test('Button disabled: Tab его не берёт, Enter не срабатывает', async ({ page }) => {
       const target = item(page, 'Button / default / disabled').getByRole('button');
+
       await expect(target).toBeDisabled();
       const clicks = await countClicks(target);
+
       await target.focus({ timeout: 1000 }).catch(() => undefined);
       await page.keyboard.press('Enter');
       expect(await clicks()).toBe(0);
@@ -83,6 +87,7 @@ for (const theme of THEMES) {
     ] as const) {
       test(`${component}: Tab, фокус виден, ввод попадает в поле`, async ({ page }) => {
         const target = item(page, label).getByRole('textbox');
+
         await expect(target).toHaveCount(1);
         await expect(target).toHaveValue('');
         await expectFocusRingByTab(page, target, captionOf(page, label));
@@ -93,6 +98,7 @@ for (const theme of THEMES) {
 
     test('Textarea: Enter переносит строку', async ({ page }) => {
       const target = item(page, 'Textarea / placeholder').getByRole('textbox');
+
       await tabTo(page, target, { from: captionOf(page, 'Textarea / placeholder') });
       await page.keyboard.type('a');
       await page.keyboard.press('Enter');
@@ -104,10 +110,12 @@ for (const theme of THEMES) {
       page,
     }) => {
       const trigger = item(page, 'Select / normal').getByRole('combobox');
+
       await expect(trigger).toHaveText(/Service/);
       await expectFocusRingByTab(page, trigger, captionOf(page, 'Select / normal'));
       await page.keyboard.press('Enter');
       const list = page.getByRole('listbox');
+
       await expect(list).toBeVisible();
       await expect(list.getByRole('option', { name: 'Cache' })).toHaveAttribute(
         'aria-disabled',
@@ -132,6 +140,7 @@ for (const theme of THEMES) {
       page,
     }) => {
       const trigger = item(page, 'Select / normal').getByRole('combobox');
+
       await tabTo(page, trigger, { from: captionOf(page, 'Select / normal') });
       await page.keyboard.press('Enter');
       await expect(page.getByRole('listbox')).toBeVisible();
@@ -144,6 +153,7 @@ for (const theme of THEMES) {
 
     test('Switch: Tab, фокус виден, пробел переключает туда и обратно', async ({ page }) => {
       const target = item(page, 'Switch / выключен / normal').getByRole('switch');
+
       await expect(target).toHaveAttribute('aria-checked', 'false');
       await expectFocusRingByTab(page, target, captionOf(page, 'Switch / выключен / normal'));
       await page.keyboard.press('Space');
@@ -154,6 +164,7 @@ for (const theme of THEMES) {
 
     test('Switch disabled: Tab его не берёт, пробел не переключает', async ({ page }) => {
       const target = item(page, 'Switch / выключен / disabled').getByRole('switch');
+
       await expect(target).toBeDisabled();
       await target.focus({ timeout: 1000 }).catch(() => undefined);
       await page.keyboard.press('Space');
@@ -167,6 +178,7 @@ for (const theme of THEMES) {
       const group = item(page, 'SegmentedControl / normal').getByRole('radiogroup');
       const select = group.getByRole('radio', { name: 'Select' });
       const pan = group.getByRole('radio', { name: 'Pan' });
+
       await expect(select).toHaveAttribute('aria-checked', 'true');
       await expectFocusRingByTab(page, select, captionOf(page, 'SegmentedControl / normal'));
       await page.keyboard.press('ArrowRight', { delay: 80 });
@@ -181,6 +193,7 @@ for (const theme of THEMES) {
       const group = item(page, 'RadioCard / normal').getByRole('radiogroup');
       const png = group.getByRole('radio', { name: /PNG image/ });
       const svg = group.getByRole('radio', { name: /SVG image/ });
+
       await expect(png).toHaveAttribute('aria-checked', 'true');
       await expectFocusRingByTab(page, png, captionOf(page, 'RadioCard / normal'));
       await page.keyboard.press('ArrowDown', { delay: 80 });
@@ -193,14 +206,17 @@ for (const theme of THEMES) {
       page,
     }) => {
       const decorative = item(page, 'Icon / settings').locator('svg');
+
       await expect(decorative).toHaveCount(1);
       await expect(decorative).toHaveAttribute('aria-hidden', 'true');
       expect(
         await decorative.evaluate((n) => (n as unknown as { tabIndex: number }).tabIndex),
       ).toBe(-1);
       const labelled = item(page, 'Icon / labelled (role=img)').getByRole('img', { name: 'Save' });
+
       await expect(labelled).toHaveCount(1);
       const focusable = await item(page, 'Icon / settings').locator(TABBABLE_SELECTOR).count();
+
       expect(focusable).toBe(0);
     });
 
@@ -211,15 +227,19 @@ for (const theme of THEMES) {
       const expected = await page.evaluate((sel) => {
         const visible = (el: Element) => {
           const r = el.getBoundingClientRect();
+
           return r.width > 0 && r.height > 0;
         };
+
         const direct = Array.from(document.querySelectorAll(sel)).filter(visible);
         const groups = Array.from(
           document.querySelectorAll('[role="radiogroup"]:has([role="radio"]:not([disabled]))'),
         ).map((g) => g.closest('[data-gallery-item]')?.getAttribute('data-gallery-item') ?? '');
+
         // переключатель темы в шапке уже пройден: обход идёт с места, куда щёлкнул openGallery
         return { direct: direct.length, groups: groups.filter((g) => g !== '') };
       }, TABBABLE_SELECTOR);
+
       expect(expected.direct).toBeGreaterThan(30);
       expect(expected.groups.length).toBeGreaterThan(0);
 
@@ -227,11 +247,16 @@ for (const theme of THEMES) {
       const reached: { tag: string; role: string; disabled: boolean; where: string }[] = [];
       const limit = expected.direct + expected.groups.length + 20;
       let trapped = true;
+
       for (let i = 0; i < limit; i++) {
         await page.keyboard.press('Tab');
         const info = await page.evaluate(() => {
           const el = document.activeElement;
-          if (!el || el === document.body) return null;
+
+          if (!el || el === document.body) {
+            return null;
+          }
+
           return {
             tag: el.tagName,
             role: el.getAttribute('role') ?? '',
@@ -239,12 +264,15 @@ for (const theme of THEMES) {
             where: el.closest('[data-gallery-item]')?.getAttribute('data-gallery-item') ?? '',
           };
         });
+
         if (info === null) {
           trapped = false;
           break;
         }
+
         reached.push(info);
       }
+
       expect(
         trapped,
         `Tab не вышел из галереи за ${limit} нажатий (ловушка клавиатуры), последние остановки: ${[...new Set(reached.slice(-5).map((r) => r.where))].join(' | ')}`,
@@ -255,6 +283,7 @@ for (const theme of THEMES) {
       );
       // в каждой группе с доступными переключателями Tab берёт ровно один
       const radioStops = reached.filter((r) => r.role === 'radio').map((r) => r.where);
+
       expect([...radioStops].sort()).toEqual([...expected.groups].sort());
     });
   });
@@ -272,12 +301,15 @@ for (const theme of THEMES) {
       page,
     }) => {
       const trigger = page.getByRole('button', { name: 'Open dialog' });
+
       await expectFocusRingByTab(page, trigger);
       await page.keyboard.press('Enter');
       const dialog = page.getByRole('dialog', { name: 'Delete sheet' });
+
       await expect(dialog).toBeVisible();
       await expect(dialog).toContainText('The sheet and all its nodes will be removed.');
       expect(await dialog.evaluate((n) => n.contains(document.activeElement))).toBe(true);
+
       for (let i = 0; i < 6; i++) {
         await page.keyboard.press('Tab');
         expect(
@@ -285,6 +317,7 @@ for (const theme of THEMES) {
           `Tab №${i + 1} вывел фокус из окна`,
         ).toBe(true);
       }
+
       await page.keyboard.press('Shift+Tab');
       expect(await dialog.evaluate((n) => n.contains(document.activeElement))).toBe(true);
       await pressEscapeUntil(page, async () => expect(dialog).toBeHidden({ timeout: 700 }));
@@ -293,9 +326,11 @@ for (const theme of THEMES) {
 
     test('Dialog: кнопка «Cancel» закрывает окно Enter-ом и возвращает фокус', async ({ page }) => {
       const trigger = page.getByRole('button', { name: 'Open dialog' });
+
       await trigger.focus();
       await page.keyboard.press('Space');
       const dialog = page.getByRole('dialog');
+
       await expect(dialog).toBeVisible();
       await page.getByRole('button', { name: 'Cancel' }).focus();
       await page.keyboard.press('Enter');
@@ -307,9 +342,11 @@ for (const theme of THEMES) {
       page,
     }) => {
       const anchor = page.getByRole('button', { name: 'Undo' });
+
       await expect(page.getByRole('tooltip')).toHaveCount(0);
       await tabTo(page, anchor);
       const tip = page.getByRole('tooltip');
+
       await expect(tip).toBeVisible();
       await expect(tip).toHaveText('Undo last change');
       await expect(anchor).toHaveAttribute('aria-describedby', /.+/);

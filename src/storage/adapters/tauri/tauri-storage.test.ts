@@ -10,6 +10,7 @@ vi.mock('@tauri-apps/plugin-fs', async () => (await import('./fake-plugin-fs')).
 
 describeStorageContract('tauri', () => {
   fake.reset();
+
   return { adapter: createTauriStorage(), root: '/work' };
 });
 
@@ -17,9 +18,13 @@ async function errorOf(promise: Promise<unknown>): Promise<StorageError> {
   try {
     await promise;
   } catch (error) {
-    if (error instanceof StorageError) return error;
+    if (error instanceof StorageError) {
+      return error;
+    }
+
     throw error;
   }
+
   throw new Error('expected a rejection');
 }
 
@@ -53,6 +58,7 @@ describe('tauri storage: plugin calls', () => {
     await storage.writeText('/work/ü.txt', 'hi ü');
     expect(ipc.invoke).toHaveBeenCalledTimes(1);
     const [command, body, options] = ipc.invoke.mock.calls[0] ?? [];
+
     expect(command).toBe('write_file_atomic');
     expect(new TextDecoder().decode(body as Uint8Array)).toBe('hi ü');
     expect(options).toEqual({ headers: { path: encodeURIComponent('/work/ü.txt') } });
@@ -75,6 +81,7 @@ describe('tauri storage: plugin calls', () => {
     await storage.writeBytes('/work/b.bin', new Uint8Array([1, 2, 3]));
     expect(ipc.invoke).toHaveBeenCalledTimes(1);
     const [command, body, options] = ipc.invoke.mock.calls[0] ?? [];
+
     expect(command).toBe('write_file_atomic');
     expect(Array.from(body as Uint8Array)).toEqual([1, 2, 3]);
     expect(options).toEqual({ headers: { path: encodeURIComponent('/work/b.bin') } });
@@ -85,6 +92,7 @@ describe('tauri storage: plugin calls', () => {
   it('writeBytes keeps the bytes it was given even if the caller reuses the buffer at once', async () => {
     const buffer = new Uint8Array([7, 8, 9]);
     const pending = storage.writeBytes('/work/c.bin', buffer);
+
     buffer.fill(0);
     await pending;
     expect(Array.from(ipc.invoke.mock.calls[0]?.[1] as Uint8Array)).toEqual([7, 8, 9]);
@@ -166,9 +174,11 @@ describe('tauri storage: plugin calls', () => {
     await storage.mkdir('/work/d');
     ipc.invoke.mockImplementationOnce(async () => {
       await storage.writeText('/work/d/late.txt', 'late');
+
       throw { code: 'not_empty', message: 'directory is not empty' };
     });
     const error = await errorOf(storage.removeEmptyDir('/work/d'));
+
     expect(error.code).toBe('not_empty');
     expect(error.path).toBe('/work/d');
     expect(fake.names('/work/d')).toEqual(['late.txt']);
@@ -176,6 +186,7 @@ describe('tauri storage: plugin calls', () => {
 
   it('removeEmptyDir tells not_empty by the code of the command error, not by its words', async () => {
     await storage.mkdir('/work/d');
+
     for (const rejection of [
       'directory is not empty',
       { message: 'directory is not empty' },
@@ -185,9 +196,11 @@ describe('tauri storage: plugin calls', () => {
     ]) {
       ipc.invoke.mockRejectedValueOnce(rejection);
       const error = await errorOf(storage.removeEmptyDir('/work/d'));
+
       expect(error.code, JSON.stringify(rejection)).toBe('io');
       expect(error.cause).toBe(rejection);
     }
+
     expect(fake.names('/work')).toEqual(['d']);
   });
 
@@ -195,8 +208,10 @@ describe('tauri storage: plugin calls', () => {
     await storage.mkdir('/work/root');
     const message =
       'protected path: /work/root is a root of the fs scope or holds one, it cannot be removed';
+
     ipc.invoke.mockRejectedValueOnce(message);
     const error = await errorOf(storage.removeEmptyDir('/work/root'));
+
     expect(error.code).toBe('io');
     expect(error.cause).toBe(message);
     expect(fake.names('/work')).toEqual(['root']);
@@ -221,6 +236,7 @@ describe('tauri storage: plugin errors become StorageError', () => {
     await storage.writeText('/work/a.txt', 'x');
     const cause = fake.failOn('readTextFile');
     const error = await errorOf(storage.readText('/work/a.txt'));
+
     expect(error.code).toBe('io');
     expect(error.cause).toBe(cause);
     expect(error.path).toBe('/work/a.txt');
@@ -230,6 +246,7 @@ describe('tauri storage: plugin errors become StorageError', () => {
     await storage.writeText('/work/a.txt', 'x');
     const cause = fake.failOn('readFile');
     const error = await errorOf(storage.readBytes('/work/a.txt'));
+
     expect(error.code).toBe('io');
     expect(error.cause).toBe(cause);
     expect(error.path).toBe('/work/a.txt');
@@ -265,8 +282,10 @@ describe('tauri storage: remove through remove_entry (SSD-153)', () => {
     await storage.writeText('/work/root/keep.txt', 'x');
     const message =
       'protected path: /work/root is a root of the fs scope or holds one, it cannot be removed';
+
     ipc.invoke.mockRejectedValueOnce(message);
     const error = await errorOf(storage.remove('/work/root'));
+
     expect(error.code).toBe('io');
     expect(error.cause).toBe(message);
     expect(error.path).toBe('/work/root');
@@ -276,8 +295,10 @@ describe('tauri storage: remove through remove_entry (SSD-153)', () => {
   it('a path outside the scope is io too: the command, not the plugin, says so', async () => {
     await storage.writeText('/work/a.txt', 'x');
     const message = 'forbidden path: /work/a.txt, it is not allowed by the fs scope';
+
     ipc.invoke.mockRejectedValueOnce(message);
     const error = await errorOf(storage.remove('/work/a.txt'));
+
     expect(error.code).toBe('io');
     expect(error.cause).toBe(message);
     expect(fake.names('/work')).toEqual(['a.txt']);
@@ -320,6 +341,7 @@ describe('tauri storage: first run without ~/Documents and ~/.config (SSD-86)', 
   it('the climb stops at the first folder the window may not probe', async () => {
     await storage.mkdir('/home/u/Documents/singularity-system-design');
     const probed = [...fsModule.exists.mock.calls, ...fsModule.stat.mock.calls].map(([p]) => p);
+
     expect(probed.filter(outsideGrant)).toEqual(['/home/u']);
   });
 
@@ -348,6 +370,7 @@ describe('tauri storage: atomic write', () => {
     await storage.writeText('/work/a.txt', 'old');
     const cause = fake.failOn('write_file_atomic');
     const error = await errorOf(storage.writeText('/work/a.txt', 'new'));
+
     expect(error.code).toBe('io');
     expect(error.cause).toBe(cause);
     expect(error.path).toBe('/work/a.txt');
@@ -372,6 +395,7 @@ describe('tauri storage: atomic write', () => {
   it('a path the scope refuses is io (the command rejects with a message, not a code)', async () => {
     ipc.invoke.mockRejectedValueOnce('forbidden path: /etc/x, it is not allowed by the fs scope');
     const error = await errorOf(storage.writeText('/work/a.txt', 'x'));
+
     expect(error.code).toBe('io');
     expect(error.cause).toBe('forbidden path: /etc/x, it is not allowed by the fs scope');
     expect(fake.names('/work')).toEqual([]);
@@ -404,17 +428,20 @@ describe('tauri storage: a long text (NFR-21b)', () => {
   async function threadGivenBack(write: () => Promise<void>): Promise<boolean> {
     let done = false;
     let ran = false;
+
     setTimeout(() => {
       ran = !done;
     }, 0);
     await write();
     done = true;
+
     return ran;
   }
 
   it('gives the main thread back while a long text is encoded, never for a short one', async () => {
     expect(await threadGivenBack(() => storage.writeText('/work/long.txt', long))).toBe(true);
     const short = 'x'.repeat(SLICED_ABOVE_CHARS);
+
     expect(await threadGivenBack(() => storage.writeText('/work/short.txt', short))).toBe(false);
     expect(await storage.readText('/work/long.txt')).toBe(long);
     expect(await storage.readText('/work/short.txt')).toBe(short);
@@ -422,11 +449,14 @@ describe('tauri storage: a long text (NFR-21b)', () => {
 
   it('the bytes handed to the command are those of TextEncoder', async () => {
     const text = 'я'.repeat(SLICED_ABOVE_CHARS) + '😀€a';
+
     await storage.writeText('/work/f.txt', text);
     const sent = ipc.invoke.mock.calls.find(([command]) => command === 'write_file_atomic')?.[1];
     const expected = new TextEncoder().encode(text);
+
     expect(ArrayBuffer.isView(sent)).toBe(true);
     const bytes = sent as Uint8Array;
+
     expect(bytes.length).toBe(expected.length);
     expect(bytes.every((byte, i) => byte === expected[i])).toBe(true);
   });
@@ -449,6 +479,7 @@ describe('tauri storage: a long text (NFR-21b)', () => {
 
   it('the commands go one after another: the second starts after the first has ended', async () => {
     const spans: string[] = [];
+
     ipc.invoke.mockImplementationOnce(async () => {
       spans.push('first:start');
       await new Promise<void>((resolve) => setTimeout(resolve, 20));
@@ -469,6 +500,7 @@ describe('tauri storage: a long text (NFR-21b)', () => {
     const cause = fake.failOn('write_file_atomic', (path) => path === '/work/f.txt');
     const failed = errorOf(storage.writeText('/work/f.txt', long));
     const next = errorOf(storage.writeText('/work/f.txt', 'next'));
+
     expect(await failed).toMatchObject({ code: 'io', cause });
     expect(await next).toMatchObject({ code: 'io', cause });
     expect(await storage.readText('/work/f.txt')).toBe('old');
@@ -512,6 +544,7 @@ describe('tauri storage: the changes of one path go in the order of the calls (S
       storage.writeText('/work/c.json', long),
       codeOf(storage.mkdir('/work/c.json')),
     ]);
+
     expect(made).toBe('already_exists');
     expect(await storage.readText('/work/c.json')).toBe(long);
   });
@@ -521,6 +554,7 @@ describe('tauri storage: the changes of one path go in the order of the calls (S
       storage.writeText('/work/c.json', long),
       codeOf(storage.removeEmptyDir('/work/c.json')),
     ]);
+
     expect(removed).toBe('not_a_directory');
     expect(await storage.readText('/work/c.json')).toBe(long);
   });
@@ -559,11 +593,13 @@ describe('tauri storage: the changes of one path go in the order of the calls (S
       storage.writeText('/work/c.json', long),
       codeOf(storage.mkdir('/work//c.json/')),
     ]);
+
     expect(made).toBe('already_exists');
     const [, removed] = await Promise.all([
       storage.writeText('/work/d.json', long),
       codeOf(storage.removeEmptyDir('/work//d.json/')),
     ]);
+
     expect(removed).toBe('not_a_directory');
   });
 
@@ -571,6 +607,7 @@ describe('tauri storage: the changes of one path go in the order of the calls (S
     const order: string[] = [];
     const slow = storage.writeText('/work/a.json', long).then(() => order.push('a'));
     const quick = storage.writeBytes('/work/ab.json', bytesOf('q')).then(() => order.push('ab'));
+
     await Promise.all([slow, quick]);
     expect(order).toEqual(['ab', 'a']);
   });
@@ -579,6 +616,7 @@ describe('tauri storage: the changes of one path go in the order of the calls (S
     const behind = bytesOf('abc');
     const pending = storage.writeText('/work/d.bin', long);
     const write = storage.writeBytes('/work/d.bin', behind);
+
     behind.fill(0);
     await Promise.all([pending, write]);
     expect(await storage.readText('/work/d.bin')).toBe('abc');
@@ -586,9 +624,11 @@ describe('tauri storage: the changes of one path go in the order of the calls (S
 
   it('a read of the path waits for the long write called before it', async () => {
     const write = storage.writeText('/work/c.json', long);
+
     expect(await storage.readText('/work/c.json')).toBe(long);
     await write;
     const second = storage.writeText('/work/c.json', long + 'x');
+
     expect(await storage.exists('/work/c.json')).toBe(true);
     expect((await storage.readBytes('/work/c.json')).length).toBe(bytesOf(long + 'x').length);
     await second;
@@ -599,6 +639,7 @@ describe('tauri storage: the changes of one path go in the order of the calls (S
     const cause = fake.failOn('write_file_atomic', (path) => path === '/work/c.json');
     const failed = errorOf(storage.writeText('/work/c.json', long));
     const removed = storage.remove('/work/c.json');
+
     expect(await failed).toMatchObject({ code: 'io', cause });
     await removed;
     expect(await storage.exists('/work/c.json')).toBe(false);
@@ -607,6 +648,7 @@ describe('tauri storage: the changes of one path go in the order of the calls (S
   it('a failed change of any kind does not hold the next one', async () => {
     const missing = codeOf(storage.remove('/work/none'));
     const made = storage.writeText('/work/none', 'x');
+
     expect(await missing).toBe('not_found');
     await made;
     expect(await storage.readText('/work/none')).toBe('x');
@@ -643,6 +685,7 @@ describe('tauri storage: fileId', () => {
       await storage.fileId?.('/work/other.json'),
       await storage.fileId?.('/work/other-device.json'),
     ];
+
     expect(ids[0]).toBe(ids[1]);
     expect(new Set(ids).size).toBe(3);
   });
@@ -670,19 +713,24 @@ describe('tauri storage: fileId', () => {
 
   it('waits for a write of the same path called before it, and only then asks stat', async () => {
     const original = ipc.invoke.getMockImplementation();
+
     expect(original).toBeDefined();
     let release!: () => void;
     const gate = new Promise<void>((resolve) => (release = resolve));
+
     ipc.invoke.mockImplementationOnce(async (...args: Parameters<NonNullable<typeof original>>) => {
       await gate;
+
       return original!(...args);
     });
     const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
     const write = storage.writeText('/work/a.json', 'x');
+
     await flush();
     expect(ipc.invoke).toHaveBeenCalledTimes(1); // the write is held at the gate
     fsModule.stat.mockClear();
     const id = storage.fileId?.('/work/a.json');
+
     await flush();
     expect(fsModule.stat).not.toHaveBeenCalled();
     release();

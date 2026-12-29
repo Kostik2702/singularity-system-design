@@ -143,6 +143,7 @@ const notWritten = (
 /** The schema whose file is this path. */
 function ownerOfPath(project: Project, file: string): { id: string; name: string } | undefined {
   const wanted = pathKey(file);
+
   return project.manifest.schemas.find((entry) => pathKey(entry.file) === wanted);
 }
 
@@ -153,6 +154,7 @@ function twinOfContracts(
   file: string,
 ): { id: string; name: string; file: string } | undefined {
   const wanted = pathKey(file);
+
   return project.manifest.schemas.find(
     (entry) => entry.id !== schemaId && pathKey(contractsFileOf(entry.file)) === wanted,
   );
@@ -177,10 +179,19 @@ interface WritePlace extends Place {
 /** `OtherFile` of the bytes copied from `place`; nothing for a file of this schema, readable or not. */
 function otherFile(place: WritePlace, schemaId: string, bytes: Uint8Array): AsideMarks {
   const { schemaId: ownerId } = keysOf(bytes);
-  if (ownerId === schemaId) return {};
+
+  if (ownerId === schemaId) {
+    return {};
+  }
+
   const entry = place.live.find((e) => e.id === ownerId);
-  if (entry === undefined) return { other: 'unknown' };
+
+  if (entry === undefined) {
+    return { other: 'unknown' };
+  }
+
   const file = nameToRestore(contractsFileOf(entry.file), place.file);
+
   return { other: { owner: ownerTitle(entry), file } };
 }
 
@@ -195,11 +206,16 @@ function placeOf(
   schemaId: string,
 ): ProjectResult<Place> {
   const located = locate(adapter, project, schemaId);
-  if (!located.ok) return located;
+
+  if (!located.ok) {
+    return located;
+  }
+
   const entry = project.manifest.schemas[located.value.index]!;
   const file = contractsFileOf(entry.file);
   const path = adapter.join(project.dir, file);
   const owner = ownerOfPath(project, file);
+
   if (owner !== undefined) {
     return fail({
       code: 'contracts_path_conflict',
@@ -208,8 +224,10 @@ function placeOf(
       ownerId: owner.id,
     });
   }
+
   // two entries whose contracts files are one file: neither reads nor writes it, whatever the order of the entries
   const twin = twinOfContracts(project, schemaId, file);
+
   if (twin !== undefined) {
     return fail({
       code: 'contracts_path_conflict',
@@ -220,6 +238,7 @@ function placeOf(
       ownerFile: twin.file,
     });
   }
+
   return ok({ file, path });
 }
 
@@ -243,17 +262,25 @@ async function checkSchemaFile(
   read?: ProjectResult<SchemaOwner>,
 ): Promise<ProjectResult<void>> {
   const owner = read ?? (await ownerOfCandidate(adapter, project.dir, file, schemaId));
-  if (!owner.ok) return owner;
+
+  if (!owner.ok) {
+    return owner;
+  }
+
   if (owner.value.kind === 'foreign') {
     const refusal: ProjectError = {
       code: 'schema_mismatch',
       path: adapter.join(project.dir, file),
       schemaId: owner.value.id,
     };
+
     return fail(gone ? lostBy(refusal) : refusal);
   }
-  if (owner.value.kind === 'absent' || (gone && owner.value.kind === 'unknown'))
+
+  if (owner.value.kind === 'absent' || (gone && owner.value.kind === 'unknown')) {
     return fail(lostBy({ code: 'schema_not_found', path: project.dir, schemaId }));
+  }
+
   return ok(undefined);
 }
 
@@ -274,26 +301,42 @@ async function placeWithDiskEntries(
   besideOwn = false,
 ): Promise<ProjectResult<WritePlace & { unrecorded?: true }>> {
   const onDisk = await readManifestOnDisk(adapter, project.dir, project.manifest.id);
-  if (!onDisk.ok) return onDisk;
+
+  if (!onDisk.ok) {
+    return onDisk;
+  }
+
   const mine = project.manifest.schemas.find((e) => e.id === schemaId)!;
   const disk = onDisk.value;
   // the last question of every place: the schema file, read once
   const askSheet = async (found: WritePlace, gone: boolean, read?: ProjectResult<SchemaOwner>) => {
     const owner =
       read ?? (await ownerOfCandidate(adapter, project.dir, found.schemaFile, schemaId));
+
     if (besideOwn && owner.ok && owner.value.kind === 'absent') {
       const beside = await holdsOwnContracts(adapter, found.path, schemaId);
-      if (!beside.ok) return beside;
-      if (beside.value) return ok({ ...found, unrecorded: true as const });
+
+      if (!beside.ok) {
+        return beside;
+      }
+
+      if (beside.value) {
+        return ok({ ...found, unrecorded: true as const });
+      }
     }
+
     const { schemaFile } = found;
     const checked = await checkSchemaFile(adapter, project, schemaId, schemaFile, gone, owner);
+
     return checked.ok ? ok(found) : checked;
   };
+
   if (disk === null) {
     const { schemas } = project.manifest;
+
     return askSheet({ ...inMemory, schemaFile: mine.file, live: schemas, seen: false }, false);
   }
+
   const entry = disk.schemas.find((e) => e.id === schemaId);
   const live = entry ? disk.schemas : [...disk.schemas, mine];
   const { file: schemaFile } = entry ?? mine;
@@ -312,18 +355,22 @@ async function placeWithDiskEntries(
     { ...project, manifest: { ...project.manifest, schemas: live } },
     schemaId,
   );
+
   if (!place.ok) {
     const lost = owner?.ok === true && owner.value.kind !== 'own';
+
     return lost && place.error.code === 'contracts_path_conflict'
       ? told(fail(lostBy(place.error)))
       : place;
   }
+
   const found: WritePlace = {
     ...place.value,
     schemaFile,
     live,
     seen: entry !== undefined,
   };
+
   return told(await askSheet(found, gone, owner));
 }
 
@@ -337,11 +384,23 @@ async function holdsOwnContracts(
   schemaId: string,
 ): Promise<ProjectResult<boolean>> {
   const read = await readFileIfPresent(adapter, path);
-  if (!read.ok) return read;
-  if (read.value === null) return ok(false);
+
+  if (!read.ok) {
+    return read;
+  }
+
+  if (read.value === null) {
+    return ok(false);
+  }
+
   const parsed = parseContractsFile(read.value.text);
-  if (parsed.ok) return ok(parsed.data.schemaId === schemaId);
+
+  if (parsed.ok) {
+    return ok(parsed.data.schemaId === schemaId);
+  }
+
   const newer = newerVersion(parsed, path);
+
   return newer !== null && namesSchema(read.value.bytes, schemaId) ? fail(newer) : ok(false);
 }
 
@@ -351,7 +410,11 @@ async function readIfPresent(
   path: string,
 ): Promise<ProjectResult<string | null>> {
   const read = await attempt(path, () => adapter.readText(path));
-  if (read.ok) return ok(read.value);
+
+  if (read.ok) {
+    return ok(read.value);
+  }
+
   return read.error.code === 'not_found' ? ok(null) : read;
 }
 
@@ -370,7 +433,11 @@ async function readFileIfPresent(
   path: string,
 ): Promise<ProjectResult<DiskFile | null>> {
   const read = await attempt(path, () => adapter.readBytes(path));
-  if (!read.ok) return read.error.code === 'not_found' ? ok(null) : read;
+
+  if (!read.ok) {
+    return read.error.code === 'not_found' ? ok(null) : read;
+  }
+
   return ok({ bytes: read.value, text: new TextDecoder().decode(read.value) });
 }
 
@@ -390,18 +457,36 @@ export async function loadContracts(
   // taken before the first await: a write queued after this call is not this read's business
   const pending = writesInProgress(adapter, project.dir);
   const place = placeOf(adapter, project, schemaId);
-  if (!place.ok) return place;
+
+  if (!place.ok) {
+    return place;
+  }
+
   await pending;
   const text = await readIfPresent(adapter, place.value.path);
-  if (!text.ok) return text;
-  if (text.value === null) return ok({ kind: 'absent' });
+
+  if (!text.ok) {
+    return text;
+  }
+
+  if (text.value === null) {
+    return ok({ kind: 'absent' });
+  }
 
   const parsed = parseContractsFile(text.value);
-  if (!parsed.ok) return fail(fromFormat(parsed, place.value.path));
+
+  if (!parsed.ok) {
+    return fail(fromFormat(parsed, place.value.path));
+  }
+
   const doc = parsed.data;
-  if (doc.schemaId === schemaId)
+
+  if (doc.schemaId === schemaId) {
     return ok({ kind: 'ours', doc, ...(withText && { text: text.value }) });
+  }
+
   const live = project.manifest.schemas.some((entry) => entry.id === doc.schemaId);
+
   return ok({ kind: live ? 'foreign' : 'leftover', ownerId: doc.schemaId });
 }
 
@@ -416,6 +501,7 @@ function asideTarget(
 ): { dir: string; stem: string } {
   const segments = file.split('/');
   const name = segments.pop()!;
+
   return {
     dir: adapter.join(project.dir, ...segments),
     stem: name.slice(0, -SCHEMA_EXTENSION.length),
@@ -429,9 +515,14 @@ function asideTarget(
 function isAsideOf(adapter: StorageAdapter, project: Project, file: string, path: string): boolean {
   const { dir, stem } = asideTarget(adapter, project, file);
   const name = path.slice(path.lastIndexOf('/') + 1);
-  if (adapter.join(dir, name) !== path) return false;
+
+  if (adapter.join(dir, name) !== path) {
+    return false;
+  }
+
   const prefix = pathKey(`${stem}.`);
   const key = pathKey(name);
+
   return key.startsWith(prefix) && isAsideTailKey(key.slice(prefix.length));
 }
 
@@ -444,12 +535,20 @@ async function freeAsidePath(
 ): Promise<ProjectResult<string>> {
   const { dir, stem } = asideTarget(adapter, project, file);
   const listed = await attempt(dir, () => adapter.list(dir));
-  if (!listed.ok) return listed;
+
+  if (!listed.ok) {
+    return listed;
+  }
+
   const taken = new Set(listed.value.map((entry) => pathKey(entry.name)));
   const stamp = compactStamp(timestamp(options));
+
   for (let n = 1; ; n += 1) {
     const candidate = asideName(stem, stamp, n);
-    if (!taken.has(pathKey(candidate))) return ok(adapter.join(dir, candidate));
+
+    if (!taken.has(pathKey(candidate))) {
+      return ok(adapter.join(dir, candidate));
+    }
   }
 }
 
@@ -460,6 +559,7 @@ async function holdsBytes(
   bytes: Uint8Array,
 ): Promise<boolean> {
   const read = await attempt(path, () => adapter.readBytes(path));
+
   return (
     read.ok && read.value.length === bytes.length && read.value.every((b, i) => b === bytes[i])
   );
@@ -478,15 +578,23 @@ async function writeAside(
   options: ContractsWriteOptions | undefined,
 ): Promise<ProjectResult<string>> {
   const reuse = options?.reuseAside;
+
   if (
     reuse &&
     isAsideOf(adapter, project, file, reuse) &&
     (await holdsBytes(adapter, reuse, bytes))
-  )
+  ) {
     return ok(reuse);
+  }
+
   const asidePath = await freeAsidePath(adapter, project, file, options);
-  if (!asidePath.ok) return asidePath;
+
+  if (!asidePath.ok) {
+    return asidePath;
+  }
+
   const written = await attempt(asidePath.value, () => adapter.writeBytes(asidePath.value, bytes));
+
   return written.ok ? ok(asidePath.value) : written;
 }
 
@@ -513,6 +621,7 @@ async function stampSchema(
   );
   const next = touched(project, { schemas }, now);
   let written = true;
+
   // this pass has written the file: what an earlier one saw says nothing about it
   trail.move = undefined;
   const stamped = await writeManifest(adapter, project.dir, next, undefined, {
@@ -522,6 +631,7 @@ async function stampSchema(
       moved: (wrote, named = place.schemaFile) => {
         written = false;
         trail.move = { file: named, text };
+
         return onMoved(wrote);
       },
       seen: place.seen,
@@ -532,13 +642,18 @@ async function stampSchema(
       const mine = schemas.find((entry) => entry.id === schemaId)!;
       const manifest = { ...disk, schemas: [...disk.schemas, mine] };
       const clash = placeOf(adapter, { ...project, manifest }, schemaId);
+
       return fail(
         lostBy(clash.ok ? { code: 'contracts_path_conflict', path: place.path } : clash.error),
       );
     },
   });
+
   // another project came between the two reads: C is not taken for saved, whatever landed (SSD-799)
-  if (!stamped.ok && stamped.error.code === 'project_mismatch') written = false;
+  if (!stamped.ok && stamped.error.code === 'project_mismatch') {
+    written = false;
+  }
+
   return { stamped, written };
 }
 
@@ -572,10 +687,18 @@ function writeContracts<T extends Copied>(
       (moved) => run(moved, trail),
       (r) => (r.ok ? r.value.project : null),
     );
-    if (first === undefined) return result;
+
+    if (first === undefined) {
+      return result;
+    }
+
     // the reason goes with the copy that is told
     const { aside, dropped, other } = copyOf(first).aside === null ? copyOf(result) : copyOf(first);
-    if (result.ok) return { ...result, value: { ...result.value, aside, dropped, other } };
+
+    if (result.ok) {
+      return { ...result, value: { ...result.value, aside, dropped, other } };
+    }
+
     const { move } = trail;
     // nothing is asked of a folder that holds another project by now
     const written =
@@ -587,6 +710,7 @@ function writeContracts<T extends Copied>(
             move.text,
           ))
         : result.written;
+
     return { ...result, written, aside, dropped, other, repeated: true };
   });
 }
@@ -596,8 +720,12 @@ function newerVersion(
   parsed: ReturnType<typeof parseContractsFile>,
   path: string,
 ): ProjectError | null {
-  if (parsed.ok) return null;
+  if (parsed.ok) {
+    return null;
+  }
+
   const error = fromFormat(parsed, path);
+
   return error.code === 'newer_version' ? error : null;
 }
 
@@ -610,12 +738,21 @@ const COMPARED_AT_ONCE = 1 << 20;
 
 /** `a === b`, a task per step: two texts of a large file compared at once are a long task of the page (NFR-21б). */
 async function sameText(a: string | undefined, b: string): Promise<boolean> {
-  if (a?.length !== b.length) return false;
+  if (a?.length !== b.length) {
+    return false;
+  }
+
   for (let at = 0; at < b.length; at += COMPARED_AT_ONCE) {
     // a text of one step is compared at once: nothing of its write changes, its timers included
-    if (b.length > COMPARED_AT_ONCE) await new Promise<void>((resolve) => setTimeout(resolve));
-    if (a.slice(at, at + COMPARED_AT_ONCE) !== b.slice(at, at + COMPARED_AT_ONCE)) return false;
+    if (b.length > COMPARED_AT_ONCE) {
+      await new Promise<void>((resolve) => setTimeout(resolve));
+    }
+
+    if (a.slice(at, at + COMPARED_AT_ONCE) !== b.slice(at, at + COMPARED_AT_ONCE)) {
+      return false;
+    }
   }
+
   return true;
 }
 
@@ -665,18 +802,29 @@ export function saveContracts(
   let { reuseAside } = options ?? {};
   const write = async (onMoved: Moved, trail: Trail): Promise<Saved> => {
     const again = ran;
+
     ran = true;
     const inMemory = placeOf(adapter, project, schemaId);
-    if (!inMemory.ok) return notWritten(inMemory.error);
+
+    if (!inMemory.ok) {
+      return notWritten(inMemory.error);
+    }
+
     // another schema's document under this schema's path would replace its contracts
-    if (doc.schemaId !== schemaId)
+    if (doc.schemaId !== schemaId) {
       return notWritten({
         code: 'schema_mismatch',
         path: inMemory.value.path,
         schemaId: doc.schemaId,
       });
+    }
+
     const place = await placeWithDiskEntries(adapter, project, schemaId, inMemory.value, true);
-    if (!place.ok) return notWritten(place.error);
+
+    if (!place.ok) {
+      return notWritten(place.error);
+    }
+
     const { file, path, unrecorded } = place.value;
 
     let aside: string | null = null;
@@ -687,51 +835,75 @@ export function saveContracts(
     // what lies there is not taken for what this window knows: moved, refused before (G-39), a repeat (FR-24), or a
     // schema whose file is gone
     const doubted = moved || again || unrecorded === true || base.kind === 'unsure';
+
     if (base.kind !== 'ours' || doubted) {
       const current = await readFileIfPresent(adapter, path);
-      if (!current.ok) return notWritten(current.error);
+
+      if (!current.ok) {
+        return notWritten(current.error);
+      }
+
       const onDisk = current.value;
+
       if (onDisk !== null) {
         const special = base.kind === 'unsure' && (base.untouched || base.keep);
         const seen = base.kind === 'unsure' && !special ? base.seen : undefined;
         let replaced = true;
         let dropped = false;
+
         if (seen && (await sameText(seen.text, onDisk.text))) {
           // the very text the window judged before, a file of this schema: not parsed again (NFR-21б)
           dropped = seen.dropped;
         } else {
           const parsed = parseContractsFile(onDisk.text);
           const newer = newerVersion(parsed, path);
-          if (newer !== null) return notWritten(newer);
-          if (doubted && parsed.ok && isOtherSchema(place.value, parsed.data.schemaId, schemaId))
+
+          if (newer !== null) {
+            return notWritten(newer);
+          }
+
+          if (doubted && parsed.ok && isOtherSchema(place.value, parsed.data.schemaId, schemaId)) {
             return notWritten({ code: 'schema_mismatch', path, schemaId: parsed.data.schemaId });
+          }
+
           const own = parsed.ok && parsed.data.schemaId === schemaId;
+
           replaced = own && (base.kind === 'ours' || base.kind === 'unsure');
+
           if (parsed.ok && own && options?.known) {
             dropped = holdsOrphans(parsed.data, options.known);
             options.onFile?.(onDisk.text, dropped);
           }
+
           if (replaced && parsed.ok && base.kind === 'unsure' && special) {
             const { keep } = base;
+
             replaced =
               keep === true ||
               (await serializeContractsSliced(parsed.data)) ===
                 (await serializeContractsSliced(doc));
+
             // it stays as it is, and the record is where it was looked for or is not the business of this write
             if (replaced && (keep || place.value.seen || unrecorded)) {
               const value = { project, aside: null };
+
               return unrecorded || !place.value.seen
                 ? { ok: true, value, lost: true }
                 : { ok: true, value };
             }
           }
         }
+
         if (!replaced || dropped) {
           const copied = await writeAside(adapter, project, file, onDisk.bytes, {
             ...options,
             reuseAside,
           });
-          if (!copied.ok) return notWritten(copied.error);
+
+          if (!copied.ok) {
+            return notWritten(copied.error);
+          }
+
           aside = copied.value;
           reuseAside = copied.value;
           why = dropped ? { dropped: true } : otherFile(place.value, schemaId, onDisk.bytes);
@@ -745,9 +917,17 @@ export function saveContracts(
       text = await serializeContractsSliced(doc);
       await adapter.writeText(path, text);
     });
-    if (!written.ok) return notWritten(written.error, aside, why);
+
+    if (!written.ok) {
+      return notWritten(written.error, aside, why);
+    }
+
     options?.onFile?.(text, false);
-    if (unrecorded) return { ok: true, value: { project, aside, ...why }, lost: true };
+
+    if (unrecorded) {
+      return { ok: true, value: { project, aside, ...why }, lost: true };
+    }
+
     const stamp = await stampSchema(
       adapter,
       project,
@@ -758,10 +938,12 @@ export function saveContracts(
       onMoved,
       trail,
     );
+
     return stamp.stamped.ok
       ? { ...stamp.stamped, value: { project: stamp.stamped.value, aside, ...why } }
       : { ok: false, error: stamp.stamped.error, written: stamp.written, aside, ...why };
   };
+
   // a file that cannot be read counts as written here (a mark too many costs one write), not by "Start over"
   return writeContracts(adapter, project.dir, schemaId, stillHolds, write);
 }
@@ -798,43 +980,73 @@ export function setAsideContracts(
   let { reuseAside } = options ?? {};
   const startOver = async (onMoved: Moved, trail: Trail): Promise<SetAside> => {
     const expected = told;
+
     told = undefined;
     const again = ran;
+
     ran = true;
     const inMemory = placeOf(adapter, project, schemaId);
-    if (!inMemory.ok) return notWritten(inMemory.error);
+
+    if (!inMemory.ok) {
+      return notWritten(inMemory.error);
+    }
+
     const place = await placeWithDiskEntries(adapter, project, schemaId, inMemory.value);
-    if (!place.ok) return notWritten(unread(place.error));
+
+    if (!place.ok) {
+      return notWritten(unread(place.error));
+    }
+
     const { file, path } = place.value;
 
     const current = await readFileIfPresent(adapter, path);
-    if (!current.ok) return notWritten(unread(current.error));
+
+    if (!current.ok) {
+      return notWritten(unread(current.error));
+    }
+
     let aside: string | null = null;
     let why: AsideMarks | undefined;
     // the file the user was told about is not the one this write goes to
     const elsewhere = expected !== undefined && expected !== file;
+
     if (current.value !== null) {
       const parsed = parseContractsFile(current.value.text);
       const newer = newerVersion(parsed, path);
-      if (newer !== null) return notWritten(newer);
+
+      if (newer !== null) {
+        return notWritten(newer);
+      }
+
       // the path of the disk is not the one the user sees as this schema's: another's contracts stay
       if (
         (file !== inMemory.value.file || elsewhere || again) &&
         parsed.ok &&
         isOtherSchema(place.value, parsed.data.schemaId, schemaId)
-      )
+      ) {
         return notWritten({ code: 'schema_mismatch', path, schemaId: parsed.data.schemaId });
+      }
+
       // remembered for the writes that follow; this start says nothing of it, it erases every contract
-      if (parsed.ok && parsed.data.schemaId === schemaId && options?.known)
+      if (parsed.ok && parsed.data.schemaId === schemaId && options?.known) {
         options.onFile?.(current.value.text, holdsOrphans(parsed.data, options.known));
+      }
     }
-    if (elsewhere) return notWritten({ code: 'contracts_path_conflict', path });
+
+    if (elsewhere) {
+      return notWritten({ code: 'contracts_path_conflict', path });
+    }
+
     if (current.value !== null) {
       const copied = await writeAside(adapter, project, file, current.value.bytes, {
         ...options,
         reuseAside,
       });
-      if (!copied.ok) return notWritten(copied.error);
+
+      if (!copied.ok) {
+        return notWritten(copied.error);
+      }
+
       aside = copied.value;
       reuseAside = copied.value;
       why = otherFile(place.value, schemaId, current.value.bytes);
@@ -843,7 +1055,11 @@ export function setAsideContracts(
     const doc = emptyContractsFile(schemaId);
     const text = serializeContracts(doc);
     const written = await attempt(path, () => adapter.writeText(path, text));
-    if (!written.ok) return notWritten(written.error, aside, why);
+
+    if (!written.ok) {
+      return notWritten(written.error, aside, why);
+    }
+
     const stamp = await stampSchema(
       adapter,
       project,
@@ -854,11 +1070,14 @@ export function setAsideContracts(
       onMoved,
       trail,
     );
+
     return stamp.stamped.ok
       ? { ...stamp.stamped, value: { project: stamp.stamped.value, aside, doc, ...why } }
       : { ok: false, error: stamp.stamped.error, written: stamp.written, aside, ...why };
   };
+
   const holds = (at: StorageAdapter, path: string, text: string): Promise<boolean> =>
     holdsBytes(at, path, new TextEncoder().encode(text));
+
   return writeContracts(adapter, project.dir, schemaId, holds, startOver);
 }

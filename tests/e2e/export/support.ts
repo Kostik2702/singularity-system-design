@@ -11,6 +11,7 @@ import { tid } from '../editor/support';
 export { tid };
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+
 export const fixture = (name: string): string =>
   readFileSync(path.resolve(here, '../../fixtures/export', name), 'utf8');
 
@@ -62,6 +63,7 @@ export function schemaText(
 /** Кладёт проекты в снимок хранилища до загрузки страницы; повторная загрузка снимок не затирает. */
 export async function seedProjects(page: Page, projects: SeedProject[]): Promise<void> {
   const files: Record<string, string> = {};
+
   for (const project of projects) {
     files[`${PROJECTS_ROOT}/${project.folder}/project.json`] = JSON.stringify({
       formatVersion: 1,
@@ -76,25 +78,44 @@ export async function seedProjects(page: Page, projects: SeedProject[]): Promise
         updatedAt: STAMP_DATE,
       })),
     });
-    for (const s of project.schemas) files[`${PROJECTS_ROOT}/${project.folder}/${s.file}`] = s.text;
+
+    for (const s of project.schemas) {
+      files[`${PROJECTS_ROOT}/${project.folder}/${s.file}`] = s.text;
+    }
   }
+
   await page.addInitScript(
     ([key, root, entries]) => {
-      if (sessionStorage.getItem(key as string)) return;
+      if (sessionStorage.getItem(key as string)) {
+        return;
+      }
+
       const b64 = (text: string) => {
         const bytes = new TextEncoder().encode(text);
         let bin = '';
-        for (const b of bytes) bin += String.fromCharCode(b);
+
+        for (const b of bytes) {
+          bin += String.fromCharCode(b);
+        }
+
         return btoa(bin);
       };
+
       const dirs = new Set<string>([root as string]);
       const nodes: { path: string; kind: string; data?: string }[] = [];
+
       for (const [p, text] of Object.entries(entries as Record<string, string>)) {
         const parts = p.split('/');
-        for (let i = 2; i < parts.length; i++) dirs.add(parts.slice(0, i).join('/'));
+
+        for (let i = 2; i < parts.length; i++) {
+          dirs.add(parts.slice(0, i).join('/'));
+        }
+
         nodes.push({ path: p, kind: 'file', data: b64(text) });
       }
+
       const all = [...[...dirs].map((d) => ({ path: d, kind: 'dir' })), ...nodes];
+
       sessionStorage.setItem(key as string, JSON.stringify({ version: 1, nodes: all }));
     },
     [SNAPSHOT_KEY, PROJECTS_ROOT, files] as const,
@@ -106,10 +127,12 @@ export async function openSeeded(page: Page, projectName: string, schemaName: st
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?storage=session');
   const row = tid(page, 'project-row').filter({ hasText: projectName });
+
   await expect(row).toHaveCount(1);
   await row.click();
   await expect(tid(page, 'schema-list')).toBeVisible();
   const item = tid(page, 'schema-item').filter({ hasText: schemaName });
+
   await expect(item).toHaveCount(1);
   await item.click();
   await expect(tid(page, 'title-block')).toContainText(schemaName);
@@ -130,8 +153,10 @@ export async function runExport(page: Page, scope: Scope, format: Format): Promi
   await expect(tid(page, 'export-result')).toBeVisible({ timeout: 30_000 });
   await expect(tid(page, 'export-error')).toHaveCount(0);
   const names = await tid(page, 'export-result-file').allTextContents();
+
   await tid(page, 'export-cancel').click();
   await expect(tid(page, 'export-dialog')).toHaveCount(0);
+
   return names;
 }
 
@@ -145,8 +170,13 @@ export async function writtenFiles(page: Page, suffix: string): Promise<Written[
   return page.evaluate(
     ([key, ext]) => {
       const raw = sessionStorage.getItem(key!);
-      if (!raw) return [];
+
+      if (!raw) {
+        return [];
+      }
+
       const snap = JSON.parse(raw) as { nodes: { path: string; kind: string; data?: string }[] };
+
       return snap.nodes
         .filter((n) => n.kind === 'file' && n.path.endsWith(ext!) && n.data !== undefined)
         .map((n) => ({
@@ -175,8 +205,13 @@ export async function parseXml(
   return page.evaluate((src) => {
     const doc = new DOMParser().parseFromString(src, 'image/svg+xml');
     const bad = doc.getElementsByTagName('parsererror');
-    if (bad.length > 0) throw new Error(`SVG не разобран как XML: ${bad[0]!.textContent}`);
+
+    if (bad.length > 0) {
+      throw new Error(`SVG не разобран как XML: ${bad[0]!.textContent}`);
+    }
+
     const el = doc.documentElement;
+
     return {
       root: el.localName,
       text: el.textContent ?? '',
@@ -198,17 +233,23 @@ export async function inspectPng(
     const sig = [137, 80, 78, 71, 13, 10, 26, 10].every((b, i) => arr[i] === b);
     const bmp = await createImageBitmap(new Blob([arr], { type: 'image/png' }));
     const canvas = document.createElement('canvas');
+
     canvas.width = bmp.width;
     canvas.height = bmp.height;
     const ctx = canvas.getContext('2d')!;
+
     ctx.drawImage(bmp, 0, 0);
     const px = ctx.getImageData(0, 0, bmp.width, bmp.height).data;
     const counts = new Map<number, number>();
+
     for (let i = 0; i < px.length; i += 4) {
       const key = ((px[i]! << 24) | (px[i + 1]! << 16) | (px[i + 2]! << 8) | px[i + 3]!) >>> 0;
+
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
+
     const most = Math.max(...counts.values());
+
     return {
       width: bmp.width,
       height: bmp.height,
@@ -239,6 +280,10 @@ export interface Box {
 /** Рамка элемента на странице; падает, если элемента нет или он не нарисован. */
 export async function boxOf(locator: Locator): Promise<Box> {
   const box = await locator.boundingBox();
-  if (!box) throw new Error('у элемента нет рамки: он не нарисован');
+
+  if (!box) {
+    throw new Error('у элемента нет рамки: он не нарисован');
+  }
+
   return box;
 }

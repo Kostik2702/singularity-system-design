@@ -14,7 +14,9 @@ import { boot } from './boot';
 /** The storage fails `mkdir` for the listed folders, as a disk that refuses to create them would. */
 function refusing(refused: readonly string[]) {
   const storage = new ScriptedStorage(new MemoryStorage());
+
   storage.failOn('mkdir', (dir) => refused.includes(dir), Infinity);
+
   return storage;
 }
 
@@ -25,6 +27,7 @@ afterEach(() => {
 describe('boot: projects folder on a first run', () => {
   it('creates the default projects folder when there are no settings', async () => {
     const storage = new MemoryStorage();
+
     expect(await storage.exists(DEFAULT_ROOT)).toBe(false);
 
     const result = await boot(async () => makePlatform(storage));
@@ -38,12 +41,14 @@ describe('boot: projects folder on a first run', () => {
 
   it('also creates the settings folder, as before', async () => {
     const storage = new MemoryStorage();
+
     await boot(async () => makePlatform(storage));
     expect(await storage.exists(SETTINGS_DIR)).toBe(true);
   });
 
   it('keeps what is already in an existing default projects folder', async () => {
     const storage = new MemoryStorage();
+
     await storage.mkdir(`${DEFAULT_ROOT}/p1`);
     await storage.writeText(`${DEFAULT_ROOT}/p1/project.json`, '{}');
 
@@ -54,6 +59,7 @@ describe('boot: projects folder on a first run', () => {
 
   it('does not create the default folder when the settings name another projects folder', async () => {
     const storage = new MemoryStorage();
+
     await storage.mkdir(SETTINGS_DIR);
     await saveSettings(storage, SETTINGS_PATH, {
       ...DEFAULT_SETTINGS,
@@ -71,6 +77,7 @@ describe('boot: projects folder on a first run', () => {
 
   it('does not reject when the default projects folder cannot be created', async () => {
     const storage = refusing([DEFAULT_ROOT]);
+
     await storage.mkdir(SETTINGS_DIR);
     await saveSettings(storage, SETTINGS_PATH, { ...DEFAULT_SETTINGS, theme: 'light' });
 
@@ -86,6 +93,7 @@ describe('boot: projects folder on a first run', () => {
 
   it('still rejects when the settings folder cannot be created', async () => {
     const storage = refusing([SETTINGS_DIR]);
+
     await expect(boot(async () => makePlatform(storage))).rejects.toBeInstanceOf(StorageError);
     expect(await storage.exists(DEFAULT_ROOT)).toBe(false);
   });

@@ -6,12 +6,15 @@ describe('contracts under a strict CSP', () => {
   it('never constructs a Function while loading the forms, the file or reading a contract', async () => {
     const RealFunction = globalThis.Function;
     let calls = 0;
+
     globalThis.Function = new Proxy(RealFunction, {
       construct(target, args, newTarget) {
         calls += 1;
+
         return Reflect.construct(target, args, newTarget) as object;
       },
     });
+
     try {
       new globalThis.Function('');
       expect(calls).toBe(1); // control: the spy sees a construction
@@ -27,6 +30,7 @@ describe('contracts under a strict CSP', () => {
         path: '/a',
         body: [{ id: 'p', name: 'a', type: 'string' }],
       };
+
       expect(forms.readContract(raw).known).toBe(true);
       expect(
         forms.ContractDocSchema.safeParse({ formatVersion: 1, schemaId: 's', edges: { e: [raw] } })

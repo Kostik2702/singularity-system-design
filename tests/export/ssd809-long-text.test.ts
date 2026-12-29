@@ -33,6 +33,7 @@ function spec(place: Place, text: string): string {
     input: [{ id: 'f', name: 'n', type: 'int', description: at('field', '') }],
   };
   const doc = { ...emptyContractsFile('s'), edges: { e: [contract] } } as unknown as ContractsFile;
+
   return exportSchemaMarkdown(schema, LABELS, { doc, renderer });
 }
 
@@ -69,11 +70,17 @@ const oldInline = (t: string) =>
     .replace(/^(\d+)([.)])/, '$1\\$2');
 const oldCodeSpan = (t: string) => {
   const flat = oldFlat(t);
-  if (flat === '') return '';
+
+  if (flat === '') {
+    return '';
+  }
+
   const fence = '`'.repeat(Math.max(0, ...(flat.match(/`+/g) ?? []).map((r) => r.length)) + 1);
   const pad = flat.startsWith('`') || flat.endsWith('`') ? ' ' : '';
+
   return `${fence}${pad}${flat}${pad}${fence}`;
 };
+
 const oldCodeBody = (t: string) =>
   t
     .replace(/\r\n|[\r\u2028\u2029]/g, '\n')
@@ -115,11 +122,14 @@ function randomTexts(count: number): string[] {
   let state = SEED;
   const next = (n: number) => {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+
     return Math.floor((state / 2 ** 32) * n);
   };
+
   const out = Array.from({ length: count }, () =>
     Array.from({ length: next(24) }, () => ALPHABET[next(ALPHABET.length)]!).join(''),
   );
+
   return [
     ...out,
     '',
@@ -142,6 +152,7 @@ describe('S-7: random texts against the patterns of 42eb96c', () => {
     for (const c of ['\u0085', '\ufeff', '\u200b', '\u2028']) {
       expect(texts.some((t) => t.includes(c))).toBe(true);
     }
+
     expect(texts.some((t) => /\r(?!\n)/.test(t))).toBe(true);
     expect(texts.some((t) => / `|` /.test(t))).toBe(true);
     expect(texts.some((t) => t !== '' && t.trim() === '')).toBe(true);
@@ -150,6 +161,7 @@ describe('S-7: random texts against the patterns of 42eb96c', () => {
   it('inline, codeSpan and the body of a code block', () => {
     for (const t of texts) {
       const where = `seed ${SEED}: ${JSON.stringify(t)}`;
+
       expect(inline(t), where).toBe(oldInline(t));
       expect(codeSpan(t), where).toBe(oldCodeSpan(t));
       expect(codeBlock(t)?.[1] ?? '', where).toBe(oldCodeBody(t));
@@ -163,6 +175,7 @@ describe('S-7: random texts against the patterns of 42eb96c', () => {
         blankSchema({ nodes: [{ id: 'n', type: 'service', name: t }] }),
         LABELS,
       );
+
       expect(out, `seed ${SEED}: ${JSON.stringify(t)}`).toContain(`## Nodes\n${line}\n`);
     }
   });
@@ -176,11 +189,14 @@ describe('S-8: 100 000 spaces', () => {
     (place) => {
       let best = Infinity;
       let out = '';
+
       for (let i = 0; i < 5; i += 1) {
         const start = performance.now();
+
         out = spec(place, spaced);
         best = Math.min(best, performance.now() - start);
       }
+
       process.stdout.write(`S-8 ${place}: ${best.toFixed(2)} ms\n`);
       expect(out).toMatch(/x {100000}y|x y/);
       expect(best).toBeLessThanOrEqual(50);
@@ -193,6 +209,7 @@ describe('S-13: 300 000 backticks in an example', () => {
   it('the whole example is written between fences of five', () => {
     const example = `${'`a'.repeat(300_000)}b${'`'.repeat(4)}`;
     const out = spec('example', example);
+
     expect(out).toContain(`\n\`\`\`\`\`\n${example}\n\`\`\`\`\`\n`);
   });
 });

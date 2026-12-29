@@ -20,8 +20,12 @@ export type TooltipProps = {
  */
 let tabbedIn = false;
 let tracking = false;
+
 function trackTab() {
-  if (tracking) return;
+  if (tracking) {
+    return;
+  }
+
   tracking = true;
   document.addEventListener('keydown', (e) => (tabbedIn = e.key === 'Tab'), true);
   document.addEventListener('keyup', () => (tabbedIn = false), true);
@@ -46,13 +50,16 @@ export function Tooltip({
       {content}
     </RadixTooltip.Content>
   );
+
   return (
     <RadixTooltip.Provider delayDuration={300}>
       <RadixTooltip.Root open={open} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
         <RadixTooltip.Trigger
           asChild
           onFocus={(event) => {
-            if (!tabbedIn) event.preventDefault();
+            if (!tabbedIn) {
+              event.preventDefault();
+            }
           }}
         >
           {children}

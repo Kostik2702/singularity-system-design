@@ -17,6 +17,7 @@ const chainSel: ContractSelection = { kind: 'chain', queueId: 'q', edges: ['e1',
 /** The level the screen hands to the frame: the status bar picks the Esc hint from it. */
 function mountSpy(store: ReturnType<typeof newStore>, selection: ContractSelection) {
   const seen: ContractsFrameParts[] = [];
+
   Element.prototype.scrollIntoView = vi.fn();
   render(
     <ContractsScreen
@@ -28,10 +29,12 @@ function mountSpy(store: ReturnType<typeof newStore>, selection: ContractSelecti
       onStartOver={vi.fn(() => Promise.resolve({ copy: null }))}
       renderFrame={(parts) => {
         seen.push(parts);
+
         return frame(parts);
       }}
     />,
   );
+
   return () => seen[seen.length - 1]!;
 }
 
@@ -51,6 +54,7 @@ describe('the level of the contracts view for the Esc hint (SSD-537)', () => {
       newStore([...nodes], [...edges], { e1: [http('c1', { title: 'Token' })] }),
       edgeSel,
     );
+
     await screen.findByTestId('contract-row');
     expect(last().level).toBe('list');
     await user.click(screen.getByRole('button', { name: /^Token/ }));
@@ -71,6 +75,7 @@ describe('the level of the contracts view for the Esc hint (SSD-537)', () => {
       { e1: [message('m1')], e2: [message('m2')] },
     );
     const last = mountSpy(store, chainSel);
+
     await screen.findByTestId('contract-row');
     expect(last().level).toBe('list');
     await user.click(
@@ -81,6 +86,7 @@ describe('the level of the contracts view for the Esc hint (SSD-537)', () => {
 
   it('while the contracts load the level is "list"', async () => {
     const last = mountSpy(newStore([...nodes], [...edges], 'loading'), edgeSel);
+
     await screen.findByTestId('contracts-view');
     expect(last().level).toBe('list');
   });

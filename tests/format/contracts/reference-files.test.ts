@@ -17,18 +17,22 @@ describe('reference contracts files (hand-written from architecture 3.2.3)', () 
     const files = readdirSync(FIX)
       .filter((f) => f.endsWith('.contracts.json'))
       .sort();
+
     expect(files).toEqual([...ALL].sort());
   });
 
   it.each(ALL)('%s passes the Zod file schema', (name) => {
     const value: unknown = JSON.parse(readText(FIX, name));
+
     expect(ContractsFileSchema.safeParse(value).success).toBe(true);
     const r = parseContractsFile(value);
+
     expect(r.ok).toBe(true);
   });
 
   it.each(GOOD)('%s passes Ajv over schema/contracts.schema.json', (name) => {
     const v = ajvContracts(JSON.parse(readText(FIX, name)));
+
     expect(v.messages).toEqual([]);
     expect(v.valid).toBe(true);
   });
@@ -38,6 +42,7 @@ describe('reference contracts files (hand-written from architecture 3.2.3)', () 
     (name) => {
       const value: unknown = JSON.parse(readText(FIX, name));
       const r = parseContractsFile(value);
+
       expect(r.ok && r.data).toEqual(value);
       expect(r.ok && JSON.stringify(r.data)).toBe(JSON.stringify(value));
     },
@@ -48,6 +53,7 @@ describe('reference contracts files (hand-written from architecture 3.2.3)', () 
       edges: Record<string, unknown[]>;
     };
     const v = ajvContracts(value);
+
     expect(v.valid).toBe(false);
     expect(v.messages.every((m) => m.startsWith('/edges/e_1/0'))).toBe(true);
     value.edges.e_1 = value.edges.e_1!.slice(1);
@@ -59,6 +65,7 @@ describe('reference contracts files (hand-written from architecture 3.2.3)', () 
       edges: Record<string, { form: string }[]>;
     };
     const forms = new Set(Object.values(value.edges).flatMap((l) => l.map((c) => c.form)));
+
     expect([...forms].sort()).toEqual(['async', 'data', 'generic', 'grpc', 'http', 'websocket']);
   });
 });
@@ -82,6 +89,7 @@ describe('negative cases: both validators reject what JSON Schema can express', 
     ['root is an array', () => []],
     ['root is null', () => null],
   ];
+
   it.each(BOTH)('%s: Zod rejects', (_n, mut) => {
     expect(parseContractsFile(mut(good())).ok).toBe(false);
   });
@@ -95,23 +103,28 @@ describe('negative cases: both validators reject what JSON Schema can express', 
       '{"formatVersion":1,"schemaId":"s","edges":{"__proto__":[]}}',
       '{"formatVersion":1,"schemaId":"s","edges":{"e":[{"id":"c","form":"http","method":"GET","path":"/","body":[{"id":"p","name":"n","type":"t","__proto__":1}]}]}}',
     ];
+
     for (const t of texts) {
       const value: unknown = JSON.parse(t);
       const r = parseContractsFile(value);
+
       expect(r.ok).toBe(false);
       expect(!r.ok && r.errors.some((e) => e.code === 'reserved_key')).toBe(true);
       expect(ajvContracts(value).valid).toBe(true); // app-only rejection, as for schema/project files
     }
+
     // control: the same shapes without __proto__ are accepted by both
     const clean = JSON.parse(
       '{"formatVersion":1,"schemaId":"s","edges":{"e":[{"id":"c","form":"http","method":"GET","path":"/"}]}}',
     ) as unknown;
+
     expect(parseContractsFile(clean).ok).toBe(true);
     expect(ajvContracts(clean).valid).toBe(true);
   });
 
   it('the unknown file keeps `constructor` as an ordinary edge id and the unknown top key', () => {
     const r = parseContractsFile(JSON.parse(readText(FIX, 'unknown.contracts.json')));
+
     expect(r.ok && Object.keys(r.data.edges)).toEqual(['e_1', 'constructor']);
     expect(r.ok && (r.data as Record<string, unknown>).futureTop).toStrictEqual({ a: [1, 2] });
   });

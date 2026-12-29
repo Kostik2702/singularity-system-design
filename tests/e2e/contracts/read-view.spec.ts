@@ -24,6 +24,7 @@ async function openAuth(page: Page): Promise<void> {
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
 }
+
 async function openChain(page: Page): Promise<void> {
   await openWorld(page, QUEUE_WORLD);
   await clickEdge(page, 'e_oq');
@@ -46,6 +47,7 @@ test.describe('список', () => {
   test('S-02.2 шапка выборки показывает стороны и роли', async ({ page }) => {
     await openAuth(page);
     const sides = tid(page, 'contracts-sides');
+
     await expect(sides).toContainText('Web App');
     await expect(sides).toContainText('Client · initiator');
     await expect(sides).toContainText('Auth Service');
@@ -74,6 +76,7 @@ test.describe('список', () => {
 
   test('S-02.6 длинное название не ломает строку', async ({ page }) => {
     const long = 'Очень длинное название контракта '.repeat(12);
+
     await openWorld(page, {
       ...AUTH_WORLD,
       contracts: { e_web_auth: [http('c1', { title: long })] },
@@ -82,9 +85,11 @@ test.describe('список', () => {
     await enterContracts(page);
     const rowBox = (await rows(page).first().boundingBox())!;
     const viewBox = (await view(page).boundingBox())!;
+
     expect(rowBox.x + rowBox.width).toBeLessThanOrEqual(viewBox.x + viewBox.width + 1);
     await expect(rows(page).first().getByRole('button', { name: 'Delete contract' })).toBeVisible();
     const scroll = await view(page).evaluate((e) => e.scrollWidth - e.clientWidth);
+
     expect(scroll, 'горизонтальной прокрутки нет').toBeLessThanOrEqual(1);
   });
 });
@@ -125,6 +130,7 @@ test.describe('деталь', () => {
     await rowTarget(page, 0).click();
     await page.getByRole('button', { name: 'Edit' }).click();
     const path = page.getByRole('textbox', { name: 'Path', exact: true });
+
     await path.focus();
     await page.keyboard.press('Escape');
     await expect(view(page)).toHaveAttribute('data-level', 'detail');
@@ -148,8 +154,10 @@ test.describe('цепочка', () => {
     await expect(rows(page)).toHaveCount(2);
     await expect(view(page)).toContainText('OrderCreated @ orders');
     await expect(view(page)).toContainText('RefundIssued @ refunds');
-    for (const bad of ['StockReserved', 'Heartbeat', 'Inventory', 'Analytics'])
+
+    for (const bad of ['StockReserved', 'Heartbeat', 'Inventory', 'Analytics']) {
       await expect(view(page)).not.toContainText(bad);
+    }
   });
 
   test('S-13.4 пустая цепочка и переходы к связям', async ({ page }) => {
@@ -172,6 +180,7 @@ test.describe('цепочка', () => {
     await rowTarget(page, 0).click();
     await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(0);
     const open = page.getByRole('button', { name: /Open on connection Orders Queue — Billing/ });
+
     await expect(open).toBeVisible();
     await open.click();
     await expect(page.getByRole('navigation', { name: 'Contracts' })).toContainText(
@@ -193,11 +202,16 @@ for (const scheme of ['light', 'dark'] as const) {
         await setTheme(page, scheme);
         await selectEdge(page, 'Web App', 'Auth Service');
         await enterContracts(page);
-        if (level === 'detail') await rowTarget(page, 0).click();
+
+        if (level === 'detail') {
+          await rowTarget(page, 0).click();
+        }
+
         await expect(view(page)).toHaveAttribute('data-level', level);
         await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
         const res = await new AxeBuilder({ page }).analyze();
         const bad = res.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+
         expect(
           bad.map(
             (v) => `${v.impact} ${v.id}: ${v.nodes.map((n) => JSON.stringify(n.target)).join(';')}`,
@@ -225,6 +239,7 @@ test('S-18.3 технические значения не переводятся
 }) => {
   const ctx = await browser.newContext({ locale: 'ru-RU' });
   const page = await ctx.newPage();
+
   await openAuth(page);
   await expect(rowTarget(page, 0)).toHaveAccessibleName(/POST \/login/);
   await ctx.close();

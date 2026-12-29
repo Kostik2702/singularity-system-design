@@ -39,9 +39,11 @@ async function world(): Promise<World> {
   const empty = unwrap(await createProject(storage, '/projects', 'Chat App'));
   const first = unwrap(await createSchema(storage, empty, 'X'));
   const second = unwrap(await createSchema(storage, first.project, 'Z'));
+
   await storage.writeText(C, serializeContracts(docOf(first.schema.id)));
   await storage.writeText(Z_C, serializeContracts(docOf(second.schema.id, '/z')));
   storage.log.length = 0;
+
   return { storage, project: second.project, x: first.schema, z: second.schema };
 }
 
@@ -54,6 +56,7 @@ const ids = async (w: World): Promise<string[]> => (await entries(w)).map((entry
 async function dropEntry(w: World, id = w.x.id): Promise<void> {
   const raw = JSON.parse(await w.storage.inner.readText(MANIFEST)) as Project['manifest'];
   const schemas = raw.schemas.filter((entry) => entry.id !== id);
+
   await w.storage.inner.writeText(MANIFEST, JSON.stringify({ ...raw, schemas }));
 }
 
@@ -68,9 +71,11 @@ async function removeX(w: World): Promise<void> {
 async function namesake(w: World): Promise<void> {
   await removeX(w);
   const y = emptySchema({ id: 'sch_y', name: 'X', kind: 'architecture' });
+
   await w.storage.inner.writeText(X_FILE, serializeSchema(y));
   await w.storage.inner.writeText(C, serializeContracts(docOf('sch_y')));
   const raw = JSON.parse(await w.storage.inner.readText(MANIFEST)) as Project['manifest'];
+
   raw.schemas.push({ id: 'sch_y', file: 'schemas/x.json', name: 'X', updatedAt: raw.updatedAt });
   await w.storage.inner.writeText(MANIFEST, JSON.stringify(raw));
 }
@@ -85,8 +90,12 @@ function before(
 ): void {
   const real = storage[op].bind(storage) as (path: string, text?: string) => Promise<unknown>;
   let seen = 0;
+
   storage[op] = (async (called: string, text?: string) => {
-    if (called === path && calls.includes(++seen)) await act();
+    if (called === path && calls.includes(++seen)) {
+      await act();
+    }
+
     return real(called, text);
   }) as never;
 }
@@ -120,6 +129,7 @@ describe('saveSchema says that the schema was lost', () => {
     ],
   ])('%s: lost, and the entry is one brought back', async (_title, arrange, file) => {
     const w = await world();
+
     await arrange(w);
 
     const saved = await saveSchema(w.storage, w.project, w.x);
@@ -138,6 +148,7 @@ describe('saveSchema says that the schema was lost', () => {
 
   it('only project.json was rolled back: restored, not lost', async () => {
     const w = await world();
+
     await dropEntry(w);
 
     const saved = await saveSchema(w.storage, w.project, w.x);
@@ -148,6 +159,7 @@ describe('saveSchema says that the schema was lost', () => {
 
   it('the write of the schema file fails: schemaLost without schemaWritten', async () => {
     const w = await world();
+
     await removeX(w);
     w.storage.failOn('writeText', X_FILE);
 
@@ -159,6 +171,7 @@ describe('saveSchema says that the schema was lost', () => {
 
   it('the write of project.json fails: schemaLost with schemaWritten', async () => {
     const w = await world();
+
     await namesake(w);
     w.storage.failOn('writeText', MANIFEST);
 
@@ -170,6 +183,7 @@ describe('saveSchema says that the schema was lost', () => {
 
   it('the path is given to another between the two reads: lost', async () => {
     const w = await world();
+
     before(w, 'readText', MANIFEST, [2], () => namesake(w));
 
     const saved = await saveSchema(w.storage, w.project, w.x);
@@ -179,6 +193,7 @@ describe('saveSchema says that the schema was lost', () => {
 
   it('a failure of a schema that is there carries no schemaLost', async () => {
     const w = await world();
+
     w.storage.failOn('writeText', X_FILE);
 
     const saved = await saveSchema(w.storage, w.project, w.x);
@@ -189,6 +204,7 @@ describe('saveSchema says that the schema was lost', () => {
 
 describe('the writes of the contracts say that the schema was lost', () => {
   const third = serializeSchema(emptySchema({ id: 'sch_third', name: 'T', kind: 'architecture' }));
+
   it.each([
     ['schema_not_found', removeX],
     [
@@ -201,18 +217,21 @@ describe('the writes of the contracts say that the schema was lost', () => {
     ['contracts_path_conflict', namesake],
   ] as const)('%s after the loss carries schemaLost', async (code, arrange) => {
     const w = await world();
+
     await arrange(w);
 
-    for (const result of [await save(w), await setAsideContracts(w.storage, w.project, w.x.id)])
+    for (const result of [await save(w), await setAsideContracts(w.storage, w.project, w.x.id)]) {
       expect(result).toMatchObject({
         ok: false,
         written: false,
         error: { code, schemaLost: true },
       });
+    }
   });
 
   it('the path is given to another between the two reads: the refusal carries schemaLost', async () => {
     const w = await world();
+
     afterContracts(w, () => namesake(w));
 
     const result = await save(w);
@@ -256,6 +275,7 @@ describe('the writes of the contracts say that the schema was lost', () => {
     ],
   ])('%s without it: %s', async (code, _title, arrange) => {
     const w = await world();
+
     await arrange(w);
 
     const result = await save(w);
@@ -268,7 +288,9 @@ describe('the writes of the contracts say that the schema was lost', () => {
 describe('every operation that writes project.json names the entries it brought back', () => {
   const lostZ = async () => {
     const w = await world();
+
     await dropEntry(w, w.z.id);
+
     return w;
   };
 
@@ -309,6 +331,7 @@ describe('every operation that writes project.json names the entries it brought 
 
   it('without project.json every entry is named: the write creates it (SSD-877)', async () => {
     const w = await world();
+
     await w.storage.inner.remove(MANIFEST);
 
     const saved = await saveSchema(w.storage, w.project, w.x);
@@ -338,6 +361,7 @@ describe('an entry comes back only with its contracts in place (FR-21 - FR-23)',
     ],
   ])('%s after the write: written again, then the entry comes back', async (_title, act) => {
     const w = await world();
+
     afterContracts(w, () => act(w));
 
     const saved = await save(w);
@@ -349,6 +373,7 @@ describe('an entry comes back only with its contracts in place (FR-21 - FR-23)',
 
   it('the entry was gone at the first read already: the same', async () => {
     const w = await world();
+
     await dropEntry(w);
     afterContracts(w, () => w.storage.inner.remove(C));
 
@@ -358,6 +383,7 @@ describe('an entry comes back only with its contracts in place (FR-21 - FR-23)',
 
   it('the files are whole: one read more and one write', async () => {
     const w = await world();
+
     await dropEntry(w);
 
     expect(await save(w)).toMatchObject({ ok: true, restored: [w.x.id] });
@@ -377,6 +403,7 @@ describe('an entry comes back only with its contracts in place (FR-21 - FR-23)',
 
   it('the read of the check fails: taken as in place, no repeat (G-36)', async () => {
     const w = await world();
+
     await dropEntry(w);
     w.storage.failOn('readBytes', (path) => path === C);
 
@@ -386,6 +413,7 @@ describe('an entry comes back only with its contracts in place (FR-21 - FR-23)',
 
   it('erased on the repeat too: io on project.json, not written, no entry, no third write', async () => {
     const w = await world();
+
     // the second read of each of the two runs: after its write of the contracts
     before(w, 'readText', MANIFEST, [2, 4], () => dropContracts(w));
 
@@ -404,6 +432,7 @@ describe('an entry comes back only with its contracts in place (FR-21 - FR-23)',
 
   it('project.json fails on the repeat: the contracts written by it are said to be written', async () => {
     const w = await world();
+
     afterContracts(w, async () => {
       await dropContracts(w);
       w.storage.failOn('writeText', MANIFEST);
@@ -417,11 +446,13 @@ describe('an entry comes back only with its contracts in place (FR-21 - FR-23)',
 describe('what lies at the contracts path on the repeat is read first (FR-24)', () => {
   const placed = async (text: (w: World) => string, base: ContractsBase = OURS) => {
     const w = await world();
+
     afterContracts(w, async () => {
       await dropEntry(w);
       await w.storage.inner.writeText(C, text(w));
     });
     const result = await save(w, base);
+
     return { w, result };
   };
 
@@ -455,6 +486,7 @@ describe('what lies at the contracts path on the repeat is read first (FR-24)', 
 
     expect(result).toMatchObject({ ok: true, restored: [w.x.id] });
     const [copy, ...rest] = await copies(w);
+
     expect(rest).toEqual([]);
     expect(await w.storage.inner.readText(`${SCHEMAS}/${copy!}`)).toBe(text);
     expect(result).toHaveProperty('value.aside', `${SCHEMAS}/${copy!}`);
@@ -464,6 +496,7 @@ describe('what lies at the contracts path on the repeat is read first (FR-24)', 
     'base $kind: a live schema is refused on the repeat too',
     async (base) => {
       const w = await world();
+
       await w.storage.inner.remove(C);
       afterContracts(w, async () => {
         await dropEntry(w);
@@ -479,6 +512,7 @@ describe('"Start over" under the same interference (G-40)', () => {
   const BROKEN = 'broken';
   const run = async (then: (w: World) => Promise<void>) => {
     const w = await world();
+
     await w.storage.inner.writeText(C, BROKEN);
     afterContracts(w, async () => {
       await dropEntry(w);
@@ -487,8 +521,10 @@ describe('"Start over" under the same interference (G-40)', () => {
     });
     const result = await setAsideContracts(w.storage, w.project, w.x.id);
     const all = await copies(w);
+
     expect(all).toHaveLength(1);
     expect(await w.storage.inner.readText(`${SCHEMAS}/${all[0]!}`)).toBe(BROKEN);
+
     return { w, result, copy: `${SCHEMAS}/${all[0]!}` };
   };
 
@@ -527,6 +563,7 @@ describe('a refusal of a call that was not repeated has no `repeated`', () => {
     ['project.json is not written', (w: World) => w.storage.failOn('writeText', MANIFEST)],
   ])('%s', async (_title, arrange) => {
     const w = await world();
+
     arrange(w);
 
     for (const result of [
@@ -557,6 +594,7 @@ describe('base `unsure` (G-39)', () => {
   it('the file of another live schema is refused and stays', async () => {
     const w = await world();
     const theirs = serializeContracts(docOf(w.z.id, '/z'));
+
     await w.storage.inner.writeText(C, theirs);
 
     expect(await save(w, UNSURE)).toMatchObject({
@@ -569,6 +607,7 @@ describe('base `unsure` (G-39)', () => {
 
   it('a file that does not say whose it is, is copied first', async () => {
     const w = await world();
+
     await w.storage.inner.writeText(C, '{}');
 
     unwrap(await save(w, UNSURE));
@@ -589,6 +628,7 @@ describe('SSD-798: the contracts of a schema that comes back', () => {
   it('untouched: an equal file is not written, and project.json neither', async () => {
     const w = await world();
     const loose = JSON.stringify(docOf(w.x.id));
+
     await w.storage.inner.writeText(C, loose);
     w.storage.log.length = 0;
     expect(await save(w, UNTOUCHED)).toMatchObject({ ok: true, value: { aside: null } });
@@ -599,8 +639,10 @@ describe('SSD-798: the contracts of a schema that comes back', () => {
   it('untouched: a differing file of its own is copied first', async () => {
     const w = await world();
     const theirs = serializeContracts(docOf(w.x.id, '/theirs'));
+
     await w.storage.inner.writeText(C, theirs);
     const result = await save(w, UNTOUCHED);
+
     expect(result.ok && result.value.aside).not.toBeNull();
     expect(await w.storage.inner.readText((result.ok && result.value.aside) as string)).toBe(
       theirs,
@@ -610,6 +652,7 @@ describe('SSD-798: the contracts of a schema that comes back', () => {
 
   it('untouched: a file of a newer version stays', async () => {
     const w = await world();
+
     await w.storage.inner.writeText(C, newer(w.x.id));
     expect(await save(w, UNTOUCHED)).toMatchObject({ error: { code: 'newer_version' } });
     expect(await bytes(w)).toBe(newer(w.x.id));
@@ -618,16 +661,19 @@ describe('SSD-798: the contracts of a schema that comes back', () => {
 
   it('G-26: a newer file of X beside an absent x.json is refused without the sign', async () => {
     const w = await world();
+
     await dropEntry(w);
     await w.storage.inner.remove(X_FILE);
     await w.storage.inner.writeText(C, newer(w.x.id));
     const result = await save(w, OURS);
+
     expect(result).toMatchObject({ ok: false, error: { code: 'newer_version' }, written: false });
     expect(!result.ok && result.error.schemaLost).toBeUndefined();
   });
 
   it('G-29: x.json that does not say whose it is is a lost schema, and stays', async () => {
     const w = await world();
+
     await dropEntry(w);
     await w.storage.inner.writeText(X_FILE, '<<<<<<< HEAD');
     expect(await save(w, OURS)).toMatchObject({
@@ -639,20 +685,25 @@ describe('SSD-798: the contracts of a schema that comes back', () => {
 
   it('G-42: an earlier file of X put where the written one lay is written again', async () => {
     const w = await world();
+
     await dropEntry(w);
     const earlier = await bytes(w);
+
     afterContracts(w, () => w.storage.inner.writeText(C, earlier));
     const doc = docOf(w.x.id, '/new');
+
     expect(await save(w, OURS, doc)).toMatchObject({ ok: true });
     expect(await bytes(w)).toBe(serializeContracts(doc));
   });
 
   it('G-44: the repeat takes the copy of the first run for the same bytes', async () => {
     const w = await world();
+
     await dropEntry(w);
     await w.storage.inner.writeText(C, 'not json');
     afterContracts(w, () => w.storage.inner.writeText(C, 'not json'));
     const result = await save(w, { kind: 'absent' });
+
     expect(result).toMatchObject({ ok: true });
     expect((await baks(w)).length).toBe(1);
   });
@@ -661,10 +712,16 @@ describe('SSD-798: the contracts of a schema that comes back', () => {
 describe('SSD-877: a schema whose file is not there', () => {
   const sheetless = async (also: string[] = []) => {
     const w = await world();
-    for (const path of [X_FILE, ...also]) await w.storage.inner.remove(path);
+
+    for (const path of [X_FILE, ...also]) {
+      await w.storage.inner.remove(path);
+    }
+
     w.storage.log.length = 0;
+
     return w;
   };
+
   const writes = (w: World) => w.storage.log.filter((c) => c.op.startsWith('write'));
 
   it.each([
@@ -673,13 +730,15 @@ describe('SSD-877: a schema whose file is not there', () => {
   ])('%s: a save of the contracts and "Start over" are refused as lost', async (_n, also) => {
     const w = await sheetless(also);
 
-    for (const result of [await save(w), await setAsideContracts(w.storage, w.project, w.x.id)])
+    for (const result of [await save(w), await setAsideContracts(w.storage, w.project, w.x.id)]) {
       expect(result).toMatchObject({
         ok: false,
         written: false,
         aside: null,
         error: { code: 'schema_not_found', schemaLost: true },
       });
+    }
+
     expect(writes(w)).toEqual([]);
     expect(await copies(w)).toEqual([]);
   });
@@ -732,6 +791,7 @@ describe('SSD-877: a schema whose file is not there', () => {
     ],
   ])('%s after the file: schemaLost', async (_n, arrange, code) => {
     const w = await sheetless();
+
     await arrange(w);
 
     expect(await saveSchema(w.storage, w.project, w.x)).toMatchObject({
@@ -743,6 +803,7 @@ describe('SSD-877: a schema whose file is not there', () => {
   it('the entry is back by the second read: the schema is named all the same', async () => {
     const w = await sheetless();
     const whole = await w.storage.inner.readText(MANIFEST);
+
     await dropEntry(w);
     before(w, 'readText', MANIFEST, [2], () => w.storage.inner.writeText(MANIFEST, whole));
 
@@ -755,6 +816,7 @@ describe('SSD-877: a schema whose file is not there', () => {
 
   it('the write of the file fails: nothing was put there, no schemaLost', async () => {
     const w = await sheetless();
+
     w.storage.failOn('writeText', X_FILE);
 
     const saved = await saveSchema(w.storage, w.project, w.x);
@@ -783,6 +845,7 @@ describe('SSD-877: deleting a schema whose file is named by its own id', () => {
   ])('%s: the files of another stay, its own go', async (_title, noManifest) => {
     const w = await world();
     const byId = (id: string, suffix: string) => `${SCHEMAS}/x-${id.replace('_', '-')}${suffix}`;
+
     for (const { schema, owner, lost } of [
       { schema: w.x, owner: 'sch_third', lost: false },
       { schema: w.z, owner: w.z.id, lost: true },
@@ -790,14 +853,19 @@ describe('SSD-877: deleting a schema whose file is named by its own id', () => {
       const file = byId(schema.id, '.json');
       const contracts = byId(schema.id, '.contracts.json');
       const other = emptySchema({ id: owner, name: 'T', kind: 'architecture' });
+
       await w.storage.inner.writeText(file, serializeSchema(other));
       await w.storage.inner.writeText(contracts, serializeContracts(docOf(owner)));
       const schemas = w.project.manifest.schemas.map((entry) =>
         entry.id === schema.id ? { ...entry, file: file.slice(DIR.length + 1) } : entry,
       );
       const project = { ...w.project, manifest: { ...w.project.manifest, schemas } };
+
       await w.storage.inner.writeText(MANIFEST, JSON.stringify(project.manifest));
-      if (noManifest) await w.storage.inner.remove(MANIFEST);
+
+      if (noManifest) {
+        await w.storage.inner.remove(MANIFEST);
+      }
 
       unwrap(await deleteSchema(w.storage, project, schema.id));
 

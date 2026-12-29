@@ -13,9 +13,13 @@ export { X, Y, arrive, calm, DIR, TempDisk };
 
 export async function four({ autosave = true }: { autosave?: boolean } = {}) {
   const disk = new TempDisk();
+
   await putProject(disk.inner, DIR);
-  for (const name of ['W', 'V'])
+
+  for (const name of ['W', 'V']) {
     ok(await createSchema(disk.inner, ok(await openProject(disk.inner, DIR)), name));
+  }
+
   const initial = ok(await openProject(disk, DIR));
   const [w, v] = initial.manifest.schemas.slice(-2);
   const settings = { autosave };
@@ -26,17 +30,21 @@ export async function four({ autosave = true }: { autosave?: boolean } = {}) {
     getAutosave: () => settings.autosave,
     onLeave,
   });
+
   session.start();
   await calm();
   const now = () => session.getSnapshot();
+
   expect(now().session?.schemaId).toBe(X.id);
   const files = folder(disk.inner, DIR);
   const nameOf = (id?: string) =>
     now().project.manifest.schemas.find((e) => e.id === id)?.name ?? null;
   const seen: ProjectSessionState[] = [];
+
   session.subscribe(() => void seen.push(now()));
   disk.log.length = 0;
   disk.events.length = 0;
+
   return {
     disk,
     session,
@@ -75,4 +83,5 @@ export async function four({ autosave = true }: { autosave?: boolean } = {}) {
     unsaved: () => now().session!.persistence.hasUnsavedChanges(),
   };
 }
+
 export type Four = Awaited<ReturnType<typeof four>>;

@@ -11,6 +11,7 @@ const base = abcSchema;
 /** A clock the test drives by hand. */
 function clock(start = 1_000_000) {
   let t = start;
+
   return {
     now: () => t,
     set: (value: number) => (t = value),
@@ -21,6 +22,7 @@ function clock(start = 1_000_000) {
 function setup() {
   const c = clock();
   const store = createEditorStore(base(), { now: c.now });
+
   return { store, c };
 }
 
@@ -37,6 +39,7 @@ const addN = (id: string): EditorCommand => ({
 
 function run(store: EditorStore, command: EditorCommand) {
   const result = store.getState().dispatch(command);
+
   expect(result).toEqual({ ok: true });
 }
 
@@ -74,15 +77,18 @@ describe('history chain', () => {
       nodeName('f', 'F2'),
       { type: 'removeNodes', ids: ['d', 'f'] }, // takes e4 and e5 with it
     ];
+
     expect(chain).toHaveLength(20);
     expect(new Set(chain.map((cmd) => cmd.type)).size).toBe(8);
 
     const snapshots: SchemaFile[] = [structuredClone(store.getState().schema)];
+
     for (const command of chain) {
       c.advance(5000); // far outside the merge window
       run(store, command);
       snapshots.push(structuredClone(store.getState().schema));
     }
+
     expect(snapshots).toHaveLength(21);
     expect(snapshots[0]).toEqual(base());
     // the end state, written by hand
@@ -107,18 +113,22 @@ describe('history chain', () => {
       undo(store);
       expect(store.getState().schema).toEqual(snapshots[step - 1]);
     }
+
     expect(store.getState().canUndo).toBe(false);
     expect(store.getState().canRedo).toBe(true);
+
     for (let step = 1; step <= 20; step++) {
       redo(store);
       expect(store.getState().schema).toEqual(snapshots[step]);
     }
+
     expect(store.getState().canRedo).toBe(false);
     expect(store.getState().canUndo).toBe(true);
   });
 
   it('a new command after undo clears redo', () => {
     const { store, c } = setup();
+
     run(store, rename('One'));
     c.advance(5000);
     run(store, addN('d'));
@@ -129,6 +139,7 @@ describe('history chain', () => {
     run(store, addN('e'));
     expect(store.getState().canRedo).toBe(false);
     const after = store.getState().schema;
+
     redo(store);
     expect(store.getState().schema).toBe(after);
     expect(store.getState().schema.nodes.map((n) => n.id)).toEqual(['a', 'b', 'c', 'e']);
@@ -137,6 +148,7 @@ describe('history chain', () => {
   it('undo and redo on empty stacks do nothing', () => {
     const { store } = setup();
     const before = store.getState().schema;
+
     undo(store);
     redo(store);
     expect(store.getState().schema).toBe(before);
@@ -146,15 +158,19 @@ describe('history chain', () => {
 
   it('keeps at most 200 entries: after 205 commands exactly 200 undo steps exist', () => {
     const { store, c } = setup();
+
     for (let i = 1; i <= 205; i++) {
       c.advance(5000);
       run(store, addN(`n${i}`));
     }
+
     let steps = 0;
+
     while (store.getState().canUndo) {
       undo(store);
       steps++;
     }
+
     expect(HISTORY_LIMIT).toBe(200);
     expect(steps).toBe(200);
     // the first five additions were evicted and cannot be undone
@@ -178,12 +194,16 @@ describe('errors', () => {
     const result = store
       .getState()
       .dispatch({ type: 'addEdge', args: { id: 'x', type: 'http', from: 'a', to: 'nope' } });
+
     expect(result.ok).toBe(false);
+
     if (!result.ok) {
       expect(result.error).toBeInstanceOf(ModelError);
       expect(result.error.code).toBe('unknown_node');
     }
+
     const state = store.getState();
+
     expect(state.schema).toBe(before);
     expect(state.canUndo).toBe(false);
     expect(state.isDirty).toBe(false);
@@ -193,12 +213,14 @@ describe('errors', () => {
 
   it('a failing command does not touch existing history or redo', () => {
     const { store, c } = setup();
+
     run(store, rename('One'));
     c.advance(5000);
     run(store, rename('Two'));
     undo(store);
     const before = store.getState().schema;
     const result = store.getState().dispatch(nodeName('zzz', 'X'));
+
     expect(result.ok).toBe(false);
     expect(store.getState().schema).toBe(before);
     expect(store.getState().canRedo).toBe(true);
@@ -215,6 +237,7 @@ describe('errors', () => {
         throw new TypeError('boom');
       },
     } as unknown as EditorCommand;
+
     expect(() => store.getState().dispatch(poisoned)).toThrow(TypeError);
     expect(store.getState().schema).toBe(before);
     expect(store.getState().canUndo).toBe(false);
@@ -223,9 +246,11 @@ describe('errors', () => {
   it('a command that changes nothing adds no history entry', () => {
     const { store } = setup();
     const before = store.getState().schema;
+
     run(store, rename('Overview')); // same name as now
     run(store, { type: 'moveNodes', moves: [] });
     const state = store.getState();
+
     expect(state.schema).toBe(before);
     expect(state.canUndo).toBe(false);
     expect(state.isDirty).toBe(false);
@@ -235,6 +260,7 @@ describe('errors', () => {
 describe('merging', () => {
   it('merges edits of the same field of the same node within 1000 ms into one entry', () => {
     const { store, c } = setup();
+
     run(store, nodeName('a', 'A1'));
     c.advance(400);
     run(store, nodeName('a', 'A12'));
@@ -251,6 +277,7 @@ describe('merging', () => {
 
   it('merges schema renames and edge field edits', () => {
     const { store, c } = setup();
+
     run(store, rename('R1'));
     c.advance(100);
     run(store, rename('R2'));
@@ -268,6 +295,7 @@ describe('merging', () => {
 
   it('merges at exactly 1000 ms', () => {
     const { store, c } = setup();
+
     run(store, rename('R1'));
     c.advance(1000);
     run(store, rename('R2'));
@@ -278,6 +306,7 @@ describe('merging', () => {
 
   it('does not merge at 1001 ms', () => {
     const { store, c } = setup();
+
     run(store, rename('R1'));
     c.advance(1001);
     run(store, rename('R2'));
@@ -288,6 +317,7 @@ describe('merging', () => {
 
   it('does not merge different fields of one node', () => {
     const { store, c } = setup();
+
     run(store, nodeName('a', 'A1'));
     c.advance(100);
     run(store, { type: 'updateNode', id: 'a', patch: { description: 'd' } });
@@ -297,6 +327,7 @@ describe('merging', () => {
 
   it('does not merge a multi-field patch with a single-field one', () => {
     const { store, c } = setup();
+
     run(store, { type: 'updateNode', id: 'a', patch: { name: 'A1', description: 'd' } });
     c.advance(100);
     run(store, { type: 'updateNode', id: 'a', patch: { name: 'A2', description: 'e' } });
@@ -311,6 +342,7 @@ describe('merging', () => {
 
   it('does not merge the same field of different elements', () => {
     const { store, c } = setup();
+
     run(store, nodeName('a', 'A1'));
     c.advance(100);
     run(store, nodeName('b', 'B1'));
@@ -320,6 +352,7 @@ describe('merging', () => {
 
   it('does not merge a node and an edge with the same id and field name', () => {
     const { store, c } = setup();
+
     run(store, nodeName('a', 'A1'));
     c.advance(100);
     run(store, { type: 'updateEdge', id: 'e1', patch: { name: 'n' } });
@@ -329,6 +362,7 @@ describe('merging', () => {
 
   it('does not merge different command types and never merges moveNodes', () => {
     const { store, c } = setup();
+
     run(store, rename('R1'));
     c.advance(100);
     run(store, addN('d'));
@@ -355,10 +389,12 @@ describe('merging', () => {
 
     it('puts presses in a row on the same node into one entry: one undo goes back to the start, one redo to the end', () => {
       const { store, c } = setup();
+
       for (let i = 1; i <= 5; i++) {
         press(store, at('a', 1 + 12 * i));
         c.advance(30);
       }
+
       expect(place(store, 'a')).toEqual({ x: 61, y: 0 });
       undo(store);
       expect(place(store, 'a')).toEqual({ x: 1, y: 2 });
@@ -372,10 +408,12 @@ describe('merging', () => {
 
     it('keeps a held key in one entry however long it is held, as long as no pause exceeds the window', () => {
       const { store, c } = setup();
+
       for (let i = 1; i <= 100; i++) {
         press(store, at('a', 1 + 12 * i));
         c.advance(MERGE_WINDOW_MS - 100);
       }
+
       undo(store);
       expect(place(store, 'a')).toEqual({ x: 1, y: 2 });
       expect(store.getState().canUndo).toBe(false);
@@ -383,12 +421,15 @@ describe('merging', () => {
 
     it('does not use up the history: 300 presses leave the entries that were there', () => {
       const { store, c } = setup();
+
       run(store, rename('R1'));
       c.advance(5000);
+
       for (let i = 1; i <= 300; i++) {
         press(store, at('a', 1 + 12 * i));
         c.advance(30);
       }
+
       undo(store);
       expect(place(store, 'a')).toEqual({ x: 1, y: 2 });
       undo(store);
@@ -404,6 +445,7 @@ describe('merging', () => {
           { id: 'b', x, y: 0 },
         ],
       });
+
       press(store, at('a', 10));
       c.advance(10);
       press(store, at('b', 20));
@@ -433,6 +475,7 @@ describe('merging', () => {
           { id: second, x, y: 0 },
         ],
       });
+
       press(store, pair('a', 'b', 10));
       c.advance(10);
       press(store, pair('b', 'a', 20));
@@ -444,6 +487,7 @@ describe('merging', () => {
 
     it('starts a new entry after a pause longer than the window, and merges at exactly the window', () => {
       const { store, c } = setup();
+
       press(store, at('a', 10));
       c.advance(MERGE_WINDOW_MS);
       press(store, at('a', 20));
@@ -458,6 +502,7 @@ describe('merging', () => {
 
     it('does not merge across another command, within the window', () => {
       const { store, c } = setup();
+
       press(store, at('a', 10));
       c.advance(10);
       run(store, rename('R1'));
@@ -474,6 +519,7 @@ describe('merging', () => {
 
     it('does not merge with a mouse move before or after it, and mouse moves do not merge with each other', () => {
       const { store, c } = setup();
+
       press(store, at('a', 10));
       c.advance(10);
       run(store, at('a', 20)); // the mouse: no mark
@@ -486,15 +532,18 @@ describe('merging', () => {
       c.advance(10);
       run(store, at('a', 60));
       const seen: (number | undefined)[] = [];
+
       while (store.getState().canUndo) {
         undo(store);
         seen.push(place(store, 'a')?.x);
       }
+
       expect(seen).toEqual([50, 40, 20, 10, 1]);
     });
 
     it('does not merge across undo or markSaved', () => {
       const { store, c } = setup();
+
       press(store, at('a', 10));
       c.advance(10);
       undo(store);
@@ -514,6 +563,7 @@ describe('merging', () => {
 
     it('marks the document unsaved and clean again after the one undo', () => {
       const { store, c } = setup();
+
       press(store, at('a', 10));
       c.advance(10);
       press(store, at('a', 20));
@@ -525,6 +575,7 @@ describe('merging', () => {
 
   it('does not merge across undo or redo', () => {
     const { store, c } = setup();
+
     run(store, rename('R1'));
     c.advance(100);
     run(store, addN('d'));
@@ -545,6 +596,7 @@ describe('merging', () => {
 
   it('does not merge across markSaved, so undo can return to the saved state', () => {
     const { store, c } = setup();
+
     run(store, rename('R1'));
     store.getState().markSaved();
     c.advance(100);
@@ -557,6 +609,7 @@ describe('merging', () => {
 
   it('measures the window from the last merged edit', () => {
     const { store, c } = setup();
+
     run(store, rename('R1'));
     c.advance(800);
     run(store, rename('R2'));
@@ -571,13 +624,18 @@ describe('edge waypoints', () => {
   // e1 has no layout entry at all, e2 has one point, e3 has an entry with no points
   const schema = (): SchemaFile => {
     const s = base();
+
     s.layout.edges = { e2: { waypoints: [{ x: 9, y: 9 }] }, e3: { waypoints: [] } };
+
     return s;
   };
+
   function start() {
     const c = clock();
+
     return { store: createEditorStore(schema(), { now: c.now }), c };
   }
+
   const wp = (id: string, ...xs: number[]): EditorCommand => ({
     type: 'setEdgeWaypoints',
     id,
@@ -589,16 +647,19 @@ describe('edge waypoints', () => {
   const points = (store: EditorStore, id: string) => layoutEdges(store)[id]?.waypoints;
   const steps = (store: EditorStore) => {
     let n = 0;
+
     while (store.getState().canUndo) {
       undo(store);
       n++;
     }
+
     return n;
   };
 
   describe('as a command', () => {
     it('adds, moves and removes a bend point, each as one history entry', () => {
       const { store, c } = start();
+
       run(store, wp('e1', 10));
       c.advance(10);
       run(store, wp('e1', 10, 20));
@@ -632,6 +693,7 @@ describe('edge waypoints', () => {
 
     it('removing the last bend point leaves waypoints: [] and undo brings the point back', () => {
       const { store } = start();
+
       run(store, wp('e2'));
       expect(points(store, 'e2')).toEqual([]);
       undo(store);
@@ -640,6 +702,7 @@ describe('edge waypoints', () => {
 
     it('two commands without a gesture in a row are two entries', () => {
       const { store, c } = start();
+
       run(store, wp('e1', 1));
       c.advance(10);
       run(store, wp('e1', 2));
@@ -649,6 +712,7 @@ describe('edge waypoints', () => {
     it('an empty list for an edge without an entry creates no entry and no history entry', () => {
       const { store } = start();
       const before = store.getState().schema;
+
       run(store, wp('e1'));
       expect(store.getState().schema).toBe(before);
       expect(store.getState().canUndo).toBe(false);
@@ -658,10 +722,12 @@ describe('edge waypoints', () => {
     it('the same points make no history entry and do not mark the document changed', () => {
       const { store } = start();
       const before = store.getState().schema;
+
       run(store, wp('e2')); // different: one point -> none
       undo(store);
       store.getState().markSaved();
       const saved = store.getState().schema;
+
       run(store, { type: 'setEdgeWaypoints', id: 'e2', waypoints: [{ x: 9, y: 9 }] });
       run(store, wp('e3')); // an entry with no points -> no points
       run(store, wp('e1')); // no entry -> no points
@@ -695,16 +761,19 @@ describe('edge waypoints', () => {
         },
         wp('e3', 1),
       ];
+
       for (const command of cases) {
         run(store, command);
         c.advance(10);
       }
+
       expect(store.getState().isDirty).toBe(true);
       expect(steps(store)).toBe(cases.length);
     });
 
     it('a repeat of the same points inside a gesture adds nothing and does not end the gesture', () => {
       const { store, c } = start();
+
       drag(store, 'g', wp('e1', 1));
       c.advance(10);
       drag(store, 'g', wp('e1', 1));
@@ -716,6 +785,7 @@ describe('edge waypoints', () => {
 
     it('an unknown edge with the same points is still an error', () => {
       const { store } = start();
+
       expect(store.getState().dispatch(wp('ghost'))).toMatchObject({
         ok: false,
         error: { code: 'not_found' },
@@ -724,6 +794,7 @@ describe('edge waypoints', () => {
 
     it('a gesture mark on the other commands changes nothing', () => {
       const { store, c } = start();
+
       drag(store, 'g', rename('R1'));
       c.advance(10);
       drag(store, 'g', rename('R2'));
@@ -734,10 +805,12 @@ describe('edge waypoints', () => {
   describe('one drag', () => {
     it('is one entry: undo goes back to no entry in the layout, redo to the last point', () => {
       const { store, c } = start();
+
       for (let i = 1; i <= 20; i++) {
         drag(store, 'g1', wp('e1', i, 2 * i));
         c.advance(16);
       }
+
       expect(points(store, 'e1')).toHaveLength(2);
       undo(store);
       expect(store.getState().canUndo).toBe(false);
@@ -755,14 +828,17 @@ describe('edge waypoints', () => {
 
     it('goes back to waypoints: [] and to the old points, as they were before the drag', () => {
       const { store, c } = start();
+
       for (let i = 1; i <= 5; i++) {
         drag(store, 'g1', wp('e3', i));
         c.advance(16);
       }
+
       for (let i = 1; i <= 5; i++) {
         drag(store, 'g2', wp('e2', 100 + i));
         c.advance(16);
       }
+
       expect(steps(store)).toBe(2);
       expect(store.getState().schema).toEqual(schema());
       expect(points(store, 'e3')).toEqual([]);
@@ -771,6 +847,7 @@ describe('edge waypoints', () => {
 
     it('can end with every point removed: undo restores the points, redo gives waypoints: []', () => {
       const { store, c } = start();
+
       drag(store, 'g', wp('e2', 1, 2));
       c.advance(16);
       drag(store, 'g', wp('e2', 1));
@@ -785,16 +862,19 @@ describe('edge waypoints', () => {
 
     it('keeps a long drag in one entry as long as no pause exceeds the window', () => {
       const { store, c } = start();
+
       for (let i = 1; i <= 100; i++) {
         drag(store, 'g', wp('e1', i));
         c.advance(MERGE_WINDOW_MS - 100);
       }
+
       expect(steps(store)).toBe(1);
       expect('e1' in layoutEdges(store)).toBe(false);
     });
 
     it('keeps one entry across a pause longer than the window inside the gesture', () => {
       const { store, c } = start();
+
       drag(store, 'g', wp('e1', 1));
       c.advance(MERGE_WINDOW_MS);
       drag(store, 'g', wp('e1', 2));
@@ -813,6 +893,7 @@ describe('edge waypoints', () => {
 
     it('a new gesture after a long pause, or right after the old one, is a new entry', () => {
       const { store, c } = start();
+
       drag(store, 'g1', wp('e1', 1));
       c.advance(10 * MERGE_WINDOW_MS);
       drag(store, 'g2', wp('e1', 2));
@@ -823,6 +904,7 @@ describe('edge waypoints', () => {
 
     it('a long pause does not let a gesture merge across another command', () => {
       const { store, c } = start();
+
       drag(store, 'g', wp('e1', 1));
       c.advance(10 * MERGE_WINDOW_MS);
       run(store, rename('R1'));
@@ -833,6 +915,7 @@ describe('edge waypoints', () => {
 
     it('does not change the window of the text edits and of the keyboard moves', () => {
       const { store, c } = start();
+
       run(store, rename('R1'));
       c.advance(MERGE_WINDOW_MS);
       run(store, rename('R2'));
@@ -844,6 +927,7 @@ describe('edge waypoints', () => {
         type: 'moveNodes',
         moves: [{ id: 'a', x, y: 0 }],
       });
+
       store.getState().dispatch(at(10), key);
       c.advance(MERGE_WINDOW_MS);
       store.getState().dispatch(at(20), key);
@@ -854,6 +938,7 @@ describe('edge waypoints', () => {
 
     it('marks the document unsaved, and clean again after the one undo', () => {
       const { store, c } = start();
+
       drag(store, 'g', wp('e1', 1));
       c.advance(10);
       drag(store, 'g', wp('e1', 2));
@@ -866,6 +951,7 @@ describe('edge waypoints', () => {
   describe('separate drags', () => {
     it('two gestures in a row on the same edge are two entries, also within the window', () => {
       const { store, c } = start();
+
       drag(store, 'g1', wp('e1', 1));
       c.advance(10);
       drag(store, 'g1', wp('e1', 2));
@@ -882,6 +968,7 @@ describe('edge waypoints', () => {
 
     it('one gesture id on two edges does not merge across the edges', () => {
       const { store, c } = start();
+
       drag(store, 'g', wp('e1', 1));
       c.advance(10);
       drag(store, 'g', wp('e3', 2));
@@ -895,6 +982,7 @@ describe('edge waypoints', () => {
 
     it('a command without a gesture neither joins a drag nor takes the next event of it', () => {
       const { store, c } = start();
+
       drag(store, 'g', wp('e1', 1));
       c.advance(10);
       run(store, wp('e1', 2));
@@ -909,6 +997,7 @@ describe('edge waypoints', () => {
 
     it('does not merge across a node move, within the window, and loses no entry', () => {
       const { store, c } = start();
+
       drag(store, 'g', wp('e1', 1));
       c.advance(10);
       run(store, nodeMove);
@@ -929,6 +1018,7 @@ describe('edge waypoints', () => {
 
     it('does not merge across an edit of the edge label, and the label edit stays its own entry', () => {
       const { store, c } = start();
+
       drag(store, 'g', wp('e2', 1));
       c.advance(10);
       run(store, { type: 'updateEdge', id: 'e2', patch: { name: 'New' } });
@@ -940,6 +1030,7 @@ describe('edge waypoints', () => {
 
     it('does not let a label edit merge into a drag, and keeps both edits in order', () => {
       const { store, c } = start();
+
       run(store, { type: 'updateEdge', id: 'e2', patch: { name: 'New' } });
       c.advance(10);
       drag(store, 'g', wp('e2', 1));
@@ -954,11 +1045,13 @@ describe('edge waypoints', () => {
 
     it('undo of a removed edge brings back its waypoints, also those set by a drag', () => {
       const { store, c } = start();
+
       drag(store, 'g', wp('e1', 1, 2));
       c.advance(10);
       drag(store, 'g', wp('e1', 3, 4));
       c.advance(10);
       const withPoints = store.getState().schema;
+
       run(store, { type: 'removeEdges', ids: ['e1', 'e2'] });
       expect('e1' in layoutEdges(store)).toBe(false);
       expect('e2' in layoutEdges(store)).toBe(false);
@@ -973,11 +1066,13 @@ describe('edge waypoints', () => {
 
     it('a drag of an edge that was just removed is an error and changes nothing', () => {
       const { store, c } = start();
+
       drag(store, 'g', wp('e1', 1));
       c.advance(10);
       run(store, { type: 'removeEdges', ids: ['e1'] });
       const after = store.getState().schema;
       const result = store.getState().dispatch(wp('e1', 2), { gesture: 'g' });
+
       expect(result).toMatchObject({ ok: false, error: { code: 'not_found' } });
       expect(store.getState().schema).toBe(after);
       expect(steps(store)).toBe(2);
@@ -985,6 +1080,7 @@ describe('edge waypoints', () => {
 
     it('does not merge across undo or redo, even with the same gesture id', () => {
       const { store, c } = start();
+
       drag(store, 'g', wp('e1', 1));
       c.advance(10);
       undo(store);
@@ -1005,6 +1101,7 @@ describe('edge waypoints', () => {
 
     it('does not merge across replaceSchema', () => {
       const { store, c } = start();
+
       drag(store, 'g', wp('e1', 1));
       c.advance(10);
       store.getState().replaceSchema(schema());
@@ -1016,6 +1113,7 @@ describe('edge waypoints', () => {
 
     it('keeps one entry across markSaved in the middle of a drag, and isDirty stays true to the facts', () => {
       const { store, c } = start();
+
       drag(store, 'g', wp('e1', 1));
       c.advance(10);
       drag(store, 'g', wp('e1', 2));
@@ -1050,6 +1148,7 @@ describe('edge waypoints', () => {
 
     it('markSaved after the first event of a drag: undo and redo of the whole drag keep isDirty right at each step', () => {
       const { store, c } = start();
+
       drag(store, 'g', wp('e1', 1));
       store.getState().markSaved();
       expect(store.getState().isDirty).toBe(false);
@@ -1072,6 +1171,7 @@ describe('edge waypoints', () => {
 
     it('markSaved right after the last event of a drag keeps the document clean, and the next drag is a new entry', () => {
       const { store, c } = start();
+
       drag(store, 'g1', wp('e1', 1));
       c.advance(10);
       store.getState().markSaved();
@@ -1088,6 +1188,7 @@ describe('edge waypoints', () => {
 
     it('markSaved still ends the merging of everything that is not a drag gesture', () => {
       const { store, c } = start();
+
       run(store, rename('R1'));
       c.advance(10);
       store.getState().markSaved();
@@ -1099,6 +1200,7 @@ describe('edge waypoints', () => {
         type: 'moveNodes',
         moves: [{ id: 'a', x, y: 0 }],
       });
+
       store.getState().dispatch(at(10), key);
       c.advance(10);
       store.getState().markSaved();
@@ -1113,6 +1215,7 @@ describe('edge waypoints', () => {
 
     it('a click on a bend point (no gesture) ends the merging at markSaved as before', () => {
       const { store, c } = start();
+
       run(store, wp('e1', 1));
       store.getState().markSaved();
       c.advance(10);
@@ -1122,6 +1225,7 @@ describe('edge waypoints', () => {
 
     it('a gesture key never meets the key of another command, whatever the gesture id says', () => {
       const { store, c } = start();
+
       // gesture ids that spell the field of the label edit and the like
       for (const [i, id] of ['name', 'description', 'type'].entries()) {
         run(store, { type: 'updateEdge', id: 'e2', patch: { name: `n-${id}` } });
@@ -1131,6 +1235,7 @@ describe('edge waypoints', () => {
         run(store, { type: 'updateEdge', id: 'e2', patch: { name: `m-${id}` } });
         c.advance(10);
       }
+
       // label edits next to each other merge as before; every drag stays apart from them
       expect(steps(store)).toBe(7);
       expect(store.getState().schema).toEqual(schema());
@@ -1138,6 +1243,7 @@ describe('edge waypoints', () => {
 
     it('cuts off the redo branch like any new command', () => {
       const { store, c } = start();
+
       run(store, rename('R1'));
       c.advance(5000);
       undo(store);
@@ -1150,6 +1256,7 @@ describe('edge waypoints', () => {
   describe('errors in the middle of a drag', () => {
     it('leave the schema, the history and the open entry as they were, and the drag goes on in the same entry', () => {
       const { store, c } = start();
+
       drag(store, 'g', wp('e1', 1));
       c.advance(10);
       drag(store, 'g', wp('e1', 2));
@@ -1161,12 +1268,16 @@ describe('edge waypoints', () => {
           { type: 'setEdgeWaypoints', id: 'e1', waypoints: [{ x: Number.NaN, y: 0 }] },
           { gesture: 'g' },
         );
+
       expect(bad.ok).toBe(false);
+
       if (!bad.ok) {
         expect(bad.error).toBeInstanceOf(ModelError);
         expect(bad.error.code).toBe('invalid_position');
       }
+
       const ghost = store.getState().dispatch(wp('ghost', 1), { gesture: 'g' });
+
       expect(ghost).toMatchObject({ ok: false, error: { code: 'not_found' } });
       expect(store.getState().schema).toBe(before);
       expect(store.getState().canRedo).toBe(false);
@@ -1179,9 +1290,11 @@ describe('edge waypoints', () => {
 
     it('do not clear the redo branch and do not make a step on their own', () => {
       const { store } = start();
+
       run(store, rename('R1'));
       undo(store);
       const result = store.getState().dispatch(wp('ghost', 1), { gesture: 'g' });
+
       expect(result.ok).toBe(false);
       expect(store.getState().canRedo).toBe(true);
       expect(store.getState().canUndo).toBe(false);
@@ -1201,6 +1314,7 @@ describe('edge waypoints', () => {
         },
         { gesture: 'g' },
       );
+
       expect(result.ok).toBe(false);
       expect(points(store, 'e2')).toEqual([{ x: 9, y: 9 }]);
       expect(store.getState().canUndo).toBe(false);
@@ -1211,6 +1325,7 @@ describe('edge waypoints', () => {
 describe('isDirty', () => {
   it('is false at the start, true after an edit, false after markSaved', () => {
     const { store } = setup();
+
     expect(store.getState().isDirty).toBe(false);
     run(store, rename('R1'));
     expect(store.getState().isDirty).toBe(true);
@@ -1220,6 +1335,7 @@ describe('isDirty', () => {
 
   it('undo to the saved state clears it, undo further and redo set and clear it again', () => {
     const { store, c } = setup();
+
     run(store, rename('R1'));
     c.advance(5000);
     run(store, rename('R2'));
@@ -1239,6 +1355,7 @@ describe('isDirty', () => {
 
   it('undo from the initial saved state and back is clean at the right places', () => {
     const { store } = setup();
+
     run(store, rename('R1'));
     undo(store);
     expect(store.getState().isDirty).toBe(false);
@@ -1248,6 +1365,7 @@ describe('isDirty', () => {
 
   it('stays dirty when a new command after undo cuts off the saved state', () => {
     const { store, c } = setup();
+
     run(store, rename('R1'));
     c.advance(5000);
     run(store, addN('d'));
@@ -1270,6 +1388,7 @@ describe('isDirty', () => {
 
   it('a new command after undo that keeps the saved state reachable does not lose it', () => {
     const { store, c } = setup();
+
     run(store, rename('R1'));
     store.getState().markSaved();
     c.advance(5000);
@@ -1285,19 +1404,32 @@ describe('isDirty', () => {
 
   it('stays dirty when the saved state is evicted by the history limit', () => {
     const { store, c } = setup();
+
     store.getState().markSaved(); // saved = the initial state
+
     for (let i = 1; i <= HISTORY_LIMIT; i++) {
       c.advance(5000);
       run(store, addN(`n${i}`));
     }
+
     // 200 entries: the initial state is still reachable
-    for (let i = 0; i < HISTORY_LIMIT; i++) undo(store);
+    for (let i = 0; i < HISTORY_LIMIT; i++) {
+      undo(store);
+    }
+
     expect(store.getState().isDirty).toBe(false);
-    for (let i = 0; i < HISTORY_LIMIT; i++) redo(store);
+
+    for (let i = 0; i < HISTORY_LIMIT; i++) {
+      redo(store);
+    }
 
     c.advance(5000);
     run(store, addN('extra')); // evicts the oldest entry, so the initial state is unreachable
-    for (let i = 0; i < HISTORY_LIMIT; i++) undo(store);
+
+    for (let i = 0; i < HISTORY_LIMIT; i++) {
+      undo(store);
+    }
+
     expect(store.getState().canUndo).toBe(false);
     expect(store.getState().isDirty).toBe(true);
     store.getState().markSaved();
@@ -1306,6 +1438,7 @@ describe('isDirty', () => {
 
   it('a no-op command does not make the document dirty', () => {
     const { store } = setup();
+
     run(store, rename('Overview'));
     expect(store.getState().isDirty).toBe(false);
   });
@@ -1314,6 +1447,7 @@ describe('isDirty', () => {
 describe('selection', () => {
   it('select drops ids that are not in the schema and duplicates', () => {
     const { store } = setup();
+
     store.getState().select({ nodes: ['a', 'zzz', 'a'], edges: ['e2', 'a'] });
     expect(store.getState().selection).toEqual({ nodes: ['a'], edges: ['e2'] });
   });
@@ -1321,6 +1455,7 @@ describe('selection', () => {
   it('select does not keep the array passed by the caller', () => {
     const { store } = setup();
     const nodes = ['a'];
+
     store.getState().select({ nodes, edges: [] });
     nodes.push('b');
     expect(store.getState().selection.nodes).toEqual(['a']);
@@ -1328,14 +1463,17 @@ describe('selection', () => {
 
   it('an unchanged selection keeps its object identity', () => {
     const { store } = setup();
+
     store.getState().select({ nodes: ['a'], edges: [] });
     const first = store.getState().selection;
+
     store.getState().select({ nodes: ['a'], edges: [] });
     expect(store.getState().selection).toBe(first);
   });
 
   it('removes deleted elements from the selection after a command', () => {
     const { store } = setup();
+
     store.getState().select({ nodes: ['a', 'b', 'c'], edges: ['e1', 'e2', 'e3'] });
     run(store, { type: 'removeNodes', ids: ['b'] }); // takes e1 and e2 too
     expect(store.getState().selection).toEqual({ nodes: ['a', 'c'], edges: ['e3'] });
@@ -1343,6 +1481,7 @@ describe('selection', () => {
 
   it('removes an added element from the selection after undoing its addition', () => {
     const { store } = setup();
+
     run(store, addN('d'));
     store.getState().select({ nodes: ['d'], edges: [] });
     expect(store.getState().selection.nodes).toEqual(['d']);
@@ -1354,6 +1493,7 @@ describe('selection', () => {
 
   it('is not part of the history: selecting does not create entries or make the document dirty', () => {
     const { store } = setup();
+
     store.getState().select({ nodes: ['a'], edges: [] });
     expect(store.getState().canUndo).toBe(false);
     expect(store.getState().isDirty).toBe(false);
@@ -1361,6 +1501,7 @@ describe('selection', () => {
 
   it('keeps unaffected selected elements when something else changes', () => {
     const { store } = setup();
+
     store.getState().select({ nodes: ['a'], edges: ['e3'] });
     run(store, rename('R1'));
     expect(store.getState().selection).toEqual({ nodes: ['a'], edges: ['e3'] });
@@ -1370,6 +1511,7 @@ describe('selection', () => {
 describe('replaceSchema', () => {
   it('replaces the schema and resets history, selection and the dirty flag', () => {
     const { store, c } = setup();
+
     run(store, rename('R1'));
     c.advance(5000);
     run(store, addN('d'));
@@ -1378,8 +1520,10 @@ describe('replaceSchema', () => {
     expect(store.getState().isDirty).toBe(true);
 
     const fresh: SchemaFile = { ...base(), id: 'sch_2', name: 'Other' };
+
     store.getState().replaceSchema(fresh);
     const state = store.getState();
+
     expect(state.schema).toBe(fresh);
     expect(state.selection).toEqual({ nodes: [], edges: [] });
     expect(state.canUndo).toBe(false);
@@ -1392,6 +1536,7 @@ describe('replaceSchema', () => {
 
   it('works on the new schema afterwards, with a clean dirty baseline', () => {
     const { store } = setup();
+
     run(store, rename('R1'));
     store.getState().replaceSchema({ ...base(), name: 'Other' });
     run(store, rename('R2'));
@@ -1403,6 +1548,7 @@ describe('replaceSchema', () => {
 
   it('does not merge the first edit after a replace with an edit before it', () => {
     const { store, c } = setup();
+
     run(store, rename('R1'));
     store.getState().replaceSchema({ ...base(), name: 'Other' });
     c.advance(10);
@@ -1415,6 +1561,7 @@ describe('replaceSchema', () => {
 describe('store contract', () => {
   it('uses Date.now by default', () => {
     const store = createEditorStore(base());
+
     run(store, rename('R1'));
     run(store, rename('R2')); // same millisecond or nearby: merges
     undo(store);
@@ -1424,8 +1571,10 @@ describe('store contract', () => {
   it('keeps unchanged parts of the schema by reference', () => {
     const { store } = setup();
     const before = store.getState().schema;
+
     run(store, rename('R1'));
     const after = store.getState().schema;
+
     expect(after).not.toBe(before);
     expect(after.nodes).toBe(before.nodes);
     expect(after.layout).toBe(before.layout);
@@ -1433,6 +1582,7 @@ describe('store contract', () => {
 
   it('exposes a frozen schema', () => {
     const { store } = setup();
+
     run(store, rename('R1'));
     expect(Object.isFrozen(store.getState().schema)).toBe(true);
   });
@@ -1440,14 +1590,18 @@ describe('store contract', () => {
 
 describe('history of moves', () => {
   const MANY = 500;
+
   function manyNodes(): SchemaFile {
     const schema = base();
+
     for (let i = 0; i < MANY; i++) {
       schema.nodes.push({ id: `m${i}`, type: 'service', name: `M${i}` });
       schema.layout.nodes[`m${i}`] = { x: i, y: -i };
     }
+
     return schema;
   }
+
   const moveAll = (x: number): EditorCommand => ({
     type: 'moveNodes',
     moves: Array.from({ length: MANY }, (_, i) => ({ id: `m${i}`, x: x + i, y: x - i })),
@@ -1456,13 +1610,16 @@ describe('history of moves', () => {
   it('undo and redo of a move of 500 nodes restore the schema as it was and keep the untouched parts', () => {
     const store = createEditorStore(manyNodes());
     const start = store.getState().schema;
+
     run(store, moveAll(1000));
     const moved = store.getState().schema;
+
     expect(moved.layout.nodes['m7']).toEqual({ x: 1007, y: 993 });
     expect(moved.layout.nodes['a']).toBe(start.layout.nodes['a']);
 
     undo(store);
     const back = store.getState().schema;
+
     expect(back).toEqual(start);
     expect(back.nodes).toBe(start.nodes);
     expect(back.edges).toBe(start.edges);
@@ -1471,6 +1628,7 @@ describe('history of moves', () => {
 
     redo(store);
     const again = store.getState().schema;
+
     expect(again).toEqual(moved);
     expect(again.nodes).toBe(start.nodes);
     expect(again.layout.nodes['c']).toBe(start.layout.nodes['c']);
@@ -1479,6 +1637,7 @@ describe('history of moves', () => {
   it('a move of two of the nodes keeps the layout entries of the others through undo and redo', () => {
     const { store } = setup();
     const start = store.getState().schema;
+
     run(store, { type: 'moveNodes', moves: [{ id: 'a', x: 50, y: 60 }] });
     run(store, { type: 'moveNodes', moves: [{ id: 'b', x: 70, y: 4 }] }); // y unchanged: one coordinate only
     undo(store);
@@ -1496,10 +1655,12 @@ describe('history of moves', () => {
     const c = clock();
     const store = createEditorStore(manyNodes(), { now: c.now });
     const start = store.getState().schema;
+
     for (let i = 1; i <= 3; i++) {
       expect(store.getState().dispatch(moveAll(10 * i), { keyboard: true })).toEqual({ ok: true });
       c.advance(30);
     }
+
     undo(store);
     expect(store.getState().schema).toEqual(start);
     expect(store.getState().canUndo).toBe(false);
@@ -1509,9 +1670,11 @@ describe('history of moves', () => {
 
   it('a move that adds the layout entry of a node undoes and redoes with the other patches in order', () => {
     const schema = base();
+
     delete schema.layout.nodes['c'];
     const store = createEditorStore(schema);
     const start = store.getState().schema;
+
     run(store, {
       type: 'moveNodes',
       moves: [
@@ -1532,18 +1695,23 @@ describe('removeSelection', () => {
   // unknown fields on elements and in the layout must survive the round trip
   const rich = (): SchemaFile => {
     const schema = base();
+
     Object.assign(schema.nodes[1]!, { 'x-note': { k: [1, 2] } });
     Object.assign(schema.edges[2]!, { 'x-note': 'keep' });
     Object.assign(schema.layout.edges['e3']!, { 'x-layout': true });
+
     return schema;
   };
+
   const richStore = () => createEditorStore(rich(), { now: clock().now });
   const SELECTION: EditorCommand = { type: 'removeSelection', nodes: ['b'], edges: ['e3'] };
 
   it('removes nodes with their edges and the separately selected edges in one command', () => {
     const store = richStore();
+
     run(store, SELECTION);
     const s = store.getState().schema;
+
     expect(s.nodes.map((n) => n.id)).toEqual(['a', 'c']);
     expect(s.edges).toEqual([]);
     expect(Object.keys(s.layout.nodes)).toEqual(['a', 'c']);
@@ -1552,13 +1720,16 @@ describe('removeSelection', () => {
 
   it('one undo brings back everything exactly, one redo removes it again', () => {
     const store = richStore();
+
     run(store, SELECTION);
     const after = structuredClone(store.getState().schema);
+
     expect(after.nodes.map((n) => n.id)).toEqual(['a', 'c']);
     undo(store);
     expect(store.getState().schema).toEqual(rich());
     // arrays keep their order byte for byte; only the key order inside the layout maps may differ
     const restored = store.getState().schema;
+
     expect(JSON.stringify([restored.nodes, restored.edges])).toBe(
       JSON.stringify([rich().nodes, rich().edges]),
     );
@@ -1570,6 +1741,7 @@ describe('removeSelection', () => {
 
   it('deleteSelection on a mix of nodes and edges is one undo step', () => {
     const store = richStore();
+
     deleteSelection(store.getState().schema, { nodes: ['a'], edges: ['e2'] }, (command) => {
       return store.getState().dispatch(command).ok;
     });
@@ -1582,6 +1754,7 @@ describe('removeSelection', () => {
 
   it('accepts an edge that is listed and also goes with a removed node', () => {
     const store = richStore();
+
     run(store, { type: 'removeSelection', nodes: ['b'], edges: ['e1', 'e3'] });
     expect(store.getState().schema.edges).toEqual([]);
     undo(store);
@@ -1593,11 +1766,17 @@ describe('removeSelection', () => {
     ['an unknown edge', { nodes: ['b'], edges: ['e3', 'nope'] }],
   ])('rejects %s: schema and history stay as they were', (_name, ids) => {
     const store = richStore();
+
     run(store, rename('R'));
     const before = store.getState().schema;
     const result = store.getState().dispatch({ type: 'removeSelection', ...ids });
+
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error.code).toBe('not_found');
+
+    if (!result.ok) {
+      expect(result.error.code).toBe('not_found');
+    }
+
     expect(store.getState().schema).toBe(before);
     undo(store);
     expect(store.getState().canUndo).toBe(false);
@@ -1605,6 +1784,7 @@ describe('removeSelection', () => {
 
   it('an empty selection changes nothing and adds no history entry', () => {
     const store = richStore();
+
     run(store, { type: 'removeSelection', nodes: [], edges: [] });
     expect(store.getState().canUndo).toBe(false);
   });
@@ -1619,6 +1799,7 @@ describe('removeNodes / removeEdges with nothing to remove', () => {
     (_n, command) => {
       const { store } = setup();
       const before = store.getState().schema;
+
       run(store, command);
       expect(store.getState().schema).toBe(before);
       expect(store.getState().canUndo).toBe(false);
@@ -1628,6 +1809,7 @@ describe('removeNodes / removeEdges with nothing to remove', () => {
 
   it('does not take the place of the real previous step', () => {
     const { store } = setup();
+
     run(store, rename('R'));
     run(store, { type: 'removeNodes', ids: [] });
     run(store, { type: 'removeEdges', ids: [] });
@@ -1638,6 +1820,7 @@ describe('removeNodes / removeEdges with nothing to remove', () => {
 
   it('does not cut off the redo branch', () => {
     const { store } = setup();
+
     run(store, rename('R'));
     undo(store);
     run(store, { type: 'removeNodes', ids: [] });
@@ -1647,14 +1830,20 @@ describe('removeNodes / removeEdges with nothing to remove', () => {
   it('unknown ids are rejected as before: not_found, schema and history untouched', () => {
     const { store } = setup();
     const before = store.getState().schema;
+
     for (const command of [
       { type: 'removeNodes', ids: ['nope'] },
       { type: 'removeEdges', ids: ['nope'] },
     ] as EditorCommand[]) {
       const result = store.getState().dispatch(command);
+
       expect(result.ok).toBe(false);
-      if (!result.ok) expect(result.error.code).toBe('not_found');
+
+      if (!result.ok) {
+        expect(result.error.code).toBe('not_found');
+      }
     }
+
     expect(store.getState().schema).toBe(before);
     expect(store.getState().canUndo).toBe(false);
   });
@@ -1771,6 +1960,7 @@ describe('ids that are Object.prototype keys (SSD-190)', () => {
 
     it('a removed node with its edge comes back with its layout entries on undo', () => {
       const { store } = setup();
+
       run(store, {
         type: 'addNode',
         args: { id, type: 'service', name: 'N', position: { x: 1, y: 2 } },
@@ -1804,11 +1994,17 @@ describe('ids that are Object.prototype keys (SSD-190)', () => {
         [{ type: 'removeNodes', ids: [id] }, 'not_found'],
         [{ type: 'removeEdges', ids: [id] }, 'not_found'],
       ];
+
       for (const [command, code] of commands) {
         const result = store.getState().dispatch(command);
+
         expect(result.ok).toBe(false);
-        if (!result.ok) expect(result.error.code).toBe(code);
+
+        if (!result.ok) {
+          expect(result.error.code).toBe(code);
+        }
       }
+
       expect(store.getState().schema).toBe(before);
       expect(store.getState().canUndo).toBe(false);
       expect(Object.getPrototypeOf(before.layout.nodes)).toBe(Object.prototype);

@@ -19,6 +19,7 @@ const sizeClass: Record<TypeTileSize, { box: string; radius: string }> = {
 /** Значок типа узла на подложке: цвет типа и тот же цвет с альфой 15 %, как на макете. */
 export function TypeTile({ colorToken, icon, size }: TypeTileProps) {
   const { box, radius } = sizeClass[size];
+
   return (
     <span
       className={`grid ${box} shrink-0 place-items-center ${radius}`}

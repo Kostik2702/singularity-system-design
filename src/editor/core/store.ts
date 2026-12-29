@@ -67,10 +67,15 @@ export type ContractsPhase =
 /** The edges whose records the patches of the contracts document touch: its paths are `['edges', edgeId, …]`. */
 function editedEdges(patches: readonly Patch[]): string[] {
   const edges = new Set<string>();
+
   for (const { path } of patches) {
     const [root, edgeId] = path;
-    if (root === 'edges' && typeof edgeId === 'string') edges.add(edgeId);
+
+    if (root === 'edges' && typeof edgeId === 'string') {
+      edges.add(edgeId);
+    }
   }
+
   return [...edges];
 }
 
@@ -83,9 +88,11 @@ export function scopeOf(command: EditorCommand, contractsRedo: readonly Patch[])
   if (isContractCommand(command)) {
     return { kind: 'contracts', edges: editedEdges(contractsRedo) };
   }
+
   if (isLinkedCommand(command) && contractsRedo.length > 0) {
     return { kind: 'reversal', edges: [command.id] };
   }
+
   return { kind: 'schema' };
 }
 
@@ -200,6 +207,7 @@ function pruneSelection(selection: EditorSelection, schema: SchemaFile): EditorS
   const edgeIds = new Set(schema.edges.map((e) => e.id));
   const nodes = [...new Set(selection.nodes)].filter((id) => nodeIds.has(id));
   const edges = [...new Set(selection.edges)].filter((id) => edgeIds.has(id));
+
   return sameIds(nodes, selection.nodes) && sameIds(edges, selection.edges)
     ? selection
     : { nodes, edges };
@@ -218,10 +226,17 @@ export function createEditorStore(
   const knownEdgeIds = new Set<string>();
   let seenEdges: SchemaFile['edges'] | null = null;
   const learnEdges = (next: SchemaFile) => {
-    if (next.edges === seenEdges) return;
+    if (next.edges === seenEdges) {
+      return;
+    }
+
     seenEdges = next.edges;
-    for (const edge of next.edges) knownEdgeIds.add(edge.id);
+
+    for (const edge of next.edges) {
+      knownEdgeIds.add(edge.id);
+    }
   };
+
   learnEdges(schema);
 
   // Identifies the load whose result may still be taken: the begin makes a new one, the cancel and the
@@ -244,6 +259,7 @@ export function createEditorStore(
   ): SchemaFile => {
     const had = new Set<object>(before.edges);
     const returned = after.edges.filter((edge) => !had.has(edge)).map((edge) => edge.id);
+
     return returned.length === 0
       ? after
       : produce(after, (draft) => syncContractCounts(draft, doc, returned));
@@ -273,9 +289,13 @@ export function createEditorStore(
   return createStore<EditorState>()((set, get) => {
     /** Writes the documents that changed and everything derived from the history position in one `set`. */
     const publish = (next: { schema?: SchemaFile; contracts?: ContractsPhase }) => {
-      if (next.schema !== undefined) learnEdges(next.schema);
+      if (next.schema !== undefined) {
+        learnEdges(next.schema);
+      }
+
       set((state) => {
         const nextSchema = next.schema ?? state.schema;
+
         return {
           schema: nextSchema,
           contracts: next.contracts ?? state.contracts,
@@ -296,15 +316,23 @@ export function createEditorStore(
       let next: SchemaFile;
       let redoPatches: Patch[];
       let undoPatches: Patch[];
+
       try {
         [next, redoPatches, undoPatches] = produceWithPatches(base, (draft) =>
           applyCommand(draft, command),
         );
       } catch (error) {
-        if (error instanceof ModelError) return { ok: false, error };
+        if (error instanceof ModelError) {
+          return { ok: false, error };
+        }
+
         throw error;
       }
-      if (redoPatches.length === 0) return { ok: true };
+
+      if (redoPatches.length === 0) {
+        return { ok: true };
+      }
+
       history.record(
         { schema: { undo: packPatches(undoPatches), redo: packPatches(redoPatches) } },
         mergePolicy(command, options),
@@ -312,6 +340,7 @@ export function createEditorStore(
         scopeOf(command, []),
       );
       publish({ schema: next });
+
       return { ok: true };
     };
 
@@ -320,38 +349,51 @@ export function createEditorStore(
       options: DispatchOptions | undefined,
     ): DispatchResult => {
       const { schema: baseSchema, contracts: phase } = get();
+
       if (phase.kind !== 'ready') {
         return {
           ok: false,
           error: new ModelError('contracts_unavailable', 'The contracts are not loaded'),
         };
       }
+
       let nextDoc: ContractsFile;
       let redoDoc: Patch[];
       let undoDoc: Patch[];
+
       try {
         [nextDoc, redoDoc, undoDoc] = produceWithPatches(phase.doc, (draft) =>
           applyContractCommand(draft, baseSchema, command),
         );
       } catch (error) {
-        if (error instanceof ModelError) return { ok: false, error };
+        if (error instanceof ModelError) {
+          return { ok: false, error };
+        }
+
         throw error;
       }
-      if (redoDoc.length === 0) return { ok: true };
+
+      if (redoDoc.length === 0) {
+        return { ok: true };
+      }
+
       const scope = scopeOf(command, redoDoc);
       // the index of the edges of the step follows the list in the document, in the same step
       const [nextSchema, redoSchema, undoSchema] = produceWithPatches(baseSchema, (draft) =>
         syncContractCounts(draft, nextDoc, editedEdges(redoDoc)),
       );
       const parts: PartPatches = { contracts: { undo: undoDoc, redo: redoDoc } };
+
       if (redoSchema.length > 0) {
         parts.schema = { undo: packPatches(undoSchema), redo: packPatches(redoSchema) };
       }
+
       history.record(parts, mergePolicy(command, options), now(), scope);
       publish({
         ...(redoSchema.length > 0 ? { schema: nextSchema } : {}),
         contracts: { kind: 'ready', doc: nextDoc },
       });
+
       return { ok: true };
     };
 
@@ -363,18 +405,21 @@ export function createEditorStore(
      */
     const dispatchLinked = (command: LinkedCommand): DispatchResult => {
       const { schema: baseSchema, contracts: phase } = get();
+
       if (phase.kind !== 'ready') {
         return {
           ok: false,
           error: new ModelError('contracts_unavailable', 'The contracts are not loaded'),
         };
       }
+
       let nextSchema: SchemaFile;
       let redoSchema: Patch[];
       let undoSchema: Patch[];
       let nextDoc: ContractsFile;
       let redoDoc: Patch[];
       let undoDoc: Patch[];
+
       try {
         [nextSchema, redoSchema, undoSchema] = produceWithPatches(baseSchema, (draft) =>
           applyLinkedSchema(draft, command),
@@ -383,31 +428,49 @@ export function createEditorStore(
           applyContractReversal(draft, nextSchema, command),
         );
       } catch (error) {
-        if (error instanceof ModelError) return { ok: false, error };
+        if (error instanceof ModelError) {
+          return { ok: false, error };
+        }
+
         throw error;
       }
+
       const parts: PartPatches = {};
+
       if (redoSchema.length > 0) {
         parts.schema = { undo: packPatches(undoSchema), redo: packPatches(redoSchema) };
       }
-      if (redoDoc.length > 0) parts.contracts = { undo: undoDoc, redo: redoDoc };
-      if (parts.schema === undefined && parts.contracts === undefined) return { ok: true };
+
+      if (redoDoc.length > 0) {
+        parts.contracts = { undo: undoDoc, redo: redoDoc };
+      }
+
+      if (parts.schema === undefined && parts.contracts === undefined) {
+        return { ok: true };
+      }
+
       history.record(parts, null, now(), scopeOf(command, redoDoc));
       publish({
         ...(parts.schema === undefined ? {} : { schema: nextSchema }),
         ...(parts.contracts === undefined ? {} : { contracts: { kind: 'ready', doc: nextDoc } }),
       });
+
       return { ok: true };
     };
 
     /** Applies one side (`undo` or `redo`) of a history entry to the parts it touches. */
     const walk = (entry: PartPatches | null, side: 'undo' | 'redo') => {
-      if (entry === null) return;
+      if (entry === null) {
+        return;
+      }
+
       const { schema: baseSchema, contracts: phase } = get();
       const next: { schema?: SchemaFile; contracts?: ContractsPhase } = {};
+
       if (entry.schema !== undefined) {
         next.schema = applyPatches(baseSchema, unpackPatches(entry.schema[side]));
       }
+
       // A step of the contracts exists only while the document is held: `releaseContracts` refuses then.
       // The history has moved already, so a step that cannot be applied must not pass unnoticed.
       if (entry.contracts !== undefined) {
@@ -416,15 +479,19 @@ export function createEditorStore(
             `A history step of the contracts cannot be applied: the contracts are ${phase.kind}`,
           );
         }
+
         next.contracts = {
           kind: 'ready',
           doc: applyPatches(phase.doc, unpackPatches(entry.contracts[side])),
         };
       }
+
       const held = next.contracts ?? phase;
+
       if (next.schema !== undefined && held.kind === 'ready') {
         next.schema = reconciledReturned(baseSchema, next.schema, held.doc);
       }
+
       publish(next);
     };
 
@@ -456,37 +523,55 @@ export function createEditorStore(
           { nodes: [...selection.nodes], edges: [...selection.edges] },
           state.schema,
         );
+
         if (
           sameIds(next.nodes, state.selection.nodes) &&
           sameIds(next.edges, state.selection.edges)
-        )
+        ) {
           return;
+        }
+
         set({ selection: next });
       },
 
       beginContractsLoad: () => {
         const { contracts: phase } = get();
-        if (phase.kind !== 'unloaded' && phase.kind !== 'blocked') return loadToken;
+
+        if (phase.kind !== 'unloaded' && phase.kind !== 'blocked') {
+          return loadToken;
+        }
+
         loadToken += 1;
         set({ contracts: { kind: 'loading' } });
+
         return loadToken;
       },
 
       cancelContractsLoad: () => {
-        if (get().contracts.kind !== 'loading') return;
+        if (get().contracts.kind !== 'loading') {
+          return;
+        }
+
         loadToken += 1;
         set({ contracts: { kind: 'unloaded' } });
       },
 
       settleContractsLoad: (token, result) => {
         const state = get();
-        if (state.contracts.kind !== 'loading' || token !== loadToken) return;
-        if (result.kind === 'blocked') {
-          set({ contracts: { kind: 'blocked', block: result.block } });
+
+        if (state.contracts.kind !== 'loading' || token !== loadToken) {
           return;
         }
+
+        if (result.kind === 'blocked') {
+          set({ contracts: { kind: 'blocked', block: result.block } });
+
+          return;
+        }
+
         if (result.kind === 'absent') {
           const expected = state.schema.edges.reduce((sum, edge) => sum + contractCount(edge), 0);
+
           if (expected > 0) {
             set({
               contracts: {
@@ -494,21 +579,32 @@ export function createEditorStore(
                 block: { code: 'missing', path: result.path, expected },
               },
             });
+
             return;
           }
         }
+
         const doc =
           result.kind === 'doc'
             ? dropOrphans(result.doc, knownEdgeIds)
             : emptyContractsFile(state.schema.id);
+
         set({ contracts: { kind: 'ready', doc }, schema: reconciled(state.schema, doc) });
       },
 
       releaseContracts: () => {
         const { schema: current, contracts: phase } = get();
-        if (phase.kind !== 'ready') return true;
-        if (history.steps('contracts') > 0 || history.isDirtyPart('contracts')) return false;
+
+        if (phase.kind !== 'ready') {
+          return true;
+        }
+
+        if (history.steps('contracts') > 0 || history.isDirtyPart('contracts')) {
+          return false;
+        }
+
         set({ contracts: { kind: 'unloaded' }, schema: reconciled(current, phase.doc) });
+
         return true;
       },
 
@@ -516,6 +612,7 @@ export function createEditorStore(
         history.markSaved(part);
         const { isDirty, schemaDirty, contractsDirty, linkedUnsaved, linkedHalfSaved } =
           positions();
+
         set({ isDirty, schemaDirty, contractsDirty, linkedUnsaved, linkedHalfSaved });
       },
 
@@ -527,6 +624,7 @@ export function createEditorStore(
         history.markLinkedWritten(part, mark, recordFailed);
         const { isDirty, schemaDirty, contractsDirty, linkedUnsaved, linkedHalfSaved } =
           positions();
+
         set({ isDirty, schemaDirty, contractsDirty, linkedUnsaved, linkedHalfSaved });
       },
 

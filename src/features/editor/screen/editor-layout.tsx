@@ -22,6 +22,7 @@ const Frame = createContext<HTMLElement | null>(null);
  */
 export function EditorFrame({ left, children }: { left?: ReactNode; children: ReactNode }) {
   const [frame, setFrame] = useState<HTMLElement | null>(null);
+
   return (
     <div ref={setFrame} className="flex h-screen flex-col bg-canvas text-body text-text">
       {/* a change of the schema waits for a button pressed here (project-session.ts) */}
@@ -60,8 +61,9 @@ export function EditorLayout({
       )}
     </>
   );
+
   // inside `EditorFrame`: its left column is there already
-  if (frame !== null)
+  if (frame !== null) {
     return (
       <>
         {createPortal(top, frame.firstElementChild!)}
@@ -69,6 +71,8 @@ export function EditorLayout({
         {createPortal(bottom, frame.lastElementChild!)}
       </>
     );
+  }
+
   return (
     <div className="flex h-screen flex-col bg-canvas text-body text-text">
       {top}

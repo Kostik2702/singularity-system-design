@@ -27,6 +27,7 @@ const SENTINEL = '\u0001';
 /** Путь в тексте - моно, переносится в любом месте и выделяется для копирования. */
 function withPath(text: string, path: string): ReactNode {
   const parts = text.split(SENTINEL);
+
   return parts.map((part, i) => (
     <span key={i}>
       {part}
@@ -44,8 +45,14 @@ const mainT = (t: T): TFunction =>
 
 /** Переведённая причина повреждения; без причины - undefined. Корень файла - текст без скобок. */
 function corruptReasonText(reason: CorruptReason | undefined, t: T): string | undefined {
-  if (reason === undefined) return undefined;
-  if (reason.kind === 'json') return t('blocked.detail.json', { line: reason.line });
+  if (reason === undefined) {
+    return undefined;
+  }
+
+  if (reason.kind === 'json') {
+    return t('blocked.detail.json', { line: reason.line });
+  }
+
   return reason.at === ''
     ? t('blocked.detail.shapeRoot')
     : t('blocked.detail.shape', { at: reason.at });
@@ -81,26 +88,45 @@ export function BlockedPanel({
   const params: Record<string, unknown> = { path: SENTINEL };
   let key = `blocked.${block.code}.text`;
   let titleKey = `blocked.${block.code}.title`;
-  if (block.code === 'missing') params['count'] = block.expected;
-  if (block.code === 'conflict') params['owner'] = ownerName ?? block.ownerId;
+
+  if (block.code === 'missing') {
+    params['count'] = block.expected;
+  }
+
+  if (block.code === 'conflict') {
+    params['owner'] = ownerName ?? block.ownerId;
+  }
+
   if (block.code === 'foreign') {
     // id человеку ничего не говорит, а название в project.json может быть и пустым
     const owner = ownerName?.trim();
-    if (owner) params['owner'] = owner;
-    else key = 'blocked.foreign.textNoOwner';
+
+    if (owner) {
+      params['owner'] = owner;
+    } else {
+      key = 'blocked.foreign.textNoOwner';
+    }
   }
+
   if (block.code === 'conflict' && block.clash === 'contracts' && block.ownerFile !== undefined) {
     // общий файл контрактов: свои тексты, в них имя файла схемы-двойника без папки
     params['file'] = block.ownerFile.split('/').pop();
     key = 'blocked.conflict.textContracts';
     titleKey = 'blocked.conflict.titleContracts';
   }
+
   if (block.code === 'corrupt') {
     const detail = corruptReasonText(block.reason, t);
-    if (detail === undefined) key = 'blocked.corrupt.textNoDetail';
-    else params['detail'] = detail;
+
+    if (detail === undefined) {
+      key = 'blocked.corrupt.textNoDetail';
+    } else {
+      params['detail'] = detail;
+    }
   }
+
   const body = withPath(t(key, params), block.path);
+
   return (
     <Notice
       view="panel"
@@ -117,7 +143,9 @@ export function BlockedPanel({
               data-focus="retry"
               aria-disabled={retrying || undefined}
               onClick={() => {
-                if (!retrying) onRetry();
+                if (!retrying) {
+                  onRetry();
+                }
               }}
             >
               {retrying ? t('blocked.retrying') : t('blocked.retry')}
@@ -127,7 +155,9 @@ export function BlockedPanel({
             <Dialog
               open={confirm}
               onOpenChange={(next) => {
-                if (!retrying) setConfirm(next);
+                if (!retrying) {
+                  setConfirm(next);
+                }
               }}
               trigger={
                 <Button

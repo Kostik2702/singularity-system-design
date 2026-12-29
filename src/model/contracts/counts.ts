@@ -18,12 +18,19 @@ export function syncContractCounts(
   // after the recipe changed the list (insert, delete, reorder) it is the list as it stands, so indexes agree.
   const edges = draft.edges;
   const ids = only !== null && isDraft(edges) ? current(edges) : edges;
+
   for (let i = 0; i < edges.length; i += 1) {
-    if (only !== null && !only.has(ids[i]!.id)) continue;
+    if (only !== null && !only.has(ids[i]!.id)) {
+      continue;
+    }
+
     const edge = edges[i]!;
     const n = contractsOf(contracts, edge.id).length;
+
     if (n === 0) {
-      if ('contractCount' in edge) delete edge.contractCount;
+      if ('contractCount' in edge) {
+        delete edge.contractCount;
+      }
     } else if (edge.contractCount !== n) {
       edge.contractCount = n;
     }

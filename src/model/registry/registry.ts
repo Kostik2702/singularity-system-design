@@ -80,8 +80,12 @@ export function isEdgeTypeKey(key: string): key is EdgeTypeKey {
 
 /** Описание типа узла; незнакомый ключ даёт обобщённое описание, не ошибку. */
 export function getNodeType(key: string): NodeTypeDef {
-  if (isNodeTypeKey(key)) return NODE_DEFS[key];
+  if (isNodeTypeKey(key)) {
+    return NODE_DEFS[key];
+  }
+
   const { icon, colorToken } = NODE_DEFS.external;
+
   return Object.freeze({
     key,
     label: key,
@@ -100,7 +104,11 @@ export function edgeArrow(key: string): '↔' | '→' {
 
 /** Описание типа связи; незнакомый ключ даёт вид generic с label, равным ключу. */
 export function getEdgeType(key: string): EdgeTypeDef {
-  if (isEdgeTypeKey(key)) return EDGE_DEFS[key];
+  if (isEdgeTypeKey(key)) {
+    return EDGE_DEFS[key];
+  }
+
   const { line, arrows } = EDGE_DEFS.generic;
+
   return Object.freeze({ key, label: key, line, arrows, fields: Object.freeze([]) });
 }

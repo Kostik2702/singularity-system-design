@@ -12,6 +12,7 @@ type Store = ReturnType<typeof createEditorStore>;
 const reverse = (store: Store) => {
   expect(store.getState().dispatch({ type: 'reverseEdge', id: 'in' })).toEqual({ ok: true });
 };
+
 const renameSchema = (store: Store, name: string) =>
   store.getState().dispatch({ type: 'renameSchema', name });
 const editContracts = (store: Store, title: string) =>
@@ -42,6 +43,7 @@ function saves() {
         }),
     );
   const last = () => calls[calls.length - 1]!;
+
   return {
     saveSchema: make('schema'),
     saveContracts: make('contracts'),
@@ -63,12 +65,14 @@ function setup() {
     saveContracts: fn.saveContracts,
   });
   const afterWrite = vi.fn();
+
   return { store, fn, writer, afterWrite };
 }
 
 describe('a linked step: the contracts first, the schema only after them', () => {
   it('writes the contracts, then the schema, and marks both saved', async () => {
     const { store, fn, writer, afterWrite } = setup();
+
     reverse(store);
     expect(store.getState().linkedUnsaved).toBe(true);
 
@@ -92,6 +96,7 @@ describe('a linked step: the contracts first, the schema only after them', () =>
 
   it('a refused contracts write: the schema is not called, stays dirty, the error is that of the contracts', async () => {
     const { store, fn, writer, afterWrite } = setup();
+
     reverse(store);
 
     writer.start(afterWrite);
@@ -111,6 +116,7 @@ describe('a linked step: the contracts first, the schema only after them', () =>
 
   it('the repeat goes the contracts, then the schema again', async () => {
     const { store, fn, writer, afterWrite } = setup();
+
     reverse(store);
     writer.start(afterWrite);
     fn.fail('disk full');
@@ -129,6 +135,7 @@ describe('a linked step: the contracts first, the schema only after them', () =>
 
   it('a manifest that cannot be read refuses the contracts: not a byte of either part', async () => {
     const { store, fn, writer, afterWrite } = setup();
+
     reverse(store);
 
     writer.start(afterWrite);
@@ -142,6 +149,7 @@ describe('a linked step: the contracts first, the schema only after them', () =>
 
   it('contracts written, schema refused: the contracts are saved, the schema is not, half is saved until the schema is written', async () => {
     const { store, fn, writer, afterWrite } = setup();
+
     reverse(store);
 
     writer.start(afterWrite);
@@ -173,6 +181,7 @@ describe('a linked step: the contracts first, the schema only after them', () =>
 
   it('the schema edits made after the reversal wait for it and are written with it', async () => {
     const { store, fn, writer, afterWrite } = setup();
+
     reverse(store);
     renameSchema(store, 'R2');
     const schema = store.getState().schema;
@@ -187,6 +196,7 @@ describe('a linked step: the contracts first, the schema only after them', () =>
 
   it('a contracts edit during the contracts write: the schema waits for the next cycle, which writes the contracts first', async () => {
     const { store, fn, writer, afterWrite } = setup();
+
     reverse(store);
 
     writer.start(afterWrite);
@@ -209,6 +219,7 @@ describe('a linked step: the contracts first, the schema only after them', () =>
 
   it('a schema edit during the schema write: the schema is not marked saved, the disk is stale', async () => {
     const { store, fn, writer, afterWrite } = setup();
+
     reverse(store);
 
     writer.start(afterWrite);
@@ -227,6 +238,7 @@ describe('a linked step: the contracts first, the schema only after them', () =>
 describe('what the disk holds is known to the store (С-27)', () => {
   it('F2: the reversal undone during the contracts write: the disk holds it, linkedHalfSaved is set until the next cycle', async () => {
     const { store, fn, writer, afterWrite } = setup();
+
     reverse(store);
 
     writer.start(afterWrite);
@@ -253,6 +265,7 @@ describe('what the disk holds is known to the store (С-27)', () => {
 
   it('F2: a contracts edit during the contracts write also leaves linkedHalfSaved set', async () => {
     const { store, fn, writer, afterWrite } = setup();
+
     reverse(store);
     writer.start(afterWrite);
     editContracts(store, 'Edited');
@@ -263,6 +276,7 @@ describe('what the disk holds is known to the store (С-27)', () => {
 
   it('F2: without a reversal nothing is half saved after an edit during the write', async () => {
     const { store, fn, writer, afterWrite } = setup();
+
     editContracts(store, 'One');
     writer.start(afterWrite);
     editContracts(store, 'Two');
@@ -273,6 +287,7 @@ describe('what the disk holds is known to the store (С-27)', () => {
 
   it('F1: the contracts file written and only the stamp failed: half saved, the schema not written, the stamp repeated by the next cycle', async () => {
     const { store, fn, writer, afterWrite } = setup();
+
     reverse(store);
 
     writer.start(afterWrite);
@@ -304,6 +319,7 @@ describe('what the disk holds is known to the store (С-27)', () => {
 
   it('F1: a refusal that wrote nothing (no contractsWritten) leaves linkedHalfSaved unset', async () => {
     const { store, fn, writer, afterWrite } = setup();
+
     reverse(store);
     writer.start(afterWrite);
     fn.calls[0]!.reject(Object.assign(new Error('refused'), { contractsWritten: false }));
@@ -324,6 +340,7 @@ describe('what the disk holds is known to the store (С-27)', () => {
         disk.schema = 'S1';
       },
     });
+
     reverse(store);
 
     writer.start(vi.fn());
@@ -337,6 +354,7 @@ describe('what the disk holds is known to the store (С-27)', () => {
 describe('a cycle begun before the reversal', () => {
   it('a reversal during the schema write: the contracts are not written in this cycle, the next goes contracts first', async () => {
     const { store, fn, writer, afterWrite } = setup();
+
     renameSchema(store, 'R1');
     editContracts(store, 'Edited');
     expect(store.getState().linkedUnsaved).toBe(false);
@@ -370,6 +388,7 @@ describe('a cycle begun before the reversal', () => {
 
   it('with no reversal the old order stays: the schema, then the contracts of the same cycle', async () => {
     const { store, fn, writer, afterWrite } = setup();
+
     renameSchema(store, 'R1');
     writer.start(afterWrite);
     editContracts(store, 'Edited');
@@ -382,6 +401,7 @@ describe('a cycle begun before the reversal', () => {
 
   it('a failed schema does not stop the contracts when nothing is linked', async () => {
     const { store, fn, writer, afterWrite } = setup();
+
     renameSchema(store, 'R1');
     editContracts(store, 'Edited');
 
@@ -401,6 +421,7 @@ describe('the part follows the disk after a write whose stamp failed (F5, F6)', 
 
   it('F5: a reversal written, the stamp failed, the reversal undone: the next save writes the contracts back', async () => {
     const dir = await fsp.mkdtemp(path.join(tmpdir(), 'ssd729-f5-'));
+
     try {
       const sFile = path.join(dir, 'schema.json');
       const cFile = path.join(dir, 'schema.contracts.json');
@@ -416,11 +437,15 @@ describe('the part follows the disk after a write whose stamp failed (F5, F6)', 
         saveContracts: async (doc) => {
           calls.push('contracts');
           await fsp.writeFile(cFile, JSON.stringify(doc));
-          if (failStamp) throw stampFailure();
+
+          if (failStamp) {
+            throw stampFailure();
+          }
         },
       });
       // the disk before the reversal: the pair as the store holds it
       const state0 = store.getState();
+
       await fsp.writeFile(sFile, JSON.stringify(state0.schema));
       await fsp.writeFile(cFile, JSON.stringify((state0.contracts as { doc: unknown }).doc));
       const s0 = await fsp.readFile(sFile, 'utf8');
@@ -432,11 +457,13 @@ describe('the part follows the disk after a write whose stamp failed (F5, F6)', 
         const c = JSON.parse(await fsp.readFile(cFile, 'utf8')) as {
           edges: Record<string, { direction?: string }[]>;
         };
+
         return {
           from: s.edges.find((e) => e.id === 'in')!.from.node,
           dir: c.edges.in![0]!.direction,
         };
       };
+
       const before = await direction();
 
       reverse(store);
@@ -477,6 +504,7 @@ describe('the part follows the disk after a write whose stamp failed (F5, F6)', 
 
   it('F5: the reversal undone during the write whose stamp then failed: the part is dirty, the next cycle writes it back', async () => {
     const { store, fn, writer, afterWrite } = setup();
+
     reverse(store);
     writer.start(afterWrite);
     store.getState().undo();
@@ -500,6 +528,7 @@ describe('the part follows the disk after a write whose stamp failed (F5, F6)', 
 
   it('after the stamp failed and no undo the part stays dirty: the next save repeats the contracts and then writes the schema', async () => {
     const { store, fn, writer, afterWrite } = setup();
+
     reverse(store);
     writer.start(afterWrite);
     fn.calls[0]!.reject(stampFailure());
@@ -517,6 +546,7 @@ describe('the part follows the disk after a write whose stamp failed (F5, F6)', 
 
   it('a refusal that wrote nothing does not move the saved position: an undo leaves the part clean', async () => {
     const { store, fn, writer, afterWrite } = setup();
+
     reverse(store);
     writer.start(afterWrite);
     fn.calls[0]!.reject(Object.assign(new Error('refused'), { contractsWritten: false }));
@@ -527,6 +557,7 @@ describe('the part follows the disk after a write whose stamp failed (F5, F6)', 
 
   it('F6: the schema replaced during the contracts write that then failed after the file: the new schema has no linked flags', async () => {
     const { store, fn, writer, afterWrite } = setup();
+
     reverse(store);
     writer.start(afterWrite);
     store.getState().replaceSchema({ ...contractsSchema(), name: 'Other' });
@@ -555,7 +586,11 @@ describe('the saved halves of a linked step on a real disk, in either direction 
       store,
       saveSchema: async (schema) => {
         calls.push('schema');
-        if (fail.schema) throw new Error('schema refused');
+
+        if (fail.schema) {
+          throw new Error('schema refused');
+        }
+
         await fsp.writeFile(sFile, JSON.stringify(schema));
       },
       saveContracts: async (doc) => {
@@ -564,6 +599,7 @@ describe('the saved halves of a linked step on a real disk, in either direction 
       },
     });
     const state0 = store.getState();
+
     await fsp.writeFile(sFile, JSON.stringify(state0.schema));
     await fsp.writeFile(cFile, JSON.stringify((state0.contracts as { doc: unknown }).doc));
     const pair = async (): Promise<Pair> => {
@@ -573,25 +609,32 @@ describe('the saved halves of a linked step on a real disk, in either direction 
       const c = JSON.parse(await fsp.readFile(cFile, 'utf8')) as {
         edges: Record<string, { direction?: string }[]>;
       };
+
       return {
         from: s.edges.find((e) => e.id === 'in')!.from.node,
         dir: c.edges.in![0]!.direction,
       };
     };
+
     const save = async () => {
       writer.start(vi.fn());
+
       return writer.inFlight;
     };
+
     return { dir, store, fail, calls, pair, save };
   }
 
   it('a saved reversal undone, the contracts written back, the schema refused: half saved, the leave is not offered; the next save writes the schema', async () => {
     const h = await harness('ssd743-m5-');
+
     try {
       const forward = await h.pair();
+
       reverse(h.store);
       await expect(h.save()).resolves.toBe(true);
       const reversed = await h.pair();
+
       expect(reversed).not.toEqual(forward);
       expect(h.store.getState().linkedHalfSaved).toBe(false);
 
@@ -601,6 +644,7 @@ describe('the saved halves of a linked step on a real disk, in either direction 
       await expect(h.save()).resolves.toBe(false);
       expect(h.calls).toEqual(['contracts', 'schema']);
       const split = await h.pair();
+
       expect(split.dir).toBe(forward.dir);
       expect(split.from).toBe(reversed.from);
       expect(h.store.getState()).toMatchObject({ linkedHalfSaved: true, linkedUnsaved: true });
@@ -622,6 +666,7 @@ describe('the saved halves of a linked step on a real disk, in either direction 
 
   it('a reversal, a save, an undo, a save (both succeed): never half saved', async () => {
     const h = await harness('ssd743-clean-');
+
     try {
       reverse(h.store);
       await expect(h.save()).resolves.toBe(true);
@@ -637,6 +682,7 @@ describe('the saved halves of a linked step on a real disk, in either direction 
 
   it('a step of the schema alone never sets it, and replacing the schema clears it', async () => {
     const h = await harness('ssd743-reset-');
+
     try {
       renameSchema(h.store, 'Renamed');
       await expect(h.save()).resolves.toBe(true);
@@ -677,6 +723,7 @@ describe('the persistence over a linked step', () => {
       saveContracts: fn.saveContracts,
       getAutosave: () => true,
     });
+
     reverse(store);
     await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
     expect(fn.log).toEqual(['contracts']);
@@ -687,6 +734,7 @@ describe('the persistence over a linked step', () => {
     expect(fn.saveSchema).not.toHaveBeenCalled();
 
     const saving = p.save();
+
     expect(fn.log).toEqual(['contracts', 'contracts']);
     fn.finish();
     await vi.advanceTimersByTimeAsync(0);
@@ -708,6 +756,7 @@ describe('the persistence over a linked step', () => {
       saveContracts: fn.saveContracts,
       getAutosave: () => true,
     });
+
     renameSchema(store, 'R1');
     editContracts(store, 'Edited');
     await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);

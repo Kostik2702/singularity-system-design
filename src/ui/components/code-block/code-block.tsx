@@ -32,8 +32,12 @@ type Feedback = 'copied' | 'failed' | null;
 /** Запись в буфер; отказ (или отсутствие буфера) - false, не исключение. */
 async function copyToClipboard(code: string): Promise<boolean> {
   try {
-    if (!navigator.clipboard) return false;
+    if (!navigator.clipboard) {
+      return false;
+    }
+
     await navigator.clipboard.writeText(code);
+
     return true;
   } catch {
     return false;
@@ -72,9 +76,11 @@ export function CodeBlock({
   const [feedback, setFeedback] = useState<Feedback>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const alive = useRef(true);
+
   // Размонтирование гасит таймер и позднее решение промиса записи.
   useEffect(() => {
     alive.current = true;
+
     return () => {
       alive.current = false;
       clearTimeout(timer.current);
@@ -86,17 +92,27 @@ export function CodeBlock({
     setFeedback(next);
     timer.current = setTimeout(() => setFeedback(null), FEEDBACK_MS);
   };
+
   const copy = () => {
     if (onCopy) {
       onCopy(code);
+
       return;
     }
+
     void copyToClipboard(code).then((ok) => {
-      if (!alive.current) return;
+      if (!alive.current) {
+        return;
+      }
+
       const text = ok ? copiedLabel : copyFailedLabel;
-      if (text) show(ok ? 'copied' : 'failed');
+
+      if (text) {
+        show(ok ? 'copied' : 'failed');
+      }
     });
   };
+
   const message = feedbackText(feedback, copiedLabel, copyFailedLabel);
 
   return (

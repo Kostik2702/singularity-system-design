@@ -49,6 +49,7 @@ describe('CONTRACT_FORM_WRITE_KEYS', () => {
     '%s: the tuple is the key set of the Zod schema, in its order',
     (form) => {
       const keys = Object.keys(FORM_SCHEMAS[form].shape);
+
       expect([...CONTRACT_FORM_WRITE_KEYS[form]].sort()).toEqual([...keys].sort());
       // the write order is the declared order: common keys first, then the keys of the form
       expect([...CONTRACT_FORM_WRITE_KEYS[form]]).toEqual(keys);
@@ -59,6 +60,7 @@ describe('CONTRACT_FORM_WRITE_KEYS', () => {
   it('has no repeated key in any tuple', () => {
     for (const form of CONTRACT_FORM_KEYS) {
       const keys = CONTRACT_FORM_WRITE_KEYS[form];
+
       expect(new Set(keys).size, form).toBe(keys.length);
     }
   });
@@ -84,6 +86,7 @@ describe('CONTRACT_PART_KEYS', () => {
     '%s: the tuple is the key set of the Zod schema, in its order',
     (part) => {
       const keys = Object.keys(PART_SCHEMAS[part].shape);
+
       expect([...CONTRACT_PART_KEYS[part]].sort()).toEqual([...keys].sort());
       expect([...CONTRACT_PART_KEYS[part]]).toEqual(keys);
     },

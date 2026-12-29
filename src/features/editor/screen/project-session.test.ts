@@ -27,15 +27,25 @@ const holdSchemaFile = (storage: ScriptedStorage) =>
 async function setup({ autosave = false, schemas = ['Alpha', 'Beta'], started = true } = {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
   const created = await createProject(storage, '/p', 'Chat', { now: NOW });
-  if (!created.ok) throw new Error('setup');
+
+  if (!created.ok) {
+    throw new Error('setup');
+  }
+
   let project: Project = created.value;
   const ids: string[] = [];
+
   for (const name of schemas) {
     const next = await createSchema(storage, project, name, { now: NOW });
-    if (!next.ok) throw new Error('setup');
+
+    if (!next.ok) {
+      throw new Error('setup');
+    }
+
     project = next.value.project;
     ids.push(next.value.schema.id);
   }
+
   const onLeave = vi.fn();
   const session = createProjectSession({
     storage,
@@ -43,53 +53,83 @@ async function setup({ autosave = false, schemas = ['Alpha', 'Beta'], started = 
     getAutosave: () => autosave,
     onLeave,
   });
+
   if (started) {
     session.start();
     await settleAll();
   }
+
   /** The project as the disk holds it: the manifest and the schema files it lists. */
   const onDisk = async () => {
     const opened = await openProject(storage, project.dir);
-    if (!opened.ok) throw new Error('reopen');
+
+    if (!opened.ok) {
+      throw new Error('reopen');
+    }
+
     const files: { id: string; entry: string; inFile: string }[] = [];
+
     for (const entry of opened.value.manifest.schemas) {
       const loaded = await loadSchema(storage, opened.value, entry.id);
-      if (!loaded.ok) throw new Error('reload');
+
+      if (!loaded.ok) {
+        throw new Error('reload');
+      }
+
       files.push({ id: entry.id, entry: entry.name, inFile: loaded.value.name });
     }
+
     return files;
   };
+
   /** The ids of the nodes in the schema file as the disk holds it. */
   const nodesOnDisk = async (id: string) => {
     const opened = await openProject(storage, project.dir);
-    if (!opened.ok) throw new Error('reopen');
+
+    if (!opened.ok) {
+      throw new Error('reopen');
+    }
+
     const loaded = await loadSchema(storage, opened.value, id);
-    if (!loaded.ok) throw new Error('reload');
+
+    if (!loaded.ok) {
+      throw new Error('reload');
+    }
+
     return loaded.value.nodes.map((n) => n.id);
   };
+
   /** What the close guard of the window does first: waits for `flush` of the registered work. */
   const requestClose = (target: ProjectSession = session) => {
     let done = false;
     const result = target.unsavedWork.flush().then(() => {
       done = true;
     });
+
     return { result, settled: () => done };
   };
+
   return { storage, session, ids, onLeave, onDisk, nodesOnDisk, requestClose };
 }
 
 const state = (session: ProjectSession) => session.getSnapshot();
 const opened = (session: ProjectSession) => {
   const current = state(session).session;
-  if (current === null) throw new Error('no open schema');
+
+  if (current === null) {
+    throw new Error('no open schema');
+  }
+
   return current;
 };
+
 const edit = (session: ProjectSession, name: string) =>
   opened(session).store.getState().dispatch({ type: 'renameSchema', name });
 
 describe('state and subscription', () => {
   it('before start: loading while the project has schemas, nothing open', async () => {
     const { session } = await setup({ started: false });
+
     expect(state(session)).toMatchObject({
       loading: true,
       session: null,
@@ -100,6 +140,7 @@ describe('state and subscription', () => {
 
   it('start opens the first schema and ends loading', async () => {
     const { session, ids } = await setup();
+
     expect(state(session).loading).toBe(false);
     expect(opened(session).schemaId).toBe(ids[0]);
   });
@@ -107,6 +148,7 @@ describe('state and subscription', () => {
   it('a project without schemas: not loading, start opens nothing and tells nobody', async () => {
     const { session } = await setup({ schemas: [], started: false });
     const listener = vi.fn();
+
     session.subscribe(listener);
     expect(state(session).loading).toBe(false);
 
@@ -120,11 +162,13 @@ describe('state and subscription', () => {
   it('the snapshot keeps its identity until something changes, then it is a new object', async () => {
     const { session } = await setup();
     const before = state(session);
+
     expect(session.getSnapshot()).toBe(before);
 
     session.report({ kind: 'settings' });
 
     const after = state(session);
+
     expect(after).not.toBe(before);
     expect(after.notice).toEqual({ kind: 'settings' });
     expect(after.session).toBe(before.session);
@@ -146,6 +190,7 @@ describe('state and subscription', () => {
   it('report with the notice already shown is no change', async () => {
     const { session } = await setup();
     const listener = vi.fn();
+
     session.subscribe(listener);
     session.report(null);
     expect(listener).not.toHaveBeenCalled();
@@ -153,6 +198,7 @@ describe('state and subscription', () => {
 
   it('a schema that cannot be read: a load notice, not loading, nothing open', async () => {
     const { storage, session } = await setup({ started: false });
+
     storage.failOn('readText', (path) => path.includes('/schemas/'));
 
     session.start();
@@ -168,6 +214,7 @@ describe('select', () => {
     const { session, ids, onDisk } = await setup();
     const first = opened(session);
     const dispose = vi.spyOn(first.persistence, 'dispose');
+
     edit(session, 'Edited');
     expect(first.persistence.hasUnsavedChanges()).toBe(true);
 
@@ -176,6 +223,7 @@ describe('select', () => {
     await settleAll();
 
     const second = opened(session);
+
     expect(second.schemaId).toBe(ids[1]);
     expect(second.key).not.toBe(first.key);
     expect(dispose).toHaveBeenCalledTimes(1);
@@ -187,6 +235,7 @@ describe('select', () => {
   it('the open schema again: nothing happens', async () => {
     const { session, ids } = await setup();
     const before = state(session);
+
     session.select(ids[0]!);
     await settleAll();
     expect(opened(session)).toBe(before.session);
@@ -196,6 +245,7 @@ describe('select', () => {
   it('a save that fails keeps the schema open, with the unsaved notice', async () => {
     const { storage, session, ids } = await setup();
     const first = opened(session);
+
     edit(session, 'Edited');
     storage.failOn('writeText', () => true, Infinity);
 
@@ -212,6 +262,7 @@ describe('select', () => {
   it('a switch that cannot read the other schema keeps the open one and reports the load', async () => {
     const { storage, session, ids } = await setup();
     const first = opened(session);
+
     storage.failOn('readText', (path) => path.includes('/schemas/'));
 
     session.select(ids[1]!);
@@ -225,6 +276,7 @@ describe('select', () => {
 describe('the exclusive operation', () => {
   it('while one runs the state is busy, its notice is cleared, a creation is ignored, the rest waits (SSD-949, G-5)', async () => {
     const { storage, session, ids, onLeave } = await setup();
+
     session.report({ kind: 'settings' });
     edit(session, 'Edited');
     const file = holdSchemaFile(storage);
@@ -251,6 +303,7 @@ describe('the exclusive operation', () => {
 
   it('a new command is taken again after the operation has ended, also after a failed one', async () => {
     const { storage, session, ids } = await setup();
+
     vi.spyOn(storage, 'readText').mockRejectedValueOnce(new Error('disk gone'));
     session.rename(ids[0]!, 'Gamma');
     await settleAll();
@@ -264,6 +317,7 @@ describe('the exclusive operation', () => {
 
   it('busy is set also when the notice was already empty: the second command meanwhile is ignored', async () => {
     const { storage, session, ids, onDisk } = await setup();
+
     expect(state(session).notice).toBeNull();
     edit(session, 'Edited');
     const file = holdSchemaFile(storage);
@@ -283,6 +337,7 @@ describe('the exclusive operation', () => {
 
   it('create twice in one tick makes one schema', async () => {
     const { session, onDisk } = await setup();
+
     session.create('Gamma');
     session.create('Gamma');
     await settleAll();
@@ -293,6 +348,7 @@ describe('the exclusive operation', () => {
 
   it('control: create, wait, create again makes two, the second is not ignored once the first ended', async () => {
     const { session, onDisk } = await setup();
+
     session.create('Gamma');
     await session.unsavedWork.flush();
     session.create('Delta');
@@ -312,6 +368,7 @@ describe('a way out asked while a name is being written', () => {
     const { storage, session, ids, onDisk } = await setup();
     const file = holdSchemaFile(storage);
     const creating = session.create('Gamma');
+
     await file.reached;
 
     session.select(ids[1]!);
@@ -331,6 +388,7 @@ describe('a way out asked while a name is being written', () => {
     const { storage, session, ids, onDisk } = await setup();
     const file = holdSchemaFile(storage);
     const creating = session.create('Gamma');
+
     await file.reached;
 
     session.select(ids[0]!); // the open one: the create is about to replace it
@@ -348,6 +406,7 @@ describe('a way out asked while a name is being written', () => {
     const first = opened(session);
     const file = holdSchemaFile(storage);
     const renaming = session.rename(ids[0]!, 'Gamma');
+
     await file.reached;
 
     session.select(ids[0]!);
@@ -363,6 +422,7 @@ describe('a way out asked while a name is being written', () => {
     const { storage, session, onLeave, onDisk } = await setup();
     const file = holdSchemaFile(storage);
     const creating = session.create('Gamma');
+
     await file.reached;
 
     session.leave();
@@ -379,9 +439,11 @@ describe('a way out asked while a name is being written', () => {
 
   it('a click during the save of the schema that create leaves is postponed as well', async () => {
     const { storage, session, onLeave } = await setup({ autosave: true });
+
     edit(session, 'Edited');
     const file = holdSchemaFile(storage); // the quiet save of the open schema, before the creation
     const creating = session.create('Gamma');
+
     await file.reached;
 
     session.leave();
@@ -397,6 +459,7 @@ describe('a way out asked while a name is being written', () => {
     const { storage, session, ids, onLeave, onDisk } = await setup();
     const file = holdSchemaFile(storage);
     const renaming = session.rename(ids[0]!, 'Gamma');
+
     await file.reached;
 
     session.select(ids[1]!);
@@ -409,6 +472,7 @@ describe('a way out asked while a name is being written', () => {
 
     const again = holdSchemaFile(storage);
     const second = session.rename(ids[1]!, 'Delta');
+
     await again.reached;
     session.leave();
     expect(onLeave).not.toHaveBeenCalled();
@@ -422,12 +486,14 @@ describe('a way out asked while a name is being written', () => {
     const { storage, session, ids, onLeave } = await setup();
     const file = holdSchemaFile(storage);
     const creating = session.create('Gamma');
+
     await file.reached;
 
     session.select(ids[1]!);
     session.leave();
     file.fail();
     const result = await creating;
+
     await settleAll();
 
     expect(result.ok).toBe(false);
@@ -444,6 +510,7 @@ describe('a way out asked while a name is being written', () => {
     const { storage, session, ids } = await setup();
     const file = holdSchemaFile(storage);
     const renaming = session.rename(ids[1]!, 'Gamma');
+
     await file.reached;
 
     session.select(ids[1]!);
@@ -457,11 +524,14 @@ describe('a way out asked while a name is being written', () => {
 
   it('a create that is refused after "Save" could not save: no way out afterwards', async () => {
     const { storage, session, ids, onLeave } = await setup();
+
     edit(session, 'Edited');
     const creating = session.create('Gamma');
+
     await settleAll();
     expect(state(session).leaveQuestion).not.toBeNull();
     const file = holdSchemaFile(storage);
+
     session.answerLeave('save');
     await file.reached;
 
@@ -480,6 +550,7 @@ describe('a way out asked while a name is being written', () => {
     const { storage, session, ids, onLeave } = await setup({ schemas: ['Alpha', 'Beta', 'Gamma'] });
     const file = holdSchemaFile(storage);
     const creating = session.create('Delta');
+
     await file.reached;
     const logged = storage.log.length;
 
@@ -493,9 +564,11 @@ describe('a way out asked while a name is being written', () => {
     expect(opened(session).schemaId).toBe(ids[2]);
     const readsOf = (id: string) => {
       const file = state(session).project.manifest.schemas.find((e) => e.id === id)?.file ?? '';
+
       return storage.log.slice(logged).filter((c) => c.op === 'readText' && c.path.endsWith(file))
         .length;
     };
+
     expect(readsOf(ids[2]!)).toBe(1);
     expect(readsOf(ids[1]!)).toBe(0);
     expect(onLeave).not.toHaveBeenCalled();
@@ -505,6 +578,7 @@ describe('a way out asked while a name is being written', () => {
     const { storage, session, ids, onLeave } = await setup();
     const file = holdSchemaFile(storage);
     const creating = session.create('Gamma');
+
     await file.reached;
 
     session.leave();
@@ -522,6 +596,7 @@ describe('a way out asked while a name is being written', () => {
     const { storage, session, ids, onLeave } = await setup();
     const file = holdSchemaFile(storage);
     const renaming = session.rename(ids[1]!, 'Gamma');
+
     await file.reached;
     edit(session, 'Edited'); // autosave is off: leaving the open schema now has to ask
 
@@ -542,6 +617,7 @@ describe('a way out asked while a name is being written', () => {
     const { storage, session, ids, onLeave } = await setup();
     const file = holdSchemaFile(storage);
     const creating = session.create('Gamma');
+
     await file.reached;
 
     session.select(ids[1]!);
@@ -558,6 +634,7 @@ describe('a way out asked while a name is being written', () => {
     const { storage, session, ids, onLeave } = await setup({ schemas: ['Alpha', 'Beta', 'Gamma'] });
     const file = holdManifest(storage);
     const removing = session.remove(ids[2]!);
+
     await file.reached;
 
     session.leave();
@@ -573,6 +650,7 @@ describe('a way out asked while a name is being written', () => {
 
   it('control: a write that has ended postpones nothing, a later way out runs at once', async () => {
     const { session, ids } = await setup();
+
     await session.create('Gamma');
     session.select(ids[1]!);
     await settleAll();
@@ -586,6 +664,7 @@ describe('a way out asked while a name is being written', () => {
 describe('a write started by a pressed pointer', () => {
   const press = () => document.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
   const lift = () => document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+
   afterEach(() => {
     vi.useRealTimers();
     document.dispatchEvent(new Event('pointercancel'));
@@ -593,16 +672,22 @@ describe('a write started by a pressed pointer', () => {
 
   it('create waits for the release: the open schema stays, the click lands in the slot, then it runs', async () => {
     const { session, ids, onDisk } = await setup();
+
     press();
     const creating = session.create('Gamma');
+
     await settleAll();
     // the write is done, the pointer is still down: nothing changed on screen
     expect(state(session)).toMatchObject({ busy: true });
     expect(opened(session).schemaId).toBe(ids[0]);
 
     lift();
+
     // the click comes in the same task as the release, after the microtasks that follow the mouseup
-    for (let i = 0; i < 10; i += 1) await Promise.resolve();
+    for (let i = 0; i < 10; i += 1) {
+      await Promise.resolve();
+    }
+
     expect(state(session)).toMatchObject({ busy: true });
     expect(opened(session).schemaId).toBe(ids[0]); // the screen under the pointer is still the same
     session.select(ids[1]!);
@@ -616,8 +701,10 @@ describe('a write started by a pressed pointer', () => {
 
   it('leave: onLeave comes after the release and the write, not before', async () => {
     const { session, onLeave } = await setup();
+
     press();
     const creating = session.create('Gamma');
+
     await settleAll();
     session.leave();
     expect(onLeave).not.toHaveBeenCalled();
@@ -632,8 +719,10 @@ describe('a write started by a pressed pointer', () => {
 
   it('rename waits for the release as well', async () => {
     const { session, ids } = await setup();
+
     press();
     const renaming = session.rename(ids[1]!, 'Gamma');
+
     await settleAll();
     expect(state(session).busy).toBe(true);
     session.select(ids[1]!);
@@ -648,8 +737,10 @@ describe('a write started by a pressed pointer', () => {
   it('a write that failed before the release: the click that comes after it is dropped, the error stays', async () => {
     const { storage, session, ids, onLeave } = await setup();
     const file = holdSchemaFile(storage);
+
     press();
     const creating = session.create('Gamma');
+
     await file.reached;
     file.fail();
     await settleAll();
@@ -671,6 +762,7 @@ describe('a write started by a pressed pointer', () => {
     const { storage, session, ids } = await setup();
     const file = holdSchemaFile(storage);
     const failing = session.create('Gamma');
+
     await file.reached;
     session.select(ids[1]!);
     file.fail();
@@ -688,13 +780,16 @@ describe('a write started by a pressed pointer', () => {
   it('an operation that throws: busy ends, the postponed way out is dropped, the close does not hang', async () => {
     const { session, ids, requestClose } = await setup();
     let thrown = false;
+
     session.subscribe(() => {
       if (!thrown && state(session).session?.schemaId !== ids[0]) {
         thrown = true;
+
         throw new Error('listener broke');
       }
     });
     const creating = session.create('Gamma');
+
     creating.catch(() => undefined);
     await settleAll();
     session.select(ids[1]!); // too late: the create has ended; this one is taken at once
@@ -703,20 +798,24 @@ describe('a write started by a pressed pointer', () => {
     expect(state(session).busy).toBe(false);
 
     const again = await requestClose().result.then(() => 'closed');
+
     expect(again).toBe('closed');
   });
 
   it('a slot filled during an operation that throws is dropped', async () => {
     const { storage, session, ids } = await setup();
     let thrown = false;
+
     session.subscribe(() => {
       if (!thrown && state(session).session?.schemaId !== ids[0]) {
         thrown = true;
+
         throw new Error('listener broke');
       }
     });
     const file = holdSchemaFile(storage);
     const creating = session.create('Gamma');
+
     creating.catch(() => undefined);
     await file.reached;
     session.select(ids[1]!);
@@ -730,9 +829,11 @@ describe('a write started by a pressed pointer', () => {
 
   it('the release never comes: the write ends after the limit and the click is lost as before, nothing hangs', async () => {
     const { session, ids } = await setup();
+
     vi.useFakeTimers();
     press();
     const creating = session.create('Gamma');
+
     await vi.advanceTimersByTimeAsync(900);
     expect(state(session).busy).toBe(true);
 
@@ -742,6 +843,7 @@ describe('a write started by a pressed pointer', () => {
 
     // a press that was never lifted does not hold the next write
     const next = session.rename(ids[1]!, 'Delta');
+
     await vi.advanceTimersByTimeAsync(0);
     expect(await next).toEqual({ ok: true });
     expect(state(session).busy).toBe(false);
@@ -749,9 +851,11 @@ describe('a write started by a pressed pointer', () => {
 
   it('pointercancel releases at once, not at the limit', async () => {
     const { session } = await setup();
+
     vi.useFakeTimers();
     press();
     const creating = session.create('Gamma');
+
     await vi.advanceTimersByTimeAsync(100);
     expect(state(session).busy).toBe(true);
 
@@ -763,10 +867,12 @@ describe('a write started by a pressed pointer', () => {
 
   it('the delayed release of an earlier click does not release a newer press (D4)', async () => {
     const { session, ids } = await setup();
+
     vi.useFakeTimers();
     lift(); // the release of an earlier click: its delayed release is still queued
     press(); // the new press comes before that timer ran
     const creating = session.create('Gamma');
+
     await vi.advanceTimersByTimeAsync(0); // the old timer fires now
     await vi.advanceTimersByTimeAsync(50);
     expect(state(session).busy).toBe(true);
@@ -782,6 +888,7 @@ describe('a write started by a pressed pointer', () => {
   it('no pointer down (Enter, Tab): nothing is waited for', async () => {
     const { session } = await setup();
     const creating = session.create('Gamma');
+
     await settleAll();
 
     expect(state(session).busy).toBe(false);
@@ -790,15 +897,18 @@ describe('a write started by a pressed pointer', () => {
 
   it('a press that was never released and is long past: a create or rename by key does not wait for it (F1)', async () => {
     const { session, ids } = await setup();
+
     press(); // e.g. a context menu took the release
     await settleAll(); // the task of that press is over: a blur from now on is not caused by it
 
     const creating = session.create('Gamma');
+
     await settleAll();
     expect(state(session).busy).toBe(false);
     expect(await creating).toEqual({ ok: true });
 
     const renaming = session.rename(ids[1]!, 'Delta');
+
     await settleAll();
     expect(state(session).busy).toBe(false);
     expect(await renaming).toEqual({ ok: true });
@@ -806,10 +916,12 @@ describe('a write started by a pressed pointer', () => {
 
   it('a key pressed right after a real press (before the task of the press ends): create and rename by key do not wait (F1real)', async () => {
     const { session, ids } = await setup();
+
     press(); // the press is still fresh: its timer 0 has not run
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 
     const creating = session.create('Gamma');
+
     await settleAll();
     expect(state(session).busy).toBe(false);
     expect(await creating).toEqual({ ok: true });
@@ -817,6 +929,7 @@ describe('a write started by a pressed pointer', () => {
     press();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
     const renaming = session.rename(ids[1]!, 'Delta');
+
     await settleAll();
     expect(state(session).busy).toBe(false);
     expect(await renaming).toEqual({ ok: true });
@@ -833,17 +946,21 @@ describe('a write started by a pressed pointer', () => {
     const pointerTypes = added.mock.calls
       .map(([type]) => String(type))
       .filter((type) => /^(pointer|mouse|key)/.test(type));
+
     expect(pointerTypes).toEqual([]);
   });
 
   it('a close request waits for the hold of the pointer and for the way out postponed behind it (D3)', async () => {
     const { session, ids, requestClose } = await setup();
+
     press();
     // a rename: its own work is over at once, only the hold of the pointer keeps the operation going
     const renaming = session.rename(ids[1]!, 'Gamma');
+
     await settleAll();
     session.select(ids[1]!);
     const closing = requestClose();
+
     await settleAll();
     expect(closing.settled()).toBe(false); // the operation still holds the screen: the pointer is down
 
@@ -860,6 +977,7 @@ describe('a write started by a pressed pointer', () => {
     const { storage, session, ids, onLeave, requestClose } = await setup();
     const file = holdSchemaFile(storage);
     const creating = session.create('Gamma');
+
     await file.reached;
     session.select(ids[1]!);
     const closing = requestClose();
@@ -879,6 +997,7 @@ describe('a write started by a pressed pointer', () => {
 describe('create, rename, remove', () => {
   it('create: saves the open schema, lists the new one and opens it', async () => {
     const { session, onDisk } = await setup();
+
     session.create('Gamma');
     await settleAll();
 
@@ -894,6 +1013,7 @@ describe('create, rename, remove', () => {
   it('create that fails: a create notice, the old schema stays open, the close guard can read the error', async () => {
     const { storage, session } = await setup();
     const first = opened(session);
+
     expect(session.unsavedWork.operationError()).toBeNull();
     storage.failOn('writeText', () => true, Infinity);
 
@@ -908,6 +1028,7 @@ describe('create, rename, remove', () => {
   it('rename: the manifest and the schema file hold the new name; the open schema stays', async () => {
     const { session, ids, onDisk } = await setup();
     const first = opened(session);
+
     session.rename(ids[0]!, 'Gamma');
     await settleAll();
 
@@ -920,22 +1041,26 @@ describe('create, rename, remove', () => {
 
   it('rename that fails: a rename notice and a new error for every failure', async () => {
     const { storage, session, ids } = await setup();
+
     vi.spyOn(storage, 'readText').mockRejectedValue(new Error('disk gone'));
     session.rename(ids[0]!, 'Gamma');
     await settleAll();
     const first = session.unsavedWork.operationError();
+
     expect(state(session).notice?.kind).toBe('rename');
     expect(first).toBeInstanceOf(ProjectOpError);
 
     session.rename(ids[0]!, 'Delta');
     await settleAll();
     const second = session.unsavedWork.operationError();
+
     expect(second).toBeInstanceOf(ProjectOpError);
     expect(second).not.toBe(first);
   });
 
   it('remove of the open schema opens the next one', async () => {
     const { session, ids } = await setup();
+
     session.remove(ids[0]!);
     await settleAll();
 
@@ -945,6 +1070,7 @@ describe('create, rename, remove', () => {
 
   it('remove of the last open schema opens the previous one', async () => {
     const { session, ids } = await setup();
+
     session.select(ids[1]!);
     await settleAll();
     session.remove(ids[1]!);
@@ -955,6 +1081,7 @@ describe('create, rename, remove', () => {
 
   it('remove of the open middle schema of three opens the next one, not the previous', async () => {
     const { session, ids } = await setup({ schemas: ['Alpha', 'Beta', 'Gamma'] });
+
     session.select(ids[1]!);
     await settleAll();
     session.remove(ids[1]!);
@@ -965,6 +1092,7 @@ describe('create, rename, remove', () => {
 
   it('remove of the open last schema of three opens the previous one', async () => {
     const { session, ids } = await setup({ schemas: ['Alpha', 'Beta', 'Gamma'] });
+
     session.select(ids[2]!);
     await settleAll();
     session.remove(ids[2]!);
@@ -976,6 +1104,7 @@ describe('create, rename, remove', () => {
   it('remove of the only schema leaves nothing open', async () => {
     const { session, ids } = await setup({ schemas: ['Alpha'] });
     const dispose = vi.spyOn(opened(session).persistence, 'dispose');
+
     session.remove(ids[0]!);
     await settleAll();
 
@@ -987,6 +1116,7 @@ describe('create, rename, remove', () => {
   it('remove of another schema keeps the open one', async () => {
     const { session, ids } = await setup();
     const first = opened(session);
+
     session.remove(ids[1]!);
     await settleAll();
 
@@ -997,6 +1127,7 @@ describe('create, rename, remove', () => {
   it('remove that fails: a delete notice, the schema is still listed and open', async () => {
     const { storage, session, ids } = await setup();
     const first = opened(session);
+
     storage.failOn('writeText', () => true, Infinity);
     session.remove(ids[0]!);
     await settleAll();
@@ -1027,12 +1158,17 @@ describe('the result of create, rename and remove', () => {
 
   it('create that fails: resolves the error, and the notice and the close-guard error stay', async () => {
     const { storage, session } = await setup();
+
     storage.failOn('writeText', () => true, Infinity);
 
     const result = await session.create('Gamma');
 
     expect(result.ok).toBe(false);
-    if (result.ok) return;
+
+    if (result.ok) {
+      return;
+    }
+
     expect(result.error).not.toBeNull();
     expect(state(session).notice).toEqual({ kind: 'create', error: result.error });
     expect(session.unsavedWork.operationError()).toBeInstanceOf(ProjectOpError);
@@ -1041,12 +1177,17 @@ describe('the result of create, rename and remove', () => {
 
   it('rename that fails: resolves the error, and the notice and the close-guard error stay', async () => {
     const { storage, session, ids } = await setup();
+
     vi.spyOn(storage, 'readText').mockRejectedValue(new Error('disk gone'));
 
     const result = await session.rename(ids[0]!, 'Gamma');
 
     expect(result.ok).toBe(false);
-    if (result.ok) return;
+
+    if (result.ok) {
+      return;
+    }
+
     expect(result.error).not.toBeNull();
     expect(state(session).notice).toEqual({ kind: 'rename', error: result.error });
     expect(session.unsavedWork.operationError()).toBeInstanceOf(ProjectOpError);
@@ -1054,6 +1195,7 @@ describe('the result of create, rename and remove', () => {
 
   it('remove that fails: resolves the error, the schema is still listed', async () => {
     const { storage, session, ids } = await setup();
+
     storage.failOn('writeText', () => true, Infinity);
 
     const result = await session.remove(ids[1]!);
@@ -1065,6 +1207,7 @@ describe('the result of create, rename and remove', () => {
 
   it('a failure is followed by a success on the same session: the retry resolves ok and clears the notice', async () => {
     const { storage, session } = await setup();
+
     storage.failOn('writeText', () => true, 1);
     expect((await session.create('Gamma')).ok).toBe(false);
     expect(state(session).project.manifest.schemas).toHaveLength(2);
@@ -1082,12 +1225,14 @@ describe('the result of create, rename and remove', () => {
     const { storage, session, ids } = await setup();
     const file = holdSchemaFile(storage);
     const running = session.rename(ids[0]!, 'Gamma');
+
     await file.reached;
     const writesBefore = storage.log.filter((c) => c.op === 'writeText').length;
 
     expect(await session.create('Delta')).toEqual({ ok: false, error: null });
     const renamed = session.rename(ids[1]!, 'Other');
     const removed = session.remove(ids[1]!);
+
     await settleAll();
     expect(storage.log.filter((c) => c.op === 'writeText').length).toBe(writesBefore);
 
@@ -1111,8 +1256,10 @@ describe('the result of create, rename and remove', () => {
   describe('with the question before the open schema is left', () => {
     it('create waits for the answer: "cancel" is not done, nothing is created or marked failed', async () => {
       const { session } = await setup();
+
       edit(session, 'Edited');
       const pending = session.create('Gamma');
+
       await settleAll();
       expect(state(session).leaveQuestion).not.toBeNull();
 
@@ -1126,8 +1273,10 @@ describe('the result of create, rename and remove', () => {
 
     it('create waits for the answer: "save" resolves ok after the schema is made', async () => {
       const { session } = await setup();
+
       edit(session, 'Edited');
       const pending = session.create('Gamma');
+
       await settleAll();
 
       session.answerLeave('save');
@@ -1138,8 +1287,10 @@ describe('the result of create, rename and remove', () => {
 
     it('create after "save": a failed write is resolved as the error of the create', async () => {
       const { storage, session } = await setup();
+
       edit(session, 'Edited');
       const pending = session.create('Gamma');
+
       await settleAll();
       storage.failOn('writeText', (path) => path.endsWith('/project.json'), Infinity);
 
@@ -1153,13 +1304,16 @@ describe('the result of create, rename and remove', () => {
 
     it('a quiet save that fails asks, and the answer settles the promise (not before)', async () => {
       const { storage, session } = await setup({ autosave: true });
+
       edit(session, 'Edited');
       storage.failOn('writeText', () => true, Infinity);
       let done = false;
       const pending = session.create('Gamma').then((result) => {
         done = true;
+
         return result;
       });
+
       await settleAll();
       expect(state(session).leaveQuestion).not.toBeNull();
       expect(done).toBe(false);
@@ -1175,6 +1329,7 @@ describe('the result of create, rename and remove', () => {
 describe('leave', () => {
   it('saves the unsaved schema, then calls onLeave once', async () => {
     const { session, onLeave, onDisk } = await setup();
+
     opened(session)
       .store.getState()
       .dispatch({
@@ -1196,6 +1351,7 @@ describe('leave', () => {
     const { storage, session, onLeave } = await setup();
     const writes = () => storage.log.filter((call) => call.op === 'writeText').length;
     const before = writes();
+
     session.leave();
     await settleAll();
     expect(onLeave).toHaveBeenCalledTimes(1);
@@ -1204,6 +1360,7 @@ describe('leave', () => {
 
   it('a save that fails: stays, no onLeave, the unsaved notice', async () => {
     const { storage, session, onLeave } = await setup();
+
     edit(session, 'Edited');
     storage.failOn('writeText', () => true, Infinity);
 
@@ -1219,6 +1376,7 @@ describe('leave', () => {
   it('calls the onLeave given last by setCallbacks', async () => {
     const { session, onLeave } = await setup();
     const later = vi.fn();
+
     session.setCallbacks({ getAutosave: () => false, onLeave: later });
     session.leave();
     await settleAll();
@@ -1231,6 +1389,7 @@ describe('getAutosave', () => {
   it('is read at the moment of the decision, also what setCallbacks gave after the session was opened', async () => {
     const { session } = await setup();
     const { persistence } = opened(session);
+
     edit(session, 'Edited');
     await persistence.flush();
     expect(persistence.hasUnsavedChanges()).toBe(true); // autosave is off
@@ -1246,12 +1405,14 @@ describe('dispose', () => {
   it('writes what is unsaved, without waiting for it, and the close guard waits for that write', async () => {
     const { storage, session, requestClose } = await setup({ autosave: true });
     const { persistence } = opened(session);
+
     edit(session, 'Edited');
     const file = holdSchemaFile(storage);
 
     session.dispose();
     await file.reached;
     const close = requestClose();
+
     await settleAll();
     expect(close.settled()).toBe(false);
 
@@ -1264,14 +1425,17 @@ describe('dispose', () => {
   it('an edit made while the final write runs is written too', async () => {
     const { storage, session, requestClose } = await setup({ autosave: true });
     const { persistence } = opened(session);
+
     edit(session, 'One');
     const manifest = holdManifest(storage);
+
     void persistence.save(); // the schema file is written, the manifest is held
     await manifest.reached;
     edit(session, 'Two');
 
     session.dispose();
     const close = requestClose();
+
     await settleAll();
     expect(close.settled()).toBe(false);
 
@@ -1283,6 +1447,7 @@ describe('dispose', () => {
   it('a failed final write is logged and never rejects', async () => {
     const { storage, session, requestClose } = await setup({ autosave: true });
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
     edit(session, 'Edited');
     storage.failOn('writeText', () => true, Infinity);
 
@@ -1297,6 +1462,7 @@ describe('dispose', () => {
 
   it('nothing open: nothing to close', async () => {
     const { session } = await setup({ schemas: [], started: false });
+
     expect(() => session.dispose()).not.toThrow();
   });
 });
@@ -1309,6 +1475,7 @@ describe('unsavedWork', () => {
     session.rename(ids[0]!, 'Gamma');
     await manifest.reached; // the schema file is written, the manifest is not
     const close = requestClose();
+
     await settleAll();
     expect(close.settled()).toBe(false);
 
@@ -1325,8 +1492,10 @@ describe('unsavedWork', () => {
     const { storage, session, requestClose, onDisk } = await setup();
     // `create` first makes sure the open schema is saved: that wait is not a write in the queue yet
     const manifest = holdManifest(storage);
+
     session.create('Gamma');
     const close = requestClose();
+
     await manifest.reached;
     await settleAll();
     expect(close.settled()).toBe(false);
@@ -1340,6 +1509,7 @@ describe('unsavedWork', () => {
     const { storage, session, requestClose } = await setup();
     const replaced = opened(session);
     const manifest = holdManifest(storage);
+
     session.create('Gamma'); // the new schema file is written, the manifest is held
     await manifest.reached;
     const close = requestClose(); // the queue holds the creation only
@@ -1347,6 +1517,7 @@ describe('unsavedWork', () => {
     edit(session, 'Late');
     void replaced.persistence.save(); // queued behind the creation, after the close was asked
     const file = holdSchemaFile(storage);
+
     manifest.release();
     await file.reached; // the creation is done, the edited session stays (SSD-876), its write is on the disk
     await settleAll();
@@ -1363,12 +1534,14 @@ describe('unsavedWork', () => {
     const { storage, session, ids, requestClose } = await setup();
     const replaced = opened(session);
     const read = storage.hold('readText', (path) => path.includes('/schemas/'));
+
     session.select(ids[1]!); // nothing unsaved: the switch goes straight to loading Beta, which is held
     await read.reached;
     const close = requestClose(); // the queue is empty now
 
     edit(session, 'Late');
     const file = holdSchemaFile(storage);
+
     void replaced.persistence.save(); // queued after the close was asked, not awaited by the switch
     read.release();
     await file.reached;
@@ -1385,12 +1558,15 @@ describe('unsavedWork', () => {
 
   it('a close during a switch waits for the schema that is open by the end of it', async () => {
     const { storage, session, ids, requestClose } = await setup();
+
     edit(session, 'Edited');
     const file = holdSchemaFile(storage);
+
     session.select(ids[1]!);
     session.answerLeave('save'); // the save of the open schema is held
     await file.reached;
     const close = requestClose();
+
     await settleAll();
     expect(close.settled()).toBe(false);
 
@@ -1402,9 +1578,11 @@ describe('unsavedWork', () => {
 
   it('a failed operation does not hold the close back; its notice stays', async () => {
     const { storage, session, ids, requestClose } = await setup();
+
     vi.spyOn(storage, 'readText').mockRejectedValue(new Error('disk gone'));
     session.rename(ids[0]!, 'Gamma');
     const close = requestClose();
+
     await close.result;
 
     expect(close.settled()).toBe(true);
@@ -1414,6 +1592,7 @@ describe('unsavedWork', () => {
   it('nothing is running and nothing is unsaved: the wait is over at once', async () => {
     const { session, requestClose } = await setup();
     const close = requestClose();
+
     await settleAll();
     expect(close.settled()).toBe(true);
     expect(session.unsavedWork.hasUnsavedChanges()).toBe(false);
@@ -1422,6 +1601,7 @@ describe('unsavedWork', () => {
 
   it('reads the current session: unsaved changes, a failed write, and the save that writes with autosave off', async () => {
     const { storage, session } = await setup();
+
     edit(session, 'Edited');
     expect(session.unsavedWork.hasUnsavedChanges()).toBe(true);
 
@@ -1438,6 +1618,7 @@ describe('unsavedWork', () => {
 
   it('with no schema open: nothing unsaved, no error, flush and save settle', async () => {
     const { session } = await setup({ schemas: [], started: false });
+
     expect(session.unsavedWork.hasUnsavedChanges()).toBe(false);
     expect(session.unsavedWork.lastError()).toBeNull();
     await session.unsavedWork.flush();
@@ -1447,6 +1628,7 @@ describe('unsavedWork', () => {
   it('is one object for the whole life of the session', async () => {
     const { session, ids } = await setup();
     const work = session.unsavedWork;
+
     session.select(ids[1]!);
     await settleAll();
     expect(session.unsavedWork).toBe(work);
@@ -1472,6 +1654,7 @@ describe('the freeze after the way out is decided', () => {
   it('an edit before the freeze is taken, one after it is dropped: ok is reported, the document and the dirty flag stay', async () => {
     const { session } = await setup();
     const store = opened(session).store;
+
     expect(edit(session, 'Before')).toEqual({ ok: true });
     session.unsavedWork.freeze();
     expect(edit(session, 'After')).toEqual({ ok: true });
@@ -1482,6 +1665,7 @@ describe('the freeze after the way out is decided', () => {
   it('undo and redo are dropped too', async () => {
     const { session } = await setup();
     const store = opened(session).store;
+
     edit(session, 'One');
     store.getState().undo();
     expect(store.getState().canRedo).toBe(true);
@@ -1497,6 +1681,7 @@ describe('the freeze after the way out is decided', () => {
   it('unfreeze: edits, undo and redo change the document again, and the dirty flag follows', async () => {
     const { session } = await setup();
     const store = opened(session).store;
+
     session.unsavedWork.freeze();
     edit(session, 'While frozen');
     expect(session.unsavedWork.hasUnsavedChanges()).toBe(false);
@@ -1514,6 +1699,7 @@ describe('the freeze after the way out is decided', () => {
 
   it('unfreeze: a schema opened after it takes edits as well', async () => {
     const { session, ids } = await setup();
+
     session.unsavedWork.freeze();
     session.unsavedWork.unfreeze();
     session.select(ids[1]!);
@@ -1524,16 +1710,19 @@ describe('the freeze after the way out is decided', () => {
 
   it('a schema opened after the freeze is frozen as well', async () => {
     const { session, ids } = await setup();
+
     session.unsavedWork.freeze();
     session.select(ids[1]!);
     await settleAll();
     const before = nameOf(session);
+
     edit(session, 'After');
     expect(nameOf(session)).toBe(before);
   });
 
   it('the write of what came before the freeze still goes: flush and save work', async () => {
     const { session, ids, nodesOnDisk } = await setup();
+
     addNode(session, 'before');
     session.unsavedWork.freeze();
     addNode(session, 'after');
@@ -1545,6 +1734,7 @@ describe('the freeze after the way out is decided', () => {
   describe('leave', () => {
     it('freezes after the save and before onLeave: a command sent from onLeave is dropped', async () => {
       const { session, onLeave } = await setup();
+
       edit(session, 'Saved');
       onLeave.mockImplementation(() => edit(session, 'Late'));
       session.leave();
@@ -1557,8 +1747,10 @@ describe('the freeze after the way out is decided', () => {
 
     it('a command sent while the save runs is taken (it came before the decision) and is written', async () => {
       const { storage, session, ids, onLeave, nodesOnDisk } = await setup();
+
       addNode(session, 'first');
       const held = holdSchemaFile(storage);
+
       session.leave();
       session.answerLeave('save');
       await held.reached;
@@ -1572,6 +1764,7 @@ describe('the freeze after the way out is decided', () => {
 
     it('a save that fails: not frozen, the screen goes on taking edits', async () => {
       const { storage, session, onLeave } = await setup();
+
       edit(session, 'Edited');
       storage.failOn('writeText', () => true, Infinity);
       session.leave();
@@ -1584,6 +1777,7 @@ describe('the freeze after the way out is decided', () => {
 
     it('a leave called off by what was begun after it does not freeze (SSD-949, FR-10)', async () => {
       const { session, ids } = await setup();
+
       session.select(ids[1]!);
       session.leave();
       somethingBegun();
@@ -1623,6 +1817,7 @@ describe('the question before the open schema is left', () => {
       const ctx = await setup();
       const { session, ids, storage } = ctx;
       const first = opened(session);
+
       edit(session, 'Edited');
       const before = writes(storage);
 
@@ -1639,6 +1834,7 @@ describe('the question before the open schema is left', () => {
     it('"save" writes, then takes the way once; the question is gone', async () => {
       const ctx = await setup();
       const { session, ids, nodesOnDisk, onDisk } = ctx;
+
       opened(session)
         .store.getState()
         .dispatch({
@@ -1660,6 +1856,7 @@ describe('the question before the open schema is left', () => {
       const ctx = await setup();
       const { session, ids, storage, nodesOnDisk, requestClose } = ctx;
       const first = opened(session);
+
       first.store.getState().dispatch({
         type: 'addNode',
         args: { id: 'n1', type: 'cache', name: 'Dropped', position: { x: 0, y: 0 } },
@@ -1680,6 +1877,7 @@ describe('the question before the open schema is left', () => {
       expect(state(session).leaveQuestion).toBeNull();
       expect(schemaWrites()).toBe(schemaBefore);
       expect(await nodesOnDisk(ids[0]!)).toEqual([]);
+
       if (way === 'leave') {
         expect(writes(storage)).toBe(before);
         expect(session.unsavedWork.hasUnsavedChanges()).toBe(false);
@@ -1690,8 +1888,10 @@ describe('the question before the open schema is left', () => {
       const ctx = await setup();
       const { session, ids, storage, onLeave } = ctx;
       const first = opened(session);
+
       edit(session, 'Edited');
       const before = writes(storage);
+
       ways[way].start(session, ids);
 
       session.answerLeave('cancel');
@@ -1708,9 +1908,11 @@ describe('the question before the open schema is left', () => {
     it('a second request while the question is open does not open another', async () => {
       const ctx = await setup();
       const { session, ids, onLeave } = ctx;
+
       edit(session, 'Edited');
       ways[way].start(session, ids);
       const question = state(session).leaveQuestion;
+
       ways[way].start(session, ids);
       session.leave();
       expect(state(session).leaveQuestion).toBe(question);
@@ -1726,6 +1928,7 @@ describe('the question before the open schema is left', () => {
     it.each([false, true])('no question with autosave %s', async (autosave) => {
       const ctx = await setup({ autosave });
       const { session, ids } = ctx;
+
       ways[way].start(session, ids);
       expect(state(session).leaveQuestion).toBeNull();
       await settleAll();
@@ -1736,6 +1939,7 @@ describe('the question before the open schema is left', () => {
     it('no question right after "save" either', async () => {
       const ctx = await setup();
       const { session, ids } = ctx;
+
       edit(session, 'Edited');
       await opened(session).persistence.save();
       ways[way].start(session, ids);
@@ -1749,6 +1953,7 @@ describe('the question before the open schema is left', () => {
     it('saves quietly and takes the way: no question', async () => {
       const ctx = await setup({ autosave: true });
       const { session, ids, nodesOnDisk } = ctx;
+
       opened(session)
         .store.getState()
         .dispatch({
@@ -1767,6 +1972,7 @@ describe('the question before the open schema is left', () => {
       const ctx = await setup({ autosave: true });
       const { session, ids, storage } = ctx;
       const first = opened(session);
+
       edit(session, 'Edited');
       storage.failOn('writeText', () => true, Infinity);
 
@@ -1783,6 +1989,7 @@ describe('the question before the open schema is left', () => {
     it('a failed write, "cancel": stays, no notice', async () => {
       const ctx = await setup({ autosave: true });
       const { session, ids, storage } = ctx;
+
       edit(session, 'Edited');
       storage.failOn('writeText', () => true, Infinity);
       ways[way].start(session, ids);
@@ -1798,6 +2005,7 @@ describe('the question before the open schema is left', () => {
     it('a failed write, "save" that fails again: stays with the unsaved notice', async () => {
       const ctx = await setup({ autosave: true });
       const { session, ids, storage } = ctx;
+
       edit(session, 'Edited');
       storage.failOn('writeText', () => true, Infinity);
       ways[way].start(session, ids);
@@ -1813,6 +2021,7 @@ describe('the question before the open schema is left', () => {
     it('a failed write, "discard": takes the way and writes nothing more, also at dispose', async () => {
       const ctx = await setup({ autosave: true });
       const { session, ids, storage, requestClose } = ctx;
+
       edit(session, 'Edited');
       storage.failOn('writeText', () => true, 2); // the write of the autosave and the retry of the leave
       ways[way].start(session, ids);
@@ -1827,12 +2036,16 @@ describe('the question before the open schema is left', () => {
       await settleAll();
 
       expect(ways[way].taken(ctx, session, ids)).toBe(true);
-      if (way === 'leave') expect(writes(storage)).toBe(before);
+
+      if (way === 'leave') {
+        expect(writes(storage)).toBe(before);
+      }
     });
   });
 
   it('"save" that works after a failed write takes the way (the retry is the save)', async () => {
     const { session, storage, onLeave } = await setup({ autosave: true });
+
     edit(session, 'Edited');
     storage.failOn('writeText', () => true, 2); // the write of the autosave and the retry of the leave
     session.leave();
@@ -1848,6 +2061,7 @@ describe('the question before the open schema is left', () => {
 
   it('the question does not hold busy or the running operation: it is asked outside exclusive', async () => {
     const { session, onLeave } = await setup();
+
     edit(session, 'Edited');
     session.leave();
     expect(state(session).busy).toBe(false);
@@ -1856,6 +2070,7 @@ describe('the question before the open schema is left', () => {
 
   it('the name in the question is the current one of the list, not the editor copy', async () => {
     const { session, ids } = await setup();
+
     session.rename(ids[0]!, 'Renamed');
     await settleAll();
     edit(session, 'Edited');
@@ -1866,11 +2081,13 @@ describe('the question before the open schema is left', () => {
   describe('the close of the window meets the question', () => {
     it('a close request answers an open question as "cancel" and does not hang', async () => {
       const { session, onLeave, requestClose } = await setup();
+
       edit(session, 'Edited');
       session.leave();
       expect(state(session).leaveQuestion).not.toBeNull();
 
       const close = requestClose();
+
       await close.result;
 
       expect(state(session).leaveQuestion).toBeNull();
@@ -1881,6 +2098,7 @@ describe('the question before the open schema is left', () => {
 
     it('a late answer to the closed question is ignored: no way taken, no write', async () => {
       const { session, storage, onLeave, requestClose } = await setup();
+
       edit(session, 'Edited');
       session.leave();
       await requestClose().result;
@@ -1895,12 +2113,15 @@ describe('the question before the open schema is left', () => {
 
     it('a question opened by the quiet save that failed is closed by a close request that came meanwhile', async () => {
       const { session, storage, onLeave, requestClose } = await setup({ autosave: true });
+
       edit(session, 'Edited');
       const file = holdSchemaFile(storage);
+
       session.leave(); // the quiet save runs, held
       await file.reached;
       storage.failOn('writeText', () => true, Infinity);
       const close = requestClose();
+
       file.release(); // ... the held write goes through, the autosave retry fails: the save fails
       await close.result;
       await settleAll();
@@ -1912,15 +2133,18 @@ describe('the question before the open schema is left', () => {
 
     it('"save" answered, then a close request: it waits for that operation, and the schema is written once', async () => {
       const { session, storage, onLeave, requestClose } = await setup();
+
       edit(session, 'Edited');
       session.leave();
       const schemaWrites = () =>
         storage.log.filter((c) => c.op === 'writeText' && c.path.includes('/schemas/')).length;
       const before = schemaWrites();
       const file = holdSchemaFile(storage);
+
       session.answerLeave('save');
       await file.reached;
       const close = requestClose();
+
       await settleAll();
       expect(close.settled()).toBe(false);
 
@@ -1934,11 +2158,13 @@ describe('the question before the open schema is left', () => {
 
     it('"discard" answered, then a close request: the changes count as given up and are not written', async () => {
       const { session, storage, onLeave, requestClose } = await setup();
+
       edit(session, 'Edited');
       session.leave();
       session.answerLeave('discard');
       const before = writes(storage);
       const close = requestClose();
+
       await close.result;
       await settleAll();
 
@@ -1950,6 +2176,7 @@ describe('the question before the open schema is left', () => {
 
     it('a close that is refused takes the freeze back; the screen takes edits and asks again', async () => {
       const { session, onLeave } = await setup();
+
       edit(session, 'Edited');
       session.leave();
       session.answerLeave('cancel');
@@ -1974,17 +2201,21 @@ describe('the draft of the contracts view (SSD-552)', () => {
         type: 'addNode',
         args: { id: 'typed', type: 'cache', name: 'typed', position: { x: 0, y: 0 } },
       });
+
   it('hasUnsavedChanges and flush put the draft into the document first; a draft that changes nothing leaves it clean', async () => {
     const { session, ids, nodesOnDisk, requestClose } = await setup({ autosave: true });
+
     expect(session.unsavedWork.hasUnsavedChanges()).toBe(false);
 
     const none = vi.fn();
+
     session.unsavedWork.setDraftFlusher(none);
     expect(session.unsavedWork.hasUnsavedChanges()).toBe(false);
     expect(none).toHaveBeenCalledTimes(1);
 
     session.unsavedWork.setDraftFlusher(() => commit(session));
     const close = requestClose();
+
     await close.result;
     expect(await nodesOnDisk(ids[0]!)).toEqual(['typed']);
     expect(session.unsavedWork.hasUnsavedChanges()).toBe(false);
@@ -1992,6 +2223,7 @@ describe('the draft of the contracts view (SSD-552)', () => {
 
   it('without autosave the put draft counts as unsaved at the first question', async () => {
     const { session } = await setup({ autosave: false });
+
     session.unsavedWork.setDraftFlusher(() => commit(session));
     expect(session.unsavedWork.hasUnsavedChanges()).toBe(true);
   });
@@ -1999,6 +2231,7 @@ describe('the draft of the contracts view (SSD-552)', () => {
   it('the guard holds and lets go of the draft through the same hook; questions and flushes ask for "leave"', async () => {
     const { session, requestClose } = await setup({ autosave: false });
     const flusher = vi.fn();
+
     session.unsavedWork.setDraftFlusher(flusher);
     session.unsavedWork.holdDrafts();
     expect(flusher).toHaveBeenLastCalledWith('hold');
@@ -2019,6 +2252,7 @@ describe('the draft of the contracts view (SSD-552)', () => {
   it('a hook that was taken off is not called any more', async () => {
     const { session, requestClose } = await setup({ autosave: false });
     const flusher = vi.fn();
+
     session.unsavedWork.setDraftFlusher(flusher);
     session.unsavedWork.setDraftFlusher(null);
     session.unsavedWork.hasUnsavedChanges();
@@ -2039,16 +2273,21 @@ describe('a way out and a save under way (SSD-801)', () => {
   /** An edit and a save held at the schema file; `half` stands for the flag the writer raises (С-27). */
   const holdSave = (storage: ScriptedStorage, session: ProjectSession) => {
     const held = holdSchemaFile(storage);
+
     void opened(session).persistence.save();
+
     return held;
   };
+
   const half = (session: ProjectSession) =>
     opened(session).store.setState({ linkedHalfSaved: true });
 
   it('leave waits for the save, asks nothing and starts no second write', async () => {
     const { session, storage, onLeave } = await setup();
+
     edit(session, 'Saved');
     const held = holdSave(storage, session);
+
     session.leave();
     await settleAll();
     expect(state(session)).toMatchObject({ leaveQuestion: null, busy: true });
@@ -2061,13 +2300,16 @@ describe('a way out and a save under way (SSD-801)', () => {
 
   it('while the way out waits Delete takes nothing off the sheet; after "Cancel" it does', async () => {
     const { session, storage } = await setup();
+
     addNode(session, 'kept');
     const held = holdSave(storage, session);
+
     session.leave();
     const nodes = () =>
       opened(session)
         .store.getState()
         .schema.nodes.map((n) => n.id);
+
     opened(session)
       .store.getState()
       .dispatch({ type: 'removeNodes', ids: ['kept'] });
@@ -2083,8 +2325,10 @@ describe('a way out and a save under way (SSD-801)', () => {
 
   it('the awaited save fails: one question, with its reason', async () => {
     const { session, storage, onLeave } = await setup();
+
     edit(session, 'Saved');
     const held = holdSave(storage, session);
+
     session.leave();
     held.fail();
     await settleAll();
@@ -2096,9 +2340,11 @@ describe('a way out and a save under way (SSD-801)', () => {
   it('autosave switched off during a save that looks clean: waited for, then asked, no write of its own', async () => {
     const { session, storage, onLeave } = await setup();
     let autosave = true;
+
     session.setCallbacks({ getAutosave: () => autosave, onLeave });
     edit(session, 'Written');
     const held = holdSchemaFile(storage);
+
     void opened(session).persistence.flush();
     opened(session).store.getState().undo();
     autosave = false;
@@ -2117,9 +2363,11 @@ describe('a way out and a save under way (SSD-801)', () => {
 
   it('"Don\'t save" waits for a save begun under the question, and leaves after it', async () => {
     const { session, storage, onLeave } = await setup();
+
     edit(session, 'Saved');
     session.leave();
     const held = holdSave(storage, session);
+
     session.answerLeave('discard');
     await settleAll();
     expect(onLeave).not.toHaveBeenCalled();
@@ -2131,9 +2379,11 @@ describe('a way out and a save under way (SSD-801)', () => {
 
   it('"Don\'t save" over a save that leaves half: no way out, the question again without the button', async () => {
     const { session, storage, onLeave } = await setup();
+
     edit(session, 'Saved');
     session.leave();
     const held = holdSave(storage, session);
+
     session.answerLeave('discard');
     half(session);
     held.fail();
@@ -2145,9 +2395,11 @@ describe('a way out and a save under way (SSD-801)', () => {
 
   it('the open question follows the end of a save begun under it', async () => {
     const { session, storage } = await setup();
+
     edit(session, 'Saved');
     session.leave();
     const held = holdSave(storage, session);
+
     half(session);
     held.fail();
     await settleAll();
@@ -2160,6 +2412,7 @@ describe('a way out and a save under way (SSD-801)', () => {
 
   it('after "Don\'t save" nothing is written while the other schema opens; a failed opening lifts that', async () => {
     const { session, storage, ids, nodesOnDisk } = await setup({ autosave: true });
+
     storage.failOn('writeText', (path) => path.includes('/schemas/'), Infinity);
     addNode(session, 'mine');
     session.select(ids[1]!);
@@ -2167,6 +2420,7 @@ describe('a way out and a save under way (SSD-801)', () => {
     expect(state(session).leaveQuestion).not.toBeNull();
     storage.clearFailures();
     const read = storage.hold('readText', (path) => path.includes('/schemas/'));
+
     session.answerLeave('discard');
     await read.reached;
     void opened(session).persistence.save();
@@ -2187,8 +2441,10 @@ describe('dispose: a project opened in the same task waits for the whole final s
     let done = false;
     const result = openProject(storage, dir).then((value) => {
       done = true;
+
       return value;
     });
+
     return { result, settled: () => done };
   };
 
@@ -2198,13 +2454,17 @@ describe('dispose: a project opened in the same task waits for the whole final s
       const { session, storage } = await setup({ autosave: true });
       const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
       const dir = state(session).project.dir;
+
       await opened(session).contracts.enter();
       const { dispatch } = opened(session).store.getState();
-      for (const id of ['a', 'b'])
+
+      for (const id of ['a', 'b']) {
         dispatch({
           type: 'addNode',
           args: { id, type: 'cache', name: id, position: { x: 0, y: 0 } },
         });
+      }
+
       dispatch({ type: 'addEdge', args: { id: 'e1', type: 'http', from: 'a', to: 'b' } });
       dispatch({
         type: 'addContract',
@@ -2216,16 +2476,22 @@ describe('dispose: a project opened in the same task waits for the whole final s
 
       session.dispose();
       const open = reopen(storage, dir);
+
       await schema.reached;
       schema.release();
       await contracts.reached;
       await settleAll();
       expect(open.settled()).toBe(false);
 
-      if (outcome === 'lands') contracts.release();
-      else contracts.fail();
+      if (outcome === 'lands') {
+        contracts.release();
+      } else {
+        contracts.fail();
+      }
+
       await expect(open.result).resolves.toMatchObject({ ok: true });
       const written = await storage.exists(storage.join(dir, 'schemas', 'alpha.contracts.json'));
+
       expect(written).toBe(outcome === 'lands');
       expect(error).toHaveBeenCalledTimes(outcome === 'lands' ? 0 : 1);
     },
@@ -2234,8 +2500,10 @@ describe('dispose: a project opened in the same task waits for the whole final s
   it('the repeat for an edit made while an earlier write ran is waited for', async () => {
     const { session, storage, ids, nodesOnDisk } = await setup({ autosave: true });
     const dir = state(session).project.dir;
+
     edit(session, 'One');
     const manifest = holdManifest(storage);
+
     void opened(session).persistence.save();
     await manifest.reached;
     opened(session)
@@ -2248,6 +2516,7 @@ describe('dispose: a project opened in the same task waits for the whole final s
 
     session.dispose();
     const open = reopen(storage, dir);
+
     manifest.release();
     await repeat.reached;
     await settleAll();
@@ -2264,6 +2533,7 @@ describe('the first schema is still being read (SSD-868)', () => {
   async function loadingFirst() {
     const world = await setup({ started: false });
     const read = world.storage.hold('readText', (path) => path.includes('/schemas/'));
+
     world.session.start();
     await read.reached;
     world.storage.log.length = 0;
@@ -2272,14 +2542,17 @@ describe('the first schema is still being read (SSD-868)', () => {
       read.release();
       await settleAll();
     };
+
     return { ...world, read, readEnds };
   }
 
   it('a schema chosen meanwhile stays open, with its edit and its history', async () => {
     const { session, ids, readEnds } = await loadingFirst();
+
     session.select(ids[1]!);
     await settleAll();
     const chosen = opened(session);
+
     expect(chosen.schemaId).toBe(ids[1]);
     edit(session, 'Edited');
 
@@ -2296,6 +2569,7 @@ describe('the first schema is still being read (SSD-868)', () => {
     const { storage, session, ids, readEnds } = await loadingFirst();
     const manifest = holdManifest(storage);
     const creating = session.create('Gamma');
+
     await manifest.reached;
 
     await readEnds();
@@ -2311,6 +2585,7 @@ describe('the first schema is still being read (SSD-868)', () => {
 
   it('a click on the first one starts no second read', async () => {
     const { storage, session, ids, readEnds } = await loadingFirst();
+
     session.select(ids[0]!);
     await settleAll();
     expect(state(session).session).toBeNull();
@@ -2323,6 +2598,7 @@ describe('the first schema is still being read (SSD-868)', () => {
 
   it('deleted meanwhile: its neighbour opens, and the late read changes and reports nothing', async () => {
     const { session, ids, readEnds } = await loadingFirst();
+
     await session.remove(ids[0]!);
     expect(state(session).session?.schemaId).toBe(ids[1]);
     const neighbour = opened(session);
@@ -2335,6 +2611,7 @@ describe('the first schema is still being read (SSD-868)', () => {
 
   it('its failed read is not reported over a schema opened meanwhile', async () => {
     const { session, ids, read } = await loadingFirst();
+
     session.select(ids[1]!);
     await settleAll();
 
@@ -2361,6 +2638,7 @@ describe('an edit of the open schema while a new one is created (SSD-876)', () =
       });
   const names = async (onDisk: () => Promise<{ entry: string }[]>) =>
     (await onDisk()).map((e) => e.entry);
+
   afterEach(() => {
     vi.useRealTimers();
     document.dispatchEvent(new Event('pointercancel'));
@@ -2371,6 +2649,7 @@ describe('an edit of the open schema while a new one is created (SSD-876)', () =
     const first = opened(session);
     const file = holdSchemaFile(storage);
     const creating = session.create('Gamma');
+
     await file.reached;
     addNode(session);
     file.release();
@@ -2384,11 +2663,13 @@ describe('an edit of the open schema while a new one is created (SSD-876)', () =
   it('nothing changed: the new one opens, the storage is asked for the same writes only', async () => {
     const { storage, session } = await setup({ autosave: true });
     const before = storage.log.length;
+
     expect(await session.create('Gamma')).toEqual({ ok: true });
     await settleAll();
 
     expect(opened(session).store.getState().schema.name).toBe('Gamma');
     const writes = storage.log.slice(before).filter((call) => call.op === 'writeText');
+
     expect(writes.map((call) => call.path.split('/').pop())).toEqual([
       'gamma.json',
       'project.json',
@@ -2398,13 +2679,17 @@ describe('an edit of the open schema while a new one is created (SSD-876)', () =
   it('only the contracts changed: the open one stays', async () => {
     const { storage, session, onDisk } = await setup();
     const first = opened(session);
+
     await first.contracts.enter();
     const { dispatch } = first.store.getState();
-    for (const id of ['a', 'b'])
+
+    for (const id of ['a', 'b']) {
       dispatch({
         type: 'addNode',
         args: { id, type: 'cache', name: id, position: { x: 0, y: 0 } },
       });
+    }
+
     dispatch({ type: 'addEdge', args: { id: 'e1', type: 'http', from: 'a', to: 'b' } });
     dispatch({
       type: 'addContract',
@@ -2414,6 +2699,7 @@ describe('an edit of the open schema while a new one is created (SSD-876)', () =
     const schemaRev = first.store.getState().schemaRev;
     const file = holdSchemaFile(storage);
     const creating = session.create('Gamma');
+
     session.answerLeave('discard');
     await file.reached;
     dispatch({
@@ -2434,8 +2720,10 @@ describe('an edit of the open schema while a new one is created (SSD-876)', () =
 
   it('"Don\'t save" and no edit after it: the new one opens, one question', async () => {
     const { session, ids } = await setup();
+
     edit(session, 'Edited');
     const creating = session.create('Gamma');
+
     expect(state(session).leaveQuestion).not.toBeNull();
     session.answerLeave('discard');
 
@@ -2446,9 +2734,11 @@ describe('an edit of the open schema while a new one is created (SSD-876)', () =
 
   it('a drag longer than the limit is waited for; what it moved in keeps the schema open', async () => {
     const { session, ids } = await setup();
+
     vi.useFakeTimers();
     press();
     const creating = session.create('Gamma');
+
     move();
     await vi.advanceTimersByTimeAsync(5000);
     expect(state(session).busy).toBe(true);
@@ -2463,9 +2753,11 @@ describe('an edit of the open schema while a new one is created (SSD-876)', () =
 
   it('a second button neither ends the wait nor brings the limit back', async () => {
     const { session, ids } = await setup();
+
     vi.useFakeTimers();
     press();
     const creating = session.create('Gamma');
+
     move();
     pointerEvent('mousedown', 3);
     pointerEvent('mouseup', 1);
@@ -2484,9 +2776,11 @@ describe('an edit of the open schema while a new one is created (SSD-876)', () =
     ['the release of the next press', () => (press(), lift())],
   ])('the release got lost after a drag: %s ends the wait', async (_, end) => {
     const { session } = await setup();
+
     vi.useFakeTimers();
     press();
     const renaming = session.rename(opened(session).schemaId, 'Gamma');
+
     move();
     await vi.advanceTimersByTimeAsync(5000);
     expect(state(session).busy).toBe(true);
@@ -2501,6 +2795,7 @@ describe('an edit of the open schema while a new one is created (SSD-876)', () =
 describe('the first schema is held by a name field or a question (SSD-870)', () => {
   const press = () => document.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
   const lift = () => document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+
   afterEach(() => {
     document.dispatchEvent(new Event('pointercancel'));
   });
@@ -2509,14 +2804,17 @@ describe('the first schema is held by a name field or a question (SSD-870)', () 
   async function held() {
     const world = await setup({ started: false });
     const read = world.storage.hold('readText', (path) => path.includes('/schemas/'));
+
     world.session.start();
     await read.reached;
     const release = world.session.holdFirst();
+
     world.storage.log.length = 0;
     const readEnds = async () => {
       read.release();
       await settleAll();
     };
+
     return { ...world, read, release, readEnds };
   }
 
@@ -2536,6 +2834,7 @@ describe('the first schema is held by a name field or a question (SSD-870)', () 
   it('two holders: it waits for the last one; letting go twice counts once', async () => {
     const { session, ids, release, readEnds } = await held();
     const second = session.holdFirst();
+
     await readEnds();
 
     release();
@@ -2561,12 +2860,14 @@ describe('the first schema is held by a name field or a question (SSD-870)', () 
     expect(state(session).session).toBeNull();
     // the one read of the failed open: it asks whose the folder is (SSD-799)
     const reads = storage.log.filter((call) => call.op === 'readText');
+
     expect(reads.map((call) => call.path)).toEqual([expect.stringMatching(/\/project\.json$/)]);
   });
 
   it('the way out and the close of the window do not wait; after it nothing opens', async () => {
     const { storage, session, onLeave, requestClose, release, readEnds } = await held();
     const closing = requestClose();
+
     await settleAll();
     expect(closing.settled()).toBe(true);
     session.leave();
@@ -2582,11 +2883,16 @@ describe('the first schema is held by a name field or a question (SSD-870)', () 
 
   it('let go by a press of the pointer: not under it, only after the release', async () => {
     const { session, ids, release, readEnds } = await held();
+
     await readEnds();
 
     press();
     release();
-    for (let i = 0; i < 10; i += 1) await Promise.resolve();
+
+    for (let i = 0; i < 10; i += 1) {
+      await Promise.resolve();
+    }
+
     await settleAll();
     expect(state(session).session).toBeNull();
 
@@ -2597,10 +2903,12 @@ describe('the first schema is held by a name field or a question (SSD-870)', () 
 
   it('taken again before that press is over (the click on "+"): it waits for the new holder', async () => {
     const { session, ids, release, readEnds } = await held();
+
     await readEnds();
     press();
     release();
     const second = session.holdFirst();
+
     lift();
     await settleAll();
     expect(state(session).session).toBeNull();
@@ -2617,21 +2925,26 @@ describe('the unsaved notice once nothing is unsaved', () => {
   async function refused(open: 0 | 1 = 0) {
     const ctx = await setup();
     const { storage, session, ids } = ctx;
+
     if (open === 1) {
       session.select(ids[1]!);
       await settleAll();
     }
+
     edit(session, 'Edited');
     const fail = vi.spyOn(storage, 'writeText').mockRejectedValue(new Error('disk full'));
+
     session.leave();
     session.answerLeave('save');
     await settleAll();
     expect(state(session).notice).toEqual({ kind: 'unsaved' });
+
     return { ...ctx, repair: () => fail.mockRestore() };
   }
 
   it('a save by the button takes it down, a later edit does not bring it back', async () => {
     const { session, repair } = await refused();
+
     repair();
 
     await session.unsavedWork.save();
@@ -2651,6 +2964,7 @@ describe('the unsaved notice once nothing is unsaved', () => {
 
   it('only the stamp of project.json refused: an undo leaves it, the changes are not written', async () => {
     const { storage, session } = await setup();
+
     edit(session, 'Edited');
     storage.failOn('writeText', (path) => path.endsWith('/project.json'), Infinity);
     session.leave();
@@ -2675,6 +2989,7 @@ describe('the unsaved notice once nothing is unsaved', () => {
 
   it('autosave switched on takes it down once the changes are written', async () => {
     const { session, onLeave, repair } = await refused();
+
     repair();
     session.setCallbacks({ getAutosave: () => true, onLeave });
 
@@ -2685,6 +3000,7 @@ describe('the unsaved notice once nothing is unsaved', () => {
 
   it('the second schema opened is followed too', async () => {
     const { session, ids, repair } = await refused(1);
+
     expect(opened(session).schemaId).toBe(ids[1]);
     repair();
 
@@ -2695,6 +3011,7 @@ describe('the unsaved notice once nothing is unsaved', () => {
 
   it('another notice that took its place stays', async () => {
     const { session, repair } = await refused();
+
     session.report({ kind: 'settings' });
     repair();
 

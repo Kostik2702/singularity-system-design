@@ -16,8 +16,10 @@ describe('IconButton', () => {
 
   it('доступное имя берётся из aria-label, ref и атрибуты проброшены', () => {
     const ref = createRef<HTMLButtonElement>();
+
     render(<IconButton ref={ref} icon="plus" aria-label="Add node" data-testid="ib" />);
     const el = screen.getByRole('button', { name: 'Add node' });
+
     expect(el).toBe(screen.getByTestId('ib'));
     expect(ref.current).toBe(el);
     expect(el.getAttribute('type')).toBe('button');
@@ -36,6 +38,7 @@ describe('IconButton', () => {
 
   it('выключенная не вызывает обработчик, включённая вызывает', async () => {
     const onClick = vi.fn();
+
     render(
       <>
         <IconButton icon="plus" aria-label="off" disabled onClick={onClick} />
@@ -57,10 +60,13 @@ describe('IconButton', () => {
     );
     await userEvent.tab();
     const el = screen.getByRole('button', { name: 'on' });
+
     expect(document.activeElement).toBe(el);
     expect(el.matches(':focus-visible')).toBe(true);
-    for (const token of focusRing.split(' '))
+
+    for (const token of focusRing.split(' ')) {
       expect(el.classList.contains(token), token).toBe(true);
+    }
   });
 
   it('radius sm заменяет rounded-md на rounded-sm', () => {
@@ -72,6 +78,7 @@ describe('IconButton', () => {
     );
     const a = screen.getByRole('button', { name: 'a' }).classList;
     const b = screen.getByRole('button', { name: 'b' }).classList;
+
     expect([a.contains('rounded-md'), a.contains('rounded-sm')]).toEqual([true, false]);
     expect([b.contains('rounded-md'), b.contains('rounded-sm')]).toEqual([false, true]);
   });

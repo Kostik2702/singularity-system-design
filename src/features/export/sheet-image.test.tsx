@@ -23,6 +23,7 @@ const captured: {
 vi.mock('../../export/image', () => ({
   exportElementToPng: vi.fn(async (sheet: HTMLElement, ...rest: unknown[]) => {
     const handles = [...sheet.querySelectorAll<HTMLElement>('.react-flow__handle')];
+
     captured.push({
       sheet,
       hidden: handles.map((h) => h.style.visibility === 'hidden'),
@@ -36,6 +37,7 @@ vi.mock('../../export/image', () => ({
       stampText: sheet.querySelector('[data-testid=title-block]')?.textContent ?? '',
       spoken: [...sheet.querySelectorAll('[aria-label]')].map((e) => e.getAttribute('aria-label')!),
     });
+
     return new Uint8Array([1]);
   }),
   exportElementToSvg: vi.fn(async () => '<svg/>'),
@@ -85,12 +87,14 @@ describe('the sheet drawn for the picture', () => {
     await domSheetRenderer.png({ schema: sampleSchema(), stamp });
     expect(captured).toHaveLength(1);
     const { hidden } = captured[0]!;
+
     expect(hidden.length).toBeGreaterThan(0);
     expect(hidden.filter((h) => !h)).toEqual([]);
   });
 
   it('is ready well before the wait for it times out: the sheet says so itself', async () => {
     const started = Date.now();
+
     await domSheetRenderer.png({ schema: sampleSchema(), stamp });
     expect(captured[0]!.at - started).toBeLessThan(1000);
   });
@@ -104,6 +108,7 @@ describe('the sheet follows the theme of the app', () => {
     await domSheetRenderer.png({ schema: sampleSchema(), stamp });
     expect(captured).toHaveLength(1);
     const shot = captured[0]!;
+
     expect(shot.inBody).toBe(true);
     expect(shot.sheetClass.split(' ')).toContain('bg-canvas');
     expect(shot.args).toEqual([]);
@@ -129,6 +134,7 @@ describe('settle', () => {
   it('returns at once when the sheet has said it is settled, and leaves no timer behind', async () => {
     vi.useFakeTimers();
     let done = false;
+
     void settle(Promise.resolve()).then(() => {
       done = true;
     });
@@ -144,6 +150,7 @@ describe('settle', () => {
       say = resolve;
     });
     let done = false;
+
     void settle(settled).then(() => {
       done = true;
     });
@@ -157,6 +164,7 @@ describe('settle', () => {
   it('gives up at the timeout when the sheet never says it is settled', async () => {
     vi.useFakeTimers();
     let done = false;
+
     void settle(new Promise<void>(() => {})).then(() => {
       done = true;
     });
@@ -183,21 +191,25 @@ describe('paneSize with bends of edges', () => {
       layout: { nodes: { n_a: { x: 0, y: 0 }, n_b: { x: 400, y: 0 } }, edges: layoutEdges },
     };
   }
+
   const size = (schema: SchemaFile) => paneSize({ schema, stamp });
 
   it('bends inside the nodes box leave the size as it was without them', () => {
     const plain = size(twoNodes({}));
+
     expect(size(twoNodes({ e_1: { waypoints: [{ x: 300, y: 32 }] } }))).toEqual(plain);
     expect(size(twoNodes({ e_1: { waypoints: [] } }))).toEqual(plain);
   });
 
   it('a bend to the left grows the area on both sides of the centre (292): 2 * 392 = 784', () => {
     const { width } = size(twoNodes({ e_1: { waypoints: [{ x: -100, y: 32 }] } }));
+
     expect(width).toBe(Math.ceil(784 * 1.25 + 96));
   });
 
   it('a bend to the right grows it the same: 2 * (900 - 292) = 1216', () => {
     const { width } = size(twoNodes({ e_1: { waypoints: [{ x: 900, y: 32 }] } }));
+
     expect(width).toBe(Math.ceil(1216 * 1.25 + 96));
   });
 
@@ -212,6 +224,7 @@ describe('paneSize with bends of edges', () => {
 
   it('an edge called constructor with bends is read; one without an entry is not', () => {
     const far = { waypoints: [{ x: 900, y: 32 }] };
+
     expect(size(twoNodes({ constructor: far }, 'constructor')).width).toBe(
       Math.ceil(1216 * 1.25 + 96),
     );
@@ -222,14 +235,17 @@ describe('paneSize with bends of edges', () => {
   it('bends of a layout entry without an edge, and of a loop, change nothing', () => {
     const far = { waypoints: [{ x: 900, y: -300 }] };
     const plain = size(twoNodes({}));
+
     expect(size(twoNodes({ e_ghost: far }))).toEqual(plain);
     const loop = twoNodes({ e_1: far });
+
     loop.edges[0]!.to = { node: 'n_a' };
     expect(size(loop)).toEqual(plain);
   });
 
   it('an empty sheet is its minimum, with or without layout entries', () => {
     const empty = twoNodes({ e_1: { waypoints: [{ x: 900, y: 900 }] } });
+
     empty.nodes = [];
     empty.edges = [];
     expect(size(empty)).toEqual({ width: 352, height: 192 });
@@ -260,6 +276,7 @@ describe('the tight frame of a long sheet', () => {
 
   it('does not cut what is longer than that', () => {
     const frame = denseFrame(box(16476, 400), 112);
+
     expect(frame.width).toBe(16476);
     expect(frame.viewport.x).toBe(8000);
   });
@@ -276,12 +293,16 @@ describe('the tight frame of a long sheet', () => {
 describe('which sheet is framed tight', () => {
   function apart(x: number): SchemaFile {
     const schema = schemaWith('service');
+
     schema.layout.nodes = { n_top: { x: 0, y: 0 }, n_bottom: { x, y: 0 } };
+
     return schema;
   }
+
   const widthOfPicture = async (schema: SchemaFile) => {
     await domSheetRenderer.png({ schema, stamp });
     expect(captured).toHaveLength(1);
+
     return parseInt(captured[0]!.sheet.style.width, 10);
   };
 
@@ -291,6 +312,7 @@ describe('which sheet is framed tight', () => {
 
   it('a sheet over 8192 is drawn without the room of a quarter', async () => {
     const schema = apart(19800);
+
     expect(paneSize({ schema, stamp }).width).toBeGreaterThan(24000);
     // jsdom lays nothing out: the frame is the one of what it reports, far below the room of a quarter
     expect(await widthOfPicture(schema)).toBeLessThan(8192);
@@ -301,6 +323,7 @@ describe('the language of the sheet (SSD-964)', () => {
   it('is that of the job for the stamp, the date and the spoken names', async () => {
     await domSheetRenderer.png({ schema: schemaWith('service'), stamp, language: 'ru' });
     const { stampText, spoken } = captured[0]!;
+
     expect(stampText).toContain('Проект');
     expect(stampText).toContain('1 из 1');
     expect(stampText).toContain('янв');

@@ -121,7 +121,10 @@ interface Entry {
 }
 
 function mergeScope(a: HistoryScope, b: HistoryScope): HistoryScope {
-  if (a.kind !== 'contracts' || b.kind !== 'contracts') return a.kind === 'schema' ? a : b;
+  if (a.kind !== 'contracts' || b.kind !== 'contracts') {
+    return a.kind === 'schema' ? a : b;
+  }
+
   return { kind: 'contracts', edges: [...new Set([...a.edges, ...b.edges])] };
 }
 
@@ -154,7 +157,11 @@ export function createHistory({ limit, mergeWindow }: HistoryOptions): History {
       const target = mergeTarget;
       const parts = touched(patches);
       const after: Partial<Stamps> = {};
-      for (const part of parts) after[part] = nextStamp();
+
+      for (const part of parts) {
+        after[part] = nextStamp();
+      }
+
       if (
         target !== null &&
         merge !== null &&
@@ -164,6 +171,7 @@ export function createHistory({ limit, mergeWindow }: HistoryOptions): History {
         for (const part of parts) {
           const added = patches[part]!;
           const old = target.patches[part];
+
           if (old === undefined) {
             // first touched by the merge: the part was in the state it is now before this change
             target.patches[part] = { undo: added.undo, redo: added.redo };
@@ -173,8 +181,10 @@ export function createHistory({ limit, mergeWindow }: HistoryOptions): History {
             old.undo = [...added.undo, ...old.undo];
             old.redo = [...old.redo, ...added.redo];
           }
+
           target.after[part] = after[part];
         }
+
         target.scope = mergeScope(target.scope, scope);
         target.time = time;
       } else {
@@ -182,11 +192,13 @@ export function createHistory({ limit, mergeWindow }: HistoryOptions): History {
         redoStack = [];
         const before: Partial<Stamps> = {};
         const own: PartPatches = {};
+
         for (const part of parts) {
           before[part] = current[part];
           // a copy: a merge rewrites the lists of the entry, never the caller's object
           own[part] = { undo: patches[part]!.undo, redo: patches[part]!.redo };
         }
+
         const entry: Entry = {
           id: ++entryCounter,
           patches: own,
@@ -197,32 +209,61 @@ export function createHistory({ limit, mergeWindow }: HistoryOptions): History {
           gesture: merge !== null && merge.gesture,
           time,
         };
+
         undoStack.push(entry);
-        if (scope.kind === 'reversal') applied.add(entry.id);
+
+        if (scope.kind === 'reversal') {
+          applied.add(entry.id);
+        }
+
         if (undoStack.length > limit) {
           undoStack.shift();
         }
+
         mergeTarget = entry;
       }
-      for (const part of parts) current[part] = after[part]!;
+
+      for (const part of parts) {
+        current[part] = after[part]!;
+      }
     },
 
     undo() {
       const entry = undoStack.pop();
-      if (entry === undefined) return null;
+
+      if (entry === undefined) {
+        return null;
+      }
+
       redoStack.push(entry);
       applied.delete(entry.id);
-      for (const part of touched(entry.patches)) current[part] = entry.before[part]!;
+
+      for (const part of touched(entry.patches)) {
+        current[part] = entry.before[part]!;
+      }
+
       mergeTarget = null;
+
       return entry.patches;
     },
 
     redo() {
       const entry = redoStack.pop();
-      if (entry === undefined) return null;
+
+      if (entry === undefined) {
+        return null;
+      }
+
       undoStack.push(entry);
-      if (entry.scope.kind === 'reversal') applied.add(entry.id);
-      for (const part of touched(entry.patches)) current[part] = entry.after[part]!;
+
+      if (entry.scope.kind === 'reversal') {
+        applied.add(entry.id);
+      }
+
+      for (const part of touched(entry.patches)) {
+        current[part] = entry.after[part]!;
+      }
+
       return entry.patches;
     },
 
@@ -233,6 +274,7 @@ export function createHistory({ limit, mergeWindow }: HistoryOptions): History {
       saved[part] = current[part];
       savedApplied[part] = new Set(applied);
       unrecorded[part] = false;
+
       if (mergeTarget !== null && !mergeTarget.gesture && mergeTarget.patches[part] !== undefined) {
         mergeTarget = null;
       }
@@ -241,7 +283,10 @@ export function createHistory({ limit, mergeWindow }: HistoryOptions): History {
     linkedMark: () => new Set(applied),
     markLinkedWritten(part, mark, recordFailed) {
       savedApplied[part] = new Set(mark);
-      if (recordFailed === true) unrecorded[part] = true;
+
+      if (recordFailed === true) {
+        unrecorded[part] = true;
+      }
     },
 
     reset() {
@@ -249,6 +294,7 @@ export function createHistory({ limit, mergeWindow }: HistoryOptions): History {
       redoStack = [];
       mergeTarget = null;
       applied.clear();
+
       for (const part of PARTS) {
         current[part] = nextStamp();
         saved[part] = current[part];

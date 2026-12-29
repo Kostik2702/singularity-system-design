@@ -15,6 +15,7 @@ const fire = (type: string, buttons: number, on: Element | Document = header) =>
   on.dispatchEvent(new MouseEvent(type, { bubbles: true, buttons }));
 const press = () => fire('mousedown', 1);
 const release = () => fire('mouseup', 0);
+
 beforeEach(() => {
   header = document.createElement('div');
   header.setAttribute('data-top-bar', '');
@@ -29,6 +30,7 @@ afterEach(async () => {
 /** X is lost, Y is chosen and its reading stands until `read`; the write of the contracts of X stands until `write`. */
 async function choosing(saved: boolean) {
   const s = await room();
+
   await lose(s, 'whole');
   await s.session.rename(Y.id, 'Y1');
   s.st.log = [];
@@ -39,35 +41,48 @@ async function choosing(saved: boolean) {
     const reached = new Promise<void>((resolve) => (reach = resolve));
     const at = async () => {
       reach();
-      if (!(await passed)) throw new StorageError('io', 'refused once', {});
+
+      if (!(await passed)) {
+        throw new StorageError('io', 'refused once', {});
+      }
     };
+
     return { at, reached, go: () => open(true), fail: () => open(false) };
   };
+
   const [read, write] = [gate(), gate()];
+
   s.st.before('readText', Y.file, 1, read.at);
   s.st.before('writeText', XC, 1, write.at);
   s.session.select(Y.id);
   await read.reached;
+
   if (saved) {
     void s.save();
     await write.reached;
   }
+
   return { s, read, write };
 }
+
 const isOpen = (s: Stage) => s.open().schemaId;
 const writes = (s: Stage) => s.calls().filter((c) => /^(write|remove)/.test(c));
 /** What «Save» alone writes for a lost X: nobody goes anywhere. */
 const plainSave = async () => {
   const s = await room();
+
   await lose(s, 'whole');
   await s.session.rename(Y.id, 'Y1');
   s.st.log = [];
   await s.save();
   expect(writes(s)).toContain(`writeText ${XC}`);
+
   return writes(s);
 };
+
 const opened = async (s: Stage, nothing = false) => {
   const wrote = nothing ? [] : await plainSave();
+
   await until(() => expect(isOpen(s)).toBe(Y.id));
   await until(() => expect(s.session.getSnapshot().busy).toBe(false));
   expect(writes(s)).toEqual(wrote);
@@ -78,6 +93,7 @@ const opened = async (s: Stage, nothing = false) => {
 describe('a button down in the header while X is written', () => {
   it('held longer than the limit: Y opens after the write, the release is not needed', async () => {
     const { s, read, write } = await choosing(true);
+
     press();
     read.go();
     await nap(1300);
@@ -88,6 +104,7 @@ describe('a button down in the header while X is written', () => {
 
   it('pressed for the second time while the write stands: Y waits for that release too', async () => {
     const { s, read, write } = await choosing(true);
+
     press();
     read.go();
     await nap();
@@ -103,6 +120,7 @@ describe('a button down in the header while X is written', () => {
 
   it('pressed for the first time while the write stands, released outside the window', async () => {
     const { s, read, write } = await choosing(true);
+
     read.go();
     await nap();
     press();
@@ -115,6 +133,7 @@ describe('a button down in the header while X is written', () => {
 
   it('the click of the held button saves X: the write is waited for, and it is the only one', async () => {
     const { s, read, write } = await choosing(false);
+
     press();
     read.go();
     await nap();
@@ -129,6 +148,7 @@ describe('a button down in the header while X is written', () => {
 
   it('the click of the second press saves X as well, and that write is refused: X stays', async () => {
     const { s, read, write } = await choosing(true);
+
     press();
     read.go();
     await nap();
@@ -150,6 +170,7 @@ describe('a button down in the header while X is written', () => {
 
   it('nothing is saved, the button is held longer than the limit: Y opens, nothing is written', async () => {
     const { s, read } = await choosing(false);
+
     press();
     read.go();
     await nap(300);
@@ -162,6 +183,7 @@ describe('a creation, a button down in the header while the contracts of X are w
   /** X is lost and saved while N is written; `write` holds its contracts, `sheet` the file of N. */
   async function creating(saved = true) {
     const s = await room();
+
     await lose(s, 'whole');
     await s.session.rename(Y.id, 'Y1');
     const x = s.open();
@@ -169,16 +191,27 @@ describe('a creation, a button down in the header while the contracts of X are w
     const write = park(s, XC);
     let ended = false;
     const done = s.session.create('N').then((result) => ((ended = true), result));
+
     await sheet.reached;
-    if (saved) void x.persistence.save();
+
+    if (saved) {
+      void x.persistence.save();
+    }
+
     sheet.go();
-    if (saved) await write.reached;
+
+    if (saved) {
+      await write.reached;
+    }
+
     await nap();
     const name = () =>
       s.session.getSnapshot().project.manifest.schemas.find((e) => e.id === isOpen(s))?.name;
     const isX = () => expect(s.open()).toBe(x);
+
     return { s, x, write, done, name, isX, ended: () => ended };
   }
+
   type Creating = Awaited<ReturnType<typeof creating>>;
   const created = async ({ s, done, name }: Creating) => {
     expect(await done).toEqual({ ok: true });
@@ -189,6 +222,7 @@ describe('a creation, a button down in the header while the contracts of X are w
 
   it('N is not opened under the button, the release opens it, the contracts are on the disk', async () => {
     const c = await creating();
+
     c.isX();
     press();
     c.write.go();
@@ -202,9 +236,11 @@ describe('a creation, a button down in the header while the contracts of X are w
 
   it('the release never comes: N opens at the limit of 1 s, not later', async () => {
     const c = await creating();
+
     press();
     c.write.go();
     const from = Date.now();
+
     await nap(500);
     c.isX();
     await created(c);
@@ -213,6 +249,7 @@ describe('a creation, a button down in the header while the contracts of X are w
 
   it('released and pressed again while the write stands: the second release is waited for too', async () => {
     const c = await creating();
+
     press();
     await nap();
     release();
@@ -227,6 +264,7 @@ describe('a creation, a button down in the header while the contracts of X are w
 
   it('released before the write ends: N opens at its end, the button adds no wait', async () => {
     const c = await creating();
+
     press();
     await nap();
     release();
@@ -238,12 +276,14 @@ describe('a creation, a button down in the header while the contracts of X are w
 
   it('the click of the button saves X again: N waits for that write', async () => {
     const c = await creating();
+
     press();
     c.write.go();
     await nap(200);
     c.isX();
     c.s.retitle('again');
     const second = park(c.s, XC);
+
     release();
     void c.x.persistence.save();
     await second.reached;
@@ -256,6 +296,7 @@ describe('a creation, a button down in the header while the contracts of X are w
 
   it('that write is refused: X stays with its contracts, the creation ends', async () => {
     const c = await creating();
+
     press();
     c.write.go();
     await nap(200);
@@ -274,9 +315,11 @@ describe('a creation, a button down in the header while the contracts of X are w
 
   it('nothing of X is written: the button down in the header is waited for as before', async () => {
     const c = await creating(false);
+
     release();
     await created(c);
     const again = c.s.session.create('M');
+
     press();
     await nap(300);
     expect(c.name()).toBe('N');
@@ -288,10 +331,12 @@ describe('a creation, a button down in the header while the contracts of X are w
   it('X has changes and "Don\'t save" is the answer: N waits for the button, X on the disk is as it was', async () => {
     const s = await room();
     const before = await s.nodeOnDisk();
+
     s.move(555);
     const x = s.open();
     const sheet = park(s, 'schemas/n.json');
     const done = s.session.create('N');
+
     await until(() => expect(s.question()).not.toBeNull());
     s.session.answerLeave('discard');
     await sheet.reached;
@@ -308,13 +353,16 @@ describe('a creation, a button down in the header while the contracts of X are w
 
   it('the window is closed while the button is down: it waits for the write and for no more than the limit', async () => {
     const c = await creating();
+
     press();
     let closed = false;
     const closing = c.s.session.unsavedWork.flush().then(() => (closed = true));
+
     await nap(200);
     expect(closed).toBe(false);
     c.write.go();
     const from = Date.now();
+
     await closing;
     expect(Date.now() - from).toBeLessThan(2500);
     expect(c.ended()).toBe(true);

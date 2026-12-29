@@ -67,6 +67,7 @@ export function schemaText(w: World): string {
   const nodes = w.nodes.map(({ id, type, name }) => ({ id, type, name }));
   const edges = w.edges.map((e) => {
     const n = e.count ?? w.contracts?.[e.id]?.length ?? 0;
+
     return {
       id: e.id,
       type: e.type,
@@ -75,6 +76,7 @@ export function schemaText(w: World): string {
       ...(n > 0 ? { contractCount: n } : {}),
     };
   });
+
   return JSON.stringify({
     formatVersion: 1,
     id: 'sch_placeholder',
@@ -95,11 +97,19 @@ async function schemaPath(page: Page): Promise<string> {
     const snap = JSON.parse(window.sessionStorage.getItem('ssd.web-storage.v1')!) as {
       nodes: { path: string; kind: string; data?: string }[];
     };
+
     for (const item of snap.nodes) {
-      if (item.kind !== 'file' || !item.path.endsWith('.json')) continue;
+      if (item.kind !== 'file' || !item.path.endsWith('.json')) {
+        continue;
+      }
+
       const parsed = JSON.parse(atob(item.data!)) as { nodes?: unknown[]; edges?: unknown[] };
-      if (Array.isArray(parsed.nodes) && Array.isArray(parsed.edges)) return item.path;
+
+      if (Array.isArray(parsed.nodes) && Array.isArray(parsed.edges)) {
+        return item.path;
+      }
     }
+
     throw new Error('в снимке нет файла схемы');
   });
 }
@@ -124,11 +134,18 @@ async function nameRecordAsFile(page: Page, sPath: string): Promise<void> {
     };
     const dir = manifest.path.slice(0, -'project.json'.length);
     const record = project.schemas.find((s) => dir + s.file === path);
-    if (!record) throw new Error(`в project.json нет записи схемы ${path}`);
+
+    if (!record) {
+      throw new Error(`в project.json нет записи схемы ${path}`);
+    }
+
     record.name = name;
     let bin = '';
-    for (const b of new TextEncoder().encode(`${JSON.stringify(project, null, 2)}\n`))
+
+    for (const b of new TextEncoder().encode(`${JSON.stringify(project, null, 2)}\n`)) {
       bin += String.fromCharCode(b);
+    }
+
     manifest.data = btoa(bin);
     window.sessionStorage.setItem(key, JSON.stringify(snap));
   }, sPath);
@@ -147,10 +164,15 @@ export async function openWorld(
   // Название в файле схемы и в записи project.json одно и то же: без `schemaName` файл берёт название записи
   // (replaceEmptySheet подставляет его вместо отсутствующего), с ним название получают оба.
   const doc = JSON.parse(schemaText(w)) as { name?: string };
+
   doc.name = options.schemaName;
   await replaceEmptySheet(page, JSON.stringify(doc));
   const sPath = await schemaPath(page);
-  if (options.schemaName !== undefined) await nameRecordAsFile(page, sPath);
+
+  if (options.schemaName !== undefined) {
+    await nameRecordAsFile(page, sPath);
+  }
+
   await page.reload();
   await tid(page, 'project-row').filter({ hasText: 'Chat' }).click();
   await expect(tid(page, 'title-block')).toBeVisible();
@@ -161,11 +183,13 @@ export async function openWorld(
     (w.contracts === null || w.contracts === undefined
       ? undefined
       : JSON.stringify({ formatVersion: 1, schemaId: 'x', edges: w.contracts }));
+
   if (text !== undefined) {
     await page.evaluate(
       async ([path, body]) => {
         // schemaId берётся из файла схемы: он равен id схемы, который заменил replaceEmptySheet
         const snapId = (JSON.parse(body!) as { schemaId: string }).schemaId;
+
         void snapId;
         await window.__SSD_TEST__!.putFile(path!, body!);
       },
@@ -175,6 +199,7 @@ export async function openWorld(
       ] as const,
     );
   }
+
   return { cPath };
 }
 
@@ -184,6 +209,7 @@ async function schemaId(page: Page, sPath: string): Promise<string> {
       nodes: { path: string; data?: string }[];
     };
     const item = snap.nodes.find((n) => n.path === path)!;
+
     return (JSON.parse(atob(item.data!)) as { id: string }).id;
   }, sPath);
 }
@@ -191,6 +217,7 @@ async function schemaId(page: Page, sPath: string): Promise<string> {
 /** Выделяет связь на листе через строку «связи узла» панели свойств узла `from`. */
 export async function selectEdge(page: Page, fromName: string, neighbour: string): Promise<void> {
   const node = tid(page, 'canvas-node').filter({ hasText: fromName }).first();
+
   await node.click();
   await tid(page, 'inspector-edge-row').filter({ hasText: neighbour }).first().click();
   await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
@@ -210,6 +237,7 @@ export async function fileText(page: Page, path: string): Promise<string | null>
       nodes: { path: string; data?: string }[];
     };
     const item = snap.nodes.find((n) => n.path === p);
+
     return item?.data === undefined
       ? null
       : new TextDecoder().decode(Uint8Array.from(atob(item.data), (c) => c.charCodeAt(0)));
@@ -220,17 +248,26 @@ export async function fileText(page: Page, path: string): Promise<string | null>
 export async function viewOf(page: Page): Promise<{ x: number; y: number; zoom: number }> {
   return page.evaluate(() => {
     const el = document.querySelector('.react-flow__viewport') as HTMLElement | null;
-    if (!el) throw new Error('нет области просмотра листа');
+
+    if (!el) {
+      throw new Error('нет области просмотра листа');
+    }
+
     const m = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)\s*scale\((-?[\d.]+)\)/.exec(
       el.style.transform,
     );
-    if (!m) throw new Error(`transform: ${el.style.transform}`);
+
+    if (!m) {
+      throw new Error(`transform: ${el.style.transform}`);
+    }
+
     return { x: Number(m[1]), y: Number(m[2]), zoom: Number(m[3]) };
   });
 }
 
 /** Мир со всеми шестью типами связей и странностями файла (S-01.2…S-01.4): у каждой связи своя пара узлов, линии не накладываются. */
 const TYPE_KEYS = ['http', 'websocket', 'grpc', 'async', 'data', 'generic', 'soap'] as const;
+
 export const TYPES_WORLD: World = {
   nodes: [
     ...TYPE_KEYS.flatMap((t, i) => [
@@ -268,6 +305,7 @@ export async function clickEdge(
 ): Promise<void> {
   const edge = page.locator(`[data-testid=canvas-edge][data-edge-id="${edgeId}"]`);
   const line = edge.locator('path').first();
+
   // `force` пропускает ожидание неподвижности самого Playwright, а только что открытый лист ещё подгоняет вид:
   // место, посчитанное до подгонки, после неё приходится на пустое поле (SSD-948). Ждём два кадра без сдвига.
   await line.evaluate(
@@ -278,11 +316,17 @@ export async function clickEdge(
         let still = 0;
         const frame = () => {
           const now = place();
+
           still = now === last ? still + 1 : 0;
           last = now;
-          if (still === 2) done();
-          else requestAnimationFrame(frame);
+
+          if (still === 2) {
+            done();
+          } else {
+            requestAnimationFrame(frame);
+          }
         };
+
         requestAnimationFrame(frame);
       }),
   );

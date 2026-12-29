@@ -34,7 +34,9 @@ type Op = (d: Draft<SchemaFile>) => void;
 const apply = (base: SchemaFile, ops: readonly Op[]): string =>
   serializeSchema(
     produce(base, (d) => {
-      for (const op of ops) op(d);
+      for (const op of ops) {
+        op(d);
+      }
     }),
   );
 
@@ -42,6 +44,7 @@ describe('П7: порядок ключей во входном файле не �
   it.each(GOOD_SCHEMAS)('%s: ключи в обратном порядке', (name) => {
     const text = readFixture('good', name);
     const reversed = JSON.stringify(reverseKeys(JSON.parse(text)), null, 2);
+
     expect(serializeSchema(mustParseSchema(reversed))).toBe(text);
   });
 
@@ -49,8 +52,10 @@ describe('П7: порядок ключей во входном файле не �
     const text = readFixture('good', name);
     const value: unknown = JSON.parse(text);
     const rnd = seeded(20261206);
+
     for (let i = 0; i < 20; i += 1) {
       const variant = JSON.stringify(shuffleKeys(value, rnd));
+
       expect(serializeSchema(mustParseSchema(variant))).toBe(text);
     }
   });
@@ -58,6 +63,7 @@ describe('П7: порядок ключей во входном файле не �
   it('порядок ключей в самом объекте модели (без разбора) тоже не влияет на запись', () => {
     const model = full();
     const reversed = reverseKeys(model) as SchemaFile;
+
     expect(Object.keys(reversed)).not.toEqual(Object.keys(model));
     expect(serializeSchema(reversed)).toBe(fullText());
   });
@@ -69,6 +75,7 @@ describe('П7: порядок ключей во входном файле не �
     >;
     const out = serializeSchema(mustParseSchema(JSON.stringify(reverseKeys(doc))));
     const keys = Object.keys(JSON.parse(out) as object);
+
     expect(keys).toEqual([
       'formatVersion',
       'id',
@@ -86,10 +93,12 @@ describe('П7: порядок ключей во входном файле не �
   it('props узла пишутся в порядке ключей, не зависящем от порядка вставки', () => {
     const a = produce(full(), (d) => updateNode(d, 'n_db', { props: { b: 1, a: 2, Я: 3, Z: 4 } }));
     const b = produce(full(), (d) => updateNode(d, 'n_db', { props: { Z: 4, Я: 3, a: 2, b: 1 } }));
+
     expect(serializeSchema(a)).toBe(serializeSchema(b));
     const props = (
       JSON.parse(serializeSchema(a)) as { nodes: { id: string; props: object }[] }
     ).nodes.find((n) => n.id === 'n_db')!.props;
+
     expect(Object.keys(props)).toEqual(['Z', 'a', 'b', 'Я']);
   });
 });
@@ -110,12 +119,17 @@ describe('П7: одна и та же модель, полученная разн
     const four = independent.slice(0, 4);
     const perms: Op[][] = [];
     const permute = (rest: Op[], acc: Op[]) => {
-      if (rest.length === 0) return void perms.push(acc);
+      if (rest.length === 0) {
+        return void perms.push(acc);
+      }
+
       rest.forEach((op, i) => permute([...rest.slice(0, i), ...rest.slice(i + 1)], [...acc, op]));
     };
+
     permute(four, []);
     expect(perms).toHaveLength(24);
     const outputs = new Set(perms.map((ops) => apply(full(), ops)));
+
     expect(outputs.size).toBe(1);
     expect(outputs.has(fullText())).toBe(false);
   });
@@ -123,7 +137,11 @@ describe('П7: одна и та же модель, полученная разн
   it('20 случайных порядков семи правок (зерно зафиксировано) дают одни байты', () => {
     const rnd = seeded(7);
     const outputs = new Set<string>();
-    for (let i = 0; i < 20; i += 1) outputs.add(apply(full(), shuffled(independent, rnd)));
+
+    for (let i = 0; i < 20; i += 1) {
+      outputs.add(apply(full(), shuffled(independent, rnd)));
+    }
+
     expect(outputs.size).toBe(1);
   });
 
@@ -139,6 +157,7 @@ describe('П7: одна и та же модель, полученная разн
       (d) => moveNodes(d, [{ id: 'n_cache', x: 11, y: 22 }]),
       (d) => moveNodes(d, [{ id: 'n_chat', x: 520, y: 300 }]),
     ]);
+
     expect(one).toBe(two);
   });
 
@@ -150,6 +169,7 @@ describe('П7: одна и та же модель, полученная разн
       (d) => removeEdges(d, ['e_tmp']),
       (d) => removeNodes(d, ['n_tmp']),
     ]);
+
     expect(detour).toBe(fullText());
   });
 
@@ -160,17 +180,20 @@ describe('П7: одна и та же модель, полученная разн
       (d) => renameSchema(d, 'Chat: message exchange'),
       (d) => moveNodes(d, [{ id: 'n_gw', x: 288, y: 268 }]),
     ]);
+
     expect(detour).toBe(fullText());
   });
 
   it('удаление узла после правок и правки после удаления: те же байты', () => {
     const edit: Op = (d) => updateNode(d, 'n_gw', { name: 'GW2' });
     const remove: Op = (d) => removeNodes(d, ['n_push']);
+
     expect(apply(full(), [edit, remove])).toBe(apply(full(), [remove, edit]));
   });
 
   it('ссылочная устойчивость: повторная запись той же модели даёт те же байты', () => {
     const model = full();
+
     expect(serializeSchema(model)).toBe(serializeSchema(model));
     expect(serializeSchema(structuredClone(model))).toBe(serializeSchema(model));
   });
@@ -340,6 +363,7 @@ describe('П7: одна итоговая модель, разные цепочк
 
   it('все цепочки дают одинаковые байты между собой', () => {
     const outputs = new Set(Object.values(chains).map((ops) => apply(base(), ops)));
+
     expect(Object.keys(chains).length).toBeGreaterThanOrEqual(6);
     expect(outputs.size).toBe(1);
   });
@@ -357,8 +381,10 @@ describe('П7: одна итоговая модель, разные цепочк
       propsC,
       nameE2,
     ]);
+
     expect(reAddedE1).not.toBe(expected);
     const ids = (JSON.parse(reAddedE1) as { edges: { id: string }[] }).edges.map((e) => e.id);
+
     expect(ids).toEqual(['e_2', 'e_1']);
   });
 });
@@ -385,10 +411,12 @@ describe('П7: порядок элементов сохраняется (реш�
 
   it('узлы, добавленные как C,B,A, записаны как C,B,A и остаются так после круга записать → прочитать', () => {
     const written = order(['n_c', 'n_b', 'n_a'], ['e_2', 'e_1']);
+
     expect(nodeIds(written)).toEqual(['n_c', 'n_b', 'n_a']);
     expect(edgeIds(written)).toEqual(['e_2', 'e_1']);
 
     const reread = serializeSchema(mustParseSchema(written));
+
     expect(reread).toBe(written);
     expect(nodeIds(reread)).toEqual(['n_c', 'n_b', 'n_a']);
     expect(edgeIds(reread)).toEqual(['e_2', 'e_1']);
@@ -397,9 +425,13 @@ describe('П7: порядок элементов сохраняется (реш�
   it('A,B,C и C,B,A — разные модели: байты разные, каждая стабильна по кругу', () => {
     const abc = order(['n_a', 'n_b', 'n_c'], ['e_1', 'e_2']);
     const cba = order(['n_c', 'n_b', 'n_a'], ['e_1', 'e_2']);
+
     expect(nodeIds(abc)).toEqual(['n_a', 'n_b', 'n_c']);
     expect(abc).not.toBe(cba);
-    for (const text of [abc, cba]) expect(serializeSchema(mustParseSchema(text))).toBe(text);
+
+    for (const text of [abc, cba]) {
+      expect(serializeSchema(mustParseSchema(text))).toBe(text);
+    }
   });
 
   it('порядок связей тоже часть модели: e_1,e_2 и e_2,e_1 — разные байты', () => {
@@ -422,6 +454,7 @@ describe('П7: порядок элементов сохраняется (реш�
               ),
         ),
       ]);
+
     expect(edgeIds(add('e_1'))).toEqual(['e_1', 'e_2']);
     expect(edgeIds(add('e_2'))).toEqual(['e_2', 'e_1']);
     expect(add('e_1')).not.toBe(add('e_2'));
@@ -438,7 +471,11 @@ describe('П7: контроль — разные модели дают разн�
       apply(full(), [(d) => updateNode(d, 'n_db', { props: { tech: 'MySQL' } })]),
       apply(full(), [(d) => removeNodes(d, ['n_note'])]),
     ];
-    for (const v of variants) expect(v).not.toBe(base);
+
+    for (const v of variants) {
+      expect(v).not.toBe(base);
+    }
+
     expect(new Set([base, ...variants]).size).toBe(variants.length + 1);
   });
 });

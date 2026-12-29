@@ -29,12 +29,14 @@ export function CommitField({
   const [draft, setDraft] = useState(current);
   const [seen, setSeen] = useState(current);
   const [asking, setAsking] = useState(false);
+
   if (current !== seen) {
     // значение в модели изменилось (отмена, правка группы): черновик следует за ним, вопрос о нём снят
     setSeen(current);
     setDraft(current);
     setAsking(false);
   }
+
   const groupSize = queue?.groupSize ?? 1;
   const boxRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -50,47 +52,82 @@ export function CommitField({
     setAsking(false);
     refocus.current = focus ? 'select' : null;
   };
+
   // После отрисовки: в поле уже то значение, что останется в нём.
   useEffect(() => {
     // Вопрос снят сменой значения, пока фокус стоял на его кнопке: дальше фокус в поле, как после ответа.
     const how = refocus.current ?? (!asking && inQuestion.current ? 'end' : null);
-    if (!asking) inQuestion.current = false;
+
+    if (!asking) {
+      inQuestion.current = false;
+    }
+
     const input = inputRef.current;
-    if (how === null || input === null) return;
+
+    if (how === null || input === null) {
+      return;
+    }
+
     refocus.current = null;
     input.focus();
-    if (how === 'select') input.select();
-    else input.setSelectionRange(input.value.length, input.value.length);
+
+    if (how === 'select') {
+      input.select();
+    } else {
+      input.setSelectionRange(input.value.length, input.value.length);
+    }
   });
   const apply = () => {
     setAsking(false);
     refocus.current = 'end';
-    if (draft !== current) ctx.fixMessage(path, draft);
+
+    if (draft !== current) {
+      ctx.fixMessage(path, draft);
+    }
   };
+
   const leave = () => {
-    if (draft === current) return;
-    if (groupSize > 1) setAsking(true);
-    else ctx.fixMessage(path, draft);
+    if (draft === current) {
+      return;
+    }
+
+    if (groupSize > 1) {
+      setAsking(true);
+    } else {
+      ctx.fixMessage(path, draft);
+    }
   };
 
   useEffect(() => {
-    if (asking && byKeyboard.current) renameRef.current?.focus();
+    if (asking && byKeyboard.current) {
+      renameRef.current?.focus();
+    }
   }, [asking]);
 
   // Поле исчезает или уходит без blur (смена выделения, размонтирование вида, Ctrl+S, закрытие окна): FR-98.
   // Одна связь - фиксация; больше - при переходе как «Вернуть» (черновик пропадает), при Ctrl+S - вопрос.
   const latest = useRef({ path, draft, current, groupSize, asking, fix: ctx.fixMessage });
+
   useEffect(() => {
     latest.current = { path, draft, current, groupSize, asking, fix: ctx.fixMessage };
   });
   useEffect(() => {
     const flush = (reason: DraftFlushReason) => {
       const now = latest.current;
-      if (now.asking || now.draft === now.current) return;
-      if (now.groupSize <= 1) now.fix(now.path, now.draft);
-      else if (reason === 'save') setAsking(true);
+
+      if (now.asking || now.draft === now.current) {
+        return;
+      }
+
+      if (now.groupSize <= 1) {
+        now.fix(now.path, now.draft);
+      } else if (reason === 'save') {
+        setAsking(true);
+      }
     };
+
     const unregister = registerDraftFlusher(flush);
+
     return () => {
       unregister();
       flush('leave');
@@ -99,16 +136,27 @@ export function CommitField({
 
   // Клик мимо при открытом вопросе - «Вернуть»; переход при этом выполняется. Не при вопросе о закрытии окна.
   useEffect(() => {
-    if (!asking) return;
+    if (!asking) {
+      return;
+    }
+
     const outside = (event: Event) => {
-      if (draftsHeld()) return;
-      if (event.target instanceof Node && boxRef.current?.contains(event.target)) return;
+      if (draftsHeld()) {
+        return;
+      }
+
+      if (event.target instanceof Node && boxRef.current?.contains(event.target)) {
+        return;
+      }
+
       inQuestion.current = false; // фокус ставит сам щелчок
       setDraft(current);
       setAsking(false);
     };
+
     document.addEventListener('pointerdown', outside);
     document.addEventListener('focusin', outside);
+
     return () => {
       document.removeEventListener('pointerdown', outside);
       document.removeEventListener('focusin', outside);
@@ -117,16 +165,29 @@ export function CommitField({
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     // Нажатие составного ввода (IME) принадлежит вводу, а не полю.
-    if (isComposingKey(event)) return;
+    if (isComposingKey(event)) {
+      return;
+    }
+
     byKeyboard.current = event.key === 'Tab' || event.key === 'Enter';
+
     if (event.key === 'Enter') {
       event.preventDefault();
+
       // Автоповтор не отвечает на вопрос: человек, который держит Enter, его ещё не видел.
-      if (event.repeat) return;
-      if (asking) apply();
-      else if (draft === current) return;
-      else if (groupSize > 1) setAsking(true);
-      else ctx.fixMessage(path, draft);
+      if (event.repeat) {
+        return;
+      }
+
+      if (asking) {
+        apply();
+      } else if (draft === current) {
+        return;
+      } else if (groupSize > 1) {
+        setAsking(true);
+      } else {
+        ctx.fixMessage(path, draft);
+      }
     } else if (event.key === 'Escape' && (asking || draft !== current)) {
       event.preventDefault();
       revert(false);
@@ -134,6 +195,7 @@ export function CommitField({
   };
 
   const showConflict = queue?.conflict === true && str(ctx.raw['name']).trim() !== '';
+
   return (
     <div ref={boxRef} data-commit={pathKey(path)} className="flex flex-col gap-1">
       <Input
@@ -145,7 +207,9 @@ export function CommitField({
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={onKeyDown}
         onBlur={() => {
-          if (!asking && !(groupSize > 1 && draftsHeld())) leave();
+          if (!asking && !(groupSize > 1 && draftsHeld())) {
+            leave();
+          }
         }}
       />
       {groupSize > 1 && !asking ? (
@@ -164,7 +228,10 @@ export function CommitField({
             inQuestion.current = false;
           }}
           onKeyDown={(e) => {
-            if (e.key !== 'Escape') return;
+            if (e.key !== 'Escape') {
+              return;
+            }
+
             e.preventDefault();
             e.stopPropagation();
             revert(true);
@@ -199,9 +266,14 @@ export function CommitField({
 export function RoleField() {
   const ctx = useEdit();
   const { t, queue } = ctx;
-  if (queue === null) return null;
+
+  if (queue === null) {
+    return null;
+  }
+
   const direction = ctx.raw['direction'] === 'backward' ? 'backward' : 'forward';
   const label = t('form.role', { node: queue.participant });
+
   return (
     <div role="group" aria-label={label} className="flex flex-col gap-1">
       <span aria-hidden="true" className="text-caption text-muted">
@@ -223,7 +295,11 @@ export function RoleField() {
 /** Общее сообщение (FR-70) и «описание подставлено» (FR-71): уведомления над полями. */
 export function QueueNotices() {
   const { t, queue } = useEdit();
-  if (queue === null) return null;
+
+  if (queue === null) {
+    return null;
+  }
+
   return (
     <>
       {queue.groupSize > 1 ? (

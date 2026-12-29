@@ -22,6 +22,7 @@ function typing(): boolean {
 /** FR-16: what a window about the schema `id` waits for. */
 function hindered(model: EditorSession, id: string): boolean {
   const status = model.session?.schemaId === id ? model.session.persistence.status : undefined;
+
   return (
     // the write of this very schema goes on, or it failed: its contracts may still be on their way (G-54)
     status === 'saving' ||
@@ -61,27 +62,41 @@ export function SavedApartWindow({
   const [shown, setShown] = useState<Shown | null>(null);
   const [asking, setAsking] = useState<(Shown & { open: boolean }) | null>(null);
   const latest = useRef(model);
+
   useEffect(() => {
     latest.current = model;
   });
 
   const next = model.returned[0];
   const waiting = next !== undefined && shown === null && asking === null;
+
   useEffect(() => {
-    if (!waiting) return;
+    if (!waiting) {
+      return;
+    }
+
     let looking = false;
     let cancelled = false;
     const timer = setInterval(() => {
-      if (looking || hindered(latest.current, next)) return;
+      if (looking || hindered(latest.current, next)) {
+        return;
+      }
+
       looking = true;
       void lacksContracts(storage, latest.current.project, next).then((lacks) => {
         looking = false;
+
         // the hindrance may have come while the disk was read
-        if (cancelled || hindered(latest.current, next)) return;
+        if (cancelled || hindered(latest.current, next)) {
+          return;
+        }
+
         const active = document.activeElement;
+
         setShown({ id: next, lacks, opener: active instanceof HTMLElement ? active : null });
       });
     }, LOOK_MS);
+
     return () => {
       cancelled = true;
       clearInterval(timer);
@@ -89,23 +104,38 @@ export function SavedApartWindow({
   }, [waiting, next, storage, lacksContracts]);
 
   const schemas = model.project.manifest.schemas;
+
   // deleted or lost again while the window or its question was up: the text is not true any more
-  if (shown !== null && !model.returned.includes(shown.id)) setShown(null);
+  if (shown !== null && !model.returned.includes(shown.id)) {
+    setShown(null);
+  }
+
   const asked = asking === null ? undefined : schemas.find((e) => e.id === asking.id);
-  if (asking !== null && asked === undefined) setAsking(null);
+
+  if (asking !== null && asked === undefined) {
+    setAsking(null);
+  }
 
   const keep = () => {
-    if (shown === null) return;
+    if (shown === null) {
+      return;
+    }
+
     setShown(null);
     model.takeReturned(shown.id);
   };
+
   const askDelete = () => {
-    if (shown === null) return;
+    if (shown === null) {
+      return;
+    }
+
     keep();
     setAsking({ ...shown, open: false });
     // after the window gave the focus back: the question takes it from there
     setTimeout(() => setTimeout(() => setAsking((now) => now && { ...now, open: true }), 0), 0);
   };
+
   /** The delete under way, asked by the question: `answered` comes right after `confirm`. */
   const removing = useRef<Promise<boolean> | null>(null);
   /** A node of this screen, for `screenOf`. */
@@ -118,34 +148,46 @@ export function SavedApartWindow({
     const alive = screenOf(anchor.current!);
     // the row of the window that was there may be gone with the schema: as after a delete from the list
     const rows = neighbours(schemas, id);
+
     removing.current = model.remove(id).then((result) => {
-      if (result.ok) focusLater(alive, () => focusRow(rows));
+      if (result.ok) {
+        focusLater(alive, () => focusRow(rows));
+      }
+
       return result.ok;
     });
   };
+
   const answered = () => {
     const opener = asking?.opener;
     const alive = screenOf(anchor.current!);
     const removed = removing.current ?? Promise.resolve(false);
+
     removing.current = null;
     setAsking(null);
     // not removed, cancelled or refused: back to where the focus was
     void removed.then((gone) => {
-      if (!gone)
+      if (!gone) {
         focusLater(alive, () => {
-          if (opener?.isConnected) opener.focus();
+          if (opener?.isConnected) {
+            opener.focus();
+          }
         });
+      }
     });
   };
 
   const name = schemas.find((e) => e.id === shown?.id)?.name ?? '';
+
   return (
     <>
       <span ref={anchor} hidden />
       <Dialog
         open={shown !== null}
         onOpenChange={(open) => {
-          if (!open) keep();
+          if (!open) {
+            keep();
+          }
         }}
         title={t('editor.screen.savedApart.title')}
         description={

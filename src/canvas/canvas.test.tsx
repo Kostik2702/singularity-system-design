@@ -55,6 +55,7 @@ const nodeEl = (id: string) =>
 /** jsdom has no DragEvent, so the pointer coordinates are put on the event by hand. */
 function drop(target: HTMLElement, value: string, clientX = 10, clientY = 10) {
   const event = createEvent.drop(target, { dataTransfer: dropData(value) });
+
   Object.defineProperties(event, { clientX: { value: clientX }, clientY: { value: clientY } });
   fireEvent(target, event);
 }
@@ -93,6 +94,7 @@ describe('Canvas test contract', () => {
     mount();
     expect(screen.getByTestId('canvas')).toBeTruthy();
     const nodes = screen.getAllByTestId('canvas-node');
+
     expect(nodes.map((el) => el.getAttribute('data-node-id'))).toEqual([
       'n_ui',
       'n_ext',
@@ -121,6 +123,7 @@ describe('Canvas test contract', () => {
       expect(classes('n_ui')).toContain('rounded-lg');
       expect(darkTokens['--radius-lg']).toBe('8px');
       const key = within(nodeEl('n_ui')).getByText('client');
+
       expect(key.className.split(/\s+/)).toEqual(
         expect.arrayContaining(['font-mono', 'text-key', 'text-faint']),
       );
@@ -130,6 +133,7 @@ describe('Canvas test contract', () => {
     it('puts the icon on a 28px tile, radius 6, 15% of the type colour behind it, icon in the type colour', () => {
       mount();
       const tile = nodeEl('n_ui').querySelector('span.grid') as HTMLElement;
+
       expect(tile.className.split(/\s+/)).toEqual(
         expect.arrayContaining(['size-node-icon', 'rounded-md']),
       );
@@ -147,18 +151,22 @@ describe('Canvas test contract', () => {
       expect(classes('n_note')).not.toContain('rounded-lg');
       expect(darkTokens['--radius-sm']).toBe('4px');
       const text = within(nodeEl('n_note')).getByText('Remember the retries');
+
       expect(text.className.split(/\s+/)).toContain('text-caption');
       expect(darkTokens['--text-caption']).toBe('12px');
     });
 
     it('selected node: accent border and a 1px accent ring, no outline', () => {
       const store = mount();
+
       act(() => store.getState().select({ nodes: ['n_ui', 'n_note'], edges: [] }));
+
       for (const id of ['n_ui', 'n_note']) {
         expect(classes(id)).toContain('border-accent');
         expect(classes(id)).toContain('shadow-[0_0_0_1px_var(--color-accent)]');
         expect(classes(id).some((c) => c.startsWith('outline'))).toBe(false);
       }
+
       expect(classes('n_ext')).not.toContain('border-accent');
     });
 
@@ -178,12 +186,14 @@ describe('Canvas test contract', () => {
       .getAllByTestId('canvas-node')
       .filter((el) => el.className.includes('border-dashed'))
       .map((el) => el.getAttribute('data-node-id'));
+
     expect(dashed).toEqual(['n_ext']);
   });
 
   it('draws an unknown type as a generic node that shows the stored key', () => {
     mount();
     const odd = nodeEl('n_odd');
+
     expect(odd.textContent).toContain('Mystery');
     expect(odd.textContent).toContain('teleporter');
     expect(odd.querySelector('svg')).not.toBeNull();
@@ -191,6 +201,7 @@ describe('Canvas test contract', () => {
 
   it('does not fail on a schema that has edges', () => {
     const schema = sampleSchema();
+
     expect(schema.edges.length).toBeGreaterThan(0);
     mount(createEditorStore(schema));
     expect(screen.getAllByTestId('canvas-node')).toHaveLength(4);
@@ -219,6 +230,7 @@ describe('Canvas spoken names', () => {
         <Canvas />
       </EditorProvider>,
     );
+
     try {
       await act(() => setLanguage('ru'));
       expect(screen.getByTestId('canvas').getAttribute('aria-label')).toBe('Лист схемы');
@@ -234,6 +246,7 @@ describe('Canvas spoken names', () => {
 describe('Canvas edges', () => {
   it('draws one canvas-edge per schema edge with its id and stored type', () => {
     const schema = sampleSchema();
+
     schema.edges.push({
       id: 'e_2',
       type: 'carrier-pigeon',
@@ -242,6 +255,7 @@ describe('Canvas edges', () => {
     });
     mount(createEditorStore(schema));
     const edges = screen.getAllByTestId('canvas-edge');
+
     expect(edges.map((el) => el.getAttribute('data-edge-id'))).toEqual(['e_1', 'e_2']);
     expect(edges.map((el) => el.getAttribute('data-edge-type'))).toEqual([
       'http',
@@ -252,6 +266,7 @@ describe('Canvas edges', () => {
 
   it('writes the name of the edge on the line, else the label of its type, else the stored key', () => {
     const schema = sampleSchema();
+
     schema.edges = [
       { id: 'e_1', type: 'http', name: 'Orders', from: { node: 'n_ui' }, to: { node: 'n_ext' } },
       { id: 'e_2', type: 'async', from: { node: 'n_ext' }, to: { node: 'n_odd' } },
@@ -267,6 +282,7 @@ describe('Canvas edges', () => {
 
   it('draws the line of the type: dashed only for async, arrows at both ends only for websocket', () => {
     const schema = sampleSchema();
+
     schema.edges = [
       { id: 'e_1', type: 'http', from: { node: 'n_ui' }, to: { node: 'n_ext' } },
       { id: 'e_2', type: 'async', from: { node: 'n_ext' }, to: { node: 'n_odd' } },
@@ -278,12 +294,14 @@ describe('Canvas edges', () => {
         .getAllByTestId('canvas-edge')
         .find((e) => e.getAttribute('data-edge-id') === id) as Element;
       const path = el.querySelector('.react-flow__edge-path') as SVGPathElement;
+
       return {
         dashed: path.style.strokeDasharray !== '',
         start: path.getAttribute('marker-start') !== null,
         end: path.getAttribute('marker-end') !== null,
       };
     };
+
     expect(look('e_1')).toEqual({ dashed: false, start: false, end: true });
     expect(look('e_2')).toEqual({ dashed: true, start: false, end: true });
     expect(look('e_3')).toEqual({ dashed: false, start: true, end: true });
@@ -291,6 +309,7 @@ describe('Canvas edges', () => {
 
   it('shows an edge added to the editor and drops one that is removed', () => {
     const store = mount();
+
     act(() => {
       store.getState().dispatch({
         type: 'addEdge',
@@ -305,14 +324,17 @@ describe('Canvas edges', () => {
   describe('an edge from a node to itself', () => {
     const loopSchema = () => {
       const schema = sampleSchema();
+
       schema.edges.push({
         id: 'e_loop',
         type: 'http',
         from: { node: 'n_ui' },
         to: { node: 'n_ui' },
       });
+
       return schema;
     };
+
     const pathOf = (id: string) =>
       edgeEl(id).querySelector('.react-flow__edge-path') as SVGPathElement;
 
@@ -320,6 +342,7 @@ describe('Canvas edges', () => {
       mount(createEditorStore(loopSchema()));
       expect(screen.getAllByTestId('canvas-edge')).toHaveLength(2);
       const loop = edgeEl('e_loop');
+
       expect(loop.getAttribute('data-edge-type')).toBe('http');
       expect(loop.getAttribute('data-selected')).toBe('false');
       expect(labelEl('e_loop').textContent).toBe('HTTP');
@@ -331,6 +354,7 @@ describe('Canvas edges', () => {
       const numbers = (d.match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
       const xs = numbers.filter((_, i) => i % 2 === 0);
       const ys = numbers.filter((_, i) => i % 2 === 1);
+
       expect(d.startsWith('M')).toBe(true);
       expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(NODE_WIDTH / 2);
       expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(NODE_HEIGHT / 2);
@@ -345,6 +369,7 @@ describe('Canvas edges', () => {
 
     it('is selected by a click, and drawn dashed with the text of its new type when it becomes async', () => {
       const store = mount(createEditorStore(loopSchema()));
+
       fireEvent.click(edgeEl('e_loop'));
       expect(store.getState().selection).toEqual({ nodes: [], edges: ['e_loop'] });
       expect(edgeEl('e_loop').getAttribute('data-selected')).toBe('true');
@@ -358,6 +383,7 @@ describe('Canvas edges', () => {
 
     it('is added by one command and removed and restored by undo and redo', () => {
       const store = mount();
+
       act(() => {
         store.getState().dispatch({
           type: 'addEdge',
@@ -379,6 +405,7 @@ describe('Canvas edges', () => {
       [...nodeEl(id).parentElement!.querySelectorAll('.react-flow__handle')]
         .map((h) => h.getAttribute('data-handlepos'))
         .sort();
+
     expect(sides('n_ui')).toEqual(['bottom', 'left', 'right', 'top']);
     expect(sides('n_odd')).toEqual(['bottom', 'left', 'right', 'top']);
     expect(sides('n_note')).toEqual([]);
@@ -387,7 +414,9 @@ describe('Canvas edges', () => {
   it('lets a connection start and end at every connection point', () => {
     mount();
     const handles = [...nodeEl('n_ui').parentElement!.querySelectorAll('.react-flow__handle')];
+
     expect(handles).toHaveLength(4);
+
     for (const handle of handles) {
       expect(handle.classList.contains('connectablestart')).toBe(true);
       expect(handle.classList.contains('connectableend')).toBe(true);
@@ -399,13 +428,16 @@ describe('Canvas names of edges', () => {
   // e_1 and e_2 run side by side, so the line of one can cross the name of the other; e_loop is a loop
   const schemaWithNames = () => {
     const schema = sampleSchema();
+
     schema.edges = [
       { id: 'e_1', type: 'http', from: { node: 'n_ui' }, to: { node: 'n_ext' } },
       { id: 'e_2', type: 'async', name: 'Orders', from: { node: 'n_ui' }, to: { node: 'n_odd' } },
       { id: 'e_loop', type: 'grpc', from: { node: 'n_ext' }, to: { node: 'n_ext' } },
     ];
+
     return schema;
   };
+
   const follows = (before: Element, after: Element) =>
     Boolean(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING);
   /** The z-index React Flow gave the SVG of an edge. */
@@ -415,6 +447,7 @@ describe('Canvas names of edges', () => {
   it('writes the name of every edge once, in an element of its own that carries the id of the edge', () => {
     mount(createEditorStore(schemaWithNames()));
     const labels = screen.getAllByTestId('canvas-edge-label');
+
     expect(labels.map((el) => [el.getAttribute('data-edge-id'), el.textContent])).toEqual([
       ['e_1', 'HTTP'],
       ['e_2', 'Orders'],
@@ -423,6 +456,7 @@ describe('Canvas names of edges', () => {
     // the text is in the document once: found by text once, and not repeated inside the edge
     expect(screen.getAllByText('Orders')).toHaveLength(1);
     expect(document.body.textContent?.split('Orders')).toHaveLength(2);
+
     for (const el of screen.getAllByTestId('canvas-edge')) {
       expect(el.textContent).toBe('');
     }
@@ -437,10 +471,12 @@ describe('Canvas names of edges', () => {
       ['Edge Orders from Chat UI to Mystery', 'group'],
       ['Edge from Payments to Payments', 'group'],
     ]);
+
     for (const el of screen.getAllByTestId('canvas-edge-label')) {
       expect(el.getAttribute('aria-hidden')).toBe('true');
       expect(el.closest('[data-testid=canvas-edge]')).toBeNull();
     }
+
     // `getByRole` skips what is hidden: the name is read once, from the edge
     expect(
       screen.getAllByRole('group', { name: 'Edge Orders from Chat UI to Mystery' }),
@@ -451,13 +487,19 @@ describe('Canvas names of edges', () => {
     mount(createEditorStore(schemaWithNames()));
     const lines = screen.getAllByTestId('canvas-edge');
     const labels = screen.getAllByTestId('canvas-edge-label');
+
     expect(lines).toHaveLength(3);
+
     for (const label of labels) {
-      for (const line of lines) expect(follows(line, label)).toBe(true);
-      for (const line of lines)
+      for (const line of lines) {
+        expect(follows(line, label)).toBe(true);
+      }
+
+      for (const line of lines) {
         expect(nameZ(label.dataset.edgeId as string)).toBeGreaterThanOrEqual(
           lineZ(line.dataset.edgeId as string),
         );
+      }
     }
   });
 
@@ -471,8 +513,10 @@ describe('Canvas names of edges', () => {
     'keeps every name over the line that React Flow raised highest when %s',
     (_what, selection) => {
       const store = mount(createEditorStore(schemaWithNames()));
+
       act(() => store.getState().select(selection));
       const highest = Math.max(...['e_1', 'e_2', 'e_loop'].map(lineZ));
+
       for (const id of ['e_1', 'e_2', 'e_loop']) {
         expect(nameZ(id)).toBeGreaterThanOrEqual(highest);
       }
@@ -496,12 +540,14 @@ describe('Canvas names of edges', () => {
     ],
   ])('puts every name on the layer of the highest line when %s', (_what, selection, layer) => {
     const store = mount(createEditorStore(schemaWithNames()));
+
     act(() => store.getState().select(selection));
     expect(['e_1', 'e_2', 'e_loop'].map(nameZ)).toEqual([layer, layer, layer]);
   });
 
   it('lowers the names again when the selection goes', () => {
     const store = mount(createEditorStore(schemaWithNames()));
+
     act(() => store.getState().select({ nodes: ['n_ui'], edges: [] }));
     expect(nameZ('e_1')).toBe(EDGE_RAISE);
     act(() => store.getState().select({ nodes: [], edges: [] }));
@@ -512,6 +558,7 @@ describe('Canvas names of edges', () => {
     mount(createEditorStore(schemaWithNames()));
     const layer = labelEl('e_1').parentElement as HTMLElement;
     const nodes = nodeEl('n_ui').closest('.react-flow__nodes') as HTMLElement;
+
     expect(follows(layer, nodes)).toBe(true);
     expect(nameZ('e_1')).toBe(0);
     expect(Number((nodeEl('n_ui').closest('.react-flow__node') as HTMLElement).style.zIndex)).toBe(
@@ -521,6 +568,7 @@ describe('Canvas names of edges', () => {
 
   it('frames the name in the colour of the line: accent for the selected edge, also for a loop', () => {
     const store = mount(createEditorStore(schemaWithNames()));
+
     expect(labelEl('e_1').style.borderColor).toBe('var(--color-edge)');
     act(() => store.getState().select({ nodes: [], edges: ['e_1'] }));
     expect(labelEl('e_1').style.borderColor).toBe('var(--color-accent)');
@@ -538,21 +586,26 @@ describe('Canvas names of edges', () => {
       const [x = NaN, y = NaN] = [
         ...labelEl(id).style.transform.matchAll(/translate\(([-\d.]+)px, ([-\d.]+)px\)/g),
       ].flatMap((m) => [Number(m[1]), Number(m[2])]);
+
       return { x, y };
     };
+
     const points = (id: string) =>
       ((edgeEl(id).querySelector('.react-flow__edge-path') as Element).getAttribute('d') ?? '')
         .match(/-?\d+(\.\d+)?/g)!
         .map(Number);
     // e_1 is a straight line from the right side of one node to the left side of the next
     const [x0 = NaN, y0 = NaN, x1 = NaN, y1 = NaN] = points('e_1');
+
     expect(at('e_1')).toEqual({ x: (x0 + x1) / 2, y: (y0 + y1) / 2 });
     const loop = points('e_loop');
+
     expect(at('e_loop').y).toBe(Math.min(...loop.filter((_, i) => i % 2 === 1)));
   });
 
   it('selects the edge by a click on its name, as a click on the line does', () => {
     const store = mount(createEditorStore(schemaWithNames()));
+
     fireEvent.click(nodeEl('n_ui'));
     expect(store.getState().selection).toEqual({ nodes: ['n_ui'], edges: [] });
     fireEvent.click(labelEl('e_2'));
@@ -561,6 +614,7 @@ describe('Canvas names of edges', () => {
     expect(nodeEl('n_ui').getAttribute('data-selected')).toBe('false');
     fireEvent.click(edgeEl('e_1'));
     const byLine = store.getState().selection;
+
     fireEvent.click(labelEl('e_1'));
     expect(store.getState().selection).toEqual(byLine);
     expect(store.getState().selection).toEqual({ nodes: [], edges: ['e_1'] });
@@ -568,6 +622,7 @@ describe('Canvas names of edges', () => {
 
   it('selects a loop by a click on its name', () => {
     const store = mount(createEditorStore(schemaWithNames()));
+
     fireEvent.click(labelEl('e_loop'));
     expect(store.getState().selection).toEqual({ nodes: [], edges: ['e_loop'] });
     expect(edgeEl('e_loop').getAttribute('data-selected')).toBe('true');
@@ -575,6 +630,7 @@ describe('Canvas names of edges', () => {
 
   it('adds to the selection by a click on a name with the modifier key, as a click on the line does', async () => {
     const store = mount(createEditorStore(schemaWithNames()));
+
     fireEvent.click(labelEl('e_1'));
     await userEvent.keyboard('{Control>}');
     fireEvent.click(labelEl('e_2'), { ctrlKey: true });
@@ -584,6 +640,7 @@ describe('Canvas names of edges', () => {
 
   it('draws no name for an edge that has nothing to write, and still draws the edge', () => {
     const schema = schemaWithNames();
+
     schema.edges = [{ id: 'e_1', type: '', from: { node: 'n_ui' }, to: { node: 'n_ext' } }];
     mount(createEditorStore(schema));
     expect(screen.getAllByTestId('canvas-edge')).toHaveLength(1);
@@ -592,6 +649,7 @@ describe('Canvas names of edges', () => {
 
   it('follows the edge: gone with it, back with undo, and rewritten with its name and type', () => {
     const store = mount(createEditorStore(schemaWithNames()));
+
     act(() => store.getState().dispatch({ type: 'removeEdges', ids: ['e_2'] }));
     expect(screen.getAllByTestId('canvas-edge-label')).toHaveLength(2);
     expect(screen.queryByText('Orders')).toBeNull();
@@ -609,6 +667,7 @@ describe('Canvas names of edges', () => {
 describe('Canvas selection', () => {
   it('shows the editor selection in data-selected', () => {
     const store = mount();
+
     act(() => store.getState().select({ nodes: ['n_ext', 'n_odd'], edges: [] }));
     expect(nodeEl('n_ext').getAttribute('data-selected')).toBe('true');
     expect(nodeEl('n_odd').getAttribute('data-selected')).toBe('true');
@@ -619,6 +678,7 @@ describe('Canvas selection', () => {
 
   it('writes a click on a node into the editor selection', async () => {
     const store = mount();
+
     fireEvent.click(nodeEl('n_note'));
     expect(store.getState().selection.nodes).toEqual(['n_note']);
     expect(nodeEl('n_note').getAttribute('data-selected')).toBe('true');
@@ -628,6 +688,7 @@ describe('Canvas selection', () => {
 
   it('shows the selected edges of the editor in data-selected', () => {
     const store = mount();
+
     act(() => store.getState().select({ nodes: [], edges: ['e_1'] }));
     expect(edgeEl('e_1').getAttribute('data-selected')).toBe('true');
     expect(edgeEl('e_1').classList.contains('selected')).toBe(true);
@@ -637,6 +698,7 @@ describe('Canvas selection', () => {
 
   it('writes a click on an edge into the editor selection and takes the selection off the nodes', () => {
     const store = mount();
+
     fireEvent.click(nodeEl('n_ui'));
     expect(store.getState().selection).toEqual({ nodes: ['n_ui'], edges: [] });
     fireEvent.click(edgeEl('e_1'));
@@ -647,6 +709,7 @@ describe('Canvas selection', () => {
 
   it('takes the selection off the edges when a node is clicked', () => {
     const store = mount();
+
     fireEvent.click(edgeEl('e_1'));
     expect(store.getState().selection).toEqual({ nodes: [], edges: ['e_1'] });
     fireEvent.click(nodeEl('n_odd'));
@@ -656,6 +719,7 @@ describe('Canvas selection', () => {
 
   it('adds to the selection with the modifier key, nodes and edges together', async () => {
     const store = mount();
+
     fireEvent.click(nodeEl('n_odd'));
     await userEvent.keyboard('{Control>}');
     fireEvent.click(edgeEl('e_1'), { ctrlKey: true });
@@ -674,9 +738,11 @@ describe('Canvas drag', () => {
     y: number,
   ) {
     const event = createEvent[type](target, { clientX: x, clientY: y, button: 0 });
+
     Object.defineProperty(event, 'view', { value: window });
     fireEvent(target, event);
   }
+
   // the pointer stays over the dragged node, events bubble up to the window d3-drag listens on
   const press = (el: Element, x: number, y: number) => mouse(el, 'mouseDown', x, y);
   const move = (el: Element, x: number, y: number) => mouse(el, 'mouseMove', x, y);
@@ -691,6 +757,7 @@ describe('Canvas drag', () => {
     act(() => store.getState().select({ nodes: selected, edges: [] }));
     await waitFor(() => {
       const viewport = document.querySelector('.react-flow__viewport') as HTMLElement;
+
       expect(viewport.style.transform).not.toBe('translate(0px) scale(1)');
     });
   }
@@ -698,15 +765,20 @@ describe('Canvas drag', () => {
   /** Counts how many times the document (not the selection) changed. */
   function countDocumentChanges(store: EditorStore) {
     const counter = { value: 0 };
+
     store.subscribe((state, previous) => {
-      if (state.schema !== previous.schema) counter.value++;
+      if (state.schema !== previous.schema) {
+        counter.value++;
+      }
     });
+
     return counter;
   }
 
   it('keeps the document untouched during the drag and changes it once on release', async () => {
     const store = mount();
     const wrapper = nodeEl('n_ui').parentElement as HTMLElement;
+
     await viewFitted(store, ['n_ui']);
     const changes = countDocumentChanges(store);
 
@@ -723,6 +795,7 @@ describe('Canvas drag', () => {
     release(wrapper, 500, 400);
     expect(changes.value).toBe(1);
     const moved = store.getState().schema.layout.nodes['n_ui'];
+
     expect(moved?.x).toBeGreaterThan(0);
     expect(moved?.y).toBeGreaterThan(0);
     expect((moved?.x ?? 1) % SNAP_STEP).toBe(0);
@@ -736,6 +809,7 @@ describe('Canvas drag', () => {
   it('moves every selected node with one command', async () => {
     const store = mount();
     const wrapper = nodeEl('n_ui').parentElement as HTMLElement;
+
     await viewFitted(store, ['n_ui', 'n_ext']);
     const changes = countDocumentChanges(store);
 
@@ -745,6 +819,7 @@ describe('Canvas drag', () => {
     release(wrapper, 500, 400);
 
     const { nodes } = store.getState().schema.layout;
+
     expect(changes.value).toBe(1);
     expect(nodes['n_ui']).not.toEqual({ x: 0, y: 0 });
     expect(nodes['n_ext']).not.toEqual({ x: 240, y: 0 });
@@ -759,6 +834,7 @@ describe('Canvas drag', () => {
   it('sends nothing when the node is released where it was', async () => {
     const store = mount();
     const wrapper = nodeEl('n_ui').parentElement as HTMLElement;
+
     await viewFitted(store, ['n_ui']);
     press(wrapper, 400, 300);
     // React Flow measures the drag from the first move, so the start point is (430, 320)
@@ -781,21 +857,26 @@ describe('Canvas drag', () => {
       move(wrapper, 490, 380);
       release(wrapper, 490, 380);
     };
+
     /** Undoes to the bottom; the x of the node after each step. */
     const undoAll = (store: EditorStore) => {
       const steps: (number | undefined)[] = [];
+
       while (store.getState().canUndo) {
         act(() => store.getState().undo());
         steps.push(place(store)?.x);
       }
+
       return steps;
     };
 
     it('turns back at once at the limit of the sheet: the press after one that moved nothing', async () => {
       const schema = sampleSchema();
+
       schema.layout.nodes['n_ui'] = { x: 7992, y: 0 };
       const store = mount(createEditorStore(schema));
       const wrapper = nodeEl('n_ui').parentElement as HTMLElement;
+
       await viewFitted(store, ['n_ui']);
       arrow(wrapper, 'ArrowRight');
       arrow(wrapper, 'ArrowRight');
@@ -808,8 +889,13 @@ describe('Canvas drag', () => {
     it('moves the selected node by one grid step a press, as one history entry for five presses', async () => {
       const store = mount();
       const wrapper = nodeEl('n_ui').parentElement as HTMLElement;
+
       await viewFitted(store, ['n_ui']);
-      for (let i = 0; i < 5; i++) arrow(wrapper, 'ArrowRight');
+
+      for (let i = 0; i < 5; i++) {
+        arrow(wrapper, 'ArrowRight');
+      }
+
       expect(place(store)).toEqual({ x: 5 * SNAP_STEP, y: 0 });
       expect(store.getState().selection.nodes).toEqual(['n_ui']);
 
@@ -824,8 +910,13 @@ describe('Canvas drag', () => {
     it('keeps a held key, many repeats, in one entry', async () => {
       const store = mount();
       const wrapper = nodeEl('n_ui').parentElement as HTMLElement;
+
       await viewFitted(store, ['n_ui']);
-      for (let i = 0; i < 40; i++) arrow(wrapper, 'ArrowDown', i > 0);
+
+      for (let i = 0; i < 40; i++) {
+        arrow(wrapper, 'ArrowDown', i > 0);
+      }
+
       expect(place(store)).toEqual({ x: 0, y: 40 * SNAP_STEP });
       act(() => store.getState().undo());
       expect(place(store)).toEqual({ x: 0, y: 0 });
@@ -835,10 +926,12 @@ describe('Canvas drag', () => {
     it('moves every selected node, and one undo takes all of them back', async () => {
       const store = mount();
       const wrapper = nodeEl('n_ui').parentElement as HTMLElement;
+
       await viewFitted(store, ['n_ui', 'n_ext']);
       arrow(wrapper, 'ArrowRight');
       arrow(wrapper, 'ArrowRight');
       const { nodes } = store.getState().schema.layout;
+
       expect(nodes['n_ui']).toEqual({ x: 2 * SNAP_STEP, y: 0 });
       expect(nodes['n_ext']).toEqual({ x: 240 + 2 * SNAP_STEP, y: 0 });
       act(() => store.getState().undo());
@@ -849,6 +942,7 @@ describe('Canvas drag', () => {
     it('starts a new entry for another set of selected nodes', async () => {
       const store = mount();
       const wrapper = nodeEl('n_ui').parentElement as HTMLElement;
+
       await viewFitted(store, ['n_ui']);
       arrow(wrapper, 'ArrowRight');
       arrow(wrapper, 'ArrowRight');
@@ -862,6 +956,7 @@ describe('Canvas drag', () => {
     it('moves by the same step as before, to the grid', async () => {
       const store = mount();
       const wrapper = nodeEl('n_ui').parentElement as HTMLElement;
+
       await viewFitted(store, ['n_ui']);
       arrow(wrapper, 'ArrowLeft');
       arrow(wrapper, 'ArrowUp');
@@ -871,9 +966,11 @@ describe('Canvas drag', () => {
     it('two mouse drags in a row are two entries', async () => {
       const store = mount();
       const wrapper = nodeEl('n_ui').parentElement as HTMLElement;
+
       await viewFitted(store, ['n_ui']);
       dragOnce(wrapper);
       const first = place(store)?.x as number;
+
       expect(first).toBeGreaterThan(0);
       dragOnce(wrapper);
       expect(place(store)?.x).toBeGreaterThan(first);
@@ -883,11 +980,13 @@ describe('Canvas drag', () => {
     it('presses, a drag, presses: three entries', async () => {
       const store = mount();
       const wrapper = nodeEl('n_ui').parentElement as HTMLElement;
+
       await viewFitted(store, ['n_ui']);
       arrow(wrapper, 'ArrowRight');
       arrow(wrapper, 'ArrowRight');
       dragOnce(wrapper);
       const dragged = place(store)?.x as number;
+
       expect(dragged).not.toBe(2 * SNAP_STEP);
       arrow(wrapper, 'ArrowRight');
       arrow(wrapper, 'ArrowRight');
@@ -898,6 +997,7 @@ describe('Canvas drag', () => {
     it('presses, another command, presses: the other command is not merged through', async () => {
       const store = mount();
       const wrapper = nodeEl('n_ui').parentElement as HTMLElement;
+
       await viewFitted(store, ['n_ui']);
       arrow(wrapper, 'ArrowRight');
       arrow(wrapper, 'ArrowRight');
@@ -917,6 +1017,7 @@ describe('Canvas delete', () => {
     '%s removes the selected nodes in one command',
     async (key) => {
       const store = mount();
+
       act(() => store.getState().select({ nodes: ['n_ui', 'n_note'], edges: [] }));
       await userEvent.keyboard(key);
       await waitFor(() => expect(screen.getAllByTestId('canvas-node')).toHaveLength(2));
@@ -933,6 +1034,7 @@ describe('Canvas delete', () => {
     '%s removes the selected edge in one command',
     async (key) => {
       const store = mount();
+
       fireEvent.click(edgeEl('e_1'));
       await userEvent.keyboard(key);
       await waitFor(() => expect(screen.queryAllByTestId('canvas-edge')).toHaveLength(0));
@@ -946,6 +1048,7 @@ describe('Canvas delete', () => {
 
   it('removes a selected node with its edges in one command', async () => {
     const store = mount();
+
     act(() => store.getState().select({ nodes: ['n_ui'], edges: ['e_1'] }));
     await userEvent.keyboard('{Delete}');
     await waitFor(() => expect(screen.getAllByTestId('canvas-node')).toHaveLength(3));
@@ -957,12 +1060,19 @@ describe('Canvas delete', () => {
 
   it('removes selected nodes and an edge that is not theirs, edges first', async () => {
     const schema = sampleSchema();
+
     schema.edges.push({ id: 'e_2', type: 'async', from: { node: 'n_ext' }, to: { node: 'n_odd' } });
     const store = mount(createEditorStore(schema));
     const commands: string[] = [];
+
     store.subscribe((state, previous) => {
-      if (state.schema.edges.length < previous.schema.edges.length) commands.push('edges');
-      if (state.schema.nodes.length < previous.schema.nodes.length) commands.push('nodes');
+      if (state.schema.edges.length < previous.schema.edges.length) {
+        commands.push('edges');
+      }
+
+      if (state.schema.nodes.length < previous.schema.nodes.length) {
+        commands.push('nodes');
+      }
     });
     act(() => store.getState().select({ nodes: ['n_note'], edges: ['e_2'] }));
     await userEvent.keyboard('{Delete}');
@@ -979,6 +1089,7 @@ describe('Canvas delete', () => {
 
   it('does nothing while the focus is in a text field', async () => {
     const store = mount();
+
     act(() => store.getState().select({ nodes: ['n_ui'], edges: [] }));
     await userEvent.click(screen.getByLabelText('outside'));
     await userEvent.keyboard('{Delete}{Backspace}');
@@ -990,6 +1101,7 @@ describe('Canvas delete', () => {
   describe.each(['inert', 'hidden'])('on a sheet under %s', (attr) => {
     function mountAround() {
       const store = createEditorStore(sampleSchema());
+
       render(
         <EditorProvider store={store}>
           <div data-testid="around">
@@ -997,14 +1109,17 @@ describe('Canvas delete', () => {
           </div>
         </EditorProvider>,
       );
+
       return { store, around: screen.getByTestId('around') };
     }
+
     const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
     it.each(['{Delete}', '{Backspace}'])(
       '%s removes nothing, and a new press removes the same selection in one step',
       async (key) => {
         const { store, around } = mountAround();
+
         act(() => store.getState().select({ nodes: ['n_ui'], edges: ['e_1'] }));
         around.setAttribute(attr, '');
         await userEvent.keyboard(key);
@@ -1025,9 +1140,11 @@ describe('Canvas delete', () => {
 
     it('a key held until the sheet is back removes nothing, its repeats neither', async () => {
       const { store, around } = mountAround();
+
       act(() => store.getState().select({ nodes: ['n_ui'], edges: [] }));
       around.setAttribute(attr, '');
       const user = userEvent.setup();
+
       await user.keyboard('{Delete>}');
       await settle();
       around.removeAttribute(attr);
@@ -1050,19 +1167,28 @@ describe('Canvas delete', () => {
       ['an inert page root', { inert: '' }],
     ];
     const added: Element[] = [];
+
     afterEach(() => {
       added.splice(0).forEach((element) => element.remove());
     });
+
     function openOverlay(attrs: Record<string, string>) {
       const element = document.createElement('div');
-      for (const [name, value] of Object.entries(attrs)) element.setAttribute(name, value);
+
+      for (const [name, value] of Object.entries(attrs)) {
+        element.setAttribute(name, value);
+      }
+
       element.innerHTML = '<button>inside</button>';
       document.body.append(element);
       added.push(element);
+
       return element;
     }
+
     function mountWithSelection(extra?: ReactNode) {
       const store = createEditorStore(sampleSchema());
+
       render(
         <EditorProvider store={store}>
           <button>aside</button>
@@ -1071,8 +1197,10 @@ describe('Canvas delete', () => {
         </EditorProvider>,
       );
       act(() => store.getState().select({ nodes: ['n_ui'], edges: [] }));
+
       return store;
     }
+
     const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
     describe.each(['{Delete}', '{Backspace}'])('%s', (key) => {
@@ -1080,6 +1208,7 @@ describe('Canvas delete', () => {
         'with %s open and the focus inside it, leaves the sheet alone',
         async (_, attrs) => {
           const store = mountWithSelection();
+
           openOverlay(attrs).querySelector('button')?.focus();
           await userEvent.keyboard(key);
           await settle();
@@ -1092,6 +1221,7 @@ describe('Canvas delete', () => {
         'with %s open and the focus on the page, leaves the sheet alone',
         async (_, attrs) => {
           const store = mountWithSelection();
+
           openOverlay(attrs);
           await userEvent.click(screen.getByText('aside'));
           await userEvent.keyboard(key);
@@ -1102,6 +1232,7 @@ describe('Canvas delete', () => {
 
       it('with the focus on body, leaves the sheet alone', async () => {
         const store = mountWithSelection();
+
         openOverlay({ role: 'dialog' });
         (document.activeElement as HTMLElement).blur();
         await userEvent.keyboard(key);
@@ -1112,6 +1243,7 @@ describe('Canvas delete', () => {
       it('deletes again once the overlay is closed', async () => {
         const store = mountWithSelection();
         const overlay = openOverlay({ role: 'dialog' });
+
         await userEvent.keyboard(key);
         await settle();
         expect(store.getState().schema.nodes).toHaveLength(4);
@@ -1123,6 +1255,7 @@ describe('Canvas delete', () => {
 
     it('does not take a decorative aria-hidden inside the page for an overlay', async () => {
       const store = mountWithSelection(<svg aria-hidden="true" />);
+
       await userEvent.keyboard('{Delete}');
       await waitFor(() => expect(store.getState().schema.nodes).toHaveLength(3));
     });
@@ -1132,9 +1265,11 @@ describe('Canvas delete', () => {
 describe('Canvas palette drop', () => {
   it('creates a node of the dropped type, named after its label, at the drop point on the grid', () => {
     const store = mount();
+
     drop(screen.getByTestId('canvas'), 'queue', 501, 453);
     const { nodes, layout } = store.getState().schema;
     const added = nodes.find((n) => n.type === 'queue');
+
     expect(added?.name).toBe('Queue');
     expect(layout.nodes[added?.id ?? '']).toEqual({ x: 408, y: 420 });
     expect(nodeEl(added?.id ?? '')).toBeTruthy();
@@ -1157,10 +1292,12 @@ describe('Canvas palette drop', () => {
           layout: { nodes: {}, edges: {} },
         }),
       );
+
       drop(screen.getByTestId('canvas'), type, x, y);
       const { nodes, layout } = store.getState().schema;
       const corner = layout.nodes[nodes[0]?.id ?? ''];
       const height = type === 'note' ? NOTE_HEIGHT : NODE_HEIGHT;
+
       expect(corner).toBeDefined();
       expect(Math.abs((corner?.x ?? 0) + NODE_WIDTH / 2 - x)).toBeLessThanOrEqual(SNAP_STEP / 2);
       expect(Math.abs((corner?.y ?? 0) + height / 2 - y)).toBeLessThanOrEqual(SNAP_STEP / 2);
@@ -1178,13 +1315,16 @@ describe('Canvas palette drop', () => {
         layout: { nodes: {}, edges: {} },
       }),
     );
+
     drop(screen.getByTestId('canvas'), 'service', 0, 0);
     const { nodes, layout } = store.getState().schema;
+
     expect(layout.nodes[nodes[0]?.id ?? '']).toEqual({ x: SNAP_STEP, y: SNAP_STEP });
   });
 
   it('moves a node dropped under the element given as keepClearOf to the nearest place beside it', () => {
     const stamp = document.createElement('div');
+
     // the sheet is 1000 x 800 in the stub; the stamp lies 16 from its right and bottom edge
     stamp.getBoundingClientRect = () => new DOMRect(680, 700, 304, 84);
     const store = mount(
@@ -1196,8 +1336,10 @@ describe('Canvas palette drop', () => {
       }),
       { keepClearOf: { current: stamp } },
     );
+
     drop(screen.getByTestId('canvas'), 'gateway', 950, 780);
     const { nodes, layout } = store.getState().schema;
+
     // the corner the pointer alone gives is (864, 744), clamped to (804, 720): under the stamp, so
     // it goes up above the stamp's margin (700 - 12 - 64 = 624)
     expect(layout.nodes[nodes[0]?.id ?? '']).toEqual({ x: 804, y: 624 });
@@ -1206,6 +1348,7 @@ describe('Canvas palette drop', () => {
   it('measures the stamp once for a drop, however long the search for a place is', () => {
     const measure = vi.fn(() => new DOMRect(680, 700, 304, 84));
     const stamp = document.createElement('div');
+
     stamp.getBoundingClientRect = measure;
     const store = mount(
       createEditorStore({
@@ -1216,6 +1359,7 @@ describe('Canvas palette drop', () => {
       }),
       { keepClearOf: { current: stamp } },
     );
+
     drop(screen.getByTestId('canvas'), 'gateway', 500, 400);
     measure.mockClear();
     // the place is taken now: the search asks about many places
@@ -1226,6 +1370,7 @@ describe('Canvas palette drop', () => {
 
   it.each(['', 'teleporter', 'constructor'])('creates nothing for the value "%s"', (value) => {
     const store = mount();
+
     drop(screen.getByTestId('canvas'), value);
     expect(store.getState().schema.nodes).toHaveLength(4);
     expect(store.getState().canUndo).toBe(false);
@@ -1234,6 +1379,7 @@ describe('Canvas palette drop', () => {
   it('reports a rejected command and keeps showing the editor state', () => {
     const onCommandRejected = vi.fn();
     const store = mount(undefined, { onCommandRejected });
+
     // a drop whose pointer position is not a number cannot become a node
     drop(screen.getByTestId('canvas'), 'queue', Number.NaN, 10);
     expect(onCommandRejected).toHaveBeenCalledOnce();
@@ -1249,6 +1395,7 @@ describe('Canvas palette drop', () => {
     const other = fireEvent.dragOver(sheet, {
       dataTransfer: { getData: () => '', types: ['text/plain'] },
     });
+
     // fireEvent returns false when the default was prevented
     expect(accepted).toBe(false);
     expect(other).toBe(true);
@@ -1258,6 +1405,7 @@ describe('Canvas palette drop', () => {
 describe('useCanvasApi', () => {
   function Status() {
     const api = useCanvasApi();
+
     return (
       <div>
         <output data-testid="zoom-probe">{api.zoomPercent}</output>
@@ -1270,6 +1418,7 @@ describe('useCanvasApi', () => {
 
   it('gives the status bar the zoom of a sheet that is a sibling', async () => {
     const store = createEditorStore(sampleSchema());
+
     render(
       <EditorProvider store={store}>
         <CanvasProvider>
@@ -1288,13 +1437,17 @@ describe('useCanvasApi', () => {
   describe('screenToSheet', () => {
     const seen: { api?: CanvasApi } = {};
     const sheetApi = () => seen.api;
+
     function Probe() {
       const current = useCanvasApi();
+
       useEffect(() => {
         seen.api = current;
       }, [current]);
+
       return <button onClick={current.zoomIn}>in</button>;
     }
+
     const emptySheet = () =>
       createEditorStore({
         ...sampleSchema(),
@@ -1321,9 +1474,11 @@ describe('useCanvasApi', () => {
     it('follows the zoom of the sheet', async () => {
       mountWithProbe();
       const before = sheetApi()?.screenToSheet({ x: 600, y: 480 });
+
       await userEvent.click(screen.getByText('in'));
       await waitFor(() => expect(sheetApi()?.zoomPercent).toBeGreaterThan(100));
       const after = sheetApi()?.screenToSheet({ x: 600, y: 480 });
+
       expect(after?.x).toBeLessThan(before?.x ?? 0);
       expect(after?.y).toBeLessThan(before?.y ?? 0);
     });
@@ -1371,6 +1526,7 @@ describe('Canvas view mark', () => {
       </EditorProvider>,
     );
     const before = mark();
+
     await userEvent.click(screen.getByText('zoom in'));
     await waitFor(() => expect(mark()).not.toBe(before));
     expect(Number(mark()?.split(',')[2])).toBeGreaterThan(Number(before?.split(',')[2]));
@@ -1379,6 +1535,7 @@ describe('Canvas view mark', () => {
 
 function ZoomButton() {
   const api = useCanvasApi();
+
   return <button onClick={api.zoomIn}>zoom in</button>;
 }
 
@@ -1394,6 +1551,7 @@ describe('Canvas view on open', () => {
 
   it('fits a schema that has nodes into the sheet when it opens', async () => {
     const store = mount();
+
     // jsdom has no resize observer, so the queued fit runs on the first update of the nodes
     act(() => store.getState().select({ nodes: ['n_ui'], edges: [] }));
     await waitFor(() => expect(viewportTransform()).not.toBe('translate(0px) scale(1)'));
@@ -1402,10 +1560,13 @@ describe('Canvas view on open', () => {
   it('keeps the view and puts the first node on an empty sheet under the pointer', async () => {
     const store = mount(createEditorStore(emptySchema()));
     const before = viewportTransform();
+
     drop(screen.getByTestId('canvas'), 'client', 101, 53);
     const { nodes, layout } = store.getState().schema;
+
     expect(nodes).toHaveLength(1);
     const id = nodes[0]?.id ?? '';
+
     await waitFor(() => expect(nodeEl(id)).toBeTruthy());
     // a later update of the nodes is what lets a queued fit run
     act(() => store.getState().select({ nodes: [id], edges: [] }));

@@ -82,30 +82,41 @@ describe('S-1 a lost X is named, in a success and in a refusal', () => {
       {},
     ],
   ];
+
   it.each(rows)('%s', async (label, arrange, act, code, more) => {
     const w = await memoryWorld([X, Z]);
     const one = await w.open();
+
     await arrange(w, one);
     const before = await w.snap();
     const r = await act(one);
+
     if (code === OK) {
       expect(r).toMatchObject({ ok: true, lost: true, restored: [X.id] });
       expect(await w.fileOf(X.id)).toBeDefined();
     } else {
       expect(r).toMatchObject({ ok: false, error: { code, schemaLost: true } });
-      if (more.schemaWritten !== undefined)
+
+      if (more.schemaWritten !== undefined) {
         expect((r.error as { schemaWritten?: true }).schemaWritten ?? false).toBe(
           more.schemaWritten,
         );
+      }
+
       expect(r).not.toHaveProperty('lost');
       expect(r).not.toHaveProperty('restored');
       expect(await w.fileOf(X.id)).toBeUndefined();
+
       if (act !== save) {
         expect(r.written).toBe(false);
+
         // the namesake that came in the middle made its files after `before`
-        if (!label.includes('between')) expect(await w.snap()).toEqual(before);
+        if (!label.includes('between')) {
+          expect(await w.snap()).toEqual(before);
+        }
       }
     }
+
     await w.healthy();
   });
 });
@@ -181,16 +192,26 @@ describe('S-2 the same answer without the sign when X is not lost', () => {
       'io',
     ],
   ];
+
   it.each(rows)('%s', async (_label, arrange, act, code) => {
     const w = await memoryWorld([X, Z]);
     const one = await w.open();
+
     await arrange(w, one);
     const r = await act(one);
+
     expect(r.ok).toBe(code === OK);
-    if (!r.ok) expect(r.error!.code).toBe(code);
+
+    if (!r.ok) {
+      expect(r.error!.code).toBe(code);
+    }
+
     expect(r).not.toHaveProperty('lost');
     expect(r.error ?? {}).not.toHaveProperty('schemaLost');
-    if (!r.ok) expect(r).not.toHaveProperty('restored');
+
+    if (!r.ok) {
+      expect(r).not.toHaveProperty('restored');
+    }
   });
 
   it.each([
@@ -199,9 +220,11 @@ describe('S-2 the same answer without the sign when X is not lost', () => {
   ])('X was deleted in this very window: %s', async (_label, act) => {
     const w = await memoryWorld([X, Z]);
     const one = await w.open();
+
     ok(await one.drop(X.id));
     one.ours = () => ({ kind: 'ours', file: XC });
     const r = await act(one);
+
     expect(r).toMatchObject({ ok: false, error: { code: 'schema_not_found' } });
     expect(r.error).not.toHaveProperty('schemaLost');
     expect(await w.fileOf(X.id)).toBeUndefined();
@@ -212,6 +235,7 @@ describe('`lost` is what the last pass found, not the first one', () => {
   it('the first pass finds X, by the second read X is gone with its file: the repeat says lost', async () => {
     const w = await memoryWorld([X, Z]);
     const one = await w.open();
+
     one.st.before('readText', 'project.json', 2, async () => {
       await drop(w, X.id);
       await w.remove(X.file);
@@ -222,12 +246,14 @@ describe('`lost` is what the last pass found, not the first one', () => {
   it('lost at the first pass, by the second read the entry is back at another path: the repeat does not', async () => {
     const w = await memoryWorld([X, Z]);
     const one = await w.open();
+
     await removed(w);
     one.st.before('readText', 'project.json', 2, async () => {
       await w.put('schemas/back.json', text(schemaOf(X.id, 'x')));
       await w.edit((all) => [...all, { id: X.id, file: 'schemas/back.json', name: 'x' }]);
     });
     const r = await save(one);
+
     expect(r.ok).toBe(true);
     expect(r).not.toHaveProperty('lost');
     expect(r).not.toHaveProperty('restored');
@@ -237,12 +263,14 @@ describe('`lost` is what the last pass found, not the first one', () => {
   it('the refusal of the repeat after such a return has no sign either', async () => {
     const w = await memoryWorld([X, Z]);
     const one = await w.open();
+
     await removed(w);
     one.st.before('readText', 'project.json', 2, async () => {
       await w.put('schemas/back.json', text(schemaOf('sch_third', 'third')));
       await w.edit((all) => [...all, { id: X.id, file: 'schemas/back.json', name: 'x' }]);
     });
     const r = await save(one);
+
     expect(r).toMatchObject({ ok: false, error: { code: 'schema_mismatch', schemaWritten: true } });
     expect(r.error).not.toHaveProperty('schemaLost');
   });
@@ -268,11 +296,14 @@ describe('`restored`: every operation that writes project.json names the entries
     const w = await memoryWorld([X, Z, D]);
     const one = await w.open();
     const known = one.project.manifest.schemas.map((e) => e.id);
+
     await drop(w, X.id, D.id);
     const before = await idsOf(w);
     const r = await act(one);
+
     expect(r.ok, JSON.stringify(r)).toBe(true);
     const back = (await idsOf(w)).filter((id) => !before.includes(id) && known.includes(id));
+
     expect(back).toEqual([X.id, D.id]);
     expect(r.restored).toEqual(back);
     // beside the value, not inside: the project the window goes on with does not carry it
@@ -281,6 +312,7 @@ describe('`restored`: every operation that writes project.json names the entries
     // the next answer speaks of itself
     const next: Said =
       label === 'deletes Z' ? await one.save(X.id, 'n') : await one.save(Z.id, 'n');
+
     expect(next.ok).toBe(true);
     expect(Object.keys(next).sort()).toEqual(['ok', 'value']);
   });
@@ -288,8 +320,10 @@ describe('`restored`: every operation that writes project.json names the entries
   it.each(OPS.slice(0, 7))('%s, X is gone with its files: it is not named', async (_label, act) => {
     const w = await memoryWorld([X, Z, D]);
     const one = await w.open();
+
     ok(await (await w.open()).drop(X.id));
     const r = await act(one);
+
     expect(r.ok).toBe(true);
     expect(r).not.toHaveProperty('restored');
     expect(r).not.toHaveProperty('lost');
@@ -299,6 +333,7 @@ describe('`restored`: every operation that writes project.json names the entries
   it.each(OPS)('%s, nothing is gone: neither key is there', async (_label, act) => {
     const w = await memoryWorld([X, Z, D]);
     const r = await act(await w.open());
+
     expect(Object.keys(r).sort()).toEqual(['ok', 'value']);
   });
 
@@ -306,18 +341,23 @@ describe('`restored`: every operation that writes project.json names the entries
   it.each(OPS)('%s, project.json is gone whole: every entry is named', async (label, act) => {
     const w = await memoryWorld([X, Z, D]);
     const one = await w.open();
+
     await w.remove('project.json');
     const r = await act(one);
+
     if (label.startsWith('creates')) {
       // a new schema is not made in a folder that is no project any more
       expect(r).toMatchObject({ ok: false, error: { code: 'not_found' } });
       expect(r.error).not.toHaveProperty('schemaLost');
+
       return;
     }
+
     expect(r.ok, JSON.stringify(r)).toBe(true);
     expect(Object.keys(r).sort()).toEqual(['ok', 'restored', 'value']);
     const left = label === 'deletes Z' ? [X.id, D.id] : [X.id, Z.id, D.id];
     const now = (await idsOf(w)).filter((id) => [X.id, Z.id, D.id].includes(id));
+
     expect(now).toEqual(left);
     expect(r.restored).toEqual(await idsOf(w));
   });
@@ -325,6 +365,7 @@ describe('`restored`: every operation that writes project.json names the entries
   it('two entries gone, one with its files: only the one written is named', async () => {
     const w = await memoryWorld([X, Z, D]);
     const one = await w.open();
+
     ok(await (await w.open()).drop(X.id));
     await drop(w, D.id);
     expect(await one.save(Z.id, 'edit')).toMatchObject({ ok: true, restored: [D.id] });
@@ -334,9 +375,11 @@ describe('`restored`: every operation that writes project.json names the entries
   it('project.json could not be written: nothing is named, and the next success names it', async () => {
     const w = await memoryWorld([X, Z, D]);
     const one = await w.open();
+
     await drop(w, X.id);
     one.st.break('writeText', 'project.json');
     const refused = await one.rename(Z.id, 'New');
+
     expect(refused.ok).toBe(false);
     expect(refused).not.toHaveProperty('restored');
     one.st.mend();

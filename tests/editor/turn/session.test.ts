@@ -29,7 +29,9 @@ describe('S-6: what is confirmed waits its turn and is done once', () => {
       'Y is being opened',
       (w) => {
         const gate = w.stop('readText', w.fileOf[w.y]!);
+
         w.session.select(w.y);
+
         return { gate, list: 'X,Y,W,V' };
       },
     ],
@@ -37,7 +39,9 @@ describe('S-6: what is confirmed waits its turn and is done once', () => {
       'X is being deleted',
       (w) => {
         const gate = w.stop('writeText', 'project.json');
+
         void w.session.remove(w.x);
+
         return { gate, list: 'Y,W,V' };
       },
     ],
@@ -45,7 +49,9 @@ describe('S-6: what is confirmed waits its turn and is done once', () => {
       'another one is being deleted',
       (w) => {
         const gate = w.stop('writeText', 'project.json');
+
         void w.session.remove(w.y);
+
         return { gate, list: 'X,W,V' };
       },
     ],
@@ -53,7 +59,9 @@ describe('S-6: what is confirmed waits its turn and is done once', () => {
       'Y is being renamed',
       (w) => {
         const gate = w.stop('writeText', 'project.json');
+
         void w.session.rename(w.y, 'Y2');
+
         return { gate, list: 'X,Y2,W,V' };
       },
     ],
@@ -62,30 +70,37 @@ describe('S-6: what is confirmed waits its turn and is done once', () => {
       (w) => {
         void spoil(w, w.y);
         const gate = w.stop('readText', w.fileOf[w.y]!);
+
         w.session.select(w.y);
+
         return { gate, list: 'X,Y,W,V' };
       },
     ],
   ];
+
   it.each(ROWS)('%s', async (name, start) => {
     const w = await four();
     const { gate, list } = start(w);
+
     await arrive(gate as never, name);
     const renamed = w.session.rename(w.w, 'W2');
     const removed = w.session.remove(w.v);
     const again = w.session.remove(w.v);
     const late = w.session.rename(w.v, 'V2');
+
     await calm();
     expect(await w.onDisk(), 'nothing is done ahead').toEqual(['X', 'Y', 'W', 'V']);
     gate.release();
     await calm();
     expect([(await renamed).ok, (await removed).ok, (await again).ok]).toEqual([true, true, true]);
     const refused = await late;
+
     expect(refused.ok).toBe(false);
     expect(refused).not.toMatchObject({ error: null });
     expect(w.now().notice?.kind).toBe('rename');
     const first = list === 'X,Y,W,V' ? [] : [list];
     const named = list.replace('W', 'W2');
+
     expect(lists(w).filter((l) => l !== 'X,Y,W,V')).toEqual([
       ...first,
       named,
@@ -96,6 +111,7 @@ describe('S-6: what is confirmed waits its turn and is done once', () => {
     // one after the other: the file of W is written before the file of V is taken away
     const at = (op: string, id: string) =>
       w.disk.log.findIndex((c) => c.op === op && c.path.endsWith(w.fileOf[id]!));
+
     expect(at('writeText', w.w)).toBeGreaterThan(-1);
     expect(at('remove', w.v)).toBeGreaterThan(at('writeText', w.w));
     free(w);
@@ -110,14 +126,21 @@ describe('S-7: the notice of a failure is not taken off by the next operation', 
     const w = await four();
     const gate =
       kind === 'load' ? w.stop('readText', w.fileOf[w.y]!) : w.stop('writeText', 'project.json');
-    if (kind === 'load') w.session.select(w.y);
-    else void w.session.remove(w.x);
+
+    if (kind === 'load') {
+      w.session.select(w.y);
+    } else {
+      void w.session.remove(w.x);
+    }
+
     await arrive(gate, name);
     const renamed = w.session.rename(w.w, 'W2');
+
     gate.fail();
     await calm();
     expect((await renamed).ok).toBe(true);
     const kinds = w.seen.map((s) => s.notice?.kind ?? null);
+
     expect(new Set(kinds.slice(kinds.indexOf(kind)))).toEqual(new Set([kind]));
     expect(w.now().notice?.kind).toBe(kind);
     expect(await w.onDisk()).toEqual(['X', 'Y', 'W2', 'V']);
@@ -232,11 +255,17 @@ describe('S-8: the way out goes last, the latest one counts', () => {
       list: 'X,Y,W,V',
     },
   ];
+
   it.each(ROWS)('$name', async (row) => {
     const w = await four();
+
     await row.prepare?.(w);
     const gate = row.gate(w);
-    for (const act of row.acts) void act(w);
+
+    for (const act of row.acts) {
+      void act(w);
+    }
+
     await arrive(gate, 'the first call');
     expect(w.onLeave).not.toHaveBeenCalled();
     gate.release();
@@ -244,12 +273,21 @@ describe('S-8: the way out goes last, the latest one counts', () => {
     expect((await w.onDisk()).join()).toBe(row.list);
     expect(w.names().join()).toBe(row.list);
     expect(w.onLeave).toHaveBeenCalledTimes(row.open === 'out' ? 1 : 0);
-    if (row.open !== 'out') expect(w.nameOf(w.open()!)).toBe(w.nameOf(w[row.open]));
+
+    if (row.open !== 'out') {
+      expect(w.nameOf(w.open()!)).toBe(w.nameOf(w[row.open]));
+    }
+
     expect(w.now().notice?.kind ?? null).toBe(row.notice ?? null);
+
     if (row.gate === writeX) {
       expect(await w.nodesOnDisk(w.x)).toContain('N');
-      if (row.open === 'x') expect(w.shown()).toContain('N');
+
+      if (row.open === 'x') {
+        expect(w.shown()).toContain('N');
+      }
     }
+
     free(w);
   });
 
@@ -257,19 +295,24 @@ describe('S-8: the way out goes last, the latest one counts', () => {
   async function refusedInQueue(before: (w: Four) => void = () => {}) {
     const w = await four();
     const first = manifest(w);
+
     void w.session.remove(w.v);
     await arrive(first, 'the deletion');
     before(w);
     void w.session.rename(w.w, 'W2');
     const second = manifest(w);
+
     first.fail();
     await arrive(second, 'the name');
     await calm();
     expect(w.now().notice?.kind).toBe('delete');
+
     return { w, second };
   }
+
   it('V not deleted and told, the name W is being written, Y', async () => {
     const { w, second } = await refusedInQueue();
+
     w.session.select(w.y);
     second.release();
     await calm();
@@ -279,6 +322,7 @@ describe('S-8: the way out goes last, the latest one counts', () => {
   });
   it('the same, "to the projects"', async () => {
     const { w, second } = await refusedInQueue();
+
     w.session.leave();
     second.release();
     await calm();
@@ -286,6 +330,7 @@ describe('S-8: the way out goes last, the latest one counts', () => {
   });
   it('the same, Y was chosen before the refusal too: the click after it counts, twice is once', async () => {
     const { w, second } = await refusedInQueue((w) => w.session.select(w.y));
+
     w.session.select(w.y);
     w.session.select(w.y);
     second.release();
@@ -302,12 +347,14 @@ describe('S-8: the way out goes last, the latest one counts', () => {
       );
     const w = await four();
     const first = manifest(w);
+
     // the press on the row of Y takes the focus out of the field of W
     mouse('mousedown');
     void w.session.rename(w.w, 'W2');
     await arrive(first, 'the name of W');
     void w.session.rename(w.v, 'V2');
     const second = manifest(w);
+
     first.fail();
     await calm();
     mouse('mouseup');
@@ -326,9 +373,11 @@ describe('S-8: the way out goes last, the latest one counts', () => {
   });
   it('two refusals in a row: Y waits for the click after the second one', async () => {
     const { w, second } = await refusedInQueue((w) => w.session.select(w.y));
+
     w.session.select(w.y);
     void w.session.rename(w.v, 'V2');
     const third = manifest(w);
+
     second.fail();
     await arrive(third, 'the name of V');
     await calm();
@@ -344,6 +393,7 @@ describe('S-8: the way out goes last, the latest one counts', () => {
   });
   it('control: two refusals, Y chosen before the second one only, nothing opens', async () => {
     const { w, second } = await refusedInQueue();
+
     w.session.select(w.y);
     second.fail();
     await calm();
@@ -353,6 +403,7 @@ describe('S-8: the way out goes last, the latest one counts', () => {
   });
   it('the same, "to the projects" was pressed before the refusal too', async () => {
     const { w, second } = await refusedInQueue((w) => w.session.leave());
+
     w.session.leave();
     second.release();
     await calm();
@@ -360,6 +411,7 @@ describe('S-8: the way out goes last, the latest one counts', () => {
   });
   it('control: chosen before the refusal only, nothing opens', async () => {
     const { w, second } = await refusedInQueue((w) => w.session.select(w.y));
+
     second.release();
     await calm();
     expect(w.open()).toBe(w.x);
@@ -375,16 +427,21 @@ describe('S-8: the way out goes last, the latest one counts', () => {
         (s, i) => s.leaveQuestion !== null && (w.seen[i - 1]?.leaveQuestion ?? null) === null,
       ).length,
     });
+
     async function chosenAndDeleted() {
       const w = await four();
+
       w.edit('N');
       const sheet = w.stop('writeText', w.fileOf[w.x]!);
+
       w.session.select(w.y);
       await arrive(sheet, 'the write of X');
       const list = w.stop('writeText', 'project.json');
       const removed = w.session.remove(w.y);
+
       return { w, sheet, list, removed };
     }
+
     it.each([
       ['save', 'while Y is being deleted'],
       ['save', 'after Y is deleted'],
@@ -392,17 +449,20 @@ describe('S-8: the way out goes last, the latest one counts', () => {
       ['discard', 'after Y is deleted'],
     ] as const)('X refused, "%s" %s: passed over without a word', async (answer, when) => {
       const { w, sheet, list, removed } = await chosenAndDeleted();
+
       w.disk.failOn('writeText', w.fileOf[w.x]!);
       sheet.fail();
       await arrive(list, 'the deletion');
       await calm();
       expect(w.now().leaveQuestion?.name).toBe('X');
       w.disk.mend();
+
       if (when === 'after Y is deleted') {
         list.release();
         await calm();
         expect(await w.onDisk()).toEqual(['X', 'W', 'V']);
       }
+
       w.session.answerLeave(answer);
       list.release();
       await calm();
@@ -418,6 +478,7 @@ describe('S-8: the way out goes last, the latest one counts', () => {
     });
     it('X written, no question: Y opens, is deleted, and the next one takes its place (G-13)', async () => {
       const { w, sheet, list, removed } = await chosenAndDeleted();
+
       sheet.release();
       await calm();
       list.release();
@@ -435,25 +496,34 @@ describe('S-8: the way out goes last, the latest one counts', () => {
 describe('S-9: X is not written and the question comes in the middle of the queue', () => {
   async function asked(then?: (w: Four) => void) {
     const w = await four();
+
     w.edit('N');
     const sheet = w.stop('writeText', w.fileOf[w.x]!);
+
     w.session.select(w.y);
     await arrive(sheet, 'the write of X');
     const list = w.stop('writeText', 'project.json');
     const renamed = w.session.rename(w.w, 'W2');
+
     then?.(w);
     w.disk.failOn('writeText', w.fileOf[w.x]!);
     sheet.fail();
     await arrive(list, 'the name');
     await calm();
     expect(w.now().leaveQuestion?.name).toBe('X');
+
     return { w, list, renamed };
   }
+
   it.each(['discard', 'save', 'cancel'] as const)(
     'Y, the name W; "%s" while it is written',
     async (answer) => {
       const { w, list, renamed } = await asked();
-      if (answer === 'save') w.disk.mend();
+
+      if (answer === 'save') {
+        w.disk.mend();
+      }
+
       w.session.answerLeave(answer);
       expect(w.now().leaveQuestion).toBeNull();
       await calm();
@@ -463,8 +533,13 @@ describe('S-9: X is not written and the question comes in the middle of the queu
       expect(await w.onDisk()).toEqual(['X', 'Y', 'W2', 'V']);
       expect(w.open()).toBe(answer === 'cancel' ? w.x : w.y);
       expect((await w.nodesOnDisk(w.x)).includes('N')).toBe(answer === 'save');
-      if (answer === 'cancel') expect([w.shown().includes('N'), w.unsaved()]).toEqual([true, true]);
-      else expect(reads(w, w.y)).toBe(1);
+
+      if (answer === 'cancel') {
+        expect([w.shown().includes('N'), w.unsaved()]).toEqual([true, true]);
+      } else {
+        expect(reads(w, w.y)).toBe(1);
+      }
+
       free(w);
     },
   );
@@ -472,13 +547,18 @@ describe('S-9: X is not written and the question comes in the middle of the queu
     const { w, list } = await asked((w) =>
       way === 'v' ? w.session.select(w.v) : w.session.leave(),
     );
+
     list.release();
     await calm();
     expect(w.now().leaveQuestion?.name).toBe('X');
     w.session.answerLeave('discard');
     await calm();
     expect(reads(w, w.y)).toBe(0);
-    if (way === 'v') expect(w.open()).toBe(w.v);
+
+    if (way === 'v') {
+      expect(w.open()).toBe(w.v);
+    }
+
     expect(w.onLeave).toHaveBeenCalledTimes(way === 'out' ? 1 : 0);
     expect(await w.nodesOnDisk(w.x)).not.toContain('N');
     expect(await w.onDisk()).toEqual(['X', 'Y', 'W2', 'V']);
@@ -489,22 +569,28 @@ describe('S-9: what follows "Cancel", and the ways out that were called off', ()
   /** X is not written on the way to Y; `then` is done while it is written; W is being renamed under the question. */
   async function asked(then?: (w: Four) => void) {
     const w = await four();
+
     w.edit('N');
     const sheet = w.stop('writeText', w.fileOf[w.x]!);
+
     w.session.select(w.y);
     await arrive(sheet, 'the write of X');
     then?.(w);
     const list = w.stop('writeText', 'project.json');
+
     void w.session.rename(w.w, 'W2');
     w.disk.failOn('writeText', w.fileOf[w.x]!);
     sheet.fail();
     await arrive(list, 'the name');
     await calm();
     expect(w.now().leaveQuestion?.name).toBe('X');
+
     return { w, list };
   }
+
   it('"Cancel", then the same Y twice while the name is written: Y opens, read once', async () => {
     const { w, list } = await asked();
+
     w.session.answerLeave('cancel');
     w.disk.mend();
     w.session.select(w.y);
@@ -519,6 +605,7 @@ describe('S-9: what follows "Cancel", and the ways out that were called off', ()
   });
   it('"Cancel", the same Y, X is refused again: asked again, and the answer goes to Y', async () => {
     const { w, list } = await asked();
+
     w.session.answerLeave('cancel');
     w.session.select(w.y);
     list.release();
@@ -536,6 +623,7 @@ describe('S-9: what follows "Cancel", and the ways out that were called off', ()
     w.session.leave();
     somethingBegun();
   };
+
   it.each([
     ['discard', 'under the write of the name'],
     ['save', 'under the write of the name'],
@@ -545,11 +633,16 @@ describe('S-9: what follows "Cancel", and the ways out that were called off', ()
     'Y, "to the projects" called off; "%s" %s: the answer goes to Y (FR-10)',
     async (answer, when) => {
       const { w, list } = await asked(calledOff);
-      if (answer === 'save') w.disk.mend();
+
+      if (answer === 'save') {
+        w.disk.mend();
+      }
+
       if (when === 'after it') {
         list.release();
         await calm();
       }
+
       w.session.answerLeave(answer);
       list.release();
       await calm();
@@ -565,6 +658,7 @@ describe('S-9: what follows "Cancel", and the ways out that were called off', ()
       w.session.select(w.v);
       calledOff(w);
     });
+
     list.release();
     w.session.answerLeave('discard');
     await calm();
@@ -576,10 +670,15 @@ describe('S-9: what follows "Cancel", and the ways out that were called off', ()
     'both ways out are off, Y by the refused name; "%s": X stays and keeps its changes',
     async (answer) => {
       const { w, list } = await asked(calledOff);
+
       list.fail();
       await calm();
       expect(w.now().notice?.kind).toBe('rename');
-      if (answer === 'save') w.disk.mend();
+
+      if (answer === 'save') {
+        w.disk.mend();
+      }
+
       w.session.answerLeave(answer);
       await calm();
       expect(w.onLeave).not.toHaveBeenCalled();
@@ -596,20 +695,27 @@ describe('S-9: what follows "Cancel", and the ways out that were called off', ()
 describe('S-15: nothing changes without a second action', () => {
   it.each(['whole', 'broken'] as const)('a double click on the row of a %s Y', async (kind) => {
     const w = await four();
-    if (kind === 'broken') await spoil(w, w.y);
+
+    if (kind === 'broken') {
+      await spoil(w, w.y);
+    }
+
     w.session.select(w.y);
     w.session.select(w.y);
     await calm();
     expect(reads(w, w.y)).toBe(1);
     const kinds = w.seen.map((s) => s.notice?.kind ?? null).filter((k, i, all) => k !== all[i - 1]);
+
     expect(kinds).toEqual(kind === 'broken' ? [null, 'load'] : [null]);
     expect(w.open()).toBe(kind === 'broken' ? w.x : w.y);
     free(w);
   });
   it('a double click with a turn of the disk between the two', async () => {
     const w = await four();
+
     await spoil(w, w.y);
     const gate = w.stop('readText', w.fileOf[w.y]!);
+
     w.session.select(w.y);
     await arrive(gate, 'the read');
     w.session.select(w.y);
@@ -624,6 +730,7 @@ describe('S-16: a creation, then a name, a deletion and Y', () => {
     const w = await four();
     const gate = w.stop('writeText', 'project.json');
     const done = [w.session.create('Zulu'), w.session.rename(w.w, 'W2'), w.session.remove(w.v)];
+
     w.session.select(w.y);
     await arrive(gate, 'the creation');
     gate.release();
@@ -637,13 +744,16 @@ describe('S-16: a creation, then a name, a deletion and Y', () => {
 describe('the window is closed in the middle of the queue', () => {
   it('it waits for all that is confirmed and for the write of X', async () => {
     const w = await four();
+
     w.edit('N');
     const gate = w.stop('writeText', w.fileOf[w.x]!);
+
     w.session.select(w.y);
     await arrive(gate, 'the write of X');
     void w.session.rename(w.w, 'W2');
     void w.session.remove(w.v);
     let closed = false;
+
     void w.session.unsavedWork.flush().then(() => (closed = true));
     await calm();
     expect(closed).toBe(false);
@@ -656,13 +766,16 @@ describe('the window is closed in the middle of the queue', () => {
   });
   it('X refused: the question of the way out goes, the changes stay for the question of the window', async () => {
     const w = await four();
+
     w.edit('N');
     const gate = w.stop('writeText', w.fileOf[w.x]!);
+
     w.session.select(w.y);
     await arrive(gate, 'the write of X');
     void w.session.rename(w.w, 'W2');
     w.session.leave();
     let closed = false;
+
     void w.session.unsavedWork.flush().then(() => (closed = true));
     w.disk.failOn('writeText', w.fileOf[w.x]!);
     gate.fail();

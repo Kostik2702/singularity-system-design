@@ -81,6 +81,7 @@ export function Inspector({
       </aside>
     );
   }
+
   if (edge) {
     return (
       <aside
@@ -108,6 +109,7 @@ export function Inspector({
       </aside>
     );
   }
+
   if (count > 1) {
     return (
       <aside
@@ -144,6 +146,7 @@ export function Inspector({
       </aside>
     );
   }
+
   return (
     <aside
       aria-label={t('editor.inspector.label')}

@@ -18,9 +18,18 @@ export interface SchemaNodeData extends Record<string, unknown> {
 }
 
 function lookOf(typeKey: string): NodeLook {
-  if (!isNodeTypeKey(typeKey)) return 'unknown';
-  if (typeKey === 'external') return 'external';
-  if (typeKey === 'note') return 'note';
+  if (!isNodeTypeKey(typeKey)) {
+    return 'unknown';
+  }
+
+  if (typeKey === 'external') {
+    return 'external';
+  }
+
+  if (typeKey === 'note') {
+    return 'note';
+  }
+
   return 'standard';
 }
 
@@ -36,5 +45,6 @@ export function nodeHeight(typeKey: string): number {
 
 export function nodeData(node: SchemaNode): SchemaNodeData {
   const { icon, colorToken } = getNodeType(node.type);
+
   return { name: node.name, typeKey: node.type, look: lookOf(node.type), icon, colorToken };
 }

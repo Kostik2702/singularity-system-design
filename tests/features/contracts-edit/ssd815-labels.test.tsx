@@ -43,6 +43,7 @@ afterEach(() => {
 /** Экран со своей выборкой: переходы внутри вида действительно открывают другую связь. */
 function Live({ store, first }: { store: EditorStore; first: ContractSelection }) {
   const [selection, setSelection] = useState(first);
+
   return (
     <ContractsScreen
       store={store}
@@ -55,11 +56,14 @@ function Live({ store, first }: { store: EditorStore; first: ContractSelection }
     />
   );
 }
+
 function show(store: EditorStore, first: ContractSelection | string, lang: Lang = 'ru') {
   initI18n(lang);
   const selection = typeof first === 'string' ? { kind: 'edge' as const, edgeId: first } : first;
+
   return render(<Live store={store} first={selection} />);
 }
+
 const docOf = (store: EditorStore) => (store.getState().contracts as { doc: ContractsFile }).doc;
 const on = (store: EditorStore, edgeId = 'e1') =>
   (docOf(store).edges[edgeId] ?? []) as unknown as Raw[];
@@ -77,9 +81,11 @@ async function openEditor(user: User, contractId: string, lang: Lang = 'ru') {
   const row = (await rowsNow()).find((r) =>
     rowButton(r).dataset['rowKey']!.endsWith(`/${contractId}`),
   )!;
+
   await user.click(rowButton(row));
   await user.click(await screen.findByRole('button', { name: WORDS[lang].edit }));
 }
+
 /** Поле «Имя» или «Канал»: живёт в черновике до ухода с поля. */
 const field = (key: 'name' | 'channel') =>
   document.querySelector<HTMLInputElement>(`[data-commit='["${key}"]'] input`)!;
@@ -87,6 +93,7 @@ const type = async (user: User, key: 'name' | 'channel', text: string) => {
   await user.clear(field(key));
   await user.type(field(key), text);
 };
+
 const rename = async (user: User, key: 'name' | 'channel', text: string) => {
   await type(user, key, text);
   await user.tab();
@@ -97,6 +104,7 @@ async function markdown(store: EditorStore, lang: Lang = 'ru') {
   await ensureContractsNamespace();
   const { schema } = store.getState();
   const shown = new Map(schema.nodes.map((n) => [n.id, n.name]));
+
   return createContractsMarkdown(contractsMarkdownLabels())
     .render(schema, docOf(store), shown)
     .map((block) => block.join('\n'))
@@ -145,15 +153,21 @@ const MERGED_ONE = 'Сообщение совпало с сообщением н
 
 describe('S-1, S-2: операция Data как в файле', () => {
   const OPERATIONS = ['read', 'create', 'update', 'upsert', 'delete'];
+
   it.each(['ru', 'uk', 'en'] as const)('S-1 %s', async (lang) => {
     const user = userEvent.setup();
     const store = pair('data', [{ id: 'd', form: 'data', operation: 'read', object: 'orders' }]);
+
     show(store, 'e1', lang);
     await openEditor(user, 'd', lang);
     const radios = screen.getAllByRole('radio');
+
     expect(radios.map((r) => r.textContent)).toEqual(OPERATIONS);
-    for (const [i, value] of OPERATIONS.entries())
+
+    for (const [i, value] of OPERATIONS.entries()) {
       expect(screen.getByRole('radio', { name: value })).toBe(radios[i]);
+    }
+
     await user.click(screen.getByRole('radio', { name: 'upsert' }));
     expect(on(store)).toEqual([{ id: 'd', form: 'data', operation: 'upsert', object: 'orders' }]);
     await user.click(screen.getByRole('button', { name: WORDS[lang].backToList }));
@@ -163,11 +177,14 @@ describe('S-1, S-2: операция Data как в файле', () => {
   it('S-2 незнакомая операция scan', async () => {
     const user = userEvent.setup();
     const store = pair('data', [{ id: 'd', form: 'data', operation: 'scan', object: 'orders' }]);
+
     show(store, 'e1');
     await openEditor(user, 'd');
     const states = screen.getAllByRole('radio').map((r) => r.getAttribute('aria-checked'));
+
     expect(states).toEqual(['false', 'false', 'false', 'false', 'false']);
     const object = screen.getByRole('textbox', { name: 'Объект данных' });
+
     await user.clear(object);
     await user.type(object, 'users');
     await user.tab();
@@ -192,6 +209,7 @@ describe('S-3, S-4: кнопки цепочки', () => {
       e1: [msg('m1', 'Paid', PUB, { description: 'one' })],
       e2: [msg('m2', 'Paid', PUB, { description: 'two' })],
     });
+
   it.each<[Lang, string, string]>([
     ['ru', 'Открыть на связи Order Service — Orders Queue', 'Order Service → Orders Queue'],
     ['ru', 'Открыть на связи Orders Queue — Billing', 'Orders Queue → Billing'],
@@ -201,8 +219,10 @@ describe('S-3, S-4: кнопки цепочки', () => {
     ['en', 'Open on connection Orders Queue — Billing', 'Orders Queue → Billing'],
   ])('S-3 %s «%s»', async (lang, name, path) => {
     const user = userEvent.setup();
+
     show(conflict(), chain, lang);
     const note = await screen.findByTestId('contracts-chain-conflicts');
+
     expect(within(note).getAllByRole('button').length).toBe(2);
     await user.click(within(note).getByRole('button', { name }));
     expect(trail()).toBe(`Orders / ${path} · Async`);
@@ -215,6 +235,7 @@ describe('S-3, S-4: кнопки цепочки', () => {
     ['en', 'Contracts', /Open on connection/],
   ])('S-4 пустая цепочка, %s', async (lang, word, other) => {
     const user = userEvent.setup();
+
     show(queueStore({ e1: [msg('m1', 'New')], e2: [msg('m2', 'Paid')] }), chain, lang);
     await screen.findByRole('button', { name: `${word} Order Service — Orders Queue` });
     expect(screen.queryByRole('button', { name: other })).toBeNull();
@@ -236,6 +257,7 @@ describe('S-5, S-6: стрелка пути', () => {
   ])('S-5 %s: путь списка и детали, отмена, экспорт', async (kind, arrow) => {
     const user = userEvent.setup();
     const store = pair(kind, [{ id: 'g', form: 'generic', operation: 'op' }]);
+
     show(store, 'e1');
     await rowsNow();
     expect(trail()).toMatch(new RegExp(`^Orders / A ${arrow} B · `));
@@ -245,6 +267,7 @@ describe('S-5, S-6: стрелка пути', () => {
     await user.tab();
     expect(on(store)[0]!['description']).toBe('text');
     const scope = store.getState().undoScope as unknown as { edges: string[] };
+
     expect(edgesLabel(store.getState().schema, scope.edges)).toBe(`A ${arrow} B`);
     expect(await markdown(store)).toContain(`### A ${arrow} B, `);
   });
@@ -253,6 +276,7 @@ describe('S-5, S-6: стрелка пути', () => {
     const store = newStore([node('c', 'service', 'Chat')], [edge('e1', 'websocket', 'c', 'c')], {
       e1: [{ id: 'w', form: 'websocket' } as unknown as Contract],
     });
+
     show(store, 'e1');
     await rowsNow();
     expect(trail()).toBe('Orders / Chat ↔ Chat · WebSocket');
@@ -260,8 +284,10 @@ describe('S-5, S-6: стрелка пути', () => {
 
   it('S-6 цепочка, в том числе через связи WebSocket', async () => {
     const both = { e1: [msg('m1', 'Paid')], e2: [msg('m2', 'Paid')] };
+
     for (const kind of ['async', 'websocket']) {
       const edges = [edge('e1', kind, 's1', 'q'), edge('e2', kind, 'q', 's2')];
+
       show(queueStore(both, edges), { kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] });
       await rowsNow();
       expect(trail()).toBe('Orders / Order Service ⇄ Billing через Orders Queue');
@@ -284,14 +310,17 @@ describe('S-7, S-8: роли сторон в экспорте', () => {
     },
     data: { id: 'c', form: 'data', operation: 'read', object: 'users', ...sides },
   };
+
   it.each<[Lang, string, string]>([
     ['ru', 'инициатор', 'хранилище'],
     ['uk', 'ініціатор', 'сховище'],
     ['en', 'initiator', 'storage'],
   ])('S-7 %s: %s и %s', async (lang, from, to) => {
     const text = await markdown(pair('data', [FORMS['data']!], 'Orders', 'Users DB'), lang);
+
     expect(text).toContain(`- Orders (${from})\n- Users DB (${to})`);
     const word = WORDS[lang].export.responsibility;
+
     expect(text).toContain(`**${word}: Orders (${from})**`);
     expect(text).toContain(`**${word}: Users DB (${to})**`);
     expect(to).toBe(WORDS[lang].role.storage); // то же слово, что в интерфейсе
@@ -306,6 +335,7 @@ describe('S-7, S-8: роли сторон в экспорте', () => {
     ['http', 'data', 'хранилище'],
   ])('S-8 связь %s, форма %s: B - %s', async (kind, form, role) => {
     const text = await markdown(pair(kind, [FORMS[form]!]));
+
     expect(text).toContain(`\n- B (${role})`);
     expect(text).toContain(`**Ответственность: B (${role})**`);
     expect(text.includes('хранилище')).toBe(form === 'data');
@@ -314,6 +344,7 @@ describe('S-7, S-8: роли сторон в экспорте', () => {
 
 describe('S-9, S-10: число связей, а не записей', () => {
   const paid = (id: string, direction = PUB) => msg(id, 'Paid', direction);
+
   it.each<[string, Record<string, Raw[]>, number]>([
     ['связь 1 публикует и читает', { e1: [paid('t'), paid('b', READ)] }, 1],
     ['две связи', { e1: [paid('t')], e2: [paid('c')] }, 2],
@@ -327,10 +358,12 @@ describe('S-9, S-10: число связей, а не записей', () => {
   ])('S-9 %s', async (_name, contracts, links) => {
     const user = userEvent.setup();
     const store = queueStore(contracts);
+
     show(store, 'e1');
     await openEditor(user, 't');
     expect(usageCount(store.getState().schema, docOf(store), 'e1', 't')).toBe(links);
     const hints = screen.queryAllByText(/^Изменится на всех/).map((h) => h.textContent);
+
     if (links === 1) {
       expect(used()).toBeNull();
       expect(hints).toEqual([]);
@@ -356,6 +389,7 @@ describe('S-9, S-10: число связей, а не записей', () => {
       ),
       ids.map((id) => edge(id, 'async', 's1', 'q')),
     );
+
     show(store, 'e1', lang);
     await openEditor(user, 't', lang);
     expect(screen.getByTestId('contract-editor').textContent).toContain(text);
@@ -370,6 +404,7 @@ describe('S-11…S-14: слияние, удаление, переименова�
       e2: [msg('p', 'Paid', PUB), msg('r', 'Paid', READ)],
     });
     const before = structuredClone(docOf(store));
+
     show(store, 'e1');
     await openEditor(user, 't');
     await rename(user, 'name', 'Paid');
@@ -393,14 +428,18 @@ describe('S-11…S-14: слияние, удаление, переименова�
       cleanup();
       show(store, 'e1');
       await openEditor(user, 't');
+
       return used()?.textContent?.match(/на \d+ связ\S+/)?.[0] ?? null;
     };
+
     const removeOn2 = async () => {
       cleanup();
       show(store, 'e2');
       const row = (await rowsNow())[0]!;
+
       await user.click(within(row).getByRole('button', { name: /^Удалить/ }));
     };
+
     expect(await shown()).toBe('на 2 связях');
     await removeOn2();
     expect(on(store, 'e2').length).toBe(1);
@@ -420,6 +459,7 @@ describe('S-11…S-14: слияние, удаление, переименова�
     const user = userEvent.setup();
     const store = queueStore({ e1: [msg('t', 'Paid', PUB), msg('b', 'Paid', READ)] });
     const before = structuredClone(docOf(store));
+
     show(store, 'e1');
     await openEditor(user, 't');
     await rename(user, key, value);
@@ -441,6 +481,7 @@ describe('S-11…S-14: слияние, удаление, переименова�
       e2: [msg('c', 'Paid')],
     });
     const before = structuredClone(docOf(store));
+
     show(store, 'e1');
     await openEditor(user, 't');
     await rename(user, 'name', 'Settled');
@@ -457,6 +498,7 @@ describe('S-11…S-14: слияние, удаление, переименова�
     const user = userEvent.setup();
     const store = queueStore({ e1: [msg('t', 'New', PUB), msg('b', 'Paid', READ)] });
     const before = structuredClone(docOf(store));
+
     show(store, 'e1');
     await openEditor(user, 't');
     await rename(user, 'name', 'Paid');
@@ -484,6 +526,7 @@ describe('S-14, другие пути к слиянию', () => {
     const user = userEvent.setup();
     const store = queueStore(contracts);
     const before = structuredClone(docOf(store));
+
     show(store, 'e1');
     await openEditor(user, 't');
     await user.type(screen.getByLabelText('Описание поведения'), '2');
@@ -499,9 +542,12 @@ describe('рядом: черновик, Ctrl+S, Enter, присоединени�
   const start = async (store: EditorStore) => {
     const user = userEvent.setup();
     const view = show(store, 'e1');
+
     await openEditor(user, 't');
+
     return { user, view };
   };
+
   const oneStep = (store: EditorStore, now: string[]) => {
     expect(names(store)).toEqual([now]);
     undo(store);
@@ -512,6 +558,7 @@ describe('рядом: черновик, Ctrl+S, Enter, присоединени�
   it('Ctrl+S фиксирует имя у обеих, вопроса нет', async () => {
     const store = twins();
     const { user } = await start(store);
+
     await type(user, 'name', 'Settled');
     expect(names(store)).toEqual([['Paid', 'Paid']]);
     await user.keyboard('{Control>}s{/Control}');
@@ -522,6 +569,7 @@ describe('рядом: черновик, Ctrl+S, Enter, присоединени�
   it('уход из вида без blur фиксирует имя у обеих', async () => {
     const store = twins();
     const { user, view } = await start(store);
+
     await type(user, 'name', 'Settled');
     view.unmount();
     oneStep(store, ['Settled', 'Settled']);
@@ -530,6 +578,7 @@ describe('рядом: черновик, Ctrl+S, Enter, присоединени�
   it('вопрос о закрытии окна при двух связях держит черновик, при одной имя фиксируется', async () => {
     const store = twins();
     const { user } = await start(store);
+
     await type(user, 'name', 'Settled');
     act(() => flushContractDrafts('hold'));
     fireEvent.blur(field('name'));
@@ -542,6 +591,7 @@ describe('рядом: черновик, Ctrl+S, Enter, присоединени�
       e2: [msg('c', 'Paid')],
     });
     const next = await start(two);
+
     await type(next.user, 'name', 'Settled');
     act(() => flushContractDrafts('hold'));
     fireEvent.blur(field('name'));
@@ -553,10 +603,14 @@ describe('рядом: черновик, Ctrl+S, Enter, присоединени�
   it('Enter с автоповтором: одна связь - один шаг; две - вопрос остаётся без ответа', async () => {
     const store = twins();
     const { user } = await start(store);
+
     await type(user, 'name', 'Settled');
     fireEvent.keyDown(field('name'), { key: 'Enter' });
-    for (let i = 0; i < 4; i++)
+
+    for (let i = 0; i < 4; i++) {
       fireEvent.keyDown(document.activeElement!, { key: 'Enter', repeat: true });
+    }
+
     oneStep(store, ['Settled', 'Settled']);
     cleanup();
     const two = queueStore({
@@ -564,9 +618,11 @@ describe('рядом: черновик, Ctrl+S, Enter, присоединени�
       e2: [msg('c', 'Paid')],
     });
     const next = await start(two);
+
     await type(next.user, 'name', 'Settled');
     fireEvent.keyDown(field('name'), { key: 'Enter' });
     const button = screen.getByRole('button', { name: 'Переименовать' });
+
     expect(document.activeElement).toBe(button);
     // `false` - автоповтор отменён и кнопку не нажмёт
     expect(fireEvent.keyDown(button, { key: 'Enter', repeat: true })).toBe(false);
@@ -575,10 +631,12 @@ describe('рядом: черновик, Ctrl+S, Enter, присоединени�
 
   it('пустое сообщение присоединяется к записи той же связи: одно объявление, один шаг (SSD-813)', async () => {
     const empty = msg('t', 'New');
+
     delete empty['description'];
     const store = queueStore({ e1: [empty, msg('b', 'Paid', READ)] });
     const before = structuredClone(docOf(store));
     const { user } = await start(store);
+
     await rename(user, 'name', 'Paid');
     expect(on(store)[0]).toEqual(msg('t', 'Paid'));
     expect(status().textContent).toContain('описание подставлено');
@@ -592,6 +650,7 @@ describe('рядом: черновик, Ctrl+S, Enter, присоединени�
   it('объявление «Отменить» уходит, когда шаг уже не последний (SSD-808)', async () => {
     const store = queueStore({ e1: [msg('t', 'New', PUB), msg('b', 'Paid', READ)] });
     const { user } = await start(store);
+
     await rename(user, 'name', 'Paid');
     expect(screen.getByRole('button', { name: 'Отменить' })).toBeTruthy();
     undo(store);
@@ -604,13 +663,17 @@ describe('рядом: черновик, Ctrl+S, Enter, присоединени�
 
 function random(seed: number) {
   let a = seed;
+
   return () => {
     a = (a + 0x6d2b79f5) | 0;
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
+
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
 const EDGES = [
   ...queueEdges,
   { ...edge('e5', 'http', 's2', 'q') }, // тип связи не важен
@@ -649,23 +712,48 @@ const linksIn = (group: readonly Place[]) => new Set(group.map((m) => m.edgeId))
 function randomFile(rnd: () => number): Record<string, unknown[]> {
   const pick = <V,>(list: readonly V[]): V => list[Math.floor(rnd() * list.length)]!;
   const record = (): unknown => {
-    if (rnd() < 0.08) return pick([null, 7, 'text', { form: 'async', name: 'A' }]);
+    if (rnd() < 0.08) {
+      return pick([null, 7, 'text', { form: 'async', name: 'A' }]);
+    }
+
     const raw = msg(pick(['x', 'y', 'z', 't']), pick(['A', 'A', 'B']), pick([PUB, READ]), {
       description: pick(['d', 'd', 'd', 'other']),
     });
-    if (rnd() < 0.15) delete raw['channel'];
+
+    if (rnd() < 0.15) {
+      delete raw['channel'];
+    }
+
     // запись не читается, а ключ свой и в сравнение содержимого не входит: она копия того же сообщения
-    if (rnd() < 0.12) raw['responsibility'] = 5;
-    if (rnd() < 0.08) raw['payload'] = 'broken';
-    if (rnd() < 0.06) raw['direction'] = 'sideways';
-    if (rnd() < 0.06) raw['id'] = '';
-    if (rnd() < 0.06) raw['form'] = 'soap';
+    if (rnd() < 0.12) {
+      raw['responsibility'] = 5;
+    }
+
+    if (rnd() < 0.08) {
+      raw['payload'] = 'broken';
+    }
+
+    if (rnd() < 0.06) {
+      raw['direction'] = 'sideways';
+    }
+
+    if (rnd() < 0.06) {
+      raw['id'] = '';
+    }
+
+    if (rnd() < 0.06) {
+      raw['form'] = 'soap';
+    }
+
     return raw;
   };
+
   const edges = Object.fromEntries(
     EDGES.map((e) => [e.id, Array.from({ length: Math.floor(rnd() * 4) }, record)]),
   );
+
   edges['e1'] = [msg('t', 'A', pick([PUB, READ])), ...edges['e1']!];
+
   return edges;
 }
 
@@ -676,7 +764,9 @@ function linkedSections(text: string): number {
   const anchor = /\]\(#([^)]+)\)/.exec(
     own.find((s) => s.split('\n')[0]!.includes('NAME-e1'))!,
   )![1]!;
+
   expect(text.split(`<a id="${anchor}"></a>`).length, 'описание в разделе очереди одно').toBe(2);
+
   return own.filter((s) => s.includes(`](#${anchor})`)).length;
 }
 
@@ -684,24 +774,34 @@ describe('случайная сверка числа связей', () => {
   it('2000 файлов: usageCount равен второму подсчёту', () => {
     const seen = new Map<number, number>();
     let repeated = 0;
+
     for (let seed = 1; seed <= 2000; seed++) {
       const edges = randomFile(random(seed));
       const store = queueStore(edges as Record<string, Raw[]>, EDGES);
       const group = groupOf(edges, edges['e1']![0] as Raw);
       const links = linksIn(group).size;
+
       expect(usageCount(store.getState().schema, docOf(store), 'e1', 't'), `seed ${seed}`).toBe(
         links,
       );
       seen.set(links, (seen.get(links) ?? 0) + 1);
-      if (group.length > links) repeated++;
+
+      if (group.length > links) {
+        repeated++;
+      }
     }
+
     // контроль: выборка встретила все случаи
-    for (const n of [1, 2, 3, 4, 5]) expect(seen.get(n) ?? 0, `связей ${n}`).toBeGreaterThan(5);
+    for (const n of [1, 2, 3, 4, 5]) {
+      expect(seen.get(n) ?? 0, `связей ${n}`).toBeGreaterThan(5);
+    }
+
     expect(repeated).toBeGreaterThan(500);
   });
 
   it('80 файлов: уведомление, подсказка, вопрос и экспорт дают одно число; объявление - по записям', async () => {
     const met = { silent: 0, one: 0, inside: 0, more: 0, asked: 0, twins: 0 };
+
     for (let seed = 1; seed <= 80; seed++) {
       const edges = randomFile(random(seed * 7919));
       const store = queueStore(edges as Record<string, Raw[]>, EDGES);
@@ -710,6 +810,7 @@ describe('случайная сверка числа связей', () => {
       const group = groupOf(edges, me);
       const links = linksIn(group).size;
       const label = `seed ${seed}`;
+
       expect(linkedSections(await markdown(store)), label).toBe(links);
 
       show(store, 'e1');
@@ -718,12 +819,15 @@ describe('случайная сверка числа связей', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Изменить' }));
       const number = (el: Element | null) =>
         Number(/на(?: всех)? (\d+) /.exec(el?.textContent ?? '')?.[1] ?? 1);
+
       expect(number(used()), label).toBe(links);
       const hints = screen.queryAllByText(/^Изменится на всех/);
+
       expect(hints.map(number), label).toEqual(links > 1 ? [links, links] : []);
 
       fireEvent.change(field('name'), { target: { value: 'B' } });
       fireEvent.blur(field('name'));
+
       if (links > 1) {
         met.asked++;
         expect(number(question()), label).toBe(links);
@@ -731,31 +835,47 @@ describe('случайная сверка числа связей', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Переименовать' }));
       } else {
         expect(question(), label).toBeNull();
-        if (group.length > 1) met.twins++;
+
+        if (group.length > 1) {
+          met.twins++;
+        }
       }
+
       const after = docOf(store).edges as unknown as Record<string, unknown[]>;
       const isOld = (m: Place) => group.some((g) => g.edgeId === m.edgeId && g.at === m.at);
       const grown = groupOf(after, on(store)[0]!);
+
       expect(grown.filter(isOld).length, `${label}: имя у всех записей`).toBe(group.length);
       const joined = grown.filter((m) => !isOld(m));
       const others = linksIn(joined);
+
       others.delete('e1');
       const told = screen.queryByText(/^Сообщение совпало с сообщением/);
+
       if (joined.length === 0) {
         met.silent++;
         expect(told, label).toBeNull();
       } else {
         expect(number(told), label).toBe(Math.max(1, others.size));
-        if (others.size === 0) met.inside++;
-        else if (others.size === 1) met.one++;
-        else met.more++;
+
+        if (others.size === 0) {
+          met.inside++;
+        } else if (others.size === 1) {
+          met.one++;
+        } else {
+          met.more++;
+        }
       }
+
       expect(number(used()), label).toBe(linksIn(grown).size);
       undo(store);
       expect(docOf(store), label).toEqual(before);
       expect(store.getState().canUndo, label).toBe(false);
       cleanup();
     }
-    for (const [name, n] of Object.entries(met)) expect(n, name).toBeGreaterThan(2);
+
+    for (const [name, n] of Object.entries(met)) {
+      expect(n, name).toBeGreaterThan(2);
+    }
   }, 60_000);
 });

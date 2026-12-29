@@ -30,6 +30,7 @@ describe('newId', () => {
     // suffix or a position that is not random leaves some pair (position, symbol) empty.
     for (let position = 0; position < LENGTH; position++) {
       const seen = new Set(randomPart.map((part) => part[position]));
+
       expect([...seen].sort().join(''), `position ${position}`).toBe(ALPHABET);
     }
   });
@@ -37,9 +38,11 @@ describe('newId', () => {
   it('puts the prefix before the random part and keeps it out of the random part', () => {
     for (const prefix of ['n', 'sch']) {
       const id = newId(prefix);
+
       expect(id.startsWith(`${prefix}_`)).toBe(true);
       expect(id.slice(prefix.length + 1)).toHaveLength(LENGTH);
     }
+
     expect(ids.every((id) => id.startsWith('n_'))).toBe(true);
   });
 });
@@ -64,7 +67,9 @@ describe('ID_PREFIX', () => {
   });
 
   it('a generated id is never a reserved id', () => {
-    for (const prefix of Object.values(ID_PREFIX)) expect(isReservedId(newId(prefix))).toBe(false);
+    for (const prefix of Object.values(ID_PREFIX)) {
+      expect(isReservedId(newId(prefix))).toBe(false);
+    }
   });
 });
 
@@ -74,7 +79,10 @@ describe('RESERVED_IDS', () => {
   });
 
   it('isReservedId matches the set and nothing near it', () => {
-    for (const id of RESERVED_IDS) expect(isReservedId(id)).toBe(true);
+    for (const id of RESERVED_IDS) {
+      expect(isReservedId(id)).toBe(true);
+    }
+
     for (const id of ['', 'Constructor', 'proto', '__proto__ ', 'toString', 'n_abc12345']) {
       expect(isReservedId(id), JSON.stringify(id)).toBe(false);
     }

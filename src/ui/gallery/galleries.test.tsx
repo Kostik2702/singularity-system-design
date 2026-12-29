@@ -74,6 +74,7 @@ describe('галереи компонентов', () => {
 
   it('названия галерей не повторяются', () => {
     const titles = entries.map(([, mod]) => mod.default.title);
+
     expect(new Set(titles).size).toBe(titles.length);
   });
 
@@ -84,16 +85,20 @@ describe('галереи компонентов', () => {
       expect(gallery.title).not.toBe('');
       expect(gallery.examples.length).toBeGreaterThan(0);
       const names = gallery.examples.map((e) => e.name);
+
       expect(new Set(names).size).toBe(names.length);
     });
 
     it('каждый пример рендерится без ошибок и предупреждений', () => {
       const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
       for (const example of gallery.examples) {
         const { container, unmount } = render(<>{example.render()}</>);
+
         expect(container.innerHTML, example.name).not.toBe('');
         unmount();
       }
+
       expect(error).not.toHaveBeenCalled();
     });
   });
@@ -103,9 +108,11 @@ describe('галереи компонентов', () => {
     (_path, mod) => {
       it('показывает наведение, фокус и выключено отдельными примерами', () => {
         const names = mod.default.examples.map((e) => e.name);
+
         for (const state of ['hover', 'focus', 'disabled']) {
           // состояние - отдельное слово в имени примера, а не кусок другого слова
           const word = new RegExp(`(^|[^a-zA-Z])${state}([^a-zA-Z]|$)`);
+
           expect(
             names.some((n) => word.test(n)),
             `${mod.default.title}: нет примера «${state}» среди ${names.join(' | ')}`,
@@ -117,6 +124,7 @@ describe('галереи компонентов', () => {
 
   it('без состояний только Color, Icon, Typography и компоненты без интерактива: список stateful не сужается молча', () => {
     const titles = entries.map(([, mod]) => mod.default.title);
+
     expect(titles.filter((t) => !stateful.includes(t)).sort()).toEqual(
       ['CodeBlock', 'Color', 'DataTable', 'Icon', 'Notice', 'Sequence', 'Tag', 'Typography'].sort(),
     );
@@ -137,6 +145,7 @@ describe('страница галереи', () => {
     const shown = [...container.querySelectorAll('[data-gallery-item]')].map((el) =>
       el.getAttribute('data-gallery-item'),
     );
+
     expect(shown.sort()).toEqual(expected.sort());
     expect(new Set(shown).size).toBe(shown.length);
   });
@@ -145,7 +154,11 @@ describe('страница галереи', () => {
     expect(overlayLabels).toContain('Select / open (list)');
     const { container } = render(<Gallery />);
     const item = container.querySelector('[data-gallery-item="Select / open (list)"]');
-    if (!item) throw new Error('обёртка примера не найдена');
+
+    if (!item) {
+      throw new Error('обёртка примера не найдена');
+    }
+
     expect(item.querySelector('button[role="combobox"]')).toBeNull();
     expect(screen.queryByRole('listbox')).toBeNull();
     // остальные примеры отрисованы сразу: страница не скрыта и не заблокирована
@@ -153,7 +166,11 @@ describe('страница галереи', () => {
     expect(screen.getAllByRole('combobox').length).toBe(6);
 
     const show = item.querySelector<HTMLElement>('[data-gallery-show="Select / open (list)"]');
-    if (!show) throw new Error('кнопка показа не найдена');
+
+    if (!show) {
+      throw new Error('кнопка показа не найдена');
+    }
+
     await userEvent.click(show);
     expect(item.querySelector('button[role="combobox"]')).not.toBeNull();
     expect(await screen.findByRole('listbox')).toBeTruthy();
@@ -164,12 +181,14 @@ describe('страница галереи', () => {
     const labels = [...container.querySelectorAll('[data-gallery-show]')].map((el) =>
       el.getAttribute('data-gallery-show'),
     );
+
     expect(labels).toEqual(overlayLabels);
   });
 
   it('разделы идут по алфавиту title', () => {
     const { container } = render(<Gallery />);
     const titles = [...container.querySelectorAll('section > h2')].map((h) => h.textContent ?? '');
+
     expect(titles).toEqual([...titles].sort((a, b) => a.localeCompare(b)));
     expect(titles).toHaveLength(entries.length);
   });
@@ -179,6 +198,7 @@ describe('страница галереи', () => {
     render(<Gallery />);
     expect(screen.getByTestId('gallery-theme').getAttribute('role')).toBe('radiogroup');
     const root = document.documentElement;
+
     await userEvent.click(screen.getByRole('radio', { name: 'light' }));
     expect(root.getAttribute(THEME_ATTRIBUTE)).toBe('light');
     await userEvent.click(screen.getByRole('radio', { name: 'dark' }));

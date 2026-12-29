@@ -16,19 +16,27 @@ const undo = (page: Page) => page.locator('[data-testid=btn-undo]:visible');
 /** Имена обеих копий в файле контрактов: автосохранение пишет каждую правку документа; `null` - ещё не писало. */
 async function names(page: Page, cPath: string): Promise<string[] | null> {
   const text = await fileText(page, cPath);
-  if (text === null) return null;
+
+  if (text === null) {
+    return null;
+  }
+
   const file = JSON.parse(text) as { edges: Record<string, { name: string }[]> };
+
   return ['e_oq', 'e_qb'].map((id) => file.edges[id]![0]!.name);
 }
+
 /** OrderCreated на двух связях, деталь первой копии в правке, курсор в конце имени. */
 async function open(page: Page): Promise<string> {
   const { cPath } = await openWorld(page, QUEUE_WORLD);
+
   await clickEdge(page, 'e_oq');
   await enterContracts(page);
   await page.locator('[data-row-key="e_oq/m1"]').click();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await field(page).click();
   await page.keyboard.press('End');
+
   return cPath;
 }
 
@@ -36,7 +44,11 @@ test('S-3 «X» вставлен в середину: буква после «П
   page,
 }) => {
   const cPath = await open(page);
-  for (let i = 0; i < 'Created'.length; i++) await page.keyboard.press('ArrowLeft');
+
+  for (let i = 0; i < 'Created'.length; i++) {
+    await page.keyboard.press('ArrowLeft');
+  }
+
   await page.keyboard.type('X');
   await expect(field(page)).toHaveValue('OrderXCreated');
   await page.keyboard.press('Enter');
@@ -56,6 +68,7 @@ for (const how of ['кнопка берёт фокус', 'кнопка не бе
     page,
   }) => {
     const cPath = await open(page);
+
     await page.keyboard.type('X');
     await page.keyboard.press('Enter');
     await page.keyboard.press('Enter');
@@ -78,6 +91,7 @@ for (const how of ['кнопка берёт фокус', 'кнопка не бе
         }),
       );
     }
+
     await undo(page).click();
     await expect(field(page)).toHaveValue('OrderCreated');
     await expect(question(page)).toHaveCount(0);
@@ -90,24 +104,30 @@ for (const how of ['кнопка берёт фокус', 'кнопка не бе
 /** «A» принято, вопрос о следующем «X» открыт, фокус на «Переименовать». */
 async function askAgain(page: Page, undone = false): Promise<string> {
   const cPath = await open(page);
+
   await page.keyboard.type('A');
   await page.keyboard.press('Enter');
   await page.keyboard.press('Enter');
   await expect(field(page)).toBeFocused();
+
   if (undone) {
     await undo(page).click();
     await expect(field(page)).toHaveValue('OrderCreated');
     await field(page).click();
     await page.keyboard.press('End');
   }
+
   await page.keyboard.type('X');
   await page.keyboard.press('Enter');
   await expect(rename(page)).toBeFocused();
+
   return cPath;
 }
+
 const caret = (page: Page) =>
   field(page).evaluate((el) => {
     const input = el as HTMLInputElement;
+
     return [input.selectionStart, input.selectionEnd];
   });
 
@@ -121,7 +141,11 @@ for (const [on, keys, value] of [
     page,
   }) => {
     await askAgain(page, keys.includes('Shift'));
-    if (on === 'Revert') await page.keyboard.press('Tab');
+
+    if (on === 'Revert') {
+      await page.keyboard.press('Tab');
+    }
+
     await expect(question(page).getByRole('button', { name: on })).toBeFocused();
     await page.keyboard.press(keys);
     await expect(question(page)).toHaveCount(0);
@@ -142,16 +166,25 @@ for (const where of ['поле «Название»', 'пустое место',
   }) => {
     await askAgain(page);
     const title = page.getByRole('textbox', { name: 'Title', exact: true });
-    if (where === 'поле «Название»') await title.click();
-    else if (where === 'пустое место')
+
+    if (where === 'поле «Название»') {
+      await title.click();
+    } else if (where === 'пустое место') {
       await tid(page, 'contracts-view').click({ position: { x: 5, y: 5 } });
-    else await undo(page).click();
+    } else {
+      await undo(page).click();
+    }
+
     await expect(question(page)).toHaveCount(0);
     await expect(field(page)).toHaveValue(
       where.startsWith('«Отменить»') ? 'OrderCreated' : 'OrderCreatedA',
     );
     await expect(field(page)).not.toBeFocused();
-    if (where === 'поле «Название»') await expect(title).toBeFocused();
+
+    if (where === 'поле «Название»') {
+      await expect(title).toBeFocused();
+    }
+
     await expect(editor(page)).toBeVisible();
   });
 }
@@ -161,11 +194,17 @@ for (const asked of [false, true]) {
     page,
   }) => {
     const cPath = await open(page);
+
     await page.keyboard.type('X');
-    if (asked) await page.keyboard.press('ControlOrMeta+s');
+
+    if (asked) {
+      await page.keyboard.press('ControlOrMeta+s');
+    }
+
     await expect(question(page)).toHaveCount(asked ? 1 : 0);
     await page.evaluate(() => {
       const seen: unknown[] = [];
+
       Object.assign(window, { __ime: seen });
       document.addEventListener(
         'keydown',
@@ -181,6 +220,7 @@ for (const asked of [false, true]) {
         code: key,
         windowsVirtualKeyCode: 229,
       });
+
     await cdp.send('Input.imeSetComposition', {
       text: 'かな',
       selectionStart: 2,
@@ -199,10 +239,12 @@ for (const asked of [false, true]) {
     await expect(question(page)).toHaveCount(asked ? 1 : 0);
     await expect(undo(page)).toBeDisabled();
     await page.keyboard.press('Enter');
+
     if (!asked) {
       await expect(rename(page)).toBeFocused();
       await page.keyboard.press('Enter');
     }
+
     await expect(question(page)).toHaveCount(0);
     await expect.poll(() => names(page, cPath)).toEqual(['OrderCreatedXかな', 'OrderCreatedXかな']);
   });

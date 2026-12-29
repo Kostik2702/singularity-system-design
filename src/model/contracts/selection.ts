@@ -32,20 +32,39 @@ function chainOf(
   first: SchemaEdge,
   second: SchemaEdge,
 ): { queueId: string } | { refusal: ChainRefusal } {
-  if (first.type !== 'async' || second.type !== 'async') return { refusal: 'notAsync' };
+  if (first.type !== 'async' || second.type !== 'async') {
+    return { refusal: 'notAsync' };
+  }
+
   if (first.from.node === first.to.node || second.from.node === second.to.node) {
     return { refusal: 'selfLoop' };
   }
+
   const shared = [first.from.node, first.to.node].filter(
     (n) => n === second.from.node || n === second.to.node,
   );
-  if (shared.length === 0) return { refusal: 'noCommonEnd' };
+
+  if (shared.length === 0) {
+    return { refusal: 'noCommonEnd' };
+  }
+
   const queueId = shared.find((n) => isQueueNode(graph, n));
-  if (queueId === undefined) return { refusal: 'commonNotQueue' };
+
+  if (queueId === undefined) {
+    return { refusal: 'commonNotQueue' };
+  }
+
   const otherOf = (e: SchemaEdge): string => (e.from.node === queueId ? e.to.node : e.from.node);
   const [a, b] = [otherOf(first), otherOf(second)];
-  if (a === b) return { refusal: 'sameParticipant' };
-  if (isQueueNode(graph, a) || isQueueNode(graph, b)) return { refusal: 'otherIsQueue' };
+
+  if (a === b) {
+    return { refusal: 'sameParticipant' };
+  }
+
+  if (isQueueNode(graph, a) || isQueueNode(graph, b)) {
+    return { refusal: 'otherIsQueue' };
+  }
+
   return { queueId };
 }
 
@@ -58,12 +77,27 @@ export function contractEntry(
   selection: { nodes: readonly string[]; edges: readonly string[] },
 ): ContractEntry {
   const edgeIds = [...new Set(selection.edges)];
-  if (edgeIds.length === 0) return NONE;
-  if (selection.nodes.length > 0) return { kind: 'hint', reason: 'mixed' };
-  if (edgeIds.length > 2) return { kind: 'hint', reason: 'tooMany' };
+
+  if (edgeIds.length === 0) {
+    return NONE;
+  }
+
+  if (selection.nodes.length > 0) {
+    return { kind: 'hint', reason: 'mixed' };
+  }
+
+  if (edgeIds.length > 2) {
+    return { kind: 'hint', reason: 'tooMany' };
+  }
+
   const found = edgeIds.map((id) => schema.edges.find((e) => e.id === id));
-  if (found.some((e) => e === undefined)) return NONE;
+
+  if (found.some((e) => e === undefined)) {
+    return NONE;
+  }
+
   const [first, second] = found as SchemaEdge[];
+
   if (second === undefined) {
     return {
       kind: 'edge',
@@ -71,10 +105,16 @@ export function contractEntry(
       count: contractCount(first!),
     };
   }
+
   const chain = chainOf(schema, first!, second);
-  if ('refusal' in chain) return { kind: 'hint', reason: 'notChain', refusal: chain.refusal };
+
+  if ('refusal' in chain) {
+    return { kind: 'hint', reason: 'notChain', refusal: chain.refusal };
+  }
+
   const firstIsEarlier = schema.edges.indexOf(first!) < schema.edges.indexOf(second);
   const [early, late] = firstIsEarlier ? [first!, second] : [second, first!];
+
   return {
     kind: 'chain',
     selection: { kind: 'chain', queueId: chain.queueId, edges: [early.id, late.id] },

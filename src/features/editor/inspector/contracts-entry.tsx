@@ -21,7 +21,11 @@ export interface ContractsEntryProps {
  */
 export function ContractsEntry({ entry, blocked = null, onOpen }: ContractsEntryProps) {
   const { t } = useTranslation();
-  if (entry.kind === 'none') return null;
+
+  if (entry.kind === 'none') {
+    return null;
+  }
+
   if (entry.kind === 'hint') {
     return (
       <p
@@ -32,12 +36,14 @@ export function ContractsEntry({ entry, blocked = null, onOpen }: ContractsEntry
       </p>
     );
   }
+
   if (entry.kind === 'chain') {
     const { a, b, queue } = entry.names;
     const chainLabel =
       blocked === null
         ? t('contracts.entryChain', { a, b, queue })
         : t('contracts.entryChainBlocked', { a, b, queue });
+
     return (
       <div className="flex flex-col gap-1.5">
         <Button
@@ -65,9 +71,11 @@ export function ContractsEntry({ entry, blocked = null, onOpen }: ContractsEntry
       </div>
     );
   }
+
   const { count } = entry;
   const label =
     blocked === null ? t('contracts.entry', { count }) : t('contracts.entryBlocked', { count });
+
   return (
     <Button
       data-testid="contracts-entry"

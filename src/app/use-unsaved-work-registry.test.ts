@@ -8,6 +8,7 @@ function gate() {
   const opened = new Promise<void>((resolve) => {
     open = resolve;
   });
+
   return { opened, open };
 }
 
@@ -30,8 +31,10 @@ describe('useUnsavedWorkRegistry', () => {
   it('hands out the registered work at the moment of the request', () => {
     const { result } = renderHook(() => useUnsavedWorkRegistry());
     const getWork = result.current.getWork;
+
     expect(getWork()).toBeNull();
     const work = makeWork();
+
     act(() => result.current.setUnsavedWork(work));
     // The getter taken before the registration sees it: it reads the ref, not the value of a render.
     expect(getWork()).toBe(work);
@@ -42,6 +45,7 @@ describe('useUnsavedWorkRegistry', () => {
   it('keeps a screen that went away in `departing` until its final write is done', async () => {
     const { result } = renderHook(() => useUnsavedWorkRegistry());
     const final = gate();
+
     act(() => result.current.setUnsavedWork(makeWork({ flush: () => final.opened })));
     expect(result.current.getDeparting().size).toBe(0);
     act(() => result.current.setUnsavedWork(null));
@@ -57,6 +61,7 @@ describe('useUnsavedWorkRegistry', () => {
   it('reports a failed final write that left changes unsaved', async () => {
     const { result } = renderHook(() => useUnsavedWorkRegistry());
     const error = new Error('disk full');
+
     act(() => result.current.setUnsavedWork(failedWork(undefined, error)));
     await act(async () => {
       result.current.setUnsavedWork(null);
@@ -72,6 +77,7 @@ describe('useUnsavedWorkRegistry', () => {
     ['nothing is unsaved', makeWork({ lastError: () => new Error('old failure') })],
   ])('says nothing when %s', async (_name, work) => {
     const { result } = renderHook(() => useUnsavedWorkRegistry());
+
     act(() => result.current.setUnsavedWork(work));
     await act(async () => {
       result.current.setUnsavedWork(null);
@@ -84,6 +90,7 @@ describe('useUnsavedWorkRegistry', () => {
     const { result } = renderHook(() => useUnsavedWorkRegistry());
     const final = gate();
     const work = failedWork(() => final.opened);
+
     act(() => result.current.setUnsavedWork(work));
     act(() => result.current.setUnsavedWork(null));
     act(() => result.current.setUnsavedWork(work));
@@ -96,6 +103,7 @@ describe('useUnsavedWorkRegistry', () => {
 
   it('does not treat replacing one screen by another as a departure', () => {
     const { result } = renderHook(() => useUnsavedWorkRegistry());
+
     act(() => result.current.setUnsavedWork(failedWork()));
     act(() => result.current.setUnsavedWork(makeWork()));
     expect(result.current.getDeparting().size).toBe(0);
@@ -103,6 +111,7 @@ describe('useUnsavedWorkRegistry', () => {
 
   it('does not create a departure when nothing was registered', () => {
     const { result } = renderHook(() => useUnsavedWorkRegistry());
+
     act(() => result.current.setUnsavedWork(null));
     expect(result.current.getDeparting().size).toBe(0);
   });
@@ -111,6 +120,7 @@ describe('useUnsavedWorkRegistry', () => {
     const { result } = renderHook(() => useUnsavedWorkRegistry());
     const sheet = new Error('x.json');
     const failed = failedWork(undefined, new Error('x.contracts.json'));
+
     act(() =>
       result.current.setUnsavedWork({
         ...failed,

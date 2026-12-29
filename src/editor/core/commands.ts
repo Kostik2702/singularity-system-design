@@ -67,20 +67,30 @@ export function applyCommand(draft: SchemaFile, command: SchemaCommand): void {
       return moveNodes(draft, command.moves);
     case SCHEMA_COMMAND.removeNodes:
       // `removeNodes` assigns a fresh (equal) array even for no ids, which Immer records as a patch
-      if (command.ids.length === 0) return;
+      if (command.ids.length === 0) {
+        return;
+      }
+
       return removeNodes(draft, command.ids);
     case SCHEMA_COMMAND.addEdge:
       return addEdge(draft, command.args);
     case SCHEMA_COMMAND.updateEdge:
       return updateEdge(draft, command.id, command.patch);
     case SCHEMA_COMMAND.removeEdges:
-      if (command.ids.length === 0) return;
+      if (command.ids.length === 0) {
+        return;
+      }
+
       return removeEdges(draft, command.ids);
     case SCHEMA_COMMAND.removeSelection:
       // Edges first: they are all checked while still in the schema, including the ones that go
       // with a removed node anyway. Any failure throws out of the one recipe, so nothing is applied.
-      if (command.nodes.length === 0 && command.edges.length === 0) return;
+      if (command.nodes.length === 0 && command.edges.length === 0) {
+        return;
+      }
+
       removeEdges(draft, command.edges);
+
       return removeNodes(draft, command.nodes);
     case SCHEMA_COMMAND.renameSchema:
       return renameSchema(draft, command.name);
@@ -93,8 +103,10 @@ export function applyCommand(draft: SchemaFile, command: SchemaCommand): void {
       ) {
         return;
       }
+
       return setEdgeWaypoints(draft, command.id, command.waypoints);
     }
+
     default:
       return unreachable(command);
   }
@@ -122,6 +134,7 @@ export function applyContractCommand(
   if (contractApplier === null) {
     throw new ModelError('contracts_unavailable', 'The contract commands are not loaded');
   }
+
   contractApplier(draft, graph, command);
 }
 
@@ -149,6 +162,7 @@ export function applyContractReversal(
   if (contractReversal === null) {
     throw new ModelError('contracts_unavailable', 'The contract commands are not loaded');
   }
+
   contractReversal(draft, graph, command.id);
 }
 
@@ -157,6 +171,7 @@ function singleField(patch: object): string | null {
   const keys = Object.entries(patch)
     .filter(([, value]) => value !== undefined)
     .map(([key]) => key);
+
   return keys.length === 1 ? (keys[0] ?? null) : null;
 }
 
@@ -175,12 +190,16 @@ export function mergePolicy(
   switch (command.type) {
     case SCHEMA_COMMAND.updateNode: {
       const field = singleField(command.patch);
+
       return field === null ? null : merging(['node', command.id, field]);
     }
+
     case SCHEMA_COMMAND.updateEdge: {
       const field = singleField(command.patch);
+
       return field === null ? null : merging(['edge', command.id, field]);
     }
+
     case SCHEMA_COMMAND.renameSchema:
       return merging(['schema', 'name']);
     // typing into one field of one contract; another field or contract is a new entry
@@ -194,6 +213,7 @@ export function mergePolicy(
       if (options.gesture !== undefined) {
         return merging(['edge', command.id, 'waypoints-drag', options.gesture], true);
       }
+
       return options.arrowBend === undefined
         ? null
         : merging(['edge', command.id, 'waypoints-keyboard', options.arrowBend]);
@@ -226,8 +246,12 @@ export function deleteSelection(
   );
   const edges = target.edges.filter((id) => own.has(id));
   const nodes = [...target.nodes];
-  if (nodes.length > 0 && edges.length > 0)
+
+  if (nodes.length > 0 && edges.length > 0) {
     send({ type: SCHEMA_COMMAND.removeSelection, nodes, edges });
-  else if (edges.length > 0) send({ type: SCHEMA_COMMAND.removeEdges, ids: edges });
-  else if (nodes.length > 0) send({ type: SCHEMA_COMMAND.removeNodes, ids: nodes });
+  } else if (edges.length > 0) {
+    send({ type: SCHEMA_COMMAND.removeEdges, ids: edges });
+  } else if (nodes.length > 0) {
+    send({ type: SCHEMA_COMMAND.removeNodes, ids: nodes });
+  }
 }

@@ -96,9 +96,14 @@ export const AppContextProvider = AppContext.Provider;
 
 export function useAppContext(): AppContextValue {
   const value = useContext(AppContext);
-  if (value === null) throw new Error('useAppContext must be used inside AppContextProvider');
+
+  if (value === null) {
+    throw new Error('useAppContext must be used inside AppContextProvider');
+  }
+
   return value;
 }
+
 export {
   ProjectOpError,
   errorReason,

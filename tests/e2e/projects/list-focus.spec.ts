@@ -45,6 +45,7 @@ test.beforeAll(async () => {
 
 const project = (dir: string, name: string, minute: number): Files => {
   const at = new Date(Date.UTC(2026, 0, 1, 0, minute)).toISOString();
+
   return {
     [`${dir}/${name.toLowerCase()}/project.json`]: JSON.stringify({
       formatVersion: 1,
@@ -56,6 +57,7 @@ const project = (dir: string, name: string, minute: number): Files => {
     }),
   };
 };
+
 /** "Newer" is the first row. */
 const TWO: Files = { ...project(ROOT, 'Older', 1), ...project(ROOT, 'Newer', 2) };
 
@@ -73,44 +75,73 @@ async function prepare(page: Page, { files = {}, hold = true, crashed }: Start =
   await page.addInitScript(
     ({ disk, held, root, other, fallen, crashKey }) => {
       const w = window as unknown as Stand;
-      if (fallen) sessionStorage.setItem(crashKey, fallen);
+
+      if (fallen) {
+        sessionStorage.setItem(crashKey, fallen);
+      }
+
       w.__LIST__ = { hold: held, refuse: false, waiting: [] };
       w.__WRITES__ = { refuse: false, waiting: [] };
       const { invoke } = w.__TAURI_INTERNALS__;
-      for (const path of [root, other]) void invoke('plugin:fs|mkdir', { path });
-      for (const [path, text] of Object.entries(disk)) w.__FAKE_TAURI__.put(path, text);
+
+      for (const path of [root, other]) {
+        void invoke('plugin:fs|mkdir', { path });
+      }
+
+      for (const [path, text] of Object.entries(disk)) {
+        w.__FAKE_TAURI__.put(path, text);
+      }
+
       w.__TAURI_INTERNALS__.invoke = async (cmd, args, init) => {
-        if (cmd === 'plugin:dialog|open') return other;
+        if (cmd === 'plugin:dialog|open') {
+          return other;
+        }
+
         const named = (args as { path?: unknown } | undefined)?.path;
         const path =
           typeof named === 'string' ? named : decodeURIComponent(init?.headers?.['path'] ?? '');
-        if (cmd === 'plugin:fs|read_dir' && (path === root || path === other) && w.__LIST__.hold)
+
+        if (cmd === 'plugin:fs|read_dir' && (path === root || path === other) && w.__LIST__.hold) {
           await new Promise<void>((go) => w.__LIST__.waiting.push(go));
-        if (w.__LIST__.refuse && path.startsWith(root))
+        }
+
+        if (w.__LIST__.refuse && path.startsWith(root)) {
           throw new Error(`Permission denied (os error 13): ${path}`);
+        }
+
         if (cmd === 'write_file_atomic' && w.__WRITES__.refuse) {
           await new Promise<void>((go) => w.__WRITES__.waiting.push(go));
+
           throw new Error('Permission denied (os error 13)');
         }
+
         return invoke(cmd, args, init);
       };
+
       const setAttribute = Element.prototype.setAttribute;
+
       Element.prototype.setAttribute = function (name, value) {
-        if (w.__BREAK_SHEET__ && name === 'data-testid' && value === 'canvas-node')
+        if (w.__BREAK_SHEET__ && name === 'data-testid' && value === 'canvas-node') {
           throw new Error('the sheet broke');
+        }
+
         setAttribute.call(this, name, value);
       };
+
       w.__FOCUS__ = [];
-      for (const type of ['focusin', 'focusout', 'compositionend'])
+
+      for (const type of ['focusin', 'focusout', 'compositionend']) {
         document.addEventListener(
           type,
           (e) => {
             const el = e.target as Element;
             const id = el.getAttribute('data-testid') ?? el.getAttribute('aria-label');
+
             w.__FOCUS__.push(`${type} ${id ?? el.tagName.toLowerCase()}`);
           },
           true,
         );
+      }
     },
     {
       disk: {
@@ -141,6 +172,7 @@ async function slowStart(page: Page, start: Start = {}, url = APP_URL): Promise<
   await expect(tid(page, 'create-project')).toHaveCount(1);
   await expect(rows(page)).toHaveCount(0);
 }
+
 const holdList = (page: Page) =>
   page.evaluate(() => {
     (window as unknown as Stand).__LIST__.hold = true;
@@ -148,6 +180,7 @@ const holdList = (page: Page) =>
 const releaseList = (page: Page, refuse = false) =>
   page.evaluate((no) => {
     const list = (window as unknown as Stand).__LIST__;
+
     list.hold = false;
     list.refuse = no;
     list.waiting.splice(0).forEach((go) => go());
@@ -174,10 +207,12 @@ const selection = (page: Page) =>
   field(page).evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd]);
 const focusIsNowhere = async (page: Page) =>
   expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+
 async function expectFocus(page: Page, target: Locator): Promise<void> {
   await settle(page);
   await expect(target).toBeFocused();
 }
+
 const projectsOnDisk = async (page: Page) =>
   Object.entries(await diskFiles(page))
     .filter(([path]) => path.endsWith('/project.json'))
@@ -189,8 +224,13 @@ async function listComesUnderWindow(page: Page, count: number): Promise<void> {
   await settle(page);
   await forget(page);
   await releaseList(page);
-  if (count > 0) await expect(rows(page)).toHaveCount(count);
-  else await expect(tid(page, 'create-project-empty')).toHaveCount(1);
+
+  if (count > 0) {
+    await expect(rows(page)).toHaveCount(count);
+  } else {
+    await expect(tid(page, 'create-project-empty')).toHaveCount(1);
+  }
+
   await settle(page);
   expect(await moves(page), 'the focus did not move').toEqual([]);
 }
@@ -205,6 +245,7 @@ async function pressWithoutFocus(page: Page, button: Locator): Promise<void> {
   );
   await button.click();
 }
+
 const cancel = (page: Page) => dialog(page).getByRole('button', { name: 'Cancel' }).click();
 const escape = (page: Page) => page.keyboard.press('Escape');
 
@@ -217,14 +258,21 @@ test.describe('S-1 the name is typed while the list is being read', () => {
     test(name, async ({ page }) => {
       await slowStart(page, { files });
       const before = await projectsOnDisk(page);
+
       await tid(page, 'create-project').click();
       await page.keyboard.type('Ab');
       await settle(page);
       await forget(page);
       await releaseList(page, end === 'refused');
-      if (end === 'refused') await expect(page.locator('main footer [role=alert]')).toHaveCount(1);
-      else if (before.length) await expect(rows(page)).toHaveCount(before.length);
-      else await expect(tid(page, 'create-project-empty')).toHaveCount(1);
+
+      if (end === 'refused') {
+        await expect(page.locator('main footer [role=alert]')).toHaveCount(1);
+      } else if (before.length) {
+        await expect(rows(page)).toHaveCount(before.length);
+      } else {
+        await expect(tid(page, 'create-project-empty')).toHaveCount(1);
+      }
+
       await settle(page);
       await page.keyboard.type('cd');
       await expect(field(page)).toHaveValue('Abcd');
@@ -232,6 +280,7 @@ test.describe('S-1 the name is typed while the list is being read', () => {
       expect(await moves(page), 'the focus did not move').toEqual([]);
 
       await page.keyboard.press('Enter');
+
       if (end === 'refused') {
         await expect(dialog(page).getByRole('alert')).toHaveCount(1);
         await expect(field(page)).toHaveValue('Abcd');
@@ -272,6 +321,7 @@ test.describe('S-2 the end of the reading neither selects the name nor cuts the 
         selectionStart: text.length,
         selectionEnd: text.length,
       });
+
     await compose('か');
     await expect(field(page)).toHaveValue('Abか');
     await listComesUnderWindow(page, 2);
@@ -309,18 +359,25 @@ test.describe('S-4 the closed window of a new project gives the focus back to it
       test(`${way}, ${when} the end of the reading`, async ({ page }) => {
         await slowStart(page, { files: TWO });
         const button = tid(page, 'create-project');
+
         await button.click();
         await expect(field(page)).toBeFocused();
-        if (when === 'after') await listComesUnderWindow(page, 2);
+
+        if (when === 'after') {
+          await listComesUnderWindow(page, 2);
+        }
+
         await forget(page);
         await close(page);
         await expect(dialog(page)).toHaveCount(0);
         await expectFocus(page, button);
+
         if (when === 'before') {
           await releaseList(page);
           await expect(rows(page)).toHaveCount(2);
           await expectFocus(page, button);
         }
+
         expect(await moves(page), 'no row had the focus').not.toContain('focusin project-row');
         await page.keyboard.press('Enter');
         await expect(field(page)).toBeFocused();
@@ -371,6 +428,7 @@ test.describe('S-5 "Settings" opened from the keyboard keep the focus and return
   test('another folder is chosen, an empty one', async ({ page }) => {
     await openFromKeyboard(page);
     const change = settingsDialog(page).getByRole('button', { name: 'Change folder' });
+
     await change.press('Enter');
     await expect(settingsDialog(page)).toContainText(OTHER);
     await expect(change).toBeFocused();
@@ -416,11 +474,13 @@ test.describe('S-6 a window with nowhere to return the focus to: the list has it
     // the sheet breaks with a node unsaved and the last write hangs: the only way to the list with a write running
     await page.evaluate(() => {
       const w = window as unknown as Stand;
+
       w.__WRITES__.refuse = true;
       w.__BREAK_SHEET__ = true;
     });
     await page.locator('[data-testid=palette-item][data-node-type=service]').press('Enter');
     const back = page.getByRole('alert').getByRole('button', { name: 'Back to projects' });
+
     await expect(back).toBeVisible();
     await expect
       .poll(() => page.evaluate(() => (window as unknown as Stand).__WRITES__.waiting.length))
@@ -450,7 +510,11 @@ test.describe('S-7 the list does not take the focus a person has put on a button
   ]) {
     test(name, async ({ page }) => {
       await slowStart(page, { files: TWO });
-      for (let i = 0; i < tabs; i += 1) await page.keyboard.press('Tab');
+
+      for (let i = 0; i < tabs; i += 1) {
+        await page.keyboard.press('Tab');
+      }
+
       await expect(target(page)).toBeFocused();
       await listComesUnderWindow(page, 2);
       await expect(target(page)).toBeFocused();
@@ -463,6 +527,7 @@ test.describe('S-7 the list does not take the focus a person has put on a button
 
 test.describe('S-8 the ordinary entry', () => {
   const broken = { [`${ROOT}/a/project.json`]: '{ nope', [`${ROOT}/b/project.json`]: '{ nope' };
+
   for (const { name, files, url, count, target } of [
     { name: 'start, two projects', files: TWO, url: APP_URL, count: 2, target: 'project-row' },
     { name: 'start in StrictMode', files: TWO, url: '/', count: 2, target: 'project-row' },
@@ -523,7 +588,9 @@ test.describe('one window for both buttons', () => {
     await releaseList(page);
     const top = tid(page, 'create-project');
     const middle = tid(page, 'create-project-empty');
+
     await expect(middle).toBeFocused();
+
     for (const [button, other] of [
       [middle, top],
       [top, middle],
@@ -565,6 +632,7 @@ test.describe('one window for both buttons', () => {
         await page.keyboard.press('Enter');
       },
     ];
+
     for (const act of leave) {
       await tid(page, 'create-project').click();
       await expect(field(page)).toBeFocused();
@@ -602,6 +670,7 @@ test.describe('a list longer than the window stays where it was scrolled to', ()
     ...Array.from({ length: 60 }, (_, i) => project(ROOT, `P${i}`, i)),
   ) as Files;
   const scrolled = (page: Page) => page.evaluate(() => window.scrollY);
+
   async function longList(page: Page): Promise<void> {
     await slowStart(page, { files: MANY });
     await releaseList(page);
@@ -616,6 +685,7 @@ test.describe('a list longer than the window stays where it was scrolled to', ()
       window.scrollTo(0, document.documentElement.scrollHeight);
     });
     const at = await scrolled(page);
+
     expect(at, 'specimen: the page is scrolled').toBeGreaterThan(0);
     await expect(rows(page).first()).not.toBeInViewport();
     // the gear is above the screen now, so not a mouse

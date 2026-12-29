@@ -44,6 +44,7 @@ async function tooltipsDuring(page: Page, ms: number): Promise<number> {
         const obs = new MutationObserver(() => {
           seen = Math.max(seen, document.querySelectorAll('[role=tooltip]').length);
         });
+
         obs.observe(document.body, { childList: true, subtree: true });
         setTimeout(() => {
           obs.disconnect();
@@ -59,8 +60,12 @@ async function tabTo(page: Page, testid: string): Promise<void> {
   for (let i = 0; i < 40; i += 1) {
     await page.keyboard.press('Tab');
     const id = await page.evaluate(() => document.activeElement?.getAttribute('data-testid'));
-    if (id === testid) return;
+
+    if (id === testid) {
+      return;
+    }
   }
+
   throw new Error(`Tab не дошёл до ${testid}`);
 }
 
@@ -82,9 +87,16 @@ test.describe('UX-07 каркас экрана проекта', () => {
   }) => {
     await gotoProjects(page);
     await createProject(page, 'Frame-NoButtons');
-    for (const id of SCHEMA_BUTTONS) await expect(tid(page, id)).toHaveCount(0);
+
+    for (const id of SCHEMA_BUTTONS) {
+      await expect(tid(page, id)).toHaveCount(0);
+    }
+
     await openSheet(page); // контроль поиска: тот же запрос находит кнопки, когда схема открыта
-    for (const id of SCHEMA_BUTTONS) await expect(tid(page, id)).toHaveCount(1);
+
+    for (const id of SCHEMA_BUTTONS) {
+      await expect(tid(page, id)).toHaveCount(1);
+    }
   });
 
   test('PF2 (кр. 2): удалить все схемы — шапка остаётся, кнопки схемы исчезают', async ({
@@ -136,6 +148,7 @@ test.describe('UX-07 каркас экрана проекта', () => {
     await expect(tid(page, 'btn-back').locator('svg[data-icon=arrow-left]')).toHaveCount(1);
     await expect(tid(page, 'btn-back').locator('svg[data-icon=arrow-left]')).toBeVisible();
     const back = page.getByRole('button', { name: BACK });
+
     await expect(back).toHaveCount(1);
     await expect(back).toHaveAttribute('data-testid', 'btn-back');
     await back.click();
@@ -148,7 +161,11 @@ test.describe('UX-07 каркас экрана проекта', () => {
     }) => {
       await gotoProjects(page);
       await createProject(page, 'Frame-Focus');
-      if (withSchema) await openSheet(page);
+
+      if (withSchema) {
+        await openSheet(page);
+      }
+
       await toList(page);
       await row(page, 'Frame-Focus').focus();
       await page.keyboard.press('Enter');
@@ -164,17 +181,23 @@ test.describe('UX-07 каркас экрана проекта', () => {
   }
 
   const RULES = ['page-has-heading-one', 'landmark-complementary-is-top-level'];
+
   async function scanStructure(page: Page) {
     const r = await new AxeBuilder({ page }).withRules(RULES).analyze();
     const ran = [...r.passes, ...r.violations, ...r.incomplete].map((v) => v.id);
+
     return { violations: r.violations.map((v) => v.id), ran };
   }
+
   async function expectAsidesNamed(page: Page, min: number) {
     const asides = page.locator('aside');
+
     expect(await asides.count()).toBeGreaterThanOrEqual(min);
     await expect(page.locator('aside:not([aria-label])')).toHaveCount(0);
-    for (const a of await asides.all())
+
+    for (const a of await asides.all()) {
       expect((await a.getAttribute('aria-label'))?.trim()).toBeTruthy();
+    }
   }
 
   test('PF6a (кр. 6): экран проектов — один h1, правила структуры без нарушений', async ({
@@ -183,6 +206,7 @@ test.describe('UX-07 каркас экрана проекта', () => {
     await gotoProjects(page);
     await expect(page.locator('h1')).toHaveCount(1);
     const s = await scanStructure(page);
+
     expect(s.ran).toContain('page-has-heading-one');
     expect(s.violations).toEqual([]);
   });
@@ -197,6 +221,7 @@ test.describe('UX-07 каркас экрана проекта', () => {
     await expectAsidesNamed(page, 1);
     await expect(page.getByRole('complementary', { name: 'Project diagrams' })).toHaveCount(1);
     const s = await scanStructure(page);
+
     expect(s.ran).toContain('page-has-heading-one');
     expect(s.violations).toEqual([]);
   });
@@ -213,6 +238,7 @@ test.describe('UX-07 каркас экрана проекта', () => {
     await expect(page.getByRole('complementary', { name: 'Project diagrams' })).toHaveCount(1);
     await expect(page.getByRole('complementary', { name: 'Properties' })).toHaveCount(1);
     const s = await scanStructure(page);
+
     expect(s.ran).toEqual(expect.arrayContaining(RULES));
     expect(s.violations).toEqual([]);
   });
@@ -223,6 +249,7 @@ test.describe('UX-07 каркас экрана проекта', () => {
     await gotoProjects(page);
     await page.evaluate(() => document.querySelectorAll('h1').forEach((h) => h.remove()));
     const s = await scanStructure(page);
+
     expect(s.violations).toContain('page-has-heading-one');
   });
 
@@ -236,12 +263,14 @@ test.describe('UX-07 каркас экрана проекта', () => {
       await tabTo(page, 'btn-settings');
       await page.keyboard.press('Enter');
       await expect(settingsDialog(page)).toBeVisible();
+
       if (close === 'Escape') {
         await page.keyboard.press('Escape');
       } else {
         await tid(page, 'settings-done').focus();
         await page.keyboard.press('Enter');
       }
+
       await expect(settingsDialog(page)).toBeHidden();
       await expect
         .poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-testid')))
@@ -259,6 +288,7 @@ test.describe('UX-07 каркас экрана проекта', () => {
     await tabTo(page, 'btn-settings');
     await expect(page.getByRole('tooltip')).toHaveText('Settings');
   });
+
   // Повторная проверка после правки C5: Enter и Space по btn-back гасятся только в первые 400 мс после автофокуса.
   async function pastGrace(page: Page): Promise<void> {
     // явное ожидание больше окна 400 мс: проверяется именно граница окна, а не время отклика

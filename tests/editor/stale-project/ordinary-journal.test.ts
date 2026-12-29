@@ -11,6 +11,7 @@ const pressed = async (s: Stage, act: () => unknown) => {
   await s.save();
   expect(s.status()).toBe('saved');
 };
+
 const ACTIONS: Record<string, (s: Stage) => Promise<unknown>> = {
   'edits the sheet of X': (s) => pressed(s, () => s.move(40)),
   'edits a field of a contract': (s) => pressed(s, () => s.retitle('next')),
@@ -119,9 +120,11 @@ const REFERENCE: Record<string, string[]> = {
 
 const run = async (name: string): Promise<string[]> => {
   const s = await edited();
+
   await ACTIONS[name]!(s);
   await until(() => expect(s.session.getSnapshot().busy).toBe(false));
   expect((await s.w.places()).map(([id]) => id)).toContain(X.id);
+
   return s.calls();
 };
 

@@ -36,20 +36,30 @@ async function start(page: Page) {
   await page.addInitScript(() => {
     const maps = (window.__MAPS__ = new Set());
     const set = Map.prototype.set;
+
     Map.prototype.set = function (key: unknown, value: unknown) {
-      if (typeof key === 'string' && key.startsWith('/projects')) maps.add(this);
-      if (typeof key === 'string' && window.__REFUSED__?.includes(key)) throw new Error('refused');
+      if (typeof key === 'string' && key.startsWith('/projects')) {
+        maps.add(this);
+      }
+
+      if (typeof key === 'string' && window.__REFUSED__?.includes(key)) {
+        throw new Error('refused');
+      }
+
       return set.call(this, key, value);
     };
   });
   const { cPath } = await openWorld(page, { ...QUEUE_WORLD, contracts: { e_oq: [MESSAGE] } });
+
   await setAutosave(page, false);
+
   return {
     cPath,
     sPath: cPath.replace(/\.contracts\.json$/, '.json'),
     manifest: cPath.replace(/\/schemas\/.*$/, '/project.json'),
   };
 }
+
 type Paths = Awaited<ReturnType<typeof start>>;
 
 /** Файл хранилища страницы, каким его видит приложение: стирания у тестовой ручки нет, файл убирают из карты. */
@@ -60,22 +70,29 @@ const live = (page: Page, path: string): Promise<boolean> =>
 async function lose(page: Page, { cPath, sPath, manifest }: Paths): Promise<void> {
   const raw = JSON.parse((await fileText(page, manifest))!) as { schemas: { file: string }[] };
   const rest = raw.schemas.filter((s) => !sPath.endsWith(s.file));
+
   expect(rest).toHaveLength(raw.schemas.length - 1);
   await page.evaluate(
     async ([path, text, gone]) => {
       await window.__SSD_TEST__!.putFile(path, text);
-      for (const map of window.__MAPS__!) map.delete(gone);
+
+      for (const map of window.__MAPS__!) {
+        map.delete(gone);
+      }
     },
     [manifest, JSON.stringify({ ...raw, schemas: rest }), cPath] as const,
   );
   expect(await live(page, cPath)).toBe(false);
 }
+
 /** Схему переименовали: её запись снова в project.json. */
 async function bringBack(page: Page, { sPath, manifest }: Paths): Promise<void> {
   const item = tid(page, 'schema-item').first();
+
   await item.hover();
   await item.getByRole('button', { name: 'Rename', exact: true }).click();
   const field = page.getByRole('textbox', { name: 'Diagram name' });
+
   await field.fill('Renamed');
   await field.press('Enter');
   await expect(item).toContainText('Renamed');
@@ -83,6 +100,7 @@ async function bringBack(page: Page, { sPath, manifest }: Paths): Promise<void> 
     .poll(async () => (await fileText(page, manifest)) ?? '')
     .toContain(sPath.split('/').pop()!);
 }
+
 /** Название сообщения связи `e_oq` правят в «Контрактах», человек возвращается к листу. */
 async function editContract(page: Page): Promise<void> {
   await clickEdge(page, 'e_oq');
@@ -90,6 +108,7 @@ async function editContract(page: Page): Promise<void> {
   await tid(page, 'contract-row').first().locator('[data-row-key]').click();
   await page.getByRole('button', { name: 'Edit' }).click();
   const name = page.getByRole('textbox', { name: 'Message name', exact: true }).first();
+
   await name.fill('Order changed');
   await name.press('Tab');
   await expectState(page, 'dirty');
@@ -98,11 +117,13 @@ async function editContract(page: Page): Promise<void> {
   // пока виды сменяются, на странице оба, и у каждого своя строка состояния
   await expect(tid(page, 'save-status')).toHaveCount(1);
 }
+
 /** Узел `Inventory` сдвинут стрелкой: правка одного листа. */
 async function nudge(page: Page): Promise<void> {
   await tid(page, 'canvas-node').filter({ hasText: 'Inventory' }).click();
   await page.keyboard.press('ArrowRight');
 }
+
 const undo = (page: Page) => page.keyboard.press('ControlOrMeta+z');
 const refuse = (page: Page, end: string) =>
   page.evaluate((e) => window.__SSD_TEST__!.failNextWrite(e), end);
@@ -123,6 +144,7 @@ test('S-1: запись схемы вернулась без контракто�
   page,
 }) => {
   const paths = await start(page);
+
   await editContract(page);
   await lose(page, paths);
   await bringBack(page, paths);
@@ -141,6 +163,7 @@ test('S-4: отказали обе записи - о схеме; правку л
   page,
 }) => {
   const paths = await start(page);
+
   await editContract(page);
   await nudge(page);
   await refuseAll(page, paths.sPath, paths.cPath);
@@ -157,6 +180,7 @@ test('S-7: контракты разворота отказали, развор�
   page,
 }) => {
   const paths = await start(page);
+
   await nudge(page);
   await clickEdge(page, 'e_oq');
   await tid(page, 'inspector-reverse').click();

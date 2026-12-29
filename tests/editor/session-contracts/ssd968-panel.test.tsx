@@ -31,6 +31,7 @@ describe.each(LANGS)('the panel, %s', (lang) => {
     await setLanguage(lang);
     const t = ((k: string, options?: Record<string, unknown>) =>
       i18n.t(k, { ns: 'contracts', ...options } as never)) as unknown as T;
+
     render(
       <BlockedPanel
         block={block}
@@ -45,6 +46,7 @@ describe.each(LANGS)('the panel, %s', (lang) => {
       />,
     );
     const text = screen.getByTestId('contracts-block-text');
+
     expect(text.querySelector('p')?.textContent).toBe(
       say(key, lang, { path: PATH, owner: owner ?? '' }),
     );

@@ -24,6 +24,7 @@ function storeOf(edges: Record<string, unknown[]>) {
     edges: structuredClone(edges) as unknown as Record<string, Contract[]>,
   });
 }
+
 const webStore = (extra: Raw) =>
   storeOf({ web: [{ id: 'h', form: 'http', method: 'GET', path: '/x', ...extra }] });
 const query = (store: EditorStore) =>
@@ -32,13 +33,16 @@ const names = (store: EditorStore) => query(store).map((p) => p['name']);
 
 function send(store: EditorStore, command: EditorCommand) {
   const result = store.getState().dispatch(command);
+
   expect(result.ok ? 'ok' : result.error).toBe('ok');
 }
+
 /** Набор буквы в строке `place`: адрес берётся от нынешнего списка, как на экране. */
 function type(store: EditorStore, place: number, letter: string, key = 'name') {
   const list = query(store);
   const step = partStep(partAddresses(list.map((p) => p['id'] as string))[place]!);
   const value = `${(list[place]![key] as string | undefined) ?? ''}${letter}`;
+
   send(store, { type: 'setContractValue', ...web, path: ['query', step, key], value });
 }
 
@@ -46,13 +50,19 @@ function type(store: EditorStore, place: number, letter: string, key = 'name') {
 function unwind(store: EditorStore): unknown[] {
   const end = written(store).contracts;
   const states: unknown[] = [];
+
   while (store.getState().canUndo) {
     store.getState().undo();
     states.push(structuredClone(query(store)));
   }
-  for (let i = 0; i < states.length; i++) store.getState().redo();
+
+  for (let i = 0; i < states.length; i++) {
+    store.getState().redo();
+  }
+
   expect(store.getState().canRedo).toBe(false);
   expect(written(store).contracts).toBe(end);
+
   return states;
 }
 
@@ -104,12 +114,21 @@ describe('SSD-802 S-5: набор в двух строках с одним id', 
     const start = [row('p', 'A'), row('p', 'B')];
     const { store } = webStore({ query: start });
     const text = written(store).contracts;
-    for (const [place, letter, key] of keys) type(store, place, letter, key);
+
+    for (const [place, letter, key] of keys) {
+      type(store, place, letter, key);
+    }
+
     expect(names(store)).toEqual(expected);
     const states = unwind(store);
+
     expect(states).toHaveLength(steps);
     expect(states.at(-1)).toEqual(start);
-    while (store.getState().canUndo) store.getState().undo();
+
+    while (store.getState().canUndo) {
+      store.getState().undo();
+    }
+
     expect(written(store).contracts).toBe(text);
   });
 });
@@ -117,16 +136,19 @@ describe('SSD-802 S-5: набор в двух строках с одним id', 
 it('SSD-802 S-5, сверх сценария: две строки-повтора подряд не делят шаг истории', () => {
   const start = [row('p', 'A'), row('p', 'B'), row('p', 'C')];
   const { store } = webStore({ query: start });
+
   type(store, 1, 'x');
   type(store, 2, 'y');
   expect(names(store)).toEqual(['A', 'Bx', 'Cy']);
   const [a, b, c] = start;
+
   expect(unwind(store)).toEqual([[a, { ...b, name: 'Bx' }, c], start]);
 });
 
 describe('SSD-802 S-6: место занял сосед', () => {
   const [A, B, C] = [row('p', 'A'), row('p', 'B'), row('p', 'C')];
   const typed = { ...B, name: 'B1' };
+
   it.each<[string, EditorCommand, Raw[], Raw[]]>([
     [
       'удаляют B',
@@ -148,6 +170,7 @@ describe('SSD-802 S-6: место занял сосед', () => {
     ],
   ])('%s', (_name, shift, shifted, end) => {
     const { store } = webStore({ query: [A, B, C] });
+
     type(store, 1, '1');
     send(store, shift);
     type(store, 1, '2');
@@ -162,6 +185,7 @@ function expectRefused(store: EditorStore, command: EditorCommand, code: string)
   const doc = readyDoc(store);
   const before = structuredClone(doc);
   const result = state.dispatch(command);
+
   expect(result.ok ? 'ok' : (result.error as ModelError).code).toBe(code);
   expect(readyDoc(store)).toBe(doc);
   expect(doc).toEqual(before);
@@ -177,6 +201,7 @@ describe('SSD-802 S-21: места нет в списке', () => {
     }).store;
   const a = { edgeId: 'in', contractId: 'm2' };
   const path: ContractPath = ['payload'];
+
   it.each<[string, EditorCommand, string]>([
     ['место 2', { type: 'removeContractPart', ...a, path, partId: 2 }, 'invalid_path'],
     ['место -1', { type: 'removeContractPart', ...a, path, partId: -1 }, 'invalid_path'],
@@ -211,10 +236,13 @@ describe('SSD-802 S-21: места нет в списке', () => {
 
   it('контроль: место 1 удаляет вторую часть в обеих копиях одним шагом', () => {
     const store = start();
+
     send(store, { type: 'removeContractPart', ...a, path, partId: 1 });
+
     for (const edge of ['out', 'in']) {
       expect((readyDoc(store).edges[edge]![0] as unknown as Raw)['payload']).toEqual([payload[0]]);
     }
+
     store.getState().undo();
     expect(store.getState().canUndo).toBe(false);
   });
@@ -234,12 +262,15 @@ describe('SSD-802 рядом с SSD-791: место в пути судится �
     const store = twins();
     const doc = readyDoc(store);
     const result = store.getState().dispatch(command);
+
     if (!result.ok) {
       expect(readyDoc(store)).toBe(doc);
       expect(result.error).toBeInstanceOf(ModelError);
     }
+
     // контракт после любой команды читается своей формой
     expect(readContract(readyDoc(store).edges['web']![0]).known).toBe(true);
+
     return result.ok ? 'ok' : (result.error as ModelError).code;
   };
 
@@ -292,6 +323,7 @@ describe('SSD-802 рядом с SSD-791: место в пути судится �
       value,
     });
     const answer = code(set(byPlace));
+
     expect(answer).toBe(code(set(byId)));
     expect(answer === 'ok').toBe(ok);
   });
@@ -328,6 +360,7 @@ describe('SSD-802 рядом с SSD-791: место в пути судится �
       part: part as { id: string },
     });
     const answer = code(add(byPlace));
+
     expect(answer).toBe(code(add(byId)));
     expect(answer === 'ok').toBe(ok);
   });

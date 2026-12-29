@@ -14,12 +14,18 @@ export async function foldsNames(
   b: string,
 ): Promise<boolean> {
   const probe = adapter.join(dir, 'fold-probe');
+
   await adapter.mkdir(probe);
+
   try {
     await adapter.writeText(adapter.join(probe, a), a);
+
     return (await adapter.readText(adapter.join(probe, b))) === a;
   } catch (error) {
-    if (error instanceof StorageError && error.code === 'not_found') return false;
+    if (error instanceof StorageError && error.code === 'not_found') {
+      return false;
+    }
+
     throw error;
   } finally {
     await adapter.remove(probe);
@@ -30,6 +36,7 @@ export async function foldsNames(
 async function ignoresCase(dir: string): Promise<boolean> {
   const upper = path.join(path.dirname(dir), path.basename(dir).toUpperCase());
   const [own, other] = await Promise.all([fs.stat(dir), fs.stat(upper).catch(() => null)]);
+
   return other !== null && own.dev === other.dev && own.ino === other.ino;
 }
 
@@ -39,11 +46,16 @@ async function ignoresCase(dir: string): Promise<boolean> {
  * the weaker "another file" ones. Elsewhere both names are written, and one directory entry means one name.
  */
 export async function mustFold(dir: string, a: string, b: string): Promise<boolean> {
-  if (process.platform === 'darwin' && (await ignoresCase(dir))) return true;
+  if (process.platform === 'darwin' && (await ignoresCase(dir))) {
+    return true;
+  }
+
   const probe = await fs.mkdtemp(path.join(dir, 'fold-control-'));
+
   try {
     await fs.writeFile(path.join(probe, a), a);
     await fs.writeFile(path.join(probe, b), b);
+
     return (await fs.readdir(probe)).length === 1;
   } finally {
     await fs.rm(probe, { recursive: true, force: true });

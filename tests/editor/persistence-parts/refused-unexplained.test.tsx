@@ -36,6 +36,7 @@ function storeOf(schemaDirty: boolean): PersistableStore {
     linkedHalfSaved: false,
     markSaved: () => {},
   };
+
   return { getState: () => state, subscribe: () => () => {} };
 }
 
@@ -63,6 +64,7 @@ it.each([
     saveContracts: () => Promise.reject(contracts),
     getAutosave: () => true,
   });
+
   await p.save();
   const guard = createCloseGuard({
     getWork: () => ({
@@ -76,8 +78,10 @@ it.each([
     }),
     getAutosave: () => true,
   });
+
   render(<CloseGuardDialog guard={guard} />);
   const done = guard.onCloseRequest({ preventDefault: () => {} });
+
   expect((await screen.findByRole('alert')).textContent).toBe(text);
   guard.answer('cancel');
   await done;

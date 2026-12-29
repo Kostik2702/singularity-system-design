@@ -8,6 +8,7 @@ import { dialogs, field, openName, start } from './gesture-support';
 
 /** Задержка-метка: операция с ней не ждёт по часам, её ведёт `__HELD__`. */
 const PARK = 77_777_777;
+
 type Held = {
   hold: string[];
   delay: number;
@@ -30,34 +31,60 @@ export async function heldDisk(page: Page): Promise<void> {
       names: [],
       read: () => {
         const calls = window.__SSD_TEST__?.takeLog() ?? [];
+
         held.log.push(...calls.map((c) => `${c.op} ${c.path}`));
+
         return held.log.at(-1) ?? '';
       },
     };
+
     window.setTimeout = ((go: () => void, ms?: number, ...rest: unknown[]) => {
-      if (ms !== park) return real(go, ms, ...rest);
+      if (ms !== park) {
+        return real(go, ms, ...rest);
+      }
+
       const call = held.read();
-      if (held.hold.some((h) => new RegExp(h).test(call))) held.parked.push({ call, go });
-      else return real(go, held.delay);
+
+      if (held.hold.some((h) => new RegExp(h).test(call))) {
+        held.parked.push({ call, go });
+      } else {
+        return real(go, held.delay);
+      }
+
       return 0;
     }) as typeof window.setTimeout;
     // каждое название, которое когда-либо лежало в project.json
     const set = Storage.prototype.setItem;
+
     Storage.prototype.setItem = function (key: string, value: string) {
       set.call(this, key, value);
-      if (key !== 'ssd.web-storage.v1') return;
+
+      if (key !== 'ssd.web-storage.v1') {
+        return;
+      }
+
       const snap = JSON.parse(value) as { nodes: { path: string; data?: string }[] };
       const root = snap.nodes.find((n) => n.path.endsWith('/project.json'));
-      if (root?.data === undefined) return;
+
+      if (root?.data === undefined) {
+        return;
+      }
+
       const text = new TextDecoder().decode(
         Uint8Array.from(atob(root.data), (c) => c.charCodeAt(0)),
       );
-      for (const s of (JSON.parse(text) as { schemas: { name: string }[] }).schemas)
-        if (!held.names.includes(s.name)) held.names.push(s.name);
+
+      for (const s of (JSON.parse(text) as { schemas: { name: string }[] }).schemas) {
+        if (!held.names.includes(s.name)) {
+          held.names.push(s.name);
+        }
+      }
     };
+
     (window as unknown as Page$).__HELD__ = held;
   }, PARK);
 }
+
 const tell = <T>(page: Page, run: (held: Held, arg: never) => T, arg?: unknown): Promise<T> =>
   page.evaluate(
     ([body, value]) =>
@@ -75,11 +102,13 @@ export async function slow(page: Page, ms = 200): Promise<void> {
   await tell(page, (h, d) => ((h.hold = []), (h.delay = d), undefined), ms);
   await setDelay(page, PARK);
 }
+
 /** Операции, чья запись журнала подходит под `what`, стоят до `release`. */
 export async function hold(page: Page, ...what: string[]): Promise<void> {
   await slow(page);
   await tell(page, (h, w) => ((h.hold = w), undefined), what.length === 0 ? ['.'] : what);
 }
+
 /** Отпускает всё, дальше каждая операция идёт `ms`. */
 export const release = (page: Page, ms = 60) =>
   tell(
@@ -87,7 +116,10 @@ export const release = (page: Page, ms = 60) =>
     (h, d) => {
       h.hold = [];
       h.delay = d;
-      for (const p of h.parked.splice(0)) p.go();
+
+      for (const p of h.parked.splice(0)) {
+        p.go();
+      }
     },
     ms,
   );
@@ -99,8 +131,12 @@ export async function releaseTo(page: Page, next: string): Promise<void> {
         tell(
           page,
           (h, n) => {
-            if (h.parked.some((p) => new RegExp(n).test(p.call))) return true;
+            if (h.parked.some((p) => new RegExp(n).test(p.call))) {
+              return true;
+            }
+
             h.parked.shift()?.go();
+
             return false;
           },
           next,
@@ -109,6 +145,7 @@ export async function releaseTo(page: Page, next: string): Promise<void> {
     )
     .toBe(true);
 }
+
 export const waitParked = (page: Page) =>
   expect.poll(() => tell(page, (h) => h.parked.length)).toBeGreaterThan(0);
 export const calls = (page: Page): Promise<string[]> => tell(page, (h) => (h.read(), [...h.log]));
@@ -128,8 +165,10 @@ const entries = (page: Page) =>
     };
     const { data } = snap.nodes.find((n) => n.path.endsWith('/project.json'))!;
     const text = new TextDecoder().decode(Uint8Array.from(atob(data!), (c) => c.charCodeAt(0)));
+
     return (JSON.parse(text) as { schemas: { name: string; file: string }[] }).schemas;
   });
+
 export const onDisk = async (page: Page) => (await entries(page)).map((s) => s.name);
 export const fileOf = async (page: Page, name: string) =>
   (await entries(page)).find((s) => s.name === name)!.file;
@@ -142,6 +181,7 @@ const button = async (page: Page, row: string, name: string) => {
   await schemaItem(page, row).hover();
   await schemaItem(page, row).getByRole('button', { name }).click();
 };
+
 export const pencil = (page: Page, row: string) => button(page, row, 'Rename');
 export const trash = (page: Page, row: string) => button(page, row, 'Delete diagram');
 export const pressPlus = (page: Page) => tid(page, 'create-schema').click();
@@ -157,17 +197,32 @@ export async function rename(page: Page, row: string, name: string, delay = 0): 
   await page.keyboard.type(name, { delay });
   await expect(field(page)).toHaveValue(name);
 }
+
 export const focusInDialog = (page: Page) =>
   page.evaluate(() => document.activeElement?.closest('[role=dialog]') != null);
 /** Где фокус: строка списка, поле, окно, кнопка… */
 export const focusAt = (page: Page) =>
   page.evaluate(() => {
     const el = document.activeElement;
-    if (el === null || el === document.body) return 'body';
-    if (el.closest('[role=dialog]')) return 'window';
-    if (el.matches('input, textarea')) return 'field';
+
+    if (el === null || el === document.body) {
+      return 'body';
+    }
+
+    if (el.closest('[role=dialog]')) {
+      return 'window';
+    }
+
+    if (el.matches('input, textarea')) {
+      return 'field';
+    }
+
     const row = el.closest<HTMLElement>('[data-schema-id]');
-    if (row) return `row ${row.innerText.trim()}`;
+
+    if (row) {
+      return `row ${row.innerText.trim()}`;
+    }
+
     return el.getAttribute('data-testid') ?? el.getAttribute('aria-label') ?? el.tagName;
   });
 
@@ -182,10 +237,12 @@ export async function openSecond(page: Page, total = 2): Promise<void> {
   await expect(nodes(page)).toHaveCount(0);
   await expectState(page, 'saved');
 }
+
 /** Проект открыт заново, первая схема ещё читается; `release` её отпустит. */
 export async function openWhileRead(page: Page, total = 2): Promise<void> {
   await start(page, { total });
   const file = await fileOf(page, A);
+
   await reloadToProjects(page);
   await hold(page, `^read\\w+ .*/${file.replace('.', '\\.')}$`);
   await tell(page, (h) => ((h.delay = 0), undefined));
@@ -194,15 +251,18 @@ export async function openWhileRead(page: Page, total = 2): Promise<void> {
   await waitParked(page);
   expect(await openOrNone(page)).toBe('');
 }
+
 /** Файл первой схемы испорчен: проект открыт, ни одной схемы на листе. */
 export async function openBroken(page: Page, total = 2): Promise<void> {
   await start(page, { total });
   const file = await fileOf(page, A);
+
   await page.evaluate((f) => {
     const key = 'ssd.web-storage.v1';
     const snap = JSON.parse(sessionStorage.getItem(key)!) as {
       nodes: { path: string; data?: string }[];
     };
+
     snap.nodes.find((n) => n.path.endsWith(`/${f}`))!.data = btoa('{ broken');
     sessionStorage.setItem(key, JSON.stringify(snap));
   }, file);
@@ -212,6 +272,7 @@ export async function openBroken(page: Page, total = 2): Promise<void> {
   await expect(alerts(page)).toHaveCount(1);
   expect(await openOrNone(page)).toBe('');
 }
+
 /** Поле новой схемы открыто, в нём `name`; Enter начинает создание. */
 export async function plusEnter(page: Page): Promise<void> {
   await pressPlus(page);
@@ -259,27 +320,32 @@ export async function watch(page: Page): Promise<() => Promise<Frame[]>> {
         }),
       );
     };
+
     new MutationObserver(look).observe(document, {
       childList: true,
       subtree: true,
       attributes: true,
     });
     const frame = () => (look(), requestAnimationFrame(frame));
+
     frame();
     (window as unknown as { __FRAMES__: Set<string> }).__FRAMES__ = seen;
   });
+
   return async () =>
     (
       await page.evaluate(() => [...(window as unknown as { __FRAMES__: Set<string> }).__FRAMES__])
     ).map((f) => JSON.parse(f) as Frame);
 }
+
 /** Создание кончилось: `list` на диске, экран свободен. */
 export async function settled(page: Page, list: string[]): Promise<void> {
   await expect.poll(() => onDisk(page), { timeout: 15_000 }).toEqual(list);
   await expect(page.locator('main [inert]')).toHaveCount(0);
   // такты приложения после последней записи
   await page.evaluate(async () => {
-    for (let i = 0; i < 6; i += 1)
+    for (let i = 0; i < 6; i += 1) {
       await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    }
   });
 }

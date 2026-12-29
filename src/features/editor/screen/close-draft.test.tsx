@@ -24,14 +24,17 @@ import { EditorScreen } from './editor-screen';
 
 vi.mock('../../../canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../canvas')>();
+
   function Canvas() {
     const select = useEditor((state) => state.select);
+
     return (
       <button data-testid="pick-e2" onClick={() => select({ nodes: [], edges: ['e2'] })}>
         e2
       </button>
     );
   }
+
   return { ...original, Canvas };
 });
 
@@ -53,6 +56,7 @@ async function open({ autosave, peer }: { autosave: boolean; peer: string }) {
   const storage = new MemoryStorage();
   let project = unwrap(await createProject(storage, '/p', 'Chat'));
   const added = unwrap(await createSchema(storage, project, 'Alpha'));
+
   project = added.project;
   const schema = blankSchema({
     id: added.schema.id,
@@ -71,8 +75,10 @@ async function open({ autosave, peer }: { autosave: boolean; peer: string }) {
       edges: { e2: { waypoints: [] }, e3: { waypoints: [] } },
     },
   });
+
   project = unwrap(await saveSchema(storage, project, schema));
   const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
+
   await storage.writeText(
     cPath,
     serializeContracts({
@@ -90,8 +96,11 @@ async function open({ autosave, peer }: { autosave: boolean; peer: string }) {
   // added whatever the phase (probe T547b-E7), so the test puts its listener the way that order is seen: the same
   // phase as the one of the contracts view, earlier.
   const unload = (event: Event) => {
-    if (work?.hasUnsavedChanges()) event.preventDefault();
+    if (work?.hasUnsavedChanges()) {
+      event.preventDefault();
+    }
   };
+
   window.addEventListener('beforeunload', unload, true);
   render(
     <AppContextProvider
@@ -108,28 +117,38 @@ async function open({ autosave, peer }: { autosave: boolean; peer: string }) {
   );
   await screen.findByTestId('pick-e2');
   const user = userEvent.setup();
+
   await user.click(screen.getByTestId('pick-e2'));
   await user.click(screen.getByTestId('contracts-entry'));
   const row = await screen.findByTestId('contract-row');
+
   await user.click(row.querySelector<HTMLElement>('[data-row-key]')!);
   await user.click(await screen.findByRole('button', { name: 'Edit' }));
   const name = screen.getByLabelText('Message name') as HTMLInputElement;
+
   await user.type(name, 'X');
   expect(name.value).toBe('OrderCreatedX');
   const closeRequest = async () => {
     await work!.flush();
+
     return work!.hasUnsavedChanges();
   };
+
   const beforeUnload = () => {
     const event = new Event('beforeunload', { cancelable: true });
+
     window.dispatchEvent(event);
+
     return event.defaultPrevented;
   };
+
   const namesOnDisk = async () => {
     const text = await storage.readText(cPath);
     const file = JSON.parse(text) as { edges: Record<string, { name: string }[]> };
+
     return [file.edges['e2']![0]!.name, file.edges['e3']![0]!.name];
   };
+
   return {
     storage,
     closeRequest,
@@ -142,6 +161,7 @@ async function open({ autosave, peer }: { autosave: boolean; peer: string }) {
 describe('закрытие окна с черновиком имени сообщения очереди (SSD-552, FR-98)', () => {
   it('группа 1, браузер: первый beforeunload уже предупреждает (охранник видит черновик)', async () => {
     const w = await open({ autosave: false, peer: 'Other' });
+
     try {
       expect(w.beforeUnload()).toBe(true);
     } finally {
@@ -151,6 +171,7 @@ describe('закрытие окна с черновиком имени сооб�
 
   it('группа 1, окно Tauri, автосохранение: после запроса закрытия имя в файле C, несохранённого нет', async () => {
     const w = await open({ autosave: true, peer: 'Other' });
+
     try {
       expect(await w.closeRequest()).toBe(false);
       await waitFor(async () => expect(await w.namesOnDisk()).toEqual(['OrderCreatedX', 'Other']));
@@ -161,6 +182,7 @@ describe('закрытие окна с черновиком имени сооб�
 
   it('группа 1, окно Tauri, без автосохранения: правка набранного считается несохранённой', async () => {
     const w = await open({ autosave: false, peer: 'Other' });
+
     try {
       expect(await w.closeRequest()).toBe(true);
       expect(await w.namesOnDisk()).toEqual(['OrderCreated', 'Other']);
@@ -171,6 +193,7 @@ describe('закрытие окна с черновиком имени сооб�
 
   it('группа > 1: молча как «Вернуть» - ни предупреждения, ни переименования ни одного из двух', async () => {
     const w = await open({ autosave: true, peer: 'OrderCreated' });
+
     try {
       expect(w.beforeUnload()).toBe(false);
       expect(await w.closeRequest()).toBe(false);
@@ -185,6 +208,7 @@ describe('закрытие окна с черновиком имени сооб�
 
   it('контроль: без черновика (поле не тронуто) ничего не несохранено', async () => {
     const w = await open({ autosave: false, peer: 'Other' });
+
     try {
       // the draft is put back: the field holds what the document holds
       await userEvent.setup().type(screen.getByLabelText('Message name'), '{Backspace}');

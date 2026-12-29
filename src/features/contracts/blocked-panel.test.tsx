@@ -36,6 +36,7 @@ const show = (reason: CorruptReason | undefined, detail?: string) => {
       onExit={vi.fn()}
     />,
   );
+
   return container.textContent ?? '';
 };
 
@@ -74,18 +75,21 @@ describe.each([
 
   it('a wrong shape at the root has no brackets and no mark', () => {
     const text = show({ kind: 'shape', at: '' });
+
     expect(text).toContain(`a.contracts.json: ${root}`);
     expect(text).not.toMatch(/[()$]/);
   });
 
   it('an unknown reason and a raw engine text show no reason at all', () => {
     const unknown = { kind: 'future' } as unknown as CorruptReason;
+
     for (const [reason, detail] of [
       [unknown, undefined],
       [undefined, RAW],
       [undefined, undefined],
     ] as const) {
       const text = show(reason, detail);
+
       expect(text).not.toContain(RAW);
       expect(text).not.toMatch(/future|undefined|NaN/);
       expect(text).not.toContain(': .');
@@ -99,6 +103,7 @@ const PATH = 'schemas/orders.contracts.json';
 const showConflict = (block: ContractsBlock, named = true) => {
   const t = ((key: string, options?: Record<string, unknown>) =>
     i18n.t(key, { ns: 'contracts', ...options } as never)) as unknown as T;
+
   render(
     <BlockedPanel
       block={block}
@@ -112,6 +117,7 @@ const showConflict = (block: ContractsBlock, named = true) => {
       onExit={vi.fn()}
     />,
   );
+
   return {
     title: screen.getByRole('heading').textContent,
     text: screen.getByTestId('contracts-block-text').querySelector('p')?.textContent,
@@ -170,6 +176,7 @@ describe.each([
 
   it('a shared contracts file has its own title and text, with the file of the twin', () => {
     const shown = showConflict(SHARED);
+
     expect(shown.title).toBe(shared.title);
     expect(shown.text).toBe(shared.text);
   });
@@ -177,6 +184,7 @@ describe.each([
   it('the path is in monospace and the file is the name without the folder', () => {
     showConflict(SHARED);
     const code = screen.getByTestId('contracts-block-text').querySelector('code');
+
     expect(code?.textContent).toBe(PATH);
     expect(screen.getByTestId('contracts-block-text').textContent).not.toContain(
       'schemas/orders.json',
@@ -185,12 +193,14 @@ describe.each([
 
   it('an ordinary conflict keeps the old title and text', () => {
     const shown = showConflict(PLAIN);
+
     expect(shown.title).toBe(plain.title);
     expect(shown.text).toBe(plain.text);
   });
 
   it('a clash without the file of the twin falls back to the old text (never invented)', () => {
     const shown = showConflict({ ...PLAIN, clash: 'contracts' });
+
     expect(shown.title).toBe(plain.title);
     expect(shown.text).toBe(plain.text);
   });
@@ -211,6 +221,7 @@ describe('SSD-715: строка сбоя «Начать заново»', () => {
     const t = ((key: string, options?: Record<string, unknown>) =>
       i18n.t(key, { ns: 'contracts', ...options } as never)) as unknown as T;
     const block = { code: 'corrupt', path: 'schemas/a.contracts.json' } as ContractsBlock;
+
     return render(
       <BlockedPanel
         block={block}
@@ -230,6 +241,7 @@ describe('SSD-715: строка сбоя «Начать заново»', () => {
   it('отказ project.json: текст причины с путём, без «Could not start over»', async () => {
     await setLanguage('en');
     const text = panel({ code: 'manifest_unreadable', reason: 'io', path: 'p/project.json' });
+
     expect(text).toContain(
       'project.json could not be read, so it was not overwritten. Your changes are still open in the app. Check that the file is in place and readable, then save again. File: p/project.json',
     );
@@ -267,8 +279,12 @@ describe('SSD-835: отказ чтения в «Начать заново»', ()
         onExit={vi.fn()}
       />,
     );
+
     expect(container.textContent).toContain(words);
-    if (reading) expect(container.textContent).not.toContain('writable');
+
+    if (reading) {
+      expect(container.textContent).not.toContain('writable');
+    }
   });
 });
 
@@ -277,6 +293,7 @@ describe('SSD-968: the panel of a file of another schema', () => {
   const foreign = (ownerName: string | undefined) => {
     const t = ((key: string, options?: Record<string, unknown>) =>
       i18n.t(key, { ns: 'contracts', ...options } as never)) as unknown as T;
+
     render(
       <BlockedPanel
         block={block}
@@ -290,6 +307,7 @@ describe('SSD-968: the panel of a file of another schema', () => {
         onExit={vi.fn()}
       />,
     );
+
     return screen.getByTestId('contracts-block-text').textContent ?? '';
   };
 
@@ -303,6 +321,7 @@ describe('SSD-968: the panel of a file of another schema', () => {
   it.each([undefined, '', '   '])('the owner named %j: no name and no id', async (name) => {
     await setLanguage('en');
     const text = foreign(name);
+
     expect(text).toContain(`${PATH} was written for another schema.`);
     expect(text).not.toContain('sch_a');
     expect(text).not.toContain('“');

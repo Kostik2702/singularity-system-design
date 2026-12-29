@@ -28,13 +28,19 @@ beforeAll(() => {
 function Harness() {
   const [pending, setPending] = useState<string | null>(null);
   const [byKey, setByKey] = useState(false);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'o') setByKey(true);
+      if (e.key === 'o') {
+        setByKey(true);
+      }
     };
+
     document.addEventListener('keydown', onKey);
+
     return () => document.removeEventListener('keydown', onKey);
   }, []);
+
   return (
     <>
       <Select
@@ -70,6 +76,7 @@ describe('Dialog: возврат фокуса на триггер Select', () =>
   it('окно, открытое с body после закрытия списка, не возвращает фокус на прежний триггер', async () => {
     render(<Harness />);
     const trigger = screen.getByRole('combobox', { name: 'Type' });
+
     trigger.focus();
     await userEvent.keyboard('{ArrowDown}');
     await waitFor(() => expect(document.activeElement?.getAttribute('role')).toBe('option'));
@@ -91,6 +98,7 @@ describe('Dialog: возврат фокуса на триггер Select', () =>
       </StrictMode>,
     );
     const trigger = screen.getByRole('combobox', { name: 'Type' });
+
     await userEvent.click(trigger);
     await userEvent.click(screen.getByRole('option', { name: 'Beta' }));
     await waitFor(() => expect(screen.getByRole('dialog')).toBeTruthy());
@@ -106,9 +114,13 @@ describe('Dialog: возврат фокуса на триггер Select', () =>
     // До слушателей document доходит только фокус на пункте списка, поэтому единственное, что запомнено, —
     // триггер по этому фокусу; остальные перемещения фокуса его не затирают.
     const hide = (e: FocusEvent) => {
-      if (!(e.target as Element).closest('[role="listbox"]')) e.stopPropagation();
+      if (!(e.target as Element).closest('[role="listbox"]')) {
+        e.stopPropagation();
+      }
     };
+
     window.addEventListener('focusin', hide, true);
+
     try {
       trigger.focus();
       await userEvent.keyboard('{ArrowDown}');
@@ -140,9 +152,11 @@ describe('Dialog: возврат фокуса на триггер Select', () =>
     const remove = vi.spyOn(document, 'removeEventListener');
     const { unmount } = render(<Dialog open={false} title="Confirm" />);
     const added = add.mock.calls.filter(([type]) => type === 'focusin').map(([, fn]) => fn);
+
     expect(added).toHaveLength(1);
     unmount();
     const removed = remove.mock.calls.filter(([type]) => type === 'focusin').map(([, fn]) => fn);
+
     expect(removed).toEqual(added);
     add.mockRestore();
     remove.mockRestore();

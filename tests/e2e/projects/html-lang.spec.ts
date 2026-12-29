@@ -7,6 +7,7 @@ test.describe('html[lang] следует языку интерфейса', () =>
     await gotoProjects(page);
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     let current: 'en' | 'ru' | 'uk' = 'en';
+
     for (const lang of ['ru', 'uk', 'en'] as const) {
       await openSettings(page, current);
       await chooseLanguage(page, lang);
@@ -24,6 +25,7 @@ test.describe('html[lang] следует языку интерфейса', () =>
     test(`при старте с языком системы ${locale} lang = ${lang}`, async ({ browser }) => {
       const ctx = await browser.newContext({ locale });
       const page = await ctx.newPage();
+
       await gotoProjects(page);
       await expect(page.locator('html')).toHaveAttribute('lang', lang);
       await ctx.close();

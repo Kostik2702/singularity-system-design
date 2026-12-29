@@ -31,6 +31,7 @@ async function expectProjectsIn(page: Page, lang: Lang): Promise<void> {
   // Под открытым модальным окном содержимое страницы скрыто от дерева доступности, поэтому не getByRole.
   await expect(page.locator('h1')).toHaveText(TEXT[lang].projectsTitle);
   await expect(tid(page, 'create-project')).toContainText(TEXT[lang].newProject);
+
   for (const other of LANGS.filter((l) => l !== lang)) {
     await expect(page.locator('h1')).not.toHaveText(TEXT[other].projectsTitle);
     await expect(tid(page, 'create-project')).not.toContainText(TEXT[other].newProject);
@@ -78,14 +79,17 @@ test.describe('окно настроек', () => {
     await gotoProjects(page);
     await openSettings(page);
     const dialog = page.getByRole('dialog', { name: 'Settings' });
+
     await expect(dialog).toBeVisible();
     await expect(langBox(page)).toHaveRole('combobox');
     await expect(themeGroup(page).getByRole('radio')).toHaveCount(3);
     await expect(autosaveSwitch(page)).toHaveRole('switch');
     const folder = tid(page, 'settings-projects-folder');
+
     await expect(folder).toHaveText(/\S/);
     // тот же путь показан и на экране проектов
     const shown = (await folder.textContent())!.trim();
+
     await closeSettings(page);
     await expect(tid(page, 'projects-root')).toHaveText(shown);
     await openSettings(page);
@@ -128,6 +132,7 @@ test.describe('язык: применяется сразу и сохраняет
       await gotoProjects(page);
       // сначала уходим на другой язык, чтобы выбор «en» тоже был сменой, а не значением по умолчанию
       const start: Lang = lang === 'ru' ? 'uk' : 'ru';
+
       await openSettings(page);
       await chooseLanguage(page, start);
       await expectProjectsIn(page, start);
@@ -186,8 +191,10 @@ test.describe('язык: применяется сразу и сохраняет
     await expectProjectsIn(page, 'uk'); // контроль: в этом контексте язык действительно сохранён
 
     const other = await browser.newContext();
+
     try {
       const fresh = await other.newPage();
+
       await fresh.goto(PERSIST_URL);
       await expectProjectsIn(fresh, 'en');
       expect(await themeAttr(fresh)).toBe('dark');
@@ -210,6 +217,7 @@ test.describe('тема: применяется сразу и сохраняет
       await gotoProjects(page);
       // начальная точка противоположна выбираемой: проверяем именно смену
       const other = theme === 'dark' ? 'light' : 'dark';
+
       await openSettings(page);
       await chooseTheme(page, 'en', other);
       await expectTheme(page, other);
@@ -220,6 +228,7 @@ test.describe('тема: применяется сразу и сохраняет
       await expect(settingsDialog(page)).toBeVisible(); // окно ещё открыто: применилось сразу
       await expect.poll(() => appBackground(page)).not.toBe(otherBg);
       const bg = await appBackground(page);
+
       await closeSettings(page);
       await expectTheme(page, theme);
 
@@ -253,6 +262,7 @@ test.describe('тема: применяется сразу и сохраняет
     await openProject(page, row(page, 'Chat'));
     await expectTheme(page, 'light');
     const lightBg = await appBackground(page);
+
     await backToProjects(page);
     await openSettings(page);
     await chooseTheme(page, 'en', 'dark');

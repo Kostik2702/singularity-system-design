@@ -11,12 +11,23 @@ import type { T } from './use-t';
 
 /** ↑ / ↓ на строке переходят к соседней строке (FR-118, Should). */
 function moveFocus(event: React.KeyboardEvent<HTMLElement>): void {
-  if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+  if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') {
+    return;
+  }
+
   const target = event.target as HTMLElement;
-  if (!target.matches('[data-row-key]')) return;
+
+  if (!target.matches('[data-row-key]')) {
+    return;
+  }
+
   const rows = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-row-key]')];
   const next = rows[rows.indexOf(target) + (event.key === 'ArrowDown' ? 1 : -1)];
-  if (next === undefined) return;
+
+  if (next === undefined) {
+    return;
+  }
+
   event.preventDefault();
   next.focus();
 }
@@ -71,6 +82,7 @@ function EdgeButtons({
 }) {
   const [a, q, b] = model.lanes;
   const [e1, e2] = edges;
+
   return (
     <div className="flex flex-wrap justify-center gap-2">
       {e1 !== undefined && a !== undefined && q !== undefined ? (
@@ -131,7 +143,11 @@ function Group({
       ))}
     </ul>
   );
-  if (label === null) return list;
+
+  if (label === null) {
+    return list;
+  }
+
   return (
     <section className="flex flex-col gap-1" data-group={group.key}>
       <h3 className="flex items-baseline gap-2 text-body font-semibold text-text">
@@ -174,10 +190,12 @@ export function ContractList({
 }) {
   const first = edges[0]!;
   const count = model.rows.length;
+
   if (count === 0 && (edit === undefined || edit.total === 0)) {
     if (model.kind === 'chain') {
       const buttons = { model, edges, t, onOpenEdge };
       const differs = model.conflicts > 0;
+
       return (
         <div className="flex flex-col gap-2">
           <Empty title={t('emptyChain.title')} text={t('emptyChain.text')}>
@@ -187,6 +205,7 @@ export function ContractList({
         </div>
       );
     }
+
     return (
       <Empty
         title={t('empty.title')}
@@ -202,6 +221,7 @@ export function ContractList({
       </Empty>
     );
   }
+
   const messages = model.kind !== 'edge';
   const heading = t(messages ? 'messageCount' : 'count', { count });
   const lanes = model.lanes;
@@ -214,19 +234,35 @@ export function ContractList({
       ))}
     </div>
   );
+
   return (
     <div
       className="flex flex-col gap-2"
       onKeyDown={(event) => {
         moveFocus(event);
-        if (edit === undefined || (event.key !== 'Delete' && event.key !== 'Backspace')) return;
+
+        if (edit === undefined || (event.key !== 'Delete' && event.key !== 'Backspace')) {
+          return;
+        }
+
         const target = event.target as HTMLElement;
-        if (!target.matches('[data-row-key]')) return;
+
+        if (!target.matches('[data-row-key]')) {
+          return;
+        }
+
         const row = model.rows.find((r) => r.key === target.dataset['rowKey']);
-        if (row === undefined) return;
+
+        if (row === undefined) {
+          return;
+        }
+
         event.preventDefault();
+
         // Зажатая клавиша удалила бы и следующие строки: фокус после удаления уже на соседе (SSD-800).
-        if (!event.repeat) edit.onDeleteRow(row);
+        if (!event.repeat) {
+          edit.onDeleteRow(row);
+        }
       }}
     >
       <h2 data-testid="contracts-count" className="text-title text-text">

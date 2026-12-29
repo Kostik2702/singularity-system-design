@@ -11,6 +11,7 @@ afterEach(cleanup);
 const setup = (question: Parameters<typeof LeaveDialog>[0]['question']) => {
   const onAnswer = vi.fn();
   const view = render(<LeaveDialog question={question} onAnswer={onAnswer} />);
+
   return { onAnswer, user: userEvent.setup(), ...view };
 };
 
@@ -23,6 +24,7 @@ describe('LeaveDialog', () => {
   it('заголовок, текст с именем схемы и три кнопки в порядке закрытия окна', () => {
     setup({ name: 'Alpha', error: null });
     const dialog = screen.getByTestId('leave-dialog');
+
     expect(within(dialog).getByText('Сохранить изменения?')).toBeTruthy();
     expect(screen.getByTestId('leave-dialog-text').textContent).toBe(
       'В схеме «Alpha» есть несохранённые правки.',
@@ -41,6 +43,7 @@ describe('LeaveDialog', () => {
     ['leave-save', 'save'],
   ] as const)('кнопка %s отвечает «%s» один раз', async (id, answer) => {
     const { onAnswer, user } = setup({ name: 'Alpha', error: null });
+
     await user.click(screen.getByTestId(id));
     expect(onAnswer).toHaveBeenCalledTimes(1);
     expect(onAnswer).toHaveBeenCalledWith(answer);
@@ -48,6 +51,7 @@ describe('LeaveDialog', () => {
 
   it('Esc — «Отмена», и только она', async () => {
     const { onAnswer, user } = setup({ name: 'Alpha', error: null });
+
     await user.keyboard('{Escape}');
     expect(onAnswer).toHaveBeenCalledTimes(1);
     expect(onAnswer).toHaveBeenCalledWith('cancel');
@@ -56,6 +60,7 @@ describe('LeaveDialog', () => {
   it('ошибка записи — текст ошибки в окне, а не только заголовок', () => {
     setup({ name: 'Alpha', error: new ProjectOpError({ code: 'io', path: '/p/a.json' }) });
     const alert = within(screen.getByTestId('leave-dialog')).getByRole('alert');
+
     expect(alert.textContent).toContain('Не удалось сохранить схему.');
     expect(alert.textContent?.length).toBeGreaterThan('Не удалось сохранить схему.'.length);
   });
@@ -63,6 +68,7 @@ describe('LeaveDialog', () => {
   it('ошибка без причины — общий текст', () => {
     setup({ name: 'Alpha', error: new Error('boom') });
     const alert = within(screen.getByTestId('leave-dialog')).getByRole('alert');
+
     expect(alert.textContent).toBe('Не удалось сохранить схему. Правки остались несохранёнными.');
   });
 });

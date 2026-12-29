@@ -26,6 +26,7 @@ const WIDE = { width: 1280, height: 800 };
 const SMALL = { width: 960, height: 600 };
 /** Окно 1280 x 800 при масштабе 150 %. */
 const ZOOMED = { width: 853, height: 533 };
+
 type Size = typeof WIDE;
 
 const LONG = 'veryLongFieldName'.repeat(10).slice(0, 147);
@@ -50,16 +51,19 @@ async function openList(page: Page, contracts: Record<string, unknown>[], size: 
   await enterContracts(page);
   await expect(tid(page, 'contract-row').first()).toBeVisible();
 }
+
 async function openRead(page: Page, size: Size, body = fields()) {
   await openList(page, [http('c1', { method: 'POST', path: '/one', title: 'One', body })], size);
   await tid(page, 'contract-row').first().locator('[data-row-key]').click();
   await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
 }
+
 async function openEdit(page: Page, size: Size) {
   await openRead(page, size);
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await expect(names(page)).toHaveCount(50);
 }
+
 const names = (page: Page): Locator =>
   tid(page, 'contract-editor').getByRole('textbox', { name: 'Field', exact: true });
 const lastRow = (page: Page): Locator => view(page).locator('tbody > tr').last();
@@ -70,6 +74,7 @@ const PLACES: { title: string; size: Size; open: (page: Page) => Promise<Locator
     size,
     open: async (page: Page) => {
       await openEdit(page, size);
+
       return names(page).last();
     },
   })),
@@ -78,6 +83,7 @@ const PLACES: { title: string; size: Size; open: (page: Page) => Promise<Locator
     size: WIDE,
     open: async (page) => {
       await openRead(page, WIDE);
+
       return lastRow(page);
     },
   },
@@ -95,6 +101,7 @@ const PLACES: { title: string; size: Size; open: (page: Page) => Promise<Locator
           payload: fields({ required: false }),
         },
       ];
+
       await openWorld(
         page,
         { ...QUEUE_WORLD, contracts: { ...QUEUE_WORLD.contracts, e_oq: big('a'), e_qb: big('b') } },
@@ -105,6 +112,7 @@ const PLACES: { title: string; size: Size; open: (page: Page) => Promise<Locator
       await enterContracts(page);
       await tid(page, 'contract-row').first().locator('[data-row-key]').click();
       await expect(view(page)).toHaveAttribute('data-level', 'detail');
+
       return lastRow(page);
     },
   },
@@ -113,31 +121,37 @@ const PLACES: { title: string; size: Size; open: (page: Page) => Promise<Locator
     size: WIDE,
     open: async (page) => {
       const many = Array.from({ length: 200 }, (_, i) => http(`c${i}`, { path: `/p${i}` }));
+
       await openList(page, many, WIDE);
+
       return tid(page, 'contract-row').last();
     },
   },
 ];
 
-for (const { title, size, open } of PLACES)
+for (const { title, size, open } of PLACES) {
   test(`S-1 страница не выше и не шире окна ${size.width} x ${size.height}: ${title}`, async ({
     page,
   }) => {
     const last = await open(page);
     const start = await placeOf(view(page));
+
     expectAreaScrolls(start);
     expectPageStill(start);
     const end = await areaToEnd(view(page));
+
     expect(end.area.top).toBeGreaterThan(start.area.top);
     await expectWhole(last);
     expectPageStill(end);
   });
+}
 
 test('S-2 длинные имена полей прокручивают вбок таблицу, а не страницу и не вид', async ({
   browser,
 }) => {
   const measure = async (required: boolean) => {
     const page = await browser.newPage({ locale: 'en-US' });
+
     await openRead(page, ZOOMED, fields({ required, long: true }));
     await expect(view(page).getByText('required', { exact: true })).toHaveCount(required ? 50 : 0);
     const table = view(page)
@@ -146,15 +160,21 @@ test('S-2 длинные имена полей прокручивают вбок
       .first();
     const moved = await table.evaluate((el) => {
       el.scrollLeft = el.scrollWidth;
+
       return el.scrollLeft;
     });
+
     expect(moved, 'таблица прокрутилась вбок').toBeGreaterThan(100);
     const place = await placeOf(view(page));
+
     await page.close();
+
     return place;
   };
+
   const marked = await measure(true);
   const plain = await measure(false);
+
   expect.soft(marked.page.width).toBe(ZOOMED.width);
   expect.soft(marked.area.scrollWidth).toBe(plain.area.scrollWidth);
   expectPageStill(marked);
@@ -164,6 +184,7 @@ test('S-3 первый знак в нижней ячейке не сдвигае
   await openEdit(page, WIDE);
   const cell = names(page).last();
   const before = await areaToEnd(view(page));
+
   expectAreaScrolls(before);
   await expectWhole(cell);
   await cell.click();
@@ -171,6 +192,7 @@ test('S-3 первый знак в нижней ячейке не сдвигае
   await page.keyboard.type('z');
   await expect(cell).toHaveValue('field_49z');
   const after = await placeOf(view(page));
+
   expect(after.page.y, 'прокрутка страницы').toBe(0);
   expect(after.area.top, 'прокрутка вида').toBe(before.area.top);
   expectPageStill(after);
@@ -179,9 +201,11 @@ test('S-3 первый знак в нижней ячейке не сдвигае
 test('S-4 колесо за нижним краем вида: страница стоит, вид в конце', async ({ page }) => {
   await openEdit(page, SMALL);
   const end = await areaToEnd(view(page));
+
   expectAreaScrolls(end);
   await wheelDown(page, view(page), 8);
   const after = await placeOf(view(page));
+
   expect(after.page.y, 'прокрутка страницы').toBe(0);
   expect(after.area.top).toBe(end.area.top);
   expectPageStill(after);
@@ -196,13 +220,16 @@ test('S-4 Tab от первого поля до нижнего: страница
   const start = await placeOf(view(page));
   const last = names(page).last();
   const focused = () => last.evaluate((el) => el === document.activeElement);
+
   for (let i = 0; i < 600 && !(await focused()); i++) {
     await page.keyboard.press('Tab');
     expect(await page.evaluate(() => window.scrollY), `прокрутка страницы, Tab ${i + 1}`).toBe(0);
   }
+
   await expect(last).toBeFocused();
   await expectWhole(last);
   const end = await placeOf(view(page));
+
   expect(end.area.top).toBeGreaterThan(start.area.top);
   expect(end.page).toMatchObject({ y: 0, x: 0, header: 0 });
 });
@@ -211,13 +238,20 @@ test('S-4 клавиши прокрутки двигают вид, за его �
   await openRead(page, SMALL);
   await view(page).getByRole('heading').first().click();
   const top = async () => (await placeOf(view(page))).area.top;
+
   for (const key of ['PageDown', 'Space', 'End']) {
     const before = await top();
+
     await page.keyboard.press(key);
     await expect.poll(top, { message: key }).toBeGreaterThan(before);
   }
-  for (const key of ['End', 'PageDown', 'Space', 'ArrowDown']) await page.keyboard.press(key);
+
+  for (const key of ['End', 'PageDown', 'Space', 'ArrowDown']) {
+    await page.keyboard.press(key);
+  }
+
   const end = await placeOf(view(page));
+
   expect(end.area.top).toBeGreaterThanOrEqual(end.area.max - 1);
   expectPageStill(end);
   await page.keyboard.press('Home');
@@ -231,11 +265,20 @@ test('S-5 строка действий прижата к верху прокр�
   const gap = () =>
     back.evaluate((el) => {
       let bar: Element = el;
-      while (getComputedStyle(bar).position !== 'sticky') bar = bar.parentElement!;
+
+      while (getComputedStyle(bar).position !== 'sticky') {
+        bar = bar.parentElement!;
+      }
+
       let area = bar.parentElement!;
-      while (!/auto|scroll/.test(getComputedStyle(area).overflowY)) area = area.parentElement!;
+
+      while (!/auto|scroll/.test(getComputedStyle(area).overflowY)) {
+        area = area.parentElement!;
+      }
+
       return bar.getBoundingClientRect().top - area.getBoundingClientRect().top;
     });
+
   await wheelDown(page, view(page), 2);
   await expect.poll(async () => (await placeOf(view(page))).area.top).toBeGreaterThan(1000);
   expect(Math.abs(await gap())).toBeLessThan(0.5);

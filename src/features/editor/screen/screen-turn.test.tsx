@@ -15,20 +15,26 @@ import { EditorScreen } from './editor-screen';
 
 vi.mock('../../../canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../canvas')>();
+
   function Canvas() {
     const select = useEditor((state) => state.select);
+
     return <button data-testid="canvas" onClick={() => select({ nodes: [], edges: ['e1'] })} />;
   }
+
   return { ...original, Canvas };
 });
 // the code of the contracts view comes when the test says so
 const viewCode = vi.hoisted(() => {
   let come = () => {};
   const came = new Promise<void>((done) => (come = done));
+
   return { come: () => come(), came };
 });
+
 vi.mock('./contracts-branch', async (importOriginal) => {
   await viewCode.came;
+
   return importOriginal();
 });
 
@@ -39,10 +45,19 @@ describe('"to the projects", then "Export" (SSD-949, FR-10)', () => {
   it('the way out is off, and the next one goes', async () => {
     const storage = new ScriptedStorage(new MemoryStorage());
     const created = await createProject(storage, '/p', 'Chat');
-    if (!created.ok) throw new Error('setup');
+
+    if (!created.ok) {
+      throw new Error('setup');
+    }
+
     const next = await createSchema(storage, created.value, 'Alpha');
-    if (!next.ok) throw new Error('setup');
+
+    if (!next.ok) {
+      throw new Error('setup');
+    }
+
     const onBack = vi.fn();
+
     render(
       <AppContextProvider value={fakeAppContext({ storage })}>
         <EditorScreen dir={created.value.dir} onBack={onBack} />
@@ -50,10 +65,12 @@ describe('"to the projects", then "Export" (SSD-949, FR-10)', () => {
     );
     await screen.findByTestId('title-block');
     const held = storage.hold('writeText', (path) => path.endsWith('/project.json'));
+
     fireEvent.click(
       within(screen.getByTestId('schema-item')).getByRole('button', { name: 'Rename' }),
     );
     const field = screen.getByRole('textbox');
+
     fireEvent.change(field, { target: { value: 'Beta' } });
     fireEvent.keyDown(field, { key: 'Enter' });
     await act(() => held.reached);
@@ -63,6 +80,7 @@ describe('"to the projects", then "Export" (SSD-949, FR-10)', () => {
           name: /projects/i,
         }),
       );
+
     back();
     fireEvent.click(screen.getByRole('button', { name: /export/i }));
     await act(async () => held.release());
@@ -79,9 +97,17 @@ describe('"Export" pressed while the code of the contracts view comes (SSD-949, 
   it('is one window over the view, and once closed it does not come back', async () => {
     const storage = new ScriptedStorage(new MemoryStorage());
     const created = await createProject(storage, '/p', 'Chat');
-    if (!created.ok) throw new Error('setup');
+
+    if (!created.ok) {
+      throw new Error('setup');
+    }
+
     const first = await createSchema(storage, created.value, 'Alpha');
-    if (!first.ok) throw new Error('setup');
+
+    if (!first.ok) {
+      throw new Error('setup');
+    }
+
     const schema = blankSchema({
       id: first.value.schema.id,
       name: 'Alpha',
@@ -93,7 +119,11 @@ describe('"Export" pressed while the code of the contracts view comes (SSD-949, 
       layout: { nodes: { a: { x: 0, y: 0 }, b: { x: 100, y: 0 } }, edges: {} },
     });
     const saved = await saveSchema(storage, first.value.project, schema);
-    if (!saved.ok) throw new Error('setup');
+
+    if (!saved.ok) {
+      throw new Error('setup');
+    }
+
     render(
       <AppContextProvider value={fakeAppContext({ storage })}>
         <EditorScreen dir={saved.value.dir} onBack={vi.fn()} />
@@ -106,6 +136,7 @@ describe('"Export" pressed while the code of the contracts view comes (SSD-949, 
     const watch = new MutationObserver(() => {
       most = Math.max(most, windows());
     });
+
     watch.observe(document.body, { childList: true, subtree: true });
     fireEvent.click(screen.getByTestId('canvas'));
     fireEvent.click(screen.getByTestId('contracts-entry'));

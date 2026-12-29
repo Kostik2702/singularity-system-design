@@ -42,6 +42,7 @@ async function hot(page: Page, placed: Placed): Promise<void> {
   const from = JSON.parse(placed.pair.schema).edges.find(
     (e: { id: string }) => e.id === placed.pair.hot.edgeId,
   ).from.node as string;
+
   await page.locator(`[data-testid=canvas-node][data-node-id="${from}"]`).dispatchEvent('click');
   await page
     .locator(`[data-testid=inspector-edge-row][data-edge-id="${placed.pair.hot.edgeId}"]`)
@@ -54,11 +55,13 @@ async function reopen(page: Page): Promise<void> {
   await tid(page, 'project-row').filter({ hasText: 'Big' }).click();
   await expect(nodes(page)).toHaveCount(500, { timeout: 30_000 });
 }
+
 async function enter(page: Page, placed: Placed, rows: number): Promise<void> {
   await hot(page, placed);
   await tid(page, 'contracts-entry').click();
   await expect(tid(page, 'contract-row')).toHaveCount(rows, { timeout: 30_000 });
 }
+
 async function back(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Back to schema' }).click();
   await expect(nodes(page)).toHaveCount(500, { timeout: 30_000 });
@@ -73,15 +76,18 @@ async function back(page: Page): Promise<void> {
 async function textBytes(cdp: CDPSession): Promise<number> {
   await cdp.send('HeapProfiler.collectGarbage');
   await cdp.send('HeapProfiler.collectGarbage');
+
   return (await cdp.send('Runtime.getHeapUsage')).backingStorageSize;
 }
 
 type Opened = { page: Page; cdp: CDPSession; placed: Placed; close: () => Promise<void> };
+
 async function open(browser: Browser, fixture: FixtureName): Promise<Opened> {
   const context = await browser.newContext({ locale: 'en-US' });
   const page = await context.newPage();
   const placed = await putPair(page, fixture);
   const cdp = await openCdp(page);
+
   return { page, cdp, placed, close: () => context.close() };
 }
 
@@ -99,47 +105,64 @@ async function putContracts(o: Opened, text: string): Promise<void> {
  * Действует на листы, показанные после вызова: первый лист (`putPair`) до замеров открывается заново. */
 async function openPinned(browser: Browser, fixture: FixtureName): Promise<Opened> {
   const o = await open(browser, fixture);
+
   await o.page.evaluate(async () => {
     const url = performance
       .getEntriesByType('resource')
       .map((e) => e.name)
       .find((u) => /\/deps\/react\.js(\?|$)/.test(u));
-    if (url === undefined) throw new Error('модуль react.js не найден: сборка не dev?');
+
+    if (url === undefined) {
+      throw new Error('модуль react.js не найден: сборка не dev?');
+    }
+
     const react = (await import(/* @vite-ignore */ url)) as Record<string, unknown>;
     const internals = ((react.default ?? react) as Record<string, Record<string, unknown>>)
       .__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
-    if (typeof internals?.recentlyCreatedOwnerStacks !== 'number')
+
+    if (typeof internals?.recentlyCreatedOwnerStacks !== 'number') {
       throw new Error('у React нет счётчика recentlyCreatedOwnerStacks: проверьте версию');
+    }
+
     Object.defineProperty(internals, 'recentlyCreatedOwnerStacks', { get: () => 1e4, set() {} });
   });
+
   return o;
 }
 
 /** База PERF500: с байтами C PERF500-C в хранилище (`aligned`) или без них; минимум из N открытий. */
 const bases = new Map<boolean, Promise<{ min: number; all: number[] }>>();
+
 function perf500(browser: Browser, aligned: boolean) {
-  if (!bases.has(aligned))
+  if (!bases.has(aligned)) {
     bases.set(
       aligned,
       (async () => {
         const o = await openPinned(browser, 'PERF500');
+
         if (aligned) {
           const c = buildFixture('PERF500-C', o.placed.schemaId).contracts!;
+
           await o.page.evaluate(([p, t]) => window.__SSD_TEST__!.putFile(p!, t!), [
             o.placed.contractsPath,
             c,
           ] as const);
         }
+
         const r = await minHeap(o.cdp, N, () => reopen(o.page));
         const log = await takeLog(o.page);
+
         // продукт не тронул C базы (иначе база мерила бы его загрузку); контроль — открытия читали S
         expect(log.filter((e) => e.path === o.placed.contractsPath)).toEqual([]);
         expect(log.some((e) => e.op === 'readText' && e.path === o.placed.schemaPath)).toBe(true);
         await o.close();
         console.log(`NFR heap PERF500 aligned=${aligned} min=${mb(r.min)} all=${list(r.all)}`);
+
         return r;
       })(),
     );
+  }
+
   return bases.get(aligned)!;
 }
 
@@ -152,8 +175,10 @@ test('NFR-22а куча вида схемы до входа: PERF500-C − PERF5
   const o = await openPinned(browser, 'PERF500-C');
   const c = await minHeap(o.cdp, N, () => reopen(o.page));
   const log = await takeLog(o.page);
+
   await o.close();
   const diff = c.min - base.min;
+
   console.log(
     `NFR-22а PERF500-C min=${mb(c.min)} all=${list(c.all)} diff=${mb(diff)} limit=${mb(NFR22_LIMIT)} unaligned-diff=${mb(c.min - plain.min)}`,
   );
@@ -175,21 +200,25 @@ async function textAfterView(o: Opened): Promise<{ diff: number; control: number
     await back(o.page);
     await waitQuiet(o.cdp);
   };
+
   await putContracts(o, buildFixture('PERF500-C1', o.placed.schemaId).contracts!);
   await view();
   await putContracts(o, `${o.placed.pair.contracts!}\n`);
   await takeLog(o.page);
   const before = await textBytes(o.cdp);
+
   await view();
   const after = await textBytes(o.cdp);
   // «после» измерено после чтения именно этого файла, и сам файл за это время не менялся
   const ops = (await takeLog(o.page)).filter((e) => e.path === o.placed.contractsPath);
+
   expect(ops.map((e) => e.op)).toEqual(['readText']);
   await o.page.evaluate((n) => {
     (window as unknown as { __ctl: string }).__ctl = new TextDecoder().decode(
       new Uint8Array(n).fill(97),
     );
   }, MB);
+
   return { diff: after - before, control: (await textBytes(o.cdp)) - after };
 }
 
@@ -212,14 +241,18 @@ test('NFR-22б после входа без правок и возврата: PE
     const log = await takeLog(o.page);
     // отдельно и после серии: на замеры кучи не влияет
     const text = rows === 0 ? null : await textAfterView(o);
+
     await o.close();
     const reads = log.filter((e) => e.op === 'readText' && e.path === o.placed.contractsPath);
+
     return { ...r, reads: reads.length, text };
   };
+
   const base = await afterView('PERF500', 0);
   const c = await afterView('PERF500-C', 5);
   const diff = c.min - base.min;
   const text = c.text!;
+
   console.log(
     `NFR-22б after-view PERF500 min=${mb(base.min)} all=${list(base.all)} PERF500-C min=${mb(c.min)} all=${list(c.all)} diff=${mb(diff)} limit=${mb(NFR22_LIMIT)}`,
   );
@@ -245,6 +278,7 @@ test('NFR-22в после входа с правками: PERF500-C − PERF500 
   const base = await perf500(browser, true);
   const o = await openPinned(browser, 'PERF500-C');
   const limit = 1.5 * o.placed.pair.compactBytes;
+
   await enter(o.page, o.placed, 5);
   await tid(o.page, 'contract-row').first().locator('[data-row-key]').click();
   await o.page.getByRole('button', { name: 'Edit' }).click();
@@ -253,12 +287,15 @@ test('NFR-22в после входа с правками: PERF500-C − PERF500 
   await o.page.getByRole('button', { name: 'Back to list' }).click();
   await back(o.page);
   const c = await minHeap(o.cdp, M);
+
   // документ удержан: «Отменить» на виде схемы отменяет правку контракта без чтения C (S-20.7)
   await takeLog(o.page);
   await tid(o.page, 'btn-undo').click();
   const log = await takeLog(o.page);
+
   await o.close();
   const diff = c.min - base.min;
+
   console.log(
     `NFR-22в PERF500-C edited min=${mb(c.min)} all=${list(c.all)} diff=${mb(diff)} limit=${mb(limit)} compact=${mb(o.placed.pair.compactBytes)}`,
   );
@@ -273,11 +310,16 @@ test('NFR-03а на PERF500-C1 куча вида контрактов ≤ 70 % �
   const o = await open(browser, 'PERF500-C1');
   const schema = await minHeap(o.cdp, M, (k) => (k > 0 ? reopen(o.page) : Promise.resolve()));
   const view = await minHeap(o.cdp, M, async (k) => {
-    if (k > 0) await back(o.page);
+    if (k > 0) {
+      await back(o.page);
+    }
+
     await enter(o.page, o.placed, 5);
   });
+
   await o.close();
   const ratio = view.min / schema.min;
+
   console.log(
     `NFR-03а PERF500-C1 schema min=${mb(schema.min)} all=${list(schema.all)} contracts min=${mb(view.min)} all=${list(view.all)} ratio=${ratio.toFixed(3)} limit=0.70`,
   );
@@ -292,11 +334,16 @@ test('NFR-03б на PERF500-C куча вида контрактов − куч�
   const limit = 1.5 * o.placed.pair.compactBytes;
   const schema = await minHeap(o.cdp, M, (k) => (k > 0 ? reopen(o.page) : Promise.resolve()));
   const view = await minHeap(o.cdp, M, async (k) => {
-    if (k > 0) await back(o.page);
+    if (k > 0) {
+      await back(o.page);
+    }
+
     await enter(o.page, o.placed, 5);
   });
+
   await o.close();
   const diff = view.min - schema.min;
+
   console.log(
     `NFR-03б PERF500-C schema min=${mb(schema.min)} all=${list(schema.all)} contracts min=${mb(view.min)} all=${list(view.all)} diff=${mb(diff)} limit=${mb(limit)}`,
   );
@@ -305,13 +352,19 @@ test('NFR-03б на PERF500-C куча вида контрактов − куч�
   // SSD-824. Разность выше включает выгрузку листа (около 30 МБ), и в этом запасе прячутся лишние копии контрактов.
   // Здесь лист снят с обеих сторон: PERF500-C1 — та же схема с 5 контрактами, замеры тем же порядком.
   const one = await open(browser, 'PERF500-C1');
+
   await minHeap(one.cdp, M, (k) => (k > 0 ? reopen(one.page) : Promise.resolve()));
   const small = await minHeap(one.cdp, M, async (k) => {
-    if (k > 0) await back(one.page);
+    if (k > 0) {
+      await back(one.page);
+    }
+
     await enter(one.page, one.placed, 5);
   });
+
   await one.close();
   const contracts = view.min - small.min;
+
   console.log(
     `NFR-03б контракты PERF500-C min=${mb(view.min)} all=${list(view.all)} PERF500-C1 min=${mb(small.min)} all=${list(small.all)} diff=${mb(contracts)} limit=${mb(limit)}`,
   );
@@ -331,15 +384,18 @@ test('NFR-03в 20 циклов «вход — выход» без правок �
   const o = await openPinned(browser, 'PERF500-C');
   const heap: number[] = [];
   const dom: { documents: number; nodes: number; jsEventListeners: number }[] = [];
+
   for (let k = 0; k < CYCLES; k++) {
     await enter(o.page, o.placed, 5);
     await back(o.page);
     heap.push(await heapBytes(o.cdp));
     dom.push(await domCounters(o.cdp));
   }
+
   await o.close();
   const first = { heap: heap[0]!, ...dom[0]! };
   const last = { heap: heap[CYCLES - 1]!, ...dom[CYCLES - 1]! };
+
   console.log(`NFR-03в heap=${list(heap)} growth=${(last.heap / first.heap - 1).toFixed(4)}`);
   console.log(
     `NFR-03в dom nodes=[${dom.map((d) => d.nodes).join(', ')}] listeners=[${dom.map((d) => d.jsEventListeners).join(', ')}] documents=[${dom.map((d) => d.documents).join(', ')}]`,
@@ -357,6 +413,7 @@ async function detachedFlowNodes(cdp: CDPSession): Promise<{ count: number; samp
   await cdp.send('HeapProfiler.collectGarbage');
   const chunks: string[] = [];
   const onChunk = (e: { chunk: string }) => chunks.push(e.chunk);
+
   cdp.on('HeapProfiler.addHeapSnapshotChunk', onChunk);
   await cdp.send('HeapProfiler.takeHeapSnapshot', { reportProgress: false });
   cdp.off('HeapProfiler.addHeapSnapshotChunk', onChunk);
@@ -371,15 +428,28 @@ async function detachedFlowNodes(cdp: CDPSession): Promise<{ count: number; samp
   const detachedAt = fields.indexOf('detachedness');
   let count = 0;
   const sample: string[] = [];
+
   for (let i = 0; i < snap.nodes.length; i += width) {
     const name = snap.strings[snap.nodes[i + nameAt]!]!;
-    if (!name.includes('react-flow__')) continue;
+
+    if (!name.includes('react-flow__')) {
+      continue;
+    }
+
     const detached =
       name.startsWith('Detached ') || (detachedAt >= 0 && snap.nodes[i + detachedAt] === 2);
-    if (!detached) continue;
+
+    if (!detached) {
+      continue;
+    }
+
     count++;
-    if (sample.length < 3) sample.push(name.slice(0, 120));
+
+    if (sample.length < 3) {
+      sample.push(name.slice(0, 120));
+    }
   }
+
   return { count, sample };
 }
 
@@ -388,10 +458,12 @@ test('NFR-03г 0 отсоединённых узлов react-flow__* в сним
 }) => {
   test.setTimeout(300_000);
   const o = await open(browser, 'PERF500-C');
+
   await enter(o.page, o.placed, 5);
   await back(o.page);
   await heapBytes(o.cdp);
   const after = await detachedFlowNodes(o.cdp);
+
   // контроль поиска: удержанная копия узла листа вне документа находится тем же поиском
   await o.page.evaluate(() => {
     (window as unknown as { __ctl: Node }).__ctl = document
@@ -399,6 +471,7 @@ test('NFR-03г 0 отсоединённых узлов react-flow__* в сним
       .cloneNode(true);
   });
   const control = await detachedFlowNodes(o.cdp);
+
   await o.close();
   console.log(
     `NFR-03г detached react-flow__ after-back=${after.count} ${JSON.stringify(after.sample)} control=${control.count} ${JSON.stringify(control.sample)}`,
@@ -419,14 +492,18 @@ async function cancelledRead(o: Opened): Promise<number> {
   await takeLog(o.page);
   await o.page.evaluate((ms) => window.__SSD_TEST__!.setDelay(ms), READ_DELAY);
   const clicked = Date.now();
+
   await tid(o.page, 'contracts-entry').click();
   await expect(tid(o.page, 'contracts-placeholder')).toBeVisible();
   let reads = 0;
+
   await expect
     .poll(
       async () => {
         const log = await takeLog(o.page);
+
         reads += log.filter((e) => e.op === 'readText' && e.path === o.placed.contractsPath).length;
+
         return reads;
       },
       { message: 'чтение C началось' },
@@ -438,6 +515,7 @@ async function cancelledRead(o: Opened): Promise<number> {
     (ms) => new Promise<void>((r) => setTimeout(r, ms)),
     READ_DELAY,
   );
+
   await back(o.page);
   expect(Date.now() - clicked, 'возврат к схеме раньше конца чтения, мс').toBeLessThan(READ_DELAY);
   await readEnded;
@@ -445,6 +523,7 @@ async function cancelledRead(o: Opened): Promise<number> {
   await expect(tid(o.page, 'contracts-view')).toHaveCount(0);
   await waitQuiet(o.cdp);
   await hot(o.page, o.placed);
+
   return heapBytes(o.cdp);
 }
 
@@ -467,28 +546,35 @@ test('S-01.13 куча после отменённого чтения не бо�
   // Удержанный текст файла в куче не виден; его видит `textBytes`: «до» снято, когда полный C положен, но не прочитан.
   const diffs: number[] = [];
   const textDiffs: number[] = [];
+
   for (let n = 0; n < PAGES; n++) {
     const o = await openPinned(browser, 'PERF500-C');
+
     await reopen(o.page);
     const small = buildFixture('PERF500-C1', o.placed.schemaId).contracts!;
     const texts: number[] = [];
     const series = async (count: number) => {
       const all: number[] = [];
+
       for (let k = 0; k < count; k++) {
         all.push(await cancelledRead(o));
         texts.push(await textBytes(o.cdp));
       }
+
       return all;
     };
+
     await hot(o.page, o.placed);
     // содержимое файла лежит в хранилище байтами (Uint8Array): в JSHeapUsedSize не входит, в textBytes входит
     await putContracts(o, small);
     const warm = await series(WARM_READS);
     const before = await series(READS);
+
     await putContracts(o, o.placed.pair.contracts!);
     const textBefore = await textBytes(o.cdp);
     const control = textBefore - texts.at(-1)!;
     const after = await series(READS);
+
     diffs.push(Math.min(...after) - Math.min(...before));
     textDiffs.push(Math.min(...texts.slice(-READS)) - textBefore);
     console.log(
@@ -496,6 +582,7 @@ test('S-01.13 куча после отменённого чтения не бо�
     );
     // контроль: замена малого файла полным видна счётчику, иначе нулевая разница ничего не значит
     expect(control, 'контроль: байты полного C видны счётчику').toBeGreaterThan(NFR22_LIMIT);
+
     if (n === PAGES - 1) {
       // повторный вход в ту же связь: снова плейсхолдер, затем список
       await o.page.evaluate(() => window.__SSD_TEST__!.setDelay(1500));
@@ -503,10 +590,13 @@ test('S-01.13 куча после отменённого чтения не бо�
       await expect(tid(o.page, 'contracts-placeholder')).toBeVisible();
       await expect(tid(o.page, 'contract-row')).toHaveCount(5, { timeout: 30_000 });
     }
+
     await o.close();
   }
+
   const diff = median(diffs);
   const textDiff = median(textDiffs);
+
   console.log(
     `S-01.13 diffs=${list(diffs)} median=${mb(diff)} text-diffs=[${textDiffs.map(mb3).join(', ')}] text-median=${mb3(textDiff)} limit=${mb(NFR22_LIMIT)}`,
   );

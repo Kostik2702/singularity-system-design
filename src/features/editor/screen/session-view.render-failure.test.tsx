@@ -17,6 +17,7 @@ vi.mock('./contracts-branch', () => ({
 vi.mock('../../contracts', () => ({ ContractsScreen: () => null }));
 vi.mock('../../../canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../canvas')>();
+
   return { ...original, Canvas: () => <div data-testid="canvas" className="react-flow" /> };
 });
 
@@ -57,6 +58,7 @@ describe('SessionView: the contracts view fails to draw', () => {
       notice: null,
       report,
     } as unknown as EditorSession;
+
     render(
       <AppContextProvider value={fakeAppContext()}>
         <SessionView model={model} session={session} autosave onToggleAutosave={() => {}} />

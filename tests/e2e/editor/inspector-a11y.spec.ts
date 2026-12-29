@@ -16,10 +16,13 @@ const NO_EDGES = 'У узла нет связей. Протяните линию
 const accentRgb = (page: Page): Promise<string> =>
   page.evaluate(() => {
     const probe = document.createElement('span');
+
     probe.style.color = 'var(--color-accent)';
     document.body.append(probe);
     const rgb = getComputedStyle(probe).color;
+
     probe.remove();
+
     return rgb;
   });
 
@@ -27,6 +30,7 @@ const accentRgb = (page: Page): Promise<string> =>
 const ringOf = (node: Locator) =>
   node.evaluate((el) => {
     const s = getComputedStyle(el);
+
     return {
       style: s.outlineStyle,
       width: s.outlineWidth,
@@ -39,14 +43,20 @@ const ringOf = (node: Locator) =>
 /** Клавиатурой: фокус на палитре, затем Tab, пока фокус не встанет на обёртку узла. */
 async function tabToNode(page: Page): Promise<string> {
   await page.locator('[data-testid=palette-item]').first().focus();
+
   for (let i = 0; i < 60; i += 1) {
     await page.keyboard.press('Tab');
     const id = await page.evaluate(() => {
       const el = document.activeElement;
+
       return el?.classList.contains('react-flow__node') ? el.getAttribute('data-id') : null;
     });
-    if (id) return id;
+
+    if (id) {
+      return id;
+    }
   }
+
   throw new Error('Tab от палитры не дошёл до узла за 60 нажатий');
 }
 
@@ -64,6 +74,7 @@ test.describe('UX-13 п.1–2: кольцо фокуса узла', () => {
 
     const id = await tabToNode(page);
     const ring = await ringOf(nodeById(page, id));
+
     expect(ring.wrapperFocusVisible).toBe(true);
     expect(ring.style).not.toBe('none');
     expect(ring.width).toBe('2px');
@@ -73,6 +84,7 @@ test.describe('UX-13 п.1–2: кольцо фокуса узла', () => {
     await nodeById(page, id).click();
     await expect(nodeById(page, id)).toHaveAttribute('data-selected', 'true');
     const mouse = await ringOf(nodeById(page, id));
+
     // контроль: фокус действительно на обёртке, но не «видимый»
     expect(mouse.wrapperFocusVisible).toBe(false);
     expect(mouse.style === 'none' || mouse.width === '0px').toBe(true);
@@ -88,9 +100,11 @@ test.describe('UX-13 п.1–2: кольцо фокуса узла', () => {
 
     const id = await tabToNode(page);
     const before = await ringOf(nodeById(page, id));
+
     await page.keyboard.press('Enter');
     await expect(nodeById(page, id)).toHaveAttribute('data-selected', 'true');
     const both = await ringOf(nodeById(page, id));
+
     expect(both.wrapperFocusVisible).toBe(true);
     expect(both.style).not.toBe('none');
     expect(both.color).toBe(accent);
@@ -107,6 +121,7 @@ test.describe('UX-13 п.3–4: панель узла и связи', () => {
     await openEmptySheet(page, 'Edges');
     await dropNode(page, 'service', 300, 300);
     const a = nodes(page).nth(0);
+
     await a.click();
     await expect(inspector(page)).toHaveAttribute('data-mode', 'node');
     await expect(inspector(page).getByText(NO_EDGES, { exact: true })).toBeVisible();
@@ -128,26 +143,31 @@ test.describe('UX-13 п.3–4: панель узла и связи', () => {
     await dropNode(page, 'service', 300, 300);
     await dropNode(page, 'database', 650, 300);
     const [a, b] = [nodes(page).nth(0), nodes(page).nth(1)];
+
     await connect(page, a, 'right', b, 'left');
     await expect(edges(page)).toHaveCount(1);
     await blank(page);
 
     const nodeId = await page.locator('.react-flow__node').first().getAttribute('data-id');
+
     await nodes(page).first().click();
     await expect(inspector(page)).toHaveAttribute('data-mode', 'node');
     const heading = inspector(page).getByRole('heading', { level: 2 });
+
     await expect(heading).toHaveAttribute('title', nodeId!);
     await expect(page.getByText(/^ID:/)).toHaveCount(0);
 
     await tid(page, 'inspector-edge-row').first().click();
     await expect(inspector(page)).toHaveAttribute('data-mode', 'edge');
     const edgeId = await page.locator('.react-flow__edge').first().getAttribute('data-id');
+
     await expect(heading).toHaveAttribute('title', edgeId!);
     await expect(page.getByText(/^ID:/)).toHaveCount(0);
 
     // контроль запроса: тот же getByText находит подставленный образец
     await inspector(page).evaluate((el) => {
       const s = document.createElement('span');
+
       s.textContent = 'ID: e_control';
       el.append(s);
     });
@@ -162,6 +182,7 @@ test.describe('UX-13 п.5: разбивка множественного выд�
     await dropNode(page, 'database', 500, 300);
     await dropNode(page, 'cache', 800, 300);
     const [a, b, c] = [0, 1, 2].map((i) => nodes(page).nth(i)) as [Locator, Locator, Locator];
+
     await connect(page, a, 'right', b, 'left');
     await expect(edges(page)).toHaveCount(1);
     await connect(page, b, 'right', c, 'left');
@@ -176,11 +197,19 @@ test.describe('UX-13 п.5: разбивка множественного выд�
         const path = g.querySelector('path')!;
         const pt = path.getPointAtLength(path.getTotalLength() / 2);
         const m = path.getScreenCTM()!;
+
         return { x: pt.x * m.a + pt.y * m.c + m.e, y: pt.x * m.b + pt.y * m.d + m.f };
       });
-      if (withMod) await page.keyboard.down('ControlOrMeta');
+
+      if (withMod) {
+        await page.keyboard.down('ControlOrMeta');
+      }
+
       await page.mouse.click(p.x, p.y);
-      if (withMod) await page.keyboard.up('ControlOrMeta');
+
+      if (withMod) {
+        await page.keyboard.up('ControlOrMeta');
+      }
     };
 
     await n1!.click();
@@ -217,17 +246,21 @@ async function meanLuma(
   return page.evaluate(
     async ({ b64, box }) => {
       const img = new Image();
+
       img.src = `data:image/png;base64,${b64}`;
       await img.decode();
       const canvas = document.createElement('canvas');
+
       canvas.width = img.width;
       canvas.height = img.height;
       const ctx = canvas.getContext('2d')!;
+
       ctx.drawImage(img, 0, 0);
       const k = img.width / window.innerWidth;
       const { data } = ctx.getImageData(0, 0, img.width, img.height);
       let sum = 0;
       let n = 0;
+
       for (let y = 0; y < img.height; y += 1) {
         for (let x = 0; x < img.width; x += 1) {
           const inside =
@@ -235,12 +268,18 @@ async function meanLuma(
             x < (box.x + box.width) * k &&
             y >= box.y * k &&
             y < (box.y + box.height) * k;
-          if (inside) continue;
+
+          if (inside) {
+            continue;
+          }
+
           const i = (y * img.width + x) * 4;
+
           sum += 0.2126 * data[i]! + 0.7152 * data[i + 1]! + 0.0722 * data[i + 2]!;
           n += 1;
         }
       }
+
       return sum / n;
     },
     { b64: png.toString('base64'), box },
@@ -259,22 +298,28 @@ async function scrimDrop(page: Page, theme: 'light' | 'dark'): Promise<number> {
   const box = (await dialog.boundingBox())!;
   // подложка без анимации: ждём, пока её цвет устоится (два одинаковых снимка подряд)
   let shot = await page.screenshot({ animations: 'disabled' });
+
   await expect
     .poll(async () => {
       const next = await page.screenshot({ animations: 'disabled' });
       const same = next.equals(shot);
+
       shot = next;
+
       return same;
     })
     .toBe(true);
   const withDialog = await meanLuma(page, shot, box);
+
   await closeSettings(page);
   await expect(page.locator('[data-state=open].fixed.inset-0')).toHaveCount(0);
   const without = await meanLuma(page, await page.screenshot({ animations: 'disabled' }), box);
+
   test.info().annotations.push({
     type: 'luma',
     description: `${theme}: без окна ${without.toFixed(2)}, с окном ${withDialog.toFixed(2)}, падение ${((1 - withDialog / without) * 100).toFixed(2)}%`,
   });
+
   return 1 - withDialog / without;
 }
 
@@ -283,14 +328,17 @@ test.describe('UX-13 п.7: затемнение под диалогом', () => 
     page,
   }) => {
     const drop = await scrimDrop(page, 'light');
+
     expect(drop, `падение яркости ${drop}`).toBeGreaterThanOrEqual(0.15);
   });
 
   // База (3c97221, bg-canvas/70) в тёмной теме дала падение 0.1164 (замер SSD-364 тем же кодом);
   // «не хуже прежнего» — затемнение не слабее базового.
   const DARK_BASE_DROP = 0.1164;
+
   test('D2: тёмная тема — затемнение не слабее базы', async ({ page }) => {
     const drop = await scrimDrop(page, 'dark');
+
     expect(drop).toBeGreaterThan(0);
     expect(drop, `падение яркости ${drop}`).toBeGreaterThanOrEqual(DARK_BASE_DROP);
   });
@@ -307,14 +355,17 @@ test.describe('UX-13 п.9: контраст новых состояний в д�
       await expectTheme(page, theme);
       await closeSettings(page);
       const a = await dropNode(page, 'service', 300, 300);
+
       await a.click();
       await expect(inspector(page).getByText(NO_EDGES, { exact: true })).toBeVisible();
       const result = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();
+
       expect(result.violations.map((v) => v.nodes.map((n) => n.target))).toEqual([]);
       // контроль: правило видело само пояснение (оно среди проверенных узлов)
       const checked = [...result.passes, ...result.incomplete]
         .filter((r) => r.id === 'color-contrast')
         .flatMap((r) => r.nodes.map((n) => n.html));
+
       expect(
         checked.some((html) => html.includes('inspector-no-edges') || html.includes(NO_EDGES)),
       ).toBe(true);

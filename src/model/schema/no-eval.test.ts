@@ -6,12 +6,15 @@ describe('schema parsing under a strict CSP', () => {
   it('never constructs a Function while loading schemas or parsing', async () => {
     const RealFunction = globalThis.Function;
     let calls = 0;
+
     globalThis.Function = new Proxy(RealFunction, {
       construct(target, args, newTarget) {
         calls += 1;
+
         return Reflect.construct(target, args, newTarget) as object;
       },
     });
+
     try {
       // control: the spy does see `new Function('')`
       new globalThis.Function('');
@@ -28,6 +31,7 @@ describe('schema parsing under a strict CSP', () => {
         edges: [],
         layout: { nodes: { n_a: { x: 1, y: 2 } }, edges: {} },
       };
+
       expect(parseSchemaFile(schema).ok).toBe(true);
       expect(parseSchemaFile({ nodes: 3 }).ok).toBe(false);
       expect(

@@ -43,17 +43,31 @@ const PROJECT = JSON.stringify({
 async function seed(page: Page, files: Record<string, string>): Promise<void> {
   await page.addInitScript(
     ([key, all]) => {
-      if (sessionStorage.getItem(key as string)) return;
+      if (sessionStorage.getItem(key as string)) {
+        return;
+      }
+
       const dirs = new Set<string>();
       const nodes: { path: string; kind: string; data: string }[] = [];
+
       for (const [path, text] of Object.entries(all as Record<string, string>)) {
         const parts = path.split('/');
-        for (let i = 2; i < parts.length; i++) dirs.add(parts.slice(0, i).join('/'));
+
+        for (let i = 2; i < parts.length; i++) {
+          dirs.add(parts.slice(0, i).join('/'));
+        }
+
         let bin = '';
-        for (const b of new TextEncoder().encode(text)) bin += String.fromCharCode(b);
+
+        for (const b of new TextEncoder().encode(text)) {
+          bin += String.fromCharCode(b);
+        }
+
         nodes.push({ path, kind: 'file', data: btoa(bin) });
       }
+
       const all_ = [...[...dirs].map((path) => ({ path, kind: 'dir' })), ...nodes];
+
       sessionStorage.setItem(key as string, JSON.stringify({ version: 1, nodes: all_ }));
     },
     [SNAPSHOT_KEY, files] as const,
@@ -68,11 +82,15 @@ const onDisk = (page: Page): Promise<Record<string, string>> =>
         nodes: { path: string; kind: string; data?: string }[];
       };
       const out: Record<string, string> = {};
-      for (const n of snap.nodes)
-        if (n.kind === 'file' && n.path.startsWith(prefix!))
+
+      for (const n of snap.nodes) {
+        if (n.kind === 'file' && n.path.startsWith(prefix!)) {
           out[n.path.slice(prefix!.length)] = new TextDecoder().decode(
             Uint8Array.from(atob(n.data!), (c) => c.charCodeAt(0)),
           );
+        }
+      }
+
       return out;
     },
     [SNAPSHOT_KEY, `${DIR}/schemas/`] as const,
@@ -104,6 +122,7 @@ async function deleteOrders(page: Page): Promise<void> {
   await item(page, 'Заказы').hover();
   await item(page, 'Заказы').getByRole('button', { name: 'Удалить схему' }).click();
   const dialog = page.getByRole('dialog');
+
   await expect(dialog).toContainText('Удалить схему «Заказы» (1 из 2)?');
   await dialog.getByRole('button', { name: 'Удалить', exact: true }).click();
   await expect(dialog).toHaveCount(0);
@@ -117,6 +136,7 @@ test('S-20 a schema whose file holds another one is deleted, the content of the 
 }) => {
   await openShop(page, TEXT_B, TEXT_A);
   const path = `${DIR}/schemas/a.json`;
+
   await expect(page.getByRole('alert')).toHaveText(
     `Не удалось открыть схему «Заказы». ${say('schemaFileForeign', 'ru', { path, owner: 'Оплата' })}`,
   );
@@ -128,6 +148,7 @@ test('S-20 a schema whose file holds another one is deleted, the content of the 
     path,
     file: 'b.json',
   });
+
   await expect(tid(page, 'warning-bars').getByRole('status')).toHaveText(kept);
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect.poll(() => onDisk(page)).toEqual({ 'a.json': TEXT_B, 'b.json': TEXT_A });

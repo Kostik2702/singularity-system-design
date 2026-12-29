@@ -29,10 +29,15 @@ export const ContractsFileSchema: z.ZodType<ContractsFile> = z.looseObject({
 export function parseContractsFile(input: unknown): ParseResult<ContractsFile> {
   const keyIssues = reservedKeyIssues(input);
   const parsed = ContractsFileSchema.safeParse(input);
+
   if (!parsed.success) {
     return { ok: false, errors: [...keyIssues, ...structuralErrors(parsed.error)] };
   }
-  if (keyIssues.length > 0) return { ok: false, errors: keyIssues };
+
+  if (keyIssues.length > 0) {
+    return { ok: false, errors: keyIssues };
+  }
+
   return { ok: true, data: parsed.data, warnings: [] };
 }
 
@@ -50,5 +55,6 @@ export function contractsOf(doc: ContractsFile, edgeId: string): readonly unknow
 /** Индекс из файла схемы (раздел 3.2.4): безопасное целое ≥ 1, как в схеме; любое другое значение — 0. */
 export function contractCount(edge: SchemaEdge): number {
   const n: unknown = edge.contractCount;
+
   return typeof n === 'number' && Number.isSafeInteger(n) && n >= 1 ? n : 0;
 }

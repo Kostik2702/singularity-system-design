@@ -11,6 +11,10 @@ export function EditorProvider({ store, children }: { store: EditorStore; childr
 /** Subscribes to a slice of the editor state. The selector must return a stable value (no fresh objects). */
 export function useEditor<T>(selector: (state: EditorState) => T): T {
   const store = useContext(EditorContext);
-  if (store === null) throw new Error('useEditor must be used inside <EditorProvider>');
+
+  if (store === null) {
+    throw new Error('useEditor must be used inside <EditorProvider>');
+  }
+
   return useStore(store, selector);
 }

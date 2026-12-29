@@ -23,12 +23,17 @@ import { createProject, createSchema, saveSchema, type Project } from '../../src
 import { NodeFsAdapter } from '../storage/node-fs-adapter';
 
 const fault = vi.hoisted(() => ({ text: '' }));
+
 vi.mock('../../src/export/markdown', async (original) => {
   const actual = await original<typeof import('../../src/export/markdown')>();
+
   return {
     ...actual,
     exportSchemaMarkdown: (...args: Parameters<typeof actual.exportSchemaMarkdown>) => {
-      if (args[0].name === fault.text) throw new Error('boom');
+      if (args[0].name === fault.text) {
+        throw new Error('boom');
+      }
+
       return actual.exportSchemaMarkdown(...args);
     },
   };
@@ -44,13 +49,17 @@ const renderer: SheetRenderer = {
 };
 
 const temps: string[] = [];
+
 beforeEach(() => {
   fault.text = '';
 });
 afterEach(async () => {
   cleanup();
   vi.restoreAllMocks();
-  for (const dir of temps.splice(0)) await rm(dir, { recursive: true, force: true });
+
+  for (const dir of temps.splice(0)) {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 const schemaOf = (id: string, node: string): SchemaFile => ({
@@ -63,10 +72,12 @@ const schemaOf = (id: string, node: string): SchemaFile => ({
 async function world(files: string[], disk = false) {
   const storage: StorageAdapter = disk ? new NodeFsAdapter() : new MemoryStorage();
   let root = '';
+
   if (disk) {
     root = await mkdtemp(`${tmpdir()}/ssd842-`);
     temps.push(root);
   }
+
   const dir = `${root}/p`;
   const out = `${root}/out`;
   const manifest: ProjectFile = {
@@ -82,6 +93,7 @@ async function world(files: string[], disk = false) {
     const i = schemas.length;
     const schema = schemaOf(`ent_${i}`, `node-${i}-end`);
     const path = `${dir}/schemas/${file}.json`;
+
     await storage.mkdir(path.slice(0, path.lastIndexOf('/')));
     await storage.writeText(path, JSON.stringify(schema));
     schemas.push(schema);
@@ -92,7 +104,11 @@ async function world(files: string[], disk = false) {
       updatedAt: DATE,
     });
   };
-  for (const file of files) await add(file);
+
+  for (const file of files) {
+    await add(file);
+  }
+
   const run = async (
     format: ExportFormat,
     schema: SchemaFile,
@@ -109,23 +125,32 @@ async function world(files: string[], disk = false) {
       labels: LABELS,
       renderer,
     });
+
     return written.map((p) => p.slice(out.length + 1));
   };
+
   const read = async (name: string) =>
     name.endsWith('.png')
       ? new TextDecoder().decode(await storage.readBytes(`${out}/${name}`))
       : storage.readText(`${out}/${name}`);
   const folder = async () => {
     const files_: Record<string, string> = {};
-    for (const entry of await storage.list(out)) files_[entry.name] = await read(entry.name);
+
+    for (const entry of await storage.list(out)) {
+      files_[entry.name] = await read(entry.name);
+    }
+
     return files_;
   };
+
   /** The i-th schema of the list, by the short name of its file. */
   const open = (file: string) => schemas[files.indexOf(file)]!;
+
   return { storage, dir, out, manifest, schemas, add, run, read, folder, open };
 }
 
 const FORMAT = { Markdown: 'markdown', PNG: 'png', SVG: 'svg' } as const;
+
 type Fmt = keyof typeof FORMAT;
 const list = (text: string) => (text === '' ? [] : text.split(', '));
 
@@ -142,9 +167,11 @@ describe('S-1: one schema gets the name it has in the export of the project', ()
   ])('%s; open %s, %s: %s', async (files, opened, format, name) => {
     const w = await world(list(files));
     const schema = w.open(opened);
+
     expect(await w.run(FORMAT[format], schema)).toEqual([name]);
     expect(await w.read(name)).toContain(schema.nodes[0]!.name);
     const whole = await w.run(FORMAT[format], schema, 'wholeProject');
+
     expect(whole[list(files).indexOf(opened)]).toBe(name);
   });
 });
@@ -160,11 +187,14 @@ describe('S-2: one schema after the project changes one file', () => {
   ])('%s, open %s: only %s', async (format, opened, file) => {
     const w = await world(['index', 'orders', 'a/orders']);
     const schema = w.open(opened);
+
     await w.run(FORMAT[format], schema, 'wholeProject');
     const before = await w.folder();
+
     schema.nodes[0]!.name = 'Gateway';
     await w.run(FORMAT[format], schema);
     const after = await w.folder();
+
     expect(Object.keys(after).sort()).toEqual(Object.keys(before).sort());
     expect(Object.keys(after).filter((k) => after[k] !== before[k])).toEqual([file]);
     expect(after[file]).toContain('Gateway');
@@ -184,9 +214,11 @@ describe('S-3: names that are one file for the disk', () => {
     const schema = w.open(second);
     const whole = await w.run('markdown', schema, 'wholeProject');
     const before = await w.folder();
+
     schema.nodes[0]!.name = 'Gateway';
     expect(await w.run('markdown', schema)).toEqual([name]);
     const after = await w.folder();
+
     expect(await readdir(w.out)).toHaveLength(whole.length);
     expect(after[name]).toContain('Gateway');
     expect(after[whole[0]!]).toBe(before[whole[0]!]);
@@ -195,23 +227,32 @@ describe('S-3: names that are one file for the disk', () => {
 
   it('the control: this disk does join such names into one file', async (context) => {
     const apart: string[] = [];
+
     for (const [what, a, b] of [
       ['case', 'Probe', 'probe'],
       ['Unicode forms', 'ñ'.normalize('NFC'), 'ñ'.normalize('NFD')],
       ['ß and SS', 'maß', 'MASS'],
     ] as const) {
       const dir = await mkdtemp(`${tmpdir()}/ssd842-`);
+
       temps.push(dir);
       await writeFile(`${dir}/${a}`, '');
       await writeFile(`${dir}/${b}`, '');
-      if ((await readdir(dir)).length !== 1) apart.push(what);
+
+      if ((await readdir(dir)).length !== 1) {
+        apart.push(what);
+      }
     }
+
     context.skip(apart.length > 0, `this disk keeps apart: ${apart.join(', ')}`);
     const dir = await mkdtemp(`${tmpdir()}/ssd842-`);
+
     temps.push(dir);
+
     for (const name of [NFC, NFD, 'straße', 'STRASSE', 'INDEX', 'Index']) {
       await writeFile(`${dir}/${name}.md`, name);
     }
+
     expect(await readdir(dir)).toHaveLength(3);
   });
 });
@@ -222,12 +263,21 @@ async function windowOn(picked: string | null = null) {
   await initI18n('ru');
   const storage = new MemoryStorage();
   const created = await createProject(storage, '/projects', 'Chat');
-  if (!created.ok) throw new Error('createProject');
+
+  if (!created.ok) {
+    throw new Error('createProject');
+  }
+
   let project: Project = created.value;
   const schemas: SchemaFile[] = [];
+
   for (const title of ['Index', 'Orders']) {
     const added = await createSchema(storage, project, title);
-    if (!added.ok) throw new Error('createSchema');
+
+    if (!added.ok) {
+      throw new Error('createSchema');
+    }
+
     project = added.value.project;
     const schema: SchemaFile = {
       ...added.value.schema,
@@ -235,10 +285,15 @@ async function windowOn(picked: string | null = null) {
       layout: { nodes: { n: { x: 0, y: 0 } }, edges: {} },
     };
     const saved = await saveSchema(storage, project, schema);
-    if (!saved.ok) throw new Error('saveSchema');
+
+    if (!saved.ok) {
+      throw new Error('saveSchema');
+    }
+
     project = saved.value;
     schemas.push(schema);
   }
+
   const value = fakeAppContext({
     storage,
     platform: {
@@ -247,6 +302,7 @@ async function windowOn(picked: string | null = null) {
       defaultProjectsRoot: '/projects',
     },
   });
+
   render(
     createElement(
       AppContextProvider,
@@ -260,36 +316,47 @@ async function windowOn(picked: string | null = null) {
       }),
     ),
   );
+
   return { storage, dir: `${project.dir}/export`, user: userEvent.setup() };
 }
 
 const listed = () => screen.getAllByTestId('export-result-file').map((el) => el.textContent);
 const contents = async (storage: MemoryStorage, dir: string) => {
   const files: Record<string, string> = {};
-  for (const e of await storage.list(dir))
+
+  for (const e of await storage.list(dir)) {
     files[e.name] = await storage.readText(`${dir}/${e.name}`);
+  }
+
   return files;
 };
 
 describe('S-4: a failed export of one schema names its new name and harms nothing', () => {
   it.each(['the text fails to build', 'the storage refuses the write'])('%s', async (failure) => {
     const { storage, dir, user } = await windowOn();
+
     await user.click(screen.getByRole('radio', { name: 'Весь проект' }));
     await user.click(screen.getByTestId('export-run'));
     await screen.findByTestId('export-success');
     const before = await contents(storage, dir);
+
     expect(Object.keys(before).sort()).toEqual(['index-2.md', 'index.md', 'orders.md']);
     await user.click(screen.getByRole('radio', { name: 'Текущая схема' }));
     const refused: string[] = [];
-    if (failure === 'the text fails to build') fault.text = 'Index';
-    else {
+
+    if (failure === 'the text fails to build') {
+      fault.text = 'Index';
+    } else {
       vi.spyOn(storage, 'writeText').mockImplementation(async (path) => {
         refused.push(path);
+
         throw new Error('no space');
       });
     }
+
     await user.click(screen.getByTestId('export-run'));
     const message = (await screen.findByTestId('export-error')).textContent!;
+
     expect(message).toContain(`${dir}/index-2.md`);
     expect(message).not.toContain(`${dir}/index.md`);
     expect(refused).toEqual(failure === 'the text fails to build' ? [] : [`${dir}/index-2.md`]);
@@ -300,6 +367,7 @@ describe('S-4: a failed export of one schema names its new name and harms nothin
 describe('S-5: the window names the written file, a foreign index.md is kept', () => {
   it('a chosen folder, the project never exported', async () => {
     const { storage, user } = await windowOn('/docs');
+
     await storage.mkdir('/docs');
     await storage.writeText('/docs/index.md', 'foreign');
     await user.click(screen.getByTestId('export-choose-folder'));
@@ -307,6 +375,7 @@ describe('S-5: the window names the written file, a foreign index.md is kept', (
     await screen.findByTestId('export-success');
     expect(listed()).toEqual(['index-2.md']);
     const files = await contents(storage, '/docs');
+
     expect(Object.keys(files).sort()).toEqual(['index-2.md', 'index.md']);
     expect(files['index-2.md']).toContain('Index node');
     expect(files['index.md']).toBe('foreign');
@@ -326,6 +395,7 @@ describe('S-6: a name that collides with nothing stays', () => {
   ])('[%s], %s, %s: %s', async (files, opened, format, name) => {
     const w = await world(list(files));
     const schema = opened.startsWith('outside ') ? outside(opened.slice(8)) : w.open(opened);
+
     expect(await w.run(FORMAT[format], schema)).toEqual([name]);
     expect(await w.read(name)).toContain(schema.nodes[0]!.name);
   });
@@ -339,20 +409,33 @@ describe('S-7: the list changed between two exports', () => {
   ])('%s -> %s, open %s: %s', async (was, now, opened, name) => {
     const w = await world(list(was));
     const schema = w.schemas[list(was).indexOf(opened)] ?? w.open(opened);
+
     await w.run('markdown', schema, 'wholeProject');
     const before = await w.folder();
-    for (const file of list(now)) if (!list(was).includes(file)) await w.add(file);
+
+    for (const file of list(now)) {
+      if (!list(was).includes(file)) {
+        await w.add(file);
+      }
+    }
+
     const entries = [...w.manifest.schemas];
+
     w.manifest.schemas = list(now).map((file) =>
       entries.find((e) => e.file === `schemas/${file}.json`)!,
     );
     schema.nodes[0]!.name = 'Gateway';
     expect(await w.run('markdown', schema)).toEqual([name]);
     const after = await w.folder();
+
     expect(after[name]).toContain('Gateway');
+
     for (const [file, bytes] of Object.entries(before)) {
       expect(Object.keys(after)).toContain(file);
-      if (file !== name) expect(after[file]).toBe(bytes);
+
+      if (file !== name) {
+        expect(after[file]).toBe(bytes);
+      }
     }
   });
 });
@@ -364,28 +447,41 @@ describe('S-8: the export of one schema reads no file of the project', () => {
     ['one file', 'Markdown', 'index-2.md'],
   ])('%s, %s: %s', async (hindrance, format, name) => {
     const w = await world(['index', 'orders']);
-    if (hindrance === 'one file') w.manifest.schemas[1]!.file = 'schemas/index.json';
+
+    if (hindrance === 'one file') {
+      w.manifest.schemas[1]!.file = 'schemas/index.json';
+    }
+
     const reads: string[] = [];
     const counting = new Proxy(w.storage, {
       get(target, key) {
         const value = Reflect.get(target, key) as unknown;
-        if (typeof value !== 'function') return value;
+
+        if (typeof value !== 'function') {
+          return value;
+        }
+
         return (...args: unknown[]) => {
           const path = String(args[0]);
+
           if (/^(read|exists|list|stat)/.test(String(key)) && path.startsWith(`${w.dir}/`)) {
             reads.push(path);
+
             if (hindrance === 'unreadable' && path.endsWith('/orders.json')) {
               return Promise.reject(new Error('unreadable'));
             }
           }
+
           return (value as (...a: unknown[]) => unknown).apply(target, args);
         };
       },
     });
+
     expect(await w.run(FORMAT[format], w.open('index'), 'currentDiagram', counting)).toEqual([
       name,
     ]);
     expect(reads).toEqual([]);
+
     if (hindrance === 'unreadable') {
       await expect(
         w.run(FORMAT[format], w.open('index'), 'wholeProject', counting),
@@ -409,14 +505,20 @@ describe('S-9: a schema outside the list overwrites neither the index nor a fore
     ['index, orders', 'sch_1', 'PNG', 'sch_1.png'],
   ])('[%s], id %s, %s: %s', async (files, id, format, name) => {
     const w = await world(list(files));
+
     expect(w.manifest.schemas.map((e) => e.id)).not.toContain(id);
     await w.run(FORMAT[format], w.schemas[0]!, 'wholeProject');
     const before = await w.folder();
+
     expect(Object.keys(before)).not.toContain(name);
     expect(await w.run(FORMAT[format], outside(id))).toEqual([name]);
     const after = await w.folder();
+
     expect(Object.keys(after).sort()).toEqual([...Object.keys(before), name].sort());
     expect(after[name]).toContain('outside-end');
-    for (const [file, bytes] of Object.entries(before)) expect(after[file]).toBe(bytes);
+
+    for (const [file, bytes] of Object.entries(before)) {
+      expect(after[file]).toBe(bytes);
+    }
   });
 });

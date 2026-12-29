@@ -12,8 +12,11 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.restoreAllMocks();
+
   // FR-6 holds in every scenario, whatever it was written for
-  if (world !== null) expectOneWait(world.states);
+  if (world !== null) {
+    expectOneWait(world.states);
+  }
 });
 
 const quiet = (id: string | null) => ({ open: id, loading: false, notice: null });
@@ -26,11 +29,18 @@ describe('S-1 the user already edits another schema when X has been read', () =>
   ] as const)('autosave %s, the user %s', async (autosave, action) => {
     const t = await open({ autosave: autosave === 'on', prepare: noteEdges(1) });
     const xBefore = await t.disk.inner.readText(`${DIR}/${X.file}`);
-    if (action === 'chose Y') await t.choose(Y.id);
-    else expect(await t.session.create('Z')).toEqual({ ok: true });
+
+    if (action === 'chose Y') {
+      await t.choose(Y.id);
+    } else {
+      expect(await t.session.create('Z')).toEqual({ ok: true });
+    }
+
     const chosen = t.now().open!;
+
     expect(chosen).not.toBe(X.id);
     const before = t.names();
+
     t.addN();
     const session = t.session.getSnapshot().session;
 
@@ -51,6 +61,7 @@ describe('S-1 the user already edits another schema when X has been read', () =>
 
 it('S-2 X has been read while the user is asked about the unsaved Y', async () => {
   const t = await open({ autosave: false });
+
   await t.choose(Y.id);
   t.addN();
   t.session.leave();
@@ -74,6 +85,7 @@ describe('S-4 X is already open by another read while the first one still runs',
     '%s',
     async (how) => {
       const t = await open();
+
       if (how.startsWith('the user')) {
         await t.choose(Y.id);
         await t.choose(X.id);
@@ -81,6 +93,7 @@ describe('S-4 X is already open by another read while the first one still runs',
         t.session.start();
         await calm();
       }
+
       expect(t.now()).toEqual(quiet(X.id));
       t.addN();
       const session = t.session.getSnapshot().session;
@@ -105,15 +118,19 @@ describe('S-5 X has been read while Y is being read', () => {
   ] as const)('%s', async (_order, order) => {
     const t = await open();
     const y = t.disk.late('/y.json');
+
     t.session.select(Y.id);
     await arrive(y, 'the read of Y');
+
     for (const read of order(t.x, y)) {
-      if (read !== null) read.release();
-      else {
+      if (read !== null) {
+        read.release();
+      } else {
         await calm();
         expect(t.now()).toEqual({ open: null, loading: true, notice: null });
       }
     }
+
     await calm();
 
     expect(t.openings).toEqual([Y.id]);
@@ -129,7 +146,9 @@ describe('S-6 the action of the user failed, X opens after it', () => {
       notice: 'load Y',
       begin: (t) => {
         const y = t.disk.hold('readText', '/y.json');
+
         t.session.select(Y.id);
+
         return y;
       },
     },
@@ -137,7 +156,9 @@ describe('S-6 the action of the user failed, X opens after it', () => {
       notice: 'create',
       begin: (t) => {
         const write = t.disk.hold('writeText', '/project.json');
+
         void t.session.create('Z');
+
         return write;
       },
     },
@@ -145,8 +166,10 @@ describe('S-6 the action of the user failed, X opens after it', () => {
       notice: 'rename',
       begin: (t) => {
         const write = t.disk.hold('writeText', '/project.json');
+
         void t.session.rename(Y.id, 'R');
         t.session.select(Y.id);
+
         return write;
       },
     },
@@ -154,7 +177,9 @@ describe('S-6 the action of the user failed, X opens after it', () => {
       notice: 'delete',
       begin: (t) => {
         const write = t.disk.hold('writeText', '/project.json');
+
         void t.session.remove(Y.id);
+
         return write;
       },
     },
@@ -162,7 +187,9 @@ describe('S-6 the action of the user failed, X opens after it', () => {
       notice: 'delete',
       begin: (t) => {
         const write = t.disk.hold('writeText', '/project.json');
+
         void t.session.remove(X.id);
+
         return write;
       },
     },
@@ -172,6 +199,7 @@ describe('S-6 the action of the user failed, X opens after it', () => {
     const { begin, notice } = actions[what]!;
     const t = await open();
     const held = begin(t);
+
     await arrive(held, what);
     await t.xEnds();
     expect(t.now()).toEqual({ open: null, loading: true, notice: null });
@@ -195,8 +223,13 @@ describe('S-7 X has been read during a rename', () => {
     const t = await open();
     const write = t.disk.hold('writeText', '/project.json');
     const renaming = t.session.rename(X.id, 'New');
+
     await arrive(write, 'project.json');
-    if (clicked === 'Y') t.session.select(Y.id);
+
+    if (clicked === 'Y') {
+      t.session.select(Y.id);
+    }
+
     await t.xEnds();
     expect(t.openings).toEqual([]);
     expect(t.now()).toEqual({ open: null, loading: true, notice: null });
@@ -219,11 +252,14 @@ describe('S-9 X was clicked last while another action ran (G-14)', () => {
   ] as const)('%s', async (action, reads) => {
     const t = await open();
     const write = t.disk.hold('writeText', '/project.json');
-    if (action === 'creating Z') void t.session.create('Z');
-    else {
+
+    if (action === 'creating Z') {
+      void t.session.create('Z');
+    } else {
       void t.session.rename(Y.id, 'R');
       t.session.select(Y.id);
     }
+
     await arrive(write, 'project.json');
     t.session.select(X.id);
     write.release();
@@ -239,6 +275,7 @@ describe('S-9 X was clicked last while another action ran (G-14)', () => {
 
 it('S-10 X was clicked twice while it is being read', async () => {
   const t = await open();
+
   t.session.select(X.id);
   t.session.select(X.id);
   await calm();
@@ -257,10 +294,13 @@ it('S-10 X was clicked twice while it is being read', async () => {
 
 it('S-11 X was deleted from the list while a third schema is open (G-13)', async () => {
   const t = await open({ schemas: 'XYW' });
+
   await t.choose(t.w.id);
   const before = t.names();
+
   t.addN();
   const session = t.session.getSnapshot().session;
+
   expect(await t.session.remove(X.id)).toEqual({ ok: true });
   await t.xFails();
 
@@ -274,6 +314,7 @@ it('S-11 X was deleted from the list while a third schema is open (G-13)', async
 
 it('S-12 X could not be read, the user clicked it', async () => {
   const t = await open();
+
   await t.xFails();
   expect(t.now()).toEqual({ open: null, loading: false, notice: 'load X' });
   await t.choose(X.id);
@@ -293,24 +334,33 @@ describe('S-13 X was deleted while it is being read', () => {
     const neighbour = schemas === 'X' ? null : t.disk.hold('readText', '/y.json');
     const write = when === 'during' ? t.disk.hold('writeText', '/project.json') : null;
     const removing = t.session.remove(X.id);
+
     if (write !== null) {
       await arrive(write, 'project.json');
       await t.xEnds();
       expect(t.now()).toEqual({ open: null, loading: true, notice: null });
       write.release();
     }
+
     if (neighbour !== null) {
       await calm();
       expect(neighbour.reached(), 'Y is being read').toBe(true);
       expect(t.now()).toEqual({ open: null, loading: true, notice: null });
-      if (name === 'X and an unreadable Y') neighbour.fail();
-      else neighbour.release();
+
+      if (name === 'X and an unreadable Y') {
+        neighbour.fail();
+      } else {
+        neighbour.release();
+      }
     }
+
     expect(await removing).toEqual({ ok: true });
     await calm();
     expect(t.now()).toEqual(result);
 
-    if (when === 'after') await t.xFails();
+    if (when === 'after') {
+      await t.xFails();
+    }
 
     expect(t.now()).toEqual(result);
     expect(t.openings).toEqual(result.open === null ? [] : [Y.id]);
@@ -327,6 +377,7 @@ describe('S-14 X could not be read', () => {
     await t.choose(Y.id);
     expect(t.now().notice).toBe('load Y');
   };
+
   const rows: Record<string, { open?: string; notice: string | null; go: (t: World) => unknown }> =
     {
       'the user did nothing': { notice: 'load X', go: (t) => t.xFails() },
@@ -349,6 +400,7 @@ describe('S-14 X could not be read', () => {
         notice: 'load Y',
         go: async (t) => {
           const y = t.disk.hold('readText', '/y.json');
+
           t.session.select(Y.id);
           await arrive(y, 'the read of Y');
           await t.xFails();
@@ -370,6 +422,7 @@ describe('S-14 X could not be read', () => {
         go: async (t) => {
           const write = t.disk.hold('writeText', '/project.json');
           const renaming = t.session.rename(X.id, 'New');
+
           await arrive(write, 'project.json');
           await t.xFails();
           expect(t.now()).toEqual({ open: null, loading: true, notice: null });
@@ -383,16 +436,19 @@ describe('S-14 X could not be read', () => {
   it.each(Object.keys(rows))('%s', async (what) => {
     const { go, notice, open: opened = null } = rows[what]!;
     const t = await open();
+
     await go(t);
     expect(t.now()).toEqual({ open: opened, loading: false, notice });
     const about = (n: string | null) => n === 'load X' || n === 'load New';
     const shown = t.states.map((s) => s.notice).filter(about);
+
     expect([...new Set(shown)]).toEqual(about(notice) ? [notice] : []);
   });
 });
 
 it('S-15 no schema is left while the first read of X still runs', async () => {
   const t = await open();
+
   await t.choose(Y.id);
   expect(await t.session.remove(Y.id)).toEqual({ ok: true });
   expect(await t.session.remove(X.id)).toEqual({ ok: true });
@@ -418,14 +474,22 @@ describe('S-16 the user does nothing', () => {
   ] as const)('X holds %s', async (content, notice) => {
     const t = await open({
       prepare: async (disk) => {
-        if (content === 'two edges at a note') await noteEdges(2)(disk);
-        if (content !== 'not a single node') return;
+        if (content === 'two edges at a note') {
+          await noteEdges(2)(disk);
+        }
+
+        if (content !== 'not a single node') {
+          return;
+        }
+
         const path = `${DIR}/${X.file}`;
         const schema = JSON.parse(await disk.inner.readText(path)) as object;
+
         Object.assign(schema, { nodes: [], edges: [], layout: { nodes: {}, edges: {} } });
         await disk.inner.writeText(path, JSON.stringify(schema));
       },
     });
+
     await t.xEnds();
 
     expect(t.now()).toEqual({ open: X.id, loading: false, notice });
@@ -439,6 +503,7 @@ describe('S-16 the user does nothing', () => {
 
 it('S-17 Y failed, and X that opened then has lost edges at a note (G-15)', async () => {
   const t = await open({ prepare: noteEdges(2) });
+
   t.disk.failOn('readText', '/y.json', 1);
   await t.choose(Y.id);
   expect(t.now()).toEqual({ open: null, loading: true, notice: 'load Y' });
@@ -450,6 +515,7 @@ it('S-17 Y failed, and X that opened then has lost edges at a note (G-15)', asyn
 describe('S-18 leaving does not wait for the read of X', () => {
   it('"Back to projects", and the screen is closed', async () => {
     const t = await open();
+
     t.session.leave();
     await calm();
     expect(t.onLeave).toHaveBeenCalledTimes(1);
@@ -462,6 +528,7 @@ describe('S-18 leaving does not wait for the read of X', () => {
   it('the window is closed', async () => {
     const t = await open();
     let ended = false;
+
     void t.session.unsavedWork.flush().then(() => (ended = true));
     await calm();
     expect(ended).toBe(true);

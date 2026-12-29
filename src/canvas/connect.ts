@@ -21,6 +21,7 @@ export interface ConnectionLike {
 export function canConnect(schema: SchemaFile, connection: ConnectionLike): boolean {
   return [connection.source, connection.target].every((id) => {
     const node = schema.nodes.find((n) => n.id === id);
+
     return node !== undefined && takesEdges(node.type);
   });
 }
@@ -65,7 +66,11 @@ const sameEdge = (a: Pick<SchemaEdge, 'from' | 'to' | 'type'>, b: typeof a) =>
 /** The text of the warning for the edge `id` when another edge of the schema is its exact copy; null when it has no twin. */
 export function duplicateOfEdge(schema: SchemaFile, id: string): DuplicateEdge | null {
   const edge = schema.edges.find((e) => e.id === id);
-  if (edge === undefined) return null;
+
+  if (edge === undefined) {
+    return null;
+  }
+
   return schema.edges.some((e) => e.id !== id && sameEdge(e, edge))
     ? describeDuplicate(schema, edge)
     : null;
@@ -76,10 +81,19 @@ export function isConnectTarget(
   node: { id: string; typeKey: string; position: Point },
   drag: { fromId: string; toId: string | null; to: Point },
 ): boolean {
-  if (!takesEdges(node.typeKey)) return false;
+  if (!takesEdges(node.typeKey)) {
+    return false;
+  }
+
   // a point of the node itself (a loop) is the one case the node that began the drag is a target
-  if (drag.toId === node.id) return true;
-  if (node.id === drag.fromId) return false;
+  if (drag.toId === node.id) {
+    return true;
+  }
+
+  if (node.id === drag.fromId) {
+    return false;
+  }
+
   return (
     drag.to.x >= node.position.x &&
     drag.to.x <= node.position.x + NODE_WIDTH &&
@@ -96,16 +110,23 @@ export interface ConnectDeps extends CommandDeps {
 /** A connection dragged between two points of the nodes (of one node too) is one `addEdge` of the generic type; one that cannot be an edge sends nothing, and the exact copy of an existing edge is refused with a `DuplicateEdgeError`. */
 export function handleConnect(connection: ConnectionLike, deps: ConnectDeps): void {
   const schema = deps.getSchema();
-  if (!canConnect(schema, connection)) return;
+
+  if (!canConnect(schema, connection)) {
+    return;
+  }
+
   const wanted = {
     type: NEW_EDGE_TYPE,
     from: { node: connection.source },
     to: { node: connection.target },
   };
+
   if (schema.edges.some((edge) => sameEdge(edge, wanted))) {
     deps.onRejected(new DuplicateEdgeError(describeDuplicate(schema, wanted)));
+
     return;
   }
+
   createCommandRunner(
     deps.dispatch,
     deps.onRejected,
@@ -136,6 +157,9 @@ export interface ConnectionEnd {
  * edges; the node itself does not take its own body, and what `canConnect` refuses stays refused.
  */
 export function handleConnectionEnd(end: ConnectionEnd, deps: ConnectDeps): void {
-  if (end.onHandle || end.from === null || end.over === null || end.over === end.from) return;
+  if (end.onHandle || end.from === null || end.over === null || end.over === end.from) {
+    return;
+  }
+
   handleConnect({ source: end.from, target: end.over }, deps);
 }

@@ -11,7 +11,11 @@ const POSITIONS: ReadonlyMap<string, Position> = new Map([
 
 function positionOf(side: string): Position {
   const position = POSITIONS.get(side);
-  if (position === undefined) throw new Error(`Unknown side of a handle: ${side}`);
+
+  if (position === undefined) {
+    throw new Error(`Unknown side of a handle: ${side}`);
+  }
+
   return position;
 }
 
@@ -32,10 +36,15 @@ export function smoothStepCorners(source: PathAnchor, target: PathAnchor): Point
   });
   const numbers = (path.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
   const corners: Point[] = [];
+
   for (let i = 0; i + 1 < numbers.length; i += 2) {
     const p = { x: numbers[i] ?? 0, y: numbers[i + 1] ?? 0 };
     const last = corners[corners.length - 1];
-    if (last === undefined || last.x !== p.x || last.y !== p.y) corners.push(p);
+
+    if (last === undefined || last.x !== p.x || last.y !== p.y) {
+      corners.push(p);
+    }
   }
+
   return corners;
 }

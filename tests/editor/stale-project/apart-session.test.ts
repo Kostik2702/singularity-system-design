@@ -19,17 +19,24 @@ import { XC, stage, until } from './stage';
 
 const out = async (w: World) => {
   const [sheet, contracts] = [await w.get(X.file), (await w.has(XC)) ? await w.get(XC) : null];
+
   await w.edit((all) => all.filter((e) => e.id !== X.id));
   await w.remove(X.file);
-  if (contracts !== null) await w.remove(XC);
+
+  if (contracts !== null) {
+    await w.remove(XC);
+  }
+
   return { sheet, contracts };
 };
 
 describe('S-12: loaded contracts, no edit: «Сохранить схему» writes both files', () => {
   it.each([true, false])('autosave %s', async (autosave) => {
     const s = await stage({ autosave });
+
     await s.open().contracts.enter();
     const { contracts } = await out(s.w);
+
     expect((await s.session.rename(Z.id, 'zed')).ok).toBe(true);
     expect(barStands(s.session.getSnapshot(), autosave)).toBe(true);
     s.session.saveLost();
@@ -38,6 +45,7 @@ describe('S-12: loaded contracts, no edit: «Сохранить схему» wri
     expect(JSON.parse(await s.w.get(XC))).toEqual(JSON.parse(contracts!));
     expect(await s.w.fileOf(X.id)).toBe(X.file);
     const { returned, removed } = s.session.getSnapshot();
+
     expect([returned, [...removed]]).toEqual([[], []]);
     // the next loss, with an edit, is told
     await out(s.w);
@@ -53,8 +61,10 @@ describe('G-44: `onlyGone`', () => {
   const call = async (prepare: (w: World) => Promise<unknown>, onlyGone = true) => {
     const w = await memoryWorld();
     const { st, project } = await w.open();
+
     await prepare(w);
     const before = await w.snap();
+
     return {
       w,
       st,
@@ -63,14 +73,17 @@ describe('G-44: `onlyGone`', () => {
       run: (p: Project = project) => saveSchema(st, p, mine, { ...at, onlyGone }),
     };
   };
+
   const drop = (w: World) => w.edit((all) => all.filter((e) => e.id !== X.id));
 
   it('X is on the disk with other content: nothing is written', async () => {
     const s = await call((w) => w.put(X.file, theirs));
+
     expect((await s.run()).ok).toBe(true);
     expect(await s.w.snap()).toEqual(s.before);
     // the control: without the option the same call writes
     const c = await call((w) => w.put(X.file, theirs), false);
+
     expect((await c.run()).ok).toBe(true);
     expect(await c.w.snap()).not.toEqual(c.before);
   });
@@ -82,6 +95,7 @@ describe('G-44: `onlyGone`', () => {
         all.map((e) => (e.id === X.id ? { ...e, file: 'schemas/x-9.json' } : e)),
       );
     });
+
     expect((await s.run()).ok).toBe(true);
     expect(await s.w.snap()).toEqual(s.before);
   });
@@ -90,6 +104,7 @@ describe('G-44: `onlyGone`', () => {
       await drop(w);
       await w.remove(X.file);
     });
+
     s.st.before('readText', 'project.json', 2, async () => {
       await s.w.put('schemas/x-9.json', theirs);
       await s.w.edit((all) => [{ id: X.id, name: X.name, file: 'schemas/x-9.json' }, ...all]);
@@ -106,6 +121,7 @@ describe('G-44: `onlyGone`', () => {
       await drop(w);
       await w.remove(X.file);
     });
+
     s.st.before('readText', 'project.json', 2, async () => {
       await s.w.put(X.file, theirs);
       await s.w.edit((all) => [{ id: X.id, name: X.name, file: X.file }, ...all]);
@@ -119,8 +135,12 @@ describe('G-44: `onlyGone`', () => {
     async (what) => {
       const s = await call(async (w) => {
         await w.remove(X.file);
-        if (what.startsWith('gone')) await drop(w);
+
+        if (what.startsWith('gone')) {
+          await drop(w);
+        }
       });
+
       expect(await s.run()).toMatchObject({
         ok: true,
         ...(what.startsWith('gone') ? { lost: true } : {}),
@@ -134,6 +154,7 @@ describe('G-44: `onlyGone`', () => {
       await w.put(X.file, theirs);
       await w.put('project.json', '<<<<<<< HEAD');
     });
+
     expect(await s.run()).toMatchObject({ ok: false, error: { code: 'manifest_unreadable' } });
     expect(await s.w.snap()).toEqual(s.before);
   });
@@ -147,6 +168,7 @@ describe('G-44: `onlyGone`', () => {
         { id: 'sch_w', name: 'W', file: X.file },
       ]);
     });
+
     expect(await s.run()).toMatchObject({ ok: true, lost: true });
     expect(await s.w.get(X.file)).toBe(other);
     expect(await s.w.fileOf(X.id)).toBe('schemas/x-2.json');

@@ -15,11 +15,13 @@ export type StorageContractFactory = () => Promise<StorageContractContext> | Sto
 
 async function expectCode(promise: Promise<unknown>, code: StorageErrorCode): Promise<void> {
   let caught: unknown;
+
   try {
     await promise;
   } catch (error) {
     caught = error;
   }
+
   expect(caught, `expected a StorageError with code ${code}, but the call resolved`).toBeInstanceOf(
     StorageError,
   );
@@ -46,6 +48,7 @@ export function describeStorageContract(name: string, factory: StorageContractFa
     describe('writeText / readText', () => {
       it('round-trips text, including empty and non-ASCII text', async () => {
         const file = at('a.txt');
+
         await adapter.writeText(file, 'hello\nworld');
         expect(await adapter.readText(file)).toBe('hello\nworld');
         await adapter.writeText(file, '');
@@ -56,6 +59,7 @@ export function describeStorageContract(name: string, factory: StorageContractFa
 
       it('overwrites completely: a shorter text leaves no tail of the longer one', async () => {
         const file = at('a.txt');
+
         await adapter.writeText(file, 'long long long text');
         await adapter.writeText(file, 'short');
         expect(await adapter.readText(file)).toBe('short');
@@ -63,6 +67,7 @@ export function describeStorageContract(name: string, factory: StorageContractFa
 
       it('leaves no temporary files next to the target', async () => {
         const file = at('a.txt');
+
         await adapter.writeText(file, 'one');
         await adapter.writeText(file, 'two');
         expect(await adapter.list(ctx.root)).toEqual([{ name: 'a.txt', kind: 'file' }]);
@@ -75,6 +80,7 @@ export function describeStorageContract(name: string, factory: StorageContractFa
 
       it('fails with not_a_directory when the parent is a file, and keeps that file', async () => {
         const file = at('f');
+
         await adapter.writeText(file, 'keep');
         await expectCode(adapter.writeText(at('f', 'a.txt'), 'x'), 'not_a_directory');
         expect(await adapter.readText(file)).toBe('keep');
@@ -82,6 +88,7 @@ export function describeStorageContract(name: string, factory: StorageContractFa
 
       it('fails with io when the target is a directory, and keeps the directory', async () => {
         const dir = at('d');
+
         await adapter.mkdir(dir);
         await adapter.writeText(at('d', 'inner.txt'), 'inner');
         await expectCode(adapter.writeText(dir, 'x'), 'io');
@@ -94,6 +101,7 @@ export function describeStorageContract(name: string, factory: StorageContractFa
 
       it('readText fails with io for a directory', async () => {
         const dir = at('d');
+
         await adapter.mkdir(dir);
         await expectCode(adapter.readText(dir), 'io');
       });
@@ -110,12 +118,14 @@ export function describeStorageContract(name: string, factory: StorageContractFa
 
       it.each(samples)('returns the bytes exactly as written: %s', async (_name, values) => {
         const file = at('b.bin');
+
         await adapter.writeBytes(file, new Uint8Array(values));
         expect([...(await adapter.readBytes(file))]).toEqual(values);
       });
 
       it('returns the UTF-8 bytes of what writeText wrote', async () => {
         const file = at('t.txt');
+
         await adapter.writeText(file, 'Привіт 😀');
         expect([...(await adapter.readBytes(file))]).toEqual([
           ...new TextEncoder().encode('Привіт 😀'),
@@ -124,6 +134,7 @@ export function describeStorageContract(name: string, factory: StorageContractFa
 
       it('hands out its own copy: changing the returned array changes nothing on disk', async () => {
         const file = at('b.bin');
+
         await adapter.writeBytes(file, new Uint8Array([1, 2]));
         (await adapter.readBytes(file))[0] = 9;
         expect([...(await adapter.readBytes(file))]).toEqual([1, 2]);
@@ -139,6 +150,7 @@ export function describeStorageContract(name: string, factory: StorageContractFa
     describe('writeBytes', () => {
       it('stores the bytes: UTF-8 bytes read back as text, empty bytes read back as ""', async () => {
         const file = at('b.bin');
+
         await adapter.writeBytes(file, new Uint8Array([0x68, 0x69]));
         expect(await adapter.readText(file)).toBe('hi');
         await adapter.writeBytes(file, new Uint8Array([0xd0, 0x9f]));
@@ -149,6 +161,7 @@ export function describeStorageContract(name: string, factory: StorageContractFa
 
       it('replaces text with bytes and bytes with text', async () => {
         const file = at('x');
+
         await adapter.writeText(file, 'a much longer text');
         await adapter.writeBytes(file, new Uint8Array([0x6f, 0x6b]));
         expect(await adapter.readText(file)).toBe('ok');
@@ -159,6 +172,7 @@ export function describeStorageContract(name: string, factory: StorageContractFa
       it('keeps its own copy: changing the source array after the call changes nothing', async () => {
         const file = at('b.bin');
         const source = new Uint8Array([0x61, 0x62]);
+
         await adapter.writeBytes(file, source);
         source[0] = 0x7a;
         expect(await adapter.readText(file)).toBe('ab');
@@ -171,6 +185,7 @@ export function describeStorageContract(name: string, factory: StorageContractFa
 
       it('fails with not_found when the parent is missing, not_a_directory when it is a file, io on a directory', async () => {
         const bytes = new Uint8Array([1]);
+
         await expectCode(adapter.writeBytes(at('nodir', 'b.bin'), bytes), 'not_found');
         await adapter.writeText(at('f'), 'keep');
         await expectCode(adapter.writeBytes(at('f', 'b.bin'), bytes), 'not_a_directory');
@@ -205,6 +220,7 @@ export function describeStorageContract(name: string, factory: StorageContractFa
 
       it('is a no-op on an existing directory and keeps its content', async () => {
         const dir = at('d');
+
         await adapter.mkdir(dir);
         await adapter.writeText(at('d', 'f.txt'), 'keep');
         await adapter.mkdir(dir);
@@ -219,6 +235,7 @@ export function describeStorageContract(name: string, factory: StorageContractFa
 
       it('fails with already_exists when the path itself is a file, and keeps the file', async () => {
         const file = at('f');
+
         await adapter.writeText(file, 'keep');
         await expectCode(adapter.mkdir(file), 'already_exists');
         expect(await adapter.readText(file)).toBe('keep');
@@ -246,12 +263,15 @@ export function describeStorageContract(name: string, factory: StorageContractFa
         for (const name of ['c', 'a', '_x', 'B', '9', '10']) {
           await adapter.writeText(at(name), 'x');
         }
+
         const names = (await adapter.list(ctx.root)).map((entry) => entry.name);
+
         expect(names).toEqual(['10', '9', 'B', '_x', 'a', 'c']);
       });
 
       it('returns [] for an empty directory', async () => {
         const dir = at('empty');
+
         await adapter.mkdir(dir);
         expect(await adapter.list(dir)).toEqual([]);
       });
@@ -262,6 +282,7 @@ export function describeStorageContract(name: string, factory: StorageContractFa
 
       it('fails with not_a_directory for a file', async () => {
         const file = at('f');
+
         await adapter.writeText(file, 'x');
         await expectCode(adapter.list(file), 'not_a_directory');
       });
@@ -278,6 +299,7 @@ export function describeStorageContract(name: string, factory: StorageContractFa
 
       it('removes an empty directory', async () => {
         const dir = at('d');
+
         await adapter.mkdir(dir);
         await adapter.remove(dir);
         expect(await adapter.exists(dir)).toBe(false);
@@ -296,6 +318,7 @@ export function describeStorageContract(name: string, factory: StorageContractFa
 
       it('a removed path can be created again, as a different kind', async () => {
         const path = at('x');
+
         await adapter.mkdir(path);
         await adapter.remove(path);
         await adapter.writeText(path, 'now a file');
@@ -361,6 +384,7 @@ export function describeStorageContract(name: string, factory: StorageContractFa
     describe('join', () => {
       it('returns a string synchronously, not a Promise', () => {
         const joined: unknown = adapter.join('a', 'b');
+
         expect(typeof joined).toBe('string');
         expect(joined).not.toBeInstanceOf(Promise);
       });

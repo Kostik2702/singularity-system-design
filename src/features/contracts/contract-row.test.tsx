@@ -16,7 +16,9 @@ const words = (text: string): string[] =>
 /** Видимый текст кнопки: как у axe - текстовые узлы подряд, без только-для-читалок. */
 function visibleText(button: HTMLElement): string {
   const clone = button.cloneNode(true) as HTMLElement;
+
   clone.querySelectorAll('.sr-only').forEach((el) => el.remove());
+
   return clone.textContent ?? '';
 }
 
@@ -35,7 +37,9 @@ async function buttonOf(contract: Contract): Promise<HTMLElement> {
     [edge('e1', 'http', 'a', 'b')],
     { e1: [contract] },
   );
+
   mount(store, { kind: 'edge', edgeId: 'e1' });
+
   return rowButton(await screen.findByTestId('contract-row'));
 }
 
@@ -44,22 +48,26 @@ describe('имя кнопки строки списка содержит вид�
     const button = await buttonOf(HTTP_TITLED);
     const visible = words(visibleText(button));
     const name = words(button.getAttribute('aria-label') ?? '');
+
     expect(visible.length).toBeGreaterThan(1);
     expect(name.slice(0, visible.length)).toEqual(visible);
   });
 
   it('без заголовка: имя повторяет видимое - заголовок и подпись (SSD-556, вариант A)', async () => {
     const button = await buttonOf(HTTP_UNTITLED);
+
     expect(button.getAttribute('aria-label')).toBe('GET /me, GET /me');
   });
 
   it('видимый текст блоков не слипается («Выдача токенаPOST»): между заголовком и цепочкой есть пробел', async () => {
     const button = await buttonOf(HTTP_TITLED);
+
     expect(visibleText(button)).toBe('Выдача токена POST /oauth/token');
   });
 
   it('прежние сведения имени на месте: заголовок, подпись', async () => {
     const button = await buttonOf(HTTP_TITLED);
+
     expect(button.getAttribute('aria-label')).toBe('Выдача токена, POST /oauth/token');
   });
 });
@@ -75,8 +83,10 @@ async function nameOf(
     [edge('e1', type, 'a', 'b')],
     { e1: [contract], ...extra },
   );
+
   mount(store, { kind: 'edge', edgeId: 'e1' });
   const button = rowButton(await screen.findByTestId('contract-row'));
+
   return { name: button.getAttribute('aria-label') ?? '', visible: visibleText(button) };
 }
 
@@ -91,6 +101,7 @@ describe('формат имени: видимое подряд, затем по�
         { id: 'r2', status: 401 },
       ],
     } as Contract);
+
     expect(name).toBe('Login, POST /login, 200, 401, responses 200, errors 401');
     expect(visible.replace(/\s+/g, ' ').trim()).toBe('Login POST /login 200 401');
   });
@@ -103,6 +114,7 @@ describe('формат имени: видимое подряд, затем по�
       path: '',
       title: 'Выдача токена',
     } as Contract);
+
     expect(name).toBe('Выдача токена, not filled in, POST, Contract not filled in');
     expect(visible.replace(/\s+/g, ' ').trim()).toBe('Выдача токена not filled in POST');
   });
@@ -132,8 +144,10 @@ describe('формат имени: видимое подряд, затем по�
         ],
       },
     );
+
     mount(store, { kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] });
     const button = rowButton(await screen.findByTestId('contract-row'));
+
     expect(button.getAttribute('aria-label')).toBe(
       'StockReserved @ stock, StockReserved @ stock · publishes, reads',
     );
@@ -151,6 +165,7 @@ const ASYNC_BACKWARD = {
 describe('стороны текстом под заголовком (S-09.1, S-09.2, SSD-563)', () => {
   it('Async без очереди, против стрелки: «B → A» на экране и в имени, между заголовком и подписью', async () => {
     const { name, visible } = await nameOf(ASYNC_BACKWARD, 'async');
+
     expect(visible.replace(/\s+/g, ' ').trim()).toBe(
       'RefundRequested @ refunds b → a RefundRequested @ refunds',
     );
@@ -159,6 +174,7 @@ describe('стороны текстом под заголовком (S-09.1, S-0
 
   it('Async по стрелке: «A → B»', async () => {
     const { name } = await nameOf({ ...ASYNC_BACKWARD, direction: 'forward' } as Contract, 'async');
+
     expect(name).toContain('a → b');
   });
 
@@ -173,11 +189,13 @@ describe('стороны текстом под заголовком (S-09.1, S-0
       } as Contract,
       'websocket',
     );
+
     expect(name).toContain('a → b');
   });
 
   it('HTTP: сторон в строке нет (негатив)', async () => {
     const { visible } = await nameOf(HTTP_TITLED);
+
     expect(visible).not.toContain('→');
   });
 });
@@ -193,6 +211,7 @@ describe('счётчик предупреждений в строке (ux.md §2
 
   it('два предупреждения: счётчик в ряду отметок, тексты — в конце имени', async () => {
     const { name, visible } = await nameOf(DUP);
+
     expect(visible.replace(/\s+/g, ' ').trim()).toBe(
       'Выдача токена 2 warnings POST /oauth/token 200 200',
     );
@@ -203,11 +222,13 @@ describe('счётчик предупреждений в строке (ux.md §2
 
   it('одно предупреждение — единственное число', async () => {
     const { name } = await nameOf({ ...HTTP_TITLED, path: 'login' } as Contract);
+
     expect(name).toContain('1 warning,');
   });
 
   it('без предупреждений счётчика нет (негатив)', async () => {
     const { visible } = await nameOf(HTTP_TITLED);
+
     expect(visible).not.toContain('warning');
   });
 });
@@ -221,15 +242,18 @@ describe('деталь: предупреждения списком, тольк�
         { id: 'r2', status: 200 },
       ],
     } as Contract;
+
     fireEvent.click(await buttonOf(dup));
     const section = (await screen.findByTestId('contract-detail')).querySelector(
       '[data-section="warnings"]',
     );
+
     expect(section).not.toBeNull();
     expect(within(section as HTMLElement).getAllByText('Code repeats')).toHaveLength(2);
     cleanup();
     fireEvent.click(await buttonOf(HTTP_TITLED));
     const detail = await screen.findByTestId('contract-detail');
+
     expect(detail.querySelector('[data-section="warnings"]')).toBeNull();
   });
 });
@@ -249,14 +273,18 @@ describe('повтор сообщения Async (FR-61, S-09.3): счётчик 
       [edge('e1', 'async', 'a', 'b')],
       { e1: [MSG, { ...MSG, id: 'm2' } as Contract] },
     );
+
     mount(store, { kind: 'edge', edgeId: 'e1' });
     const buttons = (await screen.findAllByTestId('contract-row')).map(rowButton);
+
     for (const b of buttons) {
       expect(visibleText(b)).toContain('1 warning');
       expect(b.getAttribute('aria-label')).toContain('Message repeats');
     }
+
     fireEvent.click(buttons[0]!);
     const detail = await screen.findByTestId('contract-detail');
+
     expect(within(detail).getByText('Message repeats')).toBeTruthy();
   });
 
@@ -266,7 +294,9 @@ describe('повтор сообщения Async (FR-61, S-09.3): счётчик 
       [edge('e1', 'async', 'a', 'b')],
       { e1: [MSG, { ...MSG, id: 'm2', name: 'Other' } as Contract] },
     );
+
     mount(store, { kind: 'edge', edgeId: 'e1' });
+
     for (const row of await screen.findAllByTestId('contract-row')) {
       expect(visibleText(rowButton(row))).not.toContain('warning');
     }
@@ -283,6 +313,7 @@ describe('подсказка подписи стрелки (FR-17, SSD-873)', ()
     const codes = [200, 201, 204, 400, 401, 403, 404, 500];
     const responses = codes.map((status) => ({ id: `r${status}`, status }));
     const button = await buttonOf({ ...HTTP_TITLED, responses } as Contract);
+
     expect(titlesOf(button)).toEqual([
       'POST /oauth/token',
       '200, 201, 204, 400, 401, 403, 404, 500',
@@ -292,6 +323,7 @@ describe('подсказка подписи стрелки (FR-17, SSD-873)', ()
   it('пустая подпись подсказки не даёт (негатив)', async () => {
     const empty = { id: 'c3', form: 'async', name: '', direction: 'forward', title: 'T' };
     const button = await buttonOf(empty as Contract);
+
     expect(titlesOf(button)).toEqual([null]);
   });
 });
@@ -299,6 +331,7 @@ describe('подсказка подписи стрелки (FR-17, SSD-873)', ()
 describe('рамка фокуса строки (SSD-928)', () => {
   it('рисуется внутри строки: content-visibility срезает всё за её краем; простой класс отступа проигрывает focusRing', async () => {
     const button = await buttonOf(HTTP_TITLED);
+
     expect(button.classList).toContain('focus-visible:-outline-offset-2');
     expect(button.classList).not.toContain('-outline-offset-2');
     expect(button.closest('li')?.style.contentVisibility).toBe('auto');

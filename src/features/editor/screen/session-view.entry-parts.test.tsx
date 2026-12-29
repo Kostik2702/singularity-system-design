@@ -9,13 +9,16 @@ const fail = vi.hoisted(() => ({ part: '', times: 0 }));
 const load = vi.hoisted(() => (part: string, module: object) => {
   if (fail.part === part && fail.times > 0) {
     fail.times -= 1;
+
     throw new Error(`chunk ${part}`);
   }
+
   return module;
 });
 
 vi.mock('../../../canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../canvas')>();
+
   return { ...original, Canvas: () => <div data-testid="canvas" className="react-flow" /> };
 });
 
@@ -44,6 +47,7 @@ async function setup() {
   const { AppContextProvider } = await import('../../app-context');
   const { fakeAppContext } = await import('../../app-context/test-support');
   const { SessionView } = await import('./session-view');
+
   await initI18n('en');
   const store = createEditorStore(
     blankSchema({
@@ -84,6 +88,7 @@ async function setup() {
     notice: null,
     report,
   } as unknown as EditorSession;
+
   render(
     <StrictMode>
       <AppContextProvider value={fakeAppContext()}>
@@ -92,6 +97,7 @@ async function setup() {
     </StrictMode>,
   );
   act(() => store.getState().select({ nodes: [], edges: ['e'] }));
+
   return { contracts, report };
 }
 
@@ -103,6 +109,7 @@ describe('SessionView: a failed part of the code is not "loaded" (SSD-875, S-4)'
     fail.part = part;
     fail.times = 1;
     const { contracts, report } = await setup();
+
     enter();
     await waitFor(() => expect(report).toHaveBeenCalledWith({ kind: 'viewFailed' }));
     expect(contracts.leave).toHaveBeenCalledTimes(1);
@@ -122,13 +129,16 @@ describe('SessionView: a failed part of the code is not "loaded" (SSD-875, S-4)'
 describe('SessionView: two presses in a row are one entry (SSD-875, S-5)', () => {
   it.each([false, true])('code loaded: %s', async (loaded) => {
     const { contracts } = await setup();
+
     if (loaded) {
       enter();
       await waitFor(() => expect(view()).not.toBeNull());
       fireEvent.click(screen.getByTestId('contracts-view'));
       contracts.enter.mockClear();
     }
+
     const button = screen.getByTestId('contracts-entry');
+
     act(() => {
       button.click();
       button.click();

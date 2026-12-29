@@ -12,8 +12,10 @@ const samples = (page: Page, n: number): Promise<Pt[]> =>
   line(page).evaluate((el, n) => {
     const p = el as unknown as SVGPathElement;
     const L = p.getTotalLength();
+
     return Array.from({ length: n + 1 }, (_, i) => {
       const q = p.getPointAtLength((L * i) / n);
+
       return { x: q.x, y: q.y };
     });
   }, n);
@@ -23,6 +25,7 @@ async function screenAt(page: Page, f: number): Promise<Pt> {
     const p = el as unknown as SVGPathElement;
     const m = p.getScreenCTM()!;
     const q = p.getPointAtLength(p.getTotalLength() * f);
+
     return { x: q.x * m.a + q.y * m.c + m.e, y: q.x * m.b + q.y * m.d + m.f };
   }, f);
 }
@@ -72,14 +75,17 @@ for (const c of CASES) {
       await openEmptySheet(page);
       const a = await place(page, 'service', c.a.x, c.a.y, 'Alpha');
       const b = await place(page, 'database', c.b.x, c.b.y, 'Beta');
+
       await connect(page, a, c.from, b, c.to);
       await expect(edges(page)).toHaveCount(1);
       await blank(page);
       const before = await samples(page, 200);
       const at = await screenAt(page, f);
+
       await page.mouse.dblclick(at.x, at.y);
       await expect(handles(page).first()).toBeVisible();
       const after = await samples(page, 200);
+
       expect(far(before, after), 'прежняя линия лежит на новой').toBeLessThan(2);
       expect(far(after, before), 'новая линия лежит на прежней').toBeLessThan(2);
     });
@@ -88,13 +94,16 @@ for (const c of CASES) {
 
 test('X: связь-петля — двойной щелчок не роняет приложение, связь на месте', async ({ page }) => {
   const errors: string[] = [];
+
   page.on('pageerror', (e) => errors.push(e.message));
   await openEmptySheet(page);
   const a = await place(page, 'service', 300, 300, 'Alpha');
+
   await connect(page, a, 'right', a, 'top');
   await expect(edges(page)).toHaveCount(1);
   await blank(page);
   const at = await screenAt(page, 0.3);
+
   await page.mouse.dblclick(at.x, at.y);
   await expect(edges(page)).toHaveCount(1);
   await expect(tid(page, 'canvas')).toBeVisible();

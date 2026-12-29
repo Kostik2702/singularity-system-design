@@ -30,19 +30,23 @@ type State = { view: boolean; sheetHidden: boolean };
 async function armFirstTask(page: Page): Promise<void> {
   await page.evaluate(() => {
     const w = window as unknown as { __first?: Promise<State> };
+
     type State = { view: boolean; sheetHidden: boolean };
     w.__first = new Promise<State>((resolve) => {
       document.addEventListener(
         'click',
         () => {
           const channel = new MessageChannel();
+
           channel.port1.onmessage = () => {
             const canvas = document.querySelector('[data-testid=canvas]');
+
             resolve({
               view: document.querySelector('[data-testid=contracts-view]') !== null,
               sheetHidden: canvas !== null && canvas.closest('[hidden]') !== null,
             });
           };
+
           channel.port2.postMessage(0);
         },
         { capture: true, once: true },
@@ -50,6 +54,7 @@ async function armFirstTask(page: Page): Promise<void> {
     });
   });
 }
+
 const firstTask = (page: Page) =>
   page.evaluate(() => (window as unknown as { __first: Promise<State> }).__first);
 const SHOWN: State = { view: true, sheetHidden: true };
@@ -60,6 +65,7 @@ async function instantClick(page: Page): Promise<void> {
   await entry(page).click();
   expect(await firstTask(page), 'первая задача после click').toEqual(SHOWN);
 }
+
 async function toSheet(page: Page): Promise<void> {
   await back(page).click();
   await expect(tid(page, 'contracts-view')).toHaveCount(0);
@@ -81,10 +87,13 @@ async function editDetail(page: Page, id: string, edge = EDGE): Promise<void> {
 
 async function openAuth(page: Page) {
   const world = await openWorld(page, AUTH_WORLD);
+
   await startLog(page);
   await selectEdge(page, 'Web App', 'Auth Service');
+
   return world;
 }
+
 /** Первый вход и возврат: код вида после этого загружен. */
 async function enterAndReturn(page: Page): Promise<void> {
   await entry(page).click();
@@ -94,6 +103,7 @@ async function enterAndReturn(page: Page): Promise<void> {
 
 const announced = async (page: Page) => {
   await expect(status(page)).not.toHaveText('');
+
   return (await status(page).textContent()) ?? '';
 };
 
@@ -102,10 +112,13 @@ for (const document of ['удержан правкой', 'надо прочит�
     page,
   }) => {
     const { cPath } = await openAuth(page);
+
     await entry(page).click();
     await expect(row(page, 'c1')).toBeFocused();
     const first = await announced(page);
+
     expect(first).toContain('2');
+
     if (document === 'удержан правкой') {
       await row(page, 'c2').click();
       await page.getByRole('button', { name: 'Edit', exact: true }).click();
@@ -114,6 +127,7 @@ for (const document of ['удержан правкой', 'надо прочит�
       await page.getByRole('button', { name: 'Done', exact: true }).click();
       await page.getByRole('button', { name: 'Back to list', exact: true }).click();
     }
+
     await toSheet(page);
     await takeLog(page);
     await instantClick(page);
@@ -140,12 +154,14 @@ test('S-1 повторный вход в цепочку e_oq и e_qb, докум
     await clickEdge(page, 'e_oq');
     await clickEdge(page, 'e_qb', 'Shift');
   };
+
   await chain();
   await entry(page).click();
   await expect(tid(page, 'contracts-sides')).toBeVisible();
   await expect(rows(page).first().locator('[data-row-key]')).toBeFocused();
   const count = await rows(page).count();
   const first = await announced(page);
+
   await toSheet(page);
   await chain();
   await instantClick(page);
@@ -160,6 +176,7 @@ async function otherSchema(page: Page, where: 'схема' | 'проект'): Pr
     ...AUTH_WORLD,
     contracts: { [EDGE]: [AUTH_WORLD.contracts![EDGE]![0]!] },
   };
+
   if (where === 'схема') {
     await tid(page, 'create-schema').click();
     await expect(tid(page, 'schema-name-editor')).toBeVisible();
@@ -171,6 +188,7 @@ async function otherSchema(page: Page, where: 'схема' | 'проект'): Pr
     await page.keyboard.press('Enter');
     await tid(page, 'create-first-schema').click();
   }
+
   await expect(tid(page, 'canvas-node')).toHaveCount(0);
   await expect(tid(page, 'title-block')).toBeVisible();
   const cPath = await page.evaluate(
@@ -181,24 +199,35 @@ async function otherSchema(page: Page, where: 'схема' | 'проект'): Pr
       const read = (d: string) =>
         new TextDecoder().decode(Uint8Array.from(atob(d), (c) => c.charCodeAt(0)));
       const empty = snap.nodes.filter((n) => {
-        if (n.data === undefined || !n.path.endsWith('.json')) return false;
+        if (n.data === undefined || !n.path.endsWith('.json')) {
+          return false;
+        }
+
         const j = JSON.parse(read(n.data)) as { nodes?: unknown[] };
+
         return Array.isArray(j.nodes) && j.nodes.length === 0;
       });
-      if (empty.length !== 1) throw new Error(`пустых схем ${empty.length}`);
+
+      if (empty.length !== 1) {
+        throw new Error(`пустых схем ${empty.length}`);
+      }
+
       const own = JSON.parse(read(empty[0]!.data!)) as { id: string; name: string };
       const sheet = { ...(JSON.parse(body!) as object), id: own.id, name: own.name };
       const path = empty[0]!.path;
       const c = path.replace(/\.json$/, '.contracts.json');
+
       await window.__SSD_TEST__!.putFile(path, JSON.stringify(sheet));
       await window.__SSD_TEST__!.putFile(
         c,
         JSON.stringify({ formatVersion: 1, schemaId: own.id, edges: JSON.parse(contracts!) }),
       );
+
       return c;
     },
     [schemaText(world), JSON.stringify(world.contracts)] as const,
   );
+
   if (where === 'схема') {
     await tid(page, 'schema-item').first().click();
     await expect(tid(page, 'canvas-node')).toHaveCount(3);
@@ -207,7 +236,9 @@ async function otherSchema(page: Page, where: 'схема' | 'проект'): Pr
     await tid(page, 'btn-back').click();
     await tid(page, 'project-row').filter({ hasText: 'Beta' }).click();
   }
+
   await expect(tid(page, 'canvas-node')).toHaveCount(3);
+
   return cPath;
 }
 
@@ -218,6 +249,7 @@ for (const where of ['схема', 'проект'] as const) {
     await openAuth(page);
     await enterAndReturn(page);
     const cPath = await otherSchema(page, where);
+
     await selectEdge(page, 'Web App', 'Auth Service');
     await takeLog(page);
     await instantClick(page);
@@ -249,7 +281,11 @@ for (const loaded of [false, true]) {
     page,
   }) => {
     const { cPath } = await openAuth(page);
-    if (loaded) await enterAndReturn(page);
+
+    if (loaded) {
+      await enterAndReturn(page);
+    }
+
     await takeLog(page);
     await entry(page).evaluate((el) => {
       (el as HTMLElement).click();
@@ -277,18 +313,21 @@ for (const count of [2, 0] as const) {
       count === 0
         ? page.getByRole('button', { name: 'Add contract', exact: true })
         : row(page, 'c1');
+
     await entry(page).click();
     await expect(first).toBeFocused();
     await toSheet(page);
     // первый повтор без паузы: keydown, keydown подряд
     await page.keyboard.down('Enter');
     await page.keyboard.down('Enter');
+
     for (let i = 0; i < 4; i++) {
       await page.evaluate(
         () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
       );
       await page.keyboard.down('Enter');
     }
+
     await page.keyboard.up('Enter');
     await expect(tid(page, 'contracts-view')).toHaveAttribute('data-level', 'list');
     await expect(rows(page)).toHaveCount(count);
@@ -299,6 +338,7 @@ for (const count of [2, 0] as const) {
 
 test('S-7 документ отпущен: повторный вход читает файл один раз', async ({ page }) => {
   const { cPath } = await openAuth(page);
+
   await enterAndReturn(page);
   await takeLog(page);
   await entry(page).click();
@@ -308,6 +348,7 @@ test('S-7 документ отпущен: повторный вход чита�
 
 test('S-7 удержан шагом истории: файл не читается, правка на месте', async ({ page }) => {
   const { cPath } = await openAuth(page);
+
   await entry(page).click();
   await editDetail(page, 'c2');
   await toSheet(page);
@@ -321,6 +362,7 @@ test('S-7 правка отменена, запись ещё идёт: не чи
   page,
 }) => {
   const { cPath } = await openAuth(page);
+
   await entry(page).click();
   await editDetail(page, 'c2');
   await page.evaluate(() => window.__SSD_TEST__!.setDelay(1500));
@@ -330,9 +372,15 @@ test('S-7 правка отменена, запись ещё идёт: не чи
   await takeLog(page);
   await entry(page).click();
   const writes: string[] = [];
+
   await expect
     .poll(async () => {
-      for (const e of await takeLog(page)) if (e.path.startsWith(cPath)) writes.push(e.op);
+      for (const e of await takeLog(page)) {
+        if (e.path.startsWith(cPath)) {
+          writes.push(e.op);
+        }
+      }
+
       return writes.some((op) => op.startsWith('write'));
     })
     .toBe(true);
@@ -355,14 +403,20 @@ test('S-9 повторный вход: скрытый лист снят чере
     const task = () =>
       new Promise<void>((done) => {
         const c = new MessageChannel();
+
         c.port1.onmessage = () => done();
         c.port2.postMessage(0);
       });
+
     w.__sheet = new Promise((resolve) => {
       const seen = new MutationObserver(() => {
-        if (document.querySelector('[data-testid=contracts-view]') === null) return;
+        if (document.querySelector('[data-testid=contracts-view]') === null) {
+          return;
+        }
+
         seen.disconnect();
         const now = canvas();
+
         requestAnimationFrame(() =>
           setTimeout(async () => {
             await task();
@@ -371,6 +425,7 @@ test('S-9 повторный вход: скрытый лист снят чере
           }, 0),
         );
       });
+
       seen.observe(document.body, { childList: true, subtree: true });
     });
   });

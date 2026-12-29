@@ -31,7 +31,9 @@ function render(spec: Spec) {
     .map((q, qi) => {
       const list = q.contractIds.map((contractId, i) => {
         const name = `Msg${qi}x${i}`; // no '_' : a heading escapes it
+
         names.push(name);
+
         return {
           id: contractId,
           form: 'async',
@@ -41,6 +43,7 @@ function render(spec: Spec) {
           payload: [],
         };
       });
+
       return `${JSON.stringify(q.edgeId)}:${JSON.stringify(list)}`;
     });
   const parsed = JSON.parse(`{${entries.join(',')}}`) as Record<string, unknown>;
@@ -58,24 +61,33 @@ function render(spec: Spec) {
     text: m[1]!,
     anchor: m[2]!,
   }));
+
   return { names, headings, links };
 }
 
 function expectConsistent(spec: Spec, messages: number) {
   const { names, headings, links } = render(spec);
+
   expect(names).toHaveLength(messages);
   // every declared message is its own heading, none lost or merged
   expect(headings).toHaveLength(messages);
-  for (const name of names) expect(headings.filter((h) => h.text.includes(name))).toHaveLength(1);
+
+  for (const name of names) {
+    expect(headings.filter((h) => h.text.includes(name))).toHaveLength(1);
+  }
+
   // anchors unique
   expect(new Set(headings.map((h) => h.anchor)).size).toBe(messages);
   // control: the links exist, so the checks below are not vacuous
   expect(links.length).toBeGreaterThanOrEqual(messages);
+
   // no dangling link; a link leads to the heading of the message it names
   for (const link of links) {
     const target = headings.find((h) => h.anchor === link.anchor);
+
     expect(target, `dangling #${link.anchor}`).toBeDefined();
     const name = names.find((n) => link.text.includes(n))!;
+
     expect(name, `link text ${link.text}`).toBeDefined();
     expect(target!.text).toContain(name);
   }

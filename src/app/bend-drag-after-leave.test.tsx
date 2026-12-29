@@ -50,14 +50,28 @@ const schemaWrites = (storage: ScriptedStorage) =>
 async function setup() {
   const storage = new ScriptedStorage(new MemoryStorage());
   const created = await createProject(storage, '/p', 'Chat');
-  if (!created.ok) throw new Error('setup');
+
+  if (!created.ok) {
+    throw new Error('setup');
+  }
+
   const made = await createSchema(storage, created.value, 'Alpha');
-  if (!made.ok) throw new Error('setup');
+
+  if (!made.ok) {
+    throw new Error('setup');
+  }
+
   const schema = { ...sampleSchema(), id: made.value.schema.id, name: 'Alpha' };
+
   schema.layout.edges['e_1'] = { waypoints: BENDS.map((p) => ({ ...p })) };
   const saved = await saveSchema(storage, made.value.project, schema);
-  if (!saved.ok) throw new Error('setup');
+
+  if (!saved.ok) {
+    throw new Error('setup');
+  }
+
   const project = saved.value;
+
   storage.log.length = 0;
 
   const work: { current: UnsavedWork | null } = { current: null };
@@ -65,6 +79,7 @@ async function setup() {
   // The screen stays mounted when it is left: this is the stretch between the decision and the unmount.
   const left = { hook: () => {} };
   const onBack = vi.fn(() => left.hook());
+
   render(
     <>
       <AppContextProvider
@@ -83,6 +98,7 @@ async function setup() {
   );
   await screen.findByTestId('canvas-edge');
   const file = storage.join(project.dir, 'schemas/alpha.json');
+
   return {
     storage,
     guard,
@@ -99,35 +115,44 @@ const handle = () => screen.getAllByTestId('canvas-waypoint')[0] as unknown as S
 /** The first bend as the screen draws it: the document, read from the page. */
 const bendOnScreen = (): Point => {
   const match = /translate\((-?[\d.]+) (-?[\d.]+)\)/.exec(handle().getAttribute('transform') ?? '');
+
   return { x: Number(match?.[1]), y: Number(match?.[2]) };
 };
+
 const client = (p: Point) => {
   const [x = 0, y = 0, zoom = 1] = (
     document.querySelector('[data-canvas-viewport]')?.getAttribute('data-canvas-viewport') ?? ''
   )
     .split(',')
     .map(Number);
+
   return { clientX: p.x * zoom + x, clientY: p.y * zoom + y };
 };
+
 const press = () =>
   fireEvent.pointerDown(handle(), { pointerId: 1, button: 0, buttons: 1, ...client(BENDS[0]!) });
 const move = (...points: Point[]) => {
-  for (const p of points)
+  for (const p of points) {
     fireEvent.pointerMove(handle(), { pointerId: 1, buttons: 1, ...client(p) });
+  }
 };
+
 const selectEdge = () => fireEvent.click(screen.getByTestId('canvas-edge'));
 const closeRequest = (guard: ReturnType<typeof createCloseGuard>) => {
   const event = { preventDefault: vi.fn() };
+
   return { event, done: guard.onCloseRequest(event) };
 };
 
 /** A drag that is under way: pressed, and two moves made. */
 async function dragging() {
   const rig = await setup();
+
   selectEdge();
   press();
   move(FIRST, SECOND);
   expect(bendOnScreen()).toEqual(BEFORE);
+
   return rig;
 }
 
@@ -135,6 +160,7 @@ describe('a bend drag move that comes after the window is decided to close (auto
   it('"Save": the late move does not reach the document; the document and the file are the same', async () => {
     const rig = await dragging();
     const { event, done } = closeRequest(rig.guard);
+
     await screen.findByTestId('close-guard-dialog');
     await userEvent.click(screen.getByTestId('close-guard-save'));
     await done;
@@ -151,6 +177,7 @@ describe('a bend drag move that comes after the window is decided to close (auto
   it('"Don\'t save": the late move does not reach the document either', async () => {
     const rig = await dragging();
     const { event, done } = closeRequest(rig.guard);
+
     await screen.findByTestId('close-guard-dialog');
     await userEvent.click(screen.getByTestId('close-guard-discard'));
     await done;
@@ -166,9 +193,11 @@ describe('a bend drag move that comes after the window is decided to close (auto
 
   it('nothing unsaved: the window closes without a question, and a move that comes after is dropped', async () => {
     const rig = await setup();
+
     selectEdge();
     press();
     const { event, done } = closeRequest(rig.guard);
+
     await done;
     expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
     expect(event.preventDefault).not.toHaveBeenCalled();
@@ -183,6 +212,7 @@ describe('a bend drag move that comes after the window is decided to close (auto
   it('Cancel: nothing is frozen, the drag goes on, and a later close writes where it ended', async () => {
     const rig = await dragging();
     const first = closeRequest(rig.guard);
+
     await screen.findByTestId('close-guard-dialog');
     await userEvent.click(screen.getByTestId('close-guard-cancel'));
     await first.done;
@@ -192,6 +222,7 @@ describe('a bend drag move that comes after the window is decided to close (auto
     expect(bendOnScreen()).toEqual(LATE);
 
     const second = closeRequest(rig.guard);
+
     await screen.findByTestId('close-guard-dialog');
     await userEvent.click(screen.getByTestId('close-guard-save'));
     await second.done;
@@ -203,6 +234,7 @@ describe('a bend drag move that comes after the window is decided to close (auto
 describe('a bend drag move that comes after the screen is decided to be left (autosave off)', () => {
   it('the late move, sent from the leave itself, does not reach the document; the document and the file are the same', async () => {
     const rig = await dragging();
+
     rig.left.hook = () => move(LATE_POINT);
 
     await userEvent.click(screen.getByRole('button', { name: /Back to projects/ }));
@@ -216,6 +248,7 @@ describe('a bend drag move that comes after the screen is decided to be left (au
 
   it('the late move, sent after the leave has handed over (the screen is still mounted), is dropped too', async () => {
     const rig = await dragging();
+
     await userEvent.click(screen.getByRole('button', { name: /Back to projects/ }));
     await userEvent.click(await screen.findByTestId('leave-save'));
     await waitFor(() => expect(rig.onBack).toHaveBeenCalledTimes(1));
@@ -231,6 +264,7 @@ describe('a bend drag move that comes after the screen is decided to be left (au
   it('a move that comes while the save of the leave runs came before the decision: it stays and is written', async () => {
     const rig = await dragging();
     const held = rig.storage.hold('writeText', (path) => path.includes('/schemas/'));
+
     await userEvent.click(screen.getByRole('button', { name: /Back to projects/ }));
     void userEvent.click(await screen.findByTestId('leave-save'));
     await held.reached;
@@ -244,6 +278,7 @@ describe('a bend drag move that comes after the screen is decided to be left (au
 
   it('a save that fails keeps the screen: no hand-over, and the drag goes on', async () => {
     const rig = await dragging();
+
     rig.storage.failOn('writeText', (path) => path.includes('/schemas/'), Infinity);
     await userEvent.click(screen.getByRole('button', { name: /Back to projects/ }));
     await userEvent.click(await screen.findByTestId('leave-save'));

@@ -49,7 +49,11 @@ const nameKey = (name: string) => name.trim().toLowerCase();
 function suggestedName(names: readonly string[], template: (n: number) => string): string {
   const taken = new Set(names.map(nameKey));
   let n = names.length + 1;
-  while (taken.has(nameKey(template(n)))) n += 1;
+
+  while (taken.has(nameKey(template(n)))) {
+    n += 1;
+  }
+
   return template(n);
 }
 
@@ -59,14 +63,25 @@ function suggestedName(names: readonly string[], template: (n: number) => string
  */
 function rowLeft(el: Element, id: string, ids: readonly string[]) {
   const alive = screenOf(el);
+
   setTimeout(() => {
     setTimeout(() => {
-      if (!alive()) return;
+      if (!alive()) {
+        return;
+      }
+
       const active = document.activeElement;
-      if (active !== null && active !== document.body) return;
+
+      if (active !== null && active !== document.body) {
+        return;
+      }
+
       // не селектором: id в project.json - любая строка
       const rows = [...document.querySelectorAll<HTMLElement>('[data-schema-id]')];
-      if (!rows.some((row) => row.dataset.schemaId === id)) focusRow(ids);
+
+      if (!rows.some((row) => row.dataset.schemaId === id)) {
+        focusRow(ids);
+      }
     }, 0);
   }, 0);
 }
@@ -122,24 +137,37 @@ function NameEditor({
   const [under, setUnder] = useState<[number | null, number | null] | null>(null);
 
   useEffect(() => {
-    if (under === null) return;
+    if (under === null) {
+      return;
+    }
+
     let timer: ReturnType<typeof setTimeout> | undefined;
     const back = () => {
-      if (timer !== undefined || isOverlayOpen()) return;
+      if (timer !== undefined || isOverlayOpen()) {
+        return;
+      }
+
       // two ticks: the window gives the focus back after the first one, and may select the whole text
       timer = setTimeout(() => {
         timer = setTimeout(() => {
           timer = undefined;
-          if (isOverlayOpen()) return;
+
+          if (isOverlayOpen()) {
+            return;
+          }
+
           setUnder(null);
           ref.current?.focus();
           ref.current?.setSelectionRange(...under);
         }, 0);
       }, 0);
     };
+
     const observer = new MutationObserver(back);
+
     observer.observe(document.body, { childList: true, subtree: true, attributes: true });
     back();
+
     return () => {
       observer.disconnect();
       clearTimeout(timer);
@@ -159,12 +187,15 @@ function NameEditor({
     const press = (event: Event) => {
       pressedPast.current = event.target !== ref.current;
     };
+
     document.addEventListener('pointerdown', press, true);
+
     return () => document.removeEventListener('pointerdown', press, true);
   }, []);
 
   useEffect(() => {
     mounted.current = true;
+
     return () => {
       mounted.current = false;
     };
@@ -174,67 +205,105 @@ function NameEditor({
   // focus event dispatched there re-enters React), and not from whatever took the focus meanwhile (a dialog).
   useEffect(() => {
     const retry = wasPending.current && !pending;
+
     wasPending.current = pending;
-    if (!retry) return;
+
+    if (!retry) {
+      return;
+    }
+
     const timer = setTimeout(() => {
       const active = document.activeElement;
-      if (active === null || active === document.body || active === ref.current)
+
+      if (active === null || active === document.body || active === ref.current) {
         ref.current?.focus();
+      }
     }, 0);
+
     return () => clearTimeout(timer);
   }, [pending]);
 
   const cancel = () => {
-    if (closed.current) return;
+    if (closed.current) {
+      return;
+    }
+
     closed.current = true;
     onCancel();
   };
 
   const submit = async (name: string) => {
-    if (running.current || closed.current) return;
+    if (running.current || closed.current) {
+      return;
+    }
+
     running.current = true;
     // A disabled field that still holds the focus is blurred later, by whatever takes the focus (a dialog
     // opened by the write), in the middle of a React commit; blur it here, in the handler, where it is safe.
     ref.current?.blur();
     setSentNames(otherNames);
     const ok = await onSubmit(name).catch(() => false);
+
     if (ok) {
       closed.current = true;
+
       return;
     }
+
     running.current = false;
     setSentNames(null);
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if ((event.key !== 'Escape' && event.key !== 'Enter') || isComposingKey(event)) return;
+    if ((event.key !== 'Escape' && event.key !== 'Enter') || isComposingKey(event)) {
+      return;
+    }
+
     event.preventDefault();
+
     // Автоповтор зажатой клавиши (и той, что закончила составной ввод) - не новое нажатие.
-    if (event.repeat) return;
+    if (event.repeat) {
+      return;
+    }
+
     if (event.key === 'Escape') {
       cancel();
     } else {
       const name = value.trim();
-      if (name === '') setInvalid(true);
-      else void submit(name);
+
+      if (name === '') {
+        setInvalid(true);
+      } else {
+        void submit(name);
+      }
     }
   };
 
   const onBlur = (event: FocusEvent<HTMLInputElement>) => {
-    if (closed.current || running.current) return;
+    if (closed.current || running.current) {
+      return;
+    }
+
     // a window that came over the field by itself or by a key confirms and cancels nothing; a press does
     if (isOverlayOpen() && !(pressedPast.current && pointerPressed())) {
       setUnder([event.target.selectionStart, event.target.selectionEnd]);
+
       return;
     }
+
     const name = value.trim();
-    if (name !== '' && name !== unchanged) void submit(name);
-    else if (name !== '' && !duplicate) cancel();
-    else {
+
+    if (name !== '' && name !== unchanged) {
+      void submit(name);
+    } else if (name !== '' && !duplicate) {
+      cancel();
+    } else {
       // the field and its words leave the column: not while the palette below is pressed (SSD-878)
       onLeaving?.();
       whenReleased(() => {
-        if (mounted.current && document.activeElement !== ref.current) cancel();
+        if (mounted.current && document.activeElement !== ref.current) {
+          cancel();
+        }
       });
     }
   };
@@ -323,6 +392,7 @@ export function SchemaList({
   );
   const names = rows.map((schema) => schema.name);
   const busy = creating || renaming !== null || deleting !== null;
+
   useEffect(() => (busy ? holdFirst?.() : undefined), [busy, holdFirst]);
   // "+" pressed while a schema is being created: its field opens after that, unless something else is chosen
   const [again, setAgain] = useState(false);
@@ -332,13 +402,17 @@ export function SchemaList({
     setAgain(next);
   }, []);
   const over = renaming !== null || deleting !== null || again;
+
   useEffect(
     () =>
       over
         ? holdOpen?.((closing) => {
             // the close may come before the creation has decided: the second "+" keeps its hold till then
-            if (closing) wanted.current = false;
-            else want(false);
+            if (closing) {
+              wanted.current = false;
+            } else {
+              want(false);
+            }
           })
         : undefined,
     [over, holdOpen, want],
@@ -347,22 +421,37 @@ export function SchemaList({
   // the row chosen here takes the focus on its screen when nothing holds it: a click in WebKit leaves it nowhere, and
   // the project button of the new top bar, whose effect runs after this one, would take it (SSD-945)
   const chosen = useRef<string | null>(null);
+
   useEffect(() => {
-    if (activeId === null || chosen.current !== activeId) return;
+    if (activeId === null || chosen.current !== activeId) {
+      return;
+    }
+
     chosen.current = null;
     const active = document.activeElement;
-    if (active !== null && active !== document.body) return;
+
+    if (active !== null && active !== document.body) {
+      return;
+    }
+
     // not `focusRow`: the list keeps its scroll here (FR-8). By dataset, not a selector: an id is any string
     const rows = [...(section.current?.querySelectorAll<HTMLElement>('[data-schema-id]') ?? [])];
     const row = rows.find((el) => el.dataset.schemaId === activeId);
+
     row?.querySelector('button')?.focus({ preventScroll: true });
   }, [activeId]);
 
   /** Поле или вопрос закрыты: строка, которую они одни держали, уходит. */
   const letGo = (held: Held | null) => {
-    if (held === null || schemas.some((schema) => schema.id === held.entry.id)) return;
-    if (section.current) rowLeft(section.current, held.entry.id, neighbours(rows, held.entry.id));
+    if (held === null || schemas.some((schema) => schema.id === held.entry.id)) {
+      return;
+    }
+
+    if (section.current) {
+      rowLeft(section.current, held.entry.id, neighbours(rows, held.entry.id));
+    }
   };
+
   const closeName = (id: string) =>
     setRenaming((current) => (current?.entry.id === id ? null : current));
 
@@ -375,22 +464,34 @@ export function SchemaList({
     const press = () => {
       pressed = true;
     };
+
     document.addEventListener('pointerdown', press, true);
     const ok = await Promise.resolve(onDelete(entry.id)).then(
       (result) => result !== false,
       () => false,
     );
+
     document.removeEventListener('pointerdown', press, true);
+
     // после такта: удаление открытой схемы открывает другую, и экран рисуется заново вместе со списком
     // (кнопка проекта новой шапки берёт фокус первой, это — после неё)
-    if (ok)
+    if (ok) {
       setTimeout(() => {
         // not out of a name field or a window begun meanwhile (SSD-905)
-        if (isOverlayOpen() || document.activeElement?.matches('input, textarea')) return;
+        if (isOverlayOpen() || document.activeElement?.matches('input, textarea')) {
+          return;
+        }
+
         // nor from where the keys went meanwhile in this column (SSD-949)
-        if (pressed || section.current?.parentElement?.contains(document.activeElement)) return;
-        if (alive?.()) focusRow(ids);
+        if (pressed || section.current?.parentElement?.contains(document.activeElement)) {
+          return;
+        }
+
+        if (alive?.()) {
+          focusRow(ids);
+        }
       }, 0);
+    }
   };
 
   return (
@@ -405,13 +506,22 @@ export function SchemaList({
           onClick={(event) => {
             somethingBegun();
             setRenaming(null);
+
             if (sentOver !== null) {
               // the second click of a double one is not a second "+" (G-35)
-              if (event.detail <= 1) want(true);
+              if (event.detail <= 1) {
+                want(true);
+              }
+
               return;
             }
+
             setCreating(true);
-            if (leaving.current) setRound((n) => n + 1);
+
+            if (leaving.current) {
+              setRound((n) => n + 1);
+            }
+
             leaving.current = false;
           }}
         />
@@ -419,6 +529,7 @@ export function SchemaList({
       <div data-testid="schema-list" className="flex flex-col gap-1.5">
         {rows.map((schema, at) => {
           const active = schema.id === activeId;
+
           if (schema.id === renaming?.entry.id) {
             return (
               <NameEditor
@@ -428,8 +539,12 @@ export function SchemaList({
                 otherNames={rows.filter((other) => other.id !== schema.id).map((o) => o.name)}
                 onSubmit={async (name) => {
                   const ok = (await onRename(schema.id, name)) !== false;
+
                   // the user may have moved on to another row while the write ran
-                  if (ok) closeName(schema.id);
+                  if (ok) {
+                    closeName(schema.id);
+                  }
+
                   return ok;
                 }}
                 onCancel={() => {
@@ -439,6 +554,7 @@ export function SchemaList({
               />
             );
           }
+
           return (
             <div
               key={schema.id}
@@ -451,8 +567,9 @@ export function SchemaList({
               )}
               // cleanup зовётся до удаления узла: фокус ещё в нём
               ref={(el) => () => {
-                if (el?.contains(document.activeElement))
+                if (el?.contains(document.activeElement)) {
                   rowLeft(el, schema.id, neighbours(rows, schema.id));
+                }
               }}
             >
               <ListItem
@@ -508,15 +625,24 @@ export function SchemaList({
               leaving.current = false;
               setSentOver(new Set(schemas.map((schema) => schema.id)));
               const ok = (await onCreate(name)) !== false;
+
               setSentOver(null);
               // not under a window: the field would lose the focus to it and write its suggested name
               const more = wanted.current && !isOverlayOpen();
+
               want(false);
+
               if (more) {
                 // after a failure the field that is still there stays; a closed one gives way to a new one
                 setCreating(true);
-                if (ok) setRound((n) => n + 1);
-              } else if (ok) setCreating(false);
+
+                if (ok) {
+                  setRound((n) => n + 1);
+                }
+              } else if (ok) {
+                setCreating(false);
+              }
+
               return ok;
             }}
             onCancel={() => setCreating(false)}

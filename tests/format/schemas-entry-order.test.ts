@@ -36,6 +36,7 @@ const entryText = (lines: string[]) =>
 describe('порядок ключей элемента schemas в project.json', () => {
   it('updatedAt пишется среди незнакомых ключей по кодовым единицам, а не четвёртым', () => {
     const text = wrap({ zz: 3, updatedAt: 't', alpha: 1, name: 'n', file: 'f', id: 'i', Upd: 2 });
+
     expect(text).toBe(
       entryText([
         '"id": "i",',
@@ -52,6 +53,7 @@ describe('порядок ключей элемента schemas в project.json',
   it('порядок входа не влияет: обратный порядок ключей даёт те же байты', () => {
     const a = wrap({ id: 'i', file: 'f', name: 'n', updatedAt: 't', alpha: 1 });
     const b = wrap({ alpha: 1, updatedAt: 't', name: 'n', file: 'f', id: 'i' });
+
     expect(b).toBe(a);
     expect(a).toBe(
       entryText(['"id": "i",', '"file": "f",', '"name": "n",', '"alpha": 1,', '"updatedAt": "t"']),
@@ -60,6 +62,7 @@ describe('порядок ключей элемента schemas в project.json',
 
   it('без незнакомых ключей updatedAt остаётся последним', () => {
     const text = wrap({ updatedAt: 't', name: 'n', file: 'f', id: 'i' });
+
     expect(text).toBe(
       entryText(['"id": "i",', '"file": "f",', '"name": "n",', '"updatedAt": "t"']),
     );

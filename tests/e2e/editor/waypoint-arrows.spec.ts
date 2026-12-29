@@ -50,7 +50,10 @@ const redo = (page: Page) => page.keyboard.press('ControlOrMeta+Shift+z');
 
 /** Одно нажатие и `repeats` повторов той же клавиши, потом отпускание. */
 async function hold(page: Page, key: string, repeats: number): Promise<void> {
-  for (let i = 0; i <= repeats; i++) await page.keyboard.down(key);
+  for (let i = 0; i <= repeats; i++) {
+    await page.keyboard.down(key);
+  }
+
   await page.keyboard.up(key);
 }
 
@@ -81,6 +84,7 @@ test('SSD-195 S-1: удержанная стрелка отменяется од
   await tabToHandle(page, 'Renamed');
   await page.evaluate(() => {
     const seen: boolean[] = [];
+
     Object.assign(window, { seenRepeats: seen });
     window.addEventListener('keydown', (e) => e.key === 'ArrowRight' && seen.push(e.repeat), true);
   });
@@ -94,14 +98,19 @@ test('SSD-195 S-1: удержанная стрелка отменяется од
   // всё, что появляется в живых областях от отмены серии (SSD-808: сообщение не больше одного раза)
   await page.evaluate(() => {
     const said: string[] = [];
+
     Object.assign(window, { said });
     const live = '[aria-live], [role=status], [role=alert], [role=log]';
+
     new MutationObserver((records) => {
       for (const record of records) {
         const node = record.target.nodeType === 1 ? record.target : record.target.parentNode;
         const region = (node as Element | null)?.closest(live);
         const text = region?.textContent?.trim();
-        if (text) said.push(text);
+
+        if (text) {
+          said.push(text);
+        }
       }
     }).observe(document.body, { subtree: true, childList: true, characterData: true });
   });
@@ -111,11 +120,13 @@ test('SSD-195 S-1: удержанная стрелка отменяется од
   await expect(tid(page, 'btn-redo')).toBeEnabled();
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))));
   const said = await page.evaluate(() => (window as unknown as { said: string[] }).said);
+
   // вид схемы об отмене изломов не объявляет: ни одного сообщения, значит и не дважды
   expect(said, `объявлено: ${JSON.stringify(said)}`).toEqual([]);
   // контроль: тот же наблюдатель видит сообщение живой области, если оно есть
   await page.evaluate(() => {
     const region = document.createElement('div');
+
     region.setAttribute('role', 'status');
     document.body.append(region);
     region.append('control');
@@ -190,11 +201,13 @@ test('SSD-195 с SSD-837: лист стал занят посреди удерж
   await setDelay(page, 700);
   await failNextWrite(page);
   const row = tid(page, 'schema-item').first();
+
   await row.hover();
   await row.getByRole('button', { name: 'Rename' }).click();
   await page.getByRole('textbox', { name: 'Diagram name' }).fill('Other');
   await page.keyboard.press('Enter');
   const busy = page.locator('[inert] [data-testid=canvas]');
+
   await expect(busy).toHaveCount(1);
   await hold(page, 'ArrowRight', 4);
   await expect(busy).toHaveCount(1);
@@ -202,7 +215,11 @@ test('SSD-195 с SSD-837: лист стал занят посреди удерж
   await setDelay(page, 0);
   await expect(canvasOf(page)).toBeVisible();
   const field = page.getByRole('textbox', { name: 'Diagram name' });
-  if ((await field.count()) > 0) await field.press('Escape');
+
+  if ((await field.count()) > 0) {
+    await field.press('Escape');
+  }
+
   await expectBend(page, 0, 252);
   await undo(page);
   await expectBend(page, 0, 228);

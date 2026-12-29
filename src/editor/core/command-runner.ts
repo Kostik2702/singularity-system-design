@@ -15,7 +15,11 @@ export function createCommandRunner(
 ): CommandRunner {
   return (command, options) => {
     const result = options === undefined ? dispatch(command) : dispatch(command, options);
-    if (!result.ok) onRejected(result.error);
+
+    if (!result.ok) {
+      onRejected(result.error);
+    }
+
     return result.ok;
   };
 }

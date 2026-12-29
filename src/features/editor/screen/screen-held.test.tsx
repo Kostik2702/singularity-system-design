@@ -13,6 +13,7 @@ import { EditorScreen } from './editor-screen';
 
 vi.mock('../../../canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../canvas')>();
+
   return {
     ...original,
     Canvas: () => <div data-testid="canvas" />,
@@ -26,19 +27,30 @@ afterEach(cleanup);
 async function project() {
   const storage = new ScriptedStorage(new MemoryStorage());
   const created = await createProject(storage, '/p', 'Chat');
-  if (!created.ok) throw new Error('setup');
+
+  if (!created.ok) {
+    throw new Error('setup');
+  }
+
   let value: Project = created.value;
+
   for (const name of ['Xray', 'Alpha']) {
     const next = await createSchema(storage, value, name);
-    if (!next.ok) throw new Error('setup');
+
+    if (!next.ok) {
+      throw new Error('setup');
+    }
+
     value = next.value.project;
   }
+
   return { storage, project: value };
 }
 
 function show({ storage, project }: { storage: ScriptedStorage; project: Project }) {
   const onBack = vi.fn();
   const setUnsavedWork = vi.fn<(work: UnsavedWork | null) => void>();
+
   render(
     <StrictMode>
       <AppContextProvider value={fakeAppContext({ storage, setUnsavedWork })}>
@@ -47,13 +59,16 @@ function show({ storage, project }: { storage: ScriptedStorage; project: Project
     </StrictMode>,
   );
   const work = () => setUnsavedWork.mock.calls.filter(([w]) => w !== null).at(-1)![0]!;
+
   return { onBack, work, user: userEvent.setup() };
 }
 
 async function open() {
   const world = await project();
   const view = show(world);
+
   await screen.findByTestId('title-block');
+
   return { ...world, ...view };
 }
 
@@ -72,15 +87,19 @@ type World = Awaited<ReturnType<typeof open>>;
 /** "+", Enter, with the write of `project.json` held: "Diagram 3" is being created. */
 async function creating({ storage, user }: World) {
   const write = holdManifest(storage);
+
   await user.click(screen.getByTestId('create-schema'));
   await user.keyboard('{Enter}');
   await act(() => write.reached);
+
   return write;
 }
+
 const release = async (write: { release(): void }) => {
   await act(async () => write.release());
   await settle();
 };
+
 const plus = (world: World) => world.user.click(screen.getByTestId('create-schema'));
 const pencil = (world: World, name: string) =>
   world.user.click(within(row(name)).getByRole('button', { name: 'Rename' }));
@@ -93,6 +112,7 @@ describe('begun over the open schema during a creation (SSD-905)', () => {
   it('a name field stays with its letters, the new schema waits in the list', async () => {
     const world = await open();
     const write = await creating(world);
+
     await pencil(world, 'Alpha');
     await world.user.keyboard('New');
     await release(write);
@@ -106,6 +126,7 @@ describe('begun over the open schema during a creation (SSD-905)', () => {
   it('the delete question stays', async () => {
     const world = await open();
     const write = await creating(world);
+
     await trash(world, 'Alpha');
     await release(write);
 
@@ -119,6 +140,7 @@ describe('begun over the open schema during a creation (SSD-905)', () => {
   it('the export window keeps the schema', async () => {
     const world = await open();
     const write = await creating(world);
+
     await world.user.click(screen.getByTestId('btn-export'));
     await release(write);
     await screen.findByTestId('export-dialog');
@@ -131,6 +153,7 @@ describe('begun over the open schema during a creation (SSD-905)', () => {
   it('a deletion that ran takes the focus neither from a name field', async () => {
     const world = await open();
     const write = await creating(world);
+
     await trash(world, 'Alpha');
     await confirmDelete(world);
     await pencil(world, 'Xray');
@@ -148,6 +171,7 @@ describe('the second "+" during a creation (SSD-905)', () => {
   it('its field opens once the new schema is in the list, over the open one', async () => {
     const world = await open();
     const write = await creating(world);
+
     await plus(world);
     await release(write);
 
@@ -164,6 +188,7 @@ describe('the second "+" during a creation (SSD-905)', () => {
   it('forgotten for a name field begun after it', async () => {
     const world = await open();
     const write = await creating(world);
+
     await plus(world);
     await pencil(world, 'Alpha');
     await world.user.keyboard('New');
@@ -176,6 +201,7 @@ describe('the second "+" during a creation (SSD-905)', () => {
   it('forgotten for a delete question begun after it', async () => {
     const world = await open();
     const write = await creating(world);
+
     await plus(world);
     await trash(world, 'Alpha');
     await world.user.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -188,6 +214,7 @@ describe('the second "+" during a creation (SSD-905)', () => {
   it('forgotten for "Export", also closed before the end', async () => {
     const world = await open();
     const write = await creating(world);
+
     await plus(world);
     await world.user.click(screen.getByTestId('btn-export'));
     await screen.findByTestId('export-dialog');
@@ -201,6 +228,7 @@ describe('the second "+" during a creation (SSD-905)', () => {
   it('forgotten for a row chosen after it', async () => {
     const world = await open();
     const write = await creating(world);
+
     await plus(world);
     await world.user.click(within(row('Alpha')).getByText('Alpha'));
     await release(write);
@@ -212,6 +240,7 @@ describe('the second "+" during a creation (SSD-905)', () => {
   it('forgotten for the way to the projects', async () => {
     const world = await open();
     const write = await creating(world);
+
     await plus(world);
     await world.user.click(screen.getByTestId('btn-back'));
     await release(write);
@@ -223,8 +252,10 @@ describe('the second "+" during a creation (SSD-905)', () => {
   it('not opened under a window of the application: it would write its suggested name', async () => {
     const world = await open();
     const write = await creating(world);
+
     await plus(world);
     const settings = document.body.appendChild(document.createElement('div'));
+
     settings.setAttribute('role', 'dialog');
     await release(write);
 
@@ -235,9 +266,11 @@ describe('the second "+" during a creation (SSD-905)', () => {
   it('forgotten at the close of the window: its question would make the field write', async () => {
     const world = await open();
     const write = await creating(world);
+
     await plus(world);
     // the order of the guard of the window (close-guard.ts)
     let flushed!: Promise<void>;
+
     act(() => {
       world.work().holdDrafts!();
       flushed = world.work().flush();
@@ -246,8 +279,10 @@ describe('the second "+" during a creation (SSD-905)', () => {
     await act(() => flushed);
     // a window takes the focus as it comes up: a field left under it writes its suggested name
     const question = document.body.appendChild(document.createElement('div'));
+
     question.setAttribute('role', 'dialog');
     const answer = question.appendChild(document.createElement('button'));
+
     act(() => answer.focus());
     await settle();
     question.remove();
@@ -259,6 +294,7 @@ describe('the second "+" during a creation (SSD-905)', () => {
   it('the second click of a double one is not a second "+" (G-35)', async () => {
     const world = await open();
     const write = holdManifest(world.storage);
+
     await world.user.dblClick(screen.getByTestId('create-schema'));
     await act(() => write.reached);
     await release(write);
@@ -271,15 +307,18 @@ describe('the second "+" during a creation (SSD-905)', () => {
   const failing = async (world: World) => {
     world.storage.failOn('writeText', (path) => path.includes('/schemas/'), 1, new Error('full'));
     const read = world.storage.hold('readText', (path) => path.endsWith('/project.json'));
+
     await plus(world);
     await world.user.keyboard('{Enter}');
     await act(() => read.reached);
+
     return read;
   };
 
   it('a failed creation: the first field stays with its name, no second one', async () => {
     const world = await open();
     const read = await failing(world);
+
     await plus(world);
     await release(read);
 
@@ -291,6 +330,7 @@ describe('the second "+" during a creation (SSD-905)', () => {
   it('a failed creation whose field a pencil closed: a new field', async () => {
     const world = await open();
     const read = await failing(world);
+
     await pencil(world, 'Alpha');
     await plus(world);
     await release(read);
@@ -309,9 +349,11 @@ describe('the screen with no open schema (SSD-905, G-16)', () => {
     // StrictMode starts the session twice: both reads of the first schema wait
     const [first, second] = [hold(), hold()];
     const view = { ...world, ...show(world) };
+
     await screen.findByTestId('create-schema');
     await act(() => first.reached);
     const write = await creating(view);
+
     await pencil(view, 'Xray');
     await release(write);
 

@@ -56,6 +56,7 @@ describe('импорт модуля', () => {
     vi.resetModules();
     mockNavigator(['ru-RU']);
     const fresh = await import('./index');
+
     expect(fresh.i18n.isInitialized).toBe(true);
     expect(fresh.i18n.t('common.save')).toBe('Save');
     await fresh.setLanguage(fresh.detectLanguage(), fresh.STARTUP_LIMIT_MS);
@@ -91,6 +92,7 @@ describe('initI18n / setLanguage', () => {
       ru: ['Сохранить', 'Отмена', 'Удалить', 'Готово'],
       uk: ['Зберегти', 'Скасувати', 'Видалити', 'Готово'],
     } as const;
+
     for (const lang of ['en', 'ru', 'uk'] as const) {
       initI18n(lang);
       expect([
@@ -147,12 +149,14 @@ describe('формы числительных', () => {
   for (const lang of ['en', 'ru', 'uk'] as const) {
     it(`узлы, ${lang}`, () => {
       initI18n(lang);
+
       for (const [n, text] of Object.entries(nodes[lang])) {
         expect(i18n.t('count.nodes', { count: Number(n) }), `${lang} ${n}`).toBe(text);
       }
     });
     it(`связи, ${lang}`, () => {
       initI18n(lang);
+
       for (const [n, text] of Object.entries(edges[lang])) {
         expect(i18n.t('count.edges', { count: Number(n) }), `${lang} ${n}`).toBe(text);
       }
@@ -186,6 +190,7 @@ describe('псевдоязык ?lang=qps', () => {
   it('оборачивает каждую переведённую строку, не только избранные', () => {
     setUrl('?lang=qps');
     initI18n('en');
+
     for (const key of ['common.save', 'common.cancel', 'common.delete', 'common.done'] as const) {
       expect(i18n.t(key)).toMatch(/^⟦.+⟧$/);
     }
@@ -210,6 +215,7 @@ describe('<html lang>', () => {
   it('следует языку интерфейса: старт и каждая смена', async () => {
     initI18n('ru');
     expect(document.documentElement.lang).toBe('ru');
+
     for (const lang of ['uk', 'en', 'ru'] as const) {
       await setLanguage(lang);
       expect(document.documentElement.lang).toBe(lang);
@@ -230,6 +236,7 @@ describe('<html lang>', () => {
     vi.resetModules();
     mockNavigator(['ru-RU']);
     const fresh = await import('./index');
+
     expect(document.documentElement.lang).toBe('en');
     await fresh.setLanguage(fresh.detectLanguage(), fresh.STARTUP_LIMIT_MS);
     expect(document.documentElement.lang).toBe('ru');

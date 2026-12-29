@@ -38,6 +38,7 @@ export function contractsFileOf(schemaFile: string): string {
   const stem = schemaFile.endsWith(SCHEMA_EXTENSION)
     ? schemaFile.slice(0, -SCHEMA_EXTENSION.length)
     : schemaFile;
+
   return `${stem}${CONTRACTS_SUFFIX}`;
 }
 
@@ -46,9 +47,13 @@ export function contractsFileOf(schemaFile: string): string {
  * recognised without case, as `pathKey` compares names: a new schema errs to the side of avoiding more.
  */
 export function isReservedContractsName(fileName: string): boolean {
-  if (fileName.endsWith(CONTRACTS_SUFFIX)) return true;
+  if (fileName.endsWith(CONTRACTS_SUFFIX)) {
+    return true;
+  }
+
   const key = pathKey(fileName);
   const at = key.lastIndexOf(CONTRACTS_INFIX);
+
   return at >= 0 && isAsideTailKey(key.slice(at + CONTRACTS_INFIX.length));
 }
 
@@ -77,10 +82,12 @@ export const pathKey = (path: string): string => foldOnce(foldOnce(path));
  */
 export function heldBySchema(schemas: readonly { file: string }[]): (path: string) => boolean {
   const held = new Set<string>();
+
   for (const entry of schemas) {
     held.add(pathKey(entry.file));
     held.add(pathKey(contractsFileOf(entry.file)));
   }
+
   return (path) => held.has(pathKey(path));
 }
 
@@ -96,12 +103,17 @@ function* stemsNotHeld(
   const held = heldBySchema(schemas);
   const names = new Set(schemas.map((entry) => pathKey(entry.file.split('/').pop() ?? '')));
   const offered = new Set(taken.map((stem) => `${stem}${SCHEMA_EXTENSION}`.toLowerCase()));
+
   for (;;) {
     const stem = uniqueName(base, SCHEMA_EXTENSION, offered);
     const file = `${stem}${SCHEMA_EXTENSION}`;
+
     offered.add(file.toLowerCase());
     const path = `${SCHEMAS_DIR}/${file}`;
-    if (!names.has(pathKey(file)) && !held(path) && !held(contractsFileOf(path))) yield stem;
+
+    if (!names.has(pathKey(file)) && !held(path) && !held(contractsFileOf(path))) {
+      yield stem;
+    }
   }
 }
 
@@ -117,13 +129,16 @@ export function freeSchemaStem(
 ): string {
   const taken = new Set(onDisk.map((entry) => pathKey(entry.name)));
   const stems = stemsNotHeld(base, schemas);
+
   for (;;) {
     const stem = stems.next().value;
+
     if (
       !taken.has(pathKey(`${stem}${SCHEMA_EXTENSION}`)) &&
       !taken.has(pathKey(`${stem}${CONTRACTS_SUFFIX}`))
-    )
+    ) {
       return stem;
+    }
   }
 }
 
@@ -141,7 +156,11 @@ function sameFileAsLive(
   schemas: readonly { file: string }[],
 ): (path: string) => Promise<boolean> {
   const fileId = adapter.fileId?.bind(adapter);
-  if (fileId === undefined) return () => Promise.resolve(false);
+
+  if (fileId === undefined) {
+    return () => Promise.resolve(false);
+  }
+
   const idOf = async (path: string): Promise<string | null> => {
     try {
       return await fileId(path);
@@ -149,21 +168,34 @@ function sameFileAsLive(
       return null;
     }
   };
+
   const collectLive = async (): Promise<Set<string>> => {
     const ids = new Set<string>();
+
     for (const entry of schemas) {
       for (const file of [entry.file, contractsFileOf(entry.file)]) {
         const id = await idOf(adapter.join(dir, file));
-        if (id !== null) ids.add(id);
+
+        if (id !== null) {
+          ids.add(id);
+        }
       }
     }
+
     return ids;
   };
+
   let live: Promise<Set<string>> | undefined;
+
   return async (path) => {
     const id = await idOf(path);
-    if (id === null) return false;
+
+    if (id === null) {
+      return false;
+    }
+
     live ??= collectLive();
+
     return (await live).has(id);
   };
 }
@@ -188,9 +220,11 @@ interface OwnerKeys {
  */
 export function keysOf(bytes: Uint8Array): OwnerKeys {
   const text = (value: unknown): string => (typeof value === 'string' ? value : '');
+
   try {
     const json = JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown> | null;
     const version = json?.formatVersion;
+
     return {
       id: text(json?.id),
       schemaId: text(json?.schemaId),
@@ -224,7 +258,11 @@ export function otherFileIn(
   schemaId: string,
 ): { id: string; name: string } | null {
   const { id, schemaId: contractsOf, name } = keysOf(bytes);
-  if (namesOwner(id)) return id === schemaId ? null : { id, name };
+
+  if (namesOwner(id)) {
+    return id === schemaId ? null : { id, name };
+  }
+
   return id === '' && namesOwner(contractsOf) ? { id: '', name: '' } : null;
 }
 
@@ -239,7 +277,11 @@ export type SchemaOwner =
 /** `SchemaOwner` of the bytes of a schema file that was read already. */
 export function schemaOwnerOf(bytes: Uint8Array, schemaId: string): SchemaOwner {
   const { id, newer } = keysOf(bytes);
-  if (id === schemaId) return { kind: newer ? 'newer' : 'own' };
+
+  if (id === schemaId) {
+    return { kind: newer ? 'newer' : 'own' };
+  }
+
   return namesOwner(id) ? { kind: 'foreign', id } : { kind: 'unknown' };
 }
 
@@ -250,7 +292,11 @@ export async function schemaFileOwner(
   schemaId: string,
 ): Promise<ProjectResult<SchemaOwner>> {
   const read = await attempt(path, () => adapter.readBytes(path));
-  if (read.ok) return ok(schemaOwnerOf(read.value, schemaId));
+
+  if (read.ok) {
+    return ok(schemaOwnerOf(read.value, schemaId));
+  }
+
   return read.error.code === 'not_found' ? ok({ kind: 'absent' }) : read;
 }
 
@@ -266,9 +312,17 @@ export async function removeIfOwnedBy(
   schemaId: string,
 ): Promise<boolean> {
   const read = await attempt(path, () => adapter.readBytes(path));
-  if (!read.ok) return read.error.code !== 'not_found';
-  if (keysOf(read.value)[key] !== schemaId) return false;
+
+  if (!read.ok) {
+    return read.error.code !== 'not_found';
+  }
+
+  if (keysOf(read.value)[key] !== schemaId) {
+    return false;
+  }
+
   const removed = await attempt(path, () => adapter.remove(path));
+
   return !removed.ok && removed.error.code !== 'not_found';
 }
 
@@ -281,7 +335,11 @@ async function contractsLeaveName(
   schemaId: string,
 ): Promise<boolean> {
   const read = await attempt(path, () => adapter.readBytes(path));
-  if (!read.ok) return read.error.code === 'not_found';
+
+  if (!read.ok) {
+    return read.error.code === 'not_found';
+  }
+
   return keysOf(read.value).schemaId === schemaId;
 }
 
@@ -294,7 +352,11 @@ export async function ownerOfCandidate(
 ): Promise<ProjectResult<SchemaOwner>> {
   const path = adapter.join(dir, file);
   const owner = await schemaFileOwner(adapter, path, schemaId);
-  if (owner.ok && owner.value.kind === 'newer') return fail({ code: 'newer_version', path });
+
+  if (owner.ok && owner.value.kind === 'newer') {
+    return fail({ code: 'newer_version', path });
+  }
+
   return owner;
 }
 
@@ -311,6 +373,7 @@ export const ownerTitle = ({ name, file }: { name: string; file: string }): stri
  */
 export function nameToRestore(own: string, at: string): string {
   const folder = (file: string) => file.slice(0, file.lastIndexOf('/') + 1);
+
   return folder(own) === folder(at) ? own.slice(folder(own).length) : own;
 }
 
@@ -333,12 +396,15 @@ export function fileByOwnId(
 ): string {
   const own = ownPart(id);
   const base = stemOf(file).replace(/^-+/, '') || 'schema';
+
   for (let n = 1; ; n += 1) {
     const tail = `-${own}${n === 1 ? '' : `-${n}`}`;
     const name = `${base.slice(0, 60 - tail.length)}${tail}`;
     const stem = uniqueName(name, SCHEMA_EXTENSION, new Set());
-    if (stemsNotHeld(stem, schemas).next().value === stem)
+
+    if (stemsNotHeld(stem, schemas).next().value === stem) {
       return `${SCHEMAS_DIR}/${stem}${SCHEMA_EXTENSION}`;
+    }
   }
 }
 
@@ -357,22 +423,35 @@ export async function nextFreeFile(
 ): Promise<ProjectResult<string>> {
   const schemasDir = adapter.join(dir, SCHEMAS_DIR);
   const listed = await attempt(schemasDir, () => adapter.list(schemasDir));
-  if (!listed.ok) return listed;
+
+  if (!listed.ok) {
+    return listed;
+  }
+
   const onDisk = new Set(listed.value.map((entry) => pathKey(entry.name)));
   const base = stemOf(previous);
   const stems = stemsNotHeld(base, schemas, [base]);
+
   for (;;) {
     const stem = stems.next().value;
     const file = `${SCHEMAS_DIR}/${stem}${SCHEMA_EXTENSION}`;
+
     if (onDisk.has(pathKey(`${stem}${SCHEMA_EXTENSION}`))) {
       const owner = await ownerOfCandidate(adapter, dir, file, schemaId);
-      if (!owner.ok) return owner;
-      if (owner.value.kind === 'own') return ok(file);
+
+      if (!owner.ok) {
+        return owner;
+      }
+
+      if (owner.value.kind === 'own') {
+        return ok(file);
+      }
     } else if (
       !onDisk.has(pathKey(`${stem}${CONTRACTS_SUFFIX}`)) ||
       (await contractsLeaveName(adapter, adapter.join(dir, contractsFileOf(file)), schemaId))
-    )
+    ) {
       return ok(file);
+    }
   }
 }
 
@@ -392,7 +471,11 @@ export async function stillHolds(
   text: string,
 ): Promise<boolean> {
   const read = await attempt(path, () => adapter.readBytes(path));
-  if (!read.ok) return read.error.code !== 'not_found';
+
+  if (!read.ok) {
+    return read.error.code !== 'not_found';
+  }
+
   return new TextDecoder().decode(read.value) === text;
 }
 
@@ -411,18 +494,29 @@ export async function freeFileFor(
   schemaId: string,
 ): Promise<ProjectResult<{ file: string; own: boolean }>> {
   const owner = await ownerOfCandidate(adapter, dir, previous, schemaId);
-  if (!owner.ok) return owner;
+
+  if (!owner.ok) {
+    return owner;
+  }
+
   const held = heldBySchema(schemas);
+
   if (!held(previous)) {
-    if (owner.value.kind === 'own') return ok({ file: previous, own: true });
+    if (owner.value.kind === 'own') {
+      return ok({ file: previous, own: true });
+    }
+
     if (
       owner.value.kind === 'absent' &&
       !held(contractsFileOf(previous)) &&
       (await contractsLeaveName(adapter, adapter.join(dir, contractsFileOf(previous)), schemaId))
-    )
+    ) {
       return ok({ file: previous, own: false });
+    }
   }
+
   const free = await nextFreeFile(adapter, dir, previous, schemas, schemaId);
+
   return free.ok ? ok({ file: free.value, own: false }) : free;
 }
 
@@ -442,14 +536,27 @@ function staysAfterDeletion(
   const isLive = (keys: OwnerKeys): boolean => liveIds.has(keys.id) || liveIds.has(keys.schemaId);
   // The id of the deleted schema tells the owner even with U+FFFD in it.
   const isKnown = (key: string): boolean => key === deletedId || namesOwner(key);
+
   // Not read: it stays, and says nothing about the other file.
-  if (file === null) return true;
+  if (file === null) {
+    return true;
+  }
+
   // Contracts of another schema, in the project or not: their `schemaId` alone says so.
-  if (key === 'schemaId' && namesOwner(file.schemaId) && file.schemaId !== deletedId) return true;
+  if (key === 'schemaId' && namesOwner(file.schemaId) && file.schemaId !== deletedId) {
+    return true;
+  }
+
   // Of a live schema, by either key, whatever the second key says.
-  if (isLive(file)) return true;
+  if (isLive(file)) {
+    return true;
+  }
+
   // Of a known owner that is not live: the deleted schema, or one that is not in the project.
-  if (isKnown(file.id) || isKnown(file.schemaId)) return false;
+  if (isKnown(file.id) || isKnown(file.schemaId)) {
+    return false;
+  }
+
   // Does not say whose it is: the name decides, unless the other file shows that the name lies (the two moved together).
   return other !== null && isLive(other);
 }
@@ -478,11 +585,14 @@ export async function removeFilesOfDeleted(
   const read = async (file: string) => {
     const path = adapter.join(remaining.dir, file);
     const skipped = held(file) || (await sameFile(path));
+
     return { path, keys: skipped ? null : await ownerKeysIn(adapter, path) };
   };
+
   const schema = await read(schemaFile);
   const contracts = await read(contractsFileOf(schemaFile));
   const liveIds = new Set(schemas.map((entry) => entry.id));
+
   for (const [file, other, key] of [
     [schema, contracts, 'id'],
     [contracts, schema, 'schemaId'],
@@ -490,10 +600,16 @@ export async function removeFilesOfDeleted(
     const stays = ownOnly
       ? file.keys?.[key] !== deletedId
       : staysAfterDeletion(file.keys, key, other.keys, liveIds, deletedId);
-    if (stays) continue;
+
+    if (stays) {
+      continue;
+    }
+
     await attempt(file.path, () => adapter.remove(file.path));
   }
+
   // by `id`, the key of a schema file; a live one is left by either rule above
   const inside = schema.keys?.id;
+
   return inside !== undefined && liveIds.has(inside) ? inside : undefined;
 }

@@ -21,10 +21,13 @@ const fake = vi.hoisted(() => ({
 
 const factory = () => {
   fake.loads += 1;
+
   if (fake.failNext) {
     fake.failNext = false;
+
     throw new Error('chunk failed');
   }
+
   return {
     createSessionContracts: (): SessionContractsParts => {
       const enter = vi.fn(() => Promise.resolve());
@@ -39,7 +42,9 @@ const factory = () => {
         Promise.resolve(run({ kind: 'ready' })),
       );
       const write = vi.fn(() => Promise.resolve());
+
       fake.made.push({ enter, leave, startOver, readForExport, withContracts, write });
+
       return {
         contracts: {
           enter,
@@ -76,6 +81,7 @@ afterEach(() => vi.doUnmock('./session-contracts'));
 describe('createLazySessionContracts', () => {
   it('loads nothing when it is made, nor on a leave that never entered', () => {
     const { contracts } = createLazySessionContracts(options);
+
     contracts.leave();
     expect(fake.loads).toBe(0);
     expect(fake.made).toHaveLength(0);
@@ -90,6 +96,7 @@ describe('createLazySessionContracts', () => {
     ['withContracts', (c: SessionContractsParts) => c.contracts.withContracts(() => 1)],
   ])('%s loads the chunk and makes the session part once', async (_name, call) => {
     const parts = createLazySessionContracts(options);
+
     await call(parts);
     await call(parts);
     expect(fake.loads).toBe(1);
@@ -100,6 +107,7 @@ describe('createLazySessionContracts', () => {
     const { contracts } = createLazySessionContracts(options);
     const first = contracts.enter();
     const second = contracts.enter();
+
     expect(first).toBe(second);
     await first;
     expect(fake.made[0]!.enter).toHaveBeenCalledTimes(1);
@@ -108,6 +116,7 @@ describe('createLazySessionContracts', () => {
   it('a leave while the code is loading cancels the entry: the session part is never entered', async () => {
     const { contracts } = createLazySessionContracts(options);
     const entering = contracts.enter();
+
     contracts.leave();
     await entering;
     expect(fake.made[0]!.enter).not.toHaveBeenCalled();
@@ -117,8 +126,10 @@ describe('createLazySessionContracts', () => {
   it('enter after a leave that cancelled enters; a leave after loading is passed on', async () => {
     const { contracts } = createLazySessionContracts(options);
     const cancelled = contracts.enter();
+
     contracts.leave();
     const again = contracts.enter();
+
     await Promise.all([cancelled, again]);
     expect(fake.made[0]!.enter).toHaveBeenCalledTimes(1);
     contracts.leave();
@@ -128,6 +139,7 @@ describe('createLazySessionContracts', () => {
   it('a failed chunk rejects the call and the next call tries again', async () => {
     fake.failNext = true;
     const { contracts } = createLazySessionContracts(options);
+
     await expect(contracts.enter()).rejects.toThrow();
     await expect(contracts.enter()).resolves.toBeUndefined();
     expect(fake.loads).toBe(2);
@@ -136,8 +148,10 @@ describe('createLazySessionContracts', () => {
   it('once the code is loaded, write, startOver and readForExport reach the session part in the same tick', async () => {
     // an operation that starts in the same task as another one is queued in the order it started (the queue's contract)
     const parts = createLazySessionContracts(options);
+
     await parts.contracts.enter();
     const [made] = fake.made;
+
     void parts.write(doc);
     expect(made!.write).toHaveBeenCalledTimes(1);
     void parts.contracts.startOver();
@@ -149,6 +163,7 @@ describe('createLazySessionContracts', () => {
   it('before the code is loaded, write waits for it and is not lost', async () => {
     const parts = createLazySessionContracts(options);
     const writing = parts.write(doc);
+
     expect(fake.made).toHaveLength(0);
     await writing;
     expect(fake.made[0]!.write).toHaveBeenCalledWith(doc);
@@ -170,6 +185,7 @@ describe('readForExport when a chunk does not come', () => {
   it('the chunk of the session part: an io error with the path of C, not an exception; the next call works', async () => {
     fake.failNext = true;
     const { contracts } = createLazySessionContracts(exportOptions);
+
     await expect(contracts.readForExport()).resolves.toEqual({
       ok: false,
       error: { code: 'io', path: '/p/s.contracts.json' },
@@ -180,6 +196,7 @@ describe('readForExport when a chunk does not come', () => {
 
   it('the chunk of the storage (the session part rejects): the same io error', async () => {
     const { contracts } = createLazySessionContracts(exportOptions);
+
     await contracts.enter();
     fake.exportRejects = true;
     await expect(contracts.readForExport()).resolves.toEqual({
@@ -190,6 +207,7 @@ describe('readForExport when a chunk does not come', () => {
 
   it('a read that works is passed on as it is', async () => {
     const { contracts } = createLazySessionContracts(exportOptions);
+
     await expect(contracts.readForExport()).resolves.toEqual({ ok: true, value: null });
   });
 });
@@ -199,6 +217,7 @@ describe('withContracts', () => {
     fake.failNext = true;
     const { contracts } = createLazySessionContracts(options);
     const run = vi.fn(() => 'done');
+
     await expect(contracts.withContracts(run)).resolves.toBeNull();
     expect(run).not.toHaveBeenCalled();
     await expect(contracts.withContracts(run)).resolves.toBe('done');
@@ -207,6 +226,7 @@ describe('withContracts', () => {
 
   it('the result of run is passed on, and the loader is not an entry: enter is not called', async () => {
     const { contracts } = createLazySessionContracts(options);
+
     await expect(contracts.withContracts((phase) => phase.kind)).resolves.toBe('ready');
     expect(fake.made[0]!.withContracts).toHaveBeenCalledTimes(1);
     expect(fake.made[0]!.enter).not.toHaveBeenCalled();
@@ -215,6 +235,7 @@ describe('withContracts', () => {
   it('a leave while the code is loading does not cancel the loader', async () => {
     const { contracts } = createLazySessionContracts(options);
     const linked = contracts.withContracts(() => 'done');
+
     contracts.leave();
     await expect(linked).resolves.toBe('done');
     expect(fake.made[0]!.withContracts).toHaveBeenCalledTimes(1);
@@ -222,6 +243,7 @@ describe('withContracts', () => {
 
   it('an exception of the session part is not turned into null', async () => {
     const { contracts } = createLazySessionContracts(options);
+
     await contracts.enter();
     fake.made[0]!.withContracts.mockRejectedValueOnce(new Error('part failed'));
     await expect(contracts.withContracts(() => 1)).rejects.toThrow('part failed');
@@ -229,6 +251,7 @@ describe('withContracts', () => {
 
   it('once the code is loaded, the call reaches the session part in the same tick', async () => {
     const { contracts } = createLazySessionContracts(options);
+
     await contracts.enter();
     void contracts.withContracts(() => 1);
     expect(fake.made[0]!.withContracts).toHaveBeenCalledTimes(1);

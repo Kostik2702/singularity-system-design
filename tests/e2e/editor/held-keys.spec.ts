@@ -31,16 +31,19 @@ const drawn = (page: Page) =>
     () =>
       new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
   );
+
 async function press(page: Page, key: Key, times: number): Promise<void> {
   for (let i = 0; i < times; i++) {
     await page.keyboard.down(key);
     await drawn(page);
   }
 }
+
 /** Нажатие, `repeats` автоповторов, отпускание. Проверяет, что повторы до страницы дошли. */
 async function hold(page: Page, key: Key, repeats: number): Promise<void> {
   await page.evaluate(() => {
     const seen = { repeats: 0 };
+
     Object.assign(window, { __held: seen });
     window.addEventListener('keydown', (e) => e.repeat && seen.repeats++, true);
   });
@@ -50,6 +53,7 @@ async function hold(page: Page, key: Key, repeats: number): Promise<void> {
   const seen = await page.evaluate(
     () => (window as unknown as { __held: { repeats: number } }).__held.repeats,
   );
+
   expect(seen).toBe(repeats);
 }
 
@@ -57,14 +61,21 @@ async function hold(page: Page, key: Key, repeats: number): Promise<void> {
 async function countShown(page: Page, selector: string): Promise<() => Promise<number>> {
   await page.evaluate((sel) => {
     const seen = { shown: 0 };
+
     Object.assign(window, { __shown: seen });
     let there = document.querySelector(sel);
+
     new MutationObserver(() => {
       const now = document.querySelector(sel);
-      if (now !== null && now !== there) seen.shown++;
+
+      if (now !== null && now !== there) {
+        seen.shown++;
+      }
+
       there = now;
     }).observe(document, { childList: true, subtree: true });
   }, selector);
+
   return () =>
     page.evaluate(() => (window as unknown as { __shown: { shown: number } }).__shown.shown);
 }
@@ -79,10 +90,11 @@ test.describe('S-1: вопрос об удалении открыт один р�
     [false, 'Enter'],
     [true, 'Enter'],
     [false, ' '],
-  ] as const)
+  ] as const) {
     test(`${visited ? 'после контрактов' : 'без контрактов'}, ${nameOf(key)}`, async ({ page }) => {
       await openWorld(page, AUTH_WORLD);
       await createSchema(page, 'X');
+
       if (visited) {
         await schemaItem(page, FIRST_SCHEMA).click();
         await selectEdge(page, 'Web App', 'Auth Service');
@@ -92,7 +104,9 @@ test.describe('S-1: вопрос об удалении открыт один р�
         await schemaItem(page, 'X').click();
         await expect(schemaItem(page, 'X')).toHaveAttribute('data-active', 'true');
       }
+
       const shown = await countShown(page, '[role=dialog]');
+
       await trash(page, FIRST_SCHEMA).focus();
       await hold(page, key, 11);
       await expect(dialog(page)).toHaveCount(1);
@@ -104,6 +118,7 @@ test.describe('S-1: вопрос об удалении открыт один р�
       await expect(trash(page, FIRST_SCHEMA)).toBeFocused();
       await expect(tid(page, 'schema-item')).toHaveCount(2);
     });
+  }
 });
 
 test.describe('S-2: ответ на вопрос один', () => {
@@ -111,7 +126,7 @@ test.describe('S-2: ответ на вопрос один', () => {
     ['Cancel', 'Enter'],
     ['Delete', 'Enter'],
     ['Delete', ' '],
-  ] as const)
+  ] as const) {
     test(`«${name}», ${nameOf(key)}`, async ({ page }) => {
       await openWorld(page, AUTH_WORLD);
       await createSchema(page, 'B');
@@ -119,10 +134,12 @@ test.describe('S-2: ответ на вопрос один', () => {
       await trash(page, FIRST_SCHEMA).click();
       await button(dialog(page), name).focus();
       const shown = await countShown(page, '[role=dialog]');
+
       await hold(page, key, 11);
       await expect(dialog(page)).toHaveCount(0);
       expect(await shown()).toBe(0);
       await expect(schemaItem(page, 'X')).toHaveAttribute('data-active', 'true');
+
       if (name === 'Cancel') {
         await expect(tid(page, 'schema-item')).toHaveCount(3);
         await expect(trash(page, FIRST_SCHEMA)).toBeFocused();
@@ -136,6 +153,7 @@ test.describe('S-2: ответ на вопрос один', () => {
         await expect(schemaItem(page, 'B')).toHaveAttribute('data-active', 'true');
       }
     });
+  }
 });
 
 test.describe('S-3: удержание на том же элементе прежнее', () => {
@@ -150,16 +168,22 @@ test.describe('S-3: удержание на том же элементе пре�
     const places = await nodes(page).evaluateAll((els) =>
       els.map((el) => {
         const b = el.getBoundingClientRect();
+
         return `${Math.round(b.x)} ${Math.round(b.y)}`;
       }),
     );
+
     expect(new Set(places).size).toBe(8);
   });
 
   test('«Отменить»: три шага из трёх, фокус на кнопке', async ({ page }) => {
     await openEmptySheet(page);
     await cache(page).focus();
-    for (let i = 0; i < 3; i++) await page.keyboard.press('Enter');
+
+    for (let i = 0; i < 3; i++) {
+      await page.keyboard.press('Enter');
+    }
+
     await expect(nodes(page)).toHaveCount(3);
     await undo(page).focus();
     await press(page, 'Enter', 2);
@@ -174,6 +198,7 @@ test.describe('S-3: удержание на том же элементе пре�
     await openWorld(page, AUTH_WORLD);
     await nodes(page).filter({ hasText: 'Billing' }).click();
     const text = tid(page, 'inspector').getByRole('textbox', { name: 'Description' });
+
     expect(await text.evaluate((el) => el.tagName)).toBe('TEXTAREA');
     await text.focus();
     await hold(page, 'Enter', 5);
@@ -182,17 +207,19 @@ test.describe('S-3: удержание на том же элементе пре�
 });
 
 test.describe('S-4: список, открытый зажатой клавишей, ничего не выбирает', () => {
-  for (const key of ['Enter', ' '] as const)
-    for (const repeats of [11, 10])
+  for (const key of ['Enter', ' '] as const) {
+    for (const repeats of [11, 10]) {
       test(`${nameOf(key)}, повторов ${repeats}`, async ({ page }) => {
         await openWorld(page, AUTH_WORLD);
         await openSettings(page);
         const language = tid(page, 'settings-language');
+
         await language.click();
         await page.getByRole('option', { name: 'Русский' }).click();
         await expect(language).toHaveText('Русский');
         await language.focus();
         const shown = await countShown(page, '[role=listbox]');
+
         await hold(page, key, repeats);
         await expect(listbox(page)).toHaveCount(1);
         expect(await shown()).toBe(1);
@@ -202,6 +229,8 @@ test.describe('S-4: список, открытый зажатой клавише
         await expect(listbox(page)).toHaveCount(0);
         await expect(language).toHaveText('Українська');
       });
+    }
+  }
 });
 
 test.describe('S-6: экран сменился под зажатым Enter', () => {
@@ -273,6 +302,7 @@ test.describe('S-7: выключатель под зажатой клавише�
       open: async (page: Page) => {
         await openWorld(page, AUTH_WORLD);
         await setAutosave(page, false);
+
         return tid(page, 'autosave-switch');
       },
     },
@@ -282,6 +312,7 @@ test.describe('S-7: выключатель под зажатой клавише�
         await openWorld(page, AUTH_WORLD);
         await setAutosave(page, false);
         await openSettings(page);
+
         return tid(page, 'settings-autosave');
       },
     },
@@ -291,15 +322,21 @@ test.describe('S-7: выключатель под зажатой клавише�
         await page.goto('/?storage=session');
         await openSettings(page);
         const autosave = tid(page, 'settings-autosave');
-        if (await autosave.isChecked()) await autosave.click();
+
+        if (await autosave.isChecked()) {
+          await autosave.click();
+        }
+
         return autosave;
       },
     },
   ];
-  for (const { what, open } of PLACES)
-    for (const repeats of [11, 10])
+
+  for (const { what, open } of PLACES) {
+    for (const repeats of [11, 10]) {
       test(`${what}, Enter, повторов ${repeats}: одна запись настроек`, async ({ page }) => {
         const toggle = await open(page);
+
         await expect(toggle).not.toBeChecked();
         await toggle.focus();
         await page.evaluate(() => {
@@ -312,6 +349,7 @@ test.describe('S-7: выключатель под зажатой клавише�
         const saved = async () =>
           (JSON.parse((await fileText(page, '/settings.json')) ?? '{}') as { autosave?: boolean })
             .autosave;
+
         await expect.poll(saved).toBe(true);
         expect(await settingsWrites(page)).toBe(1);
         await page.keyboard.press('Enter');
@@ -319,11 +357,14 @@ test.describe('S-7: выключатель под зажатой клавише�
         await expect.poll(saved).toBe(false);
         expect(await settingsWrites(page)).toBe(1);
       });
+    }
+  }
 
-  for (const key of ['Enter', ' '] as const)
-    for (const repeats of [11, 10])
+  for (const key of ['Enter', ' '] as const) {
+    for (const repeats of [11, 10]) {
       test(`«Обяз.», ${nameOf(key)}, повторов ${repeats}: один шаг истории`, async ({ page }) => {
         const body = [{ id: 'f_a', name: 'a', type: 'string' }];
+
         await openWorld(page, {
           ...AUTH_WORLD,
           contracts: { e_web_auth: [http('c1', { title: 'A', body })] },
@@ -335,6 +376,7 @@ test.describe('S-7: выключатель под зажатой клавише�
         const required = blockOf(editor(page), 'Request body').getByRole('switch', {
           name: 'Req.',
         });
+
         await expect(required).not.toBeChecked();
         await required.focus();
         await hold(page, key, repeats);
@@ -349,12 +391,15 @@ test.describe('S-7: выключатель под зажатой клавише�
         await page.keyboard.press('Enter');
         await expect(required).not.toBeChecked();
       });
+    }
+  }
 });
 
 // Правило держит экран проекта целиком, а не только лист: «Настройки» открыты, список языка под клавишей не раскрыт.
 test.describe('правило действует на каждом виде экрана проекта (FR-3)', () => {
   const heldSettings = async (page: Page) => {
     const shown = await countShown(page, '[role=listbox]');
+
     await button(page, 'Settings').focus();
     await page.keyboard.down('Enter');
     await expect(tid(page, 'settings-language')).toBeFocused();
@@ -384,6 +429,7 @@ test.describe('правило действует на каждом виде эк
 
   test('проект не прочитан', async ({ page }) => {
     const { cPath } = await openWorld(page, AUTH_WORLD);
+
     await tid(page, 'btn-back').click();
     await expect(tid(page, 'project-row')).toHaveCount(1);
     await page.evaluate(

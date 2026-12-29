@@ -50,9 +50,11 @@ function run(doc: ContractsFile, op: (d: ContractsFile) => void): ContractsFile 
     op(d as ContractsFile);
   });
   const undone = applyPatches(next, inverse);
+
   expect(undone).toEqual(doc);
   expect(serializeContracts(undone)).toBe(serializeContracts(doc));
   expect(applyPatches(undone, patches)).toEqual(next);
+
   return next;
 }
 
@@ -63,6 +65,7 @@ const parts = (spec: string, extra: (mark: string) => Raw = () => ({})): Raw[] =
     .filter((s) => s !== '')
     .map((s) => {
       const [id, mark] = s.split(':') as [string, string];
+
       return { id, name: `n${mark}`, type: 'string', mark, ...extra(mark) };
     });
 const show = (list: unknown): string =>
@@ -110,6 +113,7 @@ describe('SSD-802 S-1: правка значения второй части с 
     const next = run(doc, (d) =>
       setContractValue(d, graph, { ...web, path: [key, 1, field], value }),
     );
+
     expect(at(next, 'web')[key]).toEqual([list[0], { ...list[1], [field]: value }]);
   });
 });
@@ -128,6 +132,7 @@ describe('SSD-802 S-2, S-3: удаление и порядок', () => {
       const next = run(docOf({ web: [http({ [key]: list })] }), (d) =>
         removeContractPart(d, graph, { ...web, path: [key], partId: address(list, place) }),
       );
+
       expect(show(at(next, 'web')[key])).toBe(becomes);
     }
   });
@@ -148,6 +153,7 @@ describe('SSD-802 S-2, S-3: удаление и порядок', () => {
         to,
       }),
     );
+
     expect(show(at(next, 'web')['responses'])).toBe(becomes);
   });
 });
@@ -166,6 +172,7 @@ describe('SSD-802 S-9: повтор внутри повтора', () => {
       ],
     });
   const inB: ContractPath = ['responses', 1, 'body'];
+
   it.each<[string, (d: ContractsFile) => void, string, string]>([
     [
       'меняют имя',
@@ -187,8 +194,10 @@ describe('SSD-802 S-9: повтор внутри повтора', () => {
     ],
   ])('%s', (_name, op, order, lastName) => {
     const cards = at(run(start(), op), 'web')['responses'] as Raw[];
+
     expect(cards[0]).toEqual({ id: 'p', mark: 'A', body: body('a') });
     const list = cards[1]!['body'] as Raw[];
+
     expect(show(list)).toBe(order);
     expect(list.at(-1)!['name']).toBe(lastName);
   });
@@ -199,7 +208,9 @@ describe('SSD-802 S-7: длинная работа совпадает с эта�
   const random = (seed: number) => () => {
     seed = (seed + 0x6d2b79f5) | 0;
     let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 
@@ -216,6 +227,7 @@ describe('SSD-802 S-7: длинная работа совпадает с эта�
     const first = structuredClone(model);
     let doc = docOf({ web: [http({ query: structuredClone(model) })] });
     const start = doc;
+
     type Step = {
       undo: Parameters<typeof applyPatches>[1];
       redo: Parameters<typeof applyPatches>[1];
@@ -226,67 +238,97 @@ describe('SSD-802 S-7: длинная работа совпадает с эта�
     let made2 = 100;
     const act = (op: (d: ContractsFile) => void, after: Raw[]) => {
       const [next, patches, inverse] = produceWithPatches(doc, (d) => op(d as ContractsFile));
+
       doc = next;
       undo.push({ undo: inverse, redo: patches, before: model, after });
       redo.length = 0;
       model = after;
     };
+
     for (let i = 0; i < 200; i++) {
       const place = int(model.length);
       const partId = model.length > 0 ? address(model, place) : '';
-      if (typeof partId === 'number') seen.repeats += 1;
+
+      if (typeof partId === 'number') {
+        seen.repeats += 1;
+      }
+
       const kind = int(12);
+
       if (kind < 4 && model.length > 0) {
         seen.set += 1;
         const after = model.map((p, k) => (k === place ? { ...p, name: `s${i}` } : p));
         const path = ['query', partStep(partId), 'name'];
+
         act((d) => setContractValue(d, graph, { ...web, path, value: `s${i}` }), after);
       } else if (kind < 6 && model.length > 0) {
         seen.remove += 1;
         const after = model.filter((_, k) => k !== place);
+
         act((d) => removeContractPart(d, graph, { ...web, path: ['query'], partId }), after);
       } else if (kind < 8 && model.length > 1) {
         seen.move += 1;
         const to = int(model.length);
         const after = model.filter((_, k) => k !== place);
+
         after.splice(to, 0, model[place]!);
         act((d) => moveContractPart(d, graph, { ...web, path: ['query'], partId, to }), after);
       } else if (kind < 9) {
         // приложение добавляет только новый id; повтор получают из начального списка
         seen.add += 1;
         const part = { ...made(made2++), id: `new${i}` };
+
         act((d) => addContractPart(d, graph, { ...web, path: ['query'], part }), [...model, part]);
       } else if (kind < 11 && undo.length > 0) {
         seen.undo += 1;
         const step = undo.pop()!;
+
         doc = applyPatches(doc, step.undo);
         redo.push(step);
         model = step.before;
       } else if (redo.length > 0) {
         seen.redo += 1;
         const step = redo.pop()!;
+
         doc = applyPatches(doc, step.redo);
         undo.push(step);
         model = step.after;
       }
+
       expect(at(doc, 'web')['query'] ?? []).toEqual(model);
     }
+
     const end = JSON.stringify(doc);
-    while (undo.length > 0) doc = applyPatches(doc, undo.pop()!.undo);
+
+    while (undo.length > 0) {
+      doc = applyPatches(doc, undo.pop()!.undo);
+    }
+
     expect(doc).toEqual(start);
     expect(at(doc, 'web')['query']).toEqual(first);
+
     return { end, seen };
   }
 
   it('100 начальных чисел по 200 действий; повторный запуск даёт то же', () => {
     const total = { set: 0, remove: 0, move: 0, add: 0, undo: 0, redo: 0, repeats: 0 };
+
     for (let seed = 1; seed <= 100; seed++) {
       const { end, seen } = play(seed);
-      if (seed <= 10) expect(play(seed).end).toBe(end);
-      for (const key of Object.keys(total) as (keyof typeof total)[]) total[key] += seen[key];
+
+      if (seed <= 10) {
+        expect(play(seed).end).toBe(end);
+      }
+
+      for (const key of Object.keys(total) as (keyof typeof total)[]) {
+        total[key] += seen[key];
+      }
     }
+
     // контроль: каждый вид действия был, и повторы среди адресов встречались
-    for (const count of Object.values(total)) expect(count).toBeGreaterThan(300);
+    for (const count of Object.values(total)) {
+      expect(count).toBeGreaterThan(300);
+    }
   });
 });
 
@@ -297,6 +339,7 @@ describe('SSD-802 S-12: пути предупреждений', () => {
       .map((w) => `${w.code} ${JSON.stringify(w.path)}`);
   const named = (...names: string[]) => names.map((name) => ({ id: 'p', name, type: 'string' }));
   const first = '{"id":"p"}';
+
   it('поле без имени и повтор имени', () => {
     expect(warnings(http({ query: named('id', '') }))).toEqual([
       'field_no_name ["query",1,"name"]',
@@ -354,6 +397,7 @@ describe('SSD-802 S-12: пути предупреждений', () => {
       { id: 'p', status: 'INTERNAL' },
       { id: 'q', status: 'INTERNAL' },
     ];
+
     expect(
       warnings({ id: 'g', form: 'grpc', service: 's', method: 'm', call: 'unary', errors }),
     ).toEqual([
@@ -375,6 +419,7 @@ const msg = (id: string, name: string, content: string, extra: Raw = {}): Raw =>
 
 describe('SSD-802 S-13: копии меняются на том же месте', () => {
   const ids = { e1: ['x', 'y', 'z'], e2: ['p', 'p', 'q'], e3: ['z', 'q', 'q'] } as const;
+
   type Edge = keyof typeof ids;
   const letters = ['A', 'B', 'C'];
   const payload = (edge: Edge) => parts(ids[edge].map((id, i) => `${id}:${letters[i]}`).join(' '));
@@ -389,6 +434,7 @@ describe('SSD-802 S-13: копии меняются на том же месте'
     );
   const describeAt = (place: number) => (list: Raw[]) =>
     list.map((p, i) => (i === place ? { ...p, description: 'new' } : p));
+
   it.each<[Edge, string, number, (list: Raw[]) => Raw[]]>([
     ['e2', 'описание', 1, describeAt(1)],
     ['e2', 'удалить', 1, ([a, , c]) => [a!, c!]],
@@ -404,15 +450,19 @@ describe('SSD-802 S-13: копии меняются на том же месте'
     const next = run(start(), (d) => {
       if (action === 'описание') {
         const step = partStep(partId);
+
         setContractValue(d, graph, { ...a, path: [...path, step, 'description'], value: 'new' });
-      } else if (action === 'удалить') removeContractPart(d, graph, { ...a, path, partId });
-      else if (action === 'добавить') {
+      } else if (action === 'удалить') {
+        removeContractPart(d, graph, { ...a, path, partId });
+      } else if (action === 'добавить') {
         const part = { id: 'new', name: '', type: 'string' };
+
         addContractPart(d, graph, { ...a, path, part });
       } else {
         moveContractPart(d, graph, { ...a, path, partId, to: action === 'выше' ? 0 : 2 });
       }
     });
+
     for (const e of Object.keys(ids) as Edge[]) {
       expect(at(next, e)['payload'], e).toEqual(expected(payload(e)));
       expect(usageCount(graph, next, e, `m_${e}`), e).toBe(3);
@@ -433,6 +483,7 @@ describe('SSD-802 S-14: запись с другим составом - друг
       e2: [msg('m2', 'Order', 'd', { payload: same() })],
       e3: [msg('m3', 'Order', 'd', { payload: other })],
     });
+
     expect(queueGroupOf(graph, doc, 'e2', 'm2')).toMatchObject({
       conflict: true,
       copies: [{ edgeId: 'e1' }, { edgeId: 'e2' }],
@@ -446,9 +497,11 @@ describe('SSD-802 S-14: запись с другим составом - друг
       }),
     );
     const [a, b] = same();
+
     for (const e of ['e1', 'e2']) {
       expect(at(next, e)['payload']).toEqual([a, { ...b, description: 'new' }]);
     }
+
     expect(next.edges['e3']).toBe(doc.edges['e3']);
   });
 });
@@ -458,12 +511,14 @@ const changed = (before: ContractsFile, after: ContractsFile): string[] =>
   Object.keys(before.edges).flatMap((e) =>
     before.edges[e]!.flatMap((c, i) => {
       const same = JSON.stringify(c) === JSON.stringify(after.edges[e]![i]);
+
       return same ? [] : [`${e}[${i}]`];
     }),
   );
 
 describe('SSD-802 S-15: повтор id контракта не уводит правку в чужое сообщение', () => {
   const other = (id: string, form: string): Raw => ({ id, form, description: 'B' });
+
   it.each<[string, Record<string, unknown[]>, string, string, string[]]>([
     [
       '1',
@@ -531,6 +586,7 @@ describe('SSD-802 S-15: повтор id контракта не уводит п�
     const next = run(doc, (d) =>
       setContractValue(d, graph, { edgeId, contractId, path: ['description'], value: 'new' }),
     );
+
     expect(changed(doc, next)).toEqual(expected);
   });
 });
@@ -565,6 +621,7 @@ describe('SSD-802, возврат лида: очистка общего поля
       e1: [at(doc, 'e1', 0), at(doc, 'e1', 1), without(at(doc, 'e1', 2), key)],
       e2: [without(at(doc, 'e2'), key)],
     });
+
     expect(serializeContracts(next)).toBe(serializeContracts(expected));
     expect(next.edges['e1']![0]).toBe(doc.edges['e1']![0]);
     expect(usageCount(graph, next, 'e2', 'm2')).toBe(2);
@@ -576,9 +633,12 @@ describe('SSD-802, возврат лида: очистка общего поля
     const next = run(doc, (d) =>
       setContractValue(d, graph, { edgeId: 'e2', contractId: 'm2', path, value: '' }),
     );
+
     expect(changed(doc, next)).toEqual(['e1[2]', 'e2[0]']);
+
     for (const raw of [at(next, 'e1', 2), at(next, 'e2')]) {
       const [a, b] = full('x', 'Order', 'B')['payload'] as Raw[];
+
       expect(raw['payload']).toEqual([a, without(b!, 'description')]);
     }
   });
@@ -588,15 +648,19 @@ describe('SSD-802, возврат лида: присоединение к соо
   // `joinQueueMessage` тоже заменяет запись целиком.
   const empty = (id: string, name: string): Raw => {
     const raw = msg(id, name, '');
+
     delete raw['description'];
+
     return raw;
   };
+
   it('содержимое получает первая запись с этим id на своём месте, соседи и повтор прежние', () => {
     const doc = docOf({
       e1: [msg('m9', 'Paid', 'A'), empty('m1', 'Order'), msg('m1', 'Sent', 'C')],
       e2: [msg('m2', 'Order', 'B')],
     });
     const next = run(doc, (d) => joinQueueMessage(d, graph, { edgeId: 'e1', contractId: 'm1' }));
+
     expect(next.edges['e1']).toEqual([
       msg('m9', 'Paid', 'A'),
       msg('m1', 'Order', 'B'),
@@ -610,6 +674,7 @@ describe('SSD-802, возврат лида: присоединение к соо
       e2: [msg('m9', 'Sent', 'C'), empty('m2', 'Order')],
     });
     const next = run(doc, (d) => joinQueueMessage(d, graph, { edgeId: 'e2', contractId: 'm2' }));
+
     expect(next.edges['e2']).toEqual([msg('m9', 'Sent', 'C'), msg('m2', 'Order', 'B')]);
     expect(next.edges['e1']).toBe(doc.edges['e1']);
   });
@@ -629,6 +694,7 @@ describe('SSD-802 S-17: запись и её повтор - копии одно�
     const next = run(doc, (d) =>
       setContractValue(d, graph, { edgeId, contractId, path: [key], value: 'new' }),
     );
+
     expect(changed(doc, next)).toEqual(['e1[0]', 'e1[1]', 'e2[0]']);
     expect(Object.values(next.edges).map((l) => (l as Contract[]).map((c) => c.id))).toEqual([
       ['m1', 'm1'],
@@ -672,19 +738,30 @@ describe('SSD-802: место на экране равно месту в фай�
     const c = structuredClone({ id: 'c', form, ...base }) as Raw;
     const keys = path.split('.');
     let holder = c;
-    for (const k of keys.slice(0, -1)) holder = (holder[k] ??= {}) as Raw;
+
+    for (const k of keys.slice(0, -1)) {
+      holder = (holder[k] ??= {}) as Raw;
+    }
+
     const status = form === 'grpc' && path === 'errors' ? 'INTERNAL' : undefined;
+
     holder[keys.at(-1)!] = list.map((p) => {
-      if (p === null || typeof p !== 'object' || Array.isArray(p)) return p;
+      if (p === null || typeof p !== 'object' || Array.isArray(p)) {
+        return p;
+      }
+
       return JSON.parse(JSON.stringify({ ...p, status })) as Raw;
     });
+
     return c;
   };
 
   it.each(cases)('%s, %s', (form, path, base) => {
     const known = (list: unknown[]) => readContract(contractWith(form, base, path, list)).known;
+
     // контроль: повтор id, в том числе вместе с незнакомым ключом, читается
     expect(known([good('p', 'A'), good('p', 'B')])).toBe(true);
+
     for (const bad of [null, 'text', 5, [], good(undefined, 'X'), good(1, 'X'), good('', 'X')]) {
       expect(known([good('p', 'A'), bad, good('p', 'B')]), JSON.stringify(bad)).toBe(false);
     }
@@ -693,6 +770,7 @@ describe('SSD-802: место на экране равно месту в фай�
   it('копия с частью без id меняется на том же месте, что и открытая запись', () => {
     const noId = parts('p:A p:B').map((p) => {
       delete p['id'];
+
       return p;
     });
     const doc = docOf({
@@ -701,6 +779,7 @@ describe('SSD-802: место на экране равно месту в фай�
     });
     const at2 = { edgeId: 'e2', contractId: 'm2', path: ['payload'], partId: 1 };
     const next = run(doc, (d) => removeContractPart(d, graph, at2));
+
     expect(at(next, 'e1')['payload']).toEqual([noId[0]]);
     expect(show(at(next, 'e2')['payload'])).toBe('p:A');
   });

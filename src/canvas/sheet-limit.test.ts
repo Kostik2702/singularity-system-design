@@ -110,6 +110,7 @@ describe('countBeyondLimit', () => {
 
   it('counts nodes and bends together, each once', () => {
     const schema = abcSchema();
+
     schema.layout.nodes.a = { x: 9000, y: 9000 };
     schema.layout.edges.e2 = {
       waypoints: [
@@ -123,6 +124,7 @@ describe('countBeyondLimit', () => {
 
   it('leaves out the bends of a loop and of a layout entry without an edge', () => {
     const schema = abcSchema();
+
     schema.edges.push({ id: 'loop', type: 'http', from: { node: 'a' }, to: { node: 'a' } });
     schema.layout.edges.loop = { waypoints: [{ x: 20000, y: 0 }] };
     schema.layout.edges.gone = { waypoints: [{ x: 20000, y: 0 }] };

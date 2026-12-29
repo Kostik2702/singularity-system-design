@@ -14,6 +14,7 @@ vi.mock('@tauri-apps/api/window', () => ({
   getCurrentWindow: () => ({
     onCloseRequested: async (handler: (request: unknown) => Promise<void>) => {
       probe.windowHandler = handler;
+
       return probe.unlisten;
     },
     destroy: () => probe.destroy(),
@@ -29,14 +30,17 @@ async function freshModules() {
   vi.doMock('../storage/adapters/tauri', async () => {
     probe.tauriModuleLoaded += 1;
     const { MemoryStorage } = await import('../storage/adapters/memory/memory-storage');
+
     return { createTauriStorage: () => new MemoryStorage() };
   });
   vi.doMock('@tauri-apps/plugin-dialog', () => {
     probe.dialogModuleLoaded += 1;
+
     return { open: probe.open };
   });
   vi.doMock('@tauri-apps/api/path', () => {
     probe.pathModuleLoaded += 1;
+
     return {
       appConfigDir: async () => 'C:\\Users\\me\\AppData\\app\\',
       documentDir: async () => '/home/me/Documents',
@@ -46,6 +50,7 @@ async function freshModules() {
     import('../storage/adapters/memory/memory-storage'),
     import('./platform'),
   ]);
+
   return { MemoryStorage, loadPlatform, pickDirectory };
 }
 
@@ -75,6 +80,7 @@ afterEach(() => {
 describe('loadPlatform', () => {
   it('in the browser picks the memory storage and never loads a Tauri module', async () => {
     const platform = await loadPlatform();
+
     expect(platform.kind).toBe('web');
     expect(platform.storage).toBeInstanceOf(MemoryStorage);
     expect(platform.settingsPath).toBe('/settings.json');
@@ -89,6 +95,7 @@ describe('loadPlatform', () => {
   it('inside a Tauri window picks the disk storage and the app paths', async () => {
     Object.assign(window, { __TAURI_INTERNALS__: {} });
     const platform = await loadPlatform();
+
     expect(platform.kind).toBe('tauri');
     expect(probe.tauriModuleLoaded).toBe(1);
     expect(platform.settingsPath).toBe('C:/Users/me/AppData/app/settings.json');
@@ -109,6 +116,7 @@ describe('loadPlatform', () => {
       },
       isPreventDefault: () => request.prevented > 0,
     };
+
     return request;
   };
 
@@ -129,6 +137,7 @@ describe('loadPlatform', () => {
     const answer = probe.windowHandler!(request).then(() => {
       settled = true;
     });
+
     expect(handler.mock.calls).toHaveLength(1);
     expect(handler.mock.calls[0]![0]).toBe(request);
     // The window decides by the moment the handler settles, so the platform must not settle earlier.
@@ -150,6 +159,7 @@ describe('loadPlatform', () => {
       Object.assign(window, { __TAURI_INTERNALS__: {} });
       const platform = await loadPlatform();
       const failed = vi.fn();
+
       probe.destroy.mockResolvedValue(undefined);
       await platform.onCloseRequested!(async () => {}, failed);
       const request = windowRequest();
@@ -167,8 +177,10 @@ describe('loadPlatform', () => {
       const platform = await loadPlatform();
       const error = vi.spyOn(console, 'error').mockImplementation(() => {});
       const refusal = new Error('destroy refused');
+
       probe.destroy.mockRejectedValue(refusal);
       const failed = vi.fn();
+
       await platform.onCloseRequested!(async () => {}, failed);
 
       await expect(probe.windowHandler!(windowRequest())).resolves.toBeUndefined();
@@ -190,8 +202,10 @@ describe('loadPlatform', () => {
         Object.assign(window, { __TAURI_INTERNALS__: {} });
         const platform = await loadPlatform();
         const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
         probe.destroy.mockRejectedValue(refusal);
         const failed = vi.fn();
+
         await platform.onCloseRequested!(async () => {}, failed);
 
         await expect(probe.windowHandler!(windowRequest())).resolves.toBeUndefined();
@@ -211,8 +225,10 @@ describe('loadPlatform', () => {
       async function byHand() {
         Object.assign(window, { __TAURI_INTERNALS__: {} });
         const platform = await loadPlatform();
+
         vi.spyOn(console, 'error').mockImplementation(() => {});
         const calls: { accept(): void; refuse(error: unknown): void }[] = [];
+
         probe.destroy.mockImplementation(
           () =>
             new Promise<void>((accept, refuse) => {
@@ -220,15 +236,19 @@ describe('loadPlatform', () => {
             }),
         );
         const failed = vi.fn();
+
         await platform.onCloseRequested!(async () => {}, failed);
         /** A close request; `done` settles with the answer to its `destroy`. */
         const ask = async () => {
           const request = windowRequest();
           const sent = calls.length;
           const done = probe.windowHandler!(request);
+
           await vi.waitFor(() => expect(calls).toHaveLength(sent + 1));
+
           return { request, done, call: calls[sent]! };
         };
+
         return { platform, failed, ask };
       }
 
@@ -238,6 +258,7 @@ describe('loadPlatform', () => {
       ])('all refused %s: reported once, with the last refusal', async (_, order) => {
         const { failed, ask } = await byHand();
         const sent = [await ask(), await ask()];
+
         expect(sent.map(({ request }) => request.prevented)).toEqual([1, 1]);
 
         sent[order[0]!]!.call.refuse('first');
@@ -253,6 +274,7 @@ describe('loadPlatform', () => {
         const { failed, ask } = await byHand();
         const accepted = await ask();
         const refused = await ask();
+
         accepted.call.accept();
         await accepted.done;
         refused.call.refuse('refused');
@@ -262,10 +284,13 @@ describe('loadPlatform', () => {
 
       it('one count for the platform: the call of a removed subscription is still counted', async () => {
         const { platform, failed, ask } = await byHand();
+
         await ask();
         const later = vi.fn();
+
         await platform.onCloseRequested!(async () => {}, later);
         const second = await ask();
+
         second.call.refuse('refused');
         await second.done;
         expect(later).not.toHaveBeenCalled();
@@ -274,6 +299,7 @@ describe('loadPlatform', () => {
 
       it('destroy that throws at once is a refusal, and it leaves the count at zero', async () => {
         const { failed, ask } = await byHand();
+
         probe.destroy.mockImplementationOnce(() => {
           throw new Error('thrown');
         });
@@ -281,6 +307,7 @@ describe('loadPlatform', () => {
         expect(failed).toHaveBeenCalledTimes(1);
 
         const next = await ask();
+
         next.call.refuse('refused');
         await next.done;
         expect(failed).toHaveBeenCalledTimes(2);
@@ -288,14 +315,17 @@ describe('loadPlatform', () => {
 
       it('a report that throws does not leave the call counted', async () => {
         const { failed, ask } = await byHand();
+
         failed.mockImplementationOnce(() => {
           throw new Error('report failed');
         });
         const first = await ask();
+
         first.call.refuse('refused');
         await expect(first.done).rejects.toThrow('report failed');
 
         const second = await ask();
+
         second.call.refuse('refused again');
         await second.done;
         expect(failed).toHaveBeenCalledTimes(2);
@@ -306,6 +336,7 @@ describe('loadPlatform', () => {
       Object.assign(window, { __TAURI_INTERNALS__: {} });
       const platform = await loadPlatform();
       const failed = vi.fn();
+
       await platform.onCloseRequested!(async (request) => request.preventDefault(), failed);
 
       await probe.windowHandler!(windowRequest());
@@ -319,6 +350,7 @@ describe('loadPlatform', () => {
     const get = vi.spyOn(Storage.prototype, 'getItem');
     const set = vi.spyOn(Storage.prototype, 'setItem');
     const platform = await loadPlatform();
+
     await platform.storage.writeText('/a.txt', 'x');
     expect(get).not.toHaveBeenCalled();
     expect(set).not.toHaveBeenCalled();
@@ -327,11 +359,13 @@ describe('loadPlatform', () => {
   it('with ?storage=session the next platform sees the files of the previous one', async () => {
     window.history.replaceState(null, '', '/?lang=ru&storage=session');
     const first = await loadPlatform();
+
     await first.storage.mkdir('/projects');
     await first.storage.writeText('/projects/a.txt', 'kept');
     expect(window.sessionStorage.getItem('ssd.web-storage.v1')).not.toBeNull();
     const reloaded = await freshModules();
     const second = await reloaded.loadPlatform();
+
     expect(second.storage).not.toBe(first.storage);
     expect(await second.storage.readText('/projects/a.txt')).toBe('kept');
   });
@@ -339,30 +373,36 @@ describe('loadPlatform', () => {
   it('every load in one page shares one storage, also when the loads overlap', async () => {
     const first = await loadPlatform();
     const second = await loadPlatform();
+
     expect(second.storage).toBe(first.storage);
     const [a, b] = await Promise.all([loadPlatform(), loadPlatform()]);
+
     expect(a.storage).toBe(first.storage);
     expect(b.storage).toBe(first.storage);
   });
 
   it('overlapping first loads share one storage', async () => {
     const [a, b] = await Promise.all([loadPlatform(), loadPlatform()]);
+
     expect(b.storage).toBe(a.storage);
   });
 
   it('the test handle acts on the storage every platform of the page uses', async () => {
     const [a, b] = await Promise.all([loadPlatform(), loadPlatform()]);
+
     window.__SSD_TEST__!.failNextWrite();
     await expect(a.storage.writeText('/f.txt', 'x')).rejects.toMatchObject({ code: 'io' });
     window.__SSD_TEST__!.failNextWrite();
     await expect(b.storage.writeText('/f.txt', 'x')).rejects.toMatchObject({ code: 'io' });
     vi.useFakeTimers();
+
     try {
       window.__SSD_TEST__!.setDelay(300);
       let done = false;
       const pending = b.storage.writeText('/g.txt', 'x').then(() => {
         done = true;
       });
+
       await vi.advanceTimersByTimeAsync(299);
       expect(done).toBe(false);
       await vi.advanceTimersByTimeAsync(1);
@@ -377,6 +417,7 @@ describe('loadPlatform', () => {
     it('putFile creates the folders, writes no sessionStorage snapshot and stays out of the log', async () => {
       window.history.replaceState(null, '', '/?storage=session');
       const { storage } = await loadPlatform();
+
       window.__SSD_TEST__!.startLog();
       await window.__SSD_TEST__!.putFile('/projects/p/schemas/a.contracts.json', 'big');
       expect(await storage.list('/projects/p/schemas')).toEqual([
@@ -394,6 +435,7 @@ describe('loadPlatform', () => {
 
     it('putBytes places the bytes unchanged: readBytes returns them, readText decodes them as the window does', async () => {
       const { storage } = await loadPlatform();
+
       await window.__SSD_TEST__!.putBytes('/projects/p/schemas/a.contracts.json', CP1251);
       expect(await storage.readBytes('/projects/p/schemas/a.contracts.json')).toEqual(CP1251);
       expect(await storage.readText('/projects/p/schemas/a.contracts.json')).toBe(
@@ -415,6 +457,7 @@ describe('loadPlatform', () => {
       expect(window.sessionStorage.getItem('ssd.web-storage.v1')).not.toBeNull();
       const reloaded = await freshModules();
       const { storage } = await reloaded.loadPlatform();
+
       expect(await storage.readBytes('/projects/p/c.bin')).toEqual(
         new Uint8Array([0xef, 0xbb, 0xbf, 0, 0xff, 0x80]),
       );
@@ -423,6 +466,7 @@ describe('loadPlatform', () => {
     it('putBytes replaces a file, takes a copy of the bytes, and refuses a folder or a file in the way', async () => {
       const { storage } = await loadPlatform();
       const bytes = new Uint8Array([1, 2, 3]);
+
       await window.__SSD_TEST__!.putBytes('/d/a.bin', bytes);
       bytes[0] = 9;
       expect(await storage.readBytes('/d/a.bin')).toEqual(new Uint8Array([1, 2, 3]));
@@ -438,6 +482,7 @@ describe('loadPlatform', () => {
 
     it('putBytes at a path without a slash makes no parent folder (the root is the parent)', async () => {
       const { storage } = await loadPlatform();
+
       await window.__SSD_TEST__!.putBytes('ab', new Uint8Array([1]));
       expect(await storage.readBytes('ab')).toEqual(new Uint8Array([1]));
       expect(await storage.exists('a')).toBe(false);
@@ -445,6 +490,7 @@ describe('loadPlatform', () => {
 
     it('records nothing before startLog; takeLog returns the operations with paths and empties the log', async () => {
       const { storage } = await loadPlatform();
+
       await storage.mkdir('/d');
       await storage.writeText('/d/a.txt', 'x');
       await storage.readText('/d/a.txt');
@@ -463,6 +509,7 @@ describe('loadPlatform', () => {
 
     it("failNextWrite('.contracts.json') fails only a write with such a path end", async () => {
       const { storage } = await loadPlatform();
+
       await storage.mkdir('/schemas');
       window.__SSD_TEST__!.failNextWrite('.contracts.json');
       await storage.writeText('/schemas/a.json', 'S');
@@ -475,6 +522,7 @@ describe('loadPlatform', () => {
 
     it('failNextWrite() without an argument fails the very next write, whatever its path', async () => {
       const { storage } = await loadPlatform();
+
       window.__SSD_TEST__!.failNextWrite();
       await expect(storage.writeText('/a.json', 'S')).rejects.toMatchObject({ code: 'io' });
       await storage.writeText('/a.json', 'S');
@@ -492,6 +540,7 @@ describe('loadPlatform', () => {
 describe('pickDirectory', () => {
   it('asks for a single directory and passes title and defaultPath only when given', async () => {
     const { open } = probe;
+
     open.mockResolvedValue('/home/u/proj');
     expect(await pickDirectory()).toBe('/home/u/proj');
     expect(open).toHaveBeenLastCalledWith({ directory: true, multiple: false, recursive: true });
@@ -507,6 +556,7 @@ describe('pickDirectory', () => {
 
   it('always asks for a recursive scope, so subfolders of the chosen folder stay reachable', async () => {
     const { open } = probe;
+
     open.mockResolvedValue('/home/u/proj');
     await pickDirectory();
     await pickDirectory({ title: 'Pick', defaultPath: '/home/u' });
@@ -517,12 +567,14 @@ describe('pickDirectory', () => {
 
   it('returns null when the user cancels', async () => {
     const { open } = probe;
+
     open.mockResolvedValue(null);
     expect(await pickDirectory()).toBeNull();
   });
 
   it('converts backslashes of Windows drive and UNC paths to "/"', async () => {
     const { open } = probe;
+
     open.mockResolvedValueOnce('C:\\Users\\me\\proj');
     expect(await pickDirectory()).toBe('C:/Users/me/proj');
     open.mockResolvedValueOnce('\\\\server\\share\\proj');
@@ -531,6 +583,7 @@ describe('pickDirectory', () => {
 
   it('leaves a backslash in a POSIX path alone', async () => {
     const { open } = probe;
+
     open.mockResolvedValue('/home/u/we\\ird');
     expect(await pickDirectory()).toBe('/home/u/we\\ird');
   });

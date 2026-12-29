@@ -12,13 +12,18 @@ import './styles.css';
 const Gallery = lazy(() => import('../ui/gallery'));
 
 const root = document.getElementById('root');
-if (!root) throw new Error('Root element #root not found');
+
+if (!root) {
+  throw new Error('Root element #root not found');
+}
 
 // Everywhere, the browser included, and before anything is drawn: a dropped file must not replace the app.
 installForeignDropGuard();
 
 // The built app only, and before anything is drawn. A developer and a browser keep the whole menu.
-if (isTauri() && !import.meta.env.DEV) installSystemMenuGuard();
+if (isTauri() && !import.meta.env.DEV) {
+  installSystemMenuGuard();
+}
 
 // The page stays blank until the strings of the system language are here, so that English never flashes
 // first. `then`, not a top-level await: a chunk that imports from this one would wait for it forever.

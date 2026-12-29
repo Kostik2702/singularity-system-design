@@ -17,10 +17,12 @@ const writesS = (log: Entry[], placed: Placed) =>
 /** Журнал до первой записи файла схемы (автосохранение); собранное по пути возвращается целиком. */
 async function untilSchemaSaved(page: Page, placed: Placed): Promise<Entry[]> {
   const seen: Entry[] = [];
+
   await expect
     .poll(
       async () => {
         seen.push(...(await takeLog(page)));
+
         return writesS(seen, placed).length;
       },
       { timeout: 20_000, message: 'автосохранение файла схемы' },
@@ -28,6 +30,7 @@ async function untilSchemaSaved(page: Page, placed: Placed): Promise<Entry[]> {
     .toBeGreaterThan(0);
   // хвост записи (переименование, копия), уже попавший в журнал
   seen.push(...(await takeLog(page)));
+
   return seen;
 }
 
@@ -39,17 +42,25 @@ async function moveNode(page: Page, dx: number): Promise<void> {
       const r = el.getBoundingClientRect();
       const x = r.x + r.width / 2;
       const y = r.y + r.height / 2;
-      if (x < 0 || y < 0 || x + 200 > innerWidth || y + 40 > innerHeight) continue;
-      if (document.elementFromPoint(x, y)?.closest('[data-testid=canvas-node]') === el)
+
+      if (x < 0 || y < 0 || x + 200 > innerWidth || y + 40 > innerHeight) {
+        continue;
+      }
+
+      if (document.elementFromPoint(x, y)?.closest('[data-testid=canvas-node]') === el) {
         return el.dataset.nodeId!;
+      }
     }
+
     return null;
   });
+
   expect(id, 'на листе есть узел, доступный мыши').not.toBeNull();
   const node = page.locator(`[data-testid=canvas-node][data-node-id="${id}"]`);
   const box = (await node.boundingBox())!;
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
+
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x + dx / 2, y + 10, { steps: 4 });
@@ -64,6 +75,7 @@ async function hot(page: Page, placed: Placed): Promise<void> {
   const from = JSON.parse(placed.pair.schema).edges.find(
     (e: { id: string }) => e.id === placed.pair.hot.edgeId,
   ).from.node as string;
+
   await page.locator(`[data-testid=canvas-node][data-node-id="${from}"]`).dispatchEvent('click');
   await page
     .locator(`[data-testid=inspector-edge-row][data-edge-id="${placed.pair.hot.edgeId}"]`)
@@ -76,6 +88,7 @@ test('NFR-23 сессия на PERF500-C без входа и экспорта (
 }) => {
   test.setTimeout(120_000);
   const placed = await putPair(page, 'PERF500-C');
+
   // открытие: C не читается; контроль — журнал открытия видит чтение S
   expect(onC(placed.openLog)).toEqual([]);
   expect(placed.openLog.some((e) => e.op === 'readText' && e.path === placed.schemaPath)).toBe(
@@ -92,6 +105,7 @@ test('NFR-23 сессия на PERF500-C без входа и экспорта (
   await expect(edges(page)).toHaveCount(700);
   await expect(nodes(page)).toHaveCount(500);
   const log = await untilSchemaSaved(page, placed);
+
   console.log(`NFR-23 session log ops=${log.length} S-writes=${writesS(log, placed).length}`);
   expect(writesS(log, placed).length).toBeGreaterThan(0);
   expect(onC(log), 'журнал сессии без входа: операций с файлом контрактов нет').toEqual([]);
@@ -110,11 +124,13 @@ test('NFR-23 правка листа при загруженных и чисты
   await tid(page, 'contracts-entry').click();
   await expect(tid(page, 'contract-row')).toHaveCount(5, { timeout: 30_000 });
   const read = await takeLog(page);
+
   expect(read.some((e) => e.op === 'readText' && e.path === placed.contractsPath)).toBe(true);
   await back();
   await takeLog(page);
   await moveNode(page, 60);
   const after1 = await untilSchemaSaved(page, placed);
+
   expect(
     onC(after1).filter((e) => e.op !== 'readText'),
     'после просмотра: правка листа не пишет C',
@@ -128,10 +144,12 @@ test('NFR-23 правка листа при загруженных и чисты
   await page.getByRole('button', { name: 'Edit' }).click();
   await page.getByRole('textbox', { name: 'Behavior', exact: true }).fill('NFR-23 edited');
   const cWrites: Entry[] = [];
+
   await expect
     .poll(
       async () => {
         cWrites.push(...(await takeLog(page)));
+
         return cWrites.filter((e) => e.op === 'writeText' && e.path === placed.contractsPath)
           .length;
       },
@@ -144,6 +162,7 @@ test('NFR-23 правка листа при загруженных и чисты
   await takeLog(page);
   await moveNode(page, 60);
   const after2 = await untilSchemaSaved(page, placed);
+
   console.log(
     `NFR-23 clean-loaded log ops=${after2.length} S-writes=${writesS(after2, placed).length} C=${JSON.stringify(onC(after2))}`,
   );

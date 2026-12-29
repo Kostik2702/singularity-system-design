@@ -20,6 +20,7 @@ const code = (): Promise<Contracts> =>
     (module) => (loaded = module),
     (error: unknown) => {
       loading = null;
+
       throw error;
     },
   ));

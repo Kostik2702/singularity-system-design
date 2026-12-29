@@ -63,11 +63,13 @@ export async function inlineConstants(
 ) {
   const { program } = parseSync(id, code);
   const imported = await importedMaps(program, files, resolveImport);
+
   if (imported.size === 0) {
     return null;
   }
 
   const replacements = findReplacements(program, imported);
+
   if (replacements.length === 0) {
     return null;
   }
@@ -101,6 +103,7 @@ function exportedDeclarators(statement: ESTree.Program['body'][number]) {
 
 function readMap(init: ESTree.Expression | null, where: string): ConstantMap {
   const object = withoutTypeAssertions(init);
+
   if (object?.type !== 'ObjectExpression') {
     throw new Error(`${where}: a constant is written as \`{ key: value } as const\`.`);
   }
@@ -110,6 +113,7 @@ function readMap(init: ESTree.Expression | null, where: string): ConstantMap {
 
 function withoutTypeAssertions(node: ESTree.Expression | null) {
   let inner = node;
+
   while (inner?.type === 'TSAsExpression' || inner?.type === 'TSSatisfiesExpression') {
     inner = inner.expression;
   }
@@ -175,6 +179,7 @@ async function importedMaps(
 
     const path = await resolveImport(statement.source.value);
     const maps = path === undefined ? undefined : files.get(path);
+
     if (maps) {
       addSpecifiers(imported, statement, maps);
     }
@@ -195,6 +200,7 @@ function addSpecifiers(
 
     const name = writtenKey(specifier.imported, false) ?? '';
     const entries = maps.get(name);
+
     if (entries) {
       imported.set(specifier.local.name, { name, entries });
     }
@@ -205,6 +211,7 @@ function findReplacements(node: ESTree.Node, outer: Visible): Replacement[] {
   const visible = withoutHidden(outer, localNames(node));
 
   const replacement = replacementOf(node, visible);
+
   if (replacement) {
     return [replacement];
   }
@@ -219,11 +226,13 @@ function replacementOf(node: ESTree.Node, visible: Visible): Replacement | null 
 
   const map = visible.get(node.object.name);
   const key = writtenKey(node.property, node.computed);
+
   if (!map || key === undefined) {
     return null;
   }
 
   const value = map.entries.get(key);
+
   if (value === undefined) {
     throw new Error(`Unknown key '${key}' of the constant ${map.name}.`);
   }
@@ -351,6 +360,7 @@ function writeReplacements(code: string, replacements: Replacement[]) {
 
   let written = '';
   let copied = 0;
+
   for (const { start, end, text } of inOrder) {
     written += code.slice(copied, start) + text;
     copied = end;

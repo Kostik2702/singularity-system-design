@@ -21,10 +21,17 @@ export function readContract(raw: unknown): ContractRead {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     return { known: false, raw, reason: 'invalid' };
   }
+
   const cached = readCache.get(raw);
-  if (cached !== undefined) return cached;
+
+  if (cached !== undefined) {
+    return cached;
+  }
+
   const read = readUncached(raw);
+
   readCache.set(raw, read);
+
   return read;
 }
 
@@ -35,9 +42,17 @@ const numberAsPart = (raw: Record<string, unknown>): boolean =>
 
 function readUncached(raw: object): ContractRead {
   const form = (raw as { form?: unknown }).form;
-  if (typeof form !== 'string') return { known: false, raw, reason: 'invalid' };
-  if (!isFormKey(form)) return { known: false, raw, reason: 'unknown_form' };
+
+  if (typeof form !== 'string') {
+    return { known: false, raw, reason: 'invalid' };
+  }
+
+  if (!isFormKey(form)) {
+    return { known: false, raw, reason: 'unknown_form' };
+  }
+
   const parsed = CONTRACT_FORMS[form].schema.safeParse(raw);
+
   return parsed.success && !numberAsPart(raw as Record<string, unknown>)
     ? { known: true, contract: parsed.data as Contract }
     : { known: false, raw, reason: 'invalid' };
@@ -46,12 +61,21 @@ function readUncached(raw: object): ContractRead {
 /** Все контракты связи; повтор id внутри связи — второй и далее `duplicate_id`. */
 export function readEdgeContracts(doc: ContractsFile, edgeId: string): readonly ContractRead[] {
   const seen = new Set<string>();
+
   return contractsOf(doc, edgeId).map((raw) => {
     const read = readContract(raw);
     const id = (read.known ? read.contract : (read.raw as { id?: unknown } | null))?.id;
-    if (typeof id !== 'string' || id === '') return read;
-    if (seen.has(id)) return { known: false, raw, reason: 'duplicate_id' };
+
+    if (typeof id !== 'string' || id === '') {
+      return read;
+    }
+
+    if (seen.has(id)) {
+      return { known: false, raw, reason: 'duplicate_id' };
+    }
+
     seen.add(id);
+
     return read;
   });
 }

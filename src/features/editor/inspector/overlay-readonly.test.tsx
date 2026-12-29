@@ -29,6 +29,7 @@ const schema: SchemaFile = {
 
 function renderInspector(selection: { nodes: string[]; edges: string[] }) {
   const onUpdateNode = vi.fn();
+
   render(
     <Inspector
       schema={schema}
@@ -39,16 +40,19 @@ function renderInspector(selection: { nodes: string[]; edges: string[] }) {
       onSelect={vi.fn()}
     />,
   );
+
   return { onUpdateNode };
 }
 
 function openDialog(): HTMLElement {
   const dialog = document.createElement('div');
+
   dialog.setAttribute('role', 'dialog');
   dialog.setAttribute('data-test-overlay', '');
   act(() => {
     document.body.appendChild(dialog);
   });
+
   return dialog;
 }
 
@@ -63,10 +67,12 @@ describe('Inspector: поля под модальным окном', () => {
   it('узел: окно открыто - все текстовые поля readOnly, закрыто - снова редактируемы', async () => {
     renderInspector({ nodes: ['n1'], edges: [] });
     const fields = textFields();
+
     expect(fields.length).toBeGreaterThanOrEqual(3);
     expect(fields.every((f) => !f.readOnly)).toBe(true);
 
     const dialog = openDialog();
+
     await waitFor(() => expect(textFields().every((f) => f.readOnly)).toBe(true));
 
     act(() => dialog.remove());
@@ -76,6 +82,7 @@ describe('Inspector: поля под модальным окном', () => {
   it('связь: поля readOnly под окном aria-modal', async () => {
     renderInspector({ nodes: [], edges: ['e1'] });
     const dialog = document.createElement('div');
+
     dialog.setAttribute('aria-modal', 'true');
     dialog.setAttribute('data-test-overlay', '');
     act(() => {
@@ -89,6 +96,7 @@ describe('Inspector: поля под модальным окном', () => {
   it('окно открыто атрибутом на существующем элементе (aria-hidden у корня страницы)', async () => {
     renderInspector({ nodes: ['n1'], edges: [] });
     const host = document.createElement('div');
+
     host.setAttribute('data-test-overlay', '');
     act(() => {
       document.body.appendChild(host);
@@ -103,13 +111,16 @@ describe('Inspector: поля под модальным окном', () => {
   it('открытие окна не делает лишней правки модели: введённое уже ушло с вводом', async () => {
     const { onUpdateNode } = renderInspector({ nodes: ['n1'], edges: [] });
     const name = screen.getByTestId('inspector-name') as HTMLInputElement;
+
     await userEvent.click(name);
     await userEvent.type(name, ' x');
     const calls = onUpdateNode.mock.calls.length;
     const last = onUpdateNode.mock.calls.at(-1);
+
     expect(calls).toBeGreaterThan(0);
 
     const dialog = openDialog();
+
     await waitFor(() => expect(name.readOnly).toBe(true));
     act(() => dialog.remove());
     await waitFor(() => expect(name.readOnly).toBe(false));
@@ -124,6 +135,7 @@ describe('Inspector: поля под модальным окном', () => {
   ])('окно открыто при фокусе в поле (%s): поле теряет фокус', async (testId) => {
     renderInspector({ nodes: ['n1'], edges: [] });
     const field = screen.getByTestId(testId) as HTMLInputElement;
+
     await userEvent.click(field);
     expect(document.activeElement).toBe(field);
     openDialog();
@@ -134,10 +146,12 @@ describe('Inspector: поля под модальным окном', () => {
   it('открытие окна фиксирует ввод ровно один раз и сбрасывает черновик как обычный blur', async () => {
     const { onUpdateNode } = renderInspector({ nodes: ['n1'], edges: [] });
     const name = screen.getByTestId('inspector-name') as HTMLInputElement;
+
     await userEvent.click(name);
     await userEvent.type(name, ' x');
     expect(name.value).toBe('Chat Server x');
     const calls = onUpdateNode.mock.calls.length;
+
     expect(onUpdateNode.mock.calls.at(-1)?.[0]).toBe('n1');
 
     openDialog();
@@ -150,13 +164,16 @@ describe('Inspector: поля под модальным окном', () => {
   it('после закрытия окна ввод в поле работает', async () => {
     const { onUpdateNode } = renderInspector({ nodes: ['n1'], edges: [] });
     const name = screen.getByTestId('inspector-name') as HTMLInputElement;
+
     await userEvent.click(name);
     const dialog = openDialog();
+
     await waitFor(() => expect(document.activeElement).not.toBe(name));
     act(() => dialog.remove());
     await waitFor(() => expect(name.readOnly).toBe(false));
 
     const calls = onUpdateNode.mock.calls.length;
+
     await userEvent.click(name);
     await userEvent.type(name, 'Z');
     expect(onUpdateNode.mock.calls.length).toBe(calls + 1);
@@ -165,11 +182,14 @@ describe('Inspector: поля под модальным окном', () => {
   it('окно само взяло фокус (автофокус): его поле не трогаем', async () => {
     renderInspector({ nodes: ['n1'], edges: [] });
     const name = screen.getByTestId('inspector-name') as HTMLInputElement;
+
     await userEvent.click(name);
     const dialog = document.createElement('div');
+
     dialog.setAttribute('role', 'dialog');
     dialog.setAttribute('data-test-overlay', '');
     const own = document.createElement('input');
+
     dialog.appendChild(own);
     act(() => {
       document.body.appendChild(dialog);
@@ -183,6 +203,7 @@ describe('Inspector: поля под модальным окном', () => {
     const { onUpdateNode } = renderInspector({ nodes: ['n1'], edges: [] });
     const name = screen.getByTestId('inspector-name') as HTMLInputElement;
     const onBlur = vi.fn();
+
     name.addEventListener('blur', onBlur);
     openDialog();
     await waitFor(() => expect(name.readOnly).toBe(true));

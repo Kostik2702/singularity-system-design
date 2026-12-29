@@ -34,6 +34,7 @@ let MACHINE: Machine;
 /** 95-й процентиль по ближайшему рангу: ceil(0,95·n)-е значение по возрастанию. */
 const p95 = (xs: number[]): number => {
   const s = [...xs].sort((a, b) => a - b);
+
   return s[Math.max(Math.ceil(0.95 * s.length) - 1, 0)] ?? 0;
 };
 
@@ -93,22 +94,32 @@ async function typing(
 ): Promise<{ busy: number[]; longs: number[] }> {
   await field.click();
   await page.keyboard.press('End');
-  for (let i = 0; i < WARM_PRESSES; i++) await page.keyboard.type('w');
+
+  for (let i = 0; i < WARM_PRESSES; i++) {
+    await page.keyboard.type('w');
+  }
+
   await settle(page);
   const before = await field.inputValue();
   const busy: number[] = [];
+
   await startLongTasks(page);
+
   for (let i = 0; i < PRESSES; i++) {
     await settle(page);
     const b0 = await busyMs(CDP);
+
     await page.keyboard.type(tag[i % tag.length]!);
     await settle(page);
     busy.push((await busyMs(CDP)) - b0);
   }
+
   const longs = await stopLongTasks(page, 'keep');
+
   // контроль, что меряли ввод: в поле добавились все 50 знаков
   expect((await field.inputValue()).length).toBe(before.length + PRESSES);
   await saved(page);
+
   return { busy, longs };
 }
 
@@ -143,9 +154,11 @@ for (const [label, fieldOf, medianLimit] of FIELDS) {
           fieldOf(page),
           n === 1 ? 'abcdefghij' : 'klmnopqrst',
         );
+
         console.log(
           `NFR-06 ${label} series=${n} busy=${JSON.stringify(busy.map(Math.round))} median=${median(busy).toFixed(1)} p95=${p95(busy).toFixed(1)} longs=${JSON.stringify(longs.map(Math.round))}`,
         );
+
         return busy;
       },
     });
@@ -157,6 +170,7 @@ for (const [label, fieldOf, medianLimit] of FIELDS) {
     await editBig(page);
     const { busy, longs } = await typing(page, fieldOf(page), 'abcdefghij');
     const limit = LIMIT.p95 * MACHINE.stretch;
+
     console.log(
       `NFR-06 ${label} p95 busy=${JSON.stringify(busy.map(Math.round))} p95=${p95(busy).toFixed(1)} limit=${Math.round(limit)} longs=${JSON.stringify(longs.map(Math.round))}`,
     );
@@ -169,6 +183,7 @@ for (const [label, fieldOf, medianLimit] of FIELDS) {
     await editBig(page);
     const { busy, longs } = await typing(page, fieldOf(page), 'abcdefghij');
     const limit = LIMIT.task06 * MACHINE.stretch;
+
     console.log(
       `NFR-06 ${label} tasks longs=${JSON.stringify(longs.map(Math.round))} limit=${Math.round(limit)} busy=${JSON.stringify(busy.map(Math.round))}`,
     );
@@ -185,22 +200,31 @@ test('NFR-09 прокрутка списка EDGE200 сверху вниз ко�
   // прокручиваемый предок строк списка
   const max = await page.evaluate(() => {
     let el: HTMLElement | null = document.querySelector('[data-testid=contract-row]');
+
     while (
       el &&
       !(
         el.scrollHeight > el.clientHeight + 1 &&
         /(auto|scroll)/.test(getComputedStyle(el).overflowY)
       )
-    )
+    ) {
       el = el.parentElement;
-    if (!el) throw new Error('нет прокручиваемого предка у строк списка');
+    }
+
+    if (!el) {
+      throw new Error('нет прокручиваемого предка у строк списка');
+    }
+
     el.setAttribute('data-nfr-scroll', '1');
+
     return el.scrollHeight - el.clientHeight;
   });
+
   expect(max, 'список длиннее окна').toBeGreaterThan(2000);
   const list = page.locator('[data-nfr-scroll="1"]');
   const top = () => list.evaluate((el) => el.scrollTop);
   const b = (await list.boundingBox())!;
+
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
   const steps = 60; // по два кадра на шаг: ≈ 2 с при 60 кадрах/с
   const delta = Math.ceil(max / steps) + 20;
@@ -210,17 +234,21 @@ test('NFR-09 прокрутка списка EDGE200 сверху вниз ко�
       await settle(page);
     }
   };
+
   // прогрев: вниз и обратно наверх
   await pass(1);
   await pass(-1);
   await expect.poll(top).toBe(0);
   const limit = LIMIT.task09 * MACHINE.stretch;
+
   for (let n = 1; n <= 2; n++) {
     await startLongTasks(page);
     const t0 = Date.now();
+
     await pass(1);
     const wall = Date.now() - t0;
     const longs = await stopLongTasks(page, 'keep');
+
     await expect.poll(top, 'прокрутка дошла до конца списка').toBeGreaterThanOrEqual(max - 2);
     console.log(
       `NFR-09 pass=${n} wall=${wall} max=${max} delta=${delta} longs=${JSON.stringify(longs.map(Math.round))} limit=${Math.round(limit)}`,

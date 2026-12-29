@@ -70,6 +70,7 @@ export type FlowEdges = (
 export function createFlowEdges(spoken: SpokenNames = currentLanguage): FlowEdges {
   let entries = new Map<string, EdgeEntry>();
   let previous: SchemaFlowEdge[] = [];
+
   return (schema, selectedIds, dragged = NO_DRAG) => {
     const position = (id: string) => dragged.get(id) ?? layoutPosition(schema, id);
     const next = new Map<string, EdgeEntry>();
@@ -91,6 +92,7 @@ export function createFlowEdges(spoken: SpokenNames = currentLanguage): FlowEdge
         entry !== undefined && sameWaypoints(entry.waypoints, bends) ? entry.waypoints : bends;
       const moving =
         waypoints !== undefined && (dragged.has(edge.from.node) || dragged.has(edge.to.node));
+
       if (
         entry !== undefined &&
         entry.type === edge.type &&
@@ -108,8 +110,10 @@ export function createFlowEdges(spoken: SpokenNames = currentLanguage): FlowEdge
         sameWaypoints(entry.waypoints, waypoints)
       ) {
         next.set(edge.id, entry);
+
         return entry.flow;
       }
+
       const flow = buildFlowEdge(
         edge,
         source,
@@ -120,6 +124,7 @@ export function createFlowEdges(spoken: SpokenNames = currentLanguage): FlowEdge
         waypoints,
         moving,
       );
+
       next.set(edge.id, {
         type: edge.type,
         name: edge.name,
@@ -132,27 +137,42 @@ export function createFlowEdges(spoken: SpokenNames = currentLanguage): FlowEdge
         moving,
         flow,
       });
+
       return flow;
     });
+
     entries = next;
+
     if (flows.length === previous.length && flows.every((flow, i) => flow === previous[i])) {
       return previous;
     }
+
     previous = flows;
+
     return flows;
   };
 }
 
 /** The bends of the edge's line, copied; `undefined` for none. A loop has no bends: its line is its own. */
 function bendsOf(schema: SchemaFile, edge: SchemaEdge): readonly Point[] | undefined {
-  if (edge.from.node === edge.to.node) return undefined;
+  if (edge.from.node === edge.to.node) {
+    return undefined;
+  }
+
   const points = edgeWaypoints(schema, edge.id);
-  if (points.length === 0) return undefined;
+
+  if (points.length === 0) {
+    return undefined;
+  }
+
   return points.map(({ x, y }) => ({ x, y }));
 }
 
 function sameWaypoints(a: readonly Point[] | undefined, b: readonly Point[] | undefined): boolean {
-  if (a === undefined || b === undefined) return a === b;
+  if (a === undefined || b === undefined) {
+    return a === b;
+  }
+
   return samePoints(a, b);
 }
 
@@ -180,6 +200,7 @@ function buildFlowEdge(
     'data-edge-type': edge.type,
     'data-selected': selected ? 'true' : 'false',
   };
+
   return {
     id: edge.id,
     type: isLoop ? LOOP_EDGE_TYPE : FLOW_EDGE_TYPE,

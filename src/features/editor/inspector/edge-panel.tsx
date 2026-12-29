@@ -46,9 +46,13 @@ export function EdgePanel({
   const loop = edge.from.node === edge.to.node;
   const loopHintId = useId();
   const reverse = () => {
-    if (loop || reversePending) return;
+    if (loop || reversePending) {
+      return;
+    }
+
     void onReverseEdge?.(edge.id);
   };
+
   return (
     <>
       <Header

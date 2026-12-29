@@ -25,6 +25,7 @@ export function countBeyondLimit(schema: SchemaFile): number {
       edge.from.node === edge.to.node ? [] : edgeWaypoints(schema, edge.id),
     ),
   ];
+
   return points.filter(({ x, y }) => beyond(x) || beyond(y)).length;
 }
 
@@ -40,23 +41,40 @@ function limitedAxis(moves: readonly Move[], axis: 'x' | 'y'): number[] {
   let under = 0;
   let least = Infinity;
   let most = -Infinity;
+
   for (const { from, to } of moves) {
     // what stood beyond the limit does not hold the group
-    if (beyond(from[axis])) continue;
+    if (beyond(from[axis])) {
+      continue;
+    }
+
     over = Math.max(over, to[axis] - SHEET_LAST);
     under = Math.min(under, to[axis] + SHEET_LAST);
     least = Math.min(least, to[axis] - from[axis]);
     most = Math.max(most, to[axis] - from[axis]);
   }
+
   // never against the way the group goes: an axis it does not move along is not pulled back
   const back = Math.min(over, Math.max(0, least)) + Math.max(under, Math.min(0, most));
+
   return moves.map(({ from, to }) => {
     const start = from[axis];
-    if (beyond(start)) return clamp(to[axis] - back);
+
+    if (beyond(start)) {
+      return clamp(to[axis] - back);
+    }
+
     // a start between the last place and the limit is left alone until it is pushed outward
     const value = to[axis] - back;
-    if (to[axis] > start) return Math.min(value, SHEET_LAST);
-    if (to[axis] < start) return Math.max(value, -SHEET_LAST);
+
+    if (to[axis] > start) {
+      return Math.min(value, SHEET_LAST);
+    }
+
+    if (to[axis] < start) {
+      return Math.max(value, -SHEET_LAST);
+    }
+
     return value;
   });
 }
@@ -69,5 +87,6 @@ function limitedAxis(moves: readonly Move[], axis: 'x' | 'y'): number[] {
 export function limitedMoves(moves: readonly Move[]): Point[] {
   const xs = limitedAxis(moves, 'x');
   const ys = limitedAxis(moves, 'y');
+
   return moves.map((_, i) => ({ x: xs[i]!, y: ys[i]! }));
 }

@@ -21,9 +21,14 @@ const REASON =
 /** Путь project.json открытого проекта в хранилище страницы. */
 const manifestOf = (page: Page): Promise<string> =>
   page.evaluate(() => {
-    for (const map of window.__MAPS__!)
-      for (const key of map.keys())
-        if (typeof key === 'string' && key.endsWith('/project.json')) return key;
+    for (const map of window.__MAPS__!) {
+      for (const key of map.keys()) {
+        if (typeof key === 'string' && key.endsWith('/project.json')) {
+          return key;
+        }
+      }
+    }
+
     throw new Error('в хранилище страницы нет project.json');
   });
 
@@ -32,12 +37,19 @@ async function takeOthers(page: Page, kept: string): Promise<void> {
   const manifest = await manifestOf(page);
   const raw = JSON.parse((await fileText(page, manifest))!) as { schemas: Entry[] };
   const gone = raw.schemas.filter((s) => s.name !== kept);
+
   expect(gone).toHaveLength(raw.schemas.length - 1);
   const files = gone.map((s) => manifest.replace(/project\.json$/, s.file));
   const left = await page.evaluate(
     async ([path, text, paths]) => {
       await window.__SSD_TEST__!.putFile(path, text);
-      for (const map of window.__MAPS__!) for (const file of paths) map.delete(file);
+
+      for (const map of window.__MAPS__!) {
+        for (const file of paths) {
+          map.delete(file);
+        }
+      }
+
       return paths.filter((file) => [...window.__MAPS__!].some((map) => map.has(file)));
     },
     [
@@ -46,6 +58,7 @@ async function takeOthers(page: Page, kept: string): Promise<void> {
       files,
     ] as const,
   );
+
   expect(left).toEqual([]);
 }
 
@@ -54,21 +67,32 @@ async function project(page: Page, names: string[]): Promise<void> {
   await page.addInitScript(() => {
     const maps = (window.__MAPS__ = new Set());
     const set = Map.prototype.set;
+
     Map.prototype.set = function (key: unknown, value: unknown) {
-      if (typeof key === 'string' && key.startsWith('/projects')) maps.add(this);
+      if (typeof key === 'string' && key.startsWith('/projects')) {
+        maps.add(this);
+      }
+
       return set.call(this, key, value);
     };
   });
   await startPersistent(page, true);
-  for (const name of names) await createSchema(page, name);
+
+  for (const name of names) {
+    await createSchema(page, name);
+  }
+
   // первую схему проекта сделал сам интерфейс: её удаляют, чтобы порядок был только из `names`
   await schemaItem(page, FIRST_SCHEMA).hover();
   await schemaItem(page, FIRST_SCHEMA).getByRole('button', { name: 'Delete diagram' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
   await expect(tid(page, 'schema-item')).toHaveCount(names.length);
   const row = schemaItem(page, OPENED);
-  if ((await row.getAttribute('data-active')) !== 'true')
+
+  if ((await row.getAttribute('data-active')) !== 'true') {
     await row.getByRole('button').first().click();
+  }
+
   await expect(row).toHaveAttribute('data-active', 'true');
 }
 
@@ -77,21 +101,24 @@ for (const [names, pressed] of [
   [['Gone', OPENED], 'Gone'],
   [[OPENED, 'Gone', 'Absent'], 'Gone'],
   [['Absent', OPENED, 'Gone'], 'Gone'],
-] as const)
+] as const) {
   test(`S-19: ${names.join(', ')}; Enter на «${pressed}» - строки нет, фокус на строке открытой`, async ({
     page,
   }) => {
     const errors: string[] = [];
+
     page.on('pageerror', (e) => errors.push(e.message));
     await project(page, [...names]);
     await takeOthers(page, OPENED);
     const target = schemaItem(page, pressed).getByRole('button').first();
+
     await target.focus();
     await page.keyboard.press('Enter');
     await expect(alerts(page)).toHaveCount(1);
     await expect(alerts(page)).toHaveText(REASON);
     await expect(tid(page, 'schema-item')).toHaveCount(1);
     const row = schemaItem(page, OPENED).getByRole('button');
+
     await expect(row.first()).toBeFocused();
     // дальше по порядку, а не с начала страницы: следующая кнопка той же строки, назад - «+» над списком
     await page.keyboard.press('Tab');
@@ -102,6 +129,7 @@ for (const [names, pressed] of [
     await expect(tid(page, 'create-schema')).toBeFocused();
     expect(errors).toEqual([]);
   });
+}
 
 test('вопрос об удалении, вынесенный из списка: зажатый на корзине Enter схему не удаляет', async ({
   page,
@@ -109,12 +137,18 @@ test('вопрос об удалении, вынесенный из списка
   await startPersistent(page, true);
   await createSchema(page, 'Second');
   const bin = schemaItem(page, FIRST_SCHEMA).getByRole('button', { name: 'Delete diagram' });
+
   await bin.focus();
   await page.keyboard.down('Enter');
   const question = page.getByRole('dialog');
+
   await expect(question).toContainText(`“${FIRST_SCHEMA}” (1 of 2)`);
   await expect(question.getByRole('button', { name: 'Cancel' })).toBeFocused();
-  for (let i = 0; i < 15; i += 1) await page.keyboard.down('Enter');
+
+  for (let i = 0; i < 15; i += 1) {
+    await page.keyboard.down('Enter');
+  }
+
   await page.keyboard.up('Enter');
   await page.keyboard.press('Escape');
   await expect(question).toHaveCount(0);

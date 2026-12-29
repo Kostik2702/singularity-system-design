@@ -8,6 +8,7 @@ import { useEditActions } from './use-edit-actions';
 
 vi.mock('../../model/contracts', async (original) => {
   const real = await original<typeof import('../../model/contracts')>();
+
   return { ...real, queueMessages: vi.fn(real.queueMessages) };
 });
 
@@ -37,13 +38,16 @@ function setup(e1: Contract[], e2: Contract[]) {
       announce,
     ),
   );
+
   vi.mocked(queueMessages).mockClear();
+
   return { store, result, announce };
 }
 
 describe('SSD-550: размер группы сообщений очереди - один queueMessages на команду', () => {
   it('правка поля, сливающая группы: один вызов и объявление слияния', () => {
     const { result, announce } = setup([message('m1', 'Order created')], [message('m2', 'Order')]);
+
     result.current.commandsFor('e1', 'm1').set(['description'], 'Order');
     expect(vi.mocked(queueMessages)).toHaveBeenCalledTimes(1);
     expect(announce).toHaveBeenCalledTimes(1);
@@ -52,6 +56,7 @@ describe('SSD-550: размер группы сообщений очереди -
 
   it('правка без слияния: один вызов и без объявления', () => {
     const { result, announce } = setup([message('m1', 'Order created')], [message('m2', 'Order')]);
+
     result.current.commandsFor('e1', 'm1').set(['description'], 'Other');
     expect(vi.mocked(queueMessages)).toHaveBeenCalledTimes(1);
     expect(announce).not.toHaveBeenCalled();
@@ -65,6 +70,7 @@ describe('SSD-550: размер группы сообщений очереди -
     );
     const slice = createContractsSliceSnapshot(store, { kind: 'edge', edgeId: 'e1' })();
     const { result } = renderHook(() => useEditActions(store, slice, (k) => k, vi.fn()));
+
     vi.mocked(queueMessages).mockClear();
     result.current.commandsFor('e1', 'h1').set(['description'], 'x');
     expect(vi.mocked(queueMessages)).not.toHaveBeenCalled();
@@ -88,6 +94,7 @@ describe('SSD-815: число связей сообщения и число в �
       { ...row, duplicateId: false } as never,
       { id: 'e1', queueEnd: 'to', from: { name: 'S' }, to: { name: 'Q' } } as never,
     );
+
     expect(data?.queue?.groupSize).toBe(links);
   });
 
@@ -100,6 +107,7 @@ describe('SSD-815: число связей сообщения и число в �
       [named('m1', 'New'), ...own.map((n, i) => named(`o${i}`, n, 'backward'))],
       other.map((n, i) => named(`x${i}`, n, i === 0 ? 'forward' : 'backward')),
     );
+
     result.current.commandsFor('e1', 'm1').fixMessage(['name'], 'Paid');
     expect(announce.mock.calls[0]![0]).toBe(`queue.merged:${links}`);
   });
@@ -121,7 +129,11 @@ describe('SSD-858: размер «до» при смене схемы между
     );
     const docNow = () => (store.getState().contracts as { doc: unknown }).doc;
     const removeE2 = () => store.getState().dispatch({ type: 'removeEdges', ids: ['e2'] });
-    if (appears) removeE2();
+
+    if (appears) {
+      removeE2();
+    }
+
     const doc = docNow();
     const slice = createContractsSliceSnapshot(store, { kind: 'edge', edgeId: 'e1' })();
     const announce = vi.fn();
@@ -133,8 +145,13 @@ describe('SSD-858: размер «до» при смене схемы между
         announce,
       ),
     );
-    if (appears) store.getState().undo();
-    else removeE2();
+
+    if (appears) {
+      store.getState().undo();
+    } else {
+      removeE2();
+    }
+
     expect(docNow()).toBe(doc);
     result.current.commandsFor('e1', 'm1').set(['description'], description);
     expect(announce.mock.calls.map((c) => c[0])).toEqual(said);

@@ -13,9 +13,12 @@ const NEW = 'schemas/zulu.json';
 async function creating(w: World) {
   const gate = w.stop('writeText', NEW);
   const created = w.session.create('Zulu');
+
   await arrive(gate, 'the write of Z');
+
   return { created, gate };
 }
+
 const writesOf = (w: World, file: string) =>
   w.calls().filter((c) => c === `writeText ${file}`).length;
 
@@ -32,8 +35,10 @@ describe('the order of what is confirmed', () => {
       note('B gone', w.session.remove(w.b.id)),
       note('A2', w.session.rename(A.id, 'A2')),
     ];
+
     w.session.leave();
     let atLeave: string[] = [];
+
     w.onLeave.mockImplementation(() => (order.push('left'), (atLeave = w.names())));
     gate.release();
     expect(await created).toEqual(done);
@@ -55,6 +60,7 @@ describe('the order of what is confirmed', () => {
       w.session.rename(w.b.id, 'B1'),
       w.session.rename(A.id, 'A2'),
     ];
+
     w.session.select(A.id);
     gate.release();
     await arrive(middle, 'the write of B');
@@ -76,6 +82,7 @@ describe('the order of what is confirmed', () => {
       w.session.remove(w.now().session!.schemaId),
       w.session.rename(A.id, 'A1'),
     ];
+
     gate.release();
     expect([await removed, await renamed]).toEqual([done, done]);
     await calm();
@@ -87,6 +94,7 @@ describe('the order of what is confirmed', () => {
     const w = await world();
     const { gate } = await creating(w);
     const twice = [w.session.remove(w.b.id), w.session.remove(w.b.id)];
+
     gate.release();
     expect(await Promise.all(twice)).toEqual([done, done]);
     expect([w.now().notice, w.calls().filter((c) => c === `remove ${w.b.file}`)]).toEqual([
@@ -102,6 +110,7 @@ describe('the order of what is confirmed', () => {
   it('a schema another program took out is not one deleted here: the disk is asked as before (SSD-835)', async () => {
     const w = await world();
     const project = await w.files.manifest();
+
     await w.disk.inner.writeText(
       `${w.now().project.dir}/project.json`,
       JSON.stringify({ ...project, schemas: project.schemas.filter((e) => e.id !== w.b.id) }),
@@ -118,10 +127,12 @@ describe('G-32 the creation is over, the queue is not', () => {
     const { created, gate } = await creating(w);
     const removed = w.session.remove(w.b.id);
     const second = w.stop('remove', w.b.file);
+
     gate.release();
     expect(await created).toEqual(done);
     await arrive(second, 'the removal of B');
     expect(w.now().busy).toBe(true);
+
     return { removed, second };
   }
 
@@ -129,6 +140,7 @@ describe('G-32 the creation is over, the queue is not', () => {
     const w = await world();
     const { removed, second } = await deleting(w);
     const renamed = w.session.rename(A.id, 'A1');
+
     w.session.select(A.id);
     w.session.leave();
     await calm();
@@ -143,6 +155,7 @@ describe('G-32 the creation is over, the queue is not', () => {
   it('G-34 a creation now is refused without a message; the next one makes one schema and opens it', async () => {
     const w = await world();
     const { second } = await deleting(w);
+
     expect(await w.session.create('Third')).toEqual(refusedQuietly);
     second.release();
     await calm();
@@ -156,18 +169,29 @@ describe('G-32 the creation is over, the queue is not', () => {
     async (what) => {
       const w = await world();
       const { gate } = await creating(w);
+
       w.session.addLater!({ type: 'queue' });
       const queued = [w.session.rename(w.b.id, 'B1'), w.session.rename(w.b.id, 'B2')];
       const asked: Promise<{ ok: boolean }>[] = [];
       let free = 0;
       const stop = w.session.subscribe(() => {
-        if (w.now().busy || free > 0) return;
+        if (w.now().busy || free > 0) {
+          return;
+        }
+
         free += 1;
-        if (what === 'rename') asked.push(w.session.rename(A.id, 'A1'));
-        else if (what === 'remove') asked.push(w.session.remove(A.id));
-        else if (what === 'leave') w.session.leave();
-        else w.session.select(A.id);
+
+        if (what === 'rename') {
+          asked.push(w.session.rename(A.id, 'A1'));
+        } else if (what === 'remove') {
+          asked.push(w.session.remove(A.id));
+        } else if (what === 'leave') {
+          w.session.leave();
+        } else {
+          w.session.select(A.id);
+        }
       });
+
       gate.release();
       expect(await Promise.all(queued)).toEqual([done, done]);
       expect(await Promise.all(asked)).toEqual(asked.map(() => done));
@@ -175,6 +199,7 @@ describe('G-32 the creation is over, the queue is not', () => {
       stop();
       expect(free).toBe(1);
       const first = what === 'rename' ? 'A1' : 'Y';
+
       expect(await w.onDisk()).toEqual(
         ['X', first, 'B2', 'Zulu'].filter((name) => what !== 'remove' || name !== 'Y'),
       );
@@ -193,7 +218,11 @@ describe('G-4 what keeps X and what does not', () => {
       const w = await world();
       const { created, gate } = await creating(w);
       const release = w.session.holdOpen!();
-      if (!late) release();
+
+      if (!late) {
+        release();
+      }
+
       gate.release();
       await created;
       release();
@@ -206,6 +235,7 @@ describe('G-4 what keeps X and what does not', () => {
     const w = await world();
     const { gate } = await creating(w);
     const release = w.session.holdOpen!();
+
     void w.session.rename(A.id, 'A1');
     gate.release();
     await calm();
@@ -220,13 +250,16 @@ describe('S-9 the window is closed', () => {
   it('during the creation, with two confirmed and a field open: it waits for the writes, not for the field', async () => {
     const w = await world();
     const { gate } = await creating(w);
+
     w.session.holdOpen!();
     void w.session.rename(A.id, 'A1');
     void w.session.remove(w.b.id);
     const closing = w.close();
+
     await calm();
     expect(closing.done()).toBe(false);
     const last = w.stop('remove', w.b.file);
+
     gate.release();
     await arrive(last, 'the removal of B');
     await calm();
@@ -241,11 +274,14 @@ describe('S-9 the window is closed', () => {
   it('asked in the queue itself, a name confirmed after that: waited for too', async () => {
     const w = await world();
     const { gate } = await creating(w);
+
     void w.session.remove(w.b.id);
     const second = w.stop('remove', w.b.file);
+
     gate.release();
     await arrive(second, 'the removal of B');
     const closing = w.close();
+
     void w.session.rename(A.id, 'A1');
     second.release();
     await calm();
@@ -259,14 +295,26 @@ describe('S-9 the window is closed', () => {
       const w = await world();
       const { gate } = await creating(w);
       const name = w.stop('writeText', A.file);
+
       void w.session.rename(A.id, 'A1');
       const closing = w.close();
+
       await calm();
-      if (what === 'the creation') gate.fail();
-      else gate.release();
+
+      if (what === 'the creation') {
+        gate.fail();
+      } else {
+        gate.release();
+      }
+
       await arrive(name, 'the write of A');
-      if (what === 'the creation') name.release();
-      else name.fail();
+
+      if (what === 'the creation') {
+        name.release();
+      } else {
+        name.fail();
+      }
+
       await calm();
       expect(closing.done()).toBe(false);
       expect(w.guard.getState()).toMatchObject({ open: true, kind: 'operation' });
@@ -310,14 +358,18 @@ describe('NFR-1 the journal of the storage; taken by this very file on b91385b',
     'a creation, then the way to A': [
       (w) => {
         const created = w.session.create('Zulu');
+
         w.session.select(A.id);
+
         return created;
       },
       () => [...CREATE, `readText ${A.file}`],
     ],
   };
+
   it.each(Object.keys(ROWS))('%s', async (name) => {
     const w = await world();
+
     await ROWS[name]![0](w);
     await calm();
     expect(w.calls()).toEqual(ROWS[name]![1](w));

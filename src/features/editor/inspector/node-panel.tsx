@@ -16,7 +16,10 @@ import { Footer, Header, NodeIcon, OtherProperties } from './panel-parts';
 type Direction = 'outgoing' | 'incoming' | 'both';
 
 function directionOf(edge: SchemaEdge, nodeId: string): Direction {
-  if (getEdgeType(edge.type).arrows === 'both') return 'both';
+  if (getEdgeType(edge.type).arrows === 'both') {
+    return 'both';
+  }
+
   return edge.from.node === nodeId ? 'outgoing' : 'incoming';
 }
 
@@ -31,6 +34,7 @@ function NodeEdges({
 }) {
   const { t } = useTranslation();
   const edges = schema.edges.filter((e) => e.from.node === node.id || e.to.node === node.id);
+
   return (
     <section className="flex flex-col gap-0.5 border-t border-border pt-3">
       <h3 className="mb-1 text-caption font-semibold text-muted">
@@ -45,6 +49,7 @@ function NodeEdges({
         const otherId = edge.from.node === node.id ? edge.to.node : edge.from.node;
         const other = schema.nodes.find((n) => n.id === otherId);
         const direction = directionOf(edge, node.id);
+
         return (
           <ListItem
             key={edge.id}
@@ -88,14 +93,22 @@ export function NodePanel({
   const contractTotal = nodeEdges.reduce((sum, e) => sum + (e.contractCount ?? 0), 0);
   // Contracts of an edge to a queue are messages (ux.md:90); one other kind among them makes them contracts
   const onlyMessages = nodeEdges.every((e) => {
-    if ((e.contractCount ?? 0) === 0) return true;
+    if ((e.contractCount ?? 0) === 0) {
+      return true;
+    }
+
     const otherId = e.from.node === node.id ? e.to.node : e.from.node;
+
     return schema.nodes.find((n) => n.id === otherId)?.type === 'queue';
   });
   const changeType = (type: string) => {
-    if (edgeCount > 0 && !getNodeType(type).takesEdges) setPendingType(type);
-    else onUpdateNode(node.id, { type });
+    if (edgeCount > 0 && !getNodeType(type).takesEdges) {
+      setPendingType(type);
+    } else {
+      onUpdateNode(node.id, { type });
+    }
   };
+
   return (
     <>
       <Header
@@ -138,7 +151,9 @@ export function NodePanel({
       <Dialog
         open={pendingType !== null}
         onOpenChange={(next) => {
-          if (!next) setPendingType(null);
+          if (!next) {
+            setPendingType(null);
+          }
         }}
         data-testid="change-type-confirm"
         title={t('editor.inspector.changeType.title')}
@@ -171,7 +186,10 @@ export function NodePanel({
               data-testid="change-type-confirm-ok"
               onClick={() => {
                 // One update: the model removes the edges in the same operation, so one undo restores both
-                if (pendingType !== null) onUpdateNode(node.id, { type: pendingType });
+                if (pendingType !== null) {
+                  onUpdateNode(node.id, { type: pendingType });
+                }
+
                 setPendingType(null);
               }}
             >

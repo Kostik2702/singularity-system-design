@@ -25,24 +25,33 @@ configure({ asyncUtilTimeout: 15_000 });
 vi.setConfig({ testTimeout: 60_000 });
 
 const probe: { store: EditorStore | null; fall: (() => void) | null } = { store: null, fall: null };
+
 vi.mock('../../../src/editor', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../src/editor')>();
+
   return {
     ...original,
     EditorProvider: (props: Parameters<typeof EditorProvider>[0]) => {
       probe.store = props.store;
+
       return original.EditorProvider(props);
     },
   };
 });
 vi.mock('../../../src/canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../src/canvas')>();
+
   return {
     ...original,
     Canvas: (props: CanvasProps) => {
       const [fallen, setFallen] = useState(false);
+
       probe.fall = () => setFallen(true);
-      if (fallen) throw new Error('the sheet fell');
+
+      if (fallen) {
+        throw new Error('the sheet fell');
+      }
+
       return <original.Canvas {...props} />;
     },
   };
@@ -78,6 +87,7 @@ async function enterContracts() {
 /** The application with P open, N and C not written yet, the write of the schema file held. */
 async function editing(language: 'ru' | 'en' | 'uk' = 'en') {
   const disk = new TempDisk();
+
   await disk.inner.mkdir(SETTINGS_DIR);
   await saveSettings(disk.inner, SETTINGS_PATH, {
     ...DEFAULT_SETTINGS,
@@ -90,9 +100,11 @@ async function editing(language: 'ru' | 'en' | 'uk' = 'en') {
     ...makePlatform(disk),
     onCloseRequested: async (h) => {
       handler = h;
+
       return () => undefined;
     },
   };
+
   render(<App platform={async () => platform} />);
   await userEvent.click(await screen.findByTestId('project-row'));
   await screen.findByTestId('title-block');
@@ -100,12 +112,14 @@ async function editing(language: 'ru' | 'en' | 'uk' = 'en') {
   expect(pathsShown()).toEqual(['/of/s_x']);
   // held from before the edits: the autosave may come to it first
   const schema = disk.hold('writeText', '/x.json', 'temp');
+
   dispatch({
     type: 'addContract',
     edgeId: 'e_1',
     contract: { id: 'C', form: 'http', method: 'GET', path: '/of/new' },
   });
   const path = screen.getByRole('navigation', { name: i18n.t('contracts.entryLabel') });
+
   await userEvent.click(within(path).getByRole('button', { name: X.name }));
   await screen.findByTestId('title-block');
   dispatch({
@@ -117,6 +131,7 @@ async function editing(language: 'ru' | 'en' | 'uk' = 'en') {
     expect((await screen.findByRole('alert')).textContent).toContain(i18n.t('app.error.title'));
     probe.store = null;
   };
+
   return { disk, schema, fall, files: folder(disk.inner, DIR), close: () => handler! };
 }
 
@@ -141,6 +156,7 @@ describe('S-14 the user goes back into the project right after the sheet fell', 
   ] as const)('%s', async (_way, back) => {
     const { disk, schema, fall, files } = await editing();
     const contracts = disk.hold('writeText', '/x.contracts.json', 'temp');
+
     await fall();
     await back();
     await arrive(schema, 'x.json');
@@ -168,6 +184,7 @@ describe('S-14 the user goes back into the project right after the sheet fell', 
 
 it('S-4 the contracts are refused: the project opens, and the window says what was not saved and why', async () => {
   const { disk, schema, fall, files } = await editing();
+
   disk.failOn('writeText', '/x.contracts.json', 1);
   await fall();
   await retry();
@@ -180,6 +197,7 @@ it('S-4 the contracts are refused: the project opens, and the window says what w
   const dialog = (await screen.findByTestId('left-unsaved-dialog')).closest<HTMLElement>(
     '[role=dialog]',
   )!;
+
   expect(dialog.textContent).toContain('Changes were not saved');
   expect(within(dialog).getByRole('alert').textContent).toContain(X.contracts.split('/')[1]);
   await userEvent.click(within(dialog).getByRole('button', { name: i18n.t('common.done') }));
@@ -197,11 +215,13 @@ it('S-4 the contracts are refused: the project opens, and the window says what w
 it('the window asked to close meanwhile waits for the contracts and closes without a question', async () => {
   const { disk, schema, fall, files, close } = await editing();
   const contracts = disk.hold('writeText', '/x.contracts.json', 'temp');
+
   await fall();
   await retry();
   const request = { preventDefault: vi.fn() };
   let closed = false;
   let closing: Promise<void> | null = null;
+
   await act(async () => {
     closing = close()(request).then(() => void (closed = true));
     schema.release();
@@ -246,6 +266,7 @@ async function expectLeftWindow(language: keyof typeof LEFT, file: string) {
   const want = LEFT[language];
   const text = await screen.findByTestId('left-unsaved-dialog');
   const dialog = text.closest<HTMLElement>('[role=dialog]')!;
+
   // the reason and the button first: on the version before the change they already hold
   expect(within(dialog).getByRole('alert').textContent).toBe(`${want.reason}${DIR}/${file}`);
   expect(within(dialog).getByRole('button', { name: want.done })).toBeTruthy();
@@ -258,6 +279,7 @@ describe('SSD-843 the window about the changes that were not saved', () => {
     'S-1 %s: only the contracts are refused, the window speaks of the changes',
     async (language) => {
       const { disk, schema, fall, files } = await editing(language);
+
       disk.failOn('writeText', '/x.contracts.json', 1);
       await fall();
       await retry();
@@ -276,11 +298,16 @@ describe('SSD-843 the window about the changes that were not saved', () => {
     ['both files', ['/x.json', '/x.contracts.json'], X.file],
   ] as const)('S-2 ru: %s refused, the same text', async (_what, refused, named) => {
     const { disk, schema, fall, files } = await editing('ru');
+
     await fall();
     await retry();
     await arrive(schema, 'x.json');
+
     // refused from the write that is held on: the later ones are refused before they start
-    for (const path of refused) disk.failOn('writeText', path);
+    for (const path of refused) {
+      disk.failOn('writeText', path);
+    }
+
     schema.fail();
     await screen.findByTestId('title-block');
     await expectLeftWindow('ru', named);

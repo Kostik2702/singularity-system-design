@@ -36,10 +36,12 @@ test('SSD-656: список - у null, 0 и объекта без id кнопо�
   page,
 }) => {
   await open(page);
+
   for (const i of NO_ID) {
     await expect(rows(page).nth(i).getByRole('button', DUP)).toHaveCount(0);
     await expect(rows(page).nth(i).getByRole('button', DEL)).toHaveCount(0);
   }
+
   for (const i of WITH_ID) {
     await expect(rows(page).nth(i).getByRole('button', DUP)).toHaveCount(1);
     await expect(rows(page).nth(i).getByRole('button', DEL)).toHaveCount(1);
@@ -48,6 +50,7 @@ test('SSD-656: список - у null, 0 и объекта без id кнопо�
 
 test('SSD-656: деталь - у строк без id кнопок нет, у обычного есть', async ({ page }) => {
   await open(page);
+
   for (const i of NO_ID) {
     await rowTarget(page, i).click();
     await expect(tid(page, 'contracts-view')).toBeVisible();
@@ -56,6 +59,7 @@ test('SSD-656: деталь - у строк без id кнопок нет, у о
     await page.keyboard.press('Escape');
     await expect(rows(page).first()).toBeVisible();
   }
+
   await rowTarget(page, 4).click();
   await expect(tid(page, 'contracts-view')).toBeVisible();
   await expect(page.getByRole('button', DUP)).toHaveCount(1);
@@ -72,6 +76,7 @@ test('SSD-656: дубль обычного и удаление soap с id раб
   await expect(rows(page)).toHaveCount(RECORDS.length + 1);
   await rows(page).nth(3).getByRole('button', DEL).click();
   await expect(rows(page)).toHaveCount(RECORDS.length);
+
   for (const i of NO_ID) {
     await expect(rows(page).nth(i).getByRole('button', DEL)).toHaveCount(0);
   }

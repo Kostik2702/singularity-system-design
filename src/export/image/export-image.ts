@@ -19,9 +19,13 @@ const CANVAS_COLOR_VARIABLE = '--color-canvas';
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 function resolveBackground(element: HTMLElement, options?: ImageExportOptions): string | undefined {
-  if (options?.backgroundColor) return options.backgroundColor;
+  if (options?.backgroundColor) {
+    return options.backgroundColor;
+  }
+
   // The export layer must not import src/ui, so the theme color is read from the computed style.
   const value = getComputedStyle(element).getPropertyValue(CANVAS_COLOR_VARIABLE).trim();
+
   return value === '' ? undefined : value;
 }
 
@@ -38,6 +42,7 @@ async function buildLibraryOptions(
   const backgroundColor = resolveBackground(element, options);
   const base: Options = backgroundColor === undefined ? {} : { backgroundColor };
   const fonts = await getFontEmbedCSS(element, base);
+
   return { ...base, fontEmbedCSS: `${fonts}\n${LINE_CLAMP_RULE}` };
 }
 
@@ -53,11 +58,14 @@ async function withInlinedPatternPaint<T>(
   capture: () => Promise<T>,
 ): Promise<T> {
   const restore: Array<() => void> = [];
+
   for (const shape of element.querySelectorAll<SVGElement>(PATTERN_SHAPES)) {
     const computed = getComputedStyle(shape);
+
     for (const property of PAINT_PROPERTIES) {
       const before = shape.style.getPropertyValue(property);
       const priority = shape.style.getPropertyPriority(property);
+
       shape.style.setProperty(property, computed.getPropertyValue(property));
       restore.push(() =>
         before === ''
@@ -66,6 +74,7 @@ async function withInlinedPatternPaint<T>(
       );
     }
   }
+
   try {
     return await capture();
   } finally {
@@ -76,38 +85,49 @@ async function withInlinedPatternPaint<T>(
 function decodeBase64(payload: string): Uint8Array {
   const binary = atob(payload);
   const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+
   return bytes;
 }
 
 function splitDataUrl(dataUrl: string): { header: string; payload: string } {
   const comma = dataUrl.indexOf(',');
+
   if (!dataUrl.startsWith('data:') || comma === -1) {
     throw new Error('Image export: the library returned something that is not a data URL');
   }
+
   return { header: dataUrl.slice(0, comma), payload: dataUrl.slice(comma + 1) };
 }
 
 function decodePngDataUrl(dataUrl: string): Uint8Array {
   const bytes = decodeBase64(splitDataUrl(dataUrl).payload);
+
   // A canvas the browser could not draw comes back as `data:,` without an error; the header is not trusted.
   if (PNG_SIGNATURE.some((byte, i) => bytes[i] !== byte)) {
     throw new Error('Image export: the browser returned something that is not a PNG picture');
   }
+
   return bytes;
 }
 
 function decodeSvgDataUrl(dataUrl: string): string {
   const { header, payload } = splitDataUrl(dataUrl);
+
   if (header.endsWith(';base64')) {
     return new TextDecoder().decode(decodeBase64(payload));
   }
+
   return decodeURIComponent(payload);
 }
 
 function loadPicture(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const picture = new Image();
+
     picture.onload = () => resolve(picture);
     picture.onerror = () => reject(new Error('Image export: the browser did not load the picture'));
     picture.crossOrigin = 'anonymous';
@@ -119,6 +139,7 @@ function loadPicture(url: string): Promise<HTMLImageElement> {
 function waitForFrame(): Promise<void> {
   return new Promise((resolve) => {
     const timer = setTimeout(resolve, FRAME_WAIT_MS);
+
     requestAnimationFrame(() => {
       clearTimeout(timer);
       resolve();
@@ -129,7 +150,10 @@ function waitForFrame(): Promise<void> {
 // The longer side becomes the limit. The canvas drops the fraction of the other one by itself: rounding
 // here would change the file.
 function fitToSideLimit(canvas: HTMLCanvasElement): void {
-  if (canvas.width <= PNG_SIDE_LIMIT && canvas.height <= PNG_SIDE_LIMIT) return;
+  if (canvas.width <= PNG_SIDE_LIMIT && canvas.height <= PNG_SIDE_LIMIT) {
+    return;
+  }
+
   if (canvas.width > canvas.height) {
     canvas.height *= PNG_SIDE_LIMIT / canvas.width;
     canvas.width = PNG_SIDE_LIMIT;
@@ -143,18 +167,23 @@ function fitToSideLimit(canvas: HTMLCanvasElement): void {
 // `decode`, so a picture the browser refuses would never settle. The same steps keep the same bytes.
 async function drawPng(svgUrl: string, backgroundColor: string | undefined): Promise<string> {
   const picture = await loadPicture(svgUrl);
+
   await picture.decode();
   await waitForFrame();
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d')!;
+
   canvas.width = picture.naturalWidth * PNG_PIXEL_RATIO;
   canvas.height = picture.naturalHeight * PNG_PIXEL_RATIO;
   fitToSideLimit(canvas);
+
   if (backgroundColor !== undefined) {
     context.fillStyle = backgroundColor;
     context.fillRect(0, 0, canvas.width, canvas.height);
   }
+
   context.drawImage(picture, 0, 0, canvas.width, canvas.height);
+
   return canvas.toDataURL();
 }
 
@@ -163,14 +192,17 @@ export async function exportElementToPng(
   options?: ImageExportOptions,
 ): Promise<Uint8Array> {
   let dataUrl: string;
+
   try {
     dataUrl = await withInlinedPatternPaint(element, async () => {
       const libraryOptions = await buildLibraryOptions(element, options);
+
       return drawPng(await toSvg(element, libraryOptions), libraryOptions.backgroundColor);
     });
   } catch (cause) {
     throw new Error('Failed to export the element to PNG', { cause });
   }
+
   return decodePngDataUrl(dataUrl);
 }
 
@@ -179,6 +211,7 @@ export async function exportElementToSvg(
   options?: ImageExportOptions,
 ): Promise<string> {
   let dataUrl: string;
+
   try {
     dataUrl = await withInlinedPatternPaint(element, async () =>
       toSvg(element, await buildLibraryOptions(element, options)),
@@ -186,5 +219,6 @@ export async function exportElementToSvg(
   } catch (cause) {
     throw new Error('Failed to export the element to SVG', { cause });
   }
+
   return normalizeSvg(decodeSvgDataUrl(dataUrl));
 }

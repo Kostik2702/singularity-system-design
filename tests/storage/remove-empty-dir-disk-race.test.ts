@@ -18,15 +18,22 @@ import { NodeFsAdapter } from './node-fs-adapter';
 const ROUNDS = 300;
 
 const roots: string[] = [];
+
 afterAll(async () => {
-  for (const root of roots) await fs.rm(root, { recursive: true, force: true });
+  for (const root of roots) {
+    await fs.rm(root, { recursive: true, force: true });
+  }
 });
 
 function errnoOf(reason: unknown): string {
-  if (reason instanceof StorageError) return reason.code;
+  if (reason instanceof StorageError) {
+    return reason.code;
+  }
+
   if (typeof reason === 'object' && reason !== null && 'code' in reason) {
     return String((reason as { code: unknown }).code);
   }
+
   return `raw:${String(reason)}`;
 }
 
@@ -47,16 +54,19 @@ async function present(target: string): Promise<boolean> {
 describe('node fs: removeEmptyDir against a write into the folder', () => {
   it(`a written file is never lost (${ROUNDS} rounds)`, async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ssd423-race-'));
+
     roots.push(root);
     const adapter = new NodeFsAdapter();
     const lost: string[] = [];
     const other: string[] = [];
     let removed = 0;
     let kept = 0;
+
     for (let round = 0; round < ROUNDS; round++) {
       const folder = path.join(root, `p${round}`);
       const file = path.join(folder, 'late.txt');
       const text = `v${round}`;
+
       await fs.mkdir(folder);
       const [removal, write] =
         round % 2 === 0
@@ -66,10 +76,12 @@ describe('node fs: removeEmptyDir against a write into the folder', () => {
               adapter.removeEmptyDir(folder),
             ]).then(([w, r]) => [r, w] as const);
       const content = await contentOf(file);
+
       if (write.status === 'fulfilled' && content !== text) {
         lost.push(`round ${round}: written, now ${content}, removal ${removal.status}`);
         continue;
       }
+
       if (
         removal.status === 'fulfilled' &&
         write.status === 'rejected' &&
@@ -86,15 +98,18 @@ describe('node fs: removeEmptyDir against a write into the folder', () => {
       } else {
         const removalWas = removal.status === 'fulfilled' ? 'ok' : `${errnoOf(removal.reason)}`;
         const writeWas = write.status === 'fulfilled' ? 'ok' : `${errnoOf(write.reason)}`;
+
         other.push(`round ${round}: removal ${removalWas}, write ${writeWas}`);
       }
     }
+
     if (process.env.SSD423_RACE_OUT) {
       await fs.writeFile(
         process.env.SSD423_RACE_OUT,
         JSON.stringify({ removed, kept, lost: lost.length }),
       );
     }
+
     expect(lost, 'a written file went with its folder').toEqual([]);
     expect(other, 'a round ended in neither allowed order').toEqual([]);
     expect(removed + kept).toBe(ROUNDS);

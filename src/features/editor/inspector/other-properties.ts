@@ -12,7 +12,10 @@ const KNOWN_NODE_KEYS: ReadonlySet<string> = new Set(NODE_KEYS);
 const KNOWN_EDGE_KEYS: ReadonlySet<string> = new Set(EDGE_KEYS);
 
 function textOf(value: unknown): string {
-  if (typeof value === 'string') return value;
+  if (typeof value === 'string') {
+    return value;
+  }
+
   return unmarkExactNumbers(JSON.stringify(value, null, 2) ?? String(value));
 }
 
@@ -27,17 +30,25 @@ function otherProperties(
   fieldKeys: readonly string[],
 ): OtherProperty[] {
   const out: OtherProperty[] = [];
+
   for (const [key, value] of Object.entries(item)) {
     if (key === 'props') {
       const props = value;
-      if (props === null || typeof props !== 'object' || Array.isArray(props)) continue;
+
+      if (props === null || typeof props !== 'object' || Array.isArray(props)) {
+        continue;
+      }
+
       for (const [k, v] of Object.entries(props)) {
-        if (!fieldKeys.includes(k)) out.push({ origin: 'props', key: k, text: textOf(v) });
+        if (!fieldKeys.includes(k)) {
+          out.push({ origin: 'props', key: k, text: textOf(v) });
+        }
       }
     } else if (!knownKeys.has(key)) {
       out.push({ origin: 'item', key, text: textOf(value) });
     }
   }
+
   return out;
 }
 

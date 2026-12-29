@@ -43,15 +43,18 @@ const norm = (v: unknown): unknown => {
       .map((k) => [k, norm((v as Record<string, unknown>)[k])]),
   );
 };
+
 const same = (a: unknown, b: unknown) => JSON.stringify(norm(a)) === JSON.stringify(norm(b));
 
 async function openTokenDetail(page: Page): Promise<string> {
   const { cPath } = await openWorld(page, tokenWorld());
+
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
   await rows(page).first().locator('[data-row-key]').click();
   await page.getByRole('button', { name: 'Edit' }).click();
   await expect(editor(page)).toBeVisible();
+
   return cPath;
 }
 
@@ -132,8 +135,10 @@ test.describe('S-14.1 каждая правка — один шаг', () => {
     test(`S-14.1 ${label}: одна отмена — как до, один повтор — как после`, async ({ page }) => {
       const cPath = await openTokenDetail(page);
       const before: Rec = TOKEN; // предыстория: контракт в файле до действия
+
       await act(page);
       const after = token(await diskC(page, cPath, (c) => isAfter(token(c)!)))!;
+
       expect(same(after, before)).toBe(false);
       await blurField(page);
       await page.keyboard.press(UNDO);
@@ -142,6 +147,7 @@ test.describe('S-14.1 каждая правка — один шаг', () => {
       await diskC(page, cPath, (c) => same(token(c), after));
       // негатив: соседняя связь файла не получила контрактов
       const c = await diskC(page, cPath, () => true);
+
       expect(c.edges.e_auth_bill ?? []).toHaveLength(0);
     });
   }
@@ -153,6 +159,7 @@ test('S-14.2 отмена шага вне выборки недоступна в
   await openWorld(page, tokenWorld());
   await dragNode(page, nodeByName(page, 'Web App'), 0, 140);
   const moved = (await snapshot(page)).nodes.find((n) => n.id === 'n_web')!;
+
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
   await expect(undoBtn(page)).toHaveAttribute('aria-disabled', 'true');
@@ -244,6 +251,7 @@ test('S-14.6 ввод в поле отменяется средствами по
 }) => {
   const cPath = await openTokenDetail(page);
   const behavior = box(editor(page), 'Behavior');
+
   await expect(behavior).toHaveValue('abc');
   await behavior.click();
   await behavior.press('End');
@@ -254,5 +262,6 @@ test('S-14.6 ввод в поле отменяется средствами по
   await expect(behavior).toBeFocused();
   await expect(editor(page)).toBeVisible();
   const c = await diskC(page, cPath, (f) => token(f)?.description === 'abc');
+
   expect(token(c)).toEqual(TOKEN);
 });

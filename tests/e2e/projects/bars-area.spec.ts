@@ -57,15 +57,18 @@ interface World {
   folder?: string;
 }
 const dirOf = (w: World): string => (w.folder ? DIR.replace(/[^/]+$/, w.folder) : DIR);
+
 interface Item {
   id: string;
   name: string;
   file: string;
 }
+
 function folderOf(w: World) {
   const schemas: Item[] = [];
   const files: Record<string, string> = {};
   const [from, to] = w.nodeNames ?? ['Client', 'Billing'];
+
   for (let i = 0; i < w.bars; i += 1) {
     const stem = i === 0 && w.fileName ? w.fileName : `f${i}`;
     const file = `schemas/${stem}.json`;
@@ -82,6 +85,7 @@ function folderOf(w: World) {
 
       return `Kept ${i}`;
     };
+
     const name = shownName();
 
     schemas.push(
@@ -89,6 +93,7 @@ function folderOf(w: World) {
       { id: `b${i}`, name, file },
     );
     const x = w.beyond === i ? 8200 : 420;
+
     files[`${dirOf(w)}/${file}`] = JSON.stringify({
       formatVersion: 1,
       id: `b${i}`,
@@ -112,7 +117,11 @@ function folderOf(w: World) {
         edges: { e_1: { waypoints: [] } },
       },
     });
-    if (i === 0 && w.noContracts) continue;
+
+    if (i === 0 && w.noContracts) {
+      continue;
+    }
+
     files[`${dirOf(w)}/schemas/${stem}.contracts.json`] =
       i === 0 && w.damaged
         ? '{"formatVersion": 1, "edges": [oops'
@@ -124,12 +133,15 @@ function folderOf(w: World) {
             },
           });
   }
+
   if (w.unreadable) {
     schemas.unshift({ id: 'bad', name: 'Bad', file: 'schemas/bad.json' });
     files[`${dirOf(w)}/schemas/bad.json`] = '{';
   }
+
   return { files, schemas };
 }
+
 const manifestOf = (schemas: Item[]): string =>
   JSON.stringify({
     formatVersion: 1,
@@ -141,6 +153,7 @@ const manifestOf = (schemas: Item[]): string =>
   });
 
 let built = '';
+
 test.beforeAll(async () => {
   test.setTimeout(180_000);
   built = await buildPage();
@@ -148,6 +161,7 @@ test.beforeAll(async () => {
 
 async function open(page: Page, w: World): Promise<Item[]> {
   const { files, schemas } = folderOf(w);
+
   await serveBuilt(page, built);
   await fakeTauri(page);
   await page.addInitScript(
@@ -157,7 +171,10 @@ async function open(page: Page, w: World): Promise<Item[]> {
           __FAKE_TAURI__: { put(p: string, t: string): void };
         }
       ).__FAKE_TAURI__;
-      for (const [path, text] of Object.entries(all)) fake.put(path, text);
+
+      for (const [path, text] of Object.entries(all)) {
+        fake.put(path, text);
+      }
     },
     {
       ...files,
@@ -173,9 +190,15 @@ async function open(page: Page, w: World): Promise<Item[]> {
   await page.setViewportSize(ROOMY);
   await page.goto(APP_URL);
   await tid(page, 'project-row').click();
-  if (w.unreadable) await expect(page.getByRole('alert')).toHaveCount(1);
-  else await expect(tid(page, 'canvas-node')).toHaveCount(2);
+
+  if (w.unreadable) {
+    await expect(page.getByRole('alert')).toHaveCount(1);
+  } else {
+    await expect(tid(page, 'canvas-node')).toHaveCount(2);
+  }
+
   await expect(bars(page, w.language)).toHaveCount(w.bars + (w.beyond === 0 ? 1 : 0));
+
   return schemas;
 }
 
@@ -200,6 +223,7 @@ const whole = (one: Locator): Promise<boolean> =>
     const b = el.getBoundingClientRect();
     const xs = [b.left + 2, (b.left + b.right) / 2, b.right - 2];
     const ys = [b.top + 2, (b.top + b.bottom) / 2, b.bottom - 2];
+
     return xs.every((x) => ys.every((y) => el.contains(document.elementFromPoint(x, y))));
   });
 /** The page: how far it can be scrolled and is scrolled; the yellow bars, what is below all the bars, the status bar. */
@@ -212,6 +236,7 @@ const frame = (page: Page) =>
     const alerts = [...main.querySelectorAll('[role=alert]')].map((el) =>
       el.getBoundingClientRect(),
     );
+
     return {
       over: [root.scrollWidth - innerWidth, root.scrollHeight - innerHeight],
       at: [scrollX, scrollY],
@@ -224,20 +249,28 @@ const STILL = { over: [0, 0], at: [0, 0], sideways: 0 };
 
 async function overBars(page: Page): Promise<void> {
   const b = (await area(page).boundingBox())!;
+
   await page.mouse.move(b.x + 200, b.y + b.height / 2);
 }
+
 /** The wheel over the area until it ends, and three turns more. */
 async function wheelToEnd(page: Page): Promise<void> {
   await overBars(page);
   const left = () => area(page).evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
+
   await expect
     .poll(async () => {
       await page.mouse.wheel(0, 150);
+
       return left();
     })
     .toBeLessThanOrEqual(1);
-  for (let i = 0; i < 3; i += 1) await page.mouse.wheel(0, 150);
+
+  for (let i = 0; i < 3; i += 1) {
+    await page.mouse.wheel(0, 150);
+  }
 }
+
 /** The disk refuses every write from now on. */
 const refuseWrites = (page: Page) =>
   page.evaluate(() => {
@@ -245,22 +278,26 @@ const refuseWrites = (page: Page) =>
     const tauri = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } })
       .__TAURI_INTERNALS__;
     const real = tauri.invoke;
+
     tauri.invoke = (cmd, args, options) =>
       cmd === 'write_file_atomic'
         ? Promise.reject(new Error('Permission denied (os error 13)'))
         : real(cmd, args, options);
   });
+
 /** Both red bars: the link that is there already is drawn once more, then the schema cannot be written. */
 async function twoReds(page: Page): Promise<void> {
   for (let i = 0; i < 2 && (await red(page).count()) === 0; i += 1) {
     await node(page, 0).hover();
     const a = (await node(page, 0).locator('.react-flow__handle-right').first().boundingBox())!;
     const b = (await node(page, 1).locator('.react-flow__handle-left').first().boundingBox())!;
+
     await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
     await page.mouse.down();
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 8 });
     await page.mouse.up();
   }
+
   await expect(red(page)).toHaveCount(1);
   await expect(red(page)).toContainText('already exists');
   await refuseWrites(page);
@@ -270,6 +307,7 @@ async function twoReds(page: Page): Promise<void> {
   await expect(red(page)).toHaveCount(2);
   await expect(red(page).nth(1)).toContainText('Could not save the diagram.');
 }
+
 async function toContracts(page: Page): Promise<void> {
   await clickEdge(page, 'e_1');
   await enterContracts(page);
@@ -281,16 +319,21 @@ test.describe('S-1: eight bars scroll in their area, the page stands', () => {
     ['the contracts', SMALL, 200],
     ['no schema open', SMALL, 200],
     ['the sheet', { width: 1280, height: 800 }, 267],
-  ] as const)
+  ] as const) {
     test(`S-1 ${where}, ${size.width}x${size.height}`, async ({ page }) => {
       await open(page, {
         bars: 8,
         long: 2,
         unreadable: where === 'no schema open',
       });
-      if (where === 'the contracts') await toContracts(page);
+
+      if (where === 'the contracts') {
+        await toContracts(page);
+      }
+
       await page.setViewportSize(size);
       const before = await frame(page);
+
       expect(before).toMatchObject(STILL);
       expect(before.yellow).toBeLessThanOrEqual(third + 1);
       expect(before.center.height).toBeGreaterThanOrEqual(220);
@@ -299,37 +342,59 @@ test.describe('S-1: eight bars scroll in their area, the page stands', () => {
       await expect.poll(() => whole(cross(bars(page).last()))).toBe(true);
       expect(await whole(bars(page).last())).toBe(true);
       expect(await frame(page)).toEqual(before);
-      if (where !== 'no schema open') expect(await whole(tid(page, 'save-status'))).toBe(true);
-      else expect(await whole(red(page))).toBe(true);
+
+      if (where !== 'no schema open') {
+        expect(await whole(tid(page, 'save-status'))).toBe(true);
+      } else {
+        expect(await whole(red(page))).toBe(true);
+      }
+
       await expectFakeComplete(page);
     });
+  }
 });
 
-for (const where of ['the sheet', 'the contracts'])
+for (const where of ['the sheet', 'the contracts']) {
   test(`S-2 ${where}: both red bars are seen whole whatever stands above them`, async ({
     page,
   }) => {
     await open(page, { bars: 8, long: 2 });
     await twoReds(page);
-    if (where === 'the contracts') await toContracts(page);
+
+    if (where === 'the contracts') {
+      await toContracts(page);
+    }
+
     await page.setViewportSize(SMALL);
-    for (const i of [0, 1]) expect(await whole(red(page).nth(i)), `red ${i}`).toBe(true);
+
+    for (const i of [0, 1]) {
+      expect(await whole(red(page).nth(i)), `red ${i}`).toBe(true);
+    }
+
     const before = await frame(page);
+
     expect(before).toMatchObject(STILL);
     expect(before.center.height).toBeGreaterThanOrEqual(112);
     const at = [await red(page).nth(0).boundingBox(), await red(page).nth(1).boundingBox()];
+
     await wheelToEnd(page);
     await expect.poll(() => whole(cross(bars(page).last()))).toBe(true);
     expect([await red(page).nth(0).boundingBox(), await red(page).nth(1).boundingBox()]).toEqual(
       at,
     );
-    for (const i of [0, 1]) expect(await whole(red(page).nth(i)), `red ${i}`).toBe(true);
+
+    for (const i of [0, 1]) {
+      expect(await whole(red(page).nth(i)), `red ${i}`).toBe(true);
+    }
+
     // the area ends where the first red bar begins
     const a = (await area(page).boundingBox())!;
+
     expect(a.y + a.height).toBeCloseTo(at[0]!.y, 0);
   });
+}
 
-for (const where of ['the sheet', 'the contracts'])
+for (const where of ['the sheet', 'the contracts']) {
   test(`S-9 ${where}: a red bar with two names of 120 letters wraps, nothing lies on either`, async ({
     page,
   }) => {
@@ -337,6 +402,7 @@ for (const where of ['the sheet', 'the contracts'])
     // the contracts are as wide as the window and their red bars are lower: a long path of the file that is not
     // written and a full third of yellow bars leave them less than 112 px, unless the view keeps it for itself
     const long = where === 'the contracts';
+
     await open(page, {
       bars: 8,
       nodeNames: names,
@@ -344,17 +410,30 @@ for (const where of ['the sheet', 'the contracts'])
       folder: long ? WIDE : undefined,
     });
     await twoReds(page);
-    if (where === 'the contracts') await toContracts(page);
+
+    if (where === 'the contracts') {
+      await toContracts(page);
+    }
+
     await page.setViewportSize(SMALL);
     const now = await frame(page);
+
     expect(now).toMatchObject(STILL);
-    for (const name of names) await expect(red(page).first()).toContainText(name);
-    for (const i of [0, 1]) expect(await whole(red(page).nth(i)), `red ${i}`).toBe(true);
+
+    for (const name of names) {
+      await expect(red(page).first()).toContainText(name);
+    }
+
+    for (const i of [0, 1]) {
+      expect(await whole(red(page).nth(i)), `red ${i}`).toBe(true);
+    }
+
     expect(now.center.height).toBeGreaterThanOrEqual(112);
     await wheelToEnd(page);
     await expect.poll(() => whole(cross(bars(page).last()))).toBe(true);
     expect(await frame(page)).toEqual(now);
   });
+}
 
 /** The focused close button with its ring, all inside the area, and on top there. */
 const ringInside = (page: Page): Promise<boolean> =>
@@ -362,9 +441,14 @@ const ringInside = (page: Page): Promise<boolean> =>
     const el = document.activeElement as HTMLElement;
     const a = el.closest('[data-testid="warning-bars"]')?.getBoundingClientRect();
     const s = getComputedStyle(el);
-    if (!a || s.outlineStyle === 'none' || parseFloat(s.outlineWidth) === 0) return false;
+
+    if (!a || s.outlineStyle === 'none' || parseFloat(s.outlineWidth) === 0) {
+      return false;
+    }
+
     const ring = parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset);
     const b = el.getBoundingClientRect();
+
     return b.top - ring >= a.top && b.bottom + ring <= a.bottom;
   });
 
@@ -374,16 +458,19 @@ test('S-4: Tab passes every close button in turn, each is seen with its ring; En
   await open(page, { bars: 6 });
   await page.setViewportSize(SMALL);
   await cross(bars(page).first()).focus();
+
   for (let i = 1; i < 6; i += 1) {
     await page.keyboard.press('Tab');
     await expect(cross(bars(page).nth(i))).toBeFocused();
     expect(await ringInside(page), `ring of ${i}`).toBe(true);
     expect(await whole(cross(bars(page).nth(i))), `button ${i}`).toBe(true);
   }
+
   await page.keyboard.press('Tab');
   expect(
     await page.evaluate(() => {
       const main = document.querySelector('main')!;
+
       return main.lastElementChild!.contains(document.activeElement);
     }),
     'the next stop is on the sheet',
@@ -392,16 +479,23 @@ test('S-4: Tab passes every close button in turn, each is seen with its ring; En
   await expect(cross(bars(page).last())).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(bars(page)).toHaveCount(5);
-  for (let i = 0; i < 5; i += 1) await expect(bars(page).nth(i)).toContainText(`f${i}.json`);
+
+  for (let i = 0; i < 5; i += 1) {
+    await expect(bars(page).nth(i)).toContainText(`f${i}.json`);
+  }
+
   const row = tid(page, 'schema-item').filter({ hasText: 'Kept 0' });
+
   await expect(row).toHaveAttribute('data-active', 'true');
   await expect(row.getByRole('button').first()).toBeFocused();
   // no gap under the last bar
   const a = (await area(page).boundingBox())!;
+
   await wheelToEnd(page);
   await expect
     .poll(async () => {
       const b = (await bars(page).last().boundingBox())!;
+
       return Math.abs(Math.round(b.y + b.height - a.y - a.height));
     })
     .toBe(0);
@@ -417,6 +511,7 @@ test.describe('S-5: the area and the sheet do not take the keys and the wheel fr
   test('S-5 arrows on a close button scroll the area, the chosen node stays', async ({ page }) => {
     await page.setViewportSize(SMALL);
     const place = await placeOf(page, 0);
+
     await cross(bars(page).first()).focus();
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
@@ -430,11 +525,13 @@ test.describe('S-5: the area and the sheet do not take the keys and the wheel fr
     page,
   }) => {
     const place = await placeOf(page, 0);
+
     await page.keyboard.press('ArrowRight');
     await expect.poll(() => placeOf(page, 0)).not.toBe(place);
     await page.setViewportSize(SMALL);
     await cross(bars(page).first()).focus();
     const at = await scrolled(page);
+
     await page.keyboard.press('ControlOrMeta+z');
     await expect.poll(() => placeOf(page, 0)).toBe(place);
     expect(await scrolled(page)).toBe(at);
@@ -447,6 +544,7 @@ test.describe('S-5: the area and the sheet do not take the keys and the wheel fr
       page.locator('.react-flow__viewport').evaluate((el) => (el as HTMLElement).style.transform);
     const before = await view();
     const c = (await tid(page, 'canvas').boundingBox())!;
+
     await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2);
     await page.mouse.wheel(0, 120);
     await expect.poll(view).not.toBe(before);
@@ -460,11 +558,16 @@ test.describe('S-5: the area and the sheet do not take the keys and the wheel fr
     await page.setViewportSize(SMALL);
     await wheelToEnd(page);
     const last = cross(bars(page).last());
+
     await expect.poll(() => whole(last)).toBe(true);
     const b = (await last.boundingBox())!;
+
     await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
     await expect(bars(page)).toHaveCount(7);
-    for (let i = 0; i < 7; i += 1) await expect(bars(page).nth(i)).toContainText(`f${i}.json`);
+
+    for (let i = 0; i < 7; i += 1) {
+      await expect(bars(page).nth(i)).toContainText(`f${i}.json`);
+    }
   });
 });
 
@@ -474,6 +577,7 @@ test.describe('S-5: the area and the sheet do not take the keys and the wheel fr
  */
 async function loseOpen(page: Page, schemas: Item[], meanwhile: () => Promise<void>) {
   const open = schemas.find((one) => one.id === 'b0')!;
+
   await putOnDisk(
     page,
     `${DIR}/project.json`,
@@ -484,7 +588,10 @@ async function loseOpen(page: Page, schemas: Item[], meanwhile: () => Promise<vo
       type Invoke = (cmd: string, args: unknown) => Promise<unknown>;
       const { invoke } = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } })
         .__TAURI_INTERNALS__;
-      for (const path of paths) await invoke('remove_entry', { path });
+
+      for (const path of paths) {
+        await invoke('remove_entry', { path });
+      }
     },
     [`${DIR}/${open.file}`, `${DIR}/${open.file.replace('.json', '.contracts.json')}`],
   );
@@ -495,11 +602,16 @@ async function loseOpen(page: Page, schemas: Item[], meanwhile: () => Promise<vo
   await meanwhile();
   await releaseWrites(page);
 }
+
 /** Remembers what has the focus, outside the bars; `focusKept`: it still has it. */
 const markFocus = (page: Page): Promise<void> =>
   page.evaluate(() => {
     const el = document.activeElement!;
-    if (el === document.body || el.closest('main [role=status]')) throw new Error('no focus');
+
+    if (el === document.body || el.closest('main [role=status]')) {
+      throw new Error('no focus');
+    }
+
     el.setAttribute('data-had-focus', '');
   });
 const focusKept = (page: Page): Promise<boolean> =>
@@ -513,13 +625,16 @@ const atStart = (bar: Locator): Promise<boolean> =>
     const a = el.closest('[data-testid="warning-bars"]')!;
     const off = el.getBoundingClientRect().top - a.getBoundingClientRect().top;
     const left = a.scrollHeight - a.clientHeight - a.scrollTop;
+
     return Math.abs(off) <= 1 || (off > 0 && left <= 1);
   });
+
 async function confirmStartOver(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Start over', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Start over', exact: true }).click();
   await expect(bars(page).last()).toContainText('Contracts started over.');
 }
+
 /** The damaged contracts of the open schema are started over: the last yellow bar tells where the old file is. */
 async function startOver(page: Page): Promise<void> {
   await toContracts(page);
@@ -532,11 +647,13 @@ test.describe('S-6: a bar that appears later is seen at once', () => {
   for (const [what, w] of [
     ['five bars', { bars: 5 }],
     ['five bars, a name of 120 letters', { bars: 5, openName: WIDE }],
-  ] as const)
+  ] as const) {
     test(`S-6 ${what}: the schema is gone, the button that saves it is seen`, async ({ page }) => {
       const schemas = await open(page, w);
+
       await page.setViewportSize(SMALL);
       const still = await frame(page);
+
       await loseOpen(page, schemas, async () => {
         // the sheet takes no focus while the write is on its way
         await page.getByRole('button', { name: 'Settings', exact: true }).focus();
@@ -548,10 +665,13 @@ test.describe('S-6: a bar that appears later is seen at once', () => {
       expect(await whole(saveIt(page))).toBe(true);
       const top = await lost(page).evaluate((el) => {
         const text = document.createRange();
+
         text.selectNodeContents(el.querySelector('span')!);
         const line = text.getClientRects()[0]!;
+
         return el.contains(document.elementFromPoint(line.left + 5, line.top + line.height / 2));
       });
+
       expect(top, 'the first line').toBe(true);
       expect(await focusKept(page), 'the focus').toBe(true);
       expect(await frame(page)).toMatchObject({
@@ -559,12 +679,14 @@ test.describe('S-6: a bar that appears later is seen at once', () => {
         center: still.center,
       });
     });
+  }
 
   test('S-6 the message about the copy of the contracts, the last of seven', async ({ page }) => {
     await open(page, { bars: 6, damaged: true });
     await toContracts(page);
     await page.setViewportSize(SMALL);
     const still = await frame(page);
+
     await confirmStartOver(page);
     await expect(bars(page)).toHaveCount(7);
     expect(await atStart(bars(page).last())).toBe(true);
@@ -583,6 +705,7 @@ test.describe('S-6: a bar that appears later is seen at once', () => {
     });
     await startOver(page);
     const limit = bars(page).filter({ hasText: 'beyond the sheet limit' });
+
     await node(page, 1).click();
     await page.setViewportSize(SMALL);
     await wheelToEnd(page);
@@ -593,6 +716,7 @@ test.describe('S-6: a bar that appears later is seen at once', () => {
     const a = (await area(page).boundingBox())!;
     const b = (await bars(page).last().boundingBox())!;
     const past = b.y + b.height - (a.y + a.height);
+
     expect(-past, 'an empty place under the last bar').toBeLessThan(0.5);
     // the scroll stops at a whole pixel, the bars are not whole pixels high: up to one pixel of the last may be left
     expect(past, 'the last bar past the edge').toBeLessThanOrEqual(1);
@@ -611,11 +735,13 @@ test.describe('S-6: a bar that appears later is seen at once', () => {
     page,
   }) => {
     const schemas = await open(page, { bars: 5 });
+
     await loseOpen(page, schemas, async () => {
       // lower than any window of the app: the only way to get a page that something could scroll
       await page.setViewportSize({ width: 960, height: 120 });
       await page.evaluate(() => window.scrollTo(0, 5));
       const now = await frame(page);
+
       expect(now.at, 'the page is scrolled').toEqual([0, 5]);
       expect(now.over[1], 'and can go on').toBeGreaterThan(10);
     });
@@ -628,9 +754,11 @@ test('S-10: the focus on a close button: the area does not go away from under it
   page,
 }) => {
   const schemas = await open(page, { bars: 5 });
+
   await page.setViewportSize(SMALL);
   const first = cross(bars(page).first());
   let at: unknown;
+
   await loseOpen(page, schemas, async () => {
     await first.focus();
     at = await first.boundingBox();
@@ -639,10 +767,12 @@ test('S-10: the focus on a close button: the area does not go away from under it
   await expect(first).toBeFocused();
   expect(await first.boundingBox()).toEqual(at);
   expect(await whole(first)).toBe(true);
+
   for (let i = 1; i < 5; i += 1) {
     await page.keyboard.press('Tab');
     await expect(cross(bars(page).nth(i))).toBeFocused();
   }
+
   await page.keyboard.press('Tab');
   await expect(saveIt(page)).toBeFocused();
   expect(await whole(saveIt(page))).toBe(true);
@@ -659,9 +789,13 @@ test('S-7: another schema opens with the area at its start, and no bar is lost',
   await expect(bars(page)).toHaveCount(4);
   expect(await scrolled(page)).toBe(0);
   const a = (await area(page).boundingBox())!;
+
   expect((await bars(page).first().boundingBox())!.y).toBe(a.y);
-  for (const file of ['f0.json', 'f1.json'])
+
+  for (const file of ['f0.json', 'f1.json']) {
     await cross(bars(page).filter({ hasText: file })).click();
+  }
+
   await expect(bars(page)).toHaveCount(2);
   await expect(bars(page).nth(0)).toContainText('f2.json');
   await expect(bars(page).nth(1)).toContainText('beyond the sheet limit: 1');
@@ -675,23 +809,32 @@ test('S-8: without bars the area takes no place, no stop of Tab and says nothing
   await page.setViewportSize(SMALL);
   await expect(area(page).getByRole('status')).toHaveCount(6);
   const said = ['role', 'tabindex', 'aria-label', 'aria-labelledby', 'aria-live'];
-  for (const name of said) expect(await area(page).getAttribute(name), name).toBeNull();
+
+  for (const name of said) {
+    expect(await area(page).getAttribute(name), name).toBeNull();
+  }
+
   for (let left = 5; left >= 0; left -= 1) {
     await cross(bars(page).first()).click();
     await expect(bars(page)).toHaveCount(left);
   }
+
   await expect(area(page)).toHaveCount(1);
   const now = await frame(page);
+
   expect(now.yellow).toBe(0);
   expect(now.center.top).toBe((await page.locator('main').boundingBox())!.y);
   // a full round of Tab: from the first schema of the list to it again
   const start = tid(page, 'schema-item').first().getByRole('button').first();
+
   await start.focus();
   const stops: (string | null)[] = [];
+
   do {
     await page.keyboard.press('Tab');
     stops.push(await page.evaluate(() => document.activeElement!.getAttribute('data-testid')));
   } while (stops.length < 150 && !(await start.evaluate((el) => el === document.activeElement)));
+
   expect(stops.length).toBeLessThan(150);
   expect(stops.length).toBeGreaterThan(10);
   expect(stops).not.toContain('warning-bars');
@@ -701,9 +844,11 @@ test('the height of the window changes: the area follows it, the last bar is sti
   page,
 }) => {
   await open(page, { bars: 8, long: 2 });
+
   for (const height of [600, 900, 640]) {
     await page.setViewportSize({ width: 960, height });
     const now = await frame(page);
+
     expect(now).toMatchObject(STILL);
     expect(now.yellow).toBeLessThanOrEqual(height / 3 + 1);
     expect(now.yellow).toBeGreaterThan(height / 4);
@@ -721,14 +866,21 @@ const linesHidden = (bar: Locator): Promise<string[]> =>
     const text = el.querySelector('span')!;
     const box = el.closest<HTMLElement>('[data-testid="warning-bars"]')!;
     const range = document.createRange();
+
     range.selectNodeContents(text);
     const count = range.getClientRects().length;
-    if (count === 0) return ['no text'];
+
+    if (count === 0) {
+      return ['no text'];
+    }
+
     const was = box.scrollTop;
     const hidden: string[] = [];
+
     for (let i = 0; i < count; i += 1) {
       box.scrollTop = 0;
       const a = box.getBoundingClientRect();
+
       box.scrollTop = Math.max(0, range.getClientRects()[i]!.bottom - a.bottom + 2);
       const line = range.getClientRects()[i]!;
       const y = (line.top + line.bottom) / 2;
@@ -740,41 +892,53 @@ const linesHidden = (bar: Locator): Promise<string[]> =>
         line.bottom <= a.bottom + 1;
       const seen = xs.every((x) => {
         const top = document.elementFromPoint(x, y);
+
         return top !== null && text.contains(top);
       });
-      if (!inside || !seen)
+
+      if (!inside || !seen) {
         hidden.push(`line ${i} of ${count}: ${line.left}..${line.right} in ${a.left}..${a.right}`);
+      }
     }
+
     box.scrollTop = was;
+
     return hidden;
   });
 /** The area has nothing to scroll sideways to: `frame` measures `main` and does not see this. */
 const areaSideways = (page: Page): Promise<number> =>
   area(page).evaluate((el) => el.scrollWidth - el.clientWidth);
+
 /** Everything the criterion says about a bar with a long word. Soft: a red run tells which parts failed. */
 async function wrapped(page: Page, bar: Locator, where: string): Promise<void> {
   expect.soft(await linesHidden(bar), `${where}: hidden lines`).toEqual([]);
   expect.soft(await areaSideways(page), `${where}: the area sideways`).toBe(0);
   expect.soft(await frame(page), `${where}: the page`).toMatchObject(STILL);
 }
+
 const pathIn = async (bar: Locator): Promise<string | undefined> =>
   /\S+\.bak\.json/.exec((await bar.textContent()) ?? '')?.[0];
+
 /** The only copy on the disk. */
 async function copyOnDisk(page: Page): Promise<string> {
   const copies = Object.keys(await diskFiles(page)).filter((path) => path.endsWith('.bak.json'));
+
   expect(copies).toHaveLength(1);
+
   return copies[0]!;
 }
+
 const LONG_FILE = 'abcdefghij'.repeat(15);
 
 test.describe('SSD-954: a word wider than a bar wraps', () => {
-  for (const language of ['en', 'ru', 'uk'] as const)
-    for (const fileName of ['payments', LONG_FILE])
+  for (const language of ['en', 'ru', 'uk'] as const) {
+    for (const fileName of ['payments', LONG_FILE]) {
       test(`S-1 ${language}, a file name of ${fileName.length} letters: the path of the copy is seen whole`, async ({
         page,
       }) => {
         await open(page, { bars: 1, damaged: true, fileName, language });
         const all = bars(page, language);
+
         await cross(all, language).click();
         await expect(all).toHaveCount(0);
         await toContracts(page);
@@ -786,6 +950,7 @@ test.describe('SSD-954: a word wider than a bar wraps', () => {
         await expect(all).toHaveCount(1);
         await page.setViewportSize(SMALL);
         const path = await copyOnDisk(page);
+
         expect(path).toContain(`/${fileName}.`);
         expect(await pathIn(all)).toBe(path);
         await wrapped(page, all, 'the contracts');
@@ -799,6 +964,8 @@ test.describe('SSD-954: a word wider than a bar wraps', () => {
         await expect(all).toHaveCount(0);
         await expectFakeComplete(page);
       });
+    }
+  }
 
   test('S-2 the contracts file appeared on disk: the path and the words after it are seen whole', async ({
     page,
@@ -808,6 +975,7 @@ test.describe('SSD-954: a word wider than a bar wraps', () => {
     await expect(bars(page)).toHaveCount(0);
     await toContracts(page);
     const add = page.getByRole('button', { name: 'Add contract', exact: true });
+
     await expect(add).toBeVisible();
     await putOnDisk(
       page,
@@ -843,10 +1011,12 @@ test.describe('SSD-954: a word wider than a bar wraps', () => {
     page,
   }) => {
     const schemas = await open(page, { bars: 2, openName: WIDE });
+
     for (let left = 1; left >= 0; left -= 1) {
       await cross(bars(page).first()).click();
       await expect(bars(page)).toHaveCount(left);
     }
+
     await loseOpen(page, schemas, async () => {});
     await expect(bars(page)).toHaveCount(1);
     await expect(lost(page)).toContainText(WIDE);
@@ -860,6 +1030,7 @@ test.describe('SSD-954: a word wider than a bar wraps', () => {
       button.x >= text.x + text.width ||
       button.y >= text.y + text.height ||
       button.y + button.height <= text.y;
+
     expect(apart, 'the button does not lie on the text').toBe(true);
   });
 });

@@ -35,6 +35,7 @@ type What = 'node' | 'edge' | 'box';
 
 const inertSheet = (page: Page) => page.locator('[inert] [data-testid=canvas]');
 const expectBusy = (page: Page) => expect(inertSheet(page)).toHaveCount(1);
+
 async function expectIdle(page: Page): Promise<void> {
   await expect(inertSheet(page)).toHaveCount(0, { timeout: LONG });
   await expect(canvasOf(page)).toBeVisible();
@@ -68,13 +69,19 @@ async function sheetState(page: Page) {
 }
 
 async function select(page: Page, what: What): Promise<void> {
-  if (what === 'edge') return selectEdge(page, 'Alpha', 'Bravo');
+  if (what === 'edge') {
+    return selectEdge(page, 'Alpha', 'Bravo');
+  }
+
   if (what === 'node') {
     await nodeByName(page, 'Alpha').click();
     await expect(selectedItems(page)).toHaveCount(1);
+
     return;
   }
+
   const sheet = (await canvasOf(page).boundingBox())!;
+
   await page.keyboard.down('Shift');
   await page.mouse.move(sheet.x + 5, sheet.y + 5);
   await page.mouse.down();
@@ -86,28 +93,34 @@ async function select(page: Page, what: What): Promise<void> {
 
 async function typeNewName(page: Page): Promise<void> {
   const row = tid(page, 'schema-item').first();
+
   await row.hover();
   await row.getByRole('button', { name: 'Rename' }).click();
   await page.getByRole('textbox', { name: 'Diagram name' }).fill('Renamed');
 }
+
 async function rename(page: Page): Promise<void> {
   await typeNewName(page);
   await page.keyboard.press('Enter');
 }
+
 async function removeSchema(page: Page, name: string): Promise<void> {
   await schemaItem(page, name).hover();
   await schemaItem(page, name).getByRole('button', { name: 'Delete diagram' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
 }
+
 async function startRename(page: Page): Promise<void> {
   await setDelay(page, DELAY);
   await rename(page);
   await expectBusy(page);
 }
+
 async function endBusy(page: Page): Promise<void> {
   await expectIdle(page);
   await setDelay(page, 0);
 }
+
 async function openSchema(page: Page, name: string): Promise<void> {
   await schemaItem(page, name).click();
   await expect(schemaItem(page, name)).toHaveAttribute('data-active', 'true');
@@ -120,6 +133,7 @@ async function schemaFile(page: Page): Promise<{ nodes: string[]; edges: string[
     const snap = JSON.parse(sessionStorage.getItem('ssd.web-storage.v1')!) as {
       nodes: { path: string; data?: string }[];
     };
+
     return snap.nodes
       .filter((n) => n.data !== undefined && n.path.endsWith('.json'))
       .map((n) => JSON.parse(atob(n.data!)) as Record<string, unknown>)
@@ -225,16 +239,19 @@ test.describe('SSD-837 S-1: Delete и Backspace на занятом листе �
     test(`строка ${i + 1}: ${row.title}; ${row.what}, ${row.key}`, async ({ page }) => {
       await openWorld(page, WORLD);
       await setAutosave(page, true);
+
       if (row.second) {
         await createSchema(page, 'Second');
         await openSchema(page, FIRST);
         await expect(nodes(page)).toHaveCount(3);
       }
+
       if (row.dirty) {
         await nodeByName(page, 'Charlie').click();
         await setDelay(page, DELAY);
         await page.keyboard.press('ArrowRight');
       }
+
       await select(page, row.what);
       await setDelay(page, DELAY);
       await row.act(page);
@@ -259,6 +276,7 @@ test.describe('SSD-837 S-2: операция не удалась, лист ве�
       await openWorld(page, WORLD);
       await select(page, 'node');
       const before = await sheetState(page);
+
       await setDelay(page, DELAY);
       await failNextWrite(page);
       await (op === 'удаление' ? removeSchema(page, FIRST) : rename(page));
@@ -268,8 +286,13 @@ test.describe('SSD-837 S-2: операция не удалась, лист ве�
       expect(await sheetState(page)).toEqual(before);
       // поле имени после отказа остаётся открытым и держит фокус: Esc закрывает его, а выделение листа не трогает
       const field = page.getByRole('textbox', { name: 'Diagram name' });
+
       await expect(field).toHaveCount(op === 'переименование' ? 1 : 0);
-      if (op === 'переименование') await field.press('Escape');
+
+      if (op === 'переименование') {
+        await field.press('Escape');
+      }
+
       await page.keyboard.press('Delete');
       await expect(nodes(page)).toHaveCount(2);
       await tid(page, 'btn-undo').click();
@@ -289,6 +312,7 @@ test.describe('SSD-837 S-3: после занятости одно нажати�
       await openWorld(page, WORLD);
       await select(page, what);
       const before = await sheetState(page);
+
       await startRename(page);
       await pressBusy(page, 'Delete');
       await endBusy(page);
@@ -308,12 +332,17 @@ test('SSD-837 S-4: клавишу держат дольше, чем занят �
   await openWorld(page, WORLD);
   await select(page, 'node');
   const before = await sheetState(page);
+
   await startRename(page);
   await page.keyboard.down('Delete');
   await expectBusy(page);
   await page.keyboard.down('Delete');
   await endBusy(page);
-  for (let i = 0; i < 5; i++) await page.keyboard.down('Delete');
+
+  for (let i = 0; i < 5; i++) {
+    await page.keyboard.down('Delete');
+  }
+
   expect(await sheetState(page)).toEqual(before);
   await page.keyboard.up('Delete');
   expect(await sheetState(page)).toEqual(before);
@@ -349,19 +378,26 @@ test.describe('SSD-837 S-6: сочетания и кнопка истории н
   ]) {
     test(what, async ({ page }) => {
       await openWorld(page, WORLD);
+
       for (const name of ['Charlie', 'Bravo']) {
         await nodeByName(page, name).click();
         await page.keyboard.press('ArrowRight');
       }
+
       await tid(page, 'btn-undo').click();
       await nodeByName(page, 'Alpha').click();
       const before = await sheetState(page);
+
       expect(before).toMatchObject({ undo: true, redo: true, selected: 1 });
       const button = what.startsWith('Enter');
       const go = async () => {
-        if (button) await tid(page, 'btn-undo').focus();
+        if (button) {
+          await tid(page, 'btn-undo').focus();
+        }
+
         await page.keyboard.press(button ? 'Enter' : what);
       };
+
       await startRename(page);
       await go();
       await expectBusy(page);
@@ -387,10 +423,15 @@ test.describe('SSD-837 S-7: клавиши, которые React Flow слуша
           : nodeByName(page, 'Alpha');
       const box = (await target.boundingBox())!;
       const click = () => page.mouse.click(box.x + 10, box.y + 10);
+
       await setDelay(page, DELAY);
       await typeNewName(page);
       await click();
-      for (const key of ['ArrowRight', 'Shift+ArrowDown', 'Escape']) await pressBusy(page, key);
+
+      for (const key of ['ArrowRight', 'Shift+ArrowDown', 'Escape']) {
+        await pressBusy(page, key);
+      }
+
       expect(await sheetState(page)).toEqual(before);
       await endBusy(page);
       expect(await sheetState(page)).toEqual(before);
@@ -409,19 +450,27 @@ test.describe('SSD-837 S-9: палитра на занятом экране не
       const before = await sheetState(page);
       const item = page.locator('[data-testid=palette-item][data-node-type=queue]');
       const go = async () => {
-        if (how === 'щелчок') return item.click();
+        if (how === 'щелчок') {
+          return item.click();
+        }
+
         if (how === 'перетаскивание') {
           const from = (await item.boundingBox())!;
           const sheet = (await canvasOf(page).boundingBox())!;
+
           await page.mouse.move(from.x + 10, from.y + 10);
           await page.mouse.down();
           await page.mouse.move(sheet.x + 500, sheet.y + 300, { steps: 5 });
           await page.mouse.up();
+
           return;
         }
+
         await expect(item).toBeFocused();
+
         return page.keyboard.press(how);
       };
+
       await startRename(page);
       await item.focus();
       await go();
@@ -445,8 +494,12 @@ test('SSD-837 S-10: вход в контракты не отдаёт Delete сп
   // Delete уходит в той же задаче, где лист спрятан: наблюдатель зовётся сразу после правки разметки
   await page.evaluate(() => {
     const sheet = document.querySelector('[data-testid=canvas]')!;
+
     new MutationObserver((_, observer) => {
-      if (sheet.closest('[hidden]') === null) return;
+      if (sheet.closest('[hidden]') === null) {
+        return;
+      }
+
       observer.disconnect();
       document.documentElement.dataset.sent = String(sheet.isConnected);
       // только нажатие: отпускание в той же задаче React Flow принял бы за «не нажата», и проверка была бы пустой
@@ -474,6 +527,7 @@ test('SSD-837: кнопка удаления в панели свойств на
   await select(page, 'node');
   const before = await sheetState(page);
   const remove = tid(page, 'inspector').getByRole('button', { name: /^Delete/ });
+
   await startRename(page);
   await remove.focus();
   await expect(remove).not.toBeFocused();

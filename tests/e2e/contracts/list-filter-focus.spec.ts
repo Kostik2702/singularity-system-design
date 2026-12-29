@@ -11,31 +11,40 @@ const rows = (page: Page) => tid(page, 'contract-row');
 /** Связь с контрактами `titles` (id - само название), открыт их список. */
 async function openList(page: Page, titles: string[], text = ''): Promise<void> {
   const contracts = titles.map((title, i) => http(title, { title, path: `/p${i}` }));
+
   await openWorld(page, { ...AUTH_WORLD, contracts: { e_web_auth: contracts } });
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
   await expect(rows(page)).toHaveCount(titles.length);
   await expect(row(page, titles[0]!)).toBeFocused();
+
   if (text !== '') {
     await filter(page).click();
     await page.keyboard.type(text);
   }
 }
+
 const expectRows = async (page: Page, ids: string[]) => {
   await expect(rows(page)).toHaveCount(ids.length);
   const got = await rows(page).evaluateAll((els) =>
     els.map((el) => (el as HTMLElement).dataset['contractId']),
   );
+
   expect(got).toEqual(ids);
 };
+
 /** Нажатие в поле фильтра: фокус остаётся в нём. */
 const pressInFilter = async (page: Page, key: string) => {
   await page.keyboard.press(key);
   await expect(filter(page)).toBeFocused();
 };
+
 /** Одно нажатие и `repeats` автоповторов (повторный down без up браузер получает с `repeat`). */
 const hold = async (page: Page, key: string, repeats: number) => {
-  for (let i = 0; i <= repeats; i++) await page.keyboard.down(key);
+  for (let i = 0; i <= repeats; i++) {
+    await page.keyboard.down(key);
+  }
+
   await page.keyboard.up(key);
 };
 
@@ -48,6 +57,7 @@ for (const [how, clear] of [
   test(`S-2 видимых не осталось, фокус в поле фильтра: ${how}; ${clear}`, async ({ page }) => {
     await openList(page, ['Login', 'Logout', 'Users'], 'logi');
     await expectRows(page, ['Login']);
+
     if (how === 'button') {
       await rows(page).first().hover();
       await rows(page).first().getByRole('button', { name: 'Delete contract' }).click();
@@ -55,13 +65,19 @@ for (const [how, clear] of [
       await row(page, 'Login').focus();
       await page.keyboard.press(how);
     }
+
     await expect(page.getByText('Nothing found')).toBeVisible();
     await expect(filter(page)).toBeFocused();
-    if (clear === 'one by one') for (let i = 0; i < 4; i++) await pressInFilter(page, 'Backspace');
-    else {
+
+    if (clear === 'one by one') {
+      for (let i = 0; i < 4; i++) {
+        await pressInFilter(page, 'Backspace');
+      }
+    } else {
       await pressInFilter(page, 'ControlOrMeta+a');
       await pressInFilter(page, clear === 'all, «u»' ? 'u' : 'Backspace');
     }
+
     await expect(filter(page)).toHaveValue(clear === 'all, «u»' ? 'u' : '');
     await expectRows(page, ['Logout', 'Users']);
     await pressInFilter(page, 'Backspace');
@@ -81,7 +97,11 @@ test('S-6 переименованный контракт скрыт фильт�
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await page.getByRole('button', { name: 'Back to list' }).click();
   await expect(filter(page)).toBeFocused();
-  for (let i = 0; i < 'login'.length + 2; i++) await pressInFilter(page, 'Backspace');
+
+  for (let i = 0; i < 'login'.length + 2; i++) {
+    await pressInFilter(page, 'Backspace');
+  }
+
   await expect(filter(page)).toHaveValue('');
   await expectRows(page, ['Login', 'Logout', 'Users']);
 });

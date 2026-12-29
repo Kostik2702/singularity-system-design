@@ -54,6 +54,7 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
       out: [msg('p1', 'Created', 'forward', { channel: 'orders' })],
       in: [msg('r1', 'Created', 'forward', { channel: 'orders' })],
     });
+
     expect(chainMessages(graph, doc, chain)).toEqual({
       items: [
         {
@@ -72,6 +73,7 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
       in: [msg('p1', 'Paid', 'backward')],
     });
     const result = chainMessages(graph, doc, chain);
+
     expect(ids(result)).toEqual([['p1', 'r1']]);
     expect(result.items[0]!.publisher.edgeId).toBe('in');
   });
@@ -96,6 +98,7 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
       elsewhere: [msg('e2', 'Elsewhere', 'forward')],
     });
     const result = chainMessages(graph, doc, chain);
+
     expect(result).toEqual({ items: [], conflicts: 0 });
   });
 
@@ -116,6 +119,7 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
         msg('r5', '�', 'forward'),
       ],
     });
+
     expect(ids(chainMessages(graph, doc, chain))).toEqual([
       ['p3', 'r3'],
       ['p2', 'r2'],
@@ -131,6 +135,7 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
       in: [msg('p2', 'Echo', 'backward'), msg('r2', 'Echo', 'forward')],
     });
     const result = chainMessages(graph, doc, chain);
+
     expect(ids(result)).toEqual([
       ['p1', 'r2'],
       ['p2', 'r1'],
@@ -142,6 +147,7 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
       out: [msg('p1', 'M', 'forward'), msg('p2', 'M', 'forward')],
       in: [msg('r1', 'M', 'forward'), msg('r2', 'M', 'forward')],
     });
+
     expect(ids(chainMessages(graph, doc, chain))).toEqual([['p1', 'r1']]);
   });
 
@@ -159,6 +165,7 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
       ],
     });
     const result = chainMessages(graph, doc, chain);
+
     expect(result.items).toHaveLength(3);
     expect(result.conflicts).toBe(2);
   });
@@ -183,6 +190,7 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
       ],
     });
     const result = chainMessages(graph, doc, chain);
+
     expect(result.items).toHaveLength(3);
     expect(result.conflicts).toBe(2);
     expect(
@@ -203,11 +211,13 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
         { id: 'r3', form: 'async', direction: 'forward' },
       ],
     });
+
     expect(chainMessages(graph, doc, chain)).toEqual({ items: [], conflicts: 0 });
     const named = docOf({
       out: [msg('p1', '', 'forward'), msg('p2', 'M', 'forward')],
       in: [msg('r1', '', 'forward'), msg('r2', 'M', 'forward')],
     });
+
     expect(ids(chainMessages(graph, named, chain))).toEqual([['p2', 'r2']]);
   });
 
@@ -217,6 +227,7 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
       in: [msg('r1', 'M', 'forward')],
     });
     const reversed = chainMessages(graph, doc, { ...chain, edges: ['in', 'out'] });
+
     expect(ids(reversed)).toEqual([['p1', 'r1']]);
     expect(chainMessages(graph, emptyContractsFile('sch'), chain)).toEqual({
       items: [],
@@ -226,6 +237,7 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
 
   it('edges that are not on the queue of the chain give nothing', () => {
     const doc = docOf({ out: [msg('p1', 'M', 'forward')], in: [msg('r1', 'M', 'forward')] });
+
     expect(chainMessages(graph, doc, { ...chain, queueId: 'audit' })).toEqual({
       items: [],
       conflicts: 0,
@@ -234,6 +246,7 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
 
   const say = (id: string, name: string, direction: string, d: string, channel?: string) =>
     msg(id, name, direction, { description: d, ...(channel === undefined ? {} : { channel }) });
+
   // `forward` publishes on `out` and reads on `in`; `backward` is the other way.
   it.each([
     ['both read', [say('a', 'M', 'backward', 'x')], [say('b', 'M', 'forward', 'y')], 1],

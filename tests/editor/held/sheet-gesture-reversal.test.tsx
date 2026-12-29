@@ -14,6 +14,7 @@ import {
 import { mouse, type Mouse } from './sheet-press';
 
 let m: Mouse;
+
 // the code of the contracts is loaded before a reversal asks for it
 beforeAll(() => import('../../../src/features/editor/screen/session-contracts'));
 beforeEach(() => {
@@ -35,8 +36,10 @@ describe('a reversal started during the wait', () => {
   const broken = (ids: { alpha: string }) => contractsText(ids.alpha, { form: 'from the future' });
   const rest = (t: Stand) => {
     const { busy, unlocked } = t.session.getSnapshot();
+
     expect([busy, unlocked === true]).toEqual([false, false]);
   };
+
   /** The button is held, the way out chosen, "Reverse" pressed, and its read stands. */
   const begun = async (
     o: { autosave?: boolean; refused?: boolean; to?: To; earlier?: 'save' | 'discard' } = {},
@@ -46,37 +49,56 @@ describe('a reversal started during the wait', () => {
       autosave: o.earlier === undefined && (o.autosave ?? true),
       ...(o.refused ? { contracts: broken } : {}),
     });
-    if (o.earlier !== undefined) t.rename('earlier');
+
+    if (o.earlier !== undefined) {
+      t.rename('earlier');
+    }
+
     await m.down('pane');
     await t.go(to);
+
     if (o.earlier !== undefined) {
       expect(t.question()?.name).toBe('Alpha');
       await t.answer(o.earlier);
     }
+
     expect([t.taken(to), t.session.getSnapshot().unlocked]).toEqual([false, true]);
     const read = await t.wait();
+
     return { t, read, taken: () => t.taken(to) };
   };
+
   /** The read ends before the button is let go or after it; until both are over nobody leaves. */
   const finish = async (
     { t, read, taken }: Awaited<ReturnType<typeof begun>>,
     readEnds: (typeof ENDS)[number],
     between?: () => void,
   ) => {
-    if (readEnds === 'before') await t.release(read);
-    else await m.up(between);
+    if (readEnds === 'before') {
+      await t.release(read);
+    } else {
+      await m.up(between);
+    }
+
     await turns();
     expect([taken(), t.openId()]).toEqual([false, t.ids.alpha]);
-    if (readEnds === 'before') await m.up(between);
-    else await t.release(read);
+
+    if (readEnds === 'before') {
+      await m.up(between);
+    } else {
+      await t.release(read);
+    }
+
     await turns();
   };
+
   function both<T>(all: readonly T[]) {
     return all.flatMap((a) => ENDS.map((e) => [a, e] as const));
   }
 
   it.each(both(WAYS))('done, autosave on: %s, the read ends %s the release', async (to, ends) => {
     const b = await begun({ to });
+
     await finish(b, ends);
     expect(b.taken()).toBe(true);
     expect(await b.t.pair()).toEqual(REVERSED);
@@ -85,6 +107,7 @@ describe('a reversal started during the wait', () => {
   });
   it.each(both(WAYS))('done, autosave off: %s, the read ends %s the release', async (to, ends) => {
     const b = await begun({ to, autosave: false });
+
     await finish(b, ends);
     expect(b.taken()).toBe(false);
     expect(b.t.questions).toEqual([{ name: 'Alpha', error: null }]);
@@ -96,6 +119,7 @@ describe('a reversal started during the wait', () => {
   });
   it.each(ENDS)('with a change of the sheet, the read ends %s the release', async (ends) => {
     const b = await begun();
+
     await finish(b, ends, () => b.t.rename('moved'));
     expect(b.taken()).toBe(true);
     expect(await b.t.pair()).toEqual(REVERSED);
@@ -106,8 +130,10 @@ describe('a reversal started during the wait', () => {
     'with a change and a write of it, autosave off, the read ends %s the release',
     async (ends) => {
       const b = await begun({ autosave: false });
+
       b.t.rename('by a key');
       const write = holdWrite(b.t, b.t.paths.schema);
+
       b.t.box.commands.save();
       await turns();
       await finish(b, ends);
@@ -123,6 +149,7 @@ describe('a reversal started during the wait', () => {
     'refused, autosave %s: X stays with the reason, the read ends %s the release',
     async (autosave, ends) => {
       const b = await begun({ autosave, refused: true });
+
       await finish(b, ends);
       expect([b.taken(), b.t.openId()]).toEqual([false, b.t.ids.alpha]);
       expect(b.t.notice()).not.toBeNull();
@@ -137,6 +164,7 @@ describe('a reversal started during the wait', () => {
   );
   it('refused, and the way out is chosen again before the release: it goes', async () => {
     const b = await begun({ refused: true });
+
     await b.t.release(b.read);
     expect(b.t.notice()).not.toBeNull();
     await b.t.go('open Beta');
@@ -147,6 +175,7 @@ describe('a reversal started during the wait', () => {
   });
   it.each(ENDS)('"Save" about earlier changes, the read ends %s the release', async (ends) => {
     const b = await begun({ earlier: 'save' });
+
     await finish(b, ends);
     expect(b.taken()).toBe(true);
     expect(await b.t.pair()).toEqual(REVERSED);
@@ -156,6 +185,7 @@ describe('a reversal started during the wait', () => {
   });
   it.each(ENDS)('"Save", refused %s the release: X stays with everything', async (ends) => {
     const b = await begun({ earlier: 'save', refused: true });
+
     await finish(b, ends);
     expect([b.taken(), b.t.openId(), b.t.nameOfA()]).toEqual([false, b.t.ids.alpha, 'earlier']);
     expect(b.t.notice()).not.toBeNull();
@@ -172,14 +202,22 @@ describe('a reversal started during the wait', () => {
     '"Do not save", refused %s, the read ends %s the release: Y at once, X as it was',
     async (refused, ends) => {
       const b = await begun({ earlier: 'discard', refused });
-      if (ends === 'before') await b.t.release(b.read);
+
+      if (ends === 'before') {
+        await b.t.release(b.read);
+      }
+
       // a refusal is told over X, and goes with it
       expect([b.taken(), b.t.notice() !== null]).toEqual([false, refused && ends === 'before']);
       await m.up();
       await turns();
       expect(b.taken()).toBe(true);
       rest(b.t);
-      if (ends === 'after') await b.t.release(b.read);
+
+      if (ends === 'after') {
+        await b.t.release(b.read);
+      }
+
       await turns();
       expect([b.taken(), b.t.question(), b.t.questions.length]).toEqual([true, null, 1]);
       expect(await b.t.files()).toEqual(b.t.initial);
@@ -190,20 +228,32 @@ describe('a reversal started during the wait', () => {
   it.each(ENDS)('the window is closed too, the read ends %s the release', async (ends) => {
     const b = await begun();
     const closing = b.t.closeWindow();
+
     await turns();
     expect(closing.state).toBe('deciding');
-    if (ends === 'before') await b.t.release(b.read);
-    else await m.up();
+
+    if (ends === 'before') {
+      await b.t.release(b.read);
+    } else {
+      await m.up();
+    }
+
     await turns();
     expect(closing.state).toBe('deciding');
-    if (ends === 'before') await m.up();
-    else await b.t.release(b.read);
+
+    if (ends === 'before') {
+      await m.up();
+    } else {
+      await b.t.release(b.read);
+    }
+
     await turns();
     expect(closing.state).toBe('closed');
     expect(await b.t.pair()).toEqual(REVERSED);
   });
   it('let go and pressed again at once: the reversal is waited for after the second press', async () => {
     const b = await begun();
+
     void m.up();
     await m.down('pane');
     await b.t.release(b.read);

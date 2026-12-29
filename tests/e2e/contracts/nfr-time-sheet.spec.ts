@@ -67,31 +67,39 @@ async function timeTo(
     const ok = () =>
       t.all.every(([sel, n]) => {
         const k = document.querySelectorAll(sel).length;
+
         return n === null ? k > 0 : k === n;
       }) && (t.none ?? []).every((sel) => document.querySelector(sel) === null);
+
     w.__nfrDone = new Promise<number>((resolve) => {
       const start = () => {
         const t0 = performance.now();
         const tick = () => {
-          if (ok())
+          if (ok()) {
             requestAnimationFrame(() =>
               requestAnimationFrame(() => resolve(performance.now() - t0)),
             );
-          else requestAnimationFrame(tick);
+          } else {
+            requestAnimationFrame(tick);
+          }
         };
+
         requestAnimationFrame(tick);
       };
+
       document.addEventListener('click', start, { capture: true, once: true });
     });
   }, target);
   await startLongTasks(page);
   const b0 = await busyMs(cdp);
+
   await trigger();
   const ms = await page.evaluate(
     () => (window as unknown as { __nfrDone: Promise<number> }).__nfrDone,
   );
   const busy = (await busyMs(cdp)) - b0;
   const longs = await stopLongTasks(page, 'keep');
+
   return { ms: Math.round(ms), busy, longest: longs.length === 0 ? 0 : Math.max(...longs) };
 }
 
@@ -126,10 +134,13 @@ async function addProject(page: Page, name: string, fixture: FixtureName): Promi
       /\/schemas\/[^/]+\.json$/.test(e.path) &&
       !e.path.endsWith('.contracts.json'),
   );
+
   expect(written.length, 'запись файла новой схемы').toBe(1);
   const schema = written[0]!.path;
+
   PATHS[name] = { schema, contracts: schema.replace(/\.json$/, '.contracts.json') };
   const text = buildFixture(fixture, schemaId!).schema;
+
   await page.evaluate(([p, t]) => window.__SSD_TEST__!.putFile(p!, t!), [schema, text] as const);
   await saved(page);
   await tid(page, 'btn-back').click();
@@ -139,10 +150,12 @@ async function addProject(page: Page, name: string, fixture: FixtureName): Promi
 /** PERF500-C («Gamma») и PERF500 («Alpha») в одном хранилище, страница — на списке проектов, калибровка снята. */
 async function twoProjects(page: Page): Promise<void> {
   const placed = await putPair(page, 'PERF500-C', { project: WITH_C });
+
   PATHS[WITH_C] = { schema: placed.schemaPath, contracts: placed.contractsPath };
   await addProject(page, BASE, 'PERF500');
   CDP = await openCdp(page);
   const m = await calibrateClean(page, CDP, { label: 'NFR-SHEET' });
+
   console.log(`NFR-SHEET machine applied=${m.applied.toFixed(2)} stretch=${m.stretch.toFixed(2)}`);
   await takeLog(page);
 }
@@ -181,6 +194,7 @@ async function backToSchema(page: Page): Promise<void> {
 }
 
 let HOLDS = 0;
+
 /** Вход с правкой контракта: документ C удержан (§5.1 NFR-01 «Под Б»), записан, лист снова показан. */
 async function holdDocument(page: Page): Promise<void> {
   await enterContracts(page);
@@ -201,6 +215,7 @@ async function visibleNodes(page: Page, count: number): Promise<number[]> {
     const list = [...document.querySelectorAll('[data-testid=canvas-node]')];
     const cx = sheet.x + sheet.width / 2;
     const cy = sheet.y + sheet.height / 2;
+
     return list
       .map((el, i) => ({ i, r: el.getBoundingClientRect() }))
       .filter(
@@ -214,18 +229,22 @@ async function visibleNodes(page: Page, count: number): Promise<number[]> {
       .map(({ i }) => i);
   });
   const picked = found.filter((_, k) => k % 3 === 0).slice(0, count);
+
   expect(picked.length, 'на листе видно достаточно узлов для замера').toBe(count);
+
   return picked;
 }
 
 async function centre(page: Page, index: number) {
   const b = (await nodes(page).nth(index).boundingBox())!;
+
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 }
 
 async function zoomOf(page: Page): Promise<number> {
   return page.evaluate(() => {
     const el = document.querySelector('.react-flow__viewport') as HTMLElement;
+
     return new DOMMatrixReadOnly(getComputedStyle(el).transform).a;
   });
 }
@@ -250,32 +269,41 @@ const PLANS: Record<Act | 'autosave', [Plan, Plan]> = {
 async function actSample(page: Page, act: Act, idx: number, tag: string): Promise<number> {
   const target = nodes(page).nth(idx);
   const { x, y } = await centre(page, idx);
+
   if (act === 'drag') {
     const zoom = await zoomOf(page);
     const before = (await target.boundingBox())!;
+
     await page.mouse.move(x, y);
     await page.mouse.down();
     await settle(page);
     await startLongTasks(page);
     const b0 = await busyMs(CDP);
+
     for (let m = 1; m <= 30; m++) {
       await page.mouse.move(x - m * 4 * zoom, y - m * 2 * zoom);
       await settle(page);
     }
+
     const busy = (await busyMs(CDP)) - b0;
+
     await stopLongTasks(page);
     await page.mouse.up();
     const after = (await target.boundingBox())!;
+
     expect(
       Math.abs(after.x - before.x) + Math.abs(after.y - before.y),
       'узел сдвинулся',
     ).toBeGreaterThan(20);
     await saved(page);
+
     return busy;
   }
+
   if (act === 'select') {
     await startLongTasks(page);
     const b0 = await busyMs(CDP);
+
     await page.mouse.click(x, y);
     await expect(target).toHaveAttribute('data-selected', 'true');
     await settle(page);
@@ -283,27 +311,35 @@ async function actSample(page: Page, act: Act, idx: number, tag: string): Promis
     await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
     await settle(page);
     const busy = (await busyMs(CDP)) - b0;
+
     await stopLongTasks(page);
+
     return busy;
   }
+
   await page.mouse.click(x, y);
   await expect(target).toHaveAttribute('data-selected', 'true');
   const field = tid(page, 'inspector-name');
+
   await field.click();
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.press('Delete');
   await settle(page);
   await startLongTasks(page);
   const b0 = await busyMs(CDP);
+
   for (const ch of tag) {
     await page.keyboard.type(ch);
     await settle(page);
   }
+
   const busy = (await busyMs(CDP)) - b0;
+
   await stopLongTasks(page);
   await expect(field).toHaveValue(tag);
   await expect(target).toContainText(tag);
   await saved(page);
+
   return busy;
 }
 
@@ -322,22 +358,28 @@ async function ratioVerdict(
   const t0 = Date.now();
   const first = await pair(1);
   const r1 = median(first.cand) / median(first.base);
+
   console.log(
     `${name} series=1 base=${JSON.stringify(first.base.map(Math.round))} cand=${JSON.stringify(first.cand.map(Math.round))} ratio=${r1.toFixed(3)} limit=${limit}`,
   );
+
   if (r1 <= limit) {
     console.log(`${name} verdict series=1 ratio=${r1.toFixed(3)} limit=${limit}`);
     expect(r1, what).toBeLessThanOrEqual(limit);
+
     return;
   }
+
   // вторая серия бывает в девять раз длиннее первой (`LONG` после `ONCE`)
   test.info().setTimeout(test.info().timeout + 10 * (Date.now() - t0) + 30_000);
   const m = await calibrateClean(page, CDP, { label: 'NFR-SHEET' });
+
   console.log(`NFR-SHEET machine applied=${m.applied.toFixed(2)} stretch=${m.stretch.toFixed(2)}`);
   const second = await pair(2);
   const base = [...first.base, ...second.base];
   const cand = [...first.cand, ...second.cand];
   const r = pooledMedian(cand) / pooledMedian(base);
+
   console.log(
     `${name} series=2 base=${JSON.stringify(second.base.map(Math.round))} cand=${JSON.stringify(second.cand.map(Math.round))} verdict pooled ratio=${r.toFixed(3)} limit=${limit}`,
   );
@@ -347,7 +389,11 @@ async function ratioVerdict(
 /** Прогрев и `count` замеров `one(k)` на открытом проекте; прогрев отбрасывается. */
 async function samples(count: number, one: (k: number) => Promise<number>): Promise<number[]> {
   const all: number[] = [];
-  for (let k = 0; k < WARMUP + count; k++) all.push(await one(k));
+
+  for (let k = 0; k < WARMUP + count; k++) {
+    all.push(await one(k));
+  }
+
   return all.slice(WARMUP);
 }
 
@@ -362,10 +408,13 @@ async function alternated(
 ): Promise<{ base: number[]; cand: number[] }> {
   const base: number[] = [];
   const cand: number[] = [];
+
   for (let b = 0; b < 2 * plan.blocks; b++) {
     const name = (b % 2 === 0) === (n === 1) ? BASE : WITH_C;
+
     (name === BASE ? base : cand).push(...(await side(name, plan.samples, b)));
   }
+
   return { base, cand };
 }
 
@@ -379,9 +428,11 @@ const ACTS: [Act, string][] = [
   ['select', 'выделения узла и связи'],
   ['type', 'посимвольного ввода имени'],
 ];
+
 for (const held of [false, true]) {
   for (const [act, label] of ACTS) {
     const when = held ? 'после входа с правкой (документ C удержан)' : 'до входа в контракты';
+
     test(`NFR-01 busy ${label} на PERF500-C ≤ +10 % к PERF500, ${when}`, async ({ page }) => {
       await ratioVerdict(
         page,
@@ -391,12 +442,18 @@ for (const held of [false, true]) {
         (n) =>
           alternated(n, PLANS[act][n - 1]!, async (name, count, block) => {
             await openProject(page, name);
-            if (held && name === WITH_C) await holdDocument(page);
+
+            if (held && name === WITH_C) {
+              await holdDocument(page);
+            }
+
             const middle = await visibleNodes(page, WARMUP + count);
             const values = await samples(count, (k) =>
               actSample(page, act, middle[k]!, `R${block}${k}${n === 1 ? 'x' : 'y'}${name[0]}`),
             );
+
             await leave(page);
+
             return values;
           }),
       );
@@ -413,21 +470,27 @@ test('NFR-18 открытие PERF500-C ≤ +15 % к открытию PERF500', 
     async (n) => {
       const base: number[] = [];
       const cand: number[] = [];
+
       for (let k = 0; k < RUNS; k++) {
         // попарно, порядок в паре чередуется (в серии 2 — с другого конца): дрейф машины делится поровну
         const order = (k % 2 === 0) === (n === 1) ? [BASE, WITH_C] : [WITH_C, BASE];
+
         for (const name of order) {
           const s = await timeTo(page, CDP, SHEET, () => openProject(page, name));
-          if (name === WITH_C)
+
+          if (name === WITH_C) {
             expect(
               (await takeLog(page)).filter((e) => e.path === PATHS[WITH_C]!.contracts),
               'NFR-18: открытие не трогает файл C',
             ).toEqual([]);
+          }
+
           (name === BASE ? base : cand).push(s.ms);
           await leave(page);
           await takeLog(page);
         }
       }
+
       return { base: base.slice(WARMUP), cand: cand.slice(WARMUP) };
     },
   );
@@ -437,27 +500,35 @@ test('NFR-05 «К схеме» → лист готов ≤ 110 % открыти�
   await ratioVerdict(page, 'NFR-05 back', RATIO.nfr05, 'NFR-05 «К схеме» / открытие', async () => {
     const base: number[] = [];
     const cand: number[] = [];
+
     for (let k = 0; k < RUNS; k++) {
       base.push((await timeTo(page, CDP, SHEET, () => openProject(page, WITH_C))).ms);
       await enterContracts(page);
       cand.push((await timeTo(page, CDP, SHEET, () => backToSchema(page))).ms);
       await leave(page);
     }
+
     return { base: base.slice(WARMUP), cand: cand.slice(WARMUP) };
   });
 });
 
 for (const held of [false, true]) {
   const state = held ? 'контракты загружены и чисты' : 'контракты не загружены';
+
   test(`NFR-21а автосохранение правки схемы на PERF500-C (${state}): C не пишется, busy ≤ 110 % к PERF500`, async ({
     page,
   }) => {
     const side = async (name: string, count: number): Promise<number[]> => {
       await openProject(page, name);
-      if (held && name === WITH_C) await holdDocument(page);
+
+      if (held && name === WITH_C) {
+        await holdDocument(page);
+      }
+
       const middle = await visibleNodes(page, WARMUP + count);
       const values = await samples(count, async (k) => {
         const { x, y } = await centre(page, middle[k]!);
+
         await page.mouse.move(x, y);
         await page.mouse.down();
         await page.mouse.move(x - 40, y - 20, { steps: 10 });
@@ -469,17 +540,22 @@ for (const held of [false, true]) {
         });
         const log = await takeLog(page);
         const writes = log.filter((e) => e.op === 'writeText').map((e) => e.path);
+
         expect(writes, `NFR-21а ${name}: записан файл схемы`).toContain(PATHS[name]!.schema);
         expect(
           log.filter((e) => e.path.endsWith('.contracts.json')),
           `NFR-21а ${name}: файл контрактов не читается и не пишется`,
         ).toEqual([]);
         console.log(`NFR-21a ${name} k=${k} writes=${JSON.stringify(writes)} longest=${s.longest}`);
+
         return s.busy;
       });
+
       await leave(page);
+
       return values;
     };
+
     await ratioVerdict(
       page,
       `NFR-21a${held ? ' held' : ''}`,

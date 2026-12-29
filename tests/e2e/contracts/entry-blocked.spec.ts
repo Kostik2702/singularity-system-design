@@ -35,6 +35,7 @@ const back = (page: Page) =>
 /** Блокировка возникает при первом чтении: заходим по одной связи, подменив файл, и возвращаемся на лист. */
 async function blockViaSingle(page: Page, raw: string): Promise<void> {
   const { cPath } = await openWorld(page, QUEUE_WORLD);
+
   await page.evaluate(([p, t]) => window.__SSD_TEST__!.putFile(p!, t!), [cPath, raw] as const);
   await clickEdge(page, 'e_oq');
   await enterContracts(page);
@@ -42,25 +43,30 @@ async function blockViaSingle(page: Page, raw: string): Promise<void> {
   await back(page).click();
   await expect(page.locator('.react-flow')).toHaveCount(1);
 }
+
 const chain = async (page: Page) => {
   await clickEdge(page, 'e_oq');
   await clickEdge(page, 'e_qb', 'Shift');
+
   return tid(page, 'contracts-entry');
 };
 
 for (const [lang, [locale, chainName, mark, single]] of Object.entries(LANG)) {
   test.describe(`язык ${lang}`, () => {
     test.use({ locale });
+
     for (const [label, raw, tone] of BAD) {
       test(`цепочка заблокирована: ${label}`, async ({ page }) => {
         await blockViaSingle(page, raw);
         const entry = await chain(page);
+
         await expect(entry).toHaveCount(1);
         await expect(page.getByRole('button', { name: chainName + mark, exact: true })).toHaveCount(
           1,
         );
         await expect(entry).toHaveAttribute('title', chainName + mark);
         const pill = entry.getByTestId('contracts-entry-count');
+
         await expect(pill).toHaveCount(1);
         await expect(pill).toBeVisible();
         await expect(pill).toHaveText('!');
@@ -71,10 +77,12 @@ for (const [lang, [locale, chainName, mark, single]] of Object.entries(LANG)) {
         await expect(tid(page, 'contracts-view')).toBeVisible();
       });
     }
+
     test('одна связь при блокировке — без регрессии', async ({ page }) => {
       await blockViaSingle(page, BAD[0]![1]);
       await clickEdge(page, 'e_oq');
       const entry = tid(page, 'contracts-entry');
+
       await expect(entry).toHaveAccessibleName(single + mark);
       await expect(entry).toHaveAttribute('title', single + mark);
       await expect(entry.getByTestId('contracts-entry-count')).toHaveText('!');
@@ -82,6 +90,7 @@ for (const [lang, [locale, chainName, mark, single]] of Object.entries(LANG)) {
     test('без блокировки цепочка как была: имя, нет пилюли, нет title', async ({ page }) => {
       await openWorld(page, QUEUE_WORLD);
       const entry = await chain(page);
+
       await expect(entry).toHaveAccessibleName(chainName, { exact: true } as never);
       expect(await entry.getAttribute('aria-label')).toBe(chainName);
       expect(await entry.getAttribute('title')).toBeNull();
@@ -99,15 +108,18 @@ test.describe('axe', () => {
     await expect(tid(page, 'contracts-entry').getByTestId('contracts-entry-count')).toBeVisible();
     const res = await new AxeBuilder({ page }).include('[data-testid=inspector]').analyze();
     const bad = res.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+
     expect(bad.map((v) => v.id)).toEqual([]);
     expect(res.passes.length).toBeGreaterThan(3);
   });
   const axeOf = async (page: Page) => {
     const res = await new AxeBuilder({ page }).include('[data-testid=inspector]').analyze();
+
     return res.violations.map(
       (v) => `${v.id}:${v.impact}:${v.nodes.map((n) => n.target.join('|')).join(',')}`,
     );
   };
+
   test('контроль: axe одной заблокированной связи', async ({ page }) => {
     await blockViaSingle(page, BAD[0]![1]);
     await clickEdge(page, 'e_oq');

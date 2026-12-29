@@ -9,6 +9,7 @@ import { DataTable, type DataTableColumn, type DataTableRow } from './data-table
  */
 const census = vi.hoisted(() => {
   const state = { on: false, counts: new Map<string, number>() };
+
   interface Fiber {
     tag: number;
     flags: number;
@@ -24,18 +25,25 @@ const census = vi.hoisted(() => {
     for (let fiber = first; fiber !== null; fiber = fiber.sibling) {
       const previous = fiber.alternate;
       const mounted = fresh || previous === null;
+
       if (COMPONENT_TAGS.has(fiber.tag) && (mounted || (fiber.flags & PERFORMED_WORK) !== 0)) {
         const type = (fiber.elementType ?? fiber.type) as {
           name?: string;
           type?: { name?: string };
         } | null;
         const name = type?.name || type?.type?.name || '(anon)';
+
         state.counts.set(name, (state.counts.get(name) ?? 0) + 1);
       }
-      if (!mounted && previous !== null && fiber.child === previous.child) continue;
+
+      if (!mounted && previous !== null && fiber.child === previous.child) {
+        continue;
+      }
+
       walk(fiber.child, mounted);
     }
   };
+
   (globalThis as Record<string, unknown>)['__REACT_DEVTOOLS_GLOBAL_HOOK__'] = {
     supportsFiber: true,
     renderers: new Map(),
@@ -45,9 +53,12 @@ const census = vi.hoisted(() => {
     onCommitFiberUnmount() {},
     onPostCommitFiberRoot() {},
     onCommitFiberRoot(_id: number, root: { current: Fiber }) {
-      if (state.on) walk(root.current.child, false);
+      if (state.on) {
+        walk(root.current.child, false);
+      }
     },
   };
+
   return state;
 });
 
@@ -79,6 +90,7 @@ describe('DataTable: перерисовка строк (NFR-06)', () => {
     const cells = Array.from({ length: ROWS }, (_, n) => cellsOf(n));
     const build = (): DataTableRow[] => cells.map((c, n) => ({ key: `r${n}`, cells: c }));
     const { rerender } = render(<DataTable label="Fields" columns={columns()} rows={build()} />);
+
     expect(screen.getAllByRole('row')).toHaveLength(ROWS + 1);
 
     cells[7] = cellsOf(7, 'edited');
@@ -105,6 +117,7 @@ describe('DataTable: перерисовка строк (NFR-06)', () => {
     ];
     const same = rows('y');
     const { rerender: again } = render(<DataTable label="L" columns={columns()} rows={same} />);
+
     update(() => again(<DataTable label="L" columns={wider} rows={same} />));
     expect(rendersOfRows()).toBeGreaterThanOrEqual(10);
   });
@@ -114,6 +127,7 @@ describe('DataTable: перерисовка строк (NFR-06)', () => {
     const { rerender } = render(
       <DataTable label="L" columns={columns()} rows={[{ key: 'k', cells: shared }]} />,
     );
+
     expect(screen.getAllByRole('cell')[0]?.getAttribute('style')).toBeNull();
     rerender(
       <DataTable label="L" columns={columns()} rows={[{ key: 'k', depth: 2, cells: shared }]} />,
@@ -125,6 +139,7 @@ describe('DataTable: перерисовка строк (NFR-06)', () => {
     const cells = Array.from({ length: 3 }, (_, n) => cellsOf(n));
     const rows: DataTableRow[] = cells.map((c, n) => ({ key: `r${n}`, cells: c }));
     const { rerender } = render(<DataTable label="L" columns={columns()} rows={rows} />);
+
     update(() => rerender(<DataTable label="L" columns={columns()} rows={[...rows]} />));
     expect(rendersOfRows()).toBe(0);
   });

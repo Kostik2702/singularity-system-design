@@ -19,6 +19,7 @@ describe('describeContract: a row of the table of FR-12', () => {
     const d = describeRaw(
       http({ title: 'Выдача токена', responses: [res(401), res(200), res(400)] }),
     );
+
     expect(d.title).toBe('Выдача токена');
     expect(d.signature).toBe('POST /oauth/token');
     expect(d.outcomes).toEqual({ ok: ['200'], errors: ['400', '401'] });
@@ -38,6 +39,7 @@ describe('describeContract: a row of the table of FR-12', () => {
       },
       'grpc',
     );
+
     expect(d.signature).toBe('AuthService.Login · server-streaming');
     expect(d.title).toBe('AuthService.Login · server-streaming');
     expect(d.outcomes).toEqual({ ok: ['LoginReply'], errors: ['UNAUTHENTICATED'] });
@@ -51,6 +53,7 @@ describe('describeContract: a row of the table of FR-12', () => {
         { id: 'c', form: 'grpc', service: 'feed.v1.Feed', method: 'Watch', call },
         'grpc',
       );
+
       expect(d.signature).toBe(`feed.v1.Feed.Watch · ${call}`);
       expect(d.flow!.arrows).toEqual([{ dir: 'backward', stream: true, tags: [] }]);
     },
@@ -66,6 +69,7 @@ describe('describeContract: a row of the table of FR-12', () => {
       },
       'websocket',
     );
+
     expect(d.signature).toBe('chat.send');
     expect(d.flow!.request.dir).toBe('backward');
     expect(d.outcomes.ok).toEqual(['ack']);
@@ -76,6 +80,7 @@ describe('describeContract: a row of the table of FR-12', () => {
       { id: 'c', form: 'async', name: 'OrderCreated', channel: 'orders', direction: 'forward' },
       'async',
     );
+
     expect(d.signature).toBe('OrderCreated @ orders');
     expect(d.outcomes).toEqual({ ok: [], errors: [] });
     expect(d.flow!.arrows).toEqual([]);
@@ -92,6 +97,7 @@ describe('describeContract: a row of the table of FR-12', () => {
       },
       'data',
     );
+
     expect(d.signature).toBe('create orders');
     expect(d.outcomes.ok).toEqual(['id']);
   });
@@ -107,6 +113,7 @@ describe('describeContract: a row of the table of FR-12', () => {
       },
       'generic',
     );
+
     expect(d.signature).toBe('UploadStatement');
     expect(d.outcomes).toEqual({ ok: ['receiptId'], errors: ['E_AUTH'] });
   });
@@ -129,9 +136,11 @@ describe('describeContract: the title (FR-15, 4.2)', () => {
 describe('describeContract: flags', () => {
   it('incomplete: set by an empty required part and tells which (FR-15)', () => {
     const empty = describeRaw(http({ path: '' }));
+
     expect(empty.flags.incomplete).toBe(true);
     expect(empty.missing).toEqual(['path']);
     const full = describeRaw(http());
+
     expect(full.flags.incomplete).toBe(false);
     expect(full.missing).toEqual([]);
   });
@@ -152,6 +161,7 @@ describe('describeContract: flags', () => {
 
   it('exampleNotJson: looks at the examples of every part of every form', () => {
     const bad = 'not json';
+
     expect(
       describeRaw(
         {
@@ -182,12 +192,14 @@ describe('describeContract: flags', () => {
     expect(describeRaw(http(), 'grpc').flags.formMismatch).toBe(true);
     expect(describeRaw(http(), 'soap').flags.formMismatch).toBe(true);
     const generic = { id: 'c', form: 'generic', operation: 'op' };
+
     expect(describeRaw(generic, 'soap').flags.formMismatch).toBe(false);
     expect(describeRaw(generic, 'http').flags.formMismatch).toBe(true);
   });
 
   it('formMismatch goes away when the type comes back (a derived mark, nothing stored)', () => {
     const read = readContract(http());
+
     expect(describeContract(read, 'grpc').flags.formMismatch).toBe(true);
     expect(describeContract(read, 'http').flags.formMismatch).toBe(false);
   });
@@ -204,6 +216,7 @@ describe('describeContract: a contract that cannot be read (FR-95)', () => {
     ['one without a name', { id: 'c', form: 'graphql' }, 'graphql', null],
   ])('%s: no flow, flagged, no opinion about the rest', (_name, raw, signature, title) => {
     const d = describeRaw(raw);
+
     expect(d.flow).toBeNull();
     expect(d.title).toBe(title);
     expect(d.signature).toBe(signature);
@@ -220,6 +233,7 @@ describe('describeContract: a contract that cannot be read (FR-95)', () => {
 
   it('a duplicate id is read-only as well', () => {
     const d = describeContract({ known: false, raw: http(), reason: 'duplicate_id' }, 'http');
+
     expect(d.flags.unknownForm).toBe(true);
     expect(d.flow).toBeNull();
   });
@@ -227,6 +241,7 @@ describe('describeContract: a contract that cannot be read (FR-95)', () => {
   it('does not stumble over what is not an object', () => {
     for (const raw of [null, 'x', 5, []]) {
       const d = describeContract({ known: false, raw, reason: 'invalid' }, 'http');
+
       expect(d.title).toBeNull();
       expect(d.signature).toBe('');
       expect(d.flags.unknownForm).toBe(true);
@@ -245,6 +260,7 @@ describe('describeContract: warnings', () => {
   it('does not change what it is given and gives the same answer twice', () => {
     const read = readContract(http({ responses: [res(401), res(200)] }));
     const before = JSON.stringify(read);
+
     expect(describeContract(read, 'http')).toEqual(describeContract(read, 'http'));
     expect(JSON.stringify(read)).toBe(before);
   });
@@ -259,11 +275,13 @@ describe('describeContract: the verdict on a long example is kept (NFR-06)', () 
 
   it('an unchanged long example is parsed once, the answer is the same every time', () => {
     const text = long(1);
+
     expect(text.length).toBeGreaterThan(1024);
     const spy = vi.spyOn(JSON, 'parse');
     const first = describeRaw(http({ example: text }));
     const again = describeRaw(http({ example: text }));
     const equalCopy = describeRaw(http({ example: `${text}`.slice(0) }));
+
     expect(parsesOf(spy, text)).toBe(1);
     expect(first.flags.exampleNotJson).toBe(false);
     expect(again).toEqual(first);
@@ -274,6 +292,7 @@ describe('describeContract: the verdict on a long example is kept (NFR-06)', () 
     const text = long(2);
     const broken = `${text.slice(0, -1)},`;
     const spy = vi.spyOn(JSON, 'parse');
+
     expect(describeRaw(http({ example: text })).flags.exampleNotJson).toBe(false);
     expect(describeRaw(http({ example: broken })).flags.exampleNotJson).toBe(true);
     expect(describeRaw(http({ example: broken })).flags.exampleNotJson).toBe(true);
@@ -284,13 +303,19 @@ describe('describeContract: the verdict on a long example is kept (NFR-06)', () 
 
   it('a short example is always parsed afresh; the oldest long verdict leaves after sixteen others', () => {
     const spy = vi.spyOn(JSON, 'parse');
+
     describeRaw(http({ example: '{"a": 1}' }));
     describeRaw(http({ example: '{"a": 1}' }));
     expect(parsesOf(spy, '{"a": 1}')).toBe(2);
 
     const first = long(100);
+
     describeRaw(http({ example: first }));
-    for (let i = 101; i <= 116; i += 1) describeRaw(http({ example: long(i) }));
+
+    for (let i = 101; i <= 116; i += 1) {
+      describeRaw(http({ example: long(i) }));
+    }
+
     describeRaw(http({ example: first }));
     expect(parsesOf(spy, first)).toBe(2);
   });

@@ -23,6 +23,7 @@ export function draftsHeld(): boolean {
 
 export function registerDraftFlusher(flush: (reason: DraftFlushReason) => void): () => void {
   flushers.add(flush);
+
   return () => {
     flushers.delete(flush);
   };
@@ -31,9 +32,13 @@ export function registerDraftFlusher(flush: (reason: DraftFlushReason) => void):
 export function flushContractDrafts(reason: DraftFlushRequest): void {
   if (reason === 'hold' || reason === 'release') {
     held = reason === 'hold';
+
     return;
   }
-  for (const flush of [...flushers]) flush(reason);
+
+  for (const flush of [...flushers]) {
+    flush(reason);
+  }
 }
 
 /**
@@ -43,12 +48,20 @@ export function flushContractDrafts(reason: DraftFlushRequest): void {
 export function useDraftFlushTriggers(): void {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
-      if (event.code === 'KeyS' || event.key.toLowerCase() === 's') flushContractDrafts('save');
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) {
+        return;
+      }
+
+      if (event.code === 'KeyS' || event.key.toLowerCase() === 's') {
+        flushContractDrafts('save');
+      }
     };
+
     const onBeforeUnload = () => flushContractDrafts('leave');
+
     window.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('beforeunload', onBeforeUnload, true);
+
     return () => {
       window.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('beforeunload', onBeforeUnload, true);

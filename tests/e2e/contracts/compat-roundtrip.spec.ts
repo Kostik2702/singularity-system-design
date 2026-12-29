@@ -53,8 +53,13 @@ async function seed(page: Page, path: string, text: string): Promise<void> {
       };
       const data = btoa(String.fromCharCode(...new TextEncoder().encode(t!)));
       const node = snap.nodes.find((n) => n.path === p);
-      if (node) node.data = data;
-      else snap.nodes.push({ ...snap.nodes.find((n) => n.kind === 'file')!, path: p!, data });
+
+      if (node) {
+        node.data = data;
+      } else {
+        snap.nodes.push({ ...snap.nodes.find((n) => n.kind === 'file')!, path: p!, data });
+      }
+
       window.sessionStorage.setItem(KEY, JSON.stringify(snap));
     },
     [path, text] as const,
@@ -75,6 +80,7 @@ test.describe('круг 0.1.0 (критерий 6)', () => {
   test('круг 0.1.0: S с индексом, записанный HEAD, после разбора и записи сериализатором 13c748f побайтно тот же', () => {
     const head = fixture('token.head.json');
     const v010 = fixture('token.v010.json');
+
     expect(head).toContain('"contractCount": 1');
     expect(v010).toBe(head);
   });
@@ -84,15 +90,20 @@ test.describe('круг 0.1.0 (критерий 6)', () => {
   }) => {
     const { cPath } = await openWorld(page, tokenWorld());
     const id = await schemaIdOf(page, cPath);
+
     await setAutosave(page, true);
     const sPath = sPathOf(cPath);
+
     // запись приложения: шаг листа туда и обратно (двигаем и отменяем), автосохранение пишет S дважды
     await startLog(page);
     const s0 = await fileText(page, sPath);
+
     await dragNode(page, tid(page, 'canvas-node').filter({ hasText: 'Billing' }), 60, 40);
     const moved = await diskText(page, sPath, (t) => t !== null && t !== s0);
+
     await page.keyboard.press(UNDO);
     const s = await diskText(page, sPath, (t) => t !== moved);
+
     await saved(page);
     expect(writesTo(await takeLog(page), sPath).length).toBeGreaterThanOrEqual(2);
     expect(s).toBe(withId(fixture('token.head.json'), id));
@@ -105,6 +116,7 @@ test.describe('круг 0.1.0 (критерий 6)', () => {
     const id = await schemaIdOf(page, cPath);
     const sPath = sPathOf(cPath);
     const c = cText(id, { e_web_auth: [TOKEN] });
+
     await seed(page, sPath, withId(fixture('token.v010.json'), id));
     await seed(page, cPath, c);
     await reopenChat(page);
@@ -117,11 +129,13 @@ test.describe('круг 0.1.0 (критерий 6)', () => {
     await startLog(page);
     await moveAndSaveSchema(page, sPath);
     const log = await takeLog(page);
+
     expect(writesTo(log, cPath)).toEqual([]);
     expect(await fileText(page, cPath)).toBe(c);
     const s = JSON.parse((await fileText(page, sPath))!) as {
       edges: { id: string; contractCount?: number }[];
     };
+
     expect(s.edges.find((e) => e.id === 'e_web_auth')!.contractCount).toBe(1);
   });
 });
@@ -133,6 +147,7 @@ test('S-16.7 схема без контрактов, записанная 0.1.0:
   const id = await schemaIdOf(page, cPath);
   const sPath = sPathOf(cPath);
   const plain = withId(fixture('plain.v010.json'), id);
+
   expect(plain).not.toContain('contractCount');
   await seed(page, sPath, plain);
   await reopenChat(page);
@@ -140,10 +155,13 @@ test('S-16.7 схема без контрактов, записанная 0.1.0:
   await startLog(page);
   await dragNode(page, tid(page, 'canvas-node').filter({ hasText: 'Billing' }), 60, 40);
   const moved = await diskText(page, sPath, (t) => t !== null && t !== plain);
+
   await page.keyboard.press(UNDO);
   const s = await diskText(page, sPath, (t) => t !== moved);
+
   await saved(page);
   const log = await takeLog(page);
+
   expect(writesTo(log, sPath).length).toBeGreaterThanOrEqual(2);
   expect(s).toBe(plain);
   expect(touches(log, cPath)).toEqual([]);
@@ -157,6 +175,7 @@ test('S-15.10 / С-10 удалённая связь: C не читан и не �
   const id = await schemaIdOf(page, cPath);
   const sPath = sPathOf(cPath);
   const c = cText(id, { e_web_auth: [TOKEN] });
+
   await seed(page, cPath, c);
   await reopenChat(page);
   await setAutosave(page, true);
@@ -166,6 +185,7 @@ test('S-15.10 / С-10 удалённая связь: C не читан и не �
   await diskText(page, sPath, (t) => t !== null && !t.includes('e_web_auth'));
   await saved(page);
   const log = await takeLog(page);
+
   expect(writesTo(log, sPath).length).toBeGreaterThan(0);
   expect(touches(log, cPath)).toEqual([]);
   expect(await fileText(page, cPath)).toBe(c);
@@ -177,6 +197,7 @@ test('S-15.10 / С-10 удалённая связь: C не читан и не �
   // и в спеке её контрактов нет (контроль — связь Auth Service → Billing в спеке есть)
   expect((await exportVia(page, 'currentDiagram')).error).toBeNull();
   const md = asText((await writtenFiles(page, '.md'))[0]!);
+
   expect(md).toContain('Billing');
   expect(md).not.toContain('Issue token');
   expect(md).not.toContain('/oauth/token');
@@ -187,6 +208,7 @@ test('S-15.10 / С-10 удалённая связь: C не читан и не �
   await page.getByRole('button', { name: 'Add contract' }).click();
   await expect(editor(page)).toBeVisible();
   const after = await diskC(page, cPath, (f) => f.edges.e_auth_bill?.length === 1);
+
   expect(Object.keys(after.edges)).toEqual(['e_auth_bill']);
   // прежний файл с контрактами удалённой связи лежит рядом, полоса называет его (SSD-893)
   await keptBeside(page, cPath, c);
@@ -198,6 +220,7 @@ test('SSD-893, S-8 связь с контрактами удалена в при
   const { cPath } = await openWorld(page, indexOnly());
   const sPath = sPathOf(cPath);
   const c = cText(await schemaIdOf(page, cPath), { e_web_auth: [TOKEN] });
+
   await seed(page, cPath, c);
   await reopenChat(page);
   await setAutosave(page, true);
@@ -234,6 +257,7 @@ test('С-10 сироты от удаления в 0.1.0: ничего не ви�
   const id = await schemaIdOf(page, cPath);
   // C положен putFile и в снимок попадёт с первой записью приложения: ожидаемые байты — те, что положил openWorld
   const c0 = cText(id, { e_web_auth: [TOKEN], e_gone: [GHOST] });
+
   // правка листа C не читает и не пишет: сирота лежит в файле
   await startLog(page);
   await moveAndSaveSchema(page, sPath);
@@ -242,6 +266,7 @@ test('С-10 сироты от удаления в 0.1.0: ничего не ви�
   // экспорт: контракт живой связи есть, сироты нет
   expect((await exportVia(page, 'currentDiagram')).error).toBeNull();
   const md = asText((await writtenFiles(page, '.md'))[0]!);
+
   expect(md).toContain('Issue token');
   expect(md).not.toContain('Ghost call');
   // вид и счётчик — от связи схемы
@@ -254,6 +279,7 @@ test('С-10 сироты от удаления в 0.1.0: ничего не ви�
   await expect(editor(page)).toBeVisible();
   await blurField(page);
   const after = await diskC(page, cPath, (f) => f.edges.e_web_auth?.length === 2);
+
   expect(Object.keys(after.edges)).toEqual(['e_web_auth']);
   expect(after.edges.e_web_auth![0]!.id).toBe('c_token');
   // а прежний файл с ними лежит рядом (SSD-893)

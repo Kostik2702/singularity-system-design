@@ -23,6 +23,7 @@ async function newMessageWithDraft(page: Page, typed: string): Promise<void> {
   await openEmptySheet(page, 'Chat', '/?storage=session');
   const a = await place(page, 'service', 300, 300, 'Orders');
   const q = await place(page, 'queue', 700, 300, 'Bus');
+
   await connect(page, a, 'right', q, 'left');
   await selectEdgeVia(page, a, 'Bus');
   await setType(page, EDGE_LABEL.async);
@@ -30,9 +31,11 @@ async function newMessageWithDraft(page: Page, typed: string): Promise<void> {
   await expect(tid(page, 'contracts-view')).toBeVisible();
   await page.getByRole('button', { name: 'Add message' }).first().click();
   const dialog = page.getByRole('dialog');
+
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Add' }).click();
   const name = page.getByLabel('Message name');
+
   await expect(name).toBeFocused();
   await page.keyboard.type(typed);
   await expect(name).toHaveValue(typed);
@@ -41,8 +44,13 @@ async function newMessageWithDraft(page: Page, typed: string): Promise<void> {
 const storedContracts = (page: Page) =>
   page.evaluate((key) => {
     const raw = sessionStorage.getItem(key);
-    if (raw === null) return '';
+
+    if (raw === null) {
+      return '';
+    }
+
     const snap = JSON.parse(raw) as { nodes: { path: string; data?: string }[] };
+
     return snap.nodes
       .filter((n) => n.path.endsWith('.contracts.json') && typeof n.data === 'string')
       .map((n) => new TextDecoder().decode(Uint8Array.from(atob(n.data!), (c) => c.charCodeAt(0))))
@@ -52,7 +60,9 @@ const storedContracts = (page: Page) =>
 const fireLeave = (page: Page) =>
   page.evaluate(() => {
     const ev = new Event('beforeunload', { cancelable: true });
+
     window.dispatchEvent(ev);
+
     return ev.defaultPrevented;
   });
 
@@ -85,10 +95,12 @@ test('T568-R2 real page close: "Leave site?" answered stay, save, type again -> 
   page,
 }, info) => {
   const dialogs: string[] = [];
+
   page.on('dialog', (d) => {
     dialogs.push(d.type());
     void d.dismiss();
   });
+
   try {
     await newMessageWithDraft(page, 'OrderZed');
     await saveAndWait(page, 'OrderZed');
@@ -105,7 +117,8 @@ test('T568-R2 real page close: "Leave site?" answered stay, save, type again -> 
     expect(dialogs).toEqual(['beforeunload', 'beforeunload']);
     expect(page.isClosed()).toBe(false);
   } finally {
-    if (!page.isClosed())
+    if (!page.isClosed()) {
       await page.screenshot({ path: info.outputPath('r2.png') }).catch(() => undefined);
+    }
   }
 });

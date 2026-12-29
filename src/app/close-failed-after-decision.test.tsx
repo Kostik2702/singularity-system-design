@@ -35,8 +35,12 @@ vi.mock('@tauri-apps/api/window', () => ({
     onCloseRequested: async (handler: (event: CloseEvent) => Promise<void>) => {
       tauri.listener = async (event) => {
         await handler(event);
-        if (!event.isPreventDefault()) await tauri.destroy();
+
+        if (!event.isPreventDefault()) {
+          await tauri.destroy();
+        }
       };
+
       return () => {};
     },
     destroy: () => tauri.destroy(),
@@ -48,6 +52,7 @@ vi.mock('@tauri-apps/api/path', () => ({
 }));
 vi.mock('../storage/adapters/tauri', async () => {
   const { MemoryStorage: Memory } = await import('../storage/adapters/memory/memory-storage');
+
   return { createTauriStorage: () => new Memory() };
 });
 
@@ -96,6 +101,7 @@ function Harness({
   const settings = useSettingsStore(platform, { ...DEFAULT_SETTINGS, autosave: false });
   const registry = useUnsavedWorkRegistry();
   const guard = useCloseGuard(platform, registry, settings);
+
   return (
     <>
       <AppContextProvider
@@ -115,21 +121,36 @@ function Harness({
 async function setup() {
   const storage = new ScriptedStorage(new MemoryStorage());
   const created = await createProject(storage, '/p', 'Chat');
-  if (!created.ok) throw new Error('setup');
+
+  if (!created.ok) {
+    throw new Error('setup');
+  }
+
   const made = await createSchema(storage, created.value, 'Alpha');
-  if (!made.ok) throw new Error('setup');
+
+  if (!made.ok) {
+    throw new Error('setup');
+  }
+
   const schema = { ...sampleSchema(), id: made.value.schema.id, name: 'Alpha' };
+
   schema.layout.edges['e_1'] = { waypoints: BENDS.map((p) => ({ ...p })) };
   const saved = await saveSchema(storage, made.value.project, schema);
-  if (!saved.ok) throw new Error('setup');
+
+  if (!saved.ok) {
+    throw new Error('setup');
+  }
+
   const project = saved.value;
   const platform = await loadPlatform();
+
   expect(platform.kind).toBe('tauri');
   render(<Harness platform={platform} storage={storage} dir={project.dir} />);
   await screen.findByTestId('canvas-edge');
   // the guard registers itself with the window in an effect, through a dynamic import
   await vi.waitFor(() => expect(tauri.listener).not.toBeNull());
   const file = storage.join(project.dir, 'schemas/alpha.json');
+
   return {
     storage,
     file,
@@ -141,21 +162,26 @@ async function setup() {
 const handle = () => screen.getAllByTestId('canvas-waypoint')[0] as unknown as SVGGElement;
 const bendOnScreen = (): Point => {
   const match = /translate\((-?[\d.]+) (-?[\d.]+)\)/.exec(handle().getAttribute('transform') ?? '');
+
   return { x: Number(match?.[1]), y: Number(match?.[2]) };
 };
+
 const client = (p: Point) => {
   const [x = 0, y = 0, zoom = 1] = (
     document.querySelector('[data-canvas-viewport]')?.getAttribute('data-canvas-viewport') ?? ''
   )
     .split(',')
     .map(Number);
+
   return { clientX: p.x * zoom + x, clientY: p.y * zoom + y };
 };
+
 const press = () =>
   fireEvent.pointerDown(handle(), { pointerId: 1, button: 0, buttons: 1, ...client(BENDS[0]!) });
 const move = (...points: Point[]) => {
-  for (const p of points)
+  for (const p of points) {
     fireEvent.pointerMove(handle(), { pointerId: 1, buttons: 1, ...client(p) });
+  }
 };
 
 /** The window asks to close, as the Tauri window does; settles with what its listener settles with. */
@@ -170,24 +196,29 @@ function requestClose() {
   const settled = act(async () => {
     await tauri.listener!(event).catch((error: unknown) => ({ error }));
   });
+
   return { settled };
 }
 
 /** A bend drag under way: pressed, two moves made. */
 async function dragging() {
   const rig = await setup();
+
   fireEvent.click(screen.getByTestId('canvas-edge'));
   press();
   move(FIRST, SECOND);
   expect(bendOnScreen()).toEqual(BEFORE);
+
   return rig;
 }
 
 describe('the window was decided to close and did not close (autosave off)', () => {
   it('"Save", destroy refused: the late move reaches the document again, and the next request asks again', async () => {
     const rig = await dragging();
+
     tauri.destroy.mockRejectedValueOnce(new Error('destroy refused'));
     const first = requestClose();
+
     await screen.findByTestId('close-guard-dialog');
     await userEvent.click(screen.getByTestId('close-guard-save'));
     await first.settled;
@@ -198,6 +229,7 @@ describe('the window was decided to close and did not close (autosave off)', () 
 
     expect(bendOnScreen()).toEqual(LATE);
     const second = requestClose();
+
     await screen.findByTestId('close-guard-dialog');
     await userEvent.click(screen.getByTestId('close-guard-save'));
     await second.settled;
@@ -207,8 +239,10 @@ describe('the window was decided to close and did not close (autosave off)', () 
 
   it('"Don\'t save", destroy refused: the screen takes edits again, and the next request asks about them', async () => {
     const rig = await dragging();
+
     tauri.destroy.mockRejectedValueOnce(new Error('destroy refused'));
     const first = requestClose();
+
     await screen.findByTestId('close-guard-dialog');
     await userEvent.click(screen.getByTestId('close-guard-discard'));
     await first.settled;
@@ -219,6 +253,7 @@ describe('the window was decided to close and did not close (autosave off)', () 
     expect(bendOnScreen()).toEqual(LATE);
     expect(await rig.bendsOnDisk()).toEqual(BENDS);
     const second = requestClose();
+
     // not closed without a question: it is still unsaved
     await screen.findByTestId('close-guard-dialog');
     expect(tauri.destroy).toHaveBeenCalledTimes(1);
@@ -229,6 +264,7 @@ describe('the window was decided to close and did not close (autosave off)', () 
 
   it('nothing unsaved, destroy refused: the next edit is taken and the next request asks', async () => {
     const rig = await setup();
+
     fireEvent.click(screen.getByTestId('canvas-edge'));
     press();
     tauri.destroy.mockRejectedValueOnce(new Error('destroy refused'));
@@ -239,6 +275,7 @@ describe('the window was decided to close and did not close (autosave off)', () 
 
     expect(bendOnScreen()).toEqual(BEFORE);
     const second = requestClose();
+
     await screen.findByTestId('close-guard-dialog');
     await userEvent.click(screen.getByTestId('close-guard-save'));
     await second.settled;
@@ -247,8 +284,10 @@ describe('the window was decided to close and did not close (autosave off)', () 
 
   it('destroy succeeds: the screen stays frozen, the late move is dropped (SSD-205)', async () => {
     const rig = await dragging();
+
     tauri.destroy.mockResolvedValue(undefined);
     const closing = requestClose();
+
     await screen.findByTestId('close-guard-dialog');
     await userEvent.click(screen.getByTestId('close-guard-save'));
     await closing.settled;
@@ -263,6 +302,7 @@ describe('the window was decided to close and did not close (autosave off)', () 
   it('Cancel: the window is not destroyed, and the edits were never frozen', async () => {
     await dragging();
     const closing = requestClose();
+
     await screen.findByTestId('close-guard-dialog');
     await userEvent.click(screen.getByTestId('close-guard-cancel'));
     await closing.settled;
@@ -282,6 +322,7 @@ describe('the window is asked to close again after the decision (autosave off)',
     refuse(): void;
   }
   let commands: Command[] = [];
+
   beforeEach(() => {
     commands = [];
     tauri.destroy.mockImplementation(
@@ -313,8 +354,10 @@ describe('the window is asked to close again after the decision (autosave off)',
       },
       isPreventDefault: () => prevented > 0,
     };
+
     return { done: tauri.listener!(event), prevented: () => prevented };
   }
+
   /** Everything that is ready to run has run, and the screen has drawn it. */
   const quiet = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
   const sent = async (count: number) => {
@@ -322,19 +365,24 @@ describe('the window is asked to close again after the decision (autosave off)',
     await quiet();
     expect(commands).toHaveLength(count);
   };
+
   const questions = () => screen.queryAllByTestId('close-guard-dialog').length;
   /** One more request: no question, and exactly the command number `count`. */
   const askAgain = async (count: number) => {
     const request = ask();
+
     await quiet();
     expect(questions()).toBe(0);
     await sent(count);
+
     return request;
   };
+
   const refuse = async (index: number) => {
     commands[index]!.refuse();
     await quiet();
   };
+
   /**
    * Moves the bend held by the pointer and says where the screen has it now. Each call of a test needs a point of its
    * own: a drag sends nothing for the point it was at last, taken or not.
@@ -342,6 +390,7 @@ describe('the window is asked to close again after the decision (autosave off)',
   const bendAfterMove = async (point: Point) => {
     move(point);
     await quiet();
+
     return bendOnScreen();
   };
 
@@ -352,11 +401,13 @@ describe('the window is asked to close again after the decision (autosave off)',
   async function decided(answer: 'save' | 'discard') {
     const rig = await dragging();
     const first = ask();
+
     await screen.findByTestId('close-guard-dialog');
     expect(await bendAfterMove(DECIDED)).toEqual(DECIDED);
     await userEvent.click(screen.getByTestId(`close-guard-${answer}`));
     await sent(1);
     expect(questions()).toBe(0);
+
     return { ...rig, first };
   }
 
@@ -382,6 +433,7 @@ describe('the window is asked to close again after the decision (autosave off)',
 
   it('S-3: the first command refused, the second in flight: no edit is taken, the disk keeps the decision', async () => {
     const rig = await decided('save');
+
     await askAgain(2);
 
     await refuse(0);
@@ -410,6 +462,7 @@ describe('the window is asked to close again after the decision (autosave off)',
     'S-5: all refused in the order $order: the screen works again',
     async ({ order }) => {
       const rig = await decided('discard');
+
       for (let count = 2; count <= order.length; count += 1) {
         await askAgain(count);
       }
@@ -433,6 +486,7 @@ describe('the window is asked to close again after the decision (autosave off)',
   it('S-8: a cancelled request is not a command: the one real refusal gives the edits back', async () => {
     await dragging();
     const cancelled = ask();
+
     await screen.findByTestId('close-guard-dialog');
     await userEvent.click(screen.getByTestId('close-guard-cancel'));
     await cancelled.done;
@@ -456,6 +510,7 @@ describe('the window is asked to close again after the decision (autosave off)',
     /** `more` further requests: none is let through. Then `decide` settles the first one: one command in all. */
     async function undecided(more: number, shown: number, decide: () => void | Promise<void>) {
       const requests = Array.from({ length: more }, ask);
+
       // not their `done`: a request let through by mistake would hang the test instead of failing it
       await drainInAct();
       expect(requests.map(({ prevented }) => prevented())).toEqual(requests.map(() => 1));
@@ -467,18 +522,23 @@ describe('the window is asked to close again after the decision (autosave off)',
       expect(commands).toHaveLength(1);
       expect(questions()).toBe(0);
     }
+
     /** The bend is dropped and its save is parked on the disk. */
     async function saving() {
       const rig = await dragging();
+
       fireEvent.pointerUp(handle(), { pointerId: 1, button: 0, ...client(SECOND) });
       const write = rig.storage.hold('writeText', rig.file);
+
       fireEvent.click(screen.getByTestId('btn-save'));
       await write.reached;
+
       return { ...rig, write };
     }
 
     it('a quick double Cmd+Q while a write is waited for', async () => {
       const { write, bendsOnDisk } = await saving();
+
       ask();
       await undecided(1, 0, write.release);
       expect(await bendsOnDisk()).toEqual([BEFORE, BENDS[1]]);
@@ -493,6 +553,7 @@ describe('the window is asked to close again after the decision (autosave off)',
 
     it('the disk hangs, the question about the long wait is open, ten more requests', async () => {
       const { bendsOnDisk } = await saving();
+
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       ask();
       await act(() => vi.advanceTimersByTimeAsync(4999));
@@ -513,11 +574,13 @@ describe('the window is asked to close again after the decision (autosave off)',
 
   it('S-12: a command without an answer gives nothing back in ten minutes, a new request sends another', async () => {
     const rig = await dragging();
+
     // before the command is sent: a limit put on it would be a timer of the fake clock
     vi.useFakeTimers({
       toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
     });
     const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
     ask();
     await pass(0);
     move(DECIDED);

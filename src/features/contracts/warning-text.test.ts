@@ -12,6 +12,7 @@ describe('warningText: повтор статуса (SSD-695)', () => {
       path: ['responses', { id: 'r1' }, 'status'],
       params: { status: 200 },
     };
+
     expect(warningText(w, t)).toBe('warn.duplicateCode');
   });
 
@@ -21,6 +22,7 @@ describe('warningText: повтор статуса (SSD-695)', () => {
       path: ['errors', { id: 'e1' }, 'status'],
       params: { status: 'NOT_FOUND' },
     };
+
     expect(warningText(w, t)).toBe('warn.duplicateStatus');
   });
 
@@ -29,6 +31,7 @@ describe('warningText: повтор статуса (SSD-695)', () => {
       code: 'status_range',
       path: ['responses', { id: 'r1' }, 'status'],
     };
+
     expect(warningText(w, t)).toBe('warn.codeRange');
   });
 });

@@ -13,13 +13,17 @@ const STEPS = 14;
 
 function mulberry32(seed: number): () => number {
   let a = seed;
+
   return () => {
     a = (a + 0x6d2b79f5) | 0;
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
+
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
 /** How often the runs met what they are for. */
 const met = {
   confirmedInCreation: 0,
@@ -53,11 +57,19 @@ async function run(seed: number): Promise<void> {
   const x = w.now().session!.schemaId;
   const parked: (() => void)[] = [];
   let chaos = true;
+
   w.disk.before = async (op, path, stage) => {
-    if (!chaos || stage !== 'call') return;
-    if (rand() < 0.45) await new Promise<void>((go) => parked.push(go));
+    if (!chaos || stage !== 'call') {
+      return;
+    }
+
+    if (rand() < 0.45) {
+      await new Promise<void>((go) => parked.push(go));
+    }
+
     if (op === 'writeText' && rand() < 0.04) {
       trace.push(`refuse ${path}`);
+
       throw new StorageError('io', 'refused', { path });
     }
   };
@@ -82,22 +94,36 @@ async function run(seed: number): Promise<void> {
   const chooses = (way: string) => {
     wayOut = way;
     chosenAt = failures;
-    if (failures > 0) met.chosenAfterAFailure += 1;
+
+    if (failures > 0) {
+      met.chosenAfterAFailure += 1;
+    }
   };
+
   let creation: 'runs' | 'ok' | 'failed' = 'runs';
   let zed: string | null = null;
   let before = w.now().session;
+
   w.session.subscribe(() => {
     const { session, project, notice } = w.now();
-    if (notice !== told && ['create', 'rename', 'delete'].includes(notice?.kind ?? ''))
+
+    if (notice !== told && ['create', 'rename', 'delete'].includes(notice?.kind ?? '')) {
       failures += 1;
+    }
+
     told = notice;
     zed ??= project.manifest.schemas.find((e) => e.name === 'Zulu')?.id ?? null;
-    if (session === before) return;
+
+    if (session === before) {
+      return;
+    }
+
     const from = before?.schemaId;
+
     before = session;
     trace.push(`OPEN ${w.nameOf(session?.schemaId)}`);
     const byDeletion = deletedOf(from);
+
     if (session?.schemaId === zed && !byDeletion && wayOut !== zed) {
       met.openedNew += 1;
       check(holds.length === 0, 'the new schema is opened over what is begun');
@@ -106,18 +132,27 @@ async function run(seed: number): Promise<void> {
       check(session?.schemaId === wayOut, 'a schema nobody has chosen is opened');
       check(toldLate(), 'the way out does not go last');
       check(!stopped(), 'the way out goes after a failure that came later than the choice');
-      if (failed()) met.wentAfterAFailure += 1;
+
+      if (failed()) {
+        met.wentAfterAFailure += 1;
+      }
+
       met.chosen += 1;
     }
   });
   const asked = new Set<string>();
   const deletedOf = (id?: string) => id !== undefined && asked.has(id);
+
   w.onLeave.mockImplementation(() => {
     trace.push('LEFT');
     check(wayOut === 'projects', 'left, though something else was chosen later');
     check(toldLate(), 'left before what was confirmed');
     check(!stopped(), 'left after a failure that came later than the choice');
-    if (failed()) met.wentAfterAFailure += 1;
+
+    if (failed()) {
+      met.wentAfterAFailure += 1;
+    }
+
     met.left += 1;
   });
 
@@ -125,31 +160,45 @@ async function run(seed: number): Promise<void> {
   const confirm = (what: 'rename' | 'remove') => {
     const ids = [x, A.id, w.b.id, ...(zed === null ? [] : [zed])];
     const id = ids[pick(ids.length)]!;
+
     count += 1;
     const label = `${what} ${count} ${w.nameOf(id) ?? 'gone'}`;
+
     trace.push(label);
     met[creation === 'runs' ? 'confirmedInCreation' : 'confirmedInQueue'] += 1;
     waiting.push(label);
-    if (waiting.length > 1) met.twoOrMore += 1;
+
+    if (waiting.length > 1) {
+      met.twoOrMore += 1;
+    }
+
     if (what === 'remove') {
       if (asked.has(id)) {
         met.deletedTwice += 1;
         again.add(label);
       }
+
       asked.add(id);
-      if (id === x) met.deletedOpen += 1;
+
+      if (id === x) {
+        met.deletedOpen += 1;
+      }
     }
+
     const name = `N${count}`;
+
     void (what === 'rename' ? w.session.rename(id, name) : w.session.remove(id)).then((result) => {
       trace.push(`${label}: ${result.ok}`);
       check(waiting[0] === label, `${label} is not carried out in its turn`);
       waiting.splice(waiting.indexOf(label), 1);
+
       if (!result.ok) {
         met.confirmedFailed += 1;
         check(result.error !== null, `${label} is lost without a word`);
         check(w.now().notice !== null, `${label} failed and nothing is told`);
-      } else if (what === 'remove') model.delete(id);
-      else {
+      } else if (what === 'remove') {
+        model.delete(id);
+      } else {
         check(model.has(id), `${label}: a deleted schema is renamed`);
         model.set(id, name);
       }
@@ -159,11 +208,19 @@ async function run(seed: number): Promise<void> {
   void w.session.create('Zulu').then((result) => {
     creation = result.ok ? 'ok' : 'failed';
     trace.push(`created: ${result.ok}`);
-    if (result.ok) model.set(zed!, model.get(zed!) ?? 'Zulu');
-    else met.creationFailed += 1;
-    if (holds.length > 0) met.heldToTheEnd += 1;
+
+    if (result.ok) {
+      model.set(zed!, model.get(zed!) ?? 'Zulu');
+    } else {
+      met.creationFailed += 1;
+    }
+
+    if (holds.length > 0) {
+      met.heldToTheEnd += 1;
+    }
   });
   const free = () => creation !== 'runs' && waiting.length === 0;
+
   for (let step = 0; step < STEPS && !free(); step += 1) {
     switch (pick(9)) {
       case 0:
@@ -186,20 +243,30 @@ async function run(seed: number): Promise<void> {
         // what did not open because of a failure is mostly clicked again
         const same: boolean = stopped() && wayOut !== null && wayOut !== 'projects' && step % 3 > 0;
         const id: string = same ? wayOut! : row;
+
         trace.push(`choose ${w.nameOf(id) ?? 'gone'}`);
+
         // a schema that is to be deleted by then is another story
-        if (asked.has(id)) break;
-        if (wayOut === id && stopped()) met.sameAfterARefusal += 1;
+        if (asked.has(id)) {
+          break;
+        }
+
+        if (wayOut === id && stopped()) {
+          met.sameAfterARefusal += 1;
+        }
+
         chooses(id);
         w.session.select(id);
         break;
       }
+
       case 6:
         if (rand() < 0.4) {
           trace.push('leave');
           chooses('projects');
           w.session.leave();
         }
+
         break;
       case 7:
         trace.push('create');
@@ -213,8 +280,10 @@ async function run(seed: number): Promise<void> {
         met.windowClosed += 1;
         const already = [...waiting];
         const begun = creation === 'runs';
+
         void w.session.unsavedWork.flush().then(() => {
           const over = zed !== null || w.now().notice?.kind === 'create' || creation !== 'runs';
+
           check(!begun || over, 'the window does not wait for the creation');
           // the last one may be told a few turns later
           check(
@@ -224,15 +293,30 @@ async function run(seed: number): Promise<void> {
         });
       }
     }
-    if (rand() < 0.6) await calm(1 + pick(4));
-    while (parked.length > 0 && rand() < 0.5) parked.splice(pick(parked.length), 1)[0]!();
+
+    if (rand() < 0.6) {
+      await calm(1 + pick(4));
+    }
+
+    while (parked.length > 0 && rand() < 0.5) {
+      parked.splice(pick(parked.length), 1)[0]!();
+    }
   }
+
   chaos = false;
+
   for (let i = 0; i < 60; i += 1) {
-    while (parked.length > 0) parked.shift()!();
+    while (parked.length > 0) {
+      parked.shift()!();
+    }
+
     await calm(10);
-    if (free() && !w.now().busy) break;
+
+    if (free() && !w.now().busy) {
+      break;
+    }
   }
+
   await calm();
   expect(problems[0], problems[0]).toBeUndefined();
   expect([waiting, w.now().busy, creation === 'runs'], say('something never ended')).toEqual([
@@ -243,24 +327,46 @@ async function run(seed: number): Promise<void> {
   expect(w.names(), say('the list')).toEqual([...model.values()]);
   expect(await w.onDisk(), say('the disk')).toEqual([...model.values()]);
   const now = w.now().session?.schemaId ?? null;
-  if (wayOut !== null && stopped()) met.wayOutCancelled += 1;
-  if (wayOut !== null && wayOut !== 'projects' && !stopped() && model.has(wayOut) && !asked.has(x))
+
+  if (wayOut !== null && stopped()) {
+    met.wayOutCancelled += 1;
+  }
+
+  if (
+    wayOut !== null &&
+    wayOut !== 'projects' &&
+    !stopped() &&
+    model.has(wayOut) &&
+    !asked.has(x)
+  ) {
     expect(now, say('the chosen schema is not open')).toBe(wayOut);
-  if (wayOut === 'projects' && !stopped())
+  }
+
+  if (wayOut === 'projects' && !stopped()) {
     expect(w.onLeave, say('has not left')).toHaveBeenCalledTimes(1);
+  }
+
   // a way out that went over the notice takes it off, as any click does
-  if (stopped() || (failed() && wayOut === null))
+  if (stopped() || (failed() && wayOut === null)) {
     expect(w.now().notice, say('a failure is not on the screen')).not.toBeNull();
-  if (now !== null) expect(model.has(now), say('a deleted schema is open')).toBe(true);
+  }
+
+  if (now !== null) {
+    expect(model.has(now), say('a deleted schema is open')).toBe(true);
+  }
 }
 
 it(`${RUNS} random runs`, async () => {
-  for (let seed = 1; seed <= RUNS; seed += 1) await run(seed);
+  for (let seed = 1; seed <= RUNS; seed += 1) {
+    await run(seed);
+  }
+
   // a failure, the end of its choice and the same choice again rarely fit in one queue: turn/random.test.ts has more
-  for (const [what, times] of Object.entries(met))
+  for (const [what, times] of Object.entries(met)) {
     expect(times, `${what}: ${JSON.stringify(met)}`).toBeGreaterThan(
       what === 'sameAfterARefusal' ? 0 : RUNS / 100,
     );
+  }
 }, 240_000);
 
 /** How often the runs with unsaved changes met what they are for. */
@@ -290,15 +396,30 @@ async function runUnsaved(seed: number): Promise<void> {
   const x = w.now().session!.schemaId;
   const refuses = autosave && rand() < 0.7;
   const refusesNew = rand() < 0.15;
+
   trace.push(`autosave ${autosave}, X refused ${refuses}, Z refused ${refusesNew}`);
   const parked: (() => void)[] = [];
   let chaos = true;
+
   w.disk.before = async (op, path, stage) => {
-    if (stage !== 'call') return;
-    if (chaos && rand() < 0.5) await new Promise<void>((go) => parked.push(go));
-    if (op !== 'writeText') return;
-    if ((refuses && path.endsWith('schemas/x.json')) || (refusesNew && path.endsWith('zulu.json')))
+    if (stage !== 'call') {
+      return;
+    }
+
+    if (chaos && rand() < 0.5) {
+      await new Promise<void>((go) => parked.push(go));
+    }
+
+    if (op !== 'writeText') {
+      return;
+    }
+
+    if (
+      (refuses && path.endsWith('schemas/x.json')) ||
+      (refusesNew && path.endsWith('zulu.json'))
+    ) {
       throw new StorageError('io', 'refused', { path });
+    }
   };
 
   /** The names of the nodes the user has put into X and has not given up. */
@@ -310,38 +431,63 @@ async function runUnsaved(seed: number): Promise<void> {
   const add = () => {
     given += 1;
     w.addNode(`M${given}`);
-    if (w.now().session!.schemaId !== x) return;
+
+    if (w.now().session!.schemaId !== x) {
+      return;
+    }
+
     owed.push(`M${given}`);
     allowed = false;
     trace.push(`edit M${given}`);
   };
+
   let before = w.now().session;
+
   w.session.subscribe(() => {
     const { session } = w.now();
-    if (session === before) return;
+
+    if (session === before) {
+      return;
+    }
+
     trace.push(`OPEN ${w.nameOf(session?.schemaId)}`);
+
     if (before?.schemaId === x) {
       kept.leftX += 1;
-      if (allowed) owed = [];
+
+      if (allowed) {
+        owed = [];
+      }
     }
+
     before = session;
   });
   w.onLeave.mockImplementation(() => {
     trace.push('LEFT');
     left = true;
-    if (allowed) owed = [];
+
+    if (allowed) {
+      owed = [];
+    }
   });
   const answer = () => {
-    if (w.now().leaveQuestion === null) return;
+    if (w.now().leaveQuestion === null) {
+      return;
+    }
+
     kept.asked += 1;
     const what = (['save', 'discard', 'cancel'] as const)[pick(3)]!;
+
     trace.push(what);
+
     if (what === 'discard') {
       kept.discarded += 1;
       allowed = w.now().session?.schemaId === x;
     }
+
     w.session.answerLeave(what);
   };
+
   /** On the screen or on the disk, or given up by the answer. */
   const nothingLost = async (when: string) => {
     const { session } = w.now();
@@ -351,56 +497,89 @@ async function runUnsaved(seed: number): Promise<void> {
         ? Object.values(session.store.getState().schema.nodes).map((n) => n.name)
         : [];
     const there = [...file.nodes.map((n) => n.name), ...onScreen];
+
     expect(
       owed.filter((name) => !there.includes(name)),
       say(`${when}: changes of X are gone without a word`),
     ).toEqual([]);
   };
+
   const settle = async () => {
     chaos = false;
+
     for (let i = 0; i < 60; i += 1) {
-      while (parked.length > 0) parked.shift()!();
+      while (parked.length > 0) {
+        parked.shift()!();
+      }
+
       await calm(12);
-      if (!w.now().busy) break;
+
+      if (!w.now().busy) {
+        break;
+      }
     }
+
     await calm();
   };
+
   const mouse = (type: 'mousedown' | 'mouseup') =>
     document.dispatchEvent(
       new MouseEvent(type, { bubbles: true, buttons: type === 'mousedown' ? 1 : 0 }),
     );
 
-  if (rand() < 0.85) add();
+  if (rand() < 0.85) {
+    add();
+  }
+
   if (rand() < 0.25) {
     trace.push('Ctrl+S');
     kept.writing += 1;
     void w.session.unsavedWork.save();
     await calm(1 + pick(6));
-    if (rand() < 0.7) add();
+
+    if (rand() < 0.7) {
+      add();
+    }
   }
+
   const pressed = rand() < 0.7;
-  if (pressed) mouse('mousedown');
+
+  if (pressed) {
+    mouse('mousedown');
+  }
+
   trace.push(pressed ? '"+" and a press' : '"+" and Enter');
   let creation: 'runs' | 'ok' | 'failed' = 'runs';
+
   void w.session.create('Zulu').then((result) => {
     creation = result.ok ? 'ok' : 'failed';
     trace.push(`created: ${result.ok}`);
-    if (refusesNew && !result.ok) kept.creationFailed += 1;
-    if (w.now().session?.schemaId !== x) return;
+
+    if (refusesNew && !result.ok) {
+      kept.creationFailed += 1;
+    }
+
+    if (w.now().session?.schemaId !== x) {
+      return;
+    }
+
     // "Don't save" was about this creation; the next way out of X has to ask again
     allowed = false;
+
     if (
       result.ok &&
       holds.length === 0 &&
       begun &&
       w.now().session!.persistence.hasUnsavedChanges()
-    )
+    ) {
       kept.closedEarly += 1;
+    }
   });
   let held = pressed;
   const holds: (() => void)[] = [];
   let begun = false;
   const others = [A.id, w.b.id];
+
   for (let step = 0; step < STEPS && creation === 'runs' && !left; step += 1) {
     switch (pick(10)) {
       case 0:
@@ -420,6 +599,7 @@ async function runUnsaved(seed: number): Promise<void> {
           kept.editedInCreation += 1;
           add();
         }
+
         break;
       case 6:
         trace.push('rename Y');
@@ -427,12 +607,22 @@ async function runUnsaved(seed: number): Promise<void> {
         break;
       case 7: {
         const way = pick(4);
-        if (way > 2) break;
+
+        if (way > 2) {
+          break;
+        }
+
         trace.push(way < 2 ? 'choose' : 'leave');
-        if (way < 2) w.session.select(others[way]!);
-        else w.session.leave();
+
+        if (way < 2) {
+          w.session.select(others[way]!);
+        } else {
+          w.session.leave();
+        }
+
         break;
       }
+
       case 8:
         if (rand() < 0.3) {
           trace.push('close the window, "Cancel"');
@@ -440,45 +630,73 @@ async function runUnsaved(seed: number): Promise<void> {
           w.session.unsavedWork.holdDrafts?.();
           void w.session.unsavedWork.flush().then(() => w.session.unsavedWork.releaseDrafts?.());
         }
+
         break;
       default:
         answer();
     }
+
     if (held && rand() < 0.4) {
       trace.push('release');
       held = false;
       mouse('mouseup');
       await new Promise((done) => setTimeout(done, 0));
     }
+
     await calm(1 + pick(5));
-    while (parked.length > 0 && rand() < 0.5) parked.splice(pick(parked.length), 1)[0]!();
+
+    while (parked.length > 0 && rand() < 0.5) {
+      parked.splice(pick(parked.length), 1)[0]!();
+    }
   }
-  if (held) mouse('mouseup');
+
+  if (held) {
+    mouse('mouseup');
+  }
+
   await new Promise((done) => setTimeout(done, 1));
   await settle();
   answer();
   await settle();
-  if (w.now().session?.persistence.lastError) kept.refused += 1;
+
+  if (w.now().session?.persistence.lastError) {
+    kept.refused += 1;
+  }
+
   await nothingLost('after the creation');
   // then the ways out of what is open
   const zed = w.now().project.manifest.schemas.find((e) => e.name === 'Zulu')?.id;
+
   for (const way of [zed, others[pick(2)], x, 'projects']) {
-    if (way === undefined || left) continue;
+    if (way === undefined || left) {
+      continue;
+    }
+
     trace.push(`then ${w.nameOf(way) ?? way}`);
-    if (way === 'projects') w.session.leave();
-    else w.session.select(way);
+
+    if (way === 'projects') {
+      w.session.leave();
+    } else {
+      w.session.select(way);
+    }
+
     await settle();
     answer();
     await settle();
     await nothingLost(`the way out, ${w.nameOf(way) ?? way}`);
   }
+
   expect(w.now().busy, say('something never ended')).toBe(false);
 }
 
 it(`${RUNS} random runs with unsaved changes`, async () => {
-  for (let seed = 1; seed <= RUNS; seed += 1) await runUnsaved(seed);
-  for (const [what, times] of Object.entries(kept))
+  for (let seed = 1; seed <= RUNS; seed += 1) {
+    await runUnsaved(seed);
+  }
+
+  for (const [what, times] of Object.entries(kept)) {
     expect(times, `${what}: ${JSON.stringify(kept)}`).toBeGreaterThan(RUNS / 100);
+  }
 }, 240_000);
 
 /** How often the runs with a gesture on the sheet met what they are for (SSD-952). */
@@ -522,21 +740,34 @@ async function runDrawn(seed: number): Promise<void> {
   const w = await world({ autosave });
   const x = w.now().session!.schemaId;
   const m = mouse();
+
   trace.push(`autosave ${autosave}, X refused ${refuses}`);
   drawn[autosave ? 'autosaveOn' : 'autosaveOff'] += 1;
   const parked: (() => void)[] = [];
   let chaos = true;
   let refused = false;
+
   w.disk.before = async (op, path, stage) => {
-    if (stage !== 'call') return;
+    if (stage !== 'call') {
+      return;
+    }
+
     if (chaos && rand() < 0.4) {
       drawn.diskWaits += 1;
       await new Promise<void>((go) => parked.push(go));
     }
-    if (op !== 'writeText' || !path.endsWith('schemas/x.json')) return;
-    if (!refuses && !(chaos && rand() < 0.05)) return;
+
+    if (op !== 'writeText' || !path.endsWith('schemas/x.json')) {
+      return;
+    }
+
+    if (!refuses && !(chaos && rand() < 0.05)) {
+      return;
+    }
+
     refused = true;
     drawn.refused += 1;
+
     throw new StorageError('io', 'refused', { path });
   };
 
@@ -553,71 +784,139 @@ async function runDrawn(seed: number): Promise<void> {
   const add = (what: string) => {
     given += 1;
     const name = `M${given}`;
+
     trace.push(`${what} ${name}`);
     expect(live(), say(`the sheet of X does not take the ${what}`)).toBe(true);
     w.addNode(name);
     owed.push(name);
   };
+
   const beside = rand() < 0.1;
   let inHand = false;
   const problems: string[] = [];
   let before = w.now().session;
   let asked = false;
+
   w.session.subscribe(() => {
     const { session, leaveQuestion } = w.now();
+
     if (leaveQuestion !== null && !asked) {
       trace.push('ASKED');
       const { persistence } = session!;
-      if (persistence.underWay() !== null) problems.push(say('asked over a write under way'));
-      if (!persistence.hasUnsavedChanges()) problems.push(say('asked about nothing'));
+
+      if (persistence.underWay() !== null) {
+        problems.push(say('asked over a write under way'));
+      }
+
+      if (!persistence.hasUnsavedChanges()) {
+        problems.push(say('asked about nothing'));
+      }
     }
+
     asked = leaveQuestion !== null;
-    if (session === before) return;
+
+    if (session === before) {
+      return;
+    }
+
     trace.push(`OPEN ${w.nameOf(session?.schemaId)}`);
     expect(inHand, say('X is replaced under the hand')).toBe(false);
-    if (before?.schemaId === x && givenUp) owed = [];
+
+    if (before?.schemaId === x && givenUp) {
+      owed = [];
+    }
+
     before = session;
   });
   w.onLeave.mockImplementation(() => {
     trace.push('LEFT');
     expect(inHand, say('the project is left under the hand')).toBe(false);
     left = true;
-    if (givenUp) owed = [];
+
+    if (givenUp) {
+      owed = [];
+    }
   });
   const answer = () => {
-    if (w.now().leaveQuestion === null) return;
+    if (w.now().leaveQuestion === null) {
+      return;
+    }
+
     const what = (['save', 'discard', 'cancel'] as const)[pick(3)]!;
+
     trace.push(what);
-    if (inHand && what === 'save') drawn.savedInHand += 1;
-    if (inHand && what === 'discard') drawn.discardedInHand += 1;
-    if (!inHand) drawn.askedAfterRelease += 1;
+
+    if (inHand && what === 'save') {
+      drawn.savedInHand += 1;
+    }
+
+    if (inHand && what === 'discard') {
+      drawn.discardedInHand += 1;
+    }
+
+    if (!inHand) {
+      drawn.askedAfterRelease += 1;
+    }
+
     if (what === 'cancel') {
       drawn.cancelled += 1;
       goal = null;
     }
-    if (what === 'save') saves = true;
+
+    if (what === 'save') {
+      saves = true;
+    }
+
     givenUp = what === 'discard';
     w.session.answerLeave(what);
   };
+
   let ways = 0;
   const wayOut = () => {
     const to = [A.id, w.b.id, x, 'projects'][pick(4)]!;
+
     // the open one, chosen first, is no way out
-    if (to === x && ways === 0) return;
+    if (to === x && ways === 0) {
+      return;
+    }
+
     // under a question no row can be pressed
-    if (w.now().leaveQuestion !== null) return;
+    if (w.now().leaveQuestion !== null) {
+      return;
+    }
+
     ways += 1;
-    if (inHand) drawn.wayOutInHand += 1;
-    if (ways > 1) drawn.secondWay += 1;
-    if (to === 'projects') drawn.toProjects += 1;
-    if (to === x) drawn.backToOpen += 1;
+
+    if (inHand) {
+      drawn.wayOutInHand += 1;
+    }
+
+    if (ways > 1) {
+      drawn.secondWay += 1;
+    }
+
+    if (to === 'projects') {
+      drawn.toProjects += 1;
+    }
+
+    if (to === x) {
+      drawn.backToOpen += 1;
+    }
+
     trace.push(`choose ${w.nameOf(to) ?? to}`);
     goal = to;
-    if (to === 'projects') w.session.leave();
-    else w.session.select(to);
+
+    if (to === 'projects') {
+      w.session.leave();
+    } else {
+      w.session.select(to);
+    }
   };
 
-  if (rand() < 0.3) add('edit');
+  if (rand() < 0.3) {
+    add('edit');
+  }
+
   // a new link needs the sheet live at the release; a renaming closes it by its own rule (design-952.md, part 6)
   const link = rand() < 0.4;
 
@@ -635,23 +934,35 @@ async function runDrawn(seed: number): Promise<void> {
 
   trace.push(pressed());
   await m.down(beside ? 'list' : 'node');
+
   if (beside) {
     drawn.beside += 1;
     chaos = false;
     w.session.select(A.id);
+
     for (let i = 0; i < 10; i += 1) {
-      while (parked.length > 0) parked.shift()!();
+      while (parked.length > 0) {
+        parked.shift()!();
+      }
+
       await calm(12);
     }
-    if (w.now().leaveQuestion === null)
+
+    if (w.now().leaveQuestion === null) {
       expect(w.open(), say('a press beside the sheet keeps X')).toBe('Y');
-    else expect(owed.length, say('a question about nothing')).toBeGreaterThan(0);
+    } else {
+      expect(owed.length, say('a question about nothing')).toBeGreaterThan(0);
+    }
+
     await m.up();
     w.session.dispose();
+
     return;
   }
+
   inHand = true;
   const steps = 3 + pick(6);
+
   for (let step = 0; step < steps; step += 1) {
     switch (step === 0 ? 0 : pick(10)) {
       case 0:
@@ -663,14 +974,20 @@ async function runDrawn(seed: number): Promise<void> {
         answer();
         break;
       case 4:
-        if (link) break;
+        if (link) {
+          break;
+        }
+
         trace.push('rename Y');
         drawn.renamedInHand += 1;
         void w.session.rename(A.id, `N${step}`);
         break;
       case 5:
         // a key on the sheet; a renaming under way may have closed it
-        if (!live() || w.now().leaveQuestion !== null) break;
+        if (!live() || w.now().leaveQuestion !== null) {
+          break;
+        }
+
         drawn.editedInHand += 1;
         // after "Don't save" it goes with the rest (G-6, G-8)
         add('key');
@@ -683,20 +1000,36 @@ async function runDrawn(seed: number): Promise<void> {
         await m.up(undefined, 'right');
         break;
       case 7:
-        if (!live() || w.now().leaveQuestion !== null) break;
+        if (!live() || w.now().leaveQuestion !== null) {
+          break;
+        }
+
         trace.push('Ctrl+S');
-        if (ways > 0) drawn.writeInHand += 1;
+
+        if (ways > 0) {
+          drawn.writeInHand += 1;
+        }
+
         saves = true;
         void w.session.unsavedWork.save();
         break;
       default:
         m.move();
     }
+
     await calm(1 + pick(4));
-    while (parked.length > 0 && rand() < 0.6) parked.splice(pick(parked.length), 1)[0]!();
+
+    while (parked.length > 0 && rand() < 0.6) {
+      parked.splice(pick(parked.length), 1)[0]!();
+    }
   }
+
   expect(inX(), say('X is not open at the release')).toBe(true);
-  if (ways > 0 && w.now().session!.persistence.underWay() !== null) drawn.writingAtRelease += 1;
+
+  if (ways > 0 && w.now().session!.persistence.underWay() !== null) {
+    drawn.writingAtRelease += 1;
+  }
+
   if (rand() < 0.1) {
     // the change of a lost release is lost without a way out too (G-11)
     trace.push('the release is lost, a move');
@@ -706,10 +1039,11 @@ async function runDrawn(seed: number): Promise<void> {
     expect(inX(), say('X is not open before the move')).toBe(true);
     inHand = false;
     m.move();
-  } else
+  } else {
     await m.up(() => {
-      if (link) add('link');
-      else {
+      if (link) {
+        add('link');
+      } else {
         // a node that is dragged gets there past a closed sheet
         given += 1;
         trace.push(`drop M${given}`);
@@ -717,55 +1051,84 @@ async function runDrawn(seed: number): Promise<void> {
         w.addNode(`M${given}`);
         owed.push(`M${given}`);
       }
+
       inHand = false;
     });
+  }
 
   chaos = false;
   const settle = async () => {
     for (let i = 0; i < 60; i += 1) {
-      while (parked.length > 0) parked.shift()!();
+      while (parked.length > 0) {
+        parked.shift()!();
+      }
+
       await calm(12);
-      if (!w.now().busy) break;
+
+      if (!w.now().busy) {
+        break;
+      }
     }
+
     await calm();
   };
+
   await settle();
+
   for (let i = 0; i < 4 && w.now().leaveQuestion !== null; i += 1) {
     answer();
     await settle();
   }
+
   expect(problems).toEqual([]);
   const { session, busy, unlocked, leaveQuestion, notice } = w.now();
+
   expect([busy, unlocked === true], say('something never ended')).toEqual([false, false]);
   const file = (await w.files.json('schemas/x.json')) as { nodes: { name: string }[] };
   const written = file.nodes.map((n) => n.name);
   const shown = inX()
     ? Object.values(session!.store.getState().schema.nodes).map((n) => n.name)
     : [];
+
   expect(
     owed.filter((name) => ![...written, ...shown].includes(name)),
     say('changes of X are gone without a word'),
   ).toEqual([]);
-  if (!autosave && !saves)
+
+  if (!autosave && !saves) {
     expect(
       written.filter((name) => name.startsWith('M')),
       say('written unasked with autosave off'),
     ).toEqual([]);
+  }
+
   if (goal !== null && !refused && leaveQuestion === null) {
     drawn.arrived += 1;
-    if (goal === 'projects') expect(left, say('has not left')).toBe(true);
-    else expect(session?.schemaId, say(`the last choice is not open, ${notice?.kind}`)).toBe(goal);
+
+    if (goal === 'projects') {
+      expect(left, say('has not left')).toBe(true);
+    } else {
+      expect(session?.schemaId, say(`the last choice is not open, ${notice?.kind}`)).toBe(goal);
+    }
   }
+
   w.session.dispose();
 }
 
 it.each([1, 100_001, 200_001])(
   `${RUNS} random runs with a gesture on the sheet, from seed %i`,
   async (from) => {
-    for (const what of Object.keys(drawn) as (keyof typeof drawn)[]) drawn[what] = 0;
-    for (let seed = from; seed < from + RUNS; seed += 1) await runDrawn(seed);
-    for (const [what, times] of Object.entries(drawn))
+    for (const what of Object.keys(drawn) as (keyof typeof drawn)[]) {
+      drawn[what] = 0;
+    }
+
+    for (let seed = from; seed < from + RUNS; seed += 1) {
+      await runDrawn(seed);
+    }
+
+    for (const [what, times] of Object.entries(drawn)) {
       expect(times, `${what}: ${JSON.stringify(drawn)}`).toBeGreaterThan(RUNS / 100);
+    }
   },
   240_000,
 );
@@ -805,16 +1168,25 @@ async function runOperations(seed: number): Promise<void> {
   const parked: (() => void)[] = [];
   let chaos = true;
   let refused = false;
+
   w.disk.before = async (op, path, stage) => {
-    if (!chaos || stage !== 'call') return;
-    if (rand() < 0.5) await new Promise<void>((go) => parked.push(go));
+    if (!chaos || stage !== 'call') {
+      return;
+    }
+
+    if (rand() < 0.5) {
+      await new Promise<void>((go) => parked.push(go));
+    }
+
     if (op === 'writeText' && path.endsWith('project.json') && rand() < 0.05) {
       trace.push('refuse');
       refused = true;
       inHandMet.refused += 1;
+
       throw new StorageError('io', 'refused', { path });
     }
   };
+
   let held = false;
   let gone = false;
   let creation = false;
@@ -828,35 +1200,61 @@ async function runOperations(seed: number): Promise<void> {
   const check = (holds: boolean, what: string) => void (holds || problems.push(say(what)));
   const open = () => w.now().session?.schemaId;
   const live = () => !w.now().busy || w.now().unlocked === true;
+
   w.session.subscribe(() => {
-    if (!held || gone) return;
+    if (!held || gone) {
+      return;
+    }
+
     check(open() === x, 'X is replaced under the button');
     check(live(), 'the sheet is closed under the button');
   });
   const press = async () => {
-    if (w.now().busy) inHandMet.pressedAgain += 1;
+    if (w.now().busy) {
+      inHandMet.pressedAgain += 1;
+    }
+
     held = true;
     trace.push('press');
     await m.down('node');
   };
+
   const change = () => {
     const name = `M${owed.length}`;
+
     w.addNode(name);
     owed.push(name);
     inHandMet.changed += 1;
-    if (creation) changedSince = true;
+
+    if (creation) {
+      changedSince = true;
+    }
   };
+
   const release = async () => {
     const edits = rand() < 0.5 && !gone && open() === x;
+
     held = false;
-    if (pending > 0) inHandMet.releasedInOperation += 1;
+
+    if (pending > 0) {
+      inHandMet.releasedInOperation += 1;
+    }
+
     trace.push(edits ? 'release with a change' : 'release');
     await m.up(edits ? change : undefined);
   };
+
   const confirm = (label: string, run: () => Promise<{ ok: boolean }>) => {
     trace.push(label);
-    if (pending > 0) inHandMet.queued += 1;
-    if (creating) confirmedSince = true;
+
+    if (pending > 0) {
+      inHandMet.queued += 1;
+    }
+
+    if (creating) {
+      confirmedSince = true;
+    }
+
     pending += 1;
     void run().then((result) => {
       pending -= 1;
@@ -866,6 +1264,7 @@ async function runOperations(seed: number): Promise<void> {
 
   await press();
   const steps = 4 + pick(8);
+
   for (let step = 0; step < steps; step += 1) {
     switch (pick(10)) {
       case 0:
@@ -883,42 +1282,68 @@ async function runOperations(seed: number): Promise<void> {
           gone = true;
           confirm('remove X', () => w.session.remove(x));
         }
+
         break;
       case 4:
       case 5:
         // a creation is taken only when nothing runs
-        if (creation || pending > 0 || w.now().busy) break;
+        if (creation || pending > 0 || w.now().busy) {
+          break;
+        }
+
         creation = true;
         inHandMet.created += 1;
-        if (held) inHandMet.createdUnderPress += 1;
+
+        if (held) {
+          inHandMet.createdUnderPress += 1;
+        }
+
         confirm('create', () => w.session.create('Zulu').finally(() => (creating = false)));
         creating = true;
         break;
       case 6:
-        if (held) await release();
+        if (held) {
+          await release();
+        }
+
         break;
       case 7:
         // a sheet that is closed takes no press
-        if (!held && live() && open() === x) await press();
+        if (!held && live() && open() === x) {
+          await press();
+        }
+
         break;
       case 8:
-        if (!held) break;
+        if (!held) {
+          break;
+        }
+
         inHandMet.otherButton += 1;
         await m.down('list', 'right');
         m.move('node');
         await m.up(undefined, 'right');
         break;
       default:
-        if (held) m.move();
+        if (held) {
+          m.move();
+        }
     }
+
     await calm(1 + pick(4));
+
     if (held && !gone) {
       check(open() === x, 'X is not open under the button');
       check(live(), 'the sheet does not take the mouse under the button');
     }
-    while (parked.length > 0 && rand() < 0.5) parked.splice(pick(parked.length), 1)[0]!();
+
+    while (parked.length > 0 && rand() < 0.5) {
+      parked.splice(pick(parked.length), 1)[0]!();
+    }
   }
+
   chaos = false;
+
   if (held) {
     if (rand() < 0.1) {
       trace.push('lost, a move');
@@ -926,34 +1351,52 @@ async function runOperations(seed: number): Promise<void> {
       held = false;
       m.lose();
       m.move();
-    } else await release();
+    } else {
+      await release();
+    }
   }
+
   for (let i = 0; i < 60; i += 1) {
-    while (parked.length > 0) parked.shift()!();
+    while (parked.length > 0) {
+      parked.shift()!();
+    }
+
     await calm(12);
-    if (!w.now().busy && pending === 0) break;
+
+    if (!w.now().busy && pending === 0) {
+      break;
+    }
   }
+
   await calm();
   check(pending === 0 && !w.now().busy && w.now().unlocked !== true, 'something never ended');
   // the autosave waits a while after the last change
   await w.session.unsavedWork.flush();
   await calm();
+
   if (!gone) {
     const file = (await w.files.json('schemas/x.json')) as { nodes: { name: string }[] };
     const written = file.nodes.map((n) => n.name);
+
     check(
       owed.every((name) => written.includes(name)),
       'a change of the gesture is not on the disk',
     );
   }
+
   const made = w.names().includes('Zulu');
+
   if (creation && !gone && !refused && made) {
     if (changedSince || confirmedSince) {
       inHandMet.keptX += 1;
       check(open() === x, 'X with a change or a confirmed operation behind is left');
-    } else if (open() !== x) inHandMet.openedNew += 1;
-    else check(false, 'nothing changed X and the new schema is not open');
+    } else if (open() !== x) {
+      inHandMet.openedNew += 1;
+    } else {
+      check(false, 'nothing changed X and the new schema is not open');
+    }
   }
+
   expect(problems[0], problems[0]).toBeUndefined();
   w.session.dispose();
 }
@@ -961,10 +1404,17 @@ async function runOperations(seed: number): Promise<void> {
 it.each([1, 100_001, 958_000])(
   `${RUNS} random runs with operations under a gesture, from seed %i`,
   async (from) => {
-    for (const what of Object.keys(inHandMet) as (keyof typeof inHandMet)[]) inHandMet[what] = 0;
-    for (let seed = from; seed < from + RUNS; seed += 1) await runOperations(seed);
-    for (const [what, times] of Object.entries(inHandMet))
+    for (const what of Object.keys(inHandMet) as (keyof typeof inHandMet)[]) {
+      inHandMet[what] = 0;
+    }
+
+    for (let seed = from; seed < from + RUNS; seed += 1) {
+      await runOperations(seed);
+    }
+
+    for (const [what, times] of Object.entries(inHandMet)) {
       expect(times, `${what}: ${JSON.stringify(inHandMet)}`).toBeGreaterThan(RUNS / 100);
+    }
   },
   240_000,
 );

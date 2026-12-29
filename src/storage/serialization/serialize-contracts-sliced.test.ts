@@ -13,16 +13,19 @@ afterEach(() => {
 
 const stepClock = (stepMs: number): void => {
   let now = 0;
+
   vi.spyOn(performance, 'now').mockImplementation(() => (now += stepMs));
 };
 
 /** A fake `yieldToMain` that counts its calls. */
 const counter = () => {
   const calls = { count: 0 };
+
   return {
     calls,
     yieldToMain: () => {
       calls.count += 1;
+
       return Promise.resolve();
     },
   };
@@ -43,6 +46,7 @@ describe('serializeContractsSliced: the same bytes', () => {
   it('PERF500-C of S0: the text of serializeContracts, in slices of 8 ms', async () => {
     const doc = perf500C();
     const expected = serializeContracts(doc);
+
     // control: the sample is the size S0 measured (about 14 MB), not a small stand-in
     expect(expected.length).toBeGreaterThan(12_000_000);
     expect(expected.length).toBeLessThan(16_000_000);
@@ -50,6 +54,7 @@ describe('serializeContractsSliced: the same bytes', () => {
     stepClock(1);
     const { calls, yieldToMain } = counter();
     const text = await serializeContractsSliced(doc, { yieldToMain });
+
     expect(text === expected).toBe(true);
     // 700 edges, one millisecond per entry: a slice of 8 entries, 87 yields, the last 4 entries without one
     expect(calls.count).toBe(87);
@@ -58,11 +63,18 @@ describe('serializeContractsSliced: the same bytes', () => {
   it('50 random documents, with a yield after every entry and with the default slice', async () => {
     let withEdges = 0;
     let withUnknownForm = 0;
+
     for (let seed = 1; seed <= 50; seed++) {
       const doc = randomContractsFile(seed);
       const expected = serializeContracts(doc);
-      if (Object.keys(doc.edges).length > 0) withEdges += 1;
-      if (expected.includes('unknown-form')) withUnknownForm += 1;
+
+      if (Object.keys(doc.edges).length > 0) {
+        withEdges += 1;
+      }
+
+      if (expected.includes('unknown-form')) {
+        withUnknownForm += 1;
+      }
 
       expect(
         await serializeContractsSliced(doc, { sliceMs: 0, yieldToMain: async () => {} }),
@@ -70,6 +82,7 @@ describe('serializeContractsSliced: the same bytes', () => {
       ).toBe(expected);
       expect(await serializeContractsSliced(doc), `seed ${seed}`).toBe(expected);
     }
+
     // control: the sample met what the equality is about
     expect(withEdges).toBeGreaterThanOrEqual(40);
     expect(withUnknownForm).toBeGreaterThanOrEqual(5);
@@ -94,6 +107,7 @@ describe('serializeContractsSliced: the same bytes', () => {
     ],
   ])('%s', async (_name, doc) => {
     const expected = serializeContracts(doc);
+
     expect(await serializeContractsSliced(doc, { sliceMs: 0, yieldToMain: async () => {} })).toBe(
       expected,
     );
@@ -107,6 +121,7 @@ describe('serializeContractsSliced: the same bytes', () => {
   ])('a damaged file kept as it came: %s', async (_name, edges) => {
     const doc = docWith(edges);
     const { calls, yieldToMain } = counter();
+
     expect(await serializeContractsSliced(doc, { sliceMs: 0, yieldToMain })).toBe(
       serializeContracts(doc),
     );
@@ -118,6 +133,7 @@ describe('serializeContractsSliced: the slices', () => {
   it('gives the thread back after every 8 ms of work by default, between entries of edges', async () => {
     stepClock(1);
     const { calls, yieldToMain } = counter();
+
     await serializeContractsSliced(docWith(entries(20)), { yieldToMain });
     expect(calls.count).toBe(2); // after the 8th and the 16th entry
   });
@@ -125,6 +141,7 @@ describe('serializeContractsSliced: the slices', () => {
   it('sliceMs sets the slice', async () => {
     stepClock(1);
     const { calls, yieldToMain } = counter();
+
     await serializeContractsSliced(docWith(entries(20)), { sliceMs: 4, yieldToMain });
     expect(calls.count).toBe(5);
   });
@@ -132,6 +149,7 @@ describe('serializeContractsSliced: the slices', () => {
   it('does not yield when the work is shorter than a slice', async () => {
     vi.spyOn(performance, 'now').mockReturnValue(0);
     const { calls, yieldToMain } = counter();
+
     await serializeContractsSliced(docWith(entries(500)), { yieldToMain });
     expect(calls.count).toBe(0);
   });
@@ -146,15 +164,21 @@ describe('serializeContractsSliced: the slices', () => {
     let settled = false;
     const done = serializeContractsSliced(doc, {
       yieldToMain: () => {
-        if (!first) return Promise.resolve();
+        if (!first) {
+          return Promise.resolve();
+        }
+
         first = false;
         reached();
+
         return new Promise<void>((resolve) => (release = resolve));
       },
     }).then((text) => {
       settled = true;
+
       return text;
     });
+
     await atFirstYield;
     await new Promise((resolve) => setTimeout(resolve, 5));
     expect(settled).toBe(false);
@@ -175,6 +199,7 @@ describe('serializeContractsSliced: the slices', () => {
     stepClock(10);
     const timeout = vi.spyOn(globalThis, 'setTimeout');
     const doc = docWith(entries(3));
+
     expect(await serializeContractsSliced(doc)).toBe(serializeContracts(doc));
     expect(timeout).toHaveBeenCalledTimes(3);
   });
@@ -182,9 +207,11 @@ describe('serializeContractsSliced: the slices', () => {
   it('prefers scheduler.yield when the page has it', async () => {
     stepClock(10);
     const yielded = vi.fn(() => Promise.resolve());
+
     (globalThis as { scheduler?: unknown }).scheduler = { yield: yielded };
     const timeout = vi.spyOn(globalThis, 'setTimeout');
     const doc = docWith(entries(3));
+
     expect(await serializeContractsSliced(doc)).toBe(serializeContracts(doc));
     expect(yielded).toHaveBeenCalledTimes(3);
     expect(timeout).not.toHaveBeenCalled();

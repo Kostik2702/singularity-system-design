@@ -18,14 +18,17 @@ vi.mock('./saved-apart', () => {
 
 vi.mock('../../../canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../canvas')>();
+
   function Canvas() {
     const dispatch = useEditor((state) => state.dispatch);
+
     return (
       <button type="button" onClick={() => dispatch({ type: 'renameSchema', name: 'Edited' })}>
         edit sheet
       </button>
     );
   }
+
   return { ...original, Canvas };
 });
 
@@ -36,11 +39,15 @@ afterEach(cleanup);
 async function stage() {
   const storage = new MemoryStorage();
   let project = unwrap(await createProject(storage, '/p', 'Chat'));
-  for (const name of ['X', 'Z'])
+
+  for (const name of ['X', 'Z']) {
     project = unwrap(await createSchema(storage, project, name)).project;
+  }
+
   const MANIFEST = `${project.dir}/project.json`;
   const X = `${project.dir}/schemas/x.json`;
   const sheet = JSON.parse(await storage.readText(X)) as Record<string, unknown>;
+
   await storage.writeText(
     X,
     JSON.stringify({
@@ -67,12 +74,14 @@ async function stage() {
   );
   await screen.findByText('edit sheet');
   const user = userEvent.setup();
+
   return {
     storage,
     user,
     X,
     drop: async () => {
       const raw = JSON.parse(await storage.readText(MANIFEST)) as { schemas: { name: string }[] };
+
       raw.schemas = raw.schemas.filter((e) => e.name !== 'X');
       await storage.writeText(MANIFEST, JSON.stringify(raw));
       await storage.remove(X);
@@ -83,6 +92,7 @@ async function stage() {
 describe('the code of the window does not come (SSD-835)', () => {
   it('the bar of the lost schema keeps its button, and it saves (FR-12)', async () => {
     const s = await stage();
+
     await s.drop();
     await s.user.click(screen.getAllByRole('button', { name: 'Rename' })[1]!);
     await s.user.keyboard('Zed{Enter}');
@@ -95,15 +105,22 @@ describe('the code of the window does not come (SSD-835)', () => {
     const s = await stage();
     const exists = s.storage.exists.bind(s.storage);
     let refused = 0;
+
     s.storage.exists = (path) => {
-      if (!path.endsWith('.contracts.json')) return exists(path);
+      if (!path.endsWith('.contracts.json')) {
+        return exists(path);
+      }
+
       refused += 1;
+
       return Promise.reject(new Error('gone'));
     };
+
     await s.drop();
     await s.user.click(screen.getByText('edit sheet'));
     await s.user.click(screen.getByTestId('btn-save'));
     const bar = await screen.findByText(/was removed from the project outside this window/);
+
     await waitFor(() => expect(refused).toBeGreaterThan(0));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(bar.textContent).not.toContain('contracts were not restored');

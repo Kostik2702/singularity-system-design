@@ -29,6 +29,7 @@ describe('П1: эталоны на месте', () => {
 describe('П1: файл схемы проходит круг байт в байт', () => {
   it.each(GOOD_SCHEMAS)('%s: serialize(parse(text)) === text', (name) => {
     const text = readFixture('good', name);
+
     expect(text.length).toBeGreaterThan(0);
     expect(serializeSchema(mustParseSchema(text))).toBe(text);
   });
@@ -37,6 +38,7 @@ describe('П1: файл схемы проходит круг байт в бай�
     const text = readFixture('good', name);
     const once = serializeSchema(mustParseSchema(text));
     const twice = serializeSchema(mustParseSchema(once));
+
     expect(twice).toBe(once);
     expect(twice).toBe(text);
   });
@@ -45,6 +47,7 @@ describe('П1: файл схемы проходит круг байт в бай�
 describe('П1: project.json проходит круг байт в байт', () => {
   it.each(GOOD_PROJECTS)('%s: serialize(parse(text)) === text', (name) => {
     const text = readFixture('good', name);
+
     expect(text.length).toBeGreaterThan(0);
     expect(serializeProject(mustParseProject(text))).toBe(text);
   });
@@ -55,6 +58,7 @@ describe('П1: каноническая раскладка записи (§6 + d
 
   it('2 пробела, LF, ровно один перевод строки в конце, без CR и BOM', () => {
     const out = serializeSchema(mustParseSchema(canonical));
+
     expect(out.startsWith('{\n  "formatVersion": 1,\n  "id": "sch_8fk2m1",\n')).toBe(true);
     expect(out.endsWith('\n  }\n}\n')).toBe(true);
     expect(out.endsWith('\n\n')).toBe(false);
@@ -65,6 +69,7 @@ describe('П1: каноническая раскладка записи (§6 + d
   it('порядок ключей по §6: схема, узел, связь, конец связи, раскладка', () => {
     const out: unknown = JSON.parse(serializeSchema(mustParseSchema(canonical)));
     const keys = (dotted?: string) => Object.keys((dotted ? at(out, dotted) : out) as object);
+
     expect(keys()).toEqual(['formatVersion', 'id', 'kind', 'name', 'nodes', 'edges', 'layout']);
     expect(keys('nodes.0')).toEqual(['id', 'type', 'name']);
     expect(keys('nodes.1')).toEqual(['id', 'type', 'name', 'description', 'props']);
@@ -80,6 +85,7 @@ describe('П1: каноническая раскладка записи (§6 + d
     const text = readFixture('good', 'numeric-ids.schema.json');
     const out = serializeSchema(mustParseSchema(text));
     const layout = out.slice(out.indexOf('"layout"'));
+
     expect(layout.indexOf('"9"')).toBeLessThan(layout.indexOf('"10"'));
     expect(layout.indexOf('"10"')).toBeLessThan(layout.indexOf('"2"'));
     expect(out).toBe(text);
@@ -101,6 +107,7 @@ describe('П1: неканоническая раскладка на входе �
   it.each(Object.entries(variants))('%s', (_label, input) => {
     expect(input).not.toBe(canonical);
     const out = serializeSchema(mustParseSchema(input));
+
     expect(out).toBe(canonical);
     expect(out).not.toBe(input);
   });
@@ -111,20 +118,24 @@ describe('П1: ведущий BOM', () => {
     const text = readFixture('good', 'chat-overview.schema.json');
     const withBom = '﻿' + text;
     const result = parseSchemaFile(withBom);
+
     expect(result.ok).toBe(true);
     const out = serializeSchema(mustParseSchema(withBom));
+
     expect(out).toBe(text);
     expect(out.charCodeAt(0)).toBe('{'.charCodeAt(0));
   });
 
   it('срезается при чтении project.json', () => {
     const text = readFixture('good', 'chat-app.project.json');
+
     expect(parseProjectFile('﻿' + text).ok).toBe(true);
     expect(serializeProject(mustParseProject('﻿' + text))).toBe(text);
   });
 
   it('BOM не в начале файла остаётся ошибкой разбора, а не молча срезается', () => {
     const text = readFixture('good', 'chat-overview.schema.json');
+
     expect(parseSchemaFile(' ﻿' + text).ok).toBe(false);
   });
 });

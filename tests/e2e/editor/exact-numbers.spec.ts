@@ -106,7 +106,9 @@ const project = (text: string): SeedProject[] => [
 
 const fileText = async (page: Page, suffix: string): Promise<string> => {
   const files = await writtenFiles(page, suffix);
+
   expect(files.map((f) => f.path)).toHaveLength(1);
+
   return asText(files[0]!);
 };
 
@@ -116,22 +118,29 @@ async function expectPageClean(page: Page): Promise<void> {
     const values = [...document.querySelectorAll('input, textarea')].map(
       (field) => (field as HTMLInputElement).value,
     );
+
     return [document.title, document.documentElement.outerHTML, ...values].join('\n');
   });
+
   expect(html).toContain('Склад'); // the control: this text does see the page
-  for (const wrong of MARK_LOOKS) expect(html).not.toContain(wrong);
+
+  for (const wrong of MARK_LOOKS) {
+    expect(html).not.toContain(wrong);
+  }
 }
 
 const save = async (page: Page) => {
   await page.keyboard.press('ControlOrMeta+s');
   await expect(tid(page, 'save-status')).toHaveAttribute('data-state', 'saved');
 };
+
 const rename = async (page: Page, from: string, to: string) => {
   await selectNode(page, nodeByName(page, from));
   await tid(page, 'inspector-name').fill(to);
   await tid(page, 'inspector-name').press('Enter');
   await expect(nodeByName(page, to)).toHaveCount(1);
 };
+
 const otherProps = (page: Page) =>
   tid(page, 'inspector-other')
     .locator('dl > div')
@@ -143,11 +152,14 @@ const otherProps = (page: Page) =>
     );
 
 let problems: string[];
+
 test.beforeEach(({ page }) => {
   problems = [];
   page.on('pageerror', (error) => problems.push(String(error)));
   page.on('console', (message) => {
-    if (message.type() === 'error') problems.push(message.text());
+    if (message.type() === 'error') {
+      problems.push(message.text());
+    }
   });
 });
 test.afterEach(() => {
@@ -158,6 +170,7 @@ test('S-7: «Другие свойства», the file and the spec have the cha
   page,
 }) => {
   const text = sheetText(PROPS);
+
   // the file of the person has `1.0`: the number is the same, the application writes it as `1`
   await seedProjects(page, project(text.replace('"count": 1,', '"count": 1.0,')));
   await openSeeded(page, 'Магазин', 'Склад');
@@ -170,6 +183,7 @@ test('S-7: «Другие свойства», the file and the spec have the cha
     ['ticket', BIG],
     ['ext', '{\n  "list": [\n    1e400,\n    -0\n  ]\n}'],
   ];
+
   expect((await otherProps(page)).sort()).toEqual(shown.sort());
   await expect(tid(page, 'inspector-field-tech')).toHaveValue('');
   await expectPageClean(page);
@@ -187,16 +201,25 @@ test('S-7: «Другие свойства», the file and the spec have the cha
   expect(await runExport(page, 'Текущая схема', 'markdown')).toHaveLength(1);
   const [spec] = await writtenFiles(page, '.md');
   const md = asText(spec!);
+
   expect(md).toContain('Заявки');
   expect(md).toContain(`count: 1. ratio: ${RATIO}. text: ${BIG}. ticket: ${BIG}.`);
   expect(md).toContain('limit: -1e400.');
-  for (const wrong of [...MARK_LOOKS, 'Infinity']) expect(md).not.toContain(wrong);
+
+  for (const wrong of [...MARK_LOOKS, 'Infinity']) {
+    expect(md).not.toContain(wrong);
+  }
 
   expect(await runExport(page, 'Текущая схема', 'svg')).toHaveLength(1);
   const [picture] = await writtenFiles(page, '.svg');
   const svg = asText(picture!);
+
   expect(svg).toContain('Заявки');
-  for (const wrong of MARK_LOOKS) expect(svg).not.toContain(wrong);
+
+  for (const wrong of MARK_LOOKS) {
+    expect(svg).not.toContain(wrong);
+  }
+
   await expectPageClean(page);
 
   // opened again: the same characters on the page
@@ -210,10 +233,12 @@ test('a value typed into «Технология», undone and redone, leaves the
   page,
 }) => {
   const props = PROPS.replace(/\n {6}\}$/, `,\n        "zz": -0\n      }`);
+
   await seedProjects(page, project(sheetText(props)));
   await openSeeded(page, 'Магазин', 'Склад');
   await selectNode(page, nodeByName(page, 'Заказы'));
   const tech = tid(page, 'inspector-field-tech');
+
   await tech.fill('Go');
   await tech.press('Tab');
   await tid(page, 'btn-undo').click();
@@ -222,6 +247,7 @@ test('a value typed into «Технология», undone and redone, leaves the
   await expect(tech).toHaveValue('Go');
   await save(page);
   const written = props.replace('"text"', '"tech": "Go",\n        "text"');
+
   expect(await fileText(page, 'schemas/stock.json')).toBe(sheetText(written));
   await expectPageClean(page);
 });
@@ -230,10 +256,12 @@ test('S-13: a file with the key of the mark is told damaged and stays byte for b
   page,
 }) => {
   const text = sheetText(`{"o": {${MARK_KEY}: "1e400"}}`);
+
   await seedProjects(page, project(text));
   await openSeeded(page, 'Магазин', 'Вторая');
   await tid(page, 'schema-item').filter({ hasText: 'Склад' }).click();
   const alert = page.getByRole('alert').filter({ hasText: 'Склад' });
+
   await expect(alert).toHaveCount(1);
   await expect(alert).toContainText(/повреждён/);
   await expect(nodes(page).filter({ hasText: 'Заказы' })).toHaveCount(0);
@@ -265,6 +293,7 @@ test('S-15: the key has come into project.json: the schema is written, the bar t
     `"name":"Склад","ticket":${BIG}`,
   );
   const broken = clean.replace(/\}$/, `,"o":{${MARK_KEY}:"1"}}`);
+
   expect(broken).not.toBe(clean);
   await put(broken);
 
@@ -272,6 +301,7 @@ test('S-15: the key has come into project.json: the schema is written, the bar t
   await page.keyboard.press('ControlOrMeta+s');
   await expect(tid(page, 'save-status')).toHaveAttribute('data-state', 'error');
   const bar = page.getByRole('alert').filter({ hasText: 'project.json' });
+
   await expect(bar).toHaveCount(1);
   await expect(bar).toContainText(
     'Изменения схемы записаны в её файл, но project.json не читается, поэтому его не перезаписали. ' +

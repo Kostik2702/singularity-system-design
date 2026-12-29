@@ -49,23 +49,33 @@ async function fakeWithDisk(page: Page, settings: Record<string, unknown> = {}):
   const first: Files = {
     [SETTINGS_FILE]: JSON.stringify({ formatVersion: 1, language: 'en', ...settings }),
   };
+
   await page.addInitScript(
     ([key, start]) => {
       const w = window as unknown as Restarted;
       const kept = sessionStorage.getItem(key);
       const files = kept === null ? start : (JSON.parse(kept) as Files);
-      for (const [path, text] of Object.entries(files)) w.__FAKE_TAURI__.put(path, text);
+
+      for (const [path, text] of Object.entries(files)) {
+        w.__FAKE_TAURI__.put(path, text);
+      }
 
       const listening = new Set<unknown>();
       const { invoke } = w.__TAURI_INTERNALS__;
+
       w.__CLOSE_LISTENERS__ = listening;
       w.__TAURI_INTERNALS__.invoke = async (cmd, args, init) => {
         const answer = await invoke(cmd, args, init);
         const { event, eventId } = (args ?? {}) as { event?: string; eventId?: unknown };
+
         if (cmd === 'plugin:event|listen' && event === 'tauri://close-requested') {
           listening.add(answer);
         }
-        if (cmd === 'plugin:event|unlisten') listening.delete(eventId);
+
+        if (cmd === 'plugin:event|unlisten') {
+          listening.delete(eventId);
+        }
+
         return answer;
       };
     },
@@ -114,10 +124,12 @@ const TEXTS = {
     open: 'Відкрити проєкт',
   },
 } as const;
+
 type Language = keyof typeof TEXTS;
 
 const dialog = (page: Page) => page.getByRole('dialog');
 const record = (page: Page) => page.evaluate((key) => sessionStorage.getItem(key), KEY);
+
 async function answer(page: Page, name: string): Promise<void> {
   await expect(dialog(page), 'the message of the fall').toHaveCount(1);
   await dialog(page).getByRole('button', { name, exact: true }).click();
@@ -253,11 +265,16 @@ test.describe('S-12 a page that falls in the middle of closing leaves no trace',
       },
     },
   ];
+
   for (const { name, autosave, until } of cases) {
     test(name, async ({ page }) => {
       await openApp(page, { autosave });
       const before = await diskFiles(page);
-      if (autosave) await holdWrites(page);
+
+      if (autosave) {
+        await holdWrites(page);
+      }
+
       await dropNode(page, 'service', 200, 200);
       await until(page);
       await expect(question(page)).toBeVisible();
@@ -292,6 +309,7 @@ test.describe('S-13 a project whose writing was cut off by the fall opens', () =
     { name: 'the new diagram and the former contracts', schema: NEW, temp: false },
     { name: 'the former diagram and a temporary file next to it', schema: OLD, temp: true },
   ];
+
   for (const { name, schema, temp } of cases) {
     test(name, async ({ page }) => {
       await openApp(page, { autosave: false });
@@ -313,13 +331,18 @@ test.describe('S-13 a project whose writing was cut off by the fall opens', () =
       expect(Object.keys(await diskFiles(page)).includes(cut), 'specimen: the leftover').toBe(temp);
       await reopen(page);
       await expect(nodes(page)).toHaveCount(schema.nodes.length);
-      for (const node of schema.nodes) await expect(nodeByName(page, node.name)).toHaveCount(1);
+
+      for (const node of schema.nodes) {
+        await expect(nodeByName(page, node.name)).toHaveCount(1);
+      }
+
       await expect(alerts(page)).toHaveCount(0);
 
       await expect
         .poll(async () => Object.keys(await diskFiles(page)).filter((p) => p.endsWith('.tmp')))
         .toEqual([]);
       const now = await diskFiles(page);
+
       expect(now[path], 'the diagram is whole').toBe(left[path]);
       expect(now[contracts], 'the contracts are whole').toBe(left[contracts]);
       await expectFakeComplete(page);
@@ -343,9 +366,11 @@ test.describe('S-15 the process of the page really ends', () => {
   test.beforeAll(async () => {
     server = createServer((request, response) => {
       const path = normalize(new URL(request.url!, 'http://localhost').pathname);
+
       try {
         const body = readFileSync(join(built, path === '/' ? 'index.html' : path));
         const type = TYPES[extname(path === '/' ? '.html' : path)] ?? 'text/html';
+
         response.writeHead(200, { 'content-type': type }).end(body);
       } catch {
         response.writeHead(404).end();
@@ -365,7 +390,11 @@ test.describe('S-15 the process of the page really ends', () => {
       returnByValue: true,
       awaitPromise: true,
     });
-    if (exceptionDetails) throw new Error(`${expression}: ${exceptionDetails.text}`);
+
+    if (exceptionDetails) {
+      throw new Error(`${expression}: ${exceptionDetails.text}`);
+    }
+
     return result.value as T;
   }
 
@@ -374,14 +403,17 @@ test.describe('S-15 the process of the page really ends', () => {
       page,
     }) => {
       const want = TEXTS[language];
+
       await fakeWithDisk(page, { theme: 'light', language });
       await openEmptySheet(page, 'Chat', url);
       await keepDisk(page, await diskFiles(page));
 
       const cdp = await page.context().newCDPSession(page);
+
       await cdp.send('Runtime.enable');
       await cdp.send('Inspector.enable');
       let falls = 0;
+
       cdp.on('Inspector.targetCrashed', () => (falls += 1));
       void cdp.send('Page.crash').catch(() => {});
       await expect.poll(() => falls).toBe(1);
@@ -398,6 +430,7 @@ test.describe('S-15 the process of the page really ends', () => {
               editor: document.querySelectorAll('[data-testid=title-block]').length,
               alerts: document.querySelectorAll('[role=alert]').length }; })()`,
         ).catch(() => undefined);
+
       await expect.poll(seen, { timeout: 15_000 }).toEqual({
         title: want.title,
         text: want.text,
@@ -422,9 +455,11 @@ test.describe('S-15 the process of the page really ends', () => {
     const cdp = await page.context().newCDPSession(page);
     const count = (selector: string) =>
       evaluate<number>(cdp, `document.querySelectorAll(${JSON.stringify(selector)}).length`);
+
     await cdp.send('Runtime.enable');
     await cdp.send('Inspector.enable');
     let falls = 0;
+
     cdp.on('Inspector.targetCrashed', () => (falls += 1));
 
     for (const time of [1, 2]) {
@@ -440,6 +475,7 @@ test.describe('S-15 the process of the page really ends', () => {
       expect(await count('[data-testid=title-block]')).toBe(0);
       // the first fall is with a project open: the message, answered; the second is on the list: none
       await expect.poll(() => count('[role=dialog]')).toBe(time === 1 ? 1 : 0);
+
       if (time === 1) {
         await evaluate(
           cdp,
@@ -448,6 +484,7 @@ test.describe('S-15 the process of the page really ends', () => {
         );
         await expect.poll(() => count('[role=dialog]')).toBe(0);
       }
+
       expect(
         await evaluate(
           cdp,
@@ -480,15 +517,22 @@ const projectDir = async (page: Page, name: string) => {
   const path = Object.keys(await diskFiles(page)).find((p) =>
     p.endsWith(`/${name.toLowerCase()}/project.json`),
   )!;
+
   expect(path, 'the project is on the disk').toContain(ROOT_DIR);
+
   return path.slice(0, -'/project.json'.length);
 };
+
 const errorsOf = (page: Page) => {
   const seen: string[] = [];
+
   page.on('pageerror', (e) => seen.push(e.message));
   page.on('console', (m) => {
-    if (m.type() === 'error') seen.push(m.text());
+    if (m.type() === 'error') {
+      seen.push(m.text());
+    }
   });
+
   return seen;
 };
 
@@ -538,13 +582,18 @@ test.describe('SSD-852 S-3 the message is shown once, however it is answered', (
     { name: 'a click outside', act: (page) => page.mouse.click(8, 8) },
     { name: 'no answer, loaded again', act: async () => {} },
   ];
+
   for (const { name, act } of ways) {
     test(name, async ({ page }) => {
       await openApp(page);
       await restart(page);
       await expect(dialog(page)).toHaveCount(1);
       await act(page);
-      if (name.startsWith('no answer')) await restart(page);
+
+      if (name.startsWith('no answer')) {
+        await restart(page);
+      }
+
       await expect(dialog(page)).toHaveCount(0);
       await expect(row(page, 'Chat')).toBeVisible();
       await expect(tid(page, 'title-block')).toHaveCount(0);
@@ -561,8 +610,10 @@ async function faults(page: Page): Promise<void> {
     ([hang, fail]) => {
       const w = window as unknown as Restarted;
       const { invoke } = w.__TAURI_INTERNALS__;
+
       w.__TAURI_INTERNALS__.invoke = (cmd, args, init) => {
         const path = (args as { path?: unknown } | undefined)?.path;
+
         if (typeof path === 'string') {
           if (
             (window as unknown as { __HOLD_PROJECT__?: boolean }).__HOLD_PROJECT__ &&
@@ -570,8 +621,10 @@ async function faults(page: Page): Promise<void> {
             path.endsWith('/chat/project.json')
           ) {
             (window as unknown as { __HUNG__: boolean }).__HUNG__ = true;
+
             return new Promise(() => {});
           }
+
           if (
             sessionStorage.getItem(hang!) !== null &&
             cmd === 'plugin:fs|read_text_file' &&
@@ -579,18 +632,22 @@ async function faults(page: Page): Promise<void> {
             !path.endsWith('/project.json')
           ) {
             (window as unknown as { __HUNG__: boolean }).__HUNG__ = true;
+
             return new Promise(() => {});
           }
+
           if (sessionStorage.getItem(fail!) !== null && path.startsWith('/home/user/.config')) {
             return Promise.reject(new Error(`Permission denied (os error 13): ${path}`));
           }
         }
+
         return invoke(cmd, args, init);
       };
     },
     [HANG, FAIL_START] as const,
   );
 }
+
 const flag = (page: Page, key: string, on: boolean) =>
   page.evaluate(
     ([k, v]) =>
@@ -651,6 +708,7 @@ test.describe('SSD-852 S-5 an unfinished leaving is not a leaving', () => {
       },
     },
   ];
+
   for (const { name, act } of moments) {
     test(name, async ({ page }) => {
       await openApp(page, { autosave: false });
@@ -669,6 +727,7 @@ test.describe('SSD-852 S-5 an unfinished leaving is not a leaving', () => {
 /** The control of every "no message": the built app with an open project, the same locator finds it. */
 async function controlFinds(page: Page): Promise<void> {
   const other = await page.context().newPage();
+
   await openApp(other);
   await restart(other);
   await expect(dialog(other)).toHaveCount(1);
@@ -729,9 +788,13 @@ test.describe('SSD-852 S-7 there is nowhere to return to', () => {
       await openApp(page);
       const dir = await projectDir(page, 'Chat');
       const spoil = async () => {
-        if (trouble === 'the folder is deleted') await invoke(page, 'remove_entry', { path: dir });
-        else await putOnDisk(page, `${dir}/project.json`, '{ broken');
+        if (trouble === 'the folder is deleted') {
+          await invoke(page, 'remove_entry', { path: dir });
+        } else {
+          await putOnDisk(page, `${dir}/project.json`, '{ broken');
+        }
       };
+
       const healthy = await diskFiles(page);
 
       // the ordinary opening of such a project: the row is on the screen, the disk has changed under it
@@ -749,6 +812,7 @@ test.describe('SSD-852 S-7 there is nowhere to return to', () => {
       await expect(dialog(page)).toHaveCount(1);
       await spoil();
       const before = await diskFiles(page);
+
       await answer(page, TEXTS.en.open);
       await expect(alerts(page)).toHaveCount(1);
       expect(await alerts(page).innerText()).toBe(ordinary);
@@ -778,28 +842,35 @@ test.describe('SSD-852 S-8 a refusing sessionStorage does not get in the way', (
       await page.addInitScript(
         ([name, key]) => {
           const own = Storage.prototype[name as 'getItem'] as (...a: string[]) => unknown;
+
           (Storage.prototype as unknown as Record<string, unknown>)[name!] = function (
             this: Storage,
             ...args: string[]
           ) {
             if (args[0] === key) {
               (window as unknown as { __REFUSED__: number }).__REFUSED__ = 1;
+
               throw new DOMException('refused', 'SecurityError');
             }
+
             return own.apply(this, args);
           };
         },
         [method, KEY] as const,
       );
       const errors = errorsOf(page);
+
       await openEmptySheet(page, 'Chat', APP_URL);
       await tid(page, 'btn-back').click();
       await expect(row(page, 'Chat')).toBeVisible();
       await reopen(page);
       await restart(page);
+
       // a record that was never written, or cannot be read and erased, is not reported
-      if (method !== 'removeItem' && method !== 'getItem')
+      if (method !== 'removeItem' && method !== 'getItem') {
         expect(await dialog(page).count()).toBe(0);
+      }
+
       await expect(row(page, 'Chat')).toBeVisible();
       await expect(dialog(page)).toHaveCount(0);
       await expect(alerts(page)).toHaveCount(0);
@@ -837,6 +908,7 @@ test('SSD-852 S-10 the message does not hold the window', async ({ page }) => {
   await restart(page);
   await expect(dialog(page)).toHaveCount(1);
   const before = await diskFiles(page);
+
   await expectClosesAtOnce(page);
   expect(await diskFiles(page)).toEqual(before);
   await expectFakeComplete(page);
@@ -877,6 +949,7 @@ async function gates(page: Page): Promise<void> {
   await page.addInitScript(
     ([hold, fail, root]) => {
       const w = window as unknown as Restarted & Gates;
+
       w.__LIST__ = {
         hold: sessionStorage.getItem(hold) !== null,
         fail: sessionStorage.getItem(fail) !== null,
@@ -884,28 +957,43 @@ async function gates(page: Page): Promise<void> {
       };
       w.__WRITES__ = { refuse: false, waiting: [] };
       const { invoke } = w.__TAURI_INTERNALS__;
+
       w.__TAURI_INTERNALS__.invoke = async (cmd, args, init) => {
         const path = (args as { path?: unknown } | undefined)?.path;
+
         if (cmd === 'plugin:fs|read_dir' && typeof path === 'string' && path.startsWith(root)) {
-          if (w.__LIST__.hold) await new Promise<void>((go) => w.__LIST__.waiting.push(go));
-          if (w.__LIST__.fail) throw new Error(`Permission denied (os error 13): ${path}`);
+          if (w.__LIST__.hold) {
+            await new Promise<void>((go) => w.__LIST__.waiting.push(go));
+          }
+
+          if (w.__LIST__.fail) {
+            throw new Error(`Permission denied (os error 13): ${path}`);
+          }
         }
+
         if (cmd === 'write_file_atomic' && w.__WRITES__.refuse) {
           await new Promise<void>((go) => w.__WRITES__.waiting.push(go));
+
           throw new Error('Permission denied (os error 13)');
         }
+
         return invoke(cmd, args, init);
       };
+
       const own = Element.prototype.setAttribute;
+
       Element.prototype.setAttribute = function (name, value) {
-        if (w.__BREAK_SHEET__ && name === 'data-testid' && value === 'canvas-node')
+        if (w.__BREAK_SHEET__ && name === 'data-testid' && value === 'canvas-node') {
           throw new Error('the sheet broke');
+        }
+
         own.call(this, name, value);
       };
     },
     [HOLD_LIST, FAIL_LIST, ROOT_DIR] as const,
   );
 }
+
 const holdList = (page: Page) =>
   page.evaluate(() => {
     (window as unknown as Gates).__LIST__.hold = true;
@@ -917,6 +1005,7 @@ const listWaits = (page: Page) =>
 const releaseList = (page: Page) =>
   page.evaluate(() => {
     const list = (window as unknown as Gates).__LIST__;
+
     list.hold = false;
     list.waiting.splice(0).forEach((go) => go());
   });
@@ -928,7 +1017,9 @@ const focusOf = (page: Page) =>
       await new Promise((next) => requestAnimationFrame(next));
       await new Promise((next) => setTimeout(next, 0));
     }
+
     const el = document.activeElement;
+
     return {
       inWindow: el?.closest('[role=dialog]') !== null,
       id: el?.getAttribute('data-testid') ?? el?.tagName.toLowerCase(),
@@ -936,6 +1027,7 @@ const focusOf = (page: Page) =>
     };
   });
 const inWindow = (text: string) => ({ inWindow: true, id: 'button', text });
+
 async function expectFirstRow(page: Page, name: string): Promise<void> {
   expect(await focusOf(page)).toMatchObject({ inWindow: false, id: 'project-row' });
   await expect(tid(page, 'project-row').first()).toBeFocused();
@@ -949,6 +1041,7 @@ async function expectTabStays(page: Page, buttons: readonly string[], from: stri
     ['Shift+Tab', buttons.length - 1],
   ] as const) {
     let at = buttons.indexOf(from);
+
     for (let i = 0; i < buttons.length * 2; i += 1) {
       await page.keyboard.press(key);
       at = (at + step) % buttons.length;
@@ -966,7 +1059,11 @@ async function fallInOlder(page: Page, keys: string[] = []): Promise<void> {
   await addProject(page, 'Newer');
   await tid(page, 'btn-back').click();
   await reopen(page);
-  for (const key of keys) await flag(page, key, true);
+
+  for (const key of keys) {
+    await flag(page, key, true);
+  }
+
   await keepDisk(page, await diskFiles(page));
   await page.reload();
   await expect(dialog(page)).toHaveCount(1);
@@ -993,10 +1090,12 @@ test.describe('SSD-852 AC-8 the message keeps the focus, then the first row has 
       name: 'a click outside, on a project',
       act: async (page) => {
         const box = (await tid(page, 'project-row').last().boundingBox())!;
+
         await page.mouse.click(box.x + 20, box.y + box.height / 2);
       },
     },
   ];
+
   for (const { name, act } of ways) {
     test(`the list comes under the window: ${name}`, async ({ page }) => {
       await fallInOlder(page, [HOLD_LIST]);
@@ -1030,6 +1129,7 @@ test.describe('SSD-852 AC-8 the message keeps the focus, then the first row has 
   test('the list is empty: the button that creates a project', async ({ page }) => {
     await openApp(page);
     const files = Object.entries(await diskFiles(page));
+
     await keepDisk(page, Object.fromEntries(files.filter(([p]) => !p.startsWith(ROOT_DIR))));
     await page.reload();
     await expect(tid(page, 'projects-empty')).toBeVisible();
@@ -1070,6 +1170,7 @@ test.describe('SSD-852 AC-8 the window "Changes were not saved" above the list',
     await expectState(page, 'saved');
     await page.evaluate(() => {
       const w = window as unknown as Gates;
+
       w.__WRITES__.refuse = true;
       w.__BREAK_SHEET__ = true;
     });
@@ -1078,11 +1179,16 @@ test.describe('SSD-852 AC-8 the window "Changes were not saved" above the list',
     await expect
       .poll(() => page.evaluate(() => (window as unknown as Gates).__WRITES__.waiting.length))
       .toBeGreaterThan(0);
-    if (list === 'held') await holdList(page);
+
+    if (list === 'held') {
+      await holdList(page);
+    }
+
     await alerts(page).getByRole('button', { name: 'Back to projects' }).click();
     await expect(tid(page, 'create-project')).toBeVisible();
     await expect(dialog(page)).toHaveCount(0);
   }
+
   /** The write is refused, whenever the app asks again: the window is there. */
   async function refuseWrites(page: Page): Promise<void> {
     await expect
@@ -1090,6 +1196,7 @@ test.describe('SSD-852 AC-8 the window "Changes were not saved" above the list',
         await page.evaluate(() =>
           (window as unknown as Gates).__WRITES__.waiting.splice(0).forEach((go) => go()),
         );
+
         return page.getByRole('dialog', { name: LEFT, exact: true }).count();
       })
       .toBe(1);

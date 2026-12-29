@@ -14,7 +14,11 @@ export const PanelIdContext = createContext<string | undefined>(undefined);
 
 export function OtherProperties({ items }: { items: readonly OtherProperty[] }) {
   const { t } = useTranslation();
-  if (items.length === 0) return null;
+
+  if (items.length === 0) {
+    return null;
+  }
+
   return (
     <section
       aria-labelledby="inspector-other-title"
@@ -69,6 +73,7 @@ export function Footer({
 
 export function NodeIcon({ typeKey }: { typeKey: string }) {
   const { icon, colorToken } = getNodeType(typeKey);
+
   return <TypeTile colorToken={colorToken} icon={icon} size="md" />;
 }
 
@@ -82,6 +87,7 @@ export function Header({
   caption: string;
 }) {
   const id = useContext(PanelIdContext);
+
   return (
     <div className="flex items-center gap-2.5">
       {icon}
@@ -109,6 +115,7 @@ export function EndButton({
   onSelect(selection: EditorSelection): void;
 }) {
   const node = schema.nodes.find((n) => n.id === nodeId);
+
   return (
     <div className="flex flex-col gap-1">
       <span className="text-caption text-muted">{label}</span>

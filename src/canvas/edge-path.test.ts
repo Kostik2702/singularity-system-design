@@ -9,6 +9,7 @@ function onlyRightAngles(points: readonly Point[]) {
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1]!;
     const b = points[i]!;
+
     expect(a.x === b.x || a.y === b.y).toBe(true);
     expect(a.x === b.x && a.y === b.y).toBe(false);
   }
@@ -17,6 +18,7 @@ function onlyRightAngles(points: readonly Point[]) {
 describe('orthogonalPath', () => {
   it('leaves a right handle horizontally and enters a left handle horizontally, a detour round a bend below the way, not a stub', () => {
     const { points } = orthogonalPath(at(0, 0, 'right'), at(100, 50, 'left'), [{ x: 40, y: 80 }]);
+
     // down to the bend's level, along it past the bend and up into the handle: no dead-end branch
     expect(points).toEqual([
       { x: 0, y: 0 },
@@ -31,6 +33,7 @@ describe('orthogonalPath', () => {
 
   it('leaves a bottom handle vertically and enters a top handle vertically', () => {
     const { points } = orthogonalPath(at(0, 0, 'bottom'), at(100, 200, 'top'), [{ x: 60, y: 90 }]);
+
     expect(points).toEqual([
       { x: 0, y: 0 },
       { x: 0, y: 90 },
@@ -45,6 +48,7 @@ describe('orthogonalPath', () => {
       { x: 50, y: 50 },
       { x: 150, y: 120 },
     ]);
+
     // 1st stretch ends on a vertical leg, so the 2nd starts horizontal (to x 150, y 50); the plain line
     // keeps the rules, so it is the one drawn
     expect(points).toEqual([
@@ -62,6 +66,7 @@ describe('orthogonalPath', () => {
     const { points, path } = orthogonalPath(at(0, 0, 'right'), at(100, 0, 'left'), [
       { x: 50, y: 0 },
     ]);
+
     expect(points).toEqual([
       { x: 0, y: 0 },
       { x: 100, y: 0 },
@@ -77,6 +82,7 @@ describe('orthogonalPath', () => {
       { x: 50, y: 100 },
       { x: 100, y: 100 },
     ]);
+
     expect(points).toEqual([
       { x: 0, y: 0 },
       { x: 50, y: 0 },
@@ -91,6 +97,7 @@ describe('orthogonalPath', () => {
       { x: 0, y: 0 },
       { x: 100, y: 0 },
     ]);
+
     expect(points).toEqual([
       { x: 0, y: 0 },
       { x: 100, y: 0 },
@@ -103,11 +110,13 @@ describe('orthogonalPath', () => {
       { x: 50, y: 0 },
       { x: 50, y: 100 },
     ]);
+
     expect([labelX, labelY]).toEqual([50, 50]);
   });
 
   it('puts the name at the start of an empty line', () => {
     const { labelX, labelY } = orthogonalPath(at(7, 9, 'right'), at(7, 9, 'left'), []);
+
     expect([labelX, labelY]).toEqual([7, 9]);
   });
 
@@ -122,6 +131,7 @@ describe('orthogonalPath', () => {
     // everything from the first bend on is the same
     const tail = (points: Point[]) =>
       points.slice(points.findIndex((p) => p.x === 200 && p.y === 60));
+
     expect(tail(after)).toEqual(tail(before));
     expect(after[0]).toEqual({ x: 0, y: 40 });
     expect(before[0]).toEqual({ x: 0, y: 0 });
@@ -143,29 +153,34 @@ describe('orthogonalPath corner rounding', () => {
 
   it('rounds a corner with a Q curve through the corner point, r short on both legs', () => {
     const { path } = orthogonalPath(at(0, 0, 'right'), at(100, 100, 'left'), [{ x: 50, y: 50 }], r);
+
     // (0,0) -> (50,0) -> (50,100) -> (100,100)
     expect(path).toBe('M 0 0 L 40 0 Q 50 0 50 10 L 50 90 Q 50 100 60 100 L 100 100');
   });
 
   it('keeps the sharp corners without a radius', () => {
     const { path } = orthogonalPath(at(0, 0, 'right'), at(100, 100, 'left'), [{ x: 50, y: 50 }]);
+
     expect(path).toBe('M 0 0 L 50 0 L 50 100 L 100 100');
   });
 
   it('rounds in every direction and keeps the straight legs horizontal or vertical', () => {
     const { path } = orthogonalPath(at(100, 100, 'left'), at(0, 0, 'right'), [{ x: 50, y: 50 }], r);
+
     expect(path).toBe('M 100 100 L 60 100 Q 50 100 50 90 L 50 10 Q 50 0 40 0 L 0 0');
   });
 
   it('limits the radius to half of a short leg', () => {
     // the middle leg is 8 long: r becomes 4 on both of its corners
     const { path } = orthogonalPath(at(0, 0, 'right'), at(100, 8, 'left'), [{ x: 50, y: 4 }], r);
+
     expect(path).toBe('M 0 0 L 46 0 Q 50 0 50 4 L 50 4 Q 50 8 54 8 L 100 8');
     noNaN(path);
   });
 
   it('uses the shorter of two neighbours, not the longer one', () => {
     const { path } = orthogonalPath(at(0, 0, 'right'), at(100, 100, 'left'), [{ x: 6, y: 50 }], r);
+
     // first leg is 6 long: r is 3 at the first corner
     expect(path.startsWith('M 0 0 L 3 0 Q 6 0 6 3')).toBe(true);
   });
@@ -175,6 +190,7 @@ describe('orthogonalPath corner rounding', () => {
     const target = at(100, 0, 'left');
     const bend = { x: 150, y: 0 };
     const { path, points } = orthogonalPath(source, target, [bend], r);
+
     // no line avoids the node and passes the bend, so the node is not kept clear; the rest of the rules hold
     expect(violations(points, source, target, [bend], [])).toEqual([]);
     noNaN(path);
@@ -187,6 +203,7 @@ describe('orthogonalPath corner rounding', () => {
       [{ x: 150, y: 0 }],
       r,
     );
+
     expect(points).toEqual([
       { x: 0, y: 0 },
       { x: 150, y: 0 },
@@ -209,6 +226,7 @@ describe('orthogonalPath corner rounding', () => {
       ],
       r,
     );
+
     expect(path).toBe('M 0 0 L 40 0 Q 50 0 50 10 L 50 90 Q 50 100 60 100 L 100 100');
   });
 
@@ -216,6 +234,7 @@ describe('orthogonalPath corner rounding', () => {
     const bends = [{ x: 50, y: 50 }];
     const sharp = orthogonalPath(at(0, 0, 'right'), at(100, 100, 'left'), bends);
     const round = orthogonalPath(at(0, 0, 'right'), at(100, 100, 'left'), bends, r);
+
     expect([round.labelX, round.labelY]).toEqual([sharp.labelX, sharp.labelY]);
   });
 
@@ -228,6 +247,7 @@ describe('orthogonalPath corner rounding', () => {
       targetY: 120,
       targetPosition: Position.Left,
     };
+
     expect(getSmoothStepPath({ ...base, borderRadius: EDGE_CORNER_RADIUS })).toEqual(
       getSmoothStepPath(base),
     );
@@ -250,6 +270,7 @@ describe('orthogonalPath corner rounding', () => {
       [{ x: 50, y: 50 }],
       EDGE_CORNER_RADIUS,
     );
+
     expect(path.replace(/\s+/g, '')).toBe(smooth.replace(/\s+/g, '').replace(/,/g, ''));
   });
 });
@@ -283,9 +304,11 @@ describe('polylineLength', () => {
 
   it('is the length of the line orthogonalPath draws', () => {
     const { points } = orthogonalPath(at(0, 0, 'right'), at(100, 100, 'left'), [{ x: 50, y: 50 }]);
+
     expect(polylineLength(points)).toBe(
       points.slice(1).reduce((sum, p, i) => {
         const prev = points[i]!;
+
         return sum + Math.abs(p.x - prev.x) + Math.abs(p.y - prev.y);
       }, 0),
     );
@@ -326,22 +349,34 @@ function violations(
 ): string[] {
   const broken: string[] = [];
   const legs = points.slice(1).map((p, i) => [points[i]!, p] as const);
-  if (!legs.every(([a, b]) => (a.x === b.x) !== (a.y === b.y))) broken.push('not right-angled');
+
+  if (!legs.every(([a, b]) => (a.x === b.x) !== (a.y === b.y))) {
+    broken.push('not right-angled');
+  }
+
   const out = HEADING[source.side];
   const first = legs[0];
+
   if (first === undefined || JSON.stringify(legDirection(...first)) !== JSON.stringify(out)) {
     broken.push('P1: does not leave the source outwards');
   }
+
   const into = { x: -HEADING[target.side].x, y: -HEADING[target.side].y };
   const last = legs[legs.length - 1];
+
   if (last === undefined || JSON.stringify(legDirection(...last)) !== JSON.stringify(into)) {
     broken.push('P1: does not enter the target from outside');
   }
+
   for (let i = 1; i < legs.length; i++) {
     const before = legDirection(...legs[i - 1]!);
     const now = legDirection(...legs[i]!);
-    if (before.x === -now.x && before.y === -now.y) broken.push('P3: turns back');
+
+    if (before.x === -now.x && before.y === -now.y) {
+      broken.push('P3: turns back');
+    }
   }
+
   for (let i = 0; i < legs.length; i++) {
     for (let j = i + 1; j < legs.length; j++) {
       const [a, b] = legs[i]!;
@@ -360,9 +395,12 @@ function violations(
           Math.max(Math.min(a.y, b.y), Math.min(c.y, d.y));
       }
 
-      if (shared > 0) broken.push('P3: a stretch is drawn twice');
+      if (shared > 0) {
+        broken.push('P3: a stretch is drawn twice');
+      }
     }
   }
+
   for (const w of bends) {
     const on = legs.some(
       ([a, b]) =>
@@ -371,8 +409,12 @@ function violations(
         w.y >= Math.min(a.y, b.y) &&
         w.y <= Math.max(a.y, b.y),
     );
-    if (!on) broken.push(`P4: bend ${w.x},${w.y} is not on the line`);
+
+    if (!on) {
+      broken.push(`P4: bend ${w.x},${w.y} is not on the line`);
+    }
   }
+
   for (const r of rects) {
     for (const [a, b] of legs) {
       const inside =
@@ -380,9 +422,13 @@ function violations(
         Math.min(a.x, b.x) < r.right &&
         Math.max(a.y, b.y) > r.top &&
         Math.min(a.y, b.y) < r.bottom;
-      if (inside) broken.push('P2: goes through a node');
+
+      if (inside) {
+        broken.push('P2: goes through a node');
+      }
     }
   }
+
   return broken;
 }
 
@@ -409,14 +455,19 @@ describe('orthogonalPath rules, whatever the bend and the nodes are', () => {
   function bendsAround(s: Point, t: Point): Point[] {
     const mid = { x: (s.x + t.x) / 2, y: (s.y + t.y) / 2 };
     const out: Point[] = [];
+
     for (const r of [0, 120, 360]) {
       for (const dx of [-1, 0, 1]) {
-        for (const dy of [-1, 0, 1]) out.push({ x: mid.x + dx * r, y: mid.y + dy * r });
+        for (const dy of [-1, 0, 1]) {
+          out.push({ x: mid.x + dx * r, y: mid.y + dy * r });
+        }
       }
     }
+
     // exactly on the axis of a handle, and 200 away from it
     for (const e of [s, t]) {
       out.push({ x: e.x, y: mid.y }, { x: mid.x, y: e.y });
+
       for (const [dx, dy] of [
         [200, 0],
         [-200, 0],
@@ -428,6 +479,7 @@ describe('orthogonalPath rules, whatever the bend and the nodes are', () => {
         out.push({ x: e.x + dx!, y: e.y + dy! }, { x: mid.x + dx!, y: mid.y + dy! });
       }
     }
+
     return out;
   }
 
@@ -438,6 +490,7 @@ describe('orthogonalPath rules, whatever the bend and the nodes are', () => {
     const target = handleAnchor(service, 'left' as never);
     const bend = { x: 756, y: 252 };
     const { points } = orthogonalPath(source, target, [bend]);
+
     expect(
       violations(points, source, target, [bend], [nodeRect(client), nodeRect(service)]),
     ).toEqual([]);
@@ -454,6 +507,7 @@ describe('orthogonalPath rules, whatever the bend and the nodes are', () => {
     const target = handleAnchor(lower, 'top' as never);
     const bend = { x: source.x + 200, y: 276 };
     const { points } = orthogonalPath(source, target, [bend]);
+
     expect(violations(points, source, target, [bend], [nodeRect(upper), nodeRect(lower)])).toEqual(
       [],
     );
@@ -466,6 +520,7 @@ describe('orthogonalPath rules, whatever the bend and the nodes are', () => {
   it('keeps P1 to P4 with two bends, in either order, wherever they are outside the nodes', () => {
     const broken: string[] = [];
     let tried = 0;
+
     for (const targetCorner of [targetCorners[1]!, targetCorners[4]!, targetCorners[6]!]) {
       for (const sourceSide of SIDES) {
         for (const targetSide of SIDES) {
@@ -482,11 +537,16 @@ describe('orthogonalPath rules, whatever the bend and the nodes are', () => {
             { x: source.x + 24, y: source.y },
             { x: target.x, y: target.y - 24 },
           ].filter((p) => !rects.some((r) => inside(r, p)));
+
           for (const a of spots) {
             for (const b of spots) {
-              if (a === b) continue;
+              if (a === b) {
+                continue;
+              }
+
               tried++;
               const { points } = orthogonalPath(source, target, [a, b]);
+
               for (const what of violations(points, source, target, [a, b], rects)) {
                 broken.push(
                   `${what}: target ${targetCorner.x},${targetCorner.y} ${sourceSide}->${targetSide} bends ${a.x},${a.y} ${b.x},${b.y}`,
@@ -497,6 +557,7 @@ describe('orthogonalPath rules, whatever the bend and the nodes are', () => {
         }
       }
     }
+
     expect(tried).toBeGreaterThan(1000);
     expect(broken.slice(0, 20), `${broken.length} broken of ${tried}`).toEqual([]);
   });
@@ -504,6 +565,7 @@ describe('orthogonalPath rules, whatever the bend and the nodes are', () => {
   it('two nodes 12 apart side by side have their facing handles on one point: there is no line to draw', () => {
     const source = handleAnchor({ x: 0, y: 0 }, 'left' as never);
     const target = handleAnchor({ x: -NODE_WIDTH - 12, y: 0 }, 'right' as never);
+
     expect([target.x, target.y]).toEqual([source.x, source.y]);
   });
 
@@ -512,46 +574,59 @@ describe('orthogonalPath rules, whatever the bend and the nodes are', () => {
     let tried = 0;
     // bends on a 300 px lattice round both nodes, three at a time in a fixed spread of orders
     const lattice: Point[] = [];
-    for (let x = -600; x <= 900; x += 300)
-      for (let y = -480; y <= 600; y += 360) lattice.push({ x, y });
+
+    for (let x = -600; x <= 900; x += 300) {
+      for (let y = -480; y <= 600; y += 360) {
+        lattice.push({ x, y });
+      }
+    }
+
     const targetCorner = targetCorners[1]!;
     const rects = [nodeRect(sourceCorner), nodeRect(targetCorner)];
     const free = lattice.filter((p) => !rects.some((r) => inside(r, p)));
+
     for (const sourceSide of SIDES) {
       for (const targetSide of SIDES) {
         const source = handleAnchor(sourceCorner, sourceSide as never);
         const target = handleAnchor(targetCorner, targetSide as never);
+
         for (let i = 0; i < free.length; i++) {
           const bends = [
             free[i]!,
             free[(i * 7 + 3) % free.length]!,
             free[(i * 5 + 11) % free.length]!,
           ];
+
           tried++;
           const { points } = orthogonalPath(source, target, bends);
+
           for (const what of violations(points, source, target, bends, rects)) {
             broken.push(`${what}: ${sourceSide}->${targetSide} bends ${JSON.stringify(bends)}`);
           }
         }
       }
     }
+
     expect(tried).toBeGreaterThan(300);
     expect(broken.slice(0, 20), `${broken.length} broken of ${tried}`).toEqual([]);
   });
 
   it('finds the way between two nodes 24 to 48 apart side by side, a bend above them (the middle line of the gap)', () => {
     const broken: string[] = [];
+
     for (const gap of [24, 32, 36, 48]) {
       const sourceNode = { x: 0, y: 0 };
       const targetNode = { x: -NODE_WIDTH - gap, y: 0 };
       const source = handleAnchor(sourceNode, 'left' as never);
       const target = handleAnchor(targetNode, 'right' as never);
+
       for (const bend of [
         { x: 72, y: -516 },
         { x: -96, y: -120 },
         { x: -300, y: 240 },
       ]) {
         const { points } = orthogonalPath(source, target, [bend]);
+
         for (const what of violations(
           points,
           source,
@@ -563,22 +638,29 @@ describe('orthogonalPath rules, whatever the bend and the nodes are', () => {
         }
       }
     }
+
     expect(broken).toEqual([]);
   });
 
   it('keeps P1 to P4 for every pair of sides, position of the nodes and bend', () => {
     const broken: string[] = [];
     let tried = 0;
+
     for (const targetCorner of targetCorners) {
       for (const sourceSide of SIDES) {
         for (const targetSide of SIDES) {
           const source = handleAnchor(sourceCorner, sourceSide as never);
           const target = handleAnchor(targetCorner, targetSide as never);
           const rects = [nodeRect(sourceCorner), nodeRect(targetCorner)];
+
           for (const bend of bendsAround(source, target)) {
-            if (rects.some((r) => inside(r, bend))) continue;
+            if (rects.some((r) => inside(r, bend))) {
+              continue;
+            }
+
             tried++;
             const { points } = orthogonalPath(source, target, [bend]);
+
             for (const what of violations(points, source, target, [bend], rects)) {
               broken.push(
                 `${what}: target ${targetCorner.x},${targetCorner.y} ${sourceSide}->${targetSide} bend ${bend.x},${bend.y}`,
@@ -588,6 +670,7 @@ describe('orthogonalPath rules, whatever the bend and the nodes are', () => {
         }
       }
     }
+
     expect(tried).toBeGreaterThan(3000);
     expect(broken.slice(0, 40), `${broken.length} broken of ${tried}`).toEqual([]);
   });
@@ -595,6 +678,7 @@ describe('orthogonalPath rules, whatever the bend and the nodes are', () => {
 
 describe('orthogonalPath when the search runs out of its steps (SSD-381)', () => {
   const sourceCorner: Point = { x: 0, y: 0 };
+
   // two inputs from the SSD-363 report (S3-3), the source node at 0,0: each of them used up the 20000
   // steps of the search that keeps the nodes in the way and was then drawn through the target node
   it.each([
@@ -630,6 +714,7 @@ describe('orthogonalPath when the search runs out of its steps (SSD-381)', () =>
         nodeRect(sourceCorner),
         nodeRect(targetCorner),
       ]);
+
       expect(found).toEqual([]);
     },
   );
@@ -669,6 +754,7 @@ describe('orthogonalPath when the search runs out of its steps (SSD-381)', () =>
         nodeRect(sourceCorner),
         nodeRect(targetCorner),
       ]);
+
       expect(found.filter((what) => !what.startsWith('P3'))).toEqual([]);
     },
   );
@@ -717,6 +803,7 @@ describe('orthogonalPath with the nodes closer than a handle ring (SSD-386)', ()
         nodeRect(sourceCorner),
         nodeRect(targetCorner),
       ]);
+
       expect(found).toEqual([]);
     },
   );
@@ -725,6 +812,7 @@ describe('orthogonalPath with the nodes closer than a handle ring (SSD-386)', ()
     const source = handleAnchor(sourceCorner, 'bottom' as never);
     const target = handleAnchor({ x: 0, y: 72 }, 'top' as never);
     const { points } = orthogonalPath(source, target, []);
+
     expect(points.map((p) => `${p.x},${p.y}`).join(' ')).toBe(
       '92,70 92,71 208,71 208,65 92,65 92,66',
     );
@@ -733,17 +821,23 @@ describe('orthogonalPath with the nodes closer than a handle ring (SSD-386)', ()
   it('keeps P1 to P4 for every side pair and every place of the other node that snaps, 0 or 1 bend', () => {
     const broken: string[] = [];
     let tried = 0;
+
     for (let x = -192; x <= 192; x += 12) {
       for (let y = -72; y <= 72; y += 12) {
         // the rings overlap, the nodes do not
-        if (Math.abs(x) < NODE_WIDTH && Math.abs(y) < NODE_HEIGHT) continue;
+        if (Math.abs(x) < NODE_WIDTH && Math.abs(y) < NODE_HEIGHT) {
+          continue;
+        }
+
         const targetCorner = { x, y };
         const rects = [nodeRect(sourceCorner), nodeRect(targetCorner)];
+
         for (const sourceSide of SIDES) {
           for (const targetSide of SIDES) {
             const source = handleAnchor(sourceCorner, sourceSide as never);
             const target = handleAnchor(targetCorner, targetSide as never);
             const mid = { x: (source.x + target.x) / 2, y: (source.y + target.y) / 2 };
+
             for (const bends of [
               [],
               [{ x: mid.x + 120, y: mid.y - 96 }],
@@ -754,10 +848,13 @@ describe('orthogonalPath with the nodes closer than a handle ring (SSD-386)', ()
                 bends.some((b) =>
                   rects.some((r) => b.x > r.left && b.x < r.right && b.y > r.top && b.y < r.bottom),
                 )
-              )
+              ) {
                 continue;
+              }
+
               tried++;
               const { points } = orthogonalPath(source, target, bends);
+
               for (const what of violations(points, source, target, bends, rects)) {
                 broken.push(
                   `${what}: target ${x},${y} ${sourceSide}->${targetSide} bends ${JSON.stringify(bends)}`,
@@ -768,6 +865,7 @@ describe('orthogonalPath with the nodes closer than a handle ring (SSD-386)', ()
         }
       }
     }
+
     expect(tried).toBeGreaterThan(5000);
     expect(broken.slice(0, 20), `${broken.length} broken of ${tried}`).toEqual([]);
   });
@@ -788,6 +886,7 @@ describe('orthogonalPath when the steps of one line run out round the bodies (SS
       nodeRect(sourceCorner),
       nodeRect(targetCorner),
     ]);
+
     return { found, line: points.map((p) => `${p.x},${p.y}`).join(' ') };
   };
 
@@ -807,6 +906,7 @@ describe('orthogonalPath when the steps of one line run out round the bodies (SS
       { x: -480, y: -312 },
       { x: 252, y: 96 },
     ]);
+
     expect(found.some((what) => what.startsWith('P2'))).toBe(true);
     expect(line).toBe(
       '190,32 -228,32 -228,-276 -468,-276 -468,-24 252,-24 252,-240 192,-240 192,288 456,288 456,-180 12,-180 12,-252 -480,-252 -480,-312 252,-312 252,96 140,96 140,-2',
@@ -849,6 +949,7 @@ describe('orthogonalPath when the steps of one line run out round the bodies (SS
     '%s: the way found before the steps ran out is drawn, as it is',
     (_name, sourceSide, targetSide, targetCorner, bends, expected) => {
       const { found, line } = route(sourceSide, targetSide, targetCorner, bends);
+
       expect(found.every((what) => what.startsWith('P3'))).toBe(true);
       expect(found.length).toBeGreaterThan(0);
       expect(line).toBe(expected);
@@ -904,6 +1005,7 @@ describe('orthogonalPath when the steps of one line run out round the bodies (SS
     '%s: with no line from the lanes the line keeps out of the nodes, P3 is what it gives up',
     (_name, sourceSide, targetSide, targetCorner, bends) => {
       const { found } = route(sourceSide, targetSide, targetCorner, bends);
+
       expect(found.filter((what) => !what.startsWith('P3'))).toEqual([]);
     },
   );
@@ -915,9 +1017,11 @@ function plainLine(source: PathAnchor, target: PathAnchor, bends: readonly Point
   const stops = [source, ...bends, target];
   const raw: Point[] = [{ x: source.x, y: source.y }];
   let horizontal = across(source.side);
+
   for (let i = 1; i < stops.length; i++) {
     const a = stops[i - 1]!;
     const b = stops[i]!;
+
     if (a.x !== b.x && a.y !== b.y) {
       const firstTurn = () => {
         if (i === stops.length - 1) {
@@ -930,16 +1034,23 @@ function plainLine(source: PathAnchor, target: PathAnchor, bends: readonly Point
 
         return !horizontal;
       };
+
       const first = firstTurn();
 
       raw.push(first ? { x: b.x, y: a.y } : { x: a.x, y: b.y });
       horizontal = !first;
-    } else if (a.x !== b.x) horizontal = true;
-    else if (a.y !== b.y) horizontal = false;
+    } else if (a.x !== b.x) {
+      horizontal = true;
+    } else if (a.y !== b.y) {
+      horizontal = false;
+    }
+
     raw.push({ x: b.x, y: b.y });
   }
+
   const distinct = raw.filter((p, i) => i === 0 || p.x !== raw[i - 1]!.x || p.y !== raw[i - 1]!.y);
   const out: Point[] = [];
+
   distinct.forEach((p, i) => {
     const prev = out[out.length - 1];
     const next = distinct[i + 1];
@@ -948,8 +1059,12 @@ function plainLine(source: PathAnchor, target: PathAnchor, bends: readonly Point
       next !== undefined &&
       ((prev.x === p.x && p.x === next.x && (p.y - prev.y) * (next.y - p.y) > 0) ||
         (prev.y === p.y && p.y === next.y && (p.x - prev.x) * (next.x - p.x) > 0));
-    if (!straight) out.push(p);
+
+    if (!straight) {
+      out.push(p);
+    }
   });
+
   return out;
 }
 
@@ -1012,6 +1127,7 @@ describe('orthogonalPath keeps every line that already kept the rules (criterion
     ],
   ])('%s', (_name, source, target, bends, line) => {
     const { points } = orthogonalPath(source, target, bends);
+
     expect(points.map((p) => `${p.x},${p.y}`).join(' ')).toBe(line);
     expect(points).toEqual(plainLine(source, target, bends));
   });
@@ -1020,6 +1136,7 @@ describe('orthogonalPath keeps every line that already kept the rules (criterion
     let kept = 0;
     let redrawn = 0;
     const changed: string[] = [];
+
     for (const corner of [
       { x: 480, y: 0 },
       { x: 480, y: 300 },
@@ -1031,16 +1148,20 @@ describe('orthogonalPath keeps every line that already kept the rules (criterion
           const source = node(0, 0, sourceSide);
           const target = node(corner.x, corner.y, targetSide);
           const rects = [nodeRect({ x: 0, y: 0 }), nodeRect(corner)];
+
           for (let x = -720; x <= 1200; x += 120) {
             for (let y = -480; y <= 840; y += 120) {
               const bends = [{ x, y }];
               const old = plainLine(source, target, bends);
+
               if (violations(old, source, target, bends, rects).length > 0) {
                 redrawn++;
                 continue;
               }
+
               kept++;
               const { points } = orthogonalPath(source, target, bends);
+
               if (JSON.stringify(points) !== JSON.stringify(old)) {
                 changed.push(`${sourceSide}->${targetSide} ${corner.x},${corner.y} bend ${x},${y}`);
               }
@@ -1049,6 +1170,7 @@ describe('orthogonalPath keeps every line that already kept the rules (criterion
         }
       }
     }
+
     // both kinds are in the set: the check is not empty either way
     expect(kept).toBeGreaterThan(1000);
     expect(redrawn).toBeGreaterThan(1000);
@@ -1063,6 +1185,7 @@ describe('orthogonalPath keeps every line that already kept the rules (criterion
  */
 function hairpins(points: readonly Point[]): string[] {
   const found: string[] = [];
+
   for (let i = 1; i < points.length; i++) {
     for (let j = i + 1; j < points.length; j++) {
       const [a, b, c, d] = [points[i - 1]!, points[i]!, points[j - 1]!, points[j]!];
@@ -1075,28 +1198,35 @@ function hairpins(points: readonly Point[]): string[] {
         across = 'x';
       }
 
-      if (across === null) continue;
+      if (across === null) {
+        continue;
+      }
+
       const along = across === 'y' ? 'x' : 'y';
       const gap = Math.abs(a[across] - c[across]);
       const shared =
         Math.min(Math.max(a[along], b[along]), Math.max(c[along], d[along])) -
         Math.max(Math.min(a[along], b[along]), Math.min(c[along], d[along]));
       const opposite = Math.sign(b[along] - a[along]) === -Math.sign(d[along] - c[along]);
+
       if (gap > 0 && gap < SNAP_STEP && shared > 0 && opposite) {
         found.push(`${across} ${a[across]}/${c[across]}`);
       }
     }
   }
+
   return found;
 }
 
 /** How many pairs of legs that do not follow one another cross at a point inside both of them (SSD-436). */
 function crossings(points: readonly Point[]): number {
   let count = 0;
+
   for (let i = 1; i < points.length; i++) {
     for (let j = i + 2; j < points.length; j++) {
       const [a, b, c, d] = [points[i - 1]!, points[i]!, points[j - 1]!, points[j]!];
       const [h0, h1, v0, v1] = a.y === b.y ? [a, b, c, d] : [c, d, a, b];
+
       if (
         h0.y === h1.y &&
         v0.x === v1.x &&
@@ -1109,6 +1239,7 @@ function crossings(points: readonly Point[]): number {
       }
     }
   }
+
   return count;
 }
 
@@ -1121,6 +1252,7 @@ describe('orthogonalPath does not go out and back along two legs closer than a g
     const target = handleAnchor({ x: 24, y: 384 }, 'bottom' as never);
     const bends = [{ x: 240, y: -540 }];
     const { points } = orthogonalPath(source, target, bends);
+
     expect(hairpins(points)).toEqual([]);
     expect(
       violations(points, source, target, bends, [
@@ -1139,6 +1271,7 @@ describe('orthogonalPath does not go out and back along two legs closer than a g
     const target = handleAnchor({ x: 240, y: 0 }, 'left' as never);
     const bends = [{ x: 900, y: -300 }];
     const { points } = orthogonalPath(source, target, bends);
+
     expect(hairpins(points)).toEqual([]);
     expect(
       violations(points, source, target, bends, [
@@ -1168,23 +1301,32 @@ describe('orthogonalPath does not go out and back along two legs closer than a g
     ];
     const found: string[] = [];
     let tried = 0;
+
     for (const [corner, sourceSide, targetSide] of cases) {
       const source = handleAnchor(sourceCorner, sourceSide as never);
       const target = handleAnchor(corner, targetSide as never);
       const rects = [nodeRect(sourceCorner), nodeRect(corner)];
+
       for (let x = -900; x <= 1200; x += 36) {
         for (let y = -900; y <= 1200; y += 36) {
           const near = [source.x, target.x].some((v) => Math.abs(x - v) <= SNAP_STEP);
           const level = [source.y, target.y].some((v) => Math.abs(y - v) <= SNAP_STEP);
-          if (near || level) continue;
+
+          if (near || level) {
+            continue;
+          }
+
           if (
             rects.some(
               (r) => x > r.left - 24 && x < r.right + 24 && y > r.top - 24 && y < r.bottom + 24,
             )
-          )
+          ) {
             continue;
+          }
+
           tried++;
           const { points } = orthogonalPath(source, target, [{ x, y }]);
+
           if (hairpins(points).length > 0) {
             found.push(
               `${sourceSide}->${targetSide} ${corner.x},${corner.y} bend ${x},${y}: ${lineOf(points)}`,
@@ -1193,6 +1335,7 @@ describe('orthogonalPath does not go out and back along two legs closer than a g
         }
       }
     }
+
     expect(tried).toBeGreaterThan(10000);
     expect(found.slice(0, 5), `${found.length} of ${tried}`).toEqual([]);
   }, 12_000);
@@ -1220,6 +1363,7 @@ describe('orthogonalPath does not go out and back along two legs closer than a g
       { x: 193, y: 11 },
     ];
     const { points } = orthogonalPath(source, target, bends);
+
     expect(crossings(points)).toBe(2);
     // the legs 193 and 190 stay a hairpin: the step would cost two more crossings
     expect(hairpins(points)).not.toEqual([]);
@@ -1242,6 +1386,7 @@ describe('orthogonalPath does not go out and back along two legs closer than a g
       { x: -160, y: 74 },
     ];
     const { points } = orthogonalPath(at(12, -100, 'bottom'), target, bends);
+
     expect(lineOf(points)).toBe('12,-100 12,70 -160,70 -160,82 92,82 92,70');
   });
 
@@ -1263,10 +1408,12 @@ describe('orthogonalPath does not go out and back along two legs closer than a g
 
       return turned[side];
     };
+
     const bends = pointsOf('4,-60 12,-20 4,60 -20,-60').map(turn);
     const from = turn({ x: 4, y: -100 });
     const to = turn({ x: reach, y: 0 });
     const source = at(from.x, from.y, side === 'left' || side === 'right' ? 'bottom' : 'right');
+
     return {
       drawn: lineOf(orthogonalPath(source, at(to.x, to.y, side), bends).points),
       turned: (line: string) => lineOf(pointsOf(line).map(turn)),
@@ -1277,6 +1424,7 @@ describe('orthogonalPath does not go out and back along two legs closer than a g
     'a leg moved off a hairpin may touch the end of the line in the %s handle: a T is not a crossing',
     (side) => {
       const { drawn, turned } = pastTheHandle(side, 0);
+
       expect(drawn).toBe(turned('4,-100 4,-60 12,-60 12,60 0,60 0,-60 -20,-60 -20,0 0,0'));
     },
   );
@@ -1286,6 +1434,7 @@ describe('orthogonalPath does not go out and back along two legs closer than a g
     (side) => {
       // the handle is 2 px farther: x 0 is now inside the last leg, so the way back stays on x 4
       const { drawn, turned } = pastTheHandle(side, 2);
+
       expect(drawn).toBe(turned('4,-100 4,-60 12,-60 12,60 4,60 4,-60 -20,-60 -20,0 2,0'));
     },
   );
@@ -1298,6 +1447,7 @@ describe('orthogonalPath does not go out and back along two legs closer than a g
       { x: 240, y: -540 },
     ];
     const { points } = orthogonalPath(source, target, bends);
+
     expect(
       violations(points, source, target, bends, [
         nodeRect({ x: 0, y: 0 }),
@@ -1310,6 +1460,7 @@ describe('orthogonalPath does not go out and back along two legs closer than a g
 function pointsOf(line: string): Point[] {
   return line.split(' ').map((p) => {
     const [x, y] = p.split(',').map(Number);
+
     return { x: x!, y: y! };
   });
 }

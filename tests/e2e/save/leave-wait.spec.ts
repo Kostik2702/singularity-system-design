@@ -32,6 +32,7 @@ const REVERSED = 'Edge from Orders Queue to Order Service';
 
 async function drag(page: Page, node: Locator) {
   const box = (await node.boundingBox())!;
+
   await page.mouse.move(box.x + 20, box.y + 20);
   await page.mouse.down();
   await page.mouse.move(box.x + 140, box.y + 120, { steps: 5 });
@@ -41,9 +42,11 @@ async function drag(page: Page, node: Locator) {
 test('W1: S-13, пока уход ждёт, лист не меняется ни клавишами, ни мышью', async ({ page }) => {
   const paths = await openReversed(page);
   const before = await filesOf(page, paths);
+
   expect(before).toMatchObject({ from: 'n_o', direction: 'forward' });
   await order(page).click();
   const box = await order(page).boundingBox();
+
   await setDelay(page, DELAY);
   await saveButton(page).click();
   await back(page).dblclick();
@@ -51,7 +54,11 @@ test('W1: S-13, пока уход ждёт, лист не меняется ни 
   for (const key of ['Delete', 'Backspace', 'ControlOrMeta+z', 'ControlOrMeta+Shift+z']) {
     await page.keyboard.press(key);
   }
-  for (const key of ['ArrowRight', 'ArrowDown', 'Shift+ArrowRight']) await page.keyboard.press(key);
+
+  for (const key of ['ArrowRight', 'ArrowDown', 'Shift+ArrowRight']) {
+    await page.keyboard.press(key);
+  }
+
   await drag(page, order(page));
   await expectState(page, 'saving');
   await expect(order(page)).toHaveCount(1);
@@ -75,6 +82,7 @@ test('W1к: контроль, те же клавиши и мышь на дост
   await openReversed(page);
   await order(page).click();
   const start = await order(page).boundingBox();
+
   await page.keyboard.press('ArrowRight');
   await expect.poll(() => order(page).boundingBox()).not.toEqual(start);
   await page.keyboard.press('ControlOrMeta+z');
@@ -93,10 +101,12 @@ for (const { id, two, names } of [
     page,
   }) => {
     const paths = await openReversed(page, two);
+
     await enterContracts(page);
     await tid(page, 'contract-row').first().locator('[data-row-key]').click();
     await page.getByRole('button', { name: 'Edit' }).click();
     const name = page.getByRole('textbox', { name: 'Message name', exact: true }).first();
+
     await expect(name).toHaveValue('Order created');
     await setDelay(page, TYPING_DELAY);
     await saveButton(page).click();
@@ -123,6 +133,7 @@ test('W4: «Не сохранять», пока под вопросом идёт
   page,
 }) => {
   const paths = await openReversed(page);
+
   await back(page).click();
   await expect(dialog(page)).toBeVisible();
   await setDelay(page, DELAY);

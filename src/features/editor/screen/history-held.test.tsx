@@ -26,14 +26,17 @@ const probe: { store: EditorStore | null; hold: ((next: boolean) => void) | null
 vi.mock('../../../canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../canvas')>();
   const { useEditor } = await import('../../../editor');
+
   function Canvas() {
     const select = useEditor((state) => state.select);
+
     return (
       <div className="react-flow">
         <button data-testid="pick-e1" onClick={() => select({ nodes: [], edges: ['e1'] })} />
       </div>
     );
   }
+
   return {
     ...original,
     Canvas,
@@ -45,10 +48,12 @@ vi.mock('../../../canvas', async (importOriginal) => {
 });
 vi.mock('../../../editor', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../editor')>();
+
   return {
     ...original,
     EditorProvider: (props: Parameters<typeof EditorProvider>[0]) => {
       probe.store = props.store;
+
       return original.EditorProvider(props);
     },
   };
@@ -56,11 +61,14 @@ vi.mock('../../../editor', async (importOriginal) => {
 // the gate of the session is the real one; the test only gets its switch
 vi.mock('./use-session-commands', async (importOriginal) => {
   const original = await importOriginal<typeof import('./use-session-commands')>();
+
   return {
     ...original,
     useReversalGate: () => {
       const gate = original.useReversalGate();
+
       probe.hold = gate.hold;
+
       return gate;
     },
   };
@@ -100,6 +108,7 @@ async function open() {
       e1: [{ id: 'c1', form: 'http', method: 'GET', path: '/x', responsibility: { from: 'A' } }],
     },
   } as ContractsFile;
+
   await storage.writeText(
     storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file)),
     serializeContracts(file),

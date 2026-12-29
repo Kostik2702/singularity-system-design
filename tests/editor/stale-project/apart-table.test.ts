@@ -24,6 +24,7 @@ const CONTRACTS = [
 const RECORDS = ['entry', 'no entry', 'no project.json'] as const;
 const REFUSED = ['nothing', 'the sheet', 'the contracts', 'the record'] as const;
 const EDITS = ['none', 'the sheet, undone', 'the contracts, undone'] as const;
+
 interface Row {
   sheet: (typeof SHEETS)[number];
   contracts: (typeof CONTRACTS)[number];
@@ -51,24 +52,32 @@ const parsed = (content: string | undefined): { id?: string } | null => {
     return null;
   }
 };
+
 const parsedContracts = (content: string | undefined): string | undefined =>
   (parsed(content) as { schemaId?: string } | null)?.schemaId;
 const turn = () => new Promise<void>((done) => setImmediate(done));
 const quiet = async (s: Stage) => {
   for (let calm = 0; calm < 8;) {
     const { length } = s.st.log;
+
     await turn();
     calm = s.st.log.length === length && s.status() !== 'saving' ? calm + 1 : 0;
   }
 };
+
 function limit(s: Stage) {
   const { log } = s.st;
   const from = log.length;
   const push = log.push.bind(log);
+
   log.push = (...calls) => {
-    if (log.length - from > MOST) throw new Error('the calls do not end');
+    if (log.length - from > MOST) {
+      throw new Error('the calls do not end');
+    }
+
     return push(...calls);
   };
+
   return () => log.length - from;
 }
 
@@ -76,13 +85,21 @@ function limit(s: Stage) {
 async function play(row: Row): Promise<string[]> {
   const s = await stage({ autosave: false });
   const { w } = s;
-  if (row.loaded) await s.open().contracts.enter();
+
+  if (row.loaded) {
+    await s.open().contracts.enter();
+  }
+
   const own = { sheet: await w.get(X.file), contracts: await w.get(XC) };
   const entry = (await w.entries()).find((e) => e.id === X.id)!;
   const lay = async (file: string, content: string | null) => {
-    if (content !== null) await w.put(file, content);
-    else if (await w.has(file)) await w.remove(file);
+    if (content !== null) {
+      await w.put(file, content);
+    } else if (await w.has(file)) {
+      await w.remove(file);
+    }
   };
+
   await s.dropEntry();
   await lay(X.file, null);
   await lay(XC, null);
@@ -90,17 +107,24 @@ async function play(row: Row): Promise<string[]> {
   expect(barStands(s.session.getSnapshot(), false)).toBe(true);
   const used = limit(s);
   const press = async () => {
-    if (row.how === 'button' && barStands(s.session.getSnapshot(), false)) s.session.saveLost();
-    else void s.save();
+    if (row.how === 'button' && barStands(s.session.getSnapshot(), false)) {
+      s.session.saveLost();
+    } else {
+      void s.save();
+    }
+
     await quiet(s);
   };
+
   if (row.refused !== 'nothing') {
     const file = { 'the sheet': '/x.json', 'the contracts': XC, 'the record': 'project.json' };
+
     s.st.break('writeText', file[row.refused]);
     await press();
     s.st.mend();
     expect(s.status()).toBe('error');
   }
+
   // the other program: what lies there now is what the row says and nothing else
   await lay(
     X.file,
@@ -127,26 +151,54 @@ async function play(row: Row): Promise<string[]> {
     }[row.contracts],
   );
   await s.dropEntry();
-  if (row.record === 'entry') await w.edit((all) => [entry, ...all]);
-  if (row.record === 'no project.json') await w.remove('project.json');
-  if (row.edit === 'the sheet, undone') s.move(500);
-  if (row.edit === 'the contracts, undone') s.retitle('undone');
-  if (row.edit !== 'none') s.editor().undo();
+
+  if (row.record === 'entry') {
+    await w.edit((all) => [entry, ...all]);
+  }
+
+  if (row.record === 'no project.json') {
+    await w.remove('project.json');
+  }
+
+  if (row.edit === 'the sheet, undone') {
+    s.move(500);
+  }
+
+  if (row.edit === 'the contracts, undone') {
+    s.retitle('undone');
+  }
+
+  if (row.edit !== 'none') {
+    s.editor().undo();
+  }
 
   const before = await w.snap();
+
   await press();
   const calls = used();
+
   await new Promise((done) => setTimeout(done, 5));
   await quiet(s);
   const after = await w.snap();
 
   const wrong: string[] = [];
   const same = (name: string, what: string) => {
-    if (after[name] !== before[name]) wrong.push(`${what} changed`);
+    if (after[name] !== before[name]) {
+      wrong.push(`${what} changed`);
+    }
   };
-  if (calls > 60) wrong.push(`${calls} calls`);
-  if (used() !== calls) wrong.push('the calls go on');
-  for (const name of [Z.file, contractsFileOf(Z.file)]) same(name, name);
+
+  if (calls > 60) {
+    wrong.push(`${calls} calls`);
+  }
+
+  if (used() !== calls) {
+    wrong.push('the calls go on');
+  }
+
+  for (const name of [Z.file, contractsFileOf(Z.file)]) {
+    same(name, name);
+  }
 
   const lies = parsed(before[X.file])?.id === X.id;
   const there0 = before[XC] !== undefined;
@@ -164,79 +216,163 @@ async function play(row: Row): Promise<string[]> {
   // the sheet was written by the first press, so the contracts are those of the window (G-56)
   const follow = lies && there && row.refused === 'the contracts';
   let refusal = false;
+
   if (lies && (doubtful || follow)) {
     same(X.file, 'the sheet that lay');
     const equal = row.contracts === 'the same contracts' && copies.length === 0;
     const kept = after[XC] === before[XC] || equal || copies.some((c) => after[c] === before[XC]);
-    if (row.loaded ? !kept : after[XC] !== before[XC])
+
+    if (row.loaded ? !kept : after[XC] !== before[XC]) {
       wrong.push('the contracts that lay are lost');
-    if (copies.length > 1) wrong.push(`${copies.length} copies`);
-    if (copies.length === 1 && notice?.kind !== 'contractsAside')
+    }
+
+    if (copies.length > 1) {
+      wrong.push(`${copies.length} copies`);
+    }
+
+    if (copies.length === 1 && notice?.kind !== 'contractsAside') {
       wrong.push('the copy is not told');
+    }
+
     refusal = doubtful && s.status() === 'error';
   } else if (lies) {
     same(X.file, 'the sheet that lay');
-    if (there) same(XC, 'the contracts that lay');
-    if (copies.length > 0) wrong.push('a copy was made');
+
+    if (there) {
+      same(XC, 'the contracts that lay');
+    }
+
+    if (copies.length > 0) {
+      wrong.push('a copy was made');
+    }
   } else {
     const { schema } = s.editor();
-    if (flat(parsed(after[file])) !== flat(schema)) wrong.push('the sheet is not of the window');
-    if (file !== X.file) same(X.file, 'the damaged file');
+
+    if (flat(parsed(after[file])) !== flat(schema)) {
+      wrong.push('the sheet is not of the window');
+    }
+
+    if (file !== X.file) {
+      same(X.file, 'the damaged file');
+    }
+
     const newer = row.contracts === 'contracts of a newer version';
+
     refusal = row.loaded && there && (newer || row.contracts === 'contracts of Z');
-    if (!row.loaded || refusal || row.contracts === 'the same contracts')
+
+    if (!row.loaded || refusal || row.contracts === 'the same contracts') {
       same(XC, 'the contracts beside');
-    if (file !== X.file) same(XC, 'the contracts beside the damaged file');
+    }
+
+    if (file !== X.file) {
+      same(XC, 'the contracts beside the damaged file');
+    }
+
     const replaced = row.loaded && there && !refusal && row.contracts !== 'the same contracts';
-    if (copies.length !== (replaced ? 1 : 0)) wrong.push(`${copies.length} copies`);
+
+    if (copies.length !== (replaced ? 1 : 0)) {
+      wrong.push(`${copies.length} copies`);
+    }
+
     if (replaced) {
-      if (after[copies[0]!] !== before[beside]) wrong.push('the copy is not what lay there');
-      if (notice?.kind !== 'contractsAside') wrong.push('the copy is not told');
+      if (after[copies[0]!] !== before[beside]) {
+        wrong.push('the copy is not what lay there');
+      }
+
+      if (notice?.kind !== 'contractsAside') {
+        wrong.push('the copy is not told');
+      }
     }
   }
-  if (row.loaded && !(there && (lies || refusal)))
-    if (flat(parsed(after[beside])) !== flat(parsed(own.contracts)))
+
+  if (row.loaded && !(there && (lies || refusal))) {
+    if (flat(parsed(after[beside])) !== flat(parsed(own.contracts))) {
       wrong.push('the contracts are not of the window');
-  if (!row.loaded && !there && after[beside] !== undefined) wrong.push('contracts from nowhere');
-  if (s.status() !== (refusal ? 'error' : 'saved'))
+    }
+  }
+
+  if (!row.loaded && !there && after[beside] !== undefined) {
+    wrong.push('contracts from nowhere');
+  }
+
+  if (s.status() !== (refusal ? 'error' : 'saved')) {
     wrong.push(`the status is ${s.status()}: ${s.error()?.code}`);
-  if (removed.has(X.id)) wrong.push('the bar stands');
-  if (returned.length > 0) wrong.push('a window comes');
+  }
+
+  if (removed.has(X.id)) {
+    wrong.push('the bar stands');
+  }
+
+  if (returned.length > 0) {
+    wrong.push('a window comes');
+  }
 
   // the error stands, and neither the sheet nor the entry is what was refused before: the next save goes on from there
-  if (refusal && row.refused === 'the contracts') return wrong;
-  if (after['project.json'] === undefined) return [...wrong, 'no project.json'];
+  if (refusal && row.refused === 'the contracts') {
+    return wrong;
+  }
+
+  if (after['project.json'] === undefined) {
+    return [...wrong, 'no project.json'];
+  }
+
   const ids = (await w.entries()).map((e) => e.id).sort();
-  if (ids.join() !== [X.id, Z.id].sort().join()) wrong.push(`the entries are ${ids.join()}`);
-  if ((await w.fileOf(X.id)) !== file) wrong.push(`X is at ${await w.fileOf(X.id)}`);
+
+  if (ids.join() !== [X.id, Z.id].sort().join()) {
+    wrong.push(`the entries are ${ids.join()}`);
+  }
+
+  if ((await w.fileOf(X.id)) !== file) {
+    wrong.push(`X is at ${await w.fileOf(X.id)}`);
+  }
+
   // opened again, the project shows what lies there
   const again = await w.open();
   const shown = await loadSchema(again.st, again.project, X.id);
-  if (!shown.ok) wrong.push(`X does not open: ${shown.error.code}`);
-  else if (flat(shown.value) !== flat(parsed(after[file]))) wrong.push('X opens as another');
-  if (row.loaded && !there)
-    if (ok(await loadContracts(again.st, again.project, X.id)).kind !== 'ours')
+
+  if (!shown.ok) {
+    wrong.push(`X does not open: ${shown.error.code}`);
+  } else if (flat(shown.value) !== flat(parsed(after[file]))) {
+    wrong.push('X opens as another');
+  }
+
+  if (row.loaded && !there) {
+    if (ok(await loadContracts(again.st, again.project, X.id)).kind !== 'ours') {
       wrong.push('the contracts do not open');
+    }
+  }
+
   return wrong;
 }
 
 const rowsOf = (refused: Row['refused'], edit: Row['edit']): Row[] => {
   const rows: Row[] = [];
-  for (const sheet of SHEETS)
-    for (const contracts of CONTRACTS)
-      for (const record of RECORDS)
+
+  for (const sheet of SHEETS) {
+    for (const contracts of CONTRACTS) {
+      for (const record of RECORDS) {
         for (const loaded of [true, false]) {
           // the sheet and the entry were written by then: X taken away or damaged after that is another loss
-          if (refused === 'the contracts' && (sheet.startsWith('no') || sheet.startsWith('a ')))
+          if (refused === 'the contracts' && (sheet.startsWith('no') || sheet.startsWith('a '))) {
             continue;
-          if (!loaded && (refused === 'the contracts' || edit === 'the contracts, undone'))
+          }
+
+          if (!loaded && (refused === 'the contracts' || edit === 'the contracts, undone')) {
             continue;
+          }
+
           // one of the two ways in turn: both are the same save, and `apart-back.test.tsx` presses both
           const how = rows.length % 2 === 0 ? 'button' : 'Ctrl+S';
+
           rows.push({ sheet, contracts, record, refused, edit, loaded, how });
         }
+      }
+    }
+  }
+
   return rows;
 };
+
 const nameOf = (row: Row) =>
   [row.sheet, row.contracts, row.record, row.loaded ? 'loaded' : 'not loaded', row.how].join(', ');
 
@@ -246,10 +382,15 @@ describe('what lies at the place of X when nothing is edited', () => {
     { timeout: 120_000 },
     async ({ refused, edit }) => {
       const wrong: string[] = [];
+
       for (const row of rowsOf(refused, edit)) {
         const why = await play(row);
-        if (why.length > 0) wrong.push(`${nameOf(row)}: ${why.join('; ')}`);
+
+        if (why.length > 0) {
+          wrong.push(`${nameOf(row)}: ${why.join('; ')}`);
+        }
       }
+
       expect(wrong).toEqual([]);
     },
   );

@@ -30,11 +30,13 @@ const order = (page: Page) =>
 
 async function openList(page: Page, extra: Record<string, unknown> = {}): Promise<void> {
   const contracts = ['A', 'B', 'C'].map((id) => http(id, { title: id, path: `/${id}`, ...extra }));
+
   await openWorld(page, { ...AUTH_WORLD, contracts: { e_web_auth: contracts } });
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
   await expect(row(page, 'A')).toBeFocused();
 }
+
 async function openEdit(page: Page, id: string): Promise<void> {
   await row(page, id).click();
   await button(page, 'Edit').click();
@@ -46,11 +48,19 @@ for (const how of ['автосохранение', 'Ctrl+S'] as const) {
     page,
   }) => {
     await openList(page);
-    if (how === 'Ctrl+S') await page.locator('[data-testid=autosave-switch]:visible').click();
+
+    if (how === 'Ctrl+S') {
+      await page.locator('[data-testid=autosave-switch]:visible').click();
+    }
+
     await row(page, 'B').focus();
     await page.keyboard.press('Delete');
     await expect.poll(() => order(page)).toEqual(['A', 'C']);
-    if (how === 'Ctrl+S') await page.keyboard.press('ControlOrMeta+s');
+
+    if (how === 'Ctrl+S') {
+      await page.keyboard.press('ControlOrMeta+s');
+    }
+
     await saved(page);
     await expect(status(page)).toHaveText('Contract deletedUndo');
     await status(page).getByRole('button', { name: 'Undo' }).click();
@@ -86,6 +96,7 @@ test('S-7 «Добавить сообщение» и ответ в окне: ф�
   await enterContracts(page);
   await button(page, 'Add message').click();
   const dialog = page.getByRole('dialog');
+
   await dialog.getByRole('radio', { name: /New message/ }).click();
   await dialog.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(dialog).toHaveCount(0);
@@ -103,10 +114,15 @@ test('S-9 удалено среднее поле тела: фокус в име�
   await openList(page, { body: ['x', 'y', 'z'].map(F) });
   await openEdit(page, 'A');
   await button(page, 'Delete field y').focus();
+
   // зажатый Enter: повторы не удаляют следующее поле
-  for (let i = 0; i < 5; i++) await page.keyboard.down('Enter');
+  for (let i = 0; i < 5; i++) {
+    await page.keyboard.down('Enter');
+  }
+
   await page.keyboard.up('Enter');
   const names = blockOf(editor(page), 'Request body').getByRole('textbox', { name: 'Field' });
+
   await expect(names).toHaveCount(2);
   await expect(names.nth(1)).toBeFocused();
   await expect(names.nth(1)).toHaveValue('z');
@@ -127,16 +143,20 @@ test.describe('S-10 край списка: фокус на той же кноп�
     await expect(find()).toHaveCSS('opacity', '0.5');
     await expect(find()).toHaveCSS('cursor', 'not-allowed');
   };
+
   /** Один шаг: одна отмена возвращает порядок, и отменять больше нечего. */
   const oneStep = async (page: Page) => {
     const undo = page.locator('[data-testid=btn-undo]:visible');
+
     await undo.click();
     await expect(undo).toBeDisabled();
   };
+
   test('поля блока, «Выше»', async ({ page }) => {
     await openList(page, { body: ['x', 'y', 'z'].map(F) });
     await openEdit(page, 'A');
     const block = blockOf(editor(page), 'Request body');
+
     await press(page, () =>
       block
         .getByRole('row')
@@ -153,6 +173,7 @@ test.describe('S-10 край списка: фокус на той же кноп�
       status: s,
       description: `d${s}`,
     }));
+
     await openList(page, { responses });
     await openEdit(page, 'A');
     const codes = () =>
@@ -160,12 +181,14 @@ test.describe('S-10 край списка: фокус на той же кноп�
         .getByRole('textbox', { name: 'Code' })
         .evaluateAll((els) => els.map((el) => (el as HTMLInputElement).value));
     const at = async () => (await codes()).indexOf('401') + 1;
+
     expect(await at()).toBe(2);
     const down = (n: number) =>
       page
         .getByRole('group', { name: `Response ${n}`, exact: true })
         .getByRole('button', { name: 'Move down' })
         .first();
+
     await down(2).focus();
     await page.keyboard.press('Enter');
     await expect.poll(codes).toEqual(['200', '500', '401']);
@@ -196,10 +219,12 @@ test.describe('S-11 отмена и повтор слышны диктору и 
   const listen = (page: Page) =>
     page.evaluate(() => {
       const heard: string[] = [];
+
       (window as unknown as { heard: string[] }).heard = heard;
       const line = [...document.querySelectorAll('[data-testid=frame-status]')].find(
         (el) => el.getClientRects().length > 0,
       )!;
+
       new MutationObserver((list) =>
         list.forEach((m) => m.addedNodes.forEach((n) => heard.push(n.textContent ?? ''))),
       ).observe(line, { childList: true, subtree: true });
@@ -210,22 +235,28 @@ test.describe('S-11 отмена и повтор слышны диктору и 
     (await status(page).locator('xpath=ancestor::footer').boundingBox())!.height;
   const check = async (page: Page, link: string, step: (redo: boolean) => Promise<void>) => {
     const height = await barHeight(page);
+
     await listen(page);
     const texts: string[] = [];
+
     for (const redo of [false, false, true, true]) {
       await step(redo);
       texts.push(`${redo ? 'Redone' : 'Undone'}: contracts edit ${link}`);
       await expect.poll(() => heard(page)).toEqual(texts);
       const said = status(page).getByTestId('contracts-announcement');
+
       expect(await status(page).ariaSnapshot()).toContain(texts.at(-1));
       const box = (await said.boundingBox())!;
+
       expect(box.width * box.height).toBeLessThanOrEqual(1);
       expect(await barHeight(page)).toBe(height);
     }
   };
+
   for (const how of ['кнопки', 'клавиши'] as const) {
     test(`связь: ${how}`, async ({ page }) => {
       await openList(page);
+
       for (const id of ['B', 'C']) {
         await row(page, id).focus();
         await page
@@ -233,23 +264,29 @@ test.describe('S-11 отмена и повтор слышны диктору и 
           .getByRole('button', { name: 'Move up' })
           .click();
       }
+
       await row(page, 'A').focus();
       await check(page, 'Web App → Auth Service', async (redo) => {
-        if (how === 'кнопки')
+        if (how === 'кнопки') {
           await page.locator(`[data-testid=btn-${redo ? 'redo' : 'undo'}]:visible`).click();
-        else await page.keyboard.press(redo ? REDO : UNDO);
+        } else {
+          await page.keyboard.press(redo ? REDO : UNDO);
+        }
       });
     });
   }
+
   test('цепочка, правка на её второй связи', async ({ page }) => {
     await openWorld(page, QUEUE_WORLD);
     await clickEdge(page, 'e_qb');
     await enterContracts(page);
     await rows(page).first().locator('[data-row-key]').click();
     await button(page, 'Edit').click();
+
     for (const name of [/^Orders Queue .*is responsible for$/, /^Billing .*is responsible for$/]) {
       await page.getByRole('textbox', { name }).fill('text');
     }
+
     await button(page, 'Done').click();
     await page.keyboard.press('Escape');
     await expect(view(page)).toHaveAttribute('data-level', 'list');
@@ -275,6 +312,7 @@ test('S-12 фокус в поле с набранным текстом: отме
   await page.keyboard.type('zz');
   await expect(field(page, 'Path')).toHaveValue('/Azz');
   const before = await status(page).innerHTML();
+
   await page.keyboard.press(UNDO);
   await expect(field(page, 'Path')).not.toHaveValue('/Azz');
   await expect(field(page, 'Path')).toBeFocused();
@@ -309,11 +347,14 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(button(page, 'Settings')).toBeFocused();
     const scan = async () => {
       const res = await new AxeBuilder({ page }).analyze();
+
       expect(res.passes.length, 'контроль: axe проверил страницу').toBeGreaterThan(5);
+
       return res.violations
         .filter((v) => v.impact === 'serious' || v.impact === 'critical')
         .map((v) => `${v.id}: ${v.nodes.map((n) => JSON.stringify(n.target)).join(';')}`);
     };
+
     await row(page, 'B').focus();
     await expect(row(page, 'B')).toBeFocused();
     await page.keyboard.press('Delete');

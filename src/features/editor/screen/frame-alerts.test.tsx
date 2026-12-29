@@ -36,12 +36,14 @@ function setup(
       subscribe: () => () => {},
     },
   } as unknown as Session;
+
   edit?.(session.store);
   render(
     <EditorProvider store={session.store}>
       <FrameAlerts model={{ notice, report } as unknown as EditorSession} session={session} />
     </EditorProvider>,
   );
+
   return { report };
 }
 
@@ -55,6 +57,7 @@ describe('FrameAlerts', () => {
   it('the message about the copy of the contracts file is a warning with the path, and closes', () => {
     const { report } = setup({ kind: 'contractsAside', path: '/p/a.contracts.bak.json' });
     const bar = screen.getByRole('status');
+
     expect(bar.textContent).toContain('/p/a.contracts.bak.json');
     expect(screen.queryByRole('alert')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
@@ -63,6 +66,7 @@ describe('FrameAlerts', () => {
 
   it('the message about "Start over" is the same warning bar with the path, and closes', () => {
     const { report } = setup({ kind: 'contractsStartedOver', path: '/p/a.contracts.bak.json' });
+
     expect(screen.getByRole('status').textContent).toContain('/p/a.contracts.bak.json');
     expect(screen.queryByRole('alert')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
@@ -77,6 +81,7 @@ describe('FrameAlerts', () => {
 
   it('a failed write shows the text of the schema when the schema is unsaved', () => {
     const { report } = setup(null, { status: 'error', lastError: new Error('x') });
+
     expect(screen.getByRole('alert').textContent).toContain('Could not save the diagram.');
     expect(report).not.toHaveBeenCalled();
   });
@@ -84,6 +89,7 @@ describe('FrameAlerts', () => {
   // SSD-938: the text follows the write that was refused, not the edits in the window
   it('refused contracts, nothing edited: the text of the contracts', () => {
     const error = new Error('x');
+
     setup(null, { status: 'error', lastError: error, failure: { error, contracts: true } });
     expect(screen.getByRole('alert').textContent).toContain(
       "Could not save the diagram's contracts.",
@@ -93,6 +99,7 @@ describe('FrameAlerts', () => {
   it('a refused sheet, the contracts alone edited: the text of the schema', () => {
     const error = new Error('x');
     const failure = { error, contracts: false };
+
     setup(null, { status: 'error', lastError: error, failure }, (store) =>
       store.setState({ contractsDirty: true, schemaDirty: false }),
     );
@@ -102,12 +109,14 @@ describe('FrameAlerts', () => {
   // SSD-943: the reason and the path are those of the refusal the bar speaks of, not the last one
   it('both files refused: the path of the diagram file', () => {
     const at = (path: string) => new ProjectOpError({ code: 'io', path });
+
     setup(null, {
       status: 'error',
       lastError: at('/p/x.contracts.json'),
       failure: { error: at('/p/x.json'), contracts: false },
     });
     const text = screen.getByRole('alert').textContent;
+
     expect(text).toContain('/p/x.json');
     expect(text).not.toContain('x.contracts.json');
   });
@@ -180,10 +189,12 @@ describe('WarningBar: the screen is gone (SSD-835)', () => {
         <ProjectBars />
       </SharedFilesProvider>,
     );
+
     screen.getByRole('button', { name: 'Dismiss' }).focus();
     view.unmount();
     const query = vi.spyOn(document, 'querySelector');
     const active = vi.spyOn(document, 'activeElement', 'get');
+
     vi.runAllTimers();
     expect(query).not.toHaveBeenCalled();
     expect(active).not.toHaveBeenCalled();
@@ -217,6 +228,7 @@ describe('the bar of the sheet limit (SSD-910)', () => {
 
   it('follows the edits of the store, goes at zero and comes back with undo', () => {
     const store = storeWith(far('a', 8001), far('b', 9000));
+
     render(<ProjectBars store={store} />);
     expect(bar()!.textContent).toContain(text(2));
     move(store, 'a', 8000);
@@ -230,12 +242,14 @@ describe('the bar of the sheet limit (SSD-910)', () => {
   it('closed, it stays closed for this store when drawn anew, and is back for a new one', () => {
     const store = storeWith(far('a', 9000), far('b', 9000));
     const view = render(<ProjectBars store={store} />);
+
     close();
     expect(bar()).toBeNull();
     move(store, 'a', 0);
     expect(bar()).toBeNull();
     view.unmount();
     const again = render(<ProjectBars store={store} />);
+
     expect(bar()).toBeNull();
     again.rerender(<ProjectBars store={storeWith(far('a', 9000))} />);
     expect(bar()!.textContent).toContain(text(1));
@@ -265,6 +279,7 @@ describe('the bar of the sheet limit (SSD-910)', () => {
     const texts = [...view.container.querySelectorAll('[role="status"], [role="alert"], p')]
       .filter((el) => !el.parentElement!.closest('[role="status"], [role="alert"]'))
       .map((el) => el.textContent);
+
     expect(texts).toHaveLength(5);
     expect(texts[0]).toContain('schemas/x.json');
     expect(texts[1]).toContain(text(1));
@@ -285,6 +300,7 @@ describe('the area of the yellow bars (SSD-914)', () => {
     });
     Object.defineProperty(area(), 'scrollTop', { configurable: true, writable: true, value: 0 });
   };
+
   const aside = (path: string): Notice => ({ kind: 'contractsAside', path });
   const session = {
     store: createEditorStore(blankSchema({ id: 's', name: 'S' })),
@@ -302,12 +318,17 @@ describe('the area of the yellow bars (SSD-914)', () => {
       </LostSchemaBar>
     </SharedFilesProvider>
   );
+
   afterEach(() => vi.restoreAllMocks());
 
   it('holds every yellow bar, at most 31.7vh with its own scroll, and says nothing itself', () => {
     render(tree(aside('/p/a.bak.json'), 'lost'));
     expect(screen.getAllByRole('status')).toHaveLength(3);
-    for (const bar of screen.getAllByRole('status')) expect(area().contains(bar)).toBe(true);
+
+    for (const bar of screen.getAllByRole('status')) {
+      expect(area().contains(bar)).toBe(true);
+    }
+
     expect(area().className).toBe(
       'max-h-[31.7vh] scroll-py-1.5 overflow-y-auto overscroll-contain',
     );
@@ -320,9 +341,12 @@ describe('the area of the yellow bars (SSD-914)', () => {
       persistence: { status: 'error', lastError: new Error('x'), subscribe: () => () => {} },
     } as unknown as Session;
     const model = { notice: { kind: 'viewFailed' }, report: vi.fn() } as unknown as EditorSession;
+
     render(<FrameAlerts model={model} session={failing} />);
     const red = screen.getAllByRole('alert');
+
     expect(red).toHaveLength(2);
+
     for (const bar of red) {
       expect(area().contains(bar)).toBe(false);
       expect(area().compareDocumentPosition(bar)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
@@ -342,6 +366,7 @@ describe('the area of the yellow bars (SSD-914)', () => {
         <button type="button">sheet</button>
       </>,
     );
+
     layout();
     screen.getByText('sheet').focus();
     view.rerender(
@@ -356,12 +381,14 @@ describe('the area of the yellow bars (SSD-914)', () => {
 
   it('the bars of the first show do not scroll it', () => {
     const scrolled = vi.spyOn(Element.prototype, 'scrollTop', 'set');
+
     render(tree(aside('/p/a.bak.json'), 'lost'));
     expect(scrolled).not.toHaveBeenCalled();
   });
 
   it('with the focus inside the area it does not scroll', () => {
     const view = render(tree(null));
+
     layout();
     screen.getByRole('button', { name: 'Dismiss' }).focus();
     view.rerender(tree(null, 'lost'));
@@ -371,10 +398,12 @@ describe('the area of the yellow bars (SSD-914)', () => {
   it('a new message in the place of the old one scrolls to it, the same one does not', () => {
     const first = aside('/p/a.bak.json');
     const view = render(tree(first));
+
     layout();
     view.rerender(tree(first));
     expect(area().scrollTop).toBe(0);
     const bar = screen.getAllByRole('status')[1];
+
     view.rerender(tree({ kind: 'contractsStartedOver', path: '/p/b.bak.json' }));
     expect(screen.getAllByRole('status')[1]).toBe(bar);
     expect(area().scrollTop).toBe(300);
@@ -394,6 +423,7 @@ describe('the bars of what opening a schema took out of it (SSD-186)', () => {
   it('two yellow bars, the edges above the positions, in the area and with long words wrapped', () => {
     render(<ProjectBars store={newStore()} opened={both} />);
     expect(texts()).toEqual([notes, records]);
+
     for (const bar of screen.getAllByRole('status')) {
       expect(screen.getByTestId('warning-bars').contains(bar)).toBe(true);
       expect(bar.className).toContain('border-warning');
@@ -405,10 +435,12 @@ describe('the bars of what opening a schema took out of it (SSD-186)', () => {
   it('each cross closes its own bar, for this store only', () => {
     const store = newStore();
     const view = render(<ProjectBars store={store} opened={both} />);
+
     close(0);
     expect(texts()).toEqual([records]);
     view.unmount();
     const again = render(<ProjectBars store={store} opened={both} />);
+
     expect(texts()).toEqual([records]);
     close(0);
     expect(texts()).toEqual([]);
@@ -420,6 +452,7 @@ describe('the bars of what opening a schema took out of it (SSD-186)', () => {
     const view = render(
       <ProjectBars store={newStore()} opened={{ noteEdgesDropped: 0, orphanLayout: 3 }} />,
     );
+
     expect(texts()).toEqual([records]);
     view.rerender(<ProjectBars store={newStore()} />);
     expect(texts()).toEqual([]);
@@ -432,6 +465,7 @@ describe('the bars of what opening a schema took out of it (SSD-186)', () => {
       persistence: { status: 'saved', lastError: null, subscribe: () => () => {} },
     } as unknown as Session;
     const model = { notice: { kind: 'settings' }, report: vi.fn() } as unknown as EditorSession;
+
     render(<FrameAlerts model={model} session={session} />);
     expect(texts()).toEqual([notes, records]);
     expect(screen.getAllByRole('alert')).toHaveLength(1);

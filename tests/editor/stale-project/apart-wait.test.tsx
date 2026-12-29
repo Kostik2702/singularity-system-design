@@ -32,13 +32,16 @@ afterEach(shut);
 
 /** The code of the window «Экспорт» comes when `come` says so; without that, at once. */
 const code = vi.hoisted(() => ({ come: Promise.resolve() }));
+
 vi.mock('../../../src/features/export', async (importOriginal) => {
   await code.come;
+
   return importOriginal();
 });
 
 /** What a native drag carries: jsdom has none of its own. */
 const CARRIED = { dataTransfer: { setData: () => undefined, effectAllowed: '' } };
+
 type Hindrance = { start(room: Room): Promise<unknown>; end(room: Room): Promise<unknown> };
 const escape = ({ user }: Room) => user.keyboard('{Escape}');
 /** Clicks without a pointer, so that one hindrance does not end another. */
@@ -81,6 +84,7 @@ const HINDRANCES: Record<string, Hindrance> = {
 const back = async (room: Room) => {
   await takeOut(room.w, X);
   const x = move();
+
   return async () => {
     await placed(room.w, X.file, x);
     await is('saved');
@@ -92,6 +96,7 @@ it('the layer shown while the code of a window comes is waited for as well', asy
   const room = await enter();
   const written = await back(room);
   let come = () => {};
+
   code.come = new Promise<void>((done) => (come = done));
   click(screen.getByTestId('btn-export'));
   await screen.findByTestId('window-pending');
@@ -113,6 +118,7 @@ describe('each hindrance alone', () => {
   it.each(Object.keys(HINDRANCES))('%s', async (name) => {
     const room = await enter();
     const written = await back(room);
+
     await HINDRANCES[name]!.start(room);
     await written();
     await settle();
@@ -138,6 +144,7 @@ describe('in pairs: the end of one of them is not enough', () => {
   ])('%s ends first, then %s', async (first, second) => {
     const room = await enter();
     const written = await back(room);
+
     await HINDRANCES[first]!.start(room);
     await HINDRANCES[second]!.start(room);
     await written();
@@ -155,6 +162,7 @@ describe('the end that got lost does not hold the window for ever', () => {
   it('the release never came: the first move without buttons', async () => {
     const room = await enter();
     const written = await back(room);
+
     down();
     await written();
     await pause(1500);
@@ -168,6 +176,7 @@ describe('the end that got lost does not hold the window for ever', () => {
   it('the end of the drag never came: the first move without buttons', async () => {
     const room = await enter();
     const written = await back(room);
+
     fireEvent.dragStart(screen.getAllByTestId('palette-item')[0]!, CARRIED);
     await written();
     await settle();
@@ -178,6 +187,7 @@ describe('the end that got lost does not hold the window for ever', () => {
   it('the browser window lost the focus and got it back: the field holds on', async () => {
     const room = await enter();
     const written = await back(room);
+
     await HINDRANCES['the name field of a schema']!.start(room);
     await written();
     fireEvent.blur(window);
@@ -193,6 +203,7 @@ describe('the end that got lost does not hold the window for ever', () => {
 it('typing: a composition and a held key; nothing of the text is lost', async () => {
   const room = await enter();
   const written = await back(room);
+
   await HINDRANCES['the name field of a schema']!.start(room);
   await room.user.clear(nameField());
   fireEvent.compositionStart(nameField());
@@ -202,11 +213,13 @@ it('typing: a composition and a held key; nothing of the text is lost', async ()
   fireEvent.compositionEnd(nameField());
   expect(nameField().value).toBe('にほ');
   await escape(room);
+
   // a key held on the page: the repeats go on for a second
   for (let i = 0; i < 20; i += 1) {
     fireEvent.keyDown(document.body, { key: 'Enter', repeat: true });
     await pause(50);
   }
+
   expect(room.seen.windows).toEqual([]);
   await comes();
 });
@@ -214,9 +227,11 @@ it('typing: a composition and a held key; nothing of the text is lost', async ()
 describe('a switch, a creation and a deletion under way', () => {
   it('the read of Y is held', async () => {
     const room = await enter();
+
     await takeOut(room.w, X);
     const gate = hold(room.tap, 'readText', 'y.json');
     const x = move();
+
     await room.user.click(opener('Оплата'));
     await placed(room.w, X.file, x);
     await waitFor(() => expect(gate.reached()).toBe(true));
@@ -229,9 +244,11 @@ describe('a switch, a creation and a deletion under way', () => {
   it('the deletion of Z is held', async () => {
     const room = await enter();
     const written = await back(room);
+
     await HINDRANCES['the question about Z']!.start(room);
     await written();
     const gate = hold(room.tap, 'writeText', 'project.json');
+
     click(screen.getByRole('button', { name: 'Удалить' }));
     await waitFor(() => expect(gate.reached()).toBe(true));
     await settle();
@@ -244,12 +261,15 @@ describe('a switch, a creation and a deletion under way', () => {
 
 it('a hindrance that begins while the disk is asked about the contracts is waited for as well', async () => {
   const room = await enter();
+
   await takeOut(room.w, X);
   const x = move();
+
   down();
   await placed(room.w, X.file, x);
   await is('saved');
   const gate = hold(room.tap, 'exists', XC);
+
   up();
   await waitFor(() => expect(gate.reached()).toBe(true), { timeout: 3000 });
   down();
@@ -263,6 +283,7 @@ it('a hindrance that begins while the disk is asked about the contracts is waite
 it('the focus on a switch, a checkbox or a button does not hold the window', async () => {
   const room = await enter();
   const written = await back(room);
+
   act(() => screen.getByTestId('autosave-switch').focus());
   await written();
   await comes();

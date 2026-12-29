@@ -13,11 +13,17 @@ const FORMS = {
 
 function flatten(obj: object, prefix = ''): Record<string, unknown> {
   const out: Record<string, unknown> = {};
+
   for (const [k, v] of Object.entries(obj)) {
     const key = prefix ? `${prefix}.${k}` : k;
-    if (v !== null && typeof v === 'object') Object.assign(out, flatten(v, key));
-    else out[key] = v;
+
+    if (v !== null && typeof v === 'object') {
+      Object.assign(out, flatten(v, key));
+    } else {
+      out[key] = v;
+    }
   }
+
   return out;
 }
 
@@ -36,6 +42,7 @@ describe('locales', () => {
       for (const key of ['common.save', 'common.cancel', 'common.delete', 'common.done']) {
         expect(Object.keys(flat[lang]), `${lang}: ${key}`).toContain(key);
       }
+
       expect(bases(lang)).toEqual(expect.arrayContaining(['count.nodes', 'count.edges']));
     }
   });
@@ -63,7 +70,9 @@ describe('locales', () => {
             .map(baseOf),
         ),
       );
+
       expect(pluralBases.size, 'числительные найдены').toBeGreaterThan(0);
+
       for (const base of pluralBases) {
         expect(formsOf(lang, base), `${lang}: ${base}`).toEqual([...FORMS[lang]].sort());
       }
@@ -74,7 +83,10 @@ describe('locales', () => {
     for (const lang of ['en', 'ru', 'uk'] as const) {
       for (const key of Object.keys(flat[lang])) {
         expect(key, lang).toMatch(/^[a-z]+(\.[A-Za-z]+){1,3}(_[a-z]+)?$/);
-        if (PLURAL.test(key)) expect(flat[lang][key], `${lang}: ${key}`).toContain('{{count}}');
+
+        if (PLURAL.test(key)) {
+          expect(flat[lang][key], `${lang}: ${key}`).toContain('{{count}}');
+        }
       }
     }
   });
@@ -84,7 +96,9 @@ describe('locales', () => {
   const SAME_IN_ALL_LANGUAGES = ['projects.appName', 'editor.inspector.id'];
 
   it('исключения из перевода существуют (список не устаревает)', () => {
-    for (const key of SAME_IN_ALL_LANGUAGES) expect(Object.keys(flat.en), key).toContain(key);
+    for (const key of SAME_IN_ALL_LANGUAGES) {
+      expect(Object.keys(flat.en), key).toContain(key);
+    }
   });
 
   // Сравнение по ключам, есть и в en, и в языке: формы числительных ru/uk (_few, _many) в en нет,
@@ -97,6 +111,7 @@ describe('locales', () => {
           flat[lang][key] === flat.en[key] &&
           !SAME_IN_ALL_LANGUAGES.includes(key),
       );
+
       expect(copied).toEqual([]);
     });
 
@@ -105,6 +120,7 @@ describe('locales', () => {
         ([key, value]) =>
           !SAME_IN_ALL_LANGUAGES.includes(key) && !/\p{Script=Cyrillic}/u.test(String(value)),
       );
+
       expect(latinOnly).toEqual([]);
     });
   }
@@ -112,8 +128,10 @@ describe('locales', () => {
   it('uk не копия ru: совпадает с ru меньшая часть значений (общие слова вроде «Назад» бывают)', () => {
     const keys = Object.keys(flat.uk).filter((key) => key in flat.ru);
     const same = keys.filter((key) => flat.uk[key] === flat.ru[key]);
+
     expect(keys.length).toBeGreaterThan(0);
     expect(same.length / keys.length, `совпали: ${same.join(', ')}`).toBeLessThan(0.5);
+
     // Контрольные ключи, где слова в языках различаются.
     for (const key of ['common.save', 'common.cancel', 'common.delete']) {
       expect(flat.uk[key], key).not.toBe(flat.ru[key]);
@@ -159,13 +177,15 @@ const EPIC_KEYS = [
 describe('тексты интерфейса', () => {
   it('каждый ключ Приложения A есть во всех трёх языках', () => {
     for (const lang of ['en', 'ru', 'uk'] as const) {
-      for (const key of EPIC_KEYS)
+      for (const key of EPIC_KEYS) {
         expect(Object.keys(flat[lang]), `${lang}: ${key}`).toContain(key);
+      }
     }
   });
 
   it('en: нет кавычек « и », только “ ”', () => {
     const bad = Object.entries(flat.en).filter(([, v]) => /[«»]/.test(String(v)));
+
     expect(bad.map(([k]) => k)).toEqual([]);
   });
 
@@ -176,6 +196,7 @@ describe('тексты интерфейса', () => {
       const bad = Object.entries(flat[lang]).filter(
         ([k, v]) => k.startsWith('editor.screen.alerts.') && /заметк|нотатк/i.test(String(v)),
       );
+
       expect(bad.map(([k]) => k)).toEqual([]);
       expect(flat[lang]['export.markdown.notes']).toMatch(/^(Заметки|Нотатки)$/);
     });
@@ -187,8 +208,10 @@ describe('тексты интерфейса', () => {
       const hints = Object.entries(flat[lang]).filter(([k]) =>
         /(^|\.)(hint|[a-zA-Z]*Hint)$/.test(k),
       );
+
       expect(hints.length, `${lang}: подсказки найдены`).toBeGreaterThan(8);
       const bad = hints.filter(([, v]) => !String(v).endsWith('.'));
+
       expect(bad.map(([k]) => `${lang}: ${k}`)).toEqual([]);
     }
   });

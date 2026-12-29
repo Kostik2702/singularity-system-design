@@ -102,6 +102,7 @@ const ORDINARY: [string, (one: Window) => Promise<{ ok: boolean }>, string[]][] 
 it.each(ORDINARY)('%s', async (_name, act, expected) => {
   const w = await memoryWorld([A, B]);
   const one = await w.open();
+
   expect((await act(one)).ok).toBe(true);
   expect(calls(w, one)).toEqual(expected);
 });
@@ -126,13 +127,20 @@ it.each<[string, number, (one: Window) => Promise<{ ok: boolean }>, string?]>([
     const run = async (lost: boolean): Promise<string[]> => {
       const w = await memoryWorld([X, Z]);
       const one = await w.open();
-      if (lost) await w.edit((all) => all.filter((e) => e.id !== X.id));
+
+      if (lost) {
+        await w.edit((all) => all.filter((e) => e.id !== X.id));
+      }
+
       expect((await act(one)).ok, label).toBe(true);
       expect((await w.places()).map(([id]) => id)).toContain(X.id);
+
       return calls(w, one).sort();
     };
+
     const [ordinary, lost] = [await run(false), await run(true)];
     const read = 'readBytes schemas/x.json';
+
     expect(lost).toEqual(
       [...ordinary, ...Array<string>(more).fill(read), ...(also ? [also] : [])].sort(),
     );
@@ -144,6 +152,7 @@ it('an entry that stays only in the list costs one read per action, and no more 
   const w = await memoryWorld([X, Z]);
   const one = await w.open();
   const two = await w.open();
+
   ok(await two.drop(X.id));
   ok(await two.create('x'));
   ok(await one.save(Z.id, '1'));

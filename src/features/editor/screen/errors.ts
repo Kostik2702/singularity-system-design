@@ -56,22 +56,34 @@ export function noticeText(t: TFunction, notice: Notice): string {
       return `${t(`editor.screen.alerts.${notice.kind}`)} ${projectErrorText(t, notice.error, 'write')}`;
     case 'deletedFileKept': {
       const { name, path, owner, file } = notice;
+
       return t('editor.screen.alerts.deletedFileKept', { name, path, owner, file });
     }
+
     case 'contractsAside': {
       const { path, dropped, other } = notice;
-      if (other === 'unknown') return t('editor.screen.alerts.contractsAsideOther', { path });
-      if (other) return t('editor.screen.alerts.contractsAsideOwner', { path, ...other });
+
+      if (other === 'unknown') {
+        return t('editor.screen.alerts.contractsAsideOther', { path });
+      }
+
+      if (other) {
+        return t('editor.screen.alerts.contractsAsideOwner', { path, ...other });
+      }
+
       return t(`editor.screen.alerts.${dropped ? 'contractsAsideDropped' : 'contractsAside'}`, {
         path,
       });
     }
+
     case 'contractsStartedOver': {
       const { path, other } = notice;
+
       return other
         ? t('editor.screen.alerts.contractsStartedOverOwner', { path, ...other })
         : t('editor.screen.alerts.contractsStartedOver', { path });
     }
+
     case 'reverseBlocked':
       return t('editor.screen.alerts.reverseBlocked', { path: notice.path });
     case 'reverseNewerVersion':
@@ -103,6 +115,7 @@ export function noticeText(t: TFunction, notice: Notice): string {
 /** The text for a failed write of the schema (status `error` of the persistence). */
 export function saveErrorText(t: TFunction, error: Error | null): string {
   const reason = errorReason(t, error);
+
   return `${t('editor.screen.alerts.save')}${reason === '' ? '' : ` ${reason}`}`;
 }
 
@@ -110,8 +123,10 @@ export function saveErrorText(t: TFunction, error: Error | null): string {
 function corruptReasonOf(
   first: NonNullable<ProjectError['formatErrors']>[number],
 ): CorruptReason | undefined {
-  if (first.code === 'invalid_json')
+  if (first.code === 'invalid_json') {
     return first.line === undefined ? undefined : { kind: 'json', line: first.line };
+  }
+
   return { kind: 'shape', at: first.path ?? '' };
 }
 
@@ -136,17 +151,21 @@ export function contractsBlockOf(error: ProjectError, project: Project): Contrac
       } as const;
       // a shared contracts file gets its own text, which names the schema file of the owner; none found - the old text
       const ownerFile = error.ownerFile ?? owner?.file;
+
       return error.clash === 'contracts' && ownerFile !== undefined
         ? { ...conflict, clash: 'contracts', ownerFile }
         : conflict;
     }
+
     case 'corrupt': {
       const first = error.formatErrors?.[0];
       const reason = first === undefined ? undefined : corruptReasonOf(first);
+
       return reason === undefined
         ? { code: 'corrupt', path: error.path }
         : { code: 'corrupt', path: error.path, reason };
     }
+
     case 'newer_version':
       return { code: 'newer_version', path: error.path };
     case 'schema_not_found':

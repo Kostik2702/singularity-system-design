@@ -66,14 +66,18 @@ export function FlowEdge({
   );
   const members = useSyncExternalStore(watchLanes, () => {
     laneAssignments(edgesStore.getState().edges);
+
     return laneMembers(id);
   });
   // the names of a group are put apart by how high each is; an edge alone reads and subscribes to nothing
   const heights = labelHeightsOf(edgesStore);
   const nameHeights = useLabelHeights(heights, members);
   const hasName = (data?.label ?? '') !== '';
+
   useEffect(() => {
-    if (!hasName) heights.drop(id);
+    if (!hasName) {
+      heights.drop(id);
+    }
   }, [heights, id, hasName]);
   useEffect(() => () => heights.drop(id), [heights, id]);
   const source: PathAnchor = { x: sourceX, y: sourceY, side: sourcePosition };
@@ -86,6 +90,7 @@ export function FlowEdge({
   const [path, labelX, labelY, corners] = useMemo(() => {
     const from: PathAnchor = { x: sourceX, y: sourceY, side: sourcePosition };
     const to: PathAnchor = { x: targetX, y: targetY, side: targetPosition };
+
     if (bends === undefined || bends.length === 0) {
       const [d, x, y] = getSmoothStepPath({
         sourceX,
@@ -96,9 +101,14 @@ export function FlowEdge({
         targetPosition,
         borderRadius: EDGE_CORNER_RADIUS,
       });
-      if (lane !== undefined) return laned(from, to, lane, d, parseHeights(nameHeights));
+
+      if (lane !== undefined) {
+        return laned(from, to, lane, d, parseHeights(nameHeights));
+      }
+
       return [d, x, y, smoothStepCorners(from, to)] as const;
     }
+
     return bent(from, to, bends, plain);
   }, [
     sourceX,
@@ -125,16 +135,24 @@ export function FlowEdge({
     [heights, id],
   );
   const addBendAt = (at: Point) => {
-    if (send === null) return;
+    if (send === null) {
+      return;
+    }
+
     const next = insertedWaypoints(source, target, bends ?? [], at);
-    if (next !== null) send({ type: SCHEMA_COMMAND.setEdgeWaypoints, id, waypoints: next });
+
+    if (next !== null) {
+      send({ type: SCHEMA_COMMAND.setEdgeWaypoints, id, waypoints: next });
+    }
   };
+
   const addBend = (event: MouseEvent) =>
     addBendAt(screenToFlowPosition({ x: event.clientX, y: event.clientY }, { snapToGrid: false }));
   const label: LabelBox | null =
     labelSize === null || (data?.label ?? '') === ''
       ? null
       : { x: labelX, y: labelY, ...labelSize };
+
   return (
     <>
       <g onDoubleClick={editable ? addBend : undefined}>
@@ -189,11 +207,13 @@ function laned(
     EDGE_CORNER_RADIUS,
     nameHeights,
   );
+
   return [path ?? d, labelX, labelY, points] as const;
 }
 
 function bent(source: PathAnchor, target: PathAnchor, bends: readonly Point[], plain: boolean) {
   const draw = plain ? plainPath : orthogonalPath;
   const { path, labelX, labelY, points } = draw(source, target, bends, EDGE_CORNER_RADIUS);
+
   return [path, labelX, labelY, points] as const;
 }

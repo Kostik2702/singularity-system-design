@@ -178,6 +178,7 @@ it('leaves no map in the built code', async () => {
   })) as Rolldown.RolldownOutput;
 
   const [chunk] = output.output;
+
   expect(chunk.code).toContain('"addNode"');
   expect(chunk.code).not.toContain('updateNode');
 });

@@ -58,6 +58,7 @@ async function exported(edges: Edges): Promise<string[]> {
   let project = unwrap(await createProject(storage, '/p', 'Shop'));
   const schemas: SchemaFile[] = [];
   const texts: string[] = [];
+
   for (const name of ['Orders', 'Store']) {
     const added = unwrap(await createSchema(storage, project, name));
     const schema: SchemaFile = {
@@ -69,13 +70,16 @@ async function exported(edges: Edges): Promise<string[]> {
         edges: {},
       },
     };
+
     project = unwrap(await saveSchema(storage, added.project, schema));
     schemas.push(schema);
     texts.push(JSON.stringify({ formatVersion: 1, schemaId: schema.id, edges }));
   }
+
   for (const [i, entry] of project.manifest.schemas.entries()) {
     storage.putFile(`${project.dir}/${contractsFileOf(entry.file)}`, texts[i]!);
   }
+
   const written = await runExport({
     storage,
     project,
@@ -90,11 +94,14 @@ async function exported(edges: Edges): Promise<string[]> {
   const [open, closed] = await Promise.all(
     written.slice(0, 2).map(async (path) => {
       const text = await storage.readText(path);
+
       return text.slice(text.indexOf('## Контракты')).trimEnd().split('\n\n');
     }),
   );
+
   expect(open![0]).toBe('## Контракты');
   expect(closed).toEqual(open);
+
   return open!;
 }
 
@@ -102,11 +109,14 @@ async function exported(edges: Edges): Promise<string[]> {
 function under(blocks: string[], heading: string): string[] {
   const level = `${heading.split(' ')[0]!} `;
   const at = blocks.findIndex((b) => b.startsWith(heading));
+
   expect(at, `no heading ${heading}`).toBeGreaterThanOrEqual(0);
   const rest = blocks.slice(at + 1);
   const end = rest.findIndex((b) => b.startsWith(level) || b.startsWith('### '));
+
   return end < 0 ? rest : rest.slice(0, end);
 }
+
 const onLogin = async (...contracts: unknown[]) =>
   under(await exported({ login: contracts }), '### Web App');
 const onPub = (blocks: string[]) => under(blocks, '### Order Service');
@@ -145,6 +155,7 @@ describe('SSD-806: a contract of an edge', () => {
     const blocks = await onLogin(
       soap({ description: 'Вход *старый* | до 2027\n\nВторой абзац', responsibility: RESP }),
     );
+
     expect(blocks).toEqual([
       HEAD,
       '**Описание**',
@@ -163,6 +174,7 @@ describe('SSD-806: a contract of an edge', () => {
     const parts = { description: 'Текст', responsibility: RESP };
     const query = [{ id: 'f', name: 'page', type: 'int' }];
     const blocks = await onLogin(http({ ...parts, query, example: '{"a":1}', ...damage }));
+
     expect(blocks).toEqual([
       '#### Вход (незнакомая форма)',
       '**Описание**',
@@ -181,10 +193,12 @@ describe('SSD-806: a contract of an edge', () => {
   ])('S-3: the description %j is printed as in a known form', async (description, expected) => {
     const blocks = await onLogin(soap({ description }), http({ description }));
     const second = blocks.indexOf('#### Вход');
+
     expect(second).toBeGreaterThan(0);
     expect(blocks.slice(0, second)).toEqual([HEAD, ...expected]);
     const known = blocks.slice(second);
     const at = known.indexOf('**Описание**');
+
     expect(at < 0 ? [] : known.slice(at)).toEqual(expected);
   });
 
@@ -195,6 +209,7 @@ describe('SSD-806: a contract of an edge', () => {
     ['no key', {}, []],
   ])('S-4: the responsibility of a side with a text: %s', async (_, extra, sides) => {
     const blocks = await onLogin(soap({ description: 'Есть', ...extra }));
+
     expect(blocks).toEqual([
       HEAD,
       '**Описание**',
@@ -205,6 +220,7 @@ describe('SSD-806: a contract of an edge', () => {
 
   const TEXT = ['**Описание**', 'Есть'];
   const AUTH = RESP_BLOCKS.slice(2);
+
   it.each<[string, Raw, string[]]>([
     ...[404, true, null, ['a'], { a: 1 }].map((description): [string, Raw, string[]] => [
       `description ${JSON.stringify(description)}`,
@@ -221,6 +237,7 @@ describe('SSD-806: a contract of an edge', () => {
     ['title 5', { title: 5 }, [NEW, ...TEXT, ...RESP_BLOCKS]],
   ])('S-5: a part of a wrong type is skipped alone: %s', async (_, extra, expected) => {
     const blocks = await onLogin(soap({ description: 'Есть', responsibility: RESP, ...extra }));
+
     expect(blocks).toEqual(expected);
   });
 
@@ -242,6 +259,7 @@ describe('SSD-806: a contract of an edge', () => {
         '**Ответственность: Auth Service (поставщик)**',
         'Ограничивает попытки',
       ];
+
       expect(blocks).toEqual([...printed('Первый'), NEW, ...printed('Третий')]);
     },
   );
@@ -258,6 +276,7 @@ describe('SSD-806: a contract of an edge', () => {
   ])('S-7: %s changes nothing', async (_, extra) => {
     const special = JSON.parse(extra) as Raw;
     const contract = soap({ description: 'Есть', responsibility: RESP, ...special });
+
     expect(await onLogin(contract)).toEqual([HEAD, ...TEXT, ...RESP_BLOCKS]);
   });
 
@@ -300,6 +319,7 @@ describe('SSD-806: a message of a queue', () => {
       pub: [msg({ payload, responsibility: { from: 'Шлёт один раз' } })],
       sub: [msg({ id: 'm2', payload, responsibility: { to: 'Не теряет' } })],
     });
+
     expect(onPub(blocks)).toEqual([
       `- публикует ${LINK}`,
       '**Ответственность: Order Service (публикует)**',
@@ -318,6 +338,7 @@ describe('SSD-806: a message of a queue', () => {
       pub: [msg({ responsibility: { from: 'Шлёт один раз' } })],
       sub: [msg({ id: 'm2', responsibility: { from: 'Хранит семь дней', to: 5 } })],
     });
+
     expect(onPub(blocks)).toEqual([
       '- публикует [`OrderCreated`](#msg-q-m1)',
       '**Ответственность: Order Service (публикует)**',
@@ -339,6 +360,7 @@ describe('SSD-806: a message of a queue', () => {
         msg({ id: 'c', name: 'C' }),
       ],
     });
+
     expect(onPub(blocks)).toEqual([
       '- публикует [`A`](#msg-q-a)\n- публикует [Сообщение без имени](#msg-q-b) (незнакомая форма)',
       '**Ответственность: Order Service (публикует)**',
@@ -348,6 +370,7 @@ describe('SSD-806: a message of a queue', () => {
   });
 
   const BAD = { responsibility: 5 };
+
   it.each<[string, Raw, Raw, string[]]>([
     ['the first is damaged', BAD, {}, WHOLE],
     ['the second is damaged', {}, BAD, WHOLE],
@@ -356,8 +379,10 @@ describe('SSD-806: a message of a queue', () => {
     // the anchor is of the first copy (m1) whichever copy the message is described from
     for (const id of ['m2', 'm1']) {
       const blocks = await exported({ pub: [msg(first)], sub: [msg({ id, ...second })] });
+
       expect(onQueue(blocks)).toEqual(expected);
       const line = (raw: Raw) => (raw === BAD ? LINK : '[`OrderCreated`](#msg-q-m1)');
+
       expect(onPub(blocks)).toEqual([`- публикует ${line(first)}`]);
       expect(onSub(blocks)).toEqual([`- читает ${line(second)}`]);
     }
@@ -365,6 +390,7 @@ describe('SSD-806: a message of a queue', () => {
 
   it('S-12: two copies of one id on one edge, the first is damaged', async () => {
     const blocks = await exported({ pub: [msg(BAD), msg()], sub: [msg({ id: 'm2' })] });
+
     expect(onPub(blocks)).toEqual([
       `- публикует ${LINK}\n- публикует [\`OrderCreated\`](#msg-q-m1)`,
     ]);
@@ -374,6 +400,7 @@ describe('SSD-806: a message of a queue', () => {
   it('a damaged message with another content is a message of its own with its own anchor', async () => {
     const blocks = await exported({ pub: [msg({ payload: 'поля' })], sub: [msg()] });
     const conflict = '(то же имя и канал, другое содержимое)';
+
     expect(onPub(blocks)).toEqual([`- публикует ${LINK}`]);
     expect(onSub(blocks)).toEqual(['- читает [`OrderCreated`](#msg-q-m1-2)']);
     expect(onQueue(blocks)).toEqual([
@@ -394,6 +421,7 @@ describe('SSD-806: a message of a queue', () => {
   ])('G-7: %s: printed on the edge without a role', async (_, damage) => {
     const responsibility = { from: 'Шлёт', to: 'Хранит' };
     const blocks = await exported({ pub: [msg({ responsibility, ...damage })] });
+
     expect(onPub(blocks)).toEqual([
       '#### Заказ создан (незнакомая форма)',
       ...ABOUT,

@@ -35,19 +35,27 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
   const apply = async (patch: Partial<Settings>, failure: SettingsError) => {
     setError(null);
     const result = await updateSettings(patch);
-    if (!result.ok) setError(failure);
+
+    if (!result.ok) {
+      setError(failure);
+    }
   };
 
   const changeFolder = async () => {
     setError(null);
-    if (await pickFolder()) setError('common.changeFolderFailed');
+
+    if (await pickFolder()) {
+      setError('common.changeFolderFailed');
+    }
   };
 
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (!next) onClose();
+        if (!next) {
+          onClose();
+        }
       }}
       title={t('settings.title')}
       size="lg"
@@ -68,7 +76,9 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
           options={LANGUAGES.map((code) => ({ value: code, label: LANGUAGE_NAMES[code] }))}
           value={shownLanguage}
           onValueChange={(value) => {
-            if (isLanguage(value)) void apply({ language: value }, 'settings.saveFailed');
+            if (isLanguage(value)) {
+              void apply({ language: value }, 'settings.saveFailed');
+            }
           }}
         />
         <div className={`${labelledRowClass} items-center`}>

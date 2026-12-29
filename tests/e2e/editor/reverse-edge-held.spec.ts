@@ -27,6 +27,7 @@ async function expectHeld(el: Locator): Promise<void> {
   expect(await el.getAttribute('aria-description')).toBeNull();
   expect(await opacity(el)).toBe('0.5');
 }
+
 async function expectFree(el: Locator): Promise<void> {
   await expect(el).not.toHaveAttribute('aria-disabled', /.*/, { timeout: 20_000 });
   await expect(el).toBeEnabled();
@@ -63,6 +64,7 @@ async function tipOf(page: Page, el: Locator): Promise<string | null> {
   await expect(page.getByRole('tooltip')).toHaveCount(0);
   await el.hover();
   await expect(page.getByRole('tooltip')).toHaveCount(1);
+
   return page.getByRole('tooltip').textContent();
 }
 
@@ -73,13 +75,19 @@ test.describe('SSD-770: кнопки истории, пока разворот �
     await openWithSteps(page);
     const both = [undoBtn(page), redoBtn(page)];
     const before: unknown[] = [];
-    for (const el of both) before.push([await names(el), await tipOf(page, el)]);
+
+    for (const el of both) {
+      before.push([await names(el), await tipOf(page, el)]);
+    }
+
     await reverseSlowly(page, 6000);
     const during: unknown[] = [];
+
     for (const el of both) {
       await expectHeld(el);
       during.push([await names(el), await tipOf(page, el)]);
     }
+
     await expect(reverseBtn(page)).toHaveAttribute('aria-busy', 'true'); // всё снято во время ожидания
     expect(during).toEqual(before);
     await expect(undoBtn(page)).toHaveAccessibleName('Undo');
@@ -107,12 +115,14 @@ test.describe('SSD-770: кнопки истории, пока разворот �
       const press = async () => {
         if (way === 'мышь') {
           const box = (await el.boundingBox())!;
+
           await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
         } else {
           await el.focus();
           await page.keyboard.press(way);
         }
       };
+
       await reverseSlowly(page, 3000);
       await expectHeld(el);
       // после КАЖДОГО нажатия: прошедшие «отменить» и «повторить» гасят друг друга, и проверка в конце это не видит
@@ -123,6 +133,7 @@ test.describe('SSD-770: кнопки истории, пока разворот �
         await expect(page.getByRole('alert')).toHaveCount(0);
         await expect(page.getByRole('status').filter({ hasText: /Undone|Redone/ })).toHaveCount(0);
       };
+
       await press();
       await expectStill();
       await page.keyboard.press('ControlOrMeta+z');
@@ -144,10 +155,12 @@ test.describe('SSD-770: кнопки истории, пока разворот �
     await openWithSteps(page);
     await reverseSlowly(page, 4000);
     let reached = false;
+
     for (let i = 0; i < 80 && !reached; i += 1) {
       await page.keyboard.press('Tab');
       reached = await focused(undoBtn(page));
     }
+
     expect(reached, 'Tab дошёл до «Отменить»').toBe(true);
     await expectHeld(undoBtn(page));
     // ни одного ухода фокуса до конца ожидания и после него
@@ -169,6 +182,7 @@ test.describe('SSD-770: кнопки истории, пока разворот �
     let fail!: () => void;
     const gate = new Promise<void>((resolve) => (fail = resolve));
     let asked = 0;
+
     await page.route(/\/session-contracts\.ts(\?|$)/, async (route) => {
       asked += 1;
       await gate;
@@ -194,10 +208,12 @@ test.describe('SSD-770: кнопки истории, пока разворот �
     await expectState(page, 'dirty');
     await reverseSlowly(page, 4000);
     await expectHeld(undoBtn(page));
+
     for (const id of ['btn-save', 'btn-export', 'btn-settings', 'btn-back']) {
       await expect(tid(page, id)).toBeEnabled();
       await expect(tid(page, id)).not.toHaveAttribute('aria-disabled', /.*/);
     }
+
     await tid(page, 'btn-save').click();
     await expectState(page, 'saving');
     await tid(page, 'btn-export').click();
@@ -219,16 +235,19 @@ test.describe('SSD-770: кнопки истории, пока разворот �
       await expectHeld(redoBtn(page));
       // те же правила, что в reverse-edge.spec.ts (R7); его исключение для contracts-entry здесь не нужно
       const result = await new AxeBuilder({ page }).include('header').analyze();
+
       await expect(reverseBtn(page)).toHaveAttribute('aria-busy', 'true'); // проверено во время ожидания
       expect(result.violations.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
       // контроль: правила видели обе приглушённые кнопки
       const seen = [...result.passes, ...result.incomplete].flatMap((r) =>
         r.nodes.map((n) => n.html),
       );
-      for (const id of ['btn-undo', 'btn-redo'])
+
+      for (const id of ['btn-undo', 'btn-redo']) {
         expect(
           seen.some((h) => h.includes(`data-testid="${id}"`) && h.includes('aria-disabled="true"')),
         ).toBe(true);
+      }
     });
   }
 });

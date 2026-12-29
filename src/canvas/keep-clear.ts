@@ -41,20 +41,29 @@ export function keepClear(
   const maxX = Math.min(floorToGrid(view.right - SNAP_STEP - NODE_WIDTH), SHEET_LAST);
   const minY = Math.max(ceilToGrid(view.top + SNAP_STEP), -SHEET_LAST);
   const maxY = Math.min(floorToGrid(view.bottom - SNAP_STEP - height), SHEET_LAST);
-  if (minX > maxX || minY > maxY) return start;
+
+  if (minX > maxX || minY > maxY) {
+    return start;
+  }
 
   const base = {
     x: Math.min(Math.max(start.x, minX), maxX),
     y: Math.min(Math.max(start.y, minY), maxY),
   };
-  if (stamp === null) return base;
+
+  if (stamp === null) {
+    return base;
+  }
 
   const hitsStamp = (at: Point) =>
     at.x < stamp.right + SNAP_STEP &&
     at.x + NODE_WIDTH > stamp.left - SNAP_STEP &&
     at.y < stamp.bottom + SNAP_STEP &&
     at.y + height > stamp.top - SNAP_STEP;
-  if (!hitsStamp(base)) return base;
+
+  if (!hitsStamp(base)) {
+    return base;
+  }
 
   const sides: Point[] = [
     { x: floorToGrid(stamp.left - SNAP_STEP - NODE_WIDTH), y: base.y },
@@ -64,15 +73,22 @@ export function keepClear(
   ];
   let best: Point | null = null;
   let bestShift = Infinity;
+
   for (const side of sides) {
     const inside = side.x >= minX && side.x <= maxX && side.y >= minY && side.y <= maxY;
-    if (!inside || hitsStamp(side)) continue;
+
+    if (!inside || hitsStamp(side)) {
+      continue;
+    }
+
     const shift = Math.hypot(side.x - base.x, side.y - base.y);
+
     if (shift < bestShift) {
       best = side;
       bestShift = shift;
     }
   }
+
   return best ?? start;
 }
 
@@ -80,6 +96,7 @@ function sheetRect(element: Element, toSheet: (screen: Point) => Point): SheetRe
   const box = element.getBoundingClientRect();
   const topLeft = toSheet({ x: box.left, y: box.top });
   const bottomRight = toSheet({ x: box.right, y: box.bottom });
+
   return { left: topLeft.x, top: topLeft.y, right: bottomRight.x, bottom: bottomRight.y };
 }
 
@@ -94,8 +111,12 @@ export function placeClear(
   stamp: Element | null,
   toSheet: (screen: Point) => Point,
 ): CornerAt {
-  if (view === null) return nodeCornerAt;
+  if (view === null) {
+    return nodeCornerAt;
+  }
+
   const seen = sheetRect(view, toSheet);
   const over = stamp && sheetRect(stamp, toSheet);
+
   return (center, typeKey) => keepClear(center, typeKey, seen, over);
 }

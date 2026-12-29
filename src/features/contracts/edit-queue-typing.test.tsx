@@ -38,6 +38,7 @@ function queueStore(e1: Contract[], e2: Contract[]) {
 
 async function openDetail(user: ReturnType<typeof userEvent.setup>) {
   const rows = await screen.findAllByTestId('contract-row');
+
   await user.click(rowButton(rows[0]!));
   await user.click(await screen.findByRole('button', { name: 'Edit' }));
 }
@@ -52,6 +53,7 @@ describe('SSD-578: описание сообщения очереди слива
       [message('m1', { description: 'Order created' })],
       [message('m2', { description: 'Order' })],
     );
+
     mount(store, { kind: 'edge', edgeId: 'e1' });
     await openDetail(user);
     await user.clear(behavior());
@@ -74,6 +76,7 @@ describe('SSD-578: описание сообщения очереди слива
       [message('m1', { description: 'Order created' })],
       [message('m2', { description: 'Order' })],
     );
+
     mount(store, { kind: 'edge', edgeId: 'e1' });
     await openDetail(user);
     await user.clear(behavior());
@@ -92,6 +95,7 @@ describe('SSD-578: описание сообщения очереди слива
   it('набранное не теряется: переход «К списку» и Ctrl+S вносят текст', async () => {
     const user = userEvent.setup();
     const store = queueStore([message('m1', { description: 'A' })], []);
+
     mount(store, { kind: 'edge', edgeId: 'e1' });
     await openDetail(user);
     await user.type(behavior(), 'B');
@@ -107,6 +111,7 @@ describe('SSD-578: описание сообщения очереди слива
   it('закрытие окна вносит набранное; повторный сброс ничего не пишет заново', async () => {
     const user = userEvent.setup();
     const store = queueStore([message('m1', { description: 'A' })], []);
+
     mount(store, { kind: 'edge', edgeId: 'e1' });
     await openDetail(user);
     await user.type(behavior(), 'B');
@@ -122,6 +127,7 @@ describe('SSD-578: описание сообщения очереди слива
   it('поле исчезает без blur (вид размонтирован): набранное вносится', async () => {
     const user = userEvent.setup();
     const store = queueStore([message('m1', { description: 'A' })], []);
+
     mount(store, { kind: 'edge', edgeId: 'e1' });
     await openDetail(user);
     await user.type(behavior(), 'B');
@@ -136,11 +142,13 @@ describe('SSD-578: описание сообщения очереди слива
       [message('m1', { payload: [{ id: 'p1', name: 'orderId', type: 'string' }] })],
       [],
     );
+
     mount(store, { kind: 'edge', edgeId: 'e1' });
     await openDetail(user);
     const name = screen
       .getAllByLabelText('Field')
       .find((el) => el.hasAttribute('data-field-name'))!;
+
     await user.type(name, 'X');
     expect(list(store, 'e1')[0]!['payload']).toEqual([
       { id: 'p1', name: 'orderId', type: 'string' },
@@ -158,6 +166,7 @@ describe('SSD-578: описание сообщения очереди слива
       [edge('e1', 'http', 'a', 'b')],
       { e1: [http('c1', { title: 'One' })] },
     );
+
     mount(store, { kind: 'edge', edgeId: 'e1' });
     await openDetail(user);
     await user.type(screen.getByLabelText('Behavior'), 'xy');

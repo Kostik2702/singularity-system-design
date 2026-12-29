@@ -20,13 +20,16 @@ vi.mock('../../src/export/image', () => {
         .map((p) => p.getAttribute('d') ?? '')
         .filter((d) => d !== ''),
     );
+
   return {
     exportElementToPng: vi.fn(async (sheet: HTMLElement) => {
       read(sheet);
+
       return new Uint8Array([1]);
     }),
     exportElementToSvg: vi.fn(async (sheet: HTMLElement) => {
       read(sheet);
+
       return '<svg/>';
     }),
   };
@@ -46,14 +49,17 @@ const stamp = { projectName: 'P', index: 1, total: 1, modified: '2026-01-01T00:0
 
 function withBends(edgeId: string, waypoints: { x: number; y: number }[]): SchemaFile {
   const schema = sampleSchema();
+
   schema.edges[0]!.id = edgeId;
   schema.layout.edges = { [edgeId]: { waypoints } };
+
   return schema;
 }
 
 /** The ends of the line as the sheet put them: the first and the last point of the plain path. */
 function ends(d: string): { source: { x: number; y: number }; target: { x: number; y: number } } {
   const nums = d.match(/-?\d+(\.\d+)?/g)!.map(Number);
+
   return {
     source: { x: nums[0]!, y: nums[1]! },
     target: { x: nums[nums.length - 2]!, y: nums[nums.length - 1]! },
@@ -67,8 +73,10 @@ describe('Экспорт: связь с изломами в картинке', (
         { x: 900, y: -300 },
         { x: 900, y: 400 },
       ];
+
       await domSheetRenderer[format]({ schema: withBends('e_1', []), stamp });
       const plain = drawn[0]![0]!;
+
       drawn.length = 0;
       await domSheetRenderer[format]({ schema: withBends('e_1', bends), stamp });
       const [d] = drawn[0]!;
@@ -79,6 +87,7 @@ describe('Экспорт: связь с изломами в картинке', (
         bends,
         EDGE_CORNER_RADIUS,
       );
+
       expect(d).toBe(expected.path);
       expect(d).not.toBe(plain);
       expect(expected.points.some((p) => p.x === 900 && p.y === -300)).toBe(true);
@@ -87,6 +96,7 @@ describe('Экспорт: связь с изломами в картинке', (
 
   it('идентификатор связи constructor: изломы читаются, путь тот же', async () => {
     const bends = [{ x: 900, y: -300 }];
+
     await domSheetRenderer.svg({ schema: withBends('constructor', bends), stamp });
     // the bend is read: the line passes through it (UX-02 P4). Since UX-02 the line through this bend
     // is a detour round the target, so the point is a rounded corner (`Q 900 -300`), not the sharp
@@ -96,6 +106,7 @@ describe('Экспорт: связь с изломами в картинке', (
 
   it('связь без записи раскладки рисуется обычной ломаной, без ошибки', async () => {
     const schema = sampleSchema();
+
     schema.layout.edges = {};
     await domSheetRenderer.png({ schema, stamp });
     expect(drawn[0]!.length).toBeGreaterThan(0);
@@ -104,6 +115,7 @@ describe('Экспорт: связь с изломами в картинке', (
 
   it('пустая схема: экспорт без ошибки', async () => {
     const schema = sampleSchema();
+
     schema.nodes = [];
     schema.edges = [];
     schema.layout = { nodes: {}, edges: { e_1: { waypoints: [{ x: 9, y: 9 }] } } };

@@ -15,6 +15,7 @@ describe('Notice bar', () => {
           msg
         </Notice>,
       );
+
       expect(screen.getByRole(tone === 'danger' ? 'alert' : 'status').textContent).toContain('msg');
       expect(screen.queryByRole(tone === 'danger' ? 'status' : 'alert')).toBeNull();
       unmount();
@@ -28,10 +29,12 @@ describe('Notice bar', () => {
       </Notice>,
     );
     const bar = screen.getByRole('alert');
+
     expect(bar.className).toBe(
       'flex items-center gap-2 border-b border-danger bg-panel px-3 py-1.5 text-body [overflow-wrap:anywhere] text-danger forced-colors:border-l-6',
     );
     const [mark, text, ...rest] = [...bar.children];
+
     expect(mark?.getAttribute('data-icon')).toBe('info');
     expect(mark?.getAttribute('class')?.split(' ')).toEqual(
       expect.arrayContaining(['hidden', 'rotate-180', 'forced-colors:block']),
@@ -60,6 +63,7 @@ describe('Notice bar', () => {
       info: 'info',
       neutral: null,
     };
+
     for (const tone of tones) {
       const { container, unmount } = render(
         <Notice view={view} tone={tone}>
@@ -67,6 +71,7 @@ describe('Notice bar', () => {
         </Notice>,
       );
       const icon = container.querySelector('[data-icon]');
+
       expect(icon?.getAttribute('data-icon') ?? null, `${view}/${tone}`).toBe(expected[tone]);
       unmount();
       const off = render(
@@ -76,6 +81,7 @@ describe('Notice bar', () => {
       );
       // the red bar keeps a mark that shows only in forced colours
       const left = view === 'bar' && tone === 'danger' ? 'svg:not(.hidden)' : 'svg';
+
       expect(off.container.querySelector(left), `${view}/${tone} off`).toBeNull();
       off.unmount();
     }
@@ -88,6 +94,7 @@ describe('Notice bar', () => {
       </Notice>,
     );
     const [triangle, mark] = screen.getByRole('alert').querySelectorAll('svg');
+
     expect(triangle?.getAttribute('data-icon')).toBe('warning');
     expect(triangle?.classList).toContain('forced-colors:hidden');
     expect(mark?.getAttribute('data-icon')).toBe('info');
@@ -101,6 +108,7 @@ describe('Notice bar', () => {
       </Notice>,
     );
     const bar = screen.getByRole('status');
+
     expect(bar.outerHTML).not.toContain('forced-colors');
   });
 
@@ -110,6 +118,7 @@ describe('Notice bar', () => {
         m
       </Notice>,
     );
+
     expect(screen.getByRole('status').querySelector('[data-icon="warning"]')).not.toBeNull();
     rerender(
       <Notice view="bar" tone="info">
@@ -132,6 +141,7 @@ describe('Notice bar', () => {
         m
       </Notice>,
     );
+
     expect(screen.queryByRole('button')).toBeNull();
     rerender(
       <Notice view="bar" tone="danger" onDismiss={onDismiss} dismissLabel="Close">
@@ -151,6 +161,7 @@ describe('Notice inline и panel', () => {
           m
         </Notice>,
       );
+
       expect(container.querySelector('[role]')).toBeNull();
       unmount();
     }
@@ -162,6 +173,7 @@ describe('Notice inline и panel', () => {
         m
       </Notice>,
     );
+
     expect((container.firstElementChild as HTMLElement).className).toContain('bg-accent/8');
     expect(container.querySelector('[data-icon="info"]')).not.toBeNull();
     rerender(
@@ -184,6 +196,7 @@ describe('Notice inline и panel', () => {
       </Notice>,
     );
     const heading = screen.getByRole('heading', { level: 3, name: 'Title' });
+
     expect(heading.getAttribute('tabindex')).toBe('-1');
     expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
     expect(screen.getByText('Body')).toBeTruthy();
@@ -191,6 +204,7 @@ describe('Notice inline и panel', () => {
 
   it('panel без title и actions не рисует пустых обёрток', () => {
     const { container } = render(<Notice view="panel">Body</Notice>);
+
     expect(container.querySelectorAll('div')).toHaveLength(3);
   });
 });

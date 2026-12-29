@@ -27,6 +27,7 @@ async function sheetWithEdges(page: Page) {
   const s = await place(page, 'service', 420, 120, 'Sigma');
   const c = await place(page, 'database', 780, 120, 'Gamma');
   const d = await place(page, 'cache', 60, 420, 'Delta');
+
   await connect(page, a, 'right', s, 'left');
   await expect(edges(page)).toHaveCount(1);
   await connect(page, s, 'right', c, 'left');
@@ -34,6 +35,7 @@ async function sheetWithEdges(page: Page) {
   await connect(page, a, 'bottom', d, 'top');
   await expect(edges(page)).toHaveCount(3);
   await blank(page);
+
   return { a, s, c, d };
 }
 
@@ -53,6 +55,7 @@ test.describe('SSD-212: заметка и связи', () => {
     await expect(rows(page)).toHaveCount(2);
     await blank(page);
     const before = await snapshot(page);
+
     expect(before.edges).toHaveLength(3);
 
     await selectNode(page, sigma);
@@ -84,6 +87,7 @@ test.describe('SSD-212: заметка и связи', () => {
     const sigmaId = (await s.getAttribute('data-node-id'))!;
     const sigma = page.locator(`[data-testid=canvas-node][data-node-id="${sigmaId}"]`);
     const kept = (await edgeIdsOf(page)).length;
+
     expect(kept).toBe(3);
 
     await selectNode(page, sigma);
@@ -104,12 +108,15 @@ test.describe('SSD-212: заметка и связи', () => {
     const a = await place(page, 'client', 60, 120, 'Alpha');
     const n = await place(page, 'note', 480, 120, 'Memo');
     const b = await place(page, 'service', 60, 460, 'Beta');
+
     await expect(nodes(page)).toHaveCount(3);
 
     // к телу заметки: точек соединения у неё нет, жест кончается над её телом
     const box = (await n.boundingBox())!;
+
     await a.hover();
     const handle = (await a.locator('.react-flow__handle-right').first().boundingBox())!;
+
     await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
     await page.mouse.down();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 10 });
@@ -118,8 +125,10 @@ test.describe('SSD-212: заметка и связи', () => {
 
     // контроль: тот же жест к телу сервиса создаёт связь
     const target = (await b.boundingBox())!;
+
     await a.hover();
     const bottom = (await a.locator('.react-flow__handle-bottom').first().boundingBox())!;
+
     await page.mouse.move(bottom.x + bottom.width / 2, bottom.y + bottom.height / 2);
     await page.mouse.down();
     await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 10 });

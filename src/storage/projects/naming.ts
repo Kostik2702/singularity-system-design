@@ -52,10 +52,13 @@ function trimHyphens(text: string): string {
 /** Lowercase latin letters, digits and single hyphens, at most 60 characters; `fallback` when nothing is left. */
 export function slugify(name: string, fallback: string): string {
   let out = '';
+
   for (const char of name.normalize('NFC').toLowerCase()) {
     out += TRANSLITERATION[char] ?? (/[a-z0-9]/.test(char) ? char : '-');
   }
+
   const slug = trimHyphens(trimHyphens(out.replace(/-+/g, '-')).slice(0, MAX_LENGTH));
+
   return slug === '' ? fallback : slug;
 }
 
@@ -72,14 +75,21 @@ export function uniqueName(base: string, extension: string, taken: ReadonlySet<s
     const suffix = n === 1 ? '' : `-${n}`;
     const stem = trimHyphens(base.slice(0, MAX_LENGTH - suffix.length));
     const candidate = `${stem}${suffix}`;
-    if (RESERVED.test(candidate.toLowerCase())) continue;
-    if (!taken.has(`${candidate}${extension}`.toLowerCase())) return candidate;
+
+    if (RESERVED.test(candidate.toLowerCase())) {
+      continue;
+    }
+
+    if (!taken.has(`${candidate}${extension}`.toLowerCase())) {
+      return candidate;
+    }
   }
 }
 
 /** The name as stored, or null when nothing is left after trimming. */
 export function cleanName(name: string): string | null {
   const trimmed = name.trim();
+
   return trimmed === '' ? null : trimmed;
 }
 

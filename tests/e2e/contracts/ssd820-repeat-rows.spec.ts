@@ -24,9 +24,12 @@ const contracts = {
 const FIELDS = ['pub_one', 'pub_two', 'read_one', 'read_two'];
 const expectOnly = async (page: Page, field: string) => {
   const detail = tid(page, 'contract-detail');
+
   await expect(detail).toContainText(field);
-  for (const other of FIELDS.filter((f) => f !== field))
+
+  for (const other of FIELDS.filter((f) => f !== field)) {
     await expect(detail).not.toContainText(other);
+  }
 };
 
 for (const [button, trail, field] of [
@@ -35,16 +38,21 @@ for (const [button, trail, field] of [
 ] as const) {
   test(`S-1, S-2, S-8 повтор id в цепочке: «${button}»`, async ({ page }) => {
     const noise: string[] = [];
+
     page.on('console', (m) => {
-      if (m.type() === 'error') noise.push(m.text());
+      if (m.type() === 'error') {
+        noise.push(m.text());
+      }
     });
     const { cPath } = await openWorld(page, { ...QUEUE_WORLD, contracts });
+
     await startLog(page);
     await clickEdge(page, 'e_oq');
     await clickEdge(page, 'e_qb', 'Shift');
     await tid(page, 'contracts-entry').click();
     await expect(rows(page)).toHaveCount(2);
     const target = (i: number) => rows(page).nth(i).locator('[data-row-key]');
+
     await expect(target(0)).toHaveAccessibleName(/^F1 @ orders/);
     await expect(target(1)).toHaveAccessibleName(/^F2 @ orders, повтор идентификатора/);
     await target(1).click();
@@ -58,6 +66,7 @@ for (const [button, trail, field] of [
     await expect(tid(page, 'contracts-view')).toContainText('2 из 2');
     // файл прежний: просмотр ничего не пишет
     const log = await takeLog(page);
+
     expect(touches(log, cPath).length).toBeGreaterThan(0); // контроль: журнал видит чтение этого файла
     expect(writesTo(log, cPath)).toEqual([]);
     expect(noise.filter((text) => /same key/.test(text))).toEqual([]);

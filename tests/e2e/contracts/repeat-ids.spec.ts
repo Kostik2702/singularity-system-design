@@ -29,6 +29,7 @@ type Raw = Record<string, unknown>;
 const list = (spec: string, make: (id: string, mark: string, i: number) => Raw): Raw[] =>
   spec.split(' ').map((s, i) => {
     const [id, mark] = s.split(':') as [string, string];
+
     return make(id, mark, i);
   });
 const fields = (spec: string) => list(spec, (id, name) => ({ id, name, type: 'string' }));
@@ -37,15 +38,19 @@ const answers = (spec: string) =>
 
 async function openContracts(page: Page, contracts: Raw[]): Promise<{ cPath: string }> {
   const world = await openWorld(page, { ...AUTH_WORLD, contracts: { e_web_auth: contracts } });
+
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
   await expect(rows(page)).toHaveCount(contracts.length);
+
   return world;
 }
+
 const openFirst = async (page: Page) => {
   await rows(page).first().locator('[data-row-key]').click();
   await expect(tid(page, 'contract-detail')).toBeVisible();
 };
+
 const edit = (page: Page) => page.getByRole('button', { name: 'Edit', exact: true }).click();
 
 const KINDS = {
@@ -88,8 +93,12 @@ for (const [kind, { extra, items, label }] of Object.entries(KINDS)) {
         .getByRole('button', { name: /^Delete/ })
         .first()
         .focus();
+
       // первое нажатие и пять автоповторов: повторный down без up браузер получает с `repeat`
-      for (let i = 0; i < 6; i++) await page.keyboard.down('Enter');
+      for (let i = 0; i < 6; i++) {
+        await page.keyboard.down('Enter');
+      }
+
       await page.keyboard.up('Enter');
       await expectOrder(items(page), label, 'BC');
       await blurField(page);
@@ -114,6 +123,7 @@ for (const [was, becomes, focused] of [
     await edit(page);
     const items = KINDS['поля'].items(page);
     const start = was.split(' ').map((s) => s.split(':')[1]!);
+
     await items.nth(start.indexOf('B')).getByRole('button', { name: 'Move up' }).focus();
     await page.keyboard.press('Enter');
     await expectOrder(items, 'Field', becomes);
@@ -123,10 +133,12 @@ for (const [was, becomes, focused] of [
         row: document.activeElement?.closest('tr')?.querySelector('input')?.value,
       }));
     const at = await focus();
+
     expect(at.button).toBe('Move up');
     expect(focused).toContain(at.row);
     const next = [...becomes];
     const place = next.indexOf(at.row!);
+
     next.splice(place - 1, 0, ...next.splice(place, 1));
     await page.keyboard.press('Enter');
     await expectOrder(items, 'Field', next.join(''));
@@ -137,8 +149,11 @@ test('S-20 чтение: переход к следующему контракт
   page,
 }) => {
   const noise: string[] = [];
+
   page.on('console', (m) => {
-    if (m.type() === 'error') noise.push(m.text());
+    if (m.type() === 'error') {
+      noise.push(m.text());
+    }
   });
   await openContracts(page, [
     http('c1', { query: fields('p:nA p:nB q:nD') }),
@@ -149,6 +164,7 @@ test('S-20 чтение: переход к следующему контракт
     (await tid(page, 'contract-detail').locator('tbody tr').allInnerTexts()).map(
       (t) => /n[A-Z]/.exec(t)?.[0],
     );
+
   await expect.poll(names).toEqual(['nA', 'nB', 'nD']);
   await page.getByRole('button', { name: 'Next contract' }).click();
   await expect.poll(names).toEqual(['nE', 'nF']);
@@ -171,12 +187,14 @@ test.describe('S-19 файл с повторами меняется только
   /** Файл в виде, который пишет приложение: правка и обратная правка, затем проект открыт заново. */
   async function inAppForm(page: Page): Promise<{ cPath: string; text: string }> {
     const { cPath } = await openContracts(page, contracts);
+
     await openFirst(page);
     await edit(page);
     await box(editor(page), 'Title').fill('First1');
     await diskText(page, cPath, (t) => t !== null && t.includes('First1'));
     await box(editor(page), 'Title').fill('First');
     const text = await diskText(page, cPath, (t) => t !== null && !t.includes('First1'));
+
     await saved(page);
     await reopenChat(page);
     await selectEdge(page, 'Web App', 'Auth Service');
@@ -185,9 +203,12 @@ test.describe('S-19 файл с повторами меняется только
     await edit(page);
     // контроль: повторы в файле есть, и форма у них та, что пишет приложение
     const edges = (JSON.parse(text!) as { edges: Record<string, Raw[]> }).edges;
+
     expect(edges['e_web_auth']).toEqual(contracts);
+
     return { cPath, text: text! };
   }
+
   const second = (page: Page) => KINDS['карточки'].items(page).nth(1);
   const idsOf = (text: string) => text.match(/"id": "[^"]*"/g);
 
@@ -195,6 +216,7 @@ test.describe('S-19 файл с повторами меняется только
     page,
   }) => {
     const { cPath, text } = await inAppForm(page);
+
     await startLog(page);
     expect(await values(KINDS['карточки'].items(page), 'Description')).toEqual([
       'one',
@@ -202,10 +224,12 @@ test.describe('S-19 файл с повторами меняется только
       'three',
     ]);
     const out = await exportVia(page, 'currentDiagram');
+
     expect(out.error).toBeNull();
     await tid(page, 'btn-back').first().click();
     await expect(tid(page, 'project-row').first()).toBeVisible();
     const log = await takeLog(page);
+
     expect(writesTo(log, cPath)).toEqual([]);
     // контроль: журнал вёлся, выгрузка в нём есть
     expect(log.length).toBeGreaterThan(0);
@@ -216,13 +240,17 @@ test.describe('S-19 файл с повторами меняется только
     page,
   }) => {
     const { cPath, text } = await inAppForm(page);
+
     await box(second(page), 'Description').fill('changed');
     const after = await diskText(page, cPath, (t) => t !== null && t.includes('changed'));
+
     await saved(page);
     const was = text.split('\n');
     const now = after!.split('\n');
+
     expect(now).toHaveLength(was.length);
     const other = now.flatMap((l, i) => (l === was[i] ? [] : [[was[i]!.trim(), l.trim()]]));
+
     expect(other).toEqual([['"description": "two"', '"description": "changed"']]);
     expect(idsOf(after!)).toEqual(idsOf(text));
     await blurField(page);
@@ -232,6 +260,7 @@ test.describe('S-19 файл с повторами меняется только
 
   test('удаление второго ответа переживает закрытие и открытие проекта', async ({ page }) => {
     const { cPath } = await inAppForm(page);
+
     await second(page)
       .getByRole('button', { name: /^Delete response/ })
       .click();
@@ -249,6 +278,7 @@ test.describe('S-19 файл с повторами меняется только
     const file = JSON.parse((await fileText(page, cPath))!) as { edges: Record<string, Raw[]> };
     const [first, ...rest] = contracts;
     const kept = (first!['responses'] as Raw[]).filter((r) => r['description'] !== 'two');
+
     expect(file.edges['e_web_auth']).toEqual([{ ...first, responses: kept }, ...rest]);
   });
 });

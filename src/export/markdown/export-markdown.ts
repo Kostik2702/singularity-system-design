@@ -34,6 +34,7 @@ const TERMINAL = /[.!?…]$/;
 function inline(text: string): string {
   // whole whitespace runs: a pattern with the break between two `\s*` rescans a run from each of its characters
   const flat = text.replace(/\s+/g, (run) => (/[\r\n\u2028\u2029]/.test(run) ? ' ' : run)).trim();
+
   return flat.replace(SPECIAL, '\\$&').replace(/^#/, '\\#');
 }
 
@@ -43,12 +44,22 @@ function sentence(text: string): string {
 }
 
 function stringifyValue(value: unknown): string {
-  if (value === null || value === undefined) return '';
-  if (typeof value === 'string') return value;
+  if (value === null || value === undefined) {
+    return '';
+  }
+
+  if (typeof value === 'string') {
+    return value;
+  }
+
   if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') {
     return String(value);
   }
-  if (Array.isArray(value) ? value.length === 0 : Object.keys(value).length === 0) return '';
+
+  if (Array.isArray(value) ? value.length === 0 : Object.keys(value).length === 0) {
+    return '';
+  }
+
   return unmarkExactNumbers(JSON.stringify(value));
 }
 
@@ -58,18 +69,31 @@ function propSentences(
   fields: readonly { readonly key: string }[],
   labels: MarkdownLabels,
 ): string[] {
-  if (!props) return [];
+  if (!props) {
+    return [];
+  }
+
   const known = new Set(fields.map((f) => f.key));
   const keys = [...fields.map((f) => f.key), ...Object.keys(props).filter((k) => !known.has(k))];
   const out: string[] = [];
+
   for (const key of keys) {
-    if (!Object.hasOwn(props, key)) continue;
+    if (!Object.hasOwn(props, key)) {
+      continue;
+    }
+
     const value = inline(stringifyValue(props[key]));
-    if (value === '') continue;
+
+    if (value === '') {
+      continue;
+    }
+
     const captioned =
       known.has(key) && Object.hasOwn(labels.fields, key) ? labels.fields[key] : undefined;
+
     out.push(sentence(`${captioned ?? inline(key)}: ${value}`));
   }
+
   return out;
 }
 
@@ -80,8 +104,15 @@ function nodeLine(node: SchemaNode, showType: boolean, labels: MarkdownLabels): 
   const head = `- **${displayName(node.name, node.id)}**${showType ? ` (${inline(node.type)})` : ''}`;
   const description = inline(node.description ?? '');
   const props = propSentences(node.props, def.fields, labels);
-  if (description) return `${head} — ${[sentence(description), ...props].join(' ')}`;
-  if (props.length > 0) return `${head}. ${props.join(' ')}`;
+
+  if (description) {
+    return `${head} — ${[sentence(description), ...props].join(' ')}`;
+  }
+
+  if (props.length > 0) {
+    return `${head}. ${props.join(' ')}`;
+  }
+
   return head;
 }
 
@@ -98,6 +129,7 @@ function edgeLine(
   const props = propSentences(edge.props, def.fields, labels);
   const head = `- ${nodeName(edge.from.node)} ${arrow} ${nodeName(edge.to.node)}, ${inline(def.label)}`;
   const first = name ? `${head}: ${sentence(name)}` : `${head}.`;
+
   return [first, ...(description ? [sentence(description)] : []), ...props].join(' ');
 }
 
@@ -134,11 +166,13 @@ export function exportSchemaMarkdown(
   ) {
     throw new Error('exportSchemaMarkdown: contracts need both the document and the renderer');
   }
+
   const names = new Map(schema.nodes.map((n) => [n.id, displayName(n.name, n.id)] as const));
   const isNote = (n: SchemaNode): boolean => !getNodeType(n.type).semantic;
   const nodes = schema.nodes.filter((n) => !isNote(n)).map((n) => nodeLine(n, true, labels));
   const edges = schema.edges.map((e) => edgeLine(e, names, labels));
   const notes = schema.nodes.filter(isNote).map((n) => nodeLine(n, false, labels));
+
   return join([
     [`# ${displayName(schema.name, schema.id)}`],
     section(labels.nodes, nodes),
@@ -152,6 +186,7 @@ export function exportSchemaMarkdown(
 export function schemaFileStem(entry: Pick<ProjectSchemaEntry, 'file'>): string {
   const base = entry.file.split(/[\\/]/).pop() ?? entry.file;
   const dot = base.lastIndexOf('.');
+
   return dot > 0 ? base.slice(0, dot) : base;
 }
 
@@ -173,7 +208,9 @@ export function exportProjectIndexMarkdown(
     const fileName = fileNameOf(entry);
     const text = inline(entry.name) || inline(fileName);
     const target = encodeURIComponent(fileName).replace(/\(/g, '%28').replace(/\)/g, '%29');
+
     return `- [${text}](${target})`;
   });
+
   return join([[`# ${displayName(project.name, project.id)}`], section(labels.schemas, items)]);
 }

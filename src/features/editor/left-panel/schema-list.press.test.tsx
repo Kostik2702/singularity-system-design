@@ -21,7 +21,11 @@ beforeAll(async () => {
   // the document is watched for the pointer from the first session on
   const storage = new MemoryStorage();
   const created = await createProject(storage, '/p', 'Chat');
-  if (!created.ok) throw new Error('setup');
+
+  if (!created.ok) {
+    throw new Error('setup');
+  }
+
   createProjectSession({ storage, initial: created.value, getAutosave: () => true, onLeave() {} });
 });
 afterEach(async () => {
@@ -46,6 +50,7 @@ function show(schemas = SCHEMAS) {
   const view = render(<SchemaList schemas={schemas} {...props} />);
   const rerender = (next: ProjectSchemaEntry[]) =>
     view.rerender(<SchemaList schemas={next} {...props} />);
+
   return { rerender, user: userEvent.setup() };
 }
 
@@ -59,6 +64,7 @@ const pressAway = () =>
 describe('SchemaList under a pressed pointer (SSD-878)', () => {
   it('an emptied field leaves only at the release', async () => {
     const { user } = show();
+
     await user.click(screen.getByTestId('create-schema'));
     await user.clear(screen.getByRole('textbox'));
 
@@ -71,6 +77,7 @@ describe('SchemaList under a pressed pointer (SSD-878)', () => {
 
   it('an emptied field without a press leaves at once', async () => {
     const { user } = show();
+
     await user.click(screen.getByTestId('create-schema'));
     await user.clear(screen.getByRole('textbox'));
     await user.keyboard('{Escape}');
@@ -79,6 +86,7 @@ describe('SchemaList under a pressed pointer (SSD-878)', () => {
 
   it('"+" pressed on an emptied field opens a fresh one that stays', async () => {
     const { user } = show();
+
     await user.click(screen.getByTestId('create-schema'));
     await user.clear(screen.getByRole('textbox'));
 
@@ -90,11 +98,13 @@ describe('SchemaList under a pressed pointer (SSD-878)', () => {
 
   it('the row of the new schema is not drawn while the field is there', async () => {
     const { rerender, user } = show();
+
     await user.click(screen.getByTestId('create-schema'));
     await user.keyboard('{Enter}');
     rerender([...SCHEMAS, entry('sch_new', 'Diagram 3')]);
 
     const drawn = screen.getAllByTestId('schema-item').map((row) => row.className);
+
     expect(drawn.map((name) => name.split(' ').includes('hidden'))).toEqual([false, false, true]);
   });
 });

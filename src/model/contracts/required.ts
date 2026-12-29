@@ -59,18 +59,39 @@ const FIELD_BLOCKS: Record<ContractFormKey, readonly string[]> = {
 
 /** The kind of an item of a list, by the key of the list (a block of fields is `field`). */
 function itemKind(form: ContractFormKey, key: string): PartKind | null {
-  if (FIELD_BLOCKS[form].includes(key)) return 'field';
-  if (key === 'responses' && form === 'http') return 'httpResponse';
-  if (key === 'replies' && form === 'websocket') return 'wsReply';
-  if (key === 'errors') return form === 'grpc' ? 'grpcError' : 'code';
+  if (FIELD_BLOCKS[form].includes(key)) {
+    return 'field';
+  }
+
+  if (key === 'responses' && form === 'http') {
+    return 'httpResponse';
+  }
+
+  if (key === 'replies' && form === 'websocket') {
+    return 'wsReply';
+  }
+
+  if (key === 'errors') {
+    return form === 'grpc' ? 'grpcError' : 'code';
+  }
+
   return null;
 }
 
 /** The kind of an object that is a value of a key (not an item of a list). */
 function objectKind(form: ContractFormKey, key: string): PartKind | null {
-  if (key === 'responsibility') return 'responsibility';
-  if (key === 'message' && form === 'websocket') return 'wsMessage';
-  if ((key === 'request' || key === 'response') && form === 'grpc') return 'grpcPart';
+  if (key === 'responsibility') {
+    return 'responsibility';
+  }
+
+  if (key === 'message' && form === 'websocket') {
+    return 'wsMessage';
+  }
+
+  if ((key === 'request' || key === 'response') && form === 'grpc') {
+    return 'grpcPart';
+  }
+
   return null;
 }
 
@@ -88,25 +109,42 @@ export function requirementOf(
   parent: readonly Step[],
   key: string,
 ): 'text' | 'other' | null {
-  if (!isForm(form)) return null;
+  if (!isForm(form)) {
+    return null;
+  }
+
   let required: readonly string[];
   let notText: readonly string[];
+
   if (parent.length === 0) {
     required = REQUIRED_CONTRACT_KEYS[form];
     notText = REQUIRED_NON_TEXT_CONTRACT_KEYS[form] ?? [];
   } else {
     const last = parent[parent.length - 1]!;
     let kind: PartKind | null = null;
-    if (typeof last === 'string') kind = objectKind(form, last);
-    else {
+
+    if (typeof last === 'string') {
+      kind = objectKind(form, last);
+    } else {
       const holder = parent[parent.length - 2];
-      if (typeof holder === 'string') kind = itemKind(form, holder);
+
+      if (typeof holder === 'string') {
+        kind = itemKind(form, holder);
+      }
     }
-    if (kind === null) return null;
+
+    if (kind === null) {
+      return null;
+    }
+
     required = REQUIRED_PART_KEYS[kind];
     notText = REQUIRED_NON_TEXT_PART_KEYS[kind] ?? [];
   }
-  if (!required.includes(key)) return null;
+
+  if (!required.includes(key)) {
+    return null;
+  }
+
   return notText.includes(key) ? 'other' : 'text';
 }
 

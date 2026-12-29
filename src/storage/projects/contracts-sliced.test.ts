@@ -23,7 +23,9 @@ async function setup() {
   const storage = new ScriptedStorage(new MemoryStorage());
   const created = unwrap(await createProject(storage, ROOT, 'Chat App', at(T0)));
   const { project, schema } = unwrap(await createSchema(storage, created, 'Orders', at(T0)));
+
   storage.log.length = 0;
+
   return { storage, project, schema, cPath: '/projects/chat-app/schemas/orders.contracts.json' };
 }
 
@@ -41,6 +43,7 @@ const docOf = (schemaId: string, edgeCount: number): ContractsFile => ({
 /** Every read of the clock moves it by 10 ms: each entry of `edges` fills a slice. */
 const slowClock = (): void => {
   let now = 0;
+
   vi.spyOn(performance, 'now').mockImplementation(() => (now += 10));
 };
 
@@ -49,6 +52,7 @@ describe('saveContracts in slices', () => {
     slowClock();
     const { storage, project, schema, cPath } = await setup();
     const yielded = vi.fn(() => Promise.resolve());
+
     (globalThis as { scheduler?: unknown }).scheduler = { yield: yielded };
     const doc = docOf(schema.id, 5);
 
@@ -63,14 +67,19 @@ describe('saveContracts in slices', () => {
     const { storage, project, schema, cPath } = await setup();
     const order: string[] = [];
     const write = storage.writeText.bind(storage);
+
     vi.spyOn(storage, 'writeText').mockImplementation((path, text) => {
-      if (path === cPath) order.push('write');
+      if (path === cPath) {
+        order.push('write');
+      }
+
       return write(path, text);
     });
 
     const saving = saveContracts(storage, project, schema.id, docOf(schema.id, 3), {
       kind: 'ours',
     });
+
     setTimeout(() => order.push('page task'), 0);
     unwrap(await saving);
 
@@ -87,9 +96,13 @@ describe('saveContracts in slices', () => {
       saveContracts(storage, project, schema.id, first, { kind: 'ours' }),
       saveContracts(storage, project, schema.id, second, { kind: 'ours' }),
     ];
-    for (const result of await Promise.all(saves)) unwrap(result);
+
+    for (const result of await Promise.all(saves)) {
+      unwrap(result);
+    }
 
     const writes = storage.log.filter((c) => c.op === 'writeText' && c.path === cPath);
+
     expect(writes).toHaveLength(2);
     expect(await storage.readText(cPath)).toBe(serializeContracts(second));
   });
@@ -98,6 +111,7 @@ describe('saveContracts in slices', () => {
     slowClock();
     const { storage, project, schema, cPath } = await setup();
     const doc = docOf(schema.id, 3);
+
     Object.defineProperty(doc.edges['e_2']![0], 'path', {
       enumerable: true,
       get: () => {

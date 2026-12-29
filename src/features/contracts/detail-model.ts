@@ -54,6 +54,7 @@ const codes = (c: Of<'grpc' | 'websocket' | 'async' | 'data' | 'generic'>): Item
     readonly { id: string; code?: string; status?: string; description?: string }[] | undefined =
     c.errors;
   const shown = (list ?? []).filter((e) => isFilledError(e, key));
+
   return shown.length > 0
     ? [
         {
@@ -67,6 +68,7 @@ const codes = (c: Of<'grpc' | 'websocket' | 'async' | 'data' | 'generic'>): Item
       ]
     : [];
 };
+
 const section = (key: string, title: string, items: readonly Item[]): Section[] =>
   items.length > 0 ? [{ key, title, items }] : [];
 
@@ -87,6 +89,7 @@ const BUILDERS: { [K in ContractFormKey]: (c: Of<K>) => Section[] } = {
         ...example('example.response', r.example),
       ],
     });
+
     return [
       ...section('request', 'section.request', [
         ...text('form.contentType', c.contentType, true),
@@ -133,6 +136,7 @@ const BUILDERS: { [K in ContractFormKey]: (c: Of<K>) => Section[] } = {
       description: when ?? '',
       items: [...fields('block.fields', m.fields), ...example('example.message', m.example)],
     });
+
     return [
       ...section('messages', 'section.messages', [
         ...address('form.wsPath', c.path),
@@ -195,6 +199,7 @@ const MAX_NAMES = 6;
 function namesOf(list: readonly ContractField[] | undefined): string {
   const names = (list ?? []).map((f) => f.name.trim()).filter((n) => n !== '');
   const shown = names.slice(0, MAX_NAMES).join(', ');
+
   return names.length > MAX_NAMES ? `${shown} +${names.length - MAX_NAMES}` : shown;
 }
 
@@ -213,11 +218,13 @@ const CAPTIONS: { [K in ContractFormKey]: (c: Of<K>) => StepCaptions } = {
           .map((r) => r.when!.trim())
           .join('; '),
       );
+
     return { request: null, forward: when('forward'), backward: when('backward') };
   },
   async: () => NONE,
   data: (c) => {
     const names = namesOf(c.condition);
+
     return { ...NONE, request: names === '' ? null : { key: 'flow.where', text: names } };
   },
   generic: (c) => ({ ...NONE, request: plain(namesOf(c.input)) }),
@@ -225,12 +232,14 @@ const CAPTIONS: { [K in ContractFormKey]: (c: Of<K>) => StepCaptions } = {
 
 export function stepCaptions(contract: Contract): StepCaptions {
   const build = CAPTIONS[contract.form] as (c: Contract) => StepCaptions;
+
   return build(contract);
 }
 
 /** Разделы детали контракта: пустые части не попадают в модель (FR-23). */
 export function detailSections(contract: Contract): Section[] {
   const build = BUILDERS[contract.form] as (c: Contract) => Section[];
+
   return build(contract);
 }
 
@@ -238,6 +247,7 @@ export function detailSections(contract: Contract): Section[] {
 export function fieldName(name: string): { depth: number; parent: string; leaf: string } {
   const at = name.lastIndexOf('.');
   const depth = name.split('.').length - 1;
+
   return at < 0
     ? { depth: 0, parent: '', leaf: name }
     : { depth, parent: name.slice(0, at + 1), leaf: name.slice(at + 1) };
@@ -259,13 +269,19 @@ export function warningText(w: ContractWarning, t: T): string {
     w.code === 'duplicate_status' && w.path[0] === 'responses'
       ? 'warn.duplicateCode'
       : WARN_KEYS[w.code];
-  if (base === undefined) return w.code;
+
+  if (base === undefined) {
+    return w.code;
+  }
+
   const name = typeof w.params?.['name'] === 'string' ? w.params['name'] : null;
+
   return w.code === 'duplicate_field' && name !== null ? `${t(base)}: ${name}` : t(base, w.params);
 }
 
 /** Тексты предупреждений контракта для строки и детали: проверки формы и повтор сообщения (FR-61); `queue_conflict` не входит (ux.md §2.4). */
 export function rowWarningTexts(row: ListRow, t: T): string[] {
   const texts = row.description.warnings.map((w) => warningText(w, t));
+
   return row.duplicateMessage ? [...texts, t('warn.duplicateMessage')] : texts;
 }

@@ -8,9 +8,11 @@ import type { Window, World } from './support';
 
 const XC = 'schemas/x.contracts.json';
 const TWO = 'schemas/x-2.json';
+
 type Arrange = (w: World, one: Window) => Promise<unknown>;
 
 const ROWS = ['none', 'own', 'foreign', 'unknown', 'newer', 'unread'] as const;
+
 type Row = (typeof ROWS)[number];
 const put =
   (content: string): Arrange =>
@@ -60,6 +62,7 @@ const FILES: Record<Row, Record<string, Arrange>> = {
 };
 
 const COLUMNS = ['entry', 'lost', 'taken', 'absent', 'broken', 'shared'] as const;
+
 type Column = (typeof COLUMNS)[number];
 const lose = (w: World) => w.edit((all) => all.filter((e) => e.id !== X.id));
 /** What project.json says. */
@@ -94,6 +97,7 @@ const MANIFESTS: Record<Column | 'future', Record<string, Arrange>> = {
  */
 type Outcome = 'here' | 'free' | 'half' | 'beside' | readonly string[];
 const no = (...codes: string[]): readonly string[] => codes;
+
 type Table = Record<Row, Record<Column, Outcome>>;
 
 const SAVE: Table = {
@@ -269,9 +273,11 @@ async function cell(op: string, row: Row, file: string, column: Column | 'future
   const { table, act, target } = OPS[op]!;
   const w = await memoryWorld([X, Z], true);
   const one = await w.open();
+
   await FILES[row][file]!(w, one);
   await MANIFESTS[column][way]!(w, one);
   const [before, folders] = [await w.snap(), await w.inner.list(w.dir)];
+
   one.st.log = [];
   const r = await act(one);
   const after = await w.snap();
@@ -280,54 +286,104 @@ async function cell(op: string, row: Row, file: string, column: Column | 'future
     .filter((n) => before[n] !== after[n])
     .sort();
   let want: Outcome = column === 'future' ? no('manifest_unreadable') : table[row][column];
+
   // of project.json of a newer format nothing more is asked, whatever is in the file
-  if (column === 'future' && op === 'rename' && typeof RENAME[row].broken !== 'string')
+  if (column === 'future' && op === 'rename' && typeof RENAME[row].broken !== 'string') {
     want = RENAME[row].broken;
-  if (op === 'rename' && file in RENAME_OWN_ERRORS)
+  }
+
+  if (op === 'rename' && file in RENAME_OWN_ERRORS) {
     want = no(
       RENAME_OWN_ERRORS[file]!,
       ...(['lost', 'taken'].includes(column) ? ['schema_not_found'] : []),
     );
+  }
 
   if (typeof want !== 'string') {
-    if (r.ok || !want.includes(r.error!.code)) wrong.push(`wanted ${want.join(' or ')}`);
-    if (changed.length > 0) wrong.push(`changed ${changed.join()}`);
-    if (r.error?.schemaWritten) wrong.push('schemaWritten');
-    if (r.error?.code === 'schema_not_found' && op !== 'rename' && r.error.schemaLost !== true)
+    if (r.ok || !want.includes(r.error!.code)) {
+      wrong.push(`wanted ${want.join(' or ')}`);
+    }
+
+    if (changed.length > 0) {
+      wrong.push(`changed ${changed.join()}`);
+    }
+
+    if (r.error?.schemaWritten) {
+      wrong.push('schemaWritten');
+    }
+
+    if (r.error?.code === 'schema_not_found' && op !== 'rename' && r.error.schemaLost !== true) {
       wrong.push('no word that the schema is gone');
-    if (op !== 'save' && op !== 'rename' && (r.written !== false || r.aside !== null))
+    }
+
+    if (op !== 'save' && op !== 'rename' && (r.written !== false || r.aside !== null)) {
       wrong.push(`written ${r.written}, aside ${r.aside}`);
-    if (JSON.stringify(await w.inner.list(w.dir)) !== JSON.stringify(folders))
+    }
+
+    if (JSON.stringify(await w.inner.list(w.dir)) !== JSON.stringify(folders)) {
       wrong.push('folders');
+    }
+
     const writes = one.st.log.filter((c) => !/^(read|exists|list)/.test(c.op));
-    if (writes.length > 0) wrong.push(`asked for ${writes.map((c) => c.op).join()}`);
+
+    if (writes.length > 0) {
+      wrong.push(`asked for ${writes.map((c) => c.op).join()}`);
+    }
   } else {
     const schema = want === 'free' ? TWO : X.file;
     const to = target(schema);
     const files = changed.filter((n) => !isBak(n));
     const expected = want === 'half' || want === 'beside' ? [to] : ['project.json', to].sort();
-    if (JSON.stringify(files) !== JSON.stringify(expected)) wrong.push(`changed ${files.join()}`);
-    if (want === 'half') {
-      if (r.ok || r.error!.code !== 'manifest_unreadable' || r.error!.schemaWritten !== true)
-        wrong.push('wanted manifest_unreadable with schemaWritten');
-    } else if (want === 'beside') {
-      if (!r.ok || r.lost !== true) wrong.push('wanted ok with lost');
-    } else {
-      if (!r.ok) wrong.push(`wanted ok, got ${r.error!.code}`);
-      if ((await w.fileOf(X.id)) !== schema) wrong.push(`the entry names ${await w.fileOf(X.id)}`);
+
+    if (JSON.stringify(files) !== JSON.stringify(expected)) {
+      wrong.push(`changed ${files.join()}`);
     }
+
+    if (want === 'half') {
+      if (r.ok || r.error!.code !== 'manifest_unreadable' || r.error!.schemaWritten !== true) {
+        wrong.push('wanted manifest_unreadable with schemaWritten');
+      }
+    } else if (want === 'beside') {
+      if (!r.ok || r.lost !== true) {
+        wrong.push('wanted ok with lost');
+      }
+    } else {
+      if (!r.ok) {
+        wrong.push(`wanted ok, got ${r.error!.code}`);
+      }
+
+      if ((await w.fileOf(X.id)) !== schema) {
+        wrong.push(`the entry names ${await w.fileOf(X.id)}`);
+      }
+    }
+
     const doc = JSON.parse(after[to] ?? '{}') as Record<string, unknown> & { edges?: object };
-    if (op === 'save' && (doc.id !== X.id || markOf(doc as never) !== 'edit'))
+
+    if (op === 'save' && (doc.id !== X.id || markOf(doc as never) !== 'edit')) {
       wrong.push('no edit');
-    if (op === 'rename' && (doc.id !== X.id || doc.name !== 'New')) wrong.push('no name');
-    if (op === 'contracts' && (doc.schemaId !== X.id || !after[to]!.includes('/edit')))
+    }
+
+    if (op === 'rename' && (doc.id !== X.id || doc.name !== 'New')) {
+      wrong.push('no name');
+    }
+
+    if (op === 'contracts' && (doc.schemaId !== X.id || !after[to]!.includes('/edit'))) {
       wrong.push('no contracts');
+    }
+
     if (op === 'start over') {
-      if (doc.schemaId !== X.id || JSON.stringify(doc.edges) !== '{}') wrong.push('not empty');
+      if (doc.schemaId !== X.id || JSON.stringify(doc.edges) !== '{}') {
+        wrong.push('not empty');
+      }
+
       const copies = changed.filter(isBak);
-      if (copies.length !== 1 || after[copies[0]!] !== before[to]) wrong.push('no copy');
+
+      if (copies.length !== 1 || after[copies[0]!] !== before[to]) {
+        wrong.push('no copy');
+      }
     }
   }
+
   return wrong.map(
     (why) => `${op}, ${file}, ${way}: ${why}; answer ${r.ok ? 'ok' : r.error!.code}`,
   );
@@ -344,22 +400,31 @@ it.each(Object.keys(OPS).flatMap((op) => CELLS.map(([row, column]) => [op, row, 
   async (op, row, column) => {
     const bad: string[] = [];
     let runs = 0;
-    for (const file of Object.keys(FILES[row]))
+
+    for (const file of Object.keys(FILES[row])) {
       for (const way of Object.keys(MANIFESTS[column])) {
-        if (op === 'rename' && RENAME_NO_RULE.includes(file)) continue;
+        if (op === 'rename' && RENAME_NO_RULE.includes(file)) {
+          continue;
+        }
+
         bad.push(...(await cell(op, row, file, column, way)));
         runs += 1;
       }
+    }
+
     expect(bad).toEqual([]);
     expect(runs).toBeGreaterThan(0);
   },
 );
 
 it.each(Object.keys(OPS))('%s: project.json of a newer format, nothing is written', async (op) => {
-  for (const row of ROWS)
-    for (const file of Object.keys(FILES[row]))
-      if (op !== 'rename' || !RENAME_NO_RULE.includes(file))
+  for (const row of ROWS) {
+    for (const file of Object.keys(FILES[row])) {
+      if (op !== 'rename' || !RENAME_NO_RULE.includes(file)) {
         expect(await cell(op, row, file, 'future', 'a newer format')).toEqual([]);
+      }
+    }
+  }
 });
 
 it.each<[string, string, string]>([
@@ -370,10 +435,12 @@ it.each<[string, string, string]>([
 ])('the entry and the file are gone, next to it are %s', async (_l, contracts, file) => {
   const w = await memoryWorld();
   const one = await w.open();
+
   await lose(w);
   await w.remove(X.file);
   await w.put(XC, contracts);
   const before = await w.snap();
+
   expect((await one.save(X.id, 'edit')).ok).toBe(true);
   expect(await w.fileOf(X.id)).toBe(file);
   expect(without(await w.snap(), 'project.json', file)).toEqual(without(before, 'project.json'));
@@ -384,14 +451,17 @@ it.each(['save', 'rename', 'contracts', 'start over'])(
   async (op) => {
     const w = await memoryWorld();
     const one = await w.open();
+
     expect((await one.drop(X.id)).ok).toBe(true);
     await w.put(X.file, text(schemaOf(Z.id, 'z')));
     const before = await w.snap();
+
     one.st.log = [];
     const r =
       op === 'contracts'
         ? await one.contracts(X.id, '/edit', { kind: 'absent' })
         : await OPS[op]!.act(one);
+
     expect(r).toMatchObject({ ok: false, error: { code: 'schema_not_found' } });
     expect(await w.snap()).toEqual(before);
   },
@@ -400,7 +470,11 @@ it.each(['save', 'rename', 'contracts', 'start over'])(
 it('no project.json and no folders: the save makes none (FR-11)', async () => {
   const w = await memoryWorld();
   const one = await w.open();
-  for (const name of Object.keys(await w.snap())) await w.remove(name);
+
+  for (const name of Object.keys(await w.snap())) {
+    await w.remove(name);
+  }
+
   await w.inner.removeEmptyDir(w.path('schemas'));
   await w.inner.removeEmptyDir(w.dir);
   await one.save(X.id, 'edit').catch(() => null);

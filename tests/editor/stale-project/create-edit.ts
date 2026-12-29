@@ -28,32 +28,46 @@ export const openName = (s: Stage) => s.editor().schema.name;
 /** The names in the list of the window and in project.json; both must say the same. */
 export async function listed(s: Stage): Promise<string[]> {
   const shown = s.session.getSnapshot().project.manifest.schemas.map((e) => e.name);
+
   expect((await s.w.entries()).map((e) => e.name)).toEqual(shown);
+
   return shown;
 }
+
 export async function onDisk(s: Stage) {
   const file = JSON.parse(await s.w.get(X.file)) as {
     nodes: { id: string; name: string }[];
     layout: { nodes: { n_1: { x: number; y: number } } };
   };
+
   return { name: file.nodes.find((n) => n.id === 'n_1')!.name, place: file.layout.nodes.n_1 };
 }
+
 /** How many times the question of the way out came up from now on. */
 export function questions(s: Stage): () => number {
   let shown = s.question() !== null;
   let count = 0;
+
   s.session.subscribe(() => {
     const now = s.question() !== null;
-    if (now && !shown) count += 1;
+
+    if (now && !shown) {
+      count += 1;
+    }
+
     shown = now;
   });
+
   return () => count;
 }
+
 /** A creation that stands at the write of the file of Z. */
 export async function creating(s: Stage) {
   const gate = park(s, NEW);
   const done = s.session.create('new');
+
   await parkedIn(gate, done);
+
   return { done, go: gate.go };
 }
 
@@ -61,10 +75,12 @@ export async function creating(s: Stage) {
 // with the new `buttons` and a mouse event of its own; the last release is `pointerup` + `mouseup`.
 const send = (type: string, buttons: number) => {
   const init = { bubbles: true, buttons, pointerId: 1 };
+
   document.dispatchEvent(
     type.startsWith('pointer') ? new PointerEvent(type, init) : new MouseEvent(type, init),
   );
 };
+
 export const mouse = {
   press: () => (send('pointerdown', 1), send('mousedown', 1)),
   move: (buttons = 1) => send('pointermove', buttons),

@@ -10,12 +10,14 @@ const handles = (page: Page): Locator => tid(page, 'canvas-waypoint');
 
 async function centre(l: Locator): Promise<Point> {
   const b = (await l.boundingBox())!;
+
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 }
 
 /** How far the drawn handle is from the pointer, px: a followed pointer is within half a grid step. */
 const offBy = async (page: Page, to: Point) => {
   const at = await centre(handles(page).first());
+
   return Math.max(Math.abs(at.x - to.x), Math.abs(at.y - to.y));
 };
 
@@ -23,6 +25,7 @@ const offBy = async (page: Page, to: Point) => {
 async function sheetWithBend(page: Page): Promise<void> {
   const a = await place(page, 'service', 260, 200, 'Alpha');
   const b = await place(page, 'database', 700, 520, 'Beta');
+
   await connect(page, a, 'right', b, 'left');
   await expect(edges(page)).toHaveCount(1);
   await blank(page);
@@ -34,8 +37,10 @@ async function sheetWithBend(page: Page): Promise<void> {
       const p = el as unknown as SVGPathElement;
       const m = p.getScreenCTM()!;
       const q = p.getPointAtLength(p.getTotalLength() * 0.35);
+
       return { x: q.x * m.a + q.y * m.c + m.e, y: q.x * m.b + q.y * m.d + m.f };
     });
+
   await page.mouse.dblclick(at.x, at.y);
   await expect(handles(page)).toHaveCount(1);
 }
@@ -57,11 +62,13 @@ test('the secondary button held in the middle of a bend drag does not cut it off
   await page.mouse.move(c.x, c.y);
   await page.mouse.down();
   const first = { x: c.x + 48, y: c.y + 24 };
+
   await page.mouse.move(first.x, first.y, { steps: 4 });
   expect(await offBy(page, first)).toBeLessThanOrEqual(near);
 
   await page.mouse.down({ button: 'right' });
   const both = { x: c.x + 120, y: c.y + 72 };
+
   await page.mouse.move(both.x, both.y, { steps: 4 });
   expect(await offBy(page, both), 'follows with two buttons held').toBeLessThanOrEqual(near);
   await page.mouse.up({ button: 'right' });
@@ -80,8 +87,10 @@ const sheetAt = async (page: Page): Promise<string> =>
   (await page.locator('[data-canvas-viewport]').first().getAttribute('data-canvas-viewport'))!;
 const sheetShift = (before: string, after: string): number[] => {
   const n = (t: string) => (t.match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
+
   return [n(after)[0]! - n(before)[0]!, n(after)[1]! - n(before)[1]!];
 };
+
 const nearOf = async (page: Page): Promise<number> =>
   6 *
     (await handles(page)
@@ -104,18 +113,24 @@ async function follows(page: Page, to: Point, label: string): Promise<void> {
 /** The sheet with a bend, the left button down on it and one move made. */
 async function dragging(page: Page) {
   const errors: string[] = [];
+
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text());
+    if (m.type() === 'error') {
+      errors.push(m.text());
+    }
   });
   await openEmptySheet(page);
   await sheetWithBend(page);
   const before = await bendOf(page);
   const c = await centre(handles(page).first());
+
   await page.mouse.move(c.x, c.y);
   await page.mouse.down();
   const at = plus(c, 48, 24);
+
   await follows(page, at, 'first move');
+
   return { c, at, before, errors };
 }
 
@@ -168,11 +183,13 @@ for (const [name, acts] of CHORDS) {
     const { c, before, errors } = await dragging(page);
     const sheet = await sheetAt(page);
     let step = 0;
+
     for (const [button, way] of acts) {
       await page.mouse[way]({ button });
       step += 1;
       await follows(page, plus(c, 48 + step * 36, 24 + (step % 2) * 36), `after ${button} ${way}`);
     }
+
     await page.mouse.up();
     expect(await sheetAt(page)).toBe(sheet);
     await undo(page);
@@ -188,6 +205,7 @@ test('S-2 after the secondary is released one jump of 200 px off the handle is f
   page,
 }) => {
   const { at } = await dragging(page);
+
   await page.mouse.down({ button: 'right' });
   await page.mouse.up({ button: 'right' });
   await follows(page, plus(at, 200), 'one jump');
@@ -200,8 +218,10 @@ for (const other of ['right', 'middle'] as const) {
     page,
   }) => {
     const { at, errors } = await dragging(page);
+
     await page.mouse.down({ button: other });
     const stood = await bendOf(page);
+
     await page.mouse.up();
     await page.mouse.move(at.x + 100, at.y);
     expect(await bendOf(page)).toBe(stood);
@@ -209,6 +229,7 @@ for (const other of ['right', 'middle'] as const) {
     await page.mouse.move(at.x + 200, at.y);
     expect(await bendOf(page)).toBe(stood);
     const c = await centre(handles(page).first());
+
     await page.mouse.move(c.x, c.y);
     await page.mouse.down();
     await follows(page, plus(c, -72, 48), 'the next drag');
@@ -242,6 +263,7 @@ for (const [name, act] of held) {
   test(`S-6 the sheet stays: ${name}`, async ({ page }) => {
     const { at } = await dragging(page);
     const sheet = await sheetAt(page);
+
     await act(page, at);
     await page.mouse.move(at.x + 100, at.y, { steps: 5 });
     expect(sheetShift(sheet, await sheetAt(page))).toEqual([0, 0]);
@@ -253,12 +275,14 @@ for (const [name, act] of held) {
 for (const where of ['the empty sheet', 'the bend handle']) {
   test(`S-6 after the drag the middle button pans from ${where}`, async ({ page }) => {
     const { at } = await dragging(page);
+
     await page.mouse.down({ button: 'middle' });
     await page.mouse.up({ button: 'middle' });
     await page.mouse.up();
     const bend = await centre(handles(page).first());
     const from = where === 'the bend handle' ? bend : plus(at, 250, -100);
     const sheet = await sheetAt(page);
+
     await page.mouse.move(from.x, from.y);
     await page.mouse.down({ button: 'middle' });
     await page.mouse.move(from.x + 100, from.y, { steps: 5 });
@@ -271,6 +295,7 @@ for (const where of ['the empty sheet', 'the bend handle']) {
 const watchMenu = (page: Page) =>
   page.evaluate(() => {
     const seen: boolean[] = [];
+
     (window as unknown as { menus: boolean[] }).menus = seen;
     window.addEventListener('contextmenu', (e) => seen.push(e.defaultPrevented));
   });
@@ -281,12 +306,14 @@ test('S-7 the menu is refused on the handle during a drag, and given back after 
   page,
 }) => {
   const { at } = await dragging(page);
+
   await watchMenu(page);
   await page.mouse.down({ button: 'right' });
   await page.mouse.up({ button: 'right' });
   expect(await menus(page)).toEqual([true]);
   await page.mouse.up();
   const bend = await centre(handles(page).first());
+
   await page.mouse.click(bend.x, bend.y, { button: 'right' });
   expect(await menus(page)).toEqual([false]);
   await page.mouse.click(at.x + 250, at.y - 100, { button: 'right' });
@@ -299,12 +326,18 @@ test('S-7 at 200 % the menu is refused half a grid step off the centre of the ha
   await openEmptySheet(page);
   await sheetWithBend(page);
   let c = await centre(handles(page).first());
+
   await page.mouse.move(c.x, c.y);
+
   for (let i = 0; i < 20; i += 1) {
-    if ((await nearOf(page)) - 1 >= 12) break;
+    if ((await nearOf(page)) - 1 >= 12) {
+      break;
+    }
+
     await page.mouse.wheel(0, -100);
     await page.waitForFunction(() => new Promise((r) => requestAnimationFrame(() => r(true))));
   }
+
   expect((await nearOf(page)) - 1).toBeCloseTo(12, 1);
   c = await centre(handles(page).first());
   await watchMenu(page);
@@ -312,6 +345,7 @@ test('S-7 at 200 % the menu is refused half a grid step off the centre of the ha
   await page.mouse.down();
   await follows(page, plus(c, 96, 48), 'drag at 200 %');
   const bend = await centre(handles(page).first());
+
   await page.mouse.move(bend.x + 12, bend.y);
   await page.mouse.down({ button: 'right' });
   expect(await menus(page)).toEqual([true]);
@@ -321,6 +355,7 @@ test('S-7 at 200 % the menu is refused half a grid step off the centre of the ha
 
 test('S-7 left released first with the secondary still down: no menu', async ({ page }) => {
   const { at } = await dragging(page);
+
   await watchMenu(page);
   await page.mouse.down({ button: 'right' });
   await page.mouse.up();
@@ -346,10 +381,19 @@ for (const [name, buttons, pans] of STARTS) {
     const before = (await line())!;
     const sheet = await sheetAt(page);
     const c = await centre(handles(page).first());
+
     await page.mouse.move(c.x, c.y);
-    for (const button of buttons) await page.mouse.down({ button });
+
+    for (const button of buttons) {
+      await page.mouse.down({ button });
+    }
+
     await page.mouse.move(c.x + 96, c.y + 48, { steps: 5 });
-    for (const button of [...buttons].reverse()) await page.mouse.up({ button });
+
+    for (const button of [...buttons].reverse()) {
+      await page.mouse.up({ button });
+    }
+
     expect(await line()).toBe(before);
     expect(sheetShift(sheet, await sheetAt(page))).toEqual(pans ? [96, 48] : [0, 0]);
     await undo(page);
@@ -362,8 +406,10 @@ test('S-9 the wheel in the middle of a drag zooms, and the bend stays under the 
   page,
 }) => {
   const { at } = await dragging(page);
+
   await page.mouse.down({ button: 'middle' });
   const scale = await nearOf(page);
+
   await page.mouse.wheel(0, -100);
   await expect.poll(() => nearOf(page)).not.toBe(scale);
   await follows(page, plus(at, 60, 36), 'after the wheel');
@@ -376,17 +422,21 @@ test('S-10 Escape takes the handle away with the secondary down: nothing stays h
   page,
 }) => {
   const { at, errors } = await dragging(page);
+
   await page.mouse.down({ button: 'right' });
   const line = () =>
     edges(page).first().locator('.react-flow__edge-path').first().getAttribute('d');
+
   await page.keyboard.press('Escape');
   await expect(handles(page)).toHaveCount(0);
   const left = await line();
+
   await page.mouse.up({ button: 'right' });
   await page.mouse.move(at.x + 100, at.y + 50);
   await page.mouse.up();
   expect(await line()).toBe(left);
   const sheet = await sheetAt(page);
+
   await watchMenu(page);
   await page.mouse.move(at.x + 250, at.y - 100);
   await page.mouse.down({ button: 'middle' });
@@ -402,6 +452,7 @@ test('S-10 the link is deleted in the middle of a drag with the secondary down: 
   page,
 }) => {
   const { at, errors } = await dragging(page);
+
   await page.mouse.down({ button: 'right' });
   // the focused handle takes the Delete key for itself: the link is removed by its command
   await tid(page, 'inspector-delete').evaluate((el) => (el as HTMLElement).click());
@@ -411,6 +462,7 @@ test('S-10 the link is deleted in the middle of a drag with the secondary down: 
   await page.mouse.up();
   await expect(edges(page)).toHaveCount(0);
   const sheet = await sheetAt(page);
+
   await watchMenu(page);
   await page.mouse.move(at.x + 250, at.y - 100);
   await page.mouse.down({ button: 'middle' });

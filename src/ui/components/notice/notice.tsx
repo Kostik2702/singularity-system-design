@@ -79,9 +79,11 @@ export function Notice({
   className,
 }: NoticeProps) {
   const iconName = showIcon ? toneIcon[tone] : null;
+
   if (view === 'bar') {
     const t = barTone[tone];
     const failed = tone === 'danger';
+
     return (
       <div
         role={tone === 'danger' ? 'alert' : 'status'}
@@ -108,6 +110,7 @@ export function Notice({
       </div>
     );
   }
+
   if (view === 'inline') {
     return (
       <div
@@ -123,6 +126,7 @@ export function Notice({
       </div>
     );
   }
+
   return (
     <div
       className={cx(

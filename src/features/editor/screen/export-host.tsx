@@ -27,6 +27,7 @@ export function ExportHost({
   );
   const exportSchema = useMemo(() => ({ ...schema, name: schemaName }), [schema, schemaName]);
   const { t } = useTranslation();
+
   return (
     <LazyWindow open={open} onClose={props.onClose} title={t('export.title')} load={loadWindow}>
       {({ ExportDialog }) => <ExportDialog open={open} schema={exportSchema} {...props} />}

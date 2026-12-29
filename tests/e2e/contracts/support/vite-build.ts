@@ -11,6 +11,7 @@ const WAIT_MS = 180_000;
 export async function viteBuild(src: string, out: string): Promise<string> {
   const vite = join(src, 'node_modules', 'vite', 'bin', 'vite.js');
   const giveUpAt = Date.now() + WAIT_MS;
+
   for (;;) {
     const r = spawnSync(process.execPath, [vite, 'build', '--outDir', out, '--emptyOutDir'], {
       cwd: src,
@@ -18,12 +19,21 @@ export async function viteBuild(src: string, out: string): Promise<string> {
       maxBuffer: 64 * 1024 * 1024,
       env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' },
     });
-    if (r.status === 0) return r.stdout;
-    if (!r.stderr.includes(BUSY)) throw new Error(`vite build в ${src}: ${r.status}\n${r.stderr}`);
-    if (Date.now() > giveUpAt)
+
+    if (r.status === 0) {
+      return r.stdout;
+    }
+
+    if (!r.stderr.includes(BUSY)) {
+      throw new Error(`vite build в ${src}: ${r.status}\n${r.stderr}`);
+    }
+
+    if (Date.now() > giveUpAt) {
       throw new Error(
         `vite build в ${src}: ${WAIT_MS / 1000} с идёт чужая сборка этого проекта, не дождались.\n${r.stderr}`,
       );
+    }
+
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
 }

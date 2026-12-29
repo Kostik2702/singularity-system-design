@@ -14,16 +14,20 @@ const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve
 
 it('focuses the first row once "Settings", opened with the focus nowhere, is closed', async () => {
   const storage = new ScriptedStorage(new MemoryStorage());
+
   await createProject(storage, DEFAULT_PROJECTS_ROOT, 'Alpha');
   const held = storage.hold('list', DEFAULT_PROJECTS_ROOT);
   const platform = makePlatform(storage);
+
   render(<App platform={async () => platform} />);
   // A click that gives the button no focus, as in WebKit.
   fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
   held.release();
   const row = await screen.findByTestId('project-row');
+
   await settle();
   const dialog = screen.getByRole('dialog');
+
   expect(dialog.contains(document.activeElement)).toBe(true);
   fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
   await settle();

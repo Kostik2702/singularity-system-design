@@ -45,17 +45,22 @@ test.describe('ru', () => {
     page,
   }) => {
     const { cPath } = await openWorld(page, tokenWorld());
+
     await startLog(page);
     const out = await exportVia(page, 'currentDiagram', 'markdown', 'ru');
+
     expect(out.error).toBeNull();
     const md = await mdOf(page);
+
     expect(md).toHaveLength(1);
     const text = asText(md[0]!);
     const links = text.search(/^#+ Связи$/m);
     const contracts = text.search(/^#+ Контракты$/m);
+
     expect(links).toBeGreaterThan(-1);
     expect(contracts).toBeGreaterThan(links);
     const tail = text.slice(contracts);
+
     expect(tail).toContain('Web App → Auth Service');
     expect(tail).toContain('Issue token');
     expect(tail).toContain('POST /oauth/token');
@@ -87,8 +92,10 @@ test.describe('ru', () => {
     await tid(page, 'schema-item').filter({ hasText: 'Обзор системы' }).click();
     await expect(tid(page, 'title-block')).toContainText('Обзор системы');
     const out = await exportVia(page, 'currentDiagram', 'markdown', 'ru');
+
     expect(out.error).toBeNull();
     const md = await mdOf(page);
+
     expect(md).toHaveLength(1);
     expect(asText(md[0]!)).toBe(fixture('chat.expected.md.txt'));
     expect(asText(md[0]!)).not.toContain('Контракты');
@@ -101,9 +108,11 @@ test.describe('ru', () => {
     await selectEdge(page, 'Web App', 'Auth Service');
     await setType(page, 'gRPC');
     const out = await exportVia(page, 'currentDiagram', 'markdown', 'ru');
+
     expect(out.error).toBeNull();
     const text = asText((await mdOf(page))[0]!);
     const at = text.indexOf('POST /oauth/token');
+
     expect(at).toBeGreaterThan(-1);
     expect(text).toContain('(форма HTTP)');
   });
@@ -120,8 +129,10 @@ for (const k of [
     }) => {
       await openWorld(page, tokenWorld());
       const out = await exportVia(page, 'currentDiagram', 'markdown', k.lng);
+
       expect(out.error).toBeNull();
       const text = asText((await mdOf(page))[0]!);
+
       expect(text).toMatch(new RegExp(`^#+ ${k.section}$`, 'm'));
       expect(text).toContain('POST /oauth/token');
       expect(text).toMatch(/\b401\b/);
@@ -138,11 +149,13 @@ test.describe('en', () => {
   }) => {
     const { cPath } = await openWorld(page, tokenWorld());
     const out = await exportVia(page, 'currentDiagram');
+
     expect(out.error).toBeNull();
     expect(asText((await mdOf(page))[0]!)).toContain('Issue token');
     await startLog(page);
     await moveAndSaveSchema(page, sPathOf(cPath));
     const log = await takeLog(page);
+
     expect(writesTo(log, sPathOf(cPath)).length).toBeGreaterThan(0);
     expect(writesTo(log, cPath)).toEqual([]);
     await enterAuth(page);
@@ -153,6 +166,7 @@ test.describe('en', () => {
     page,
   }) => {
     const { cPath } = await openWorld(page, tokenWorld(), { schemaName: 'Overview' });
+
     await setAutosave(page, false);
     await enterAuth(page);
     await rows(page).first().click();
@@ -161,14 +175,17 @@ test.describe('en', () => {
     await blurField(page);
     const before = await fileText(page, cPath);
     const fromContracts = await exportVia(page, 'currentDiagram');
+
     expect(fromContracts.error).toBeNull();
     expect(asText((await mdOf(page))[0]!)).toContain('Fresh unsaved text');
     // в правке контракта путь к листу — крошка схемы «Overview»
     await page.getByRole('button', { name: 'Overview', exact: true }).click();
     await expect(tid(page, 'canvas-node')).toHaveCount(3);
     const fromSchema = await exportVia(page, 'currentDiagram');
+
     expect(fromSchema.error).toBeNull();
     const text = asText((await mdOf(page))[0]!);
+
     expect(text).toContain('Fresh unsaved text');
     expect(text).not.toContain('| abc');
     expect(await fileText(page, cPath)).toBe(before);
@@ -186,7 +203,9 @@ test.describe('en', () => {
       state: 'повреждён',
       setup: async (page) => {
         const { cPath } = await openWorld(page, promised());
+
         await put(page, cPath, CORRUPT);
+
         return cPath;
       },
     },
@@ -194,6 +213,7 @@ test.describe('en', () => {
       state: 'принадлежит другой схеме проекта',
       setup: async (page) => {
         const { cPath } = await openWorld(page, { ...tokenWorld(), contracts: null });
+
         await moveAndSaveSchema(page, sPathOf(cPath));
         await addPayments(page, 'schemas/payments.json');
         await reopenChat(page);
@@ -202,6 +222,7 @@ test.describe('en', () => {
           cPath,
           JSON.stringify({ formatVersion: 1, schemaId: 'sch_payments', edges: {} }),
         );
+
         return cPath;
       },
     },
@@ -209,9 +230,12 @@ test.describe('en', () => {
       state: 'записан более новой версией',
       setup: async (page) => {
         const { cPath } = await openWorld(page, { ...tokenWorld(), contracts: null });
+
         await moveAndSaveSchema(page, sPathOf(cPath));
         const sid = await schemaIdOf(page, cPath);
+
         await put(page, cPath, JSON.stringify({ formatVersion: 2, schemaId: sid, edges: {} }));
+
         return cPath;
       },
     },
@@ -219,7 +243,9 @@ test.describe('en', () => {
       state: 'ошибка чтения',
       setup: async (page) => {
         const { cPath } = await openWorld(page, tokenWorld());
+
         await page.route('**/src/storage/projects/contracts.ts*', (r) => r.abort());
+
         return cPath;
       },
     },
@@ -227,21 +253,26 @@ test.describe('en', () => {
       state: 'путь файла контрактов занят другой схемой (S-16.17, вторая половина)',
       setup: async (page) => {
         const { cPath } = await openWorld(page, tokenWorld());
+
         await moveAndSaveSchema(page, sPathOf(cPath));
         await addPayments(page, `schemas/${base(cPath)}`);
         await reopenChat(page);
+
         return cPath;
       },
     },
   ];
+
   for (const k of blocked) {
     test(`S-17.11 ${k.state}: ошибка экспорта с путём C, спеки нет, C не тронут`, async ({
       page,
     }) => {
       const cPath = await k.setup(page);
       const held = await fileText(page, cPath);
+
       await startLog(page);
       const out = await exportVia(page, 'currentDiagram');
+
       expect(out.error).not.toBeNull();
       expect(out.error).toContain(cPath);
       expect(out.error).toContain('Diagram 1');
@@ -249,6 +280,7 @@ test.describe('en', () => {
       expect(await mdOf(page)).toEqual([]);
       expect(writesTo(await takeLog(page), cPath)).toEqual([]);
       expect(await fileText(page, cPath)).toBe(held);
+
       if (k.state.startsWith('путь')) {
         // S-16.17: схема при этом сохраняется
         await startLog(page);
@@ -263,9 +295,11 @@ test.describe('en', () => {
   async function twoSchemas(page: Page, withC: boolean, paymentsC?: string): Promise<string> {
     const w = withC ? tokenWorld() : { ...tokenWorld(), contracts: null };
     const { cPath } = await openWorld(page, w);
+
     await moveAndSaveSchema(page, sPathOf(cPath));
     await addPayments(page, 'schemas/payments.json', true);
     await reopenChat(page);
+
     if (withC) {
       // reload теряет файлы, положенные ручкой до первой записи приложением: C обеих схем — после открытия
       await put(
@@ -278,6 +312,7 @@ test.describe('en', () => {
         }),
       );
       const payC = cPath.replace(/[^/]+$/, 'payments.contracts.json');
+
       await put(
         page,
         payC,
@@ -289,11 +324,13 @@ test.describe('en', () => {
           }),
       );
     }
+
     return cPath;
   }
 
   async function freshPage(browser: Browser): Promise<Page> {
     const ctx = await browser.newContext({ locale: 'en-US' });
+
     return ctx.newPage();
   }
 
@@ -303,27 +340,37 @@ test.describe('en', () => {
   }) => {
     await twoSchemas(page, true);
     const out = await exportVia(page, 'wholeProject');
+
     expect(out.error).toBeNull();
     const md = await mdOf(page);
     const byName = (n: string) => md.find((f) => base(f.path) === n);
     const index = byName('index.md');
+
     expect(index).toBeDefined();
     const others = md.filter((f) => base(f.path) !== 'index.md').map(asText);
+
     expect(others).toHaveLength(2);
     const overview = others.find((t) => t.includes('Issue token'))!;
     const payments = others.find((t) => t.includes('Charge card'))!;
+
     expect(overview).toBeDefined();
     expect(payments).toBeDefined();
     expect(overview).not.toContain('Charge card');
     expect(payments).not.toContain('Issue token');
-    for (const t of [overview, payments]) expect(t).toMatch(/^#+ Contracts$/m);
+
+    for (const t of [overview, payments]) {
+      expect(t).toMatch(/^#+ Contracts$/m);
+    }
 
     const plain = await freshPage(browser);
+
     await twoSchemas(plain, false);
     const plainOut = await exportVia(plain, 'wholeProject');
+
     expect(plainOut.error).toBeNull();
     const plainMd = await mdOf(plain);
     const plainIndex = plainMd.find((f) => base(f.path) === 'index.md');
+
     expect(plainIndex).toBeDefined();
     expect(
       plainMd
@@ -340,6 +387,7 @@ test.describe('en', () => {
   }) => {
     const cPath = await twoSchemas(page, true, CORRUPT);
     const out = await exportVia(page, 'wholeProject');
+
     expect(out.error).not.toBeNull();
     expect(out.error).toContain('payments.contracts.json');
     expect(out.error).not.toContain(base(cPath));
@@ -351,13 +399,17 @@ test.describe('en', () => {
   /** PNG и SVG открытой схемы: без ошибки, по одному файлу. */
   const shots = async (p: Page) => {
     const r: Record<string, number[]> = {};
+
     for (const f of ['svg', 'png'] as const) {
       const out = await exportVia(p, 'currentDiagram', f);
+
       expect(out.error).toBeNull();
       const files = await writtenFiles(p, `.${f}`);
+
       expect(files).toHaveLength(1);
       r[f] = files[0]!.bytes;
     }
+
     return r;
   };
 
@@ -366,8 +418,10 @@ test.describe('en', () => {
   }) => {
     const { cPath } = await openWorld(page, tokenWorld());
     const withC = await shots(page);
+
     await put(page, cPath, CORRUPT);
     const corrupt = await shots(page);
+
     expect(corrupt.svg).toEqual(withC.svg);
     expect(corrupt.png).toEqual(withC.png);
   });
@@ -379,8 +433,10 @@ test.describe('en', () => {
     await openWorld(page, tokenWorld());
     const withC = await shots(page);
     const plain = await freshPage(browser);
+
     await openWorld(plain, { ...tokenWorld(), contracts: null });
     const none = await shots(plain);
+
     expect(none.svg).toEqual(withC.svg);
     expect(none.png).toEqual(withC.png);
     await plain.context().close();

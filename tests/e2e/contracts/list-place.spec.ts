@@ -54,23 +54,35 @@ interface Seen {
 function look(page: Page): Promise<Seen> {
   return page.evaluate(async () => {
     const scroller = (from: Element) => {
-      for (let el: Element | null = from; el !== null; el = el.parentElement)
-        if (/auto|scroll/.test(getComputedStyle(el).overflowY)) return el as HTMLElement;
+      for (let el: Element | null = from; el !== null; el = el.parentElement) {
+        if (/auto|scroll/.test(getComputedStyle(el).overflowY)) {
+          return el as HTMLElement;
+        }
+      }
+
       throw new Error('нет области прокрутки');
     };
+
     const read = () => {
       const back = [...document.querySelectorAll<HTMLElement>('button')].find((b) =>
         /^Back to /.test(b.textContent.trim()),
       )!;
       const root = scroller(back);
       let bar: HTMLElement = back;
-      while (getComputedStyle(bar).position !== 'sticky') bar = bar.parentElement!;
+
+      while (getComputedStyle(bar).position !== 'sticky') {
+        bar = bar.parentElement!;
+      }
+
       const origin = root.getBoundingClientRect().top;
       const box = (el: Element, key: string) => {
         const r = el.getBoundingClientRect();
+
         return { key, top: r.top - origin, bottom: r.bottom - origin };
       };
+
       const active = document.activeElement as HTMLElement;
+
       return {
         scroll: root.scrollTop,
         scrollable: root.scrollHeight - root.clientHeight,
@@ -88,30 +100,43 @@ function look(page: Page): Promise<Seen> {
         ),
       };
     };
+
     let last = '';
     let still = 0;
+
     for (let i = 0; i < 300; i++) {
       await new Promise((done) => requestAnimationFrame(done));
       const now = read();
       const text = JSON.stringify(now);
+
       still = text === last ? still + 1 : 0;
       last = text;
-      if (still === 8) return now;
+
+      if (still === 8) {
+        return now;
+      }
     }
+
     throw new Error('список не успокоился за 300 кадров');
   });
 }
 
 const at = (seen: Seen, id: string): Box => {
   const box = seen.rows.find((r) => r.key === id);
-  if (box === undefined) throw new Error(`нет строки ${id}`);
+
+  if (box === undefined) {
+    throw new Error(`нет строки ${id}`);
+  }
+
   return box;
 };
+
 const whole = (seen: Seen) => seen.rows.filter((r) => r.top >= seen.from && r.bottom <= seen.to);
 const expectWhole = (seen: Seen, box: Box) => {
   expect(box.top).toBeGreaterThanOrEqual(seen.from - 1);
   expect(box.bottom).toBeLessThanOrEqual(seen.to + 1);
 };
+
 const near = (got: number, want: number, what: string) =>
   expect(Math.abs(got - want), `${what}: ${got} вместо ${want}`).toBeLessThanOrEqual(1);
 /** FR-1: фокус на строке, строка на записанном месте. */
@@ -125,24 +150,34 @@ const middle = (seen: Seen): { id: string; above: string } => {
   const shown = whole(seen);
   const centre = Math.floor(shown.length / 2);
   const i = [centre, centre + 1].find((n) => Number(shown[n]!.key.slice(1)) % 3 !== 2)!;
+
   expect(i).toBeLessThan(shown.length - 1);
+
   return { id: shown[i]!.key, above: shown[i - 1]!.key };
 };
 
 /** Колесо над серединой вида, пока не выполнится условие. */
 async function wheel(page: Page, dy: number, enough: (seen: Seen) => boolean): Promise<Seen> {
   await page.mouse.move(640, 450);
+
   for (let i = 0; i < 80; i++) {
     const seen = await look(page);
-    if (enough(seen)) return seen;
+
+    if (enough(seen)) {
+      return seen;
+    }
+
     await page.mouse.wheel(0, dy);
   }
+
   throw new Error('колесо не довело до места');
 }
+
 const toMiddle = (page: Page) => wheel(page, 300, (s) => s.scroll >= 1200);
 const toEnd = (page: Page) => wheel(page, 700, (s) => s.scroll >= s.scrollable - 1);
 
 const BROWSERS = ['обычный браузер', 'без помощи браузера'] as const;
+
 type Browser = (typeof BROWSERS)[number];
 
 async function openList(page: Page, total = 40, browser: Browser = 'обычный браузер') {
@@ -151,29 +186,40 @@ async function openList(page: Page, total = 40, browser: Browser = 'обычны
     { ...AUTH_WORLD, contracts: { e_web_auth: many(total) } },
     { viewport: VIEW },
   );
-  if (browser === 'без помощи браузера')
+
+  if (browser === 'без помощи браузера') {
     await page.addStyleTag({ content: '* { overflow-anchor: none !important }' });
+  }
+
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
   await expect(tid(page, 'contract-row')).toHaveCount(total);
 }
+
 const row = (page: Page, id: string) => page.locator(`[data-row-key$="/${id}"]`);
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const trail = (page: Page) => page.getByRole('navigation', { name: 'Contracts' });
 const onDetail = (page: Page) => expect(button(page, 'Back to list')).toBeVisible();
 const onList = (page: Page) => expect(button(page, 'Back to schema')).toBeVisible();
+
 async function openRow(page: Page, id: string) {
   await row(page, id).click();
   await onDetail(page);
 }
+
 type Way = 'Esc' | 'кнопка «К списку»' | 'звено пути';
+
 async function goBack(page: Page, way: Way) {
-  if (way === 'Esc') await page.keyboard.press('Escape');
-  else if (way === 'звено пути')
+  if (way === 'Esc') {
+    await page.keyboard.press('Escape');
+  } else if (way === 'звено пути') {
     await trail(page)
       .getByRole('button', { name: /Web App/ })
       .click();
-  else await button(page, 'Back to list').click();
+  } else {
+    await button(page, 'Back to list').click();
+  }
+
   await onList(page);
 }
 
@@ -202,18 +248,27 @@ for (const browser of BROWSERS) {
 
         return look(page);
       };
+
       const before = await scrollList();
 
-      if (list === 'прокрутки нет') expect(before.scrollable).toBe(0);
+      if (list === 'прокрутки нет') {
+        expect(before.scrollable).toBe(0);
+      }
+
       const id = {
         'в середине экрана': () => middle(before).id,
         последняя: () => before.rows.at(-1)!.key,
         первая: () => before.rows[0]!.key,
         третья: () => before.rows[2]!.key,
       }[which]();
+
       expectWhole(before, at(before, id));
       await openRow(page, id);
-      if (deep) expect((await toEnd(page)).scroll).toBeGreaterThan(300);
+
+      if (deep) {
+        expect((await toEnd(page)).scroll).toBeGreaterThan(300);
+      }
+
       await goBack(page, way);
       expectKept(before, await look(page), id);
     });
@@ -225,12 +280,15 @@ for (const browser of BROWSERS) {
     await openList(page, 40, browser);
     const first = await toMiddle(page);
     const a = middle(first).id;
+
     await openRow(page, a);
     await goBack(page, 'Esc');
     const returned = await look(page);
     const before = await wheel(page, 300, (s) => s.scroll >= returned.scroll + 600);
     const b = middle(before).id;
+
     expect(b).not.toBe(a);
+
     for (const time of ['второй заход', 'третий заход']) {
       await test.step(time, async () => {
         await openRow(page, b);
@@ -246,14 +304,24 @@ for (const times of [1, 15]) {
     await openList(page);
     const before = await toMiddle(page);
     const { id } = middle(before);
+
     await openRow(page, id);
-    for (let i = 0; i < times; i++) await button(page, 'Next contract').click();
+
+    for (let i = 0; i < times; i++) {
+      await button(page, 'Next contract').click();
+    }
+
     await goBack(page, 'кнопка «К списку»');
     const after = await look(page);
+
     expect(after.focus.key).toBe(`c${two(Number(id.slice(1)) + times)}`);
     expectWhole(after, after.focus);
-    if (times === 1) near(at(after, id).top, at(before, id).top, `место ${id}`);
-    else near(after.focus.bottom, after.to, 'низ строки с фокусом');
+
+    if (times === 1) {
+      near(at(after, id).top, at(before, id).top, `место ${id}`);
+    } else {
+      near(after.focus.bottom, after.to, 'низ строки с фокусом');
+    }
   });
 }
 
@@ -262,29 +330,45 @@ for (const action of ['Delete contract', 'Duplicate', 'Add contract'] as const) 
     await openList(page);
     const before = await toMiddle(page);
     const { id, above } = middle(before);
-    if (action !== 'Add contract') await openRow(page, id);
+
+    if (action !== 'Add contract') {
+      await openRow(page, id);
+    }
+
     await button(page, action).click();
+
     if (action !== 'Delete contract') {
       await onDetail(page);
       await goBack(page, 'кнопка «К списку»');
     }
+
     await onList(page);
     const after = await look(page);
+
     expect(after.rows).toHaveLength(action === 'Delete contract' ? 39 : 41);
     const was = before.rows.findIndex((r) => r.key === id);
     const place = { 'Delete contract': was, Duplicate: was + 1, 'Add contract': 40 }[action];
+
     expect(after.focus.key).toBe(after.rows[place]!.key);
-    if (action !== 'Delete contract')
+
+    if (action !== 'Delete contract') {
       expect(before.rows.map((r) => r.key)).not.toContain(after.focus.key);
+    }
+
     expectWhole(after, after.focus);
-    if (action === 'Add contract') expect(after.scroll).toBeGreaterThan(before.scroll);
-    else near(at(after, above).top, at(before, above).top, `место ${above}`);
+
+    if (action === 'Add contract') {
+      expect(after.scroll).toBeGreaterThan(before.scroll);
+    } else {
+      near(at(after, above).top, at(before, above).top, `место ${above}`);
+    }
   });
 }
 
 /** Связь с контрактами `list`; номера в `noId` остаются без id: ключ такой строки - её место в списке. */
 async function openRows(page: Page, noId: readonly number[], list = many(40)) {
   const contracts = list.map((c, i) => (noId.includes(i) ? { ...c, id: undefined } : c));
+
   await openWorld(
     page,
     { ...AUTH_WORLD, contracts: { e_web_auth: contracts } },
@@ -294,41 +378,55 @@ async function openRows(page: Page, noId: readonly number[], list = many(40)) {
   await enterContracts(page);
   await expect(tid(page, 'contract-row')).toHaveCount(40);
 }
+
 /** Названия строк по порядку: строку узнают по ним, id тут повторяются или их нет. */
 const names = (page: Page) =>
   tid(page, 'contract-row').evaluateAll((els) =>
     els.map((el) => el.querySelector('[title]')!.getAttribute('title')!),
   );
+
 /** Пролистать так, чтобы строка номер `i` встала на `top`. */
 async function putAt(page: Page, i: number, top: (seen: Seen) => number): Promise<Seen> {
   await page.mouse.move(640, 450);
+
   for (let n = 0; n < 30; n++) {
     const seen = await look(page);
     const off = Math.round(seen.rows[i]!.top - top(seen));
-    if (Math.abs(off) <= 1) return seen;
+
+    if (Math.abs(off) <= 1) {
+      return seen;
+    }
+
     await page.mouse.wheel(0, off);
   }
+
   throw new Error('строка не встала на место');
 }
+
 async function openAt(page: Page, i: number) {
   await tid(page, 'contract-row').nth(i).locator('[data-row-key]').click();
   await onDetail(page);
 }
+
 /** Строка `name` стоит на `top`, строка с фокусом - `focus`, она видна целиком. */
 async function expectAfterDelete(page: Page, name: string, top: number, focus: string) {
   await onList(page);
   const after = await look(page);
   const now = await names(page);
+
   near(after.rows[now.indexOf(name)]!.top, top, `место ${name}`);
   const focused = after.rows.findIndex((r) => r.top === after.focus.top);
+
   expect(now[focused]).toBe(focus);
   expectWhole(after, after.focus);
 }
 
 test('S-4 «Удалить контракт», тот же id у строки на 17 ниже: соседи на месте', async ({ page }) => {
   const list = many(40).map((c, i) => (i === 35 ? { ...c, id: 'c18' } : c));
+
   await openRows(page, [], list);
   const before = await putAt(page, 18, () => 400);
+
   await openAt(page, 18);
   await button(page, 'Delete contract').click();
   await expectAfterDelete(page, 'keep 17', before.rows[17]!.top, 'drop 19');
@@ -339,6 +437,7 @@ test('S-4 «Удалить контракт», ниже удалённой ст�
 }) => {
   await openRows(page, [17, 18, 19, 20, 21, 22, 23, 24]);
   const before = await putAt(page, 16, (s) => s.from + 3);
+
   expect(whole(before)[0]).toEqual(before.rows[16]);
   await openAt(page, 16);
   await button(page, 'Delete contract').click();
@@ -349,9 +448,14 @@ for (const back of [1, 2]) {
   test(`S-4 в детали ушли на ${back} назад, продублировали и удалили копию`, async ({ page }) => {
     await openRows(page, []);
     const before = await putAt(page, 7, () => 400);
+
     expect(before.scroll).toBeGreaterThan(200);
     await openAt(page, 7);
-    for (let i = 0; i < back; i++) await button(page, 'Previous contract').click();
+
+    for (let i = 0; i < back; i++) {
+      await button(page, 'Previous contract').click();
+    }
+
     await button(page, 'Duplicate').click();
     await expect(trail(page)).toBeVisible();
     await button(page, 'Delete contract').click();
@@ -359,6 +463,7 @@ for (const back of [1, 2]) {
     expect(await names(page)).toEqual(many(40).map((c) => (c as { title?: string }).title));
     // фокус на строке, вставшей на место копии: копия стояла сразу под исходной
     const focus = back === 1 ? 'drop 07' : 'keep 06';
+
     await expectAfterDelete(page, 'drop 07', before.rows[7]!.top, focus);
   });
 }
@@ -373,6 +478,7 @@ test(`S-4 удаление в списке отменено в детали др
   const before = await putAt(page, 17, () => 400);
   const first = before.rows.findIndex((r) => r.top >= before.from);
   const name = (await names(page))[first]!;
+
   expect(first).toBeGreaterThanOrEqual(10);
   expect(first).toBeLessThan(17);
   await openAt(page, 17);
@@ -380,6 +486,7 @@ test(`S-4 удаление в списке отменено в детали др
   await button(page, 'Delete contract').click();
   await onList(page);
   const now = await names(page);
+
   expect(now).toHaveLength(39);
   expect(now[5]).toBe('keep 05');
   expect(now).not.toContain('keep 18');
@@ -400,6 +507,7 @@ test('S-5 место цепочки не переносится на связь:
   // Сообщения 33…39 идут обратно: в цепочке они последние, и ключ их строк тот же, что на второй связи, а там эта
   // группа первая. 33 на своей связи третье; его место в цепочке выше: перенесённое, оно сдвинуло бы список.
   const readers = [...upTo(0, 33), 34, 35, 33, ...upTo(36, 40)];
+
   await openWorld(
     page,
     {
@@ -412,6 +520,7 @@ test('S-5 место цепочки не переносится на связь:
   await clickEdge(page, 'e_qb', 'Shift');
   await enterContracts(page);
   const before = await toEnd(page);
+
   expect(before.rows).toHaveLength(40);
   expect(before.scroll).toBeGreaterThan(600);
   expectWhole(before, at(before, 's33'));
@@ -421,6 +530,7 @@ test('S-5 место цепочки не переносится на связь:
   await button(page, 'Back to list').click();
   await onList(page);
   const after = await look(page);
+
   expect(after.rows[2]!.key).toBe('s33');
   expect(after.focus.key).toBe('s33');
   expect(at(after, 's33').top).toBeGreaterThan(at(before, 's33').top);
@@ -430,12 +540,14 @@ test('S-5 место цепочки не переносится на связь:
 test('S-5 выход на лист и вход в контракты той же связи: список с начала', async ({ page }) => {
   await openList(page);
   const before = await toEnd(page);
+
   expect(before.scroll).toBeGreaterThan(1200);
   await openRow(page, 'c39');
   await trail(page).getByRole('button').first().click();
   await expect(tid(page, 'contracts-view')).toHaveCount(0);
   await enterContracts(page);
   const after = await look(page);
+
   expect(after.rows).toHaveLength(40);
   expect(after.scroll).toBe(0);
 });
@@ -443,13 +555,19 @@ test('S-5 выход на лист и вход в контракты той же
 /** Пролистать так, чтобы верх строки встал на `want(строка)`. */
 async function putRow(page: Page, want: (seen: Seen, height: number) => number) {
   const { id } = middle(await toMiddle(page));
+
   for (let i = 0; i < 20; i++) {
     const seen = await look(page);
     const box = at(seen, id);
     const off = Math.round(box.top - want(seen, box.bottom - box.top));
-    if (Math.abs(off) <= 1) return { id, before: seen, box };
+
+    if (Math.abs(off) <= 1) {
+      return { id, before: seen, box };
+    }
+
     await page.mouse.wheel(0, off);
   }
+
   throw new Error('строка не встала на место');
 }
 
@@ -457,6 +575,7 @@ async function putRow(page: Page, want: (seen: Seen, height: number) => number) 
 async function clickSeen(page: Page, seen: Seen, box: Box) {
   const top = Math.max(box.top, seen.from);
   const bottom = Math.min(box.bottom, seen.to);
+
   await page.mouse.click(640, seen.origin + (top + bottom) / 2);
 }
 
@@ -469,23 +588,34 @@ for (const [name, want, shrink] of [
   test(`S-10 ${name}`, async ({ page }) => {
     await openList(page);
     const { id, before, box } = await putRow(page, want);
+
     await clickSeen(page, before, box);
     await onDetail(page);
+
     if (shrink !== null) {
       const edge = shrink === 'по строке' ? (box.top + box.bottom) / 2 : box.top - 40;
+
       await page.setViewportSize({
         width: VIEW.width,
         height: Math.round(VIEW.height - (before.to - edge)),
       });
     }
+
     await goBack(page, 'Esc');
     const after = await look(page);
+
     expect(after.focus.key).toBe(id);
-    if (shrink !== null) expect(after.to).toBeLessThan(before.to - 20);
+
+    if (shrink !== null) {
+      expect(after.to).toBeLessThan(before.to - 20);
+    }
+
     if (shrink === 'за краем') {
       expectWhole(after, after.focus);
       near(after.focus.bottom, after.to, 'низ строки');
-    } else near(at(after, id).top, box.top, `место ${id}`);
+    } else {
+      near(at(after, id).top, box.top, `место ${id}`);
+    }
   });
 }
 
@@ -494,11 +624,13 @@ test('S-4 удалили строку, обрезанную нижним кра�
 }) => {
   await openList(page);
   const { id, before, box } = await putRow(page, (s, h) => s.to - h / 2);
+
   await clickSeen(page, before, box);
   await onDetail(page);
   await button(page, 'Delete contract').click();
   await onList(page);
   const after = await look(page);
+
   expect(after.focus.key).toBe(before.rows[before.rows.findIndex((r) => r.key === id) + 1]!.key);
   expectWhole(after, after.focus);
   near(after.focus.bottom, after.to, 'низ строки с фокусом');
@@ -511,12 +643,14 @@ test('S-4 удалили строку, обрезанную верхним кр�
   await openList(page);
   const { id, before, box } = await putRow(page, (s, h) => s.from - h / 2);
   const next = before.rows[before.rows.findIndex((r) => r.key === id) + 1]!;
+
   expectWhole(before, next);
   await clickSeen(page, before, box);
   await onDetail(page);
   await button(page, 'Delete contract').click();
   await onList(page);
   const after = await look(page);
+
   expectWhole(after, after.focus);
   expectKept(before, after, next.key);
 });
@@ -532,17 +666,24 @@ for (const [press, step] of [
     // открываемая строка целиком на экране, видна ровно половина соседней
     const before = await putAt(page, i + step, (s) => {
       const height = s.rows[i + step]!.bottom - s.rows[i + step]!.top;
+
       return (step === 1 ? s.to : s.from) - height / 2;
     });
+
     expectWhole(before, before.rows[i]!);
     await openRow(page, id);
     await button(page, press).click();
     await goBack(page, 'кнопка «К списку»');
     const after = await look(page);
+
     expect(after.focus.key).toBe(`c${two(i + step)}`);
     expectWhole(after, after.focus);
-    if (step === 1) near(after.focus.bottom, after.to, 'низ строки с фокусом');
-    else near(after.focus.top, after.from, 'верх строки с фокусом');
+
+    if (step === 1) {
+      near(after.focus.bottom, after.to, 'низ строки с фокусом');
+    } else {
+      near(after.focus.top, after.from, 'верх строки с фокусом');
+    }
   });
 }
 
@@ -551,9 +692,11 @@ test('S-11 открытую строку скрыл фильтр: поле фи�
 }) => {
   await openList(page);
   const filter = page.getByRole('searchbox', { name: 'Filter' });
+
   await filter.fill('keep');
   await expect(tid(page, 'contract-row')).toHaveCount(30);
   const { id } = middle(await toMiddle(page));
+
   await openRow(page, id);
   await button(page, 'Edit').click();
   await page.getByRole('textbox', { name: 'Title', exact: true }).fill('other');
@@ -562,6 +705,7 @@ test('S-11 открытую строку скрыл фильтр: поле фи�
   await expect(filter).toBeFocused();
   await expect(filter).toHaveValue('keep');
   const after = await look(page);
+
   expectWhole(after, after.focus);
   near(after.focus.top, after.from, 'верх поля фильтра');
 });
@@ -575,6 +719,7 @@ test('S-11 новый контракт отменён в детали: перв�
   await onList(page);
   await expect(page.getByRole('status').filter({ hasText: 'Contract deleted' })).toHaveCount(1);
   const after = await look(page);
+
   expect(after.rows).toHaveLength(40);
   expect(after.focus.key).toBe('c00');
   expect(after.scroll).toBe(0);
@@ -590,24 +735,32 @@ for (const [name, type, init] of [
     await openList(page);
     const before = await toMiddle(page);
     const { id } = middle(before);
+
     await openRow(page, id);
     await page.evaluate(
       async ([event, options]) => {
         const back = [...document.querySelectorAll('button')].find(
           (b) => b.textContent.trim() === 'Back to list',
         )!;
+
         back.click();
         await new Promise((done) => requestAnimationFrame(done));
         const list = document.querySelector('[data-testid="contract-row"]')!;
         const make = { wheel: WheelEvent, keydown: KeyboardEvent, pointerdown: PointerEvent };
+
         list.dispatchEvent(new make[event](event, { bubbles: true, ...options }));
         let root = list.parentElement!;
-        while (!/auto|scroll/.test(getComputedStyle(root).overflowY)) root = root.parentElement!;
+
+        while (!/auto|scroll/.test(getComputedStyle(root).overflowY)) {
+          root = root.parentElement!;
+        }
+
         root.scrollTop += 300;
       },
       [type, init] as const,
     );
     const after = await look(page);
+
     expect(after.focus.key).toBe(id);
     near(at(after, id).top, at(before, id).top - 300, `место ${id}`);
   });

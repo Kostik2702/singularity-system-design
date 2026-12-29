@@ -68,6 +68,7 @@ function labelAt(id: string): { x: number; y: number } {
     .getAllByTestId('canvas-edge-label')
     .find((candidate) => candidate.getAttribute('data-edge-id') === id) as HTMLElement;
   const [, x, y] = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)$/.exec(el.style.transform) ?? [];
+
   return { x: Number(x), y: Number(y) };
 }
 
@@ -92,6 +93,7 @@ describe('a single edge between two nodes is drawn as it always was (SSD-355)', 
       { id: 'e1', type: 'http', from: 'a', to: 'b' },
       { id: 'e2', type: 'http', from: 'b', to: 'b' },
     ]);
+
     mount(schema);
     expect(pathOf('e1')).toBe(ALONE);
   });
@@ -132,8 +134,10 @@ describe('the edges of one pair of nodes are drawn side by side (SSD-355)', () =
     // the line of b→a would be the line of a→b read backwards: the same corners, not a line of its own
     const corners = (id: string) => {
       const n = pathOf(id).match(/-?\d+(?:\.\d+)?/g) ?? [];
+
       return [...new Set(n.flatMap((_, i) => (i % 2 === 0 ? [`${n[i]},${n[i + 1]}`] : [])))].sort();
     };
+
     expect(corners('e1')).not.toEqual(corners('e2'));
   });
 
@@ -146,6 +150,7 @@ describe('the edges of one pair of nodes are drawn side by side (SSD-355)', () =
       ]),
     );
     const paths = ['e1', 'e2', 'e3'].map(pathOf);
+
     expect(new Set(paths).size).toBe(3);
     expect(paths.filter((d) => d === ALONE)).toHaveLength(1);
   });
@@ -163,8 +168,11 @@ describe('the edges of one pair of nodes are drawn side by side (SSD-355)', () =
       ),
     );
     const at = ['e1', 'e2', 'e3', 'e4'].map(labelAt);
+
     for (let i = 0; i < at.length; i++) {
-      for (let j = i + 1; j < at.length; j++) expect(overlaps(at[i]!, at[j]!)).toBe(false);
+      for (let j = i + 1; j < at.length; j++) {
+        expect(overlaps(at[i]!, at[j]!)).toBe(false);
+      }
     }
   });
 
@@ -194,6 +202,7 @@ describe('the edges of one pair of nodes are drawn side by side (SSD-355)', () =
       ),
     );
     const ys = ['e1', 'e2', 'e3'].map((id) => labelAt(id).y).sort((p, q) => p - q);
+
     expect([ys[1]! - ys[0]!, ys[2]! - ys[1]!]).toEqual([28, 28]);
   });
 
@@ -205,6 +214,7 @@ describe('the edges of one pair of nodes are drawn side by side (SSD-355)', () =
       ]),
     );
     const apart = pathOf('e1');
+
     act(() => store.getState().dispatch({ type: 'removeEdges', ids: ['e2'] }));
     expect(pathOf('e1')).not.toBe(apart);
     expect(pathOf('e1')).toBe(ALONE);
@@ -218,15 +228,18 @@ function boxOf(id: string) {
     .find((candidate) => candidate.getAttribute('data-edge-id') === id) as HTMLElement;
   const { x, y } = labelAt(id);
   const height = el.offsetHeight;
+
   return { id, height, top: y - height / 2, bottom: y + height / 2, left: x - 120, right: x + 120 };
 }
 
 function expectNamesApart(ids: string[]) {
   const boxes = ids.map(boxOf);
+
   for (let i = 0; i < boxes.length; i++) {
     for (let j = i + 1; j < boxes.length; j++) {
       const [p, q] = [boxes[i]!, boxes[j]!];
       const crossing = p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom;
+
       expect(crossing, `${p.id} (${p.top}..${p.bottom}) and ${q.id} (${q.top}..${q.bottom})`).toBe(
         false,
       );
@@ -300,6 +313,7 @@ describe('the names of a pair that wrap to several lines do not overlap (SSD-355
         0,
       ),
     );
+
     act(() => store.getState().dispatch({ type: 'updateEdge', id: 'e2', patch: { name: THREE } }));
     expectNamesApart(['e1', 'e2']);
   });

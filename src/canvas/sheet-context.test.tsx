@@ -16,14 +16,19 @@ const seen = { handles: [] as boolean[], sender: [] as unknown[], layer: [] as n
 
 function HandlesProbe() {
   seen.handles.push(useContext(HandlesContext));
+
   return null;
 }
+
 function SenderProbe() {
   seen.sender.push(useContext(WaypointCommandContext));
+
   return null;
 }
+
 function LayerProbe() {
   seen.layer.push(useContext(LabelLayerContext));
+
   return null;
 }
 
@@ -58,11 +63,13 @@ describe('SheetContextProvider', () => {
   it('hands out the three values it was given, each to its own context', () => {
     reset();
     const send = vi.fn();
+
     render(provider(false, send, 2000));
     expect(seen.handles).toEqual([false]);
     expect(seen.sender).toEqual([send]);
     expect(seen.layer).toEqual([2000]);
     const command = { type: 'noop' } as unknown as EditorCommand;
+
     (seen.sender[0] as WaypointCommandSender)(command, { gesture: 'g' });
     expect(send).toHaveBeenCalledWith(command, { gesture: 'g' });
   });
@@ -70,6 +77,7 @@ describe('SheetContextProvider', () => {
   it('draws again only the readers of the context that changed', () => {
     const send = vi.fn();
     const view = render(provider(true, send, 0));
+
     reset();
 
     act(() => view.rerender(provider(true, send, 1000)));
@@ -81,6 +89,7 @@ describe('SheetContextProvider', () => {
 
     reset();
     const other = vi.fn();
+
     act(() => view.rerender(provider(false, other, 1000)));
     expect(seen).toEqual({ handles: [], sender: [other], layer: [] });
 

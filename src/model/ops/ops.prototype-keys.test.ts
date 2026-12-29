@@ -30,16 +30,28 @@ function schema(): SchemaFile {
     layout: { nodes: { a: { x: 1, y: 2 }, b: { x: 3, y: 4 } }, edges: { e1: { waypoints: [] } } },
   } as SchemaFile;
 }
+
 const withNode = (id: string, entry?: { x: number; y: number }) => {
   const s = schema();
+
   s.nodes.push({ id, type: 'db', name: 'P' });
-  if (entry) s.layout.nodes[id] = entry;
+
+  if (entry) {
+    s.layout.nodes[id] = entry;
+  }
+
   return s;
 };
+
 const withEdge = (id: string, entry?: object) => {
   const s = schema();
+
   s.edges.push({ id, type: 'http', from: { node: 'a' }, to: { node: 'b' } });
-  if (entry) (s.layout.edges as Record<string, unknown>)[id] = entry;
+
+  if (entry) {
+    (s.layout.edges as Record<string, unknown>)[id] = entry;
+  }
+
   return s;
 };
 
@@ -129,6 +141,7 @@ const CASES: Case[] = [
     name: 'removeNodes drops the attached edge entry',
     build: (id) => {
       const s = withEdge(id, { waypoints: P });
+
       return s;
     },
     op: (d) => removeNodes(d, ['b']),
@@ -178,24 +191,36 @@ const CASES: Case[] = [
 ];
 
 type Outcome = { schema: SchemaFile; error?: string };
+
 function apply(c: Case, id: string, mode: 'immer' | 'plain'): Outcome {
   const src = c.build(id);
   const before = structuredClone(src);
+
   try {
-    if (mode === 'immer') return { schema: produce(src, (d) => c.op(d, id)) };
+    if (mode === 'immer') {
+      return { schema: produce(src, (d) => c.op(d, id)) };
+    }
+
     c.op(src, id);
+
     return { schema: src };
   } catch (e) {
-    if (!(e instanceof ModelError)) throw e;
+    if (!(e instanceof ModelError)) {
+      throw e;
+    }
+
     // rejection leaves no side effect
     expect(src).toEqual(before);
+
     return { schema: src, error: e.code };
   }
 }
+
 /** The schema with `id` renamed to '@' everywhere, own keys only (Object.entries never sees inherited members). */
 function normalise(s: SchemaFile, id: string) {
   const r = (k: string) => (k === id ? '@' : k);
   const map = (m: object) => Object.fromEntries(Object.entries(m).map(([k, v]) => [r(k), v]));
+
   return {
     nodes: s.nodes.map((n) => ({ ...n, id: r(n.id) })),
     edges: s.edges.map((e) => ({
@@ -213,6 +238,7 @@ describe('Object.prototype keys as ids behave like an ordinary id', () => {
 
   it('control: the snapshot sees a key added to a member function of Object.prototype', () => {
     const before = globalsSnapshot();
+
     (Object.prototype.valueOf as unknown as Record<string, unknown>)['x'] = 1;
     expect(globalsSnapshot()).not.toEqual(before);
     cleanGlobals();
@@ -230,7 +256,10 @@ describe('Object.prototype keys as ids behave like an ordinary id', () => {
     ]) {
       expect(PROTO_KEYS).toContain(k);
     }
-    for (const k of RESERVED_IDS) expect(PROTO_KEYS).not.toContain(k);
+
+    for (const k of RESERVED_IDS) {
+      expect(PROTO_KEYS).not.toContain(k);
+    }
   });
 
   for (const mode of ['immer', 'plain'] as const) {
@@ -241,14 +270,18 @@ describe('Object.prototype keys as ids behave like an ordinary id', () => {
             const globals = globalsSnapshot();
             const ord = apply(c, ORD, mode);
             const got = apply(c, id, mode);
+
             expect(got.error).toBe(c.error);
             expect(ord.error).toBe(c.error);
             const map = got.schema.layout[c.expectEntry.map] as Record<string, unknown>;
-            if (c.expectEntry.value === undefined) expect(Object.hasOwn(map, id)).toBe(false);
-            else {
+
+            if (c.expectEntry.value === undefined) {
+              expect(Object.hasOwn(map, id)).toBe(false);
+            } else {
               expect(Object.hasOwn(map, id)).toBe(true);
               expect(map[id]).toEqual(c.expectEntry.value);
             }
+
             expect(normalise(got.schema, id)).toEqual(normalise(ord.schema, ORD));
             expect(globalsSnapshot()).toEqual(globals);
           });
@@ -270,18 +303,24 @@ describe('Object.prototype keys as ids behave like an ordinary id', () => {
       ['removeNodes', (d) => removeNodes(d, [id]), 'not_found'],
       ['removeEdges', (d) => removeEdges(d, [id]), 'not_found'],
     ];
+
     for (const mode of ['immer', 'plain'] as const) {
       it.each(ops)(`%s is refused (${mode}), no side effect, no pollution`, (_name, op, code) => {
         const globals = globalsSnapshot();
         const src = schema();
         const before = structuredClone(src);
         let got = 'ok';
+
         try {
-          if (mode === 'immer') produce(src, op);
-          else op(src);
+          if (mode === 'immer') {
+            produce(src, op);
+          } else {
+            op(src);
+          }
         } catch (e) {
           got = e instanceof ModelError ? e.code : `other:${String(e)}`;
         }
+
         expect(got).toBe(code);
         expect(src).toEqual(before);
         expect(Object.getPrototypeOf(src.layout.nodes)).toBe(Object.prototype);
@@ -295,6 +334,7 @@ describe('Object.prototype keys as ids behave like an ordinary id', () => {
     const next = produce(schema(), (d) => {
       addNode(d, { id: ORD, type: 'db', name: 'N', position: { x: 1, y: 1 } });
     });
+
     expect(next.layout.nodes[ORD]).toEqual({ x: 1, y: 1 });
   });
 });
@@ -306,14 +346,18 @@ describe('removal without a layout entry keeps the layout map reference', () => 
     it(`id "${id}"`, () => {
       const n = withNode(id);
       const nn = produce(n, (d) => removeNodes(d, [id]));
+
       expect(nn.layout.nodes).toBe(n.layout.nodes);
       const e = withEdge(id);
       const ne = produce(e, (d) => removeEdges(d, [id]));
+
       expect(ne.layout.edges).toBe(e.layout.edges);
       const e2 = withEdge(id);
+
       e2.edges.at(-1)!.to = { node: 'c' };
       e2.nodes.push({ id: 'c', type: 'db', name: 'C' });
       const ne2 = produce(e2, (d) => removeNodes(d, ['c']));
+
       expect(ne2.layout.edges).toBe(e2.layout.edges);
     });
   }

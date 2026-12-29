@@ -27,11 +27,13 @@ test('A4 контроль: сканер видит нарушение на эк�
   await gotoProjects(page);
   await page.evaluate(() => {
     const b = document.createElement('button');
+
     b.id = 'axe-control';
     b.innerHTML = '<svg width="10" height="10"></svg>';
     document.querySelector('main')?.append(b);
   });
   const { blocking } = await axeScan(page);
+
   expect(blocking.map((v) => v.id)).toContain('button-name');
 });
 
@@ -46,6 +48,7 @@ for (const theme of THEMES) {
     await expectTheme(page, theme);
     await expect(row(page, 'Chat')).toHaveCount(1);
     const { results, blocking } = await axeScan(page);
+
     await info.attach(`axe-projects-${theme}.json`, {
       body: JSON.stringify(results.violations, null, 2),
       contentType: 'application/json',
@@ -54,6 +57,7 @@ for (const theme of THEMES) {
     const contrast = [...results.passes, ...results.violations].find(
       (r) => r.id === 'color-contrast',
     );
+
     expect(contrast?.nodes.length ?? 0).toBeGreaterThan(3);
     expect(blocking.length, describeViolations(blocking)).toBe(0);
   });
@@ -71,6 +75,7 @@ for (const theme of THEMES) {
     await drawPair(page, 'Gateway-A', 'Billing-B');
     await expectTheme(page, theme);
     const { results, blocking } = await axeScan(page);
+
     await info.attach(`axe-editor-${theme}.json`, {
       body: JSON.stringify(results.violations, null, 2),
       contentType: 'application/json',
@@ -78,6 +83,7 @@ for (const theme of THEMES) {
     const contrast = [...results.passes, ...results.violations].find(
       (r) => r.id === 'color-contrast',
     );
+
     expect(contrast?.nodes.length ?? 0).toBeGreaterThan(10);
     expect(blocking.length, describeViolations(blocking)).toBe(0);
   });
@@ -97,6 +103,7 @@ for (const theme of THEMES) {
       const scanned = [...results.passes, ...results.violations].some((r) =>
         r.nodes.some((n) => JSON.stringify(n.target).includes('settings-done')),
       );
+
       expect(scanned, 'окно настроек не попало в область сканирования').toBe(true);
       expect(blocking.length, describeViolations(blocking)).toBe(0);
     });

@@ -43,37 +43,53 @@ export function cell(text: string): string {
 /** Paragraphs of a text, one block each; a line break inside a paragraph stays (a backslash at the line end). */
 export function paragraphs(text: string): string[][] {
   const blocks: string[][] = [];
+
   for (const paragraph of text.replace(LINE_BREAK, '\n').split(/\n[ \t]*\n(?:[ \t]*\n)*/)) {
     const lines = paragraph
       .split('\n')
       .map((line) => line.trim())
       .filter((line) => line !== '')
       .map(escapeLine);
-    if (lines.length === 0) continue;
+
+    if (lines.length === 0) {
+      continue;
+    }
+
     blocks.push(lines.map((line, i) => (i < lines.length - 1 ? `${line}\\` : line)));
   }
+
   return blocks;
 }
 
 /** A loop, not `Math.max(...runs)`: a long list of arguments overflows the stack. */
 function longestRun(text: string): number {
   let longest = 0;
-  for (const run of text.match(/`+/g) ?? []) longest = Math.max(longest, run.length);
+
+  for (const run of text.match(/`+/g) ?? []) {
+    longest = Math.max(longest, run.length);
+  }
+
   return longest;
 }
 
 /** Inline code; empty for a blank text. The fence is longer than any run of backticks inside. */
 export function codeSpan(text: string): string {
   const flat = flatten(text);
-  if (flat === '') return '';
+
+  if (flat === '') {
+    return '';
+  }
+
   const fence = '`'.repeat(longestRun(flat) + 1);
   const pad = flat.startsWith('`') || flat.endsWith('`') ? ' ' : '';
+
   return `${fence}${pad}${flat}${pad}${fence}`;
 }
 
 function isJson(text: string): boolean {
   try {
     JSON.parse(text);
+
     return true;
   } catch {
     return false;
@@ -86,8 +102,13 @@ export function codeBlock(example: string): string[] | null {
     .replace(LINE_BREAK, '\n')
     .replace(/^(?:[ \t]*\n)+/, '')
     .trimEnd();
-  if (body === '') return null;
+
+  if (body === '') {
+    return null;
+  }
+
   const fence = '`'.repeat(Math.max(3, longestRun(body) + 1));
+
   return [`${fence}${isJson(body) ? 'json' : ''}`, body, fence];
 }
 

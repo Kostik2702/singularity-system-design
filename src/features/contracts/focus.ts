@@ -18,9 +18,16 @@ const FOCUSABLE_FIELD =
 
 /** Esc не уводит из поля ввода, открытого выпадающего списка и диалога (FR-24, S-03.5, S-19.2). */
 export function escapeBelongsElsewhere(event: KeyboardEvent): boolean {
-  if (event.defaultPrevented) return true;
+  if (event.defaultPrevented) {
+    return true;
+  }
+
   const target = event.target;
-  if (target instanceof Element && target.closest(FOCUSABLE_FIELD) !== null) return true;
+
+  if (target instanceof Element && target.closest(FOCUSABLE_FIELD) !== null) {
+    return true;
+  }
+
   return document.querySelector('[role="dialog"], [role="listbox"]') !== null;
 }
 
@@ -32,12 +39,14 @@ export function backTarget(
   const row = shown.find(
     (r) => r.edgeId === restores?.edgeId && r.contractId === restores?.contractId,
   );
+
   return row === undefined ? { k: 'first' } : { k: 'row', key: row.key };
 }
 
 export function findTarget(root: HTMLElement, target: Target): HTMLElement | null {
   const one = (selector: string) => root.querySelector<HTMLElement>(selector);
   const rows = [...root.querySelectorAll<HTMLElement>('[data-row-key]')];
+
   switch (target.k) {
     // Строку скрыл фильтр: фокус в его поле, на чужой строке Delete удалил бы чужой контракт (SSD-800).
     case 'row':
@@ -71,6 +80,7 @@ export function placeAmong(
       )
       .map((r) => r.key),
   );
+
   return shown.filter((r) => before.has(r.key)).length;
 }
 
@@ -87,14 +97,25 @@ const partsIn = (list: Element) =>
 export function removeAndFocus(button: Element, place: number, remove: () => void): void {
   const list = button.closest('[data-block], [data-parts]');
   const before = list === null ? 0 : partsIn(list).length;
+
   // DOM после команды нужен сразу: фокус ставится один раз, в этом же нажатии
   flushSync(remove);
-  if (list === null) return;
+
+  if (list === null) {
+    return;
+  }
+
   const left = partsIn(list);
-  if (left.length >= before) return; // команда отказала: фокус остаётся
+
+  if (left.length >= before) {
+    // команда отказала: фокус остаётся
+    return;
+  }
+
   const near = left[place] ?? left[place - 1];
   const target =
     near === undefined ? list.querySelector('[data-add]') : near.querySelector(CONTROL);
+
   (target as HTMLElement | null)?.focus();
 }
 
@@ -115,6 +136,7 @@ const boxOf = (el: HTMLElement) => (el.closest('li') ?? el).getBoundingClientRec
 function visibleArea(root: HTMLElement) {
   const { top } = root.getBoundingClientRect();
   const bar = root.querySelector('[data-actions]')?.getBoundingClientRect().bottom ?? top;
+
   return { top: bar, bottom: top + root.clientHeight };
 }
 
@@ -123,14 +145,18 @@ export function listPlaces(root: HTMLElement, left: string | undefined): ListPla
   const area = visibleArea(root);
   const held: [string, number, number][] = [];
   const whole: [string, number, number][] = [];
+
   for (const [order, el] of rowsOf(root).entries()) {
     const key = el.dataset['rowKey']!;
     const box = boxOf(el);
-    if (key === left) held.push([key, box.top - origin, order]);
-    else if (box.top >= area.top - 0.5 && box.bottom <= area.bottom + 0.5) {
+
+    if (key === left) {
+      held.push([key, box.top - origin, order]);
+    } else if (box.top >= area.top - 0.5 && box.bottom <= area.bottom + 0.5) {
       whole.push([key, box.top - origin, order]);
     }
   }
+
   return { left, rows: [...held, ...whole] };
 }
 
@@ -153,17 +179,24 @@ export function returnToList(
   target: Target,
 ): () => void {
   const el = findTarget(root, target);
+
   el?.focus({ preventScroll: true });
   const rows = rowsOf(root);
   const shown = new Map(rows.map((row) => [row.dataset['rowKey'], row]));
   const now = ([key, , order]: ListPlaces['rows'][number]) => {
     if (target.k === 'rowAt') {
-      if (key === target.key) return undefined;
-      if (BY_PLACE.test(key))
+      if (key === target.key) {
+        return undefined;
+      }
+
+      if (BY_PLACE.test(key)) {
         return order === target.at ? undefined : rows[order - Number(order > target.at)];
+      }
     }
+
     return shown.get(key);
   };
+
   const anchor = places?.rows.find((row) => now(row) !== undefined);
   const held = anchor && now(anchor);
   // строке, с которой ушли, хватает и части на виду: она остаётся на своём месте
@@ -171,35 +204,66 @@ export function returnToList(
   const partEnough =
     target.k !== 'rowAt' && places?.left !== undefined && el?.dataset['rowKey'] === places.left;
   const apply = () => {
-    if (anchor === undefined || held === undefined) root.scrollTop = 0;
-    else root.scrollTop += boxOf(held).top - root.getBoundingClientRect().top - anchor[1];
-    if (el === null) return;
+    if (anchor === undefined || held === undefined) {
+      root.scrollTop = 0;
+    } else {
+      root.scrollTop += boxOf(held).top - root.getBoundingClientRect().top - anchor[1];
+    }
+
+    if (el === null) {
+      return;
+    }
+
     const box = boxOf(el);
     const area = visibleArea(root);
-    if (partEnough && box.bottom > area.top && box.top < area.bottom) return;
-    if (box.top < area.top) root.scrollTop += box.top - area.top;
-    else if (box.bottom > area.bottom) {
+
+    if (partEnough && box.bottom > area.top && box.top < area.bottom) {
+      return;
+    }
+
+    if (box.top < area.top) {
+      root.scrollTop += box.top - area.top;
+    } else if (box.bottom > area.bottom) {
       root.scrollTop += Math.min(box.bottom - area.bottom, box.top - area.top);
     }
   };
+
   let frame = 0;
   let frames = 0;
   let still = 0;
   const stop = () => {
     cancelAnimationFrame(frame);
-    for (const type of BY_HAND) document.removeEventListener(type, stop, true);
+
+    for (const type of BY_HAND) {
+      document.removeEventListener(type, stop, true);
+    }
   };
+
   const settle = () => {
     // строка ушла из списка: держать нечего
-    if (held?.isConnected === false) return stop();
+    if (held?.isConnected === false) {
+      return stop();
+    }
+
     const was = root.scrollTop;
+
     apply();
     still = Math.abs(root.scrollTop - was) < 1 ? still + 1 : 0;
-    if (++frames < SETTLE_FRAMES && still < STILL_FRAMES) frame = requestAnimationFrame(settle);
-    else stop();
+
+    if (++frames < SETTLE_FRAMES && still < STILL_FRAMES) {
+      frame = requestAnimationFrame(settle);
+    } else {
+      stop();
+    }
   };
+
   apply();
-  for (const type of BY_HAND) document.addEventListener(type, stop, true);
+
+  for (const type of BY_HAND) {
+    document.addEventListener(type, stop, true);
+  }
+
   frame = requestAnimationFrame(settle);
+
   return stop;
 }

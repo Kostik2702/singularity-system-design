@@ -28,11 +28,14 @@ const until = (check: () => void | Promise<void>) =>
 /** Alpha with the remnant in the place of its contracts, entered (empty view), then the owner comes back. */
 async function returned(options: { autosave?: boolean; beta?: boolean } = {}) {
   const w = await world({ ...options, index: {}, c: REMNANT });
+
   await w.open().contracts.enter();
   const phase = w.phase();
+
   expect(phase.kind === 'ready' && phase.doc.edges).toEqual({});
   const manifestPath = w.storage.join(w.project.dir, 'project.json');
   const manifest = JSON.parse(await w.onDisk(manifestPath)) as { schemas: unknown[] };
+
   manifest.schemas.push({ id: OWNER, file: 'schemas/a2.json', name: 'Former' });
   const owner = blankSchema({
     id: OWNER,
@@ -50,10 +53,13 @@ async function returned(options: { autosave?: boolean; beta?: boolean } = {}) {
       edges: { e1: { waypoints: [] }, e2: { waypoints: [] } },
     },
   });
+
   await w.putOutside(serializeSchema(owner), schemaFile(w, 'a2.json'));
   await w.putOutside(JSON.stringify(manifest), manifestPath);
+
   return { ...w, manifestPath };
 }
+
 type Returned = Awaited<ReturnType<typeof returned>>;
 
 const schemaFile = (w: World, name: string) => w.storage.join(w.project.dir, 'schemas', name);
@@ -69,15 +75,19 @@ async function idsOnDisk(w: World) {
     schemaId: string;
     edges: Record<string, { id: string }[]>;
   };
+
   expect(doc.schemaId).toBe(w.alphaId);
+
   return Object.fromEntries(Object.entries(doc.edges).map(([k, v]) => [k, v.map((c) => c.id)]));
 }
 
 /** One copy with the bytes of `content`; returns its path. */
 async function onlyCopy(w: World, content = REMNANT): Promise<string> {
   const names = await copies(w);
+
   expect(names).toHaveLength(1);
   expect(await w.onDisk(schemaFile(w, names[0]!))).toBe(content);
+
   return schemaFile(w, names[0]!);
 }
 
@@ -88,13 +98,18 @@ describe('S-8: the message with the path of the copy is shown once', () => {
   it.each(['autosave', 'Save'])('%s', async (by) => {
     const w = await returned({ autosave: by === 'autosave' });
     const save = async () => {
-      if (by === 'Save') await w.open().persistence.save();
+      if (by === 'Save') {
+        await w.open().persistence.save();
+      }
+
       await until(() => expect(status(w)).toBe('saved'));
     };
+
     add(w);
     expect(status(w)).not.toBe('saved');
     await save();
     const path = await onlyCopy(w);
+
     expect(notice(w)).toEqual({ kind: 'contractsAside', path, other: FORMER });
     expect(await idsOnDisk(w)).toEqual({ e1: ['new_1'] });
 
@@ -109,6 +124,7 @@ describe('S-8: the message with the path of the copy is shown once', () => {
 
   it('the owner is not back: the copy and the message all the same (SSD-804)', async () => {
     const w = await world({ index: {}, c: REMNANT });
+
     await w.open().contracts.enter();
     expect(notice(w)).toBeNull();
     add(w);
@@ -124,6 +140,7 @@ describe('S-8: the message with the path of the copy is shown once', () => {
 
   it('the control: nothing lies there, neither a copy nor a message', async () => {
     const w = await world({ index: {}, c: null });
+
     await w.open().contracts.enter();
     add(w);
     await w.open().persistence.save();
@@ -137,6 +154,7 @@ describe('S-8: the message with the path of the copy is shown once', () => {
 describe('S-9: the switch to another schema does not lose the message', () => {
   it('the first edit is not saved yet, the user goes to a third schema', async () => {
     const w = await returned({ autosave: true, beta: true });
+
     add(w);
     expect(await copies(w)).toEqual([]);
     w.session.select(w.betaId);
@@ -150,6 +168,7 @@ describe('S-9: the switch to another schema does not lose the message', () => {
 describe('S-10: the first write on the way out of the project makes the copy too', () => {
   it('to the list of the projects', async () => {
     const w = await returned({ autosave: true });
+
     add(w);
     expect(await copies(w)).toEqual([]);
     w.session.leave();
@@ -160,6 +179,7 @@ describe('S-10: the first write on the way out of the project makes the copy too
 
   it('the window closes', async () => {
     const w = await returned({ autosave: true });
+
     add(w);
     expect(await copies(w)).toEqual([]);
     const guard = createCloseGuard({
@@ -167,6 +187,7 @@ describe('S-10: the first write on the way out of the project makes the copy too
       getAutosave: () => true,
     });
     const request = { preventDefault: vi.fn() };
+
     await guard.onCloseRequest(request);
     expect(request.preventDefault).not.toHaveBeenCalled();
     await onlyCopy(w);
@@ -177,6 +198,7 @@ describe('S-10: the first write on the way out of the project makes the copy too
 /** Autosave is off, the copy could not be written: the contract is in memory only. */
 async function copyFailed(): Promise<Returned> {
   const w = await returned();
+
   failCopy(w);
   add(w);
   await w.open().persistence.save();
@@ -185,13 +207,16 @@ async function copyFailed(): Promise<Returned> {
   expect(await copies(w)).toEqual([]);
   expect(notice(w)).toBeNull();
   const phase = w.phase();
+
   expect(phase.kind === 'ready' && phase.doc.edges['e1']).toMatchObject([{ id: 'new_1' }]);
+
   return w;
 }
 
 describe('S-12, S-13: the copy could not be written', () => {
   it('S-12: the remnant is whole, "Save error", the edit stays; the next save makes one copy and the message', async () => {
     const w = await copyFailed();
+
     expect(w.open().persistence.hasUnsavedChanges()).toBe(true);
     await w.open().persistence.save();
     expect(status(w)).toBe('saved');
@@ -201,6 +226,7 @@ describe('S-12, S-13: the copy could not be written', () => {
 
   it('S-13: "Don\'t save" leaves the remnant; the project opened again says whose file it is', async () => {
     const w = await copyFailed();
+
     w.session.leave();
     await until(() => expect(w.session.getSnapshot().leaveQuestion).not.toBeNull());
     w.session.answerLeave('discard');
@@ -215,9 +241,11 @@ describe('S-12, S-13: the copy could not be written', () => {
       getAutosave: () => false,
       onLeave: vi.fn(),
     });
+
     again.start();
     await until(() => expect(again.getSnapshot().session?.schemaId).toBe(w.alphaId));
     const session = again.getSnapshot().session!;
+
     await session.contracts.enter();
     expect(session.store.getState().contracts).toMatchObject({
       kind: 'blocked',
@@ -229,11 +257,13 @@ describe('S-12, S-13: the copy could not be written', () => {
 
 describe('S-14: the repeat after the contracts file was not written', () => {
   const OTHER = serializeContracts(docOf(OWNER, { e1: [http('old_9', { path: '/old/9' })] }));
+
   it.each([
     ['the file did not change: one copy', null],
     ['another file of the owner lies there: two copies', OTHER],
   ])('%s', async (_name, now) => {
     const w = await returned();
+
     w.storage.failOn('writeText', w.cPath);
     add(w);
     await w.open().persistence.save();
@@ -242,14 +272,21 @@ describe('S-14: the repeat after the contracts file was not written', () => {
     expect(await w.onDisk()).toBe(REMNANT);
     const first = await onlyCopy(w);
 
-    if (now !== null) await w.putOutside(now);
+    if (now !== null) {
+      await w.putOutside(now);
+    }
+
     await w.open().persistence.save();
     expect(status(w)).toBe('saved');
     expect(await idsOnDisk(w)).toEqual({ e1: ['new_1'] });
     expect(await copies(w)).toHaveLength(now === null ? 1 : 2);
     expect(await w.onDisk(first)).toBe(REMNANT);
     const told = notice(w);
-    if (told?.kind !== 'contractsAside') throw new Error(`the message is ${told?.kind}`);
+
+    if (told?.kind !== 'contractsAside') {
+      throw new Error(`the message is ${told?.kind}`);
+    }
+
     expect(told.path === first).toBe(now === null);
     expect(await w.onDisk(told.path)).toBe(now ?? REMNANT);
   });
@@ -259,9 +296,13 @@ describe('S-17: the copy and the contracts are written, project.json is not', ()
   it('the message is there at once, the repeat makes no second copy', async () => {
     const w = await returned();
     let contractsWritten = false;
+
     // the stamp after the write of the contracts, not the one of the schema before it
     w.storage.failOn('writeText', (path) => {
-      if (path === w.cPath) contractsWritten = true;
+      if (path === w.cPath) {
+        contractsWritten = true;
+      }
+
       return contractsWritten && path === w.manifestPath;
     });
     add(w);
@@ -269,6 +310,7 @@ describe('S-17: the copy and the contracts are written, project.json is not', ()
     expect(contractsWritten).toBe(true);
     expect(status(w)).toBe('error');
     const path = await onlyCopy(w);
+
     expect(notice(w)).toEqual({ kind: 'contractsAside', path, other: FORMER });
     expect(await idsOnDisk(w)).toEqual({ e1: ['new_1'] });
 
@@ -282,13 +324,16 @@ describe('S-17: the copy and the contracts are written, project.json is not', ()
 describe('S-19: the contracts of the former schema come back from the copy', () => {
   it('"not found" with the path; the copy renamed to it and "Retry" show every contract', async () => {
     const w = await returned();
+
     add(w);
     await w.open().persistence.save();
     const copy = await onlyCopy(w);
+
     w.session.select(OWNER);
     await until(() => expect(w.open().schemaId).toBe(OWNER));
     await w.open().contracts.enter();
     const path = schemaFile(w, 'a2.contracts.json');
+
     expect(w.phase()).toMatchObject({
       kind: 'blocked',
       block: { code: 'missing', path, expected: 3 },
@@ -298,6 +343,7 @@ describe('S-19: the contracts of the former schema come back from the copy', () 
     await w.storage.inner.remove(copy);
     await w.open().contracts.retry();
     const phase = w.phase();
+
     expect(phase.kind === 'ready' && phase.doc.edges).toEqual({
       e1: [{ id: 'old_1', form: 'http', method: 'GET', path: '/old/1' }],
       e2: [
@@ -311,6 +357,7 @@ describe('S-19: the contracts of the former schema come back from the copy', () 
 describe('beside the first write: "Start over" and the export', () => {
   it('the schema alone is saved: the remnant is not touched, there is no copy', async () => {
     const w = await returned();
+
     moveNode(w);
     await w.open().persistence.save();
     expect(status(w)).toBe('saved');
@@ -321,6 +368,7 @@ describe('beside the first write: "Start over" and the export', () => {
 
   it('the project knows the owner by then: the read is blocked, "Start over" makes the copy', async () => {
     const w = await returned();
+
     moveNode(w);
     await w.open().persistence.save();
     w.open().contracts.leave();
@@ -335,6 +383,7 @@ describe('beside the first write: "Start over" and the export', () => {
     });
     const done = await w.open().contracts.startOver();
     const path = await onlyCopy(w);
+
     expect(done).toEqual({ copy: path });
     expect(notice(w)).toEqual({ kind: 'contractsStartedOver', path, other: FORMER });
     expect(await idsOnDisk(w)).toEqual({});
@@ -347,9 +396,11 @@ describe('beside the first write: "Start over" and the export', () => {
 
   it('the export after the first write gives the contracts of the application', async () => {
     const w = await returned();
+
     add(w);
     await w.open().persistence.save();
     const result = await w.open().contracts.readForExport();
+
     expect(result.ok && result.value?.schemaId).toBe(w.alphaId);
     expect(result.ok && result.value?.edges).toMatchObject({ e1: [{ id: 'new_1' }] });
   });

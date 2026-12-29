@@ -36,6 +36,7 @@ describe('the draft hook of the contracts view when the chunk loads (SSD-570)', 
   it('the flusher is registered when the chunk loads, and dropped on unmount', async () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const unhandled = vi.fn();
+
     process.on('unhandledRejection', unhandled);
     const store = createEditorStore(blankSchema({ id: 'sch_1', name: 'Orders' }));
     const setDraftFlusher = vi.fn();
@@ -67,6 +68,7 @@ describe('the draft hook of the contracts view when the chunk loads (SSD-570)', 
         </EditorProvider>
       </AppContextProvider>,
     );
+
     // wait for the event: the flusher is registered once the chunk has loaded
     await vi.waitFor(() => expect(setDraftFlusher).toHaveBeenCalledWith(expect.any(Function)));
     await new Promise<void>((resolve) => setImmediate(resolve));

@@ -11,6 +11,7 @@ import { edge, http, mount, newStore, node, rowButton } from './test-support';
  */
 const census = vi.hoisted(() => {
   const state = { on: false, counts: new Map<string, number>(), commits: 0 };
+
   interface Fiber {
     tag: number;
     flags: number;
@@ -29,20 +30,29 @@ const census = vi.hoisted(() => {
       render?: { name?: string };
       type?: { name?: string };
     } | null;
+
     return type?.displayName ?? type?.name ?? type?.render?.name ?? type?.type?.name ?? '(anon)';
   };
+
   const walk = (first: Fiber | null, fresh: boolean): void => {
     for (let fiber = first; fiber !== null; fiber = fiber.sibling) {
       const previous = fiber.alternate;
       const mounted = fresh || previous === null;
+
       if (COMPONENT_TAGS.has(fiber.tag) && (mounted || (fiber.flags & PERFORMED_WORK) !== 0)) {
         const name = nameOf(fiber);
+
         state.counts.set(name, (state.counts.get(name) ?? 0) + 1);
       }
-      if (!mounted && previous !== null && fiber.child === previous.child) continue;
+
+      if (!mounted && previous !== null && fiber.child === previous.child) {
+        continue;
+      }
+
       walk(fiber.child, mounted);
     }
   };
+
   (globalThis as Record<string, unknown>)['__REACT_DEVTOOLS_GLOBAL_HOOK__'] = {
     supportsFiber: true,
     renderers: new Map(),
@@ -52,11 +62,15 @@ const census = vi.hoisted(() => {
     onCommitFiberUnmount() {},
     onPostCommitFiberRoot() {},
     onCommitFiberRoot(_id: number, root: { current: Fiber }) {
-      if (!state.on) return;
+      if (!state.on) {
+        return;
+      }
+
       state.commits += 1;
       walk(root.current.child, false);
     },
   };
+
   return state;
 });
 
@@ -94,8 +108,10 @@ async function openBig() {
       ],
     },
   );
+
   mount(store, { kind: 'edge', edgeId: 'e1' });
   const rows = await screen.findAllByTestId('contract-row');
+
   await user.click(rowButton(rows[0]!));
   await user.click(await screen.findByRole('button', { name: 'Edit' }));
 }
@@ -103,14 +119,17 @@ async function openBig() {
 /** Нажатие в `field`: сколько компонентов отрисовано (по имени) и сколько вызовов `JSON.stringify` на нём. */
 function press(field: HTMLElement, text: string) {
   const stringify = vi.spyOn(JSON, 'stringify');
+
   census.counts.clear();
   census.commits = 0;
   census.on = true;
   fireEvent.change(field, { target: { value: text } });
   census.on = false;
   const stringified = stringify.mock.calls.length;
+
   stringify.mockRestore();
   const total = [...census.counts.values()].reduce((sum, n) => sum + n, 0);
+
   return { total, stringified, count: (name: string) => census.counts.get(name) ?? 0 };
 }
 
@@ -129,6 +148,7 @@ describe('нажатие в поле большого контракта пер�
   it('«Поведение»: ни одной оболочки полей, ни карточки ответа, всего не больше 25 отрисовок', async () => {
     await openBig();
     const behavior = screen.getByLabelText('Behavior');
+
     press(behavior, 'warm-up one');
     press(behavior, 'warm-up two');
 
@@ -136,7 +156,11 @@ describe('нажатие в поле большого контракта пер�
 
     expect(run.count('AreaField')).toBe(1);
     expect(run.count('DataTableRowView')).toBe(0);
-    for (const name of SHELLS) expect(run.count(name), name).toBe(0);
+
+    for (const name of SHELLS) {
+      expect(run.count(name), name).toBe(0);
+    }
+
     expect(run.count('TextField')).toBe(0);
     expect(run.total).toBeLessThanOrEqual(25);
     // сравнение пропсов идёт по содержимому без сериализации: на нажатие остаются только вызовы самого кода правки
@@ -146,6 +170,7 @@ describe('нажатие в поле большого контракта пер�
   it('имя поля блока: перерисовывается блок этого поля, остальные 40 блоков и 20 карточек - нет', async () => {
     await openBig();
     const name = screen.getAllByRole('textbox', { name: 'Field' })[3]!;
+
     press(name, 'warm-up one');
     press(name, 'warm-up two');
 
@@ -155,9 +180,11 @@ describe('нажатие в поле большого контракта пер�
     // 50 строк блока: перерисовывается строка с правимым полем (две записи на memo), остальные 49 - нет
     expect(run.count('DataTableRowView')).toBeLessThanOrEqual(2);
     expect(run.count('DataTableRowView')).toBeGreaterThan(0);
+
     for (const shell of SHELLS.filter((n) => n !== 'FieldBlock')) {
       expect(run.count(shell), shell).toBe(0);
     }
+
     expect(run.count('TextField')).toBe(0);
     expect(run.count('AreaField')).toBe(0);
     expect(run.total).toBeLessThanOrEqual(45);
@@ -166,6 +193,7 @@ describe('нажатие в поле большого контракта пер�
 
   it('добавление ответа перерисовывает карточки: контроль, что перепись видит оболочки', async () => {
     const user = userEvent.setup();
+
     await openBig();
     census.counts.clear();
     census.on = true;

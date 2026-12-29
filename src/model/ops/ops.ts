@@ -63,19 +63,31 @@ function assertIdFree(draft: SchemaFile, id: string): void {
 
 function trimmedName(name: string, what: string): string {
   const trimmed = name.trim();
-  if (trimmed === '') throw new ModelError('empty_name', `The ${what} name must not be empty`);
+
+  if (trimmed === '') {
+    throw new ModelError('empty_name', `The ${what} name must not be empty`);
+  }
+
   return trimmed;
 }
 
 function findNode(draft: SchemaFile, id: string): SchemaNode {
   const node = draft.nodes.find((n) => n.id === id);
-  if (node === undefined) throw new ModelError('not_found', `Node "${id}" not found`);
+
+  if (node === undefined) {
+    throw new ModelError('not_found', `Node "${id}" not found`);
+  }
+
   return node;
 }
 
 function findEdge(draft: SchemaFile, id: string): SchemaEdge {
   const edge = draft.edges.find((e) => e.id === id);
-  if (edge === undefined) throw new ModelError('not_found', `Edge "${id}" not found`);
+
+  if (edge === undefined) {
+    throw new ModelError('not_found', `Edge "${id}" not found`);
+  }
+
   return edge;
 }
 
@@ -86,8 +98,12 @@ function setOptionalText(
   value: string,
 ) {
   const trimmed = value.trim();
-  if (trimmed === '') delete target[key];
-  else target[key] = trimmed;
+
+  if (trimmed === '') {
+    delete target[key];
+  } else {
+    target[key] = trimmed;
+  }
 }
 
 /** Checks in order: invalid_id, invalid_position, duplicate_id, empty_name. */
@@ -96,6 +112,7 @@ export function addNode(draft: SchemaFile, args: AddNodeArgs): void {
   assertFinitePosition(args.position.x, args.position.y);
   assertIdFree(draft, args.id);
   const name = trimmedName(args.name, 'node');
+
   draft.nodes.push({ id: args.id, type: args.type, name });
   draft.layout.nodes[args.id] = { x: args.position.x, y: args.position.y };
 }
@@ -108,21 +125,33 @@ export function updateNode(draft: SchemaFile, id: string, patch: NodePatch): voi
   const node = findNode(draft, id);
   const name = patch.name === undefined ? undefined : trimmedName(patch.name, 'node');
 
-  if (name !== undefined) node.name = name;
+  if (name !== undefined) {
+    node.name = name;
+  }
+
   if (patch.type !== undefined) {
     node.type = patch.type;
+
     if (!getNodeType(patch.type).takesEdges) {
       const attached = draft.edges.filter((e) => e.from.node === id || e.to.node === id);
+
       // no edges: nothing is assigned, so Immer records no patch for the edge lists
-      if (attached.length > 0)
+      if (attached.length > 0) {
         removeEdges(
           draft,
           attached.map((e) => e.id),
         );
+      }
     }
   }
-  if (patch.description !== undefined) setOptionalText(node, 'description', patch.description);
-  if (patch.props !== undefined) node.props = patch.props;
+
+  if (patch.description !== undefined) {
+    setOptionalText(node, 'description', patch.description);
+  }
+
+  if (patch.props !== undefined) {
+    node.props = patch.props;
+  }
 }
 
 /**
@@ -132,14 +161,21 @@ export function updateNode(draft: SchemaFile, id: string, patch: NodePatch): voi
 export function moveNodes(draft: SchemaFile, moves: readonly NodeMove[]): void {
   // one pass over the nodes instead of a search per move
   const known = new Set(draft.nodes.map((n) => n.id));
+
   for (const m of moves) {
-    if (!known.has(m.id)) throw new ModelError('not_found', `Node "${m.id}" not found`);
+    if (!known.has(m.id)) {
+      throw new ModelError('not_found', `Node "${m.id}" not found`);
+    }
+
     assertFinitePosition(m.x, m.y);
   }
+
   for (const m of moves) {
     const position = nodePosition(draft, m.id);
-    if (position === undefined) draft.layout.nodes[m.id] = { x: m.x, y: m.y };
-    else {
+
+    if (position === undefined) {
+      draft.layout.nodes[m.id] = { x: m.x, y: m.y };
+    } else {
       position.x = m.x;
       position.y = m.y;
     }
@@ -159,6 +195,7 @@ export function setEdgeWaypoints(
   waypoints: readonly { x: number; y: number }[],
 ): void {
   findEdge(draft, edgeId);
+
   for (const p of waypoints) {
     if (typeof p?.x !== 'number' || typeof p.y !== 'number') {
       throw new ModelError(
@@ -166,18 +203,29 @@ export function setEdgeWaypoints(
         `Waypoint (${p?.x}, ${p?.y}) must be finite numbers`,
       );
     }
+
     assertFinitePosition(p.x, p.y);
   }
 
   const entry = edgeLayout(draft, edgeId);
+
   if (waypoints.length === 0) {
-    if (entry === undefined) return;
+    if (entry === undefined) {
+      return;
+    }
+
     entry.waypoints = [];
+
     return;
   }
+
   const copy = waypoints.map((p) => ({ x: p.x, y: p.y }));
-  if (entry === undefined) draft.layout.edges[edgeId] = { waypoints: copy };
-  else entry.waypoints = copy;
+
+  if (entry === undefined) {
+    draft.layout.edges[edgeId] = { waypoints: copy };
+  } else {
+    entry.waypoints = copy;
+  }
 }
 
 /**
@@ -185,7 +233,10 @@ export function setEdgeWaypoints(
  * Also removes the edges attached to the nodes and the layout entries of nodes and those edges.
  */
 export function removeNodes(draft: SchemaFile, ids: readonly string[]): void {
-  for (const id of ids) findNode(draft, id);
+  for (const id of ids) {
+    findNode(draft, id);
+  }
+
   const doomed = new Set(ids);
   const doomedEdges = new Set(
     draft.edges.filter((e) => doomed.has(e.from.node) || doomed.has(e.to.node)).map((e) => e.id),
@@ -193,9 +244,17 @@ export function removeNodes(draft: SchemaFile, ids: readonly string[]): void {
 
   draft.nodes = draft.nodes.filter((n) => !doomed.has(n.id));
   draft.edges = draft.edges.filter((e) => !doomedEdges.has(e.id));
-  for (const id of doomed) if (Object.hasOwn(draft.layout.nodes, id)) delete draft.layout.nodes[id];
+
+  for (const id of doomed) {
+    if (Object.hasOwn(draft.layout.nodes, id)) {
+      delete draft.layout.nodes[id];
+    }
+  }
+
   for (const id of doomedEdges) {
-    if (Object.hasOwn(draft.layout.edges, id)) delete draft.layout.edges[id];
+    if (Object.hasOwn(draft.layout.edges, id)) {
+      delete draft.layout.edges[id];
+    }
   }
 }
 
@@ -209,11 +268,14 @@ export function addEdge(draft: SchemaFile, args: AddEdgeArgs): void {
   assertIdFree(draft, args.id);
   const ends = [args.from, args.to].map((end) => {
     const found = draft.nodes.find((n) => n.id === end);
+
     if (found === undefined) {
       throw new ModelError('unknown_node', `Edge "${args.id}" points to unknown node "${end}"`);
     }
+
     return found;
   });
+
   for (const end of ends) {
     if (!getNodeType(end.type).takesEdges) {
       throw new ModelError(
@@ -222,6 +284,7 @@ export function addEdge(draft: SchemaFile, args: AddEdgeArgs): void {
       );
     }
   }
+
   draft.edges.push({
     id: args.id,
     type: args.type,
@@ -235,10 +298,21 @@ export function addEdge(draft: SchemaFile, args: AddEdgeArgs): void {
 export function updateEdge(draft: SchemaFile, id: string, patch: EdgePatch): void {
   const edge = findEdge(draft, id);
 
-  if (patch.type !== undefined) edge.type = patch.type;
-  if (patch.name !== undefined) setOptionalText(edge, 'name', patch.name);
-  if (patch.description !== undefined) setOptionalText(edge, 'description', patch.description);
-  if (patch.props !== undefined) edge.props = patch.props;
+  if (patch.type !== undefined) {
+    edge.type = patch.type;
+  }
+
+  if (patch.name !== undefined) {
+    setOptionalText(edge, 'name', patch.name);
+  }
+
+  if (patch.description !== undefined) {
+    setOptionalText(edge, 'description', patch.description);
+  }
+
+  if (patch.props !== undefined) {
+    edge.props = patch.props;
+  }
 }
 
 /**
@@ -247,25 +321,38 @@ export function updateEdge(draft: SchemaFile, id: string, patch: EdgePatch): voi
  */
 export function reverseEdge(draft: SchemaFile, id: string): void {
   const edge = findEdge(draft, id);
+
   if (edge.from.node === edge.to.node) {
     throw new ModelError('loop_edge', `Edge "${id}" starts and ends at "${edge.from.node}"`);
   }
 
   const from = edge.from;
+
   edge.from = edge.to;
   edge.to = from;
 
   const waypoints = edgeLayout(draft, id)?.waypoints;
-  if (waypoints !== undefined && waypoints.length > 1) waypoints.reverse();
+
+  if (waypoints !== undefined && waypoints.length > 1) {
+    waypoints.reverse();
+  }
 }
 
 /** All-or-nothing. Checks: not_found for any id. A repeated id is allowed and counts once. */
 export function removeEdges(draft: SchemaFile, ids: readonly string[]): void {
-  for (const id of ids) findEdge(draft, id);
+  for (const id of ids) {
+    findEdge(draft, id);
+  }
+
   const doomed = new Set(ids);
 
   draft.edges = draft.edges.filter((e) => !doomed.has(e.id));
-  for (const id of doomed) if (Object.hasOwn(draft.layout.edges, id)) delete draft.layout.edges[id];
+
+  for (const id of doomed) {
+    if (Object.hasOwn(draft.layout.edges, id)) {
+      delete draft.layout.edges[id];
+    }
+  }
 }
 
 /** Checks: empty_name. */

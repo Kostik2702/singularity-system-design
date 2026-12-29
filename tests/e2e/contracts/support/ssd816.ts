@@ -28,9 +28,11 @@ export async function openEdit(
   viewport?: { width: number; height: number },
 ): Promise<string> {
   const { cPath } = await openWorld(page, tokenWorld([contract]), viewport ? { viewport } : {});
+
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
   await editFirst(page);
+
   return cPath;
 }
 
@@ -61,13 +63,17 @@ export const fitOf = (field: Locator): Promise<Fit> =>
     const el = node as HTMLTextAreaElement;
     const r = el.getBoundingClientRect();
     const probe = el.cloneNode() as HTMLTextAreaElement;
+
     probe.removeAttribute('id');
     probe.value = el.value;
     const own = getComputedStyle(el);
+
     probe.style.cssText = `position:absolute;inset:auto;box-sizing:border-box;min-height:0;height:0;width:${own.width}`;
     el.parentElement!.append(probe);
     const need = Math.max(32, probe.scrollHeight + 2);
+
     probe.remove();
+
     return {
       height: r.height,
       need,
@@ -81,11 +87,13 @@ export const fitOf = (field: Locator): Promise<Fit> =>
 /** Текст виден целиком, лишнего места нет, ручки размера и прокрутки нет. */
 export async function expectFits(field: Locator, what: string): Promise<Fit> {
   const fit = await fitOf(field);
+
   expect(fit.hiddenY, `${what}: скрыто по высоте`).toBeLessThanOrEqual(0);
   expect(fit.hiddenX, `${what}: скрыто по ширине`).toBeLessThanOrEqual(0);
   expect(fit.scrolled, `${what}: прокрутка внутри`).toBe(0);
   expect(fit.resize, `${what}: ручка размера`).toBe('none');
   expect(Math.abs(fit.height - fit.need), `${what}: ${JSON.stringify(fit)}`).toBeLessThanOrEqual(1);
+
   return fit;
 }
 
@@ -93,17 +101,25 @@ export async function expectFits(field: Locator, what: string): Promise<Fit> {
 export const sideways = (page: Page): Promise<string[]> =>
   page.evaluate(() => {
     const found: string[] = [];
-    for (const el of [document.documentElement, document.body])
-      if (el.scrollWidth > el.clientWidth)
+
+    for (const el of [document.documentElement, document.body]) {
+      if (el.scrollWidth > el.clientWidth) {
         found.push(`${el.tagName} ${el.scrollWidth}>${el.clientWidth}`);
+      }
+    }
+
     const view = document.querySelector('[data-testid=contracts-view]')!;
-    for (const el of [view, ...view.querySelectorAll('*')])
+
+    for (const el of [view, ...view.querySelectorAll('*')]) {
       if (
         el.scrollWidth > el.clientWidth + 1 &&
         /auto|scroll/.test(getComputedStyle(el).overflowX) &&
         el.clientWidth > 1
-      )
+      ) {
         found.push(`${el.tagName}.${el.className} ${el.scrollWidth}>${el.clientWidth}`);
+      }
+    }
+
     return found;
   });
 

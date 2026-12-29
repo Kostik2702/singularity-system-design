@@ -20,6 +20,7 @@ describe.each(['Enter', ' '])('held "%s"', (key) => {
   it('repeats on the element of the press, and nowhere else', () => {
     const screen = hold();
     const [pressed, other] = [button(), button()];
+
     fireEvent.keyDown(pressed, { key });
     expect(repeat(pressed, key)).toBe(true);
     expect(repeat(other, key)).toBe(false);
@@ -30,8 +31,10 @@ describe.each(['Enter', ' '])('held "%s"', (key) => {
   it('one holder that leaves does not switch the rule off for the other', () => {
     const screen = hold();
     const view = hold();
+
     view.unmount();
     const [pressed, other] = [button(), button()];
+
     fireEvent.keyDown(pressed, { key });
     fireEvent.keyUp(pressed, { key });
     expect(repeat(other, key)).toBe(false);
@@ -42,10 +45,12 @@ describe.each(['Enter', ' '])('held "%s"', (key) => {
     const screen = hold();
     const view = hold();
     const pressed = button();
+
     fireEvent.keyDown(pressed, { key });
     screen.unmount();
     view.unmount();
     const other = button();
+
     expect(repeat(other, key)).toBe(false);
     fireEvent.keyUp(other, { key });
     expect(repeat(other, key)).toBe(true);
@@ -54,6 +59,7 @@ describe.each(['Enter', ' '])('held "%s"', (key) => {
 
 it('another key is left alone', () => {
   const screen = hold();
+
   expect(repeat(button(), 'a')).toBe(true);
   screen.unmount();
 });

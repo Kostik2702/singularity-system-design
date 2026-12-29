@@ -89,6 +89,49 @@ export default tseslint.config(
     rules: { 'no-nested-ternary': 'error' },
   },
   {
+    // every block has braces, and the logical parts of a body are told apart by a blank line (SSD-997)
+    rules: {
+      curly: ['error', 'all'],
+      // built into ESLint until 11 removes it: then take the same rule from @stylistic/eslint-plugin
+      'padding-line-between-statements': [
+        'error',
+        { blankLine: 'always', prev: ['const', 'let', 'var'], next: '*' },
+        { blankLine: 'any', prev: ['const', 'let', 'var'], next: ['const', 'let', 'var'] },
+        {
+          blankLine: 'always',
+          prev: '*',
+          next: [
+            'if',
+            'for',
+            'while',
+            'do',
+            'switch',
+            'try',
+            'return',
+            'throw',
+            'function',
+            'class',
+          ],
+        },
+        {
+          blankLine: 'always',
+          prev: [
+            'if',
+            'for',
+            'while',
+            'do',
+            'switch',
+            'try',
+            'function',
+            'class',
+            'multiline-block-like',
+          ],
+          next: '*',
+        },
+      ],
+    },
+  },
+  {
     files: ['**/*.{ts,tsx}'],
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
     plugins: { 'react-hooks': reactHooks },

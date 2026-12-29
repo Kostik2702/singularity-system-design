@@ -39,7 +39,10 @@ const res = (id: string, status: number | undefined, extra = {}) => ({ id, statu
 describe('CONTRACT_FORMS', () => {
   it('has one definition per form, each under its own key', () => {
     expect(Object.keys(CONTRACT_FORMS).sort()).toEqual([...CONTRACT_FORM_KEYS].sort());
-    for (const key of CONTRACT_FORM_KEYS) expect(CONTRACT_FORMS[key].key).toBe(key);
+
+    for (const key of CONTRACT_FORM_KEYS) {
+      expect(CONTRACT_FORMS[key].key).toBe(key);
+    }
   });
 
   it.each(CONTRACT_FORM_KEYS)(
@@ -47,6 +50,7 @@ describe('CONTRACT_FORMS', () => {
     (form) => {
       const def = CONTRACT_FORMS[form] as ContractFormDef<Contract>;
       const created = def.create(ctx(form));
+
       expect(created.form).toBe(form);
       expect(created.id).toMatch(/^c_\d+$/);
       expect(def.schema.safeParse(created).success).toBe(true);
@@ -61,6 +65,7 @@ describe('CONTRACT_FORMS', () => {
   it('create: the defaults of FR-28', () => {
     const make = <C extends Contract>(form: C['form']) =>
       (CONTRACT_FORMS[form] as unknown as ContractFormDef<C>).create(ctx(form));
+
     expect(make<HttpContract>('http')).toMatchObject({ method: 'GET', path: '' });
     expect(make<GrpcContract>('grpc')).toMatchObject({ call: 'unary', service: '', method: '' });
     expect(make<WebSocketContract>('websocket').message).toEqual({
@@ -75,8 +80,10 @@ describe('CONTRACT_FORMS', () => {
   it('create: a new contract of a form is incomplete exactly in the required parts of FR-15', () => {
     const missing = (form: Contract['form']) => {
       const def = CONTRACT_FORMS[form] as ContractFormDef<Contract>;
+
       return def.missing(def.create(ctx(form)));
     };
+
     expect(missing('http')).toEqual(['path']); // the default method GET is a value
     expect(missing('grpc')).toEqual(['service', 'method']);
     expect(missing('websocket')).toEqual(['message']);
@@ -94,6 +101,7 @@ describe('CONTRACT_FORMS', () => {
   it('formDefOf finds the definition of a contract by its form', () => {
     for (const form of CONTRACT_FORM_KEYS) {
       const created = (CONTRACT_FORMS[form] as ContractFormDef<Contract>).create(ctx(form));
+
       expect(formDefOf(created).key).toBe(form);
     }
   });
@@ -113,6 +121,7 @@ describe('http', () => {
     const c = http({
       responses: [res('r1', 401), res('r2', 200), res('r3', 400), res('r4', 302), res('r5', 100)],
     });
+
     expect(form.outcomes(c)).toEqual({ ok: ['100', '200', '302'], errors: ['400', '401'] });
   });
 
@@ -120,12 +129,14 @@ describe('http', () => {
     const c = http({
       responses: [res('r1', undefined), res('r2', 500), res('r3', 500), res('r4', 200)],
     });
+
     expect(form.outcomes(c)).toEqual({ ok: ['200'], errors: ['500', '500'] });
     expect(form.outcomes(http())).toEqual({ ok: [], errors: [] });
   });
 
   it('flow, the example of Gherkin: a forward request, one backward arrow with 200, 400, 401', () => {
     const c = http({ responses: [res('r3', 401), res('r1', 200), res('r2', 400)] });
+
     expect(form.flow(c)).toEqual({
       request: { label: 'POST /oauth/token', dir: 'forward', dashed: false, stream: false },
       arrows: [
@@ -149,6 +160,7 @@ describe('http', () => {
       ),
     });
     const tones = Object.fromEntries(form.flow(c).arrows[0]!.tags.map((t) => [t.text, t.tone]));
+
     expect(tones).toEqual({
       '100': 'neutral',
       '199': 'neutral',
@@ -166,6 +178,7 @@ describe('http', () => {
 
   it('flow: the full list of tags, however many (the view cuts it)', () => {
     const c = http({ responses: Array.from({ length: 11 }, (_, i) => res(`r${i}`, 200 + i)) });
+
     expect(form.flow(c).arrows[0]!.tags).toHaveLength(11);
   });
 
@@ -189,6 +202,7 @@ describe('http', () => {
 
   it('warnings: a path parameter that the block does not describe, once per name (FR-45)', () => {
     const c = http({ path: '/o/{id}/i/{item}/{id}', pathParams: [field('p1', 'id')] });
+
     expect(form.warnings(c)).toEqual([
       { code: 'path_param_undeclared', path: ['path'], params: { name: 'item' } },
     ]);
@@ -205,6 +219,7 @@ describe('http', () => {
     const c = http({
       responses: [res('r1', 99), res('r2', 600), res('r3', 200.5), res('r4', 200), res('r5', 200)],
     });
+
     expect(form.warnings(c)).toEqual([
       { code: 'status_range', path: ['responses', { id: 'r1' }, 'status'], params: { status: 99 } },
       {
@@ -237,6 +252,7 @@ describe('http', () => {
       body: [field('b1', '')],
       responses: [res('r1', 200, { body: [field('x1', 'a'), field('x2', 'a')] })],
     });
+
     expect(form.warnings(c)).toEqual([
       { code: 'duplicate_field', path: ['query', { id: 'q1' }, 'name'], params: { name: 'page' } },
       { code: 'duplicate_field', path: ['query', { id: 'q2' }, 'name'], params: { name: 'page' } },
@@ -259,6 +275,7 @@ describe('http', () => {
       example: '{"a":1}',
       responses: [res('r1', 200, { example: ' ' }), res('r2', 400, { example: 'x' })],
     });
+
     expect(form.examples(c)).toEqual(['{"a":1}', 'x']);
   });
 });
@@ -288,6 +305,7 @@ describe('grpc', () => {
       response: { message: 'LoginReply' },
       errors: [err('e1', 'UNAUTHENTICATED'), err('e2', 'NOT_FOUND'), err('e3', 'CANCELLED')],
     });
+
     expect(form.outcomes(c)).toEqual({
       ok: ['LoginReply'],
       errors: ['CANCELLED', 'NOT_FOUND', 'UNAUTHENTICATED'],
@@ -297,6 +315,7 @@ describe('grpc', () => {
 
   it('outcomes: a status of a newer version goes after the known ones, in the order added', () => {
     const c = grpc({ errors: [err('e1', 'Z_NEW'), err('e2', 'ABORTED'), err('e3', 'A_NEW')] });
+
     expect(form.outcomes(c).errors).toEqual(['ABORTED', 'Z_NEW', 'A_NEW']);
   });
 
@@ -306,6 +325,7 @@ describe('grpc', () => {
       response: { message: 'LoginReply' },
       errors: [err('e1', 'UNAUTHENTICATED')],
     });
+
     expect(form.flow(c)).toEqual({
       request: { label: 'Login(LoginRequest)', dir: 'forward', dashed: false, stream: false },
       arrows: [
@@ -328,6 +348,7 @@ describe('grpc', () => {
     ['bidi-streaming', true, true],
   ])('flow: %s marks the stream on the side that sends it (FR-52)', (call, onRequest, onReply) => {
     const flow = form.flow(grpc({ call, response: { message: 'R' } }));
+
     expect(flow.request.stream).toBe(onRequest);
     expect(flow.arrows[0]!.stream).toBe(onReply);
   });
@@ -356,6 +377,7 @@ describe('grpc', () => {
     'flow: %s without a response name and statuses keeps the stream arrow (FR-52)',
     (call, dir) => {
       const flow = form.flow(grpc({ call }));
+
       expect(flow.arrows).toEqual([{ dir, stream: true, tags: [] }]);
     },
   );
@@ -383,6 +405,7 @@ describe('grpc', () => {
       metadata: [field('m1', 'k'), field('m2', 'k')],
       request: { fields: [field('r1', '')] },
     });
+
     expect(form.warnings(c)).toEqual([
       {
         code: 'duplicate_status',
@@ -435,6 +458,7 @@ describe('websocket', () => {
         { id: 'e4' },
       ],
     });
+
     expect(form.outcomes(c)).toEqual({ ok: ['ack', 'event'], errors: ['4401', '4403', 'error'] });
   });
 
@@ -447,6 +471,7 @@ describe('websocket', () => {
       ],
       errors: [{ id: 'e1', code: '4401' }],
     });
+
     expect(form.flow(c)).toEqual({
       request: { label: 'chat.send', dir: 'forward', dashed: false, stream: false },
       arrows: [
@@ -471,8 +496,10 @@ describe('websocket', () => {
     ];
     const errors = [{ id: 'e1', code: 'x' }];
     const fwd = form.flow(ws({ message: { name: 'm', direction: 'forward' }, replies, errors }));
+
     expect(fwd.arrows.map((a) => a.dir)).toEqual(['forward', 'backward']);
     const back = form.flow(ws({ message: { name: 'm', direction: 'backward' }, replies, errors }));
+
     expect(back.arrows.map((a) => a.dir)).toEqual(['backward', 'forward']);
     expect(back.arrows[0]!.tags.map((t) => t.text)).toEqual(['b']);
     expect(back.arrows[1]!.tags.map((t) => t.text)).toEqual(['a', 'x']);
@@ -488,6 +515,7 @@ describe('websocket', () => {
       errors: [{ id: 'e1', code: 'x' }],
     });
     const flow = form.flow(c);
+
     expect(flow.request.dir).toBe('backward');
     expect(flow.arrows.map((a) => a.dir).sort()).toEqual(['backward', 'forward']);
     expect(flow.arrows.find((a) => a.dir === 'forward')!.tags.map((t) => t.text)).toEqual([
@@ -518,6 +546,7 @@ describe('websocket', () => {
         { id: 'r1', name: 'x', direction: 'backward', fields: [field('g1', '')], example: '2' },
       ],
     });
+
     expect(form.warnings(c).map((w) => w.code)).toEqual([
       'duplicate_field',
       'duplicate_field',
@@ -554,6 +583,7 @@ describe('async', () => {
 
   it('has no outcomes and no outcome arrows, even with processing errors (4.2)', () => {
     const c = msg({ errors: [{ id: 'e1', code: 'DLQ' }] });
+
     expect(form.outcomes(c)).toEqual({ ok: [], errors: [] });
     expect(form.flow(c).arrows).toEqual([]);
   });
@@ -607,6 +637,7 @@ describe('data', () => {
         { id: 'e2', code: 'not_found' },
       ],
     });
+
     expect(form.outcomes(c)).toEqual({
       ok: ['id', 'status'],
       errors: ['not_found', 'unique_violation'],
@@ -629,6 +660,7 @@ describe('data', () => {
 
   it('flow: one success tag, the first non-blank result field; the rest is for the detail', () => {
     const c = data({ result: [field('r0', ' '), field('r1', 'Order'), field('r2', 'total')] });
+
     expect(form.flow(c).arrows[0]!.tags).toEqual([{ text: 'Order', tone: 'success' }]);
     expect(form.flow(data({ result: [field('r0', '')] })).arrows).toEqual([]);
   });
@@ -636,6 +668,7 @@ describe('data', () => {
   it('missing: the operation and the object; warnings: condition, data, result blocks; examples', () => {
     expect(form.missing(data({ operation: '', object: ' ' }))).toEqual(['operation', 'object']);
     const c = data({ condition: [field('c1', 'id'), field('c2', 'id')], data: [field('d1', '')] });
+
     expect(form.warnings(c).map((w) => [w.code, w.path[0]])).toEqual([
       ['duplicate_field', 'condition'],
       ['duplicate_field', 'condition'],
@@ -656,6 +689,7 @@ describe('generic', () => {
 
   it('signature, outcomes and flow: the operation, the output fields, the error codes', () => {
     const c = gen({ output: [field('o1', 'receiptId')], errors: [{ id: 'e1', code: 'E_AUTH' }] });
+
     expect(form.signature(c)).toBe('UploadStatement');
     expect(form.outcomes(c)).toEqual({ ok: ['receiptId'], errors: ['E_AUTH'] });
     expect(form.flow(c)).toEqual({
@@ -678,6 +712,7 @@ describe('generic', () => {
       output: [field('o1', 'receiptId'), field('o2', 'total'), field('o3', 'date')],
       errors: [{ id: 'e1', code: 'E_AUTH' }],
     });
+
     expect(form.flow(c).arrows[0]!.tags).toEqual([
       { text: 'receiptId', tone: 'success' },
       { text: 'E_AUTH', tone: 'danger' },
@@ -748,9 +783,13 @@ describe('what every form promises about flow (ux.md 2.2)', () => {
       };
       const { arrows } = def.flow(rich[form]!);
       const dirs = arrows.map((a) => a.dir);
+
       expect(new Set(dirs).size).toBe(dirs.length);
       expect(1 + arrows.length).toBeLessThanOrEqual(3);
-      for (const arrow of arrows) expect(arrow.tags.length > 0 || arrow.stream).toBe(true);
+
+      for (const arrow of arrows) {
+        expect(arrow.tags.length > 0 || arrow.stream).toBe(true);
+      }
     },
   );
 });
@@ -773,6 +812,7 @@ describe('warnings of parts with a repeated id (SSD-802)', () => {
     const c = http({
       responses: [res('p', 200), res('p', 99, { body: [field('f', ' ')] })],
     });
+
     expect(paths(c)).toEqual([
       ['status_range', ['responses', 1, 'status']],
       ['field_no_name', ['responses', 1, 'body', { id: 'f' }, 'name']],
@@ -791,6 +831,7 @@ describe('warnings of parts with a repeated id (SSD-802)', () => {
         { id: 'p', status: 'INTERNAL' },
       ],
     };
+
     expect(paths(grpc)).toEqual([
       ['duplicate_status', ['errors', first, 'status']],
       ['duplicate_status', ['errors', 1, 'status']],
@@ -807,6 +848,7 @@ describe('warnings of parts with a repeated id (SSD-802)', () => {
       message: { name: 'm', direction: 'forward' },
       replies: [reply([]), reply([field('f', ' ')])],
     };
+
     expect(paths(ws)).toEqual([['field_no_name', ['replies', 1, 'fields', { id: 'f' }, 'name']]]);
   });
 });

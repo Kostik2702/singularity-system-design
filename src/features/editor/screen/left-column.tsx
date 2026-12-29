@@ -29,6 +29,7 @@ export function LeftColumn({
   ...list
 }: LeftColumnProps): ReactNode {
   const { t } = useTranslation();
+
   return (
     // relative: hidden sr-only labels are placed against this column, otherwise they make the page scroll.
     <aside

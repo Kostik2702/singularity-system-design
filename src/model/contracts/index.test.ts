@@ -13,19 +13,30 @@ const ROOT = 'src/model';
 function reachable(entry: string, runtimeOnly = false): Set<string> {
   const seen = new Set<string>();
   const queue = [entry];
+
   while (queue.length > 0) {
     const file = queue.pop()!;
-    if (seen.has(file)) continue;
+
+    if (seen.has(file)) {
+      continue;
+    }
+
     seen.add(file);
     const text = readFileSync(file, 'utf8');
     const source = runtimeOnly ? text.replace(/^(?:import|export)\s+type\s[^;]*;/gm, '') : text;
+
     for (const m of source.matchAll(/(?:from|import)\s*['"](\.[^'"]*)['"]/g)) {
       const base = normalize(join(dirname(file), m[1]!));
       const target = [`${base}.ts`, join(base, 'index.ts')].find((p) => existsSync(p));
-      if (target === undefined) throw new Error(`${file}: cannot resolve "${m[1]}"`);
+
+      if (target === undefined) {
+        throw new Error(`${file}: cannot resolve "${m[1]}"`);
+      }
+
       queue.push(target);
     }
   }
+
   return seen;
 }
 
@@ -59,12 +70,14 @@ describe('the light entry point of contracts', () => {
 
   it('the model as a whole does not reach the forms either', () => {
     const all = [...reachable(`${ROOT}/index.ts`)];
+
     expect(all.filter((f) => HEAVY.some((h) => f.startsWith(h)))).toEqual([]);
     expect(all).toContain(`${ROOT}/contracts/light.ts`);
   });
 
   it('neither it nor the model as a whole reaches the lazy part at run time (NFR-07)', () => {
     const runtime = (entry: string) => [...reachable(entry, true)];
+
     expect(runtime(`${ROOT}/contracts/light.ts`).filter((f) => LAZY.includes(f))).toEqual([]);
     expect(runtime(`${ROOT}/index.ts`).filter((f) => LAZY.includes(f))).toEqual([]);
     expect(runtime(`${ROOT}/index.ts`)).not.toContain(`${ROOT}/contracts/index.ts`);
@@ -72,12 +85,14 @@ describe('the light entry point of contracts', () => {
 
   it('the full entry point does reach it (control: the scanner can say yes)', () => {
     const all = [...reachable(`${ROOT}/contracts/index.ts`, true)];
+
     expect(all).toEqual(expect.arrayContaining(LAZY));
     expect(all).toContain(`${ROOT}/contracts/light.ts`);
   });
 
   it('the heavy entry point does reach them (control: the scanner can say yes)', () => {
     const heavy = [...reachable(`${ROOT}/contracts/forms/index.ts`)];
+
     expect(heavy).toEqual(
       expect.arrayContaining([
         `${ROOT}/contracts/forms/http.ts`,
@@ -109,11 +124,15 @@ describe('the light entry point of contracts', () => {
       'isRequiredKey',
       'REQUIRED_PART_KEYS',
     ];
+
     for (const name of names) {
       expect(Object.keys(light), name).not.toContain(name);
       expect(Object.keys(full), name).toContain(name);
     }
-    for (const name of Object.keys(light)) expect(Object.keys(full), name).toContain(name);
+
+    for (const name of Object.keys(light)) {
+      expect(Object.keys(full), name).toContain(name);
+    }
   });
 
   it('exports what 7.1 promises', () => {
