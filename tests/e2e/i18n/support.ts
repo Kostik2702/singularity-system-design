@@ -72,6 +72,8 @@ export interface Frame {
   /** Сколько текстов экрана узнано по файлам переводов. */
   known: number;
   said: string | null;
+  /** Первый вход в «Контракты»: от нажатия до первого кадра с видом, и на странице нет ни одного текста. */
+  blank: boolean;
 }
 interface Watch {
   frames: Frame[];
@@ -97,14 +99,27 @@ export async function watch(page: Page): Promise<void> {
         out.push(el.getAttribute('aria-label')!);
       return out;
     };
+    let entry: 'none' | 'loading' | 'shown' = 'none';
+    document.addEventListener(
+      'click',
+      (event) => {
+        const pressed = (event.target as Element).closest('[data-testid=contracts-entry]');
+        if (entry === 'none' && pressed) entry = 'loading';
+      },
+      true,
+    );
     let last = '';
     const frame = () => {
-      const known = texts().filter((text) => Object.hasOwn(dict, text));
+      if (entry === 'loading' && document.querySelector('[data-testid=contracts-view]'))
+        entry = 'shown';
+      const all = texts();
+      const known = all.filter((text) => Object.hasOwn(dict, text));
       const now: Frame = {
         lang: root.lang,
         foreign: known.filter((text) => !(dict[text] as string[]).includes(root.lang)),
         known: known.length,
         said: document.querySelector('[data-testid=contracts-announcement]')?.textContent ?? null,
+        blank: entry === 'loading' && all.every((text) => !text),
       };
       const text = JSON.stringify(now);
       if (text !== last) log.frames.push(now);
@@ -125,11 +140,20 @@ export async function watch(page: Page): Promise<void> {
 }
 export const watched = (page: Page): Promise<Watch> =>
   page.evaluate(() => (window as Watched).__watch!);
-/** Кадры, где виден язык кроме `<html lang>`; пустой журнал - ошибка, а не «таких нет». */
-export async function mixedFrames(page: Page): Promise<Frame[]> {
+/**
+ * Кадры, где виден язык кроме `<html lang>`; пустой журнал - ошибка, а не «таких нет».
+ * `firstEntry` - вид «Контракты» впервые открывают под журналом: пока грузится его код (`React.lazy`), на
+ * странице может не быть ни одного текста (SSD-980). Только такие кадры (`blank`) не проверяются на число
+ * узнанных текстов.
+ */
+export async function mixedFrames(
+  page: Page,
+  { firstEntry = false }: { firstEntry?: boolean } = {},
+): Promise<Frame[]> {
   const { frames } = await watched(page);
-  expect(frames.length).toBeGreaterThan(0);
-  expect(Math.min(...frames.map((f) => f.known))).toBeGreaterThan(5);
+  const judged = firstEntry ? frames.filter((f) => !f.blank) : frames;
+  expect(judged.length).toBeGreaterThan(0);
+  expect(Math.min(...judged.map((f) => f.known))).toBeGreaterThan(5);
   return frames.filter((f) => f.foreign.length > 0);
 }
 
