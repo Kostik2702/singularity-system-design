@@ -37,6 +37,8 @@ export interface ContractGroupProps {
 export interface ContractListProps {
   model: ContractListModel;
   edges: readonly SliceEdge[];
+  /** The first connection of the selection: the texts of an empty list and the fallback of a group. */
+  first: SliceEdge;
   queueName: string;
   t: Translate;
   onOpen: (row: ContractListRow) => void;
@@ -55,4 +57,19 @@ export interface ContractListEditing {
   onFilter: (text: string) => void;
   /** Строк до фильтра. */
   total: number;
+}
+
+export interface LaneNamesProps {
+  lanes: ContractListModel['lanes'];
+}
+
+export interface FilterFieldProps {
+  edit: ContractListEditing | undefined;
+  t: Translate;
+}
+
+export type ListConflictsProps = Pick<ContractListProps, 'model' | 'edges' | 't' | 'onOpenEdge'>;
+
+export interface AddFirstButtonProps {
+  edit: ContractListEditing | undefined;
 }

@@ -37,6 +37,16 @@ export function flushContractDrafts(reason: DraftFlushRequest): void {
   }
 }
 
+function isSaveShortcut(event: KeyboardEvent): boolean {
+  const hasCommandKey = event.ctrlKey || event.metaKey;
+
+  if (!hasCommandKey || event.altKey || event.shiftKey) {
+    return false;
+  }
+
+  return event.code === 'KeyS' || event.key.toLowerCase() === 's';
+}
+
 /**
  * Ctrl/Cmd+S и закрытие страницы слушаются на окне в фазе перехвата: слушатель редактора (сохранение читает
  * модель) стоит на всплытии и видит уже зафиксированное имя.
@@ -44,11 +54,7 @@ export function flushContractDrafts(reason: DraftFlushRequest): void {
 export function useDraftFlushTriggers(): void {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) {
-        return;
-      }
-
-      if (event.code === 'KeyS' || event.key.toLowerCase() === 's') {
+      if (isSaveShortcut(event)) {
         flushContractDrafts(DRAFT_FLUSH_REQUEST.save);
       }
     };

@@ -26,3 +26,26 @@ export interface BlockedPanelProps {
   onStartOver: () => Promise<void>;
   onExit: () => void;
 }
+
+/** The keys of the text and the title of the panel, and the values they take. */
+export interface BlockedTexts {
+  key: string;
+  titleKey: string;
+  params: Record<string, unknown>;
+}
+
+export interface StartOverDialogProps {
+  kind: BlockedPanelActions['startOver'];
+  isOpen: boolean;
+  onOpenChange: (isNextOpen: boolean) => void;
+  onConfirm: () => void;
+  isRetrying: boolean;
+  schemaName: string;
+  t: Translate;
+}
+
+export interface StartFailureProps {
+  refusal: ProjectError | null | undefined;
+  path: string;
+  t: Translate;
+}

@@ -38,5 +38,33 @@ export interface ContractListPlaces {
   /** Строка, с которой ушли. */
   left: string | undefined;
   /** Первой - она, дальше строки, видимые целиком, по порядку; `order` - номер среди строк на экране. */
-  rows: readonly (readonly [key: string, top: number, order: number])[];
+  rows: readonly ContractListPlace[];
+}
+
+export type ContractListPlace = readonly [key: string, top: number, order: number];
+
+/** A row the list is held by: the element and where its top stood. */
+export interface HeldListRow {
+  readonly element: HTMLElement;
+  readonly top: number;
+}
+
+/** The rows of the list the reader came back to, and the request that brought them. */
+export interface ReturnedRows {
+  readonly rows: readonly HTMLElement[];
+  readonly shown: ReadonlyMap<string | undefined, HTMLElement>;
+  readonly target: FocusTarget;
+}
+
+/** The correction of the scroll on return: what is held, and how many frames it has taken. */
+export interface ReturnScroll {
+  readonly root: HTMLElement;
+  /** The element with the focus; it has to stay in sight. */
+  readonly focused: HTMLElement | null;
+  readonly held: HeldListRow | undefined;
+  readonly isPartEnough: boolean;
+  frame: number;
+  frames: number;
+  /** Frames in a row that moved nothing. */
+  still: number;
 }

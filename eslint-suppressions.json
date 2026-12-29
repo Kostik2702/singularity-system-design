@@ -3282,41 +3282,29 @@
       "count": 1
     }
   },
-  "src/features/contracts/blocked-panel.tsx": {
-    "@typescript-eslint/naming-convention": {
-      "count": 2
-    },
-    "complexity": {
-      "count": 1
-    },
-    "eqeqeq": {
-      "count": 1
-    },
-    "local/function-declaration": {
-      "count": 1
-    },
-    "local/max-ternary-lines": {
-      "count": 4
-    },
-    "local/no-condition-in-spread": {
-      "count": 1
-    },
-    "local/no-inline-handler": {
-      "count": 3
-    },
-    "local/no-nested-ternary": {
-      "count": 4
-    },
+  "src/features/contracts/blocked-panel/block-actions.ts": {
     "local/no-russian-comment": {
-      "count": 7
+      "count": 1
     },
     "local/no-ticket-in-comment": {
+      "count": 1
+    }
+  },
+  "src/features/contracts/blocked-panel/block-texts.ts": {
+    "local/no-russian-comment": {
+      "count": 3
+    }
+  },
+  "src/features/contracts/blocked-panel/start-failure.tsx": {
+    "local/no-russian-comment": {
       "count": 2
     },
-    "max-lines-per-function": {
+    "local/no-ticket-in-comment": {
       "count": 1
-    },
-    "no-negated-condition": {
+    }
+  },
+  "src/features/contracts/blocked-panel/with-path.tsx": {
+    "local/no-russian-comment": {
       "count": 1
     }
   },
@@ -3445,39 +3433,36 @@
       "count": 1
     }
   },
-  "src/features/contracts/contract-list.tsx": {
-    "@typescript-eslint/naming-convention": {
-      "count": 2
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "complexity": {
-      "count": 1
-    },
-    "id-length": {
-      "count": 6
-    },
-    "local/max-ternary-lines": {
-      "count": 3
-    },
-    "local/no-condition-in-spread": {
-      "count": 3
-    },
-    "local/no-inline-handler": {
-      "count": 1
-    },
+  "src/features/contracts/contract-list/chain-conflicts.tsx": {
     "local/no-russian-comment": {
-      "count": 5
+      "count": 1
     },
     "local/no-ticket-in-comment": {
-      "count": 5
-    },
-    "local/one-component": {
-      "count": 4
-    },
-    "max-lines-per-function": {
       "count": 1
+    }
+  },
+  "src/features/contracts/contract-list/contract-list.tsx": {
+    "local/no-russian-comment": {
+      "count": 1
+    },
+    "local/no-ticket-in-comment": {
+      "count": 1
+    }
+  },
+  "src/features/contracts/contract-list/edge-buttons.tsx": {
+    "local/no-russian-comment": {
+      "count": 1
+    },
+    "local/no-ticket-in-comment": {
+      "count": 1
+    }
+  },
+  "src/features/contracts/contract-list/list-keys.ts": {
+    "local/no-russian-comment": {
+      "count": 2
+    },
+    "local/no-ticket-in-comment": {
+      "count": 2
     }
   },
   "src/features/contracts/contract-row.test.tsx": {
@@ -3556,59 +3541,97 @@
       "count": 1
     }
   },
-  "src/features/contracts/contracts-screen.tsx": {
-    "@typescript-eslint/naming-convention": {
-      "count": 11
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 10
-    },
-    "complexity": {
-      "count": 2
-    },
-    "eqeqeq": {
-      "count": 1
-    },
-    "id-length": {
-      "count": 12
-    },
-    "local/function-declaration": {
-      "count": 1
-    },
-    "local/max-condition-parts": {
-      "count": 3
-    },
-    "local/max-ternary-lines": {
-      "count": 10
-    },
-    "local/no-condition-in-spread": {
-      "count": 4
-    },
-    "local/no-inline-handler": {
-      "count": 2
-    },
-    "local/no-nested-ternary": {
-      "count": 4
-    },
+  "src/features/contracts/contracts-screen/action-row.tsx": {
     "local/no-russian-comment": {
-      "count": 31
+      "count": 1
+    }
+  },
+  "src/features/contracts/contracts-screen/contracts-screen.tsx": {
+    "local/no-russian-comment": {
+      "count": 2
+    }
+  },
+  "src/features/contracts/contracts-screen/detail-view.tsx": {
+    "local/no-russian-comment": {
+      "count": 1
+    }
+  },
+  "src/features/contracts/contracts-screen/loaded-screen.tsx": {
+    "local/no-ticket-in-comment": {
+      "count": 1
+    }
+  },
+  "src/features/contracts/contracts-screen/navigation.ts": {
+    "local/no-russian-comment": {
+      "count": 2
     },
     "local/no-ticket-in-comment": {
-      "count": 21
+      "count": 1
+    }
+  },
+  "src/features/contracts/contracts-screen/row-actions.ts": {
+    "local/no-russian-comment": {
+      "count": 7
     },
-    "local/one-component": {
+    "local/no-ticket-in-comment": {
+      "count": 5
+    }
+  },
+  "src/features/contracts/contracts-screen/screen-content.tsx": {
+    "local/no-russian-comment": {
+      "count": 1
+    }
+  },
+  "src/features/contracts/contracts-screen/screen-context.ts": {
+    "local/no-russian-comment": {
       "count": 2
+    },
+    "local/no-ticket-in-comment": {
+      "count": 1
+    }
+  },
+  "src/features/contracts/contracts-screen/screen-status.tsx": {
+    "local/no-russian-comment": {
+      "count": 1
+    },
+    "local/no-ticket-in-comment": {
+      "count": 1
+    }
+  },
+  "src/features/contracts/contracts-screen/use-namespace.ts": {
+    "local/no-ticket-in-comment": {
+      "count": 1
     },
     "local/yes-no-function": {
       "count": 1
-    },
-    "max-lines": {
+    }
+  },
+  "src/features/contracts/contracts-screen/use-retry.ts": {
+    "local/no-ticket-in-comment": {
       "count": 1
+    }
+  },
+  "src/features/contracts/contracts-screen/use-screen-effects.ts": {
+    "local/no-russian-comment": {
+      "count": 5
     },
-    "max-lines-per-function": {
+    "local/no-ticket-in-comment": {
+      "count": 4
+    }
+  },
+  "src/features/contracts/contracts-screen/use-screen-view.ts": {
+    "local/no-russian-comment": {
       "count": 2
     },
-    "no-negated-condition": {
+    "local/no-ticket-in-comment": {
+      "count": 2
+    }
+  },
+  "src/features/contracts/contracts-screen/use-view-focus.ts": {
+    "local/no-russian-comment": {
+      "count": 6
+    },
+    "local/no-ticket-in-comment": {
       "count": 4
     }
   },
@@ -3717,9 +3740,6 @@
   },
   "src/features/contracts/draft-flush.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 1
-    },
-    "local/max-condition-parts": {
       "count": 1
     },
     "local/no-russian-comment": {
@@ -3968,41 +3988,35 @@
       "count": 1
     }
   },
-  "src/features/contracts/focus.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 1
-    },
-    "@typescript-eslint/no-magic-numbers": {
+  "src/features/contracts/focus/list-places.ts": {
+    "local/no-russian-comment": {
       "count": 2
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "@typescript-eslint/switch-exhaustiveness-check": {
-      "count": 1
-    },
-    "complexity": {
-      "count": 1
-    },
-    "id-length": {
+    }
+  },
+  "src/features/contracts/focus/parts.ts": {
+    "local/no-russian-comment": {
       "count": 4
     },
-    "local/function-declaration": {
-      "count": 3
-    },
+    "local/no-ticket-in-comment": {
+      "count": 1
+    }
+  },
+  "src/features/contracts/focus/return-to-list.ts": {
     "local/max-comment-lines": {
       "count": 1
     },
     "local/no-russian-comment": {
-      "count": 15
+      "count": 4
+    }
+  },
+  "src/features/contracts/focus/targets.ts": {
+    "local/no-russian-comment": {
+      "count": 5
     },
     "local/no-ticket-in-comment": {
-      "count": 6
+      "count": 5
     },
     "local/yes-no-function": {
-      "count": 1
-    },
-    "max-lines-per-function": {
       "count": 1
     }
   },
