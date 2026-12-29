@@ -8,7 +8,7 @@ const root = path.resolve(import.meta.dirname, '..');
 const eslint = new ESLint({ cwd: root });
 
 // the files of the probes exist: the rules that need types read them as files of the project
-const CODE = 'src/app/App.tsx';
+const CODE = 'src/app/App/App.tsx';
 const TEST = 'src/app/close-twice.test.tsx';
 const SCRIPT = 'scripts/check-index-size.mjs';
 
@@ -145,7 +145,7 @@ describe('the style checks of the config', { timeout: 60_000 }, () => {
   it.each([
     ['src/canvas/edge-path-search.ts', 0],
     ['src/canvas/edge-path.test.ts', 2],
-    ['src/canvas/flow-edge.tsx', 2],
+    ['src/canvas/flow-edge/flow-edge.tsx', 2],
   ])('gives the ban of `!` in %s the severity %i', async (file, severity) => {
     const config = await eslint.calculateConfigForFile(path.join(root, file));
 

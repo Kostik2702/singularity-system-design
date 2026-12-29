@@ -361,7 +361,7 @@ import { sibling } from './sibling';
 declare const node: { addEventListener(type: string, on: () => void): void };
 node.addEventListener('keydown', () => sibling(LOAD_STATUS));`,
         {},
-        'src/app/App.tsx',
+        'src/app/App/App.tsx',
       ),
       output: `import { LOAD_STATUS } from '@/common/constants/features/load-status';
 import { DOM_EVENT } from '@/common/constants/shared/dom-event';
