@@ -654,6 +654,7 @@ describe('S-45 the path of X was given to Y and back, a file of another beside i
       expect(s.session.getSnapshot().notice).toEqual({
         kind: 'contractsAside',
         path: s.w.path(`schemas/${copies[0]}`),
+        other: 'unknown',
       });
     } else {
       refused(s, 'schema_mismatch');

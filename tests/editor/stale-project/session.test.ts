@@ -476,6 +476,7 @@ it.each<[string, string]>([
     expect(s.session.getSnapshot().notice).toEqual({
       kind: 'contractsAside',
       path: s.w.path(`schemas/${baks[0]}`),
+      other: 'unknown',
     });
     s.st.log = [];
     retitle(s, 'second');

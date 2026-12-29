@@ -55,7 +55,7 @@ const BAR: Record<Lang, Record<Part, string>> = {
     schema: 'Не удалось сохранить схему.',
   },
   en: {
-    contracts: "Could not save the schema's contracts.",
+    contracts: "Could not save the diagram's contracts.",
     schema: 'Could not save the diagram.',
   },
   uk: { contracts: 'Не вдалося зберегти контракти схеми.', schema: 'Не вдалося зберегти схему.' },

@@ -283,7 +283,7 @@ describe('S-5 a retry that passes', () => {
 describe('S-6 the texts are as they were', () => {
   const TEXTS: Record<Lang, string> = {
     ru: 'Не удалось сохранить контракты схемы.',
-    en: "Could not save the schema's contracts.",
+    en: "Could not save the diagram's contracts.",
     uk: 'Не вдалося зберегти контракти схеми.',
   };
   it.each(Object.keys(TITLE) as Lang[])(

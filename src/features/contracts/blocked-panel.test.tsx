@@ -271,3 +271,40 @@ describe('SSD-835: отказ чтения в «Начать заново»', ()
     if (reading) expect(container.textContent).not.toContain('writable');
   });
 });
+
+describe('SSD-968: the panel of a file of another schema', () => {
+  const block = { code: 'foreign', path: PATH, ownerId: 'sch_a' } as ContractsBlock;
+  const foreign = (ownerName: string | undefined) => {
+    const t = ((key: string, options?: Record<string, unknown>) =>
+      i18n.t(key, { ns: 'contracts', ...options } as never)) as unknown as T;
+    render(
+      <BlockedPanel
+        block={block}
+        schemaName="Billing"
+        ownerName={ownerName}
+        retrying={false}
+        startFailed={false}
+        t={t}
+        onRetry={vi.fn()}
+        onStartOver={vi.fn()}
+        onExit={vi.fn()}
+      />,
+    );
+    return screen.getByTestId('contracts-block-text').textContent ?? '';
+  };
+
+  it('names the owner and says what to do', async () => {
+    await setLanguage('en');
+    expect(foreign('Orders')).toContain(
+      `${PATH} was written for the schema “Orders”. The schema files seem to have been swapped by hand. Put the files back in place, for example from git, and open the contracts again.`,
+    );
+  });
+
+  it.each([undefined, '', '   '])('the owner named %j: no name and no id', async (name) => {
+    await setLanguage('en');
+    const text = foreign(name);
+    expect(text).toContain(`${PATH} was written for another schema.`);
+    expect(text).not.toContain('sch_a');
+    expect(text).not.toContain('“');
+  });
+});

@@ -2627,7 +2627,7 @@ describe('the contracts of edges the session never had (SSD-893)', () => {
     expect(await w.copies()).toHaveLength(1);
   });
 
-  it('"Start over" tells what the file it copied holds', async () => {
+  it('"Start over" remembers what the file held and gives no reason for the copy (SSD-968)', async () => {
     const w = await world();
     const found: [string, boolean][] = [];
     const value = unwrap(
@@ -2637,7 +2637,8 @@ describe('the contracts of edges the session never had (SSD-893)', () => {
         ...at(T1),
       }),
     );
-    expect(value).toMatchObject({ dropped: true });
+    expect(value.dropped).toBeUndefined();
+    expect(value.other).toBeUndefined();
     expect(found).toEqual([[w.there, true]]);
   });
 

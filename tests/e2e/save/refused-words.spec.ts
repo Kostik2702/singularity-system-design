@@ -34,7 +34,7 @@ const T = {
   en: {
     contracts: "Could not save the diagram's contracts. The changes are still unsaved.",
     schema: 'Could not save the diagram. The changes are still unsaved.',
-    barContracts: "Could not save the schema's contracts.",
+    barContracts: "Could not save the diagram's contracts.",
     barSchema: 'Could not save the diagram.',
     reason: 'Check that the folder is writable and try again. File: ',
     buttons: ['Cancel', "Don't save", 'Save'],

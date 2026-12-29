@@ -180,7 +180,8 @@
     },
     "foreign": {
       "title": "Contracts file belongs to another schema",
-      "text": "{{path}} was written for the schema “{{owner}}”. The schema files seem to have been swapped by hand."
+      "text": "{{path}} was written for the schema “{{owner}}”. The schema files seem to have been swapped by hand. Put the files back in place, for example from git, and open the contracts again.",
+      "textNoOwner": "{{path}} was written for another schema. The schema files seem to have been swapped by hand. Put the files back in place, for example from git, and open the contracts again."
     },
     "newer_version": {
       "title": "Contracts were saved by a newer version of the app",

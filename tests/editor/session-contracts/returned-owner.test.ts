@@ -13,6 +13,8 @@ import { unwrap } from '../../../src/storage/testing/results';
 import { addContract, docOf, editTitle, http, moveNode, world, type World } from './support';
 
 const OWNER = 'sch_a';
+/** The owner as project.json names it once it is back (SSD-968). */
+const FORMER = { owner: 'Former', file: 'a2.contracts.json' };
 /** The contracts of the former schema: two edges, three contracts. */
 const OWNER_EDGES: Record<string, Contract[]> = {
   e1: [http('old_1', { path: '/old/1' })],
@@ -93,7 +95,7 @@ describe('S-8: the message with the path of the copy is shown once', () => {
     expect(status(w)).not.toBe('saved');
     await save();
     const path = await onlyCopy(w);
-    expect(notice(w)).toEqual({ kind: 'contractsAside', path });
+    expect(notice(w)).toEqual({ kind: 'contractsAside', path, other: FORMER });
     expect(await idsOnDisk(w)).toEqual({ e1: ['new_1'] });
 
     w.session.report(null);
@@ -113,7 +115,11 @@ describe('S-8: the message with the path of the copy is shown once', () => {
     await w.open().persistence.save();
     expect(status(w)).toBe('saved');
     expect(await idsOnDisk(w)).toEqual({ e1: ['new_1'] });
-    expect(notice(w)).toEqual({ kind: 'contractsAside', path: await onlyCopy(w) });
+    expect(notice(w)).toEqual({
+      kind: 'contractsAside',
+      path: await onlyCopy(w),
+      other: 'unknown',
+    });
   });
 
   it('the control: nothing lies there, neither a copy nor a message', async () => {
@@ -136,7 +142,7 @@ describe('S-9: the switch to another schema does not lose the message', () => {
     w.session.select(w.betaId);
     await until(() => expect(w.open().schemaId).toBe(w.betaId));
     await until(() => expect(w.session.getSnapshot().busy).toBe(false));
-    expect(notice(w)).toEqual({ kind: 'contractsAside', path: await onlyCopy(w) });
+    expect(notice(w)).toEqual({ kind: 'contractsAside', path: await onlyCopy(w), other: FORMER });
     expect(await idsOnDisk(w)).toEqual({ e1: ['new_1'] });
   });
 });
@@ -189,7 +195,7 @@ describe('S-12, S-13: the copy could not be written', () => {
     expect(w.open().persistence.hasUnsavedChanges()).toBe(true);
     await w.open().persistence.save();
     expect(status(w)).toBe('saved');
-    expect(notice(w)).toEqual({ kind: 'contractsAside', path: await onlyCopy(w) });
+    expect(notice(w)).toEqual({ kind: 'contractsAside', path: await onlyCopy(w), other: FORMER });
     expect(await idsOnDisk(w)).toEqual({ e1: ['new_1'] });
   });
 
@@ -263,7 +269,7 @@ describe('S-17: the copy and the contracts are written, project.json is not', ()
     expect(contractsWritten).toBe(true);
     expect(status(w)).toBe('error');
     const path = await onlyCopy(w);
-    expect(notice(w)).toEqual({ kind: 'contractsAside', path });
+    expect(notice(w)).toEqual({ kind: 'contractsAside', path, other: FORMER });
     expect(await idsOnDisk(w)).toEqual({ e1: ['new_1'] });
 
     await w.open().persistence.save();
@@ -330,7 +336,7 @@ describe('beside the first write: "Start over" and the export', () => {
     const done = await w.open().contracts.startOver();
     const path = await onlyCopy(w);
     expect(done).toEqual({ copy: path });
-    expect(notice(w)).toEqual({ kind: 'contractsStartedOver', path });
+    expect(notice(w)).toEqual({ kind: 'contractsStartedOver', path, other: FORMER });
     expect(await idsOnDisk(w)).toEqual({});
     // the file is ours now: the first contract makes no second copy
     add(w);

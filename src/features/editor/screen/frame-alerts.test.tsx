@@ -86,7 +86,7 @@ describe('FrameAlerts', () => {
     const error = new Error('x');
     setup(null, { status: 'error', lastError: error, failure: { error, contracts: true } });
     expect(screen.getByRole('alert').textContent).toContain(
-      "Could not save the schema's contracts.",
+      "Could not save the diagram's contracts.",
     );
   });
 

@@ -616,7 +616,7 @@ test('SSD-598 foreign: dialog without name, bar names the copy, announcement wit
   expect(baks).toHaveLength(1);
   expect(await fileText(page, baks[0]!)).toBe(raw);
   await expect(barOf(page)).toContainText(
-    `Contracts started over. The previous file has been kept next to it as ${baks[0]!}.`,
+    `Contracts started over. The previous file held the contracts of another schema, “Payments”; it has been kept next to it as ${baks[0]!}. To give them back to “Payments”, rename the copy to payments.contracts.json, unless that file already exists.`,
   );
   await expect(announcement(page)).toHaveText('Contracts started over');
 });

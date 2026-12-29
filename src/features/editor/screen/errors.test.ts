@@ -386,3 +386,23 @@ describe('the notice of a view that failed (R-07)', () => {
     expect(out).not.toMatch(/\{\{|app\.error/);
   });
 });
+
+describe('the messages about a copy of another file (SSD-968)', () => {
+  const path = '/p/schemas/b.contracts.20261218T102030Z.bak.json';
+  const other = { owner: 'Orders', file: 'a.contracts.json' };
+
+  it.each(['en', 'ru', 'uk'] as const)('%s: the owner, the path and the name', async (lang) => {
+    await setLanguage(lang);
+    const written = text({ kind: 'contractsAside', path, other });
+    const started = text({ kind: 'contractsStartedOver', path, other });
+    for (const out of [written, started]) {
+      for (const part of [path, 'Orders', 'a.contracts.json']) expect(out).toContain(part);
+      expect(out).not.toMatch(/\{\{|editor\.screen/);
+    }
+    expect(written).not.toBe(started);
+    const nobody = text({ kind: 'contractsAside', path, other: 'unknown' });
+    expect(nobody).toContain(path);
+    expect(nobody).not.toMatch(/\{\{|editor\.screen/);
+    expect(nobody).not.toBe(text({ kind: 'contractsAside', path }));
+  });
+});

@@ -547,12 +547,12 @@ describe('SessionView: alerts of the frame (criterion 5)', () => {
       new Error('disk full'),
     );
     fireEvent.click(screen.getByTestId('btn-save'));
-    const alert = await screen.findByText(/Could not save the schema's contracts\./);
+    const alert = await screen.findByText(/Could not save the diagram's contracts\./);
     expect(alert).toBeTruthy();
     expect(inContracts()).not.toBeNull();
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(sheet()).not.toBeNull());
-    expect(screen.getByText(/Could not save the schema's contracts\./)).toBeTruthy();
+    expect(screen.getByText(/Could not save the diagram's contracts\./)).toBeTruthy();
   });
 
   it('a failed write of the schema in the contracts view has the text of the schema', async () => {
@@ -572,7 +572,7 @@ describe('SessionView: alerts of the frame (criterion 5)', () => {
     );
     fireEvent.click(screen.getByTestId('btn-save'));
     expect((await screen.findByText(/Could not save the diagram\./)).textContent).toBeTruthy();
-    expect(screen.queryByText(/Could not save the schema's contracts\./)).toBeNull();
+    expect(screen.queryByText(/Could not save the diagram's contracts\./)).toBeNull();
   });
 
   it('the message about the copy of the file that appeared comes once, in the view, with a way to close it', async () => {
@@ -594,14 +594,14 @@ describe('SessionView: alerts of the frame (criterion 5)', () => {
         }),
     );
     fireEvent.click(screen.getByTestId('btn-save'));
-    const note = await screen.findByText(/The contracts file appeared on disk/);
+    const note = await screen.findByText(/Another file was in place of the contracts file/);
     expect(note.textContent).toContain('/p/chat/schemas/');
     fireEvent.click(within(note.closest('[role="status"]') as HTMLElement).getByRole('button'));
-    expect(screen.queryByText(/The contracts file appeared on disk/)).toBeNull();
+    expect(screen.queryByText(/Another file was in place of the contracts file/)).toBeNull();
     // a second write of the same session does not say it again
     act(() => editTitle(w.store(), 'again', 'e4', 'n1'));
     fireEvent.click(screen.getByTestId('btn-save'));
     await waitFor(() => expect(w.store().getState().contractsDirty).toBe(false));
-    expect(screen.queryByText(/The contracts file appeared on disk/)).toBeNull();
+    expect(screen.queryByText(/Another file was in place of the contracts file/)).toBeNull();
   });
 });

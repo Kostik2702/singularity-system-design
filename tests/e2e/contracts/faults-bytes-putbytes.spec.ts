@@ -148,7 +148,7 @@ for (const [name, bytes] of [
     await page.getByRole('textbox', { name: 'Path', exact: true }).fill('/me');
     await appC(page, cPath, (c) => c.edges.e_web_auth?.[0]?.path === '/me');
     await saved(page);
-    const bar = page.getByText(/appeared on disk after the contracts were read/);
+    const bar = page.getByText(/Another file was in place of the contracts file/);
     await expect(bar).toBeVisible();
     const baks = await bakPaths(page);
     expect(baks).toHaveLength(1);

@@ -159,7 +159,10 @@
         "duplicateEdgeRetyped": "Nodes {{from}} and {{to}} now have two identical edges of type “{{type}}”.",
         "contractsAside": "The contracts file appeared on disk after the contracts were read. It has been kept next to it as {{path}}; the contracts from the app were saved.",
         "contractsAsideDropped": "The contracts file had contracts of edges that are not in the open diagram. The previous file has been kept next to it as {{path}}; the contracts from the app were saved.",
+        "contractsAsideOwner": "The contracts file held the contracts of another schema, “{{owner}}”. They have been kept next to it as {{path}}; the contracts from the app were saved. To give them back to “{{owner}}”, rename the copy to {{file}}, unless that file already exists.",
+        "contractsAsideOther": "Another file was in place of the contracts file. It has been kept next to it as {{path}}; the contracts from the app were saved.",
         "contractsStartedOver": "Contracts started over. The previous file has been kept next to it as {{path}}.",
+        "contractsStartedOverOwner": "Contracts started over. The previous file held the contracts of another schema, “{{owner}}”; it has been kept next to it as {{path}}. To give them back to “{{owner}}”, rename the copy to {{file}}, unless that file already exists.",
         "reverseBlocked": "The edge was not reversed: the contracts file {{path}} could not be read. Open Contracts of this edge to see why.",
         "reverseNewerVersion": "The edge was not reversed: the contracts were written by a newer version of the app. Update the app.",
         "reverseUnknownForm": "The edge was not reversed: it has contracts of an unknown kind from a newer version of the app.",
@@ -175,7 +178,7 @@
       "savedApart": {
         "title": "Diagram saved separately",
         "text": "Diagram “{{name}}” was removed from the project outside this window. Your changes were saved as a separate diagram with the same name.",
-        "noContracts": "Its contracts were not restored: they were not open in this window.",
+        "noContracts": "Its contracts were not restored: they were not open during the save.",
         "keep": "Keep"
       },
       "saveSchema": "Save diagram"
@@ -239,9 +242,9 @@
   "errors": {
     "readFailed": "Check that the file is in place and readable. File: {{path}}",
     "writeFailed": "Check that the folder is writable and try again. File: {{path}}",
-    "contractsPathConflict": "The path {{path}} is taken by the file of the schema “{{owner}}”. Rename the file of one of the schemas by hand and open the project again.",
-    "contractsPathConflictContracts": "The path {{path}} is the contracts file of the schema “{{owner}}” ({{file}}). Two schemas cannot share one contracts file. Rename the file of one of the schemas by hand and open the project again.",
-    "contractsPathConflictNoOwner": "The path {{path}} is taken by the file of another schema. Rename the file of one of the schemas by hand and open the project again.",
+    "contractsPathConflict": "The path {{path}} is taken by the file of the schema “{{owner}}”. Rename the file of one of the schemas by hand — the file and its entry in project.json — and open the project again.",
+    "contractsPathConflictContracts": "The path {{path}} is the contracts file of the schema “{{owner}}” ({{file}}). Two schemas cannot share one contracts file. Rename the file of one of the schemas by hand — the file and its entry in project.json — and open the project again.",
+    "contractsPathConflictNoOwner": "The path {{path}} is taken by the file of another schema. Rename the file of one of the schemas by hand — the file and its entry in project.json — and open the project again.",
     "contractsSchemaMismatch": "The file {{path}} was written for another schema. The schema files seem to have been swapped by hand.",
     "fileCorrupted": "The file is damaged. Restore it from a copy or delete it. Path: {{path}}",
     "schemaFileForeign": "The file {{path}} holds another diagram, “{{owner}}”. The diagram files seem to have been moved or copied outside the app. Do not delete this file: put the files back in place, for example from git, and try again.",
@@ -318,6 +321,6 @@
       "list": "Esc — back to schema",
       "detail": "Esc — back to list"
     },
-    "saveFailed": "Could not save the schema's contracts."
+    "saveFailed": "Could not save the diagram's contracts."
   }
 }

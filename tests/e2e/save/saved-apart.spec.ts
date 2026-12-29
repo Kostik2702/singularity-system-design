@@ -685,7 +685,7 @@ test('S-33: сеть не отдала код окна: тот же текст �
   const text = page.getByRole('status').filter({ hasText: 'saved as a separate diagram' });
   await expect(text).toHaveCount(1, { timeout: 15_000 });
   await expect(text).toContainText(
-    'Its contracts were not restored: they were not open in this window.',
+    'Its contracts were not restored: they were not open during the save.',
   );
   expect(refused).toBeGreaterThan(0);
   await expect(page.getByRole('dialog')).toHaveCount(0);

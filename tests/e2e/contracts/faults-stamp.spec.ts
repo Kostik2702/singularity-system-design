@@ -79,7 +79,7 @@ test('R1-2 B: a C appeared, the save fails at the stamp — the copy is named at
   await armed;
   // C is ours on disk (the write went through), the save is reported as failed: the failure was the stamp
   await diskC(page, cPath, (c) => c.edges.e_web_auth?.[0]?.path === '/me');
-  await expect(page.getByText(/Could not save the schema's contracts/)).toBeVisible();
+  await expect(page.getByText(/Could not save the diagram's contracts/)).toBeVisible();
   await page.evaluate(() => window.__SSD_TEST__!.setDelay(0));
   const baks = await bakPaths(page);
   expect(baks).toHaveLength(1);
@@ -88,7 +88,7 @@ test('R1-2 B: a C appeared, the save fails at the stamp — the copy is named at
   // the repeat
   await page.keyboard.press('ControlOrMeta+s');
   await saved(page);
-  await expect(page.getByText(/Could not save the schema's contracts/)).toHaveCount(0);
+  await expect(page.getByText(/Could not save the diagram's contracts/)).toHaveCount(0);
   await expect(asideBar(page)).toContainText(baks[0]!);
   expect(await bakPaths(page)).toEqual(baks);
 });

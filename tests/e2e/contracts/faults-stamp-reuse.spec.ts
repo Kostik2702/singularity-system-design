@@ -54,7 +54,7 @@ test('SSD-597 B: C fails after the copy — no bar, one copy; the repeat saves, 
   await page.getByRole('textbox', { name: 'Path', exact: true }).fill('/me');
   await page.evaluate(() => window.__SSD_TEST__!.failNextWrite('.contracts.json'));
   await page.keyboard.press('ControlOrMeta+s');
-  await expect(page.getByText(/Could not save the schema's contracts/)).toBeVisible();
+  await expect(page.getByText(/Could not save the diagram's contracts/)).toBeVisible();
   // C is as it appeared, the copy lies next to it, and the bar waits for the write that passes
   expect(await diskText(page, cPath, (t) => t !== null)).toBe(appeared);
   const baks = await bakPaths(page);

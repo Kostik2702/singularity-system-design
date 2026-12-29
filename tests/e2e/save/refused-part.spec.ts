@@ -21,7 +21,7 @@ declare global {
   }
 }
 
-const OF_CONTRACTS = "Could not save the schema's contracts.";
+const OF_CONTRACTS = "Could not save the diagram's contracts.";
 const OF_SCHEMA = 'Could not save the diagram.';
 const MESSAGE = {
   id: 'm1',

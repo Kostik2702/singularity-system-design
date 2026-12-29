@@ -1,6 +1,12 @@
 export { contractsFileOf, isReservedContractsName, pathKey } from './contracts-sweep';
 export { loadContracts, saveContracts, setAsideContracts } from './contracts-lazy';
-export type { ContractsBase, ContractsLoad, ContractsSeen } from './contracts';
+export type {
+  AsideMarks,
+  ContractsBase,
+  ContractsLoad,
+  ContractsSeen,
+  OtherFile,
+} from './contracts';
 export {
   createProject,
   createSchema,

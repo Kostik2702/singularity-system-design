@@ -62,6 +62,7 @@ describe('S-8, S-9: a failure of the copy or of the file after it', () => {
     expect(notice(w)).toEqual({
       kind: 'contractsAside',
       path: pathOf(w, (await copyNames(w))[0]!),
+      other: 'unknown',
     });
   });
 
@@ -106,7 +107,7 @@ it('S-11 the contracts and the copy are written, project.json is not: the repeat
   expect(await copies(w)).toEqual([FILE_F]);
   expect(await idsOnDisk(w)).toEqual(['new_1']);
   const path = pathOf(w, (await copyNames(w))[0]!);
-  expect(notice(w)).toEqual({ kind: 'contractsAside', path });
+  expect(notice(w)).toEqual({ kind: 'contractsAside', path, other: 'unknown' });
   await save(w);
   expect(status(w)).toBe('saved');
   expect(await copies(w)).toEqual([FILE_F]);

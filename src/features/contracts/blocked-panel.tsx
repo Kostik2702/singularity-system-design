@@ -65,7 +65,7 @@ export function BlockedPanel({
 }: {
   block: ContractsBlock;
   schemaName: string;
-  /** Имя схемы-владельца для `foreign` и `conflict`; без имени - id. */
+  /** Имя схемы-владельца для `foreign` и `conflict`; без имени у `foreign` свой текст, у `conflict` - id. */
   ownerName: string | undefined;
   retrying: boolean;
   startFailed: boolean;
@@ -82,8 +82,13 @@ export function BlockedPanel({
   let key = `blocked.${block.code}.text`;
   let titleKey = `blocked.${block.code}.title`;
   if (block.code === 'missing') params['count'] = block.expected;
-  if (block.code === 'foreign' || block.code === 'conflict')
-    params['owner'] = ownerName ?? block.ownerId;
+  if (block.code === 'conflict') params['owner'] = ownerName ?? block.ownerId;
+  if (block.code === 'foreign') {
+    // id человеку ничего не говорит, а название в project.json может быть и пустым
+    const owner = ownerName?.trim();
+    if (owner) params['owner'] = owner;
+    else key = 'blocked.foreign.textNoOwner';
+  }
   if (block.code === 'conflict' && block.clash === 'contracts' && block.ownerFile !== undefined) {
     // общий файл контрактов: свои тексты, в них имя файла схемы-двойника без папки
     params['file'] = block.ownerFile.split('/').pop();

@@ -56,7 +56,7 @@ describe('SSD-832: write - the copy of a file that appeared is told only to the 
     ['the write passed', false],
     ['only the stamp of project.json failed', true],
   ])('%s', async (_name, stampFails) => {
-    expect(await run(false, stampFails)).toEqual([[expect.any(String), 'appeared']]);
+    expect(await run(false, stampFails)).toEqual([[{ path: expect.any(String) }, 'appeared']]);
     expect(await run(true, stampFails)).toEqual([]);
   });
 });

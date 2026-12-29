@@ -58,9 +58,9 @@ export const TEXT: Record<Lang, (name: string) => string> = {
     `Схему «${n}» прибрали з проєкту поза цим вікном. Ваші зміни збережено окремою схемою з тією самою назвою.`,
 };
 export const PHRASE: Record<Lang, string> = {
-  ru: 'Её контракты не восстановлены: в этом окне они не были открыты.',
-  en: 'Its contracts were not restored: they were not open in this window.',
-  uk: 'Її контракти не відновлено: у цьому вікні їх не було відкрито.',
+  ru: 'Её контракты не восстановлены: во время сохранения они не были открыты.',
+  en: 'Its contracts were not restored: they were not open during the save.',
+  uk: 'Її контракти не відновлено: під час збереження їх не було відкрито.',
 };
 export const KEEP: Record<Lang, string> = { ru: 'Оставить', en: 'Keep', uk: 'Залишити' };
 export const DELETE: Record<Lang, string> = {

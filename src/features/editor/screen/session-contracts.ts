@@ -10,6 +10,7 @@ import {
 } from '../../../model/contracts';
 import type { StorageAdapter } from '../../../storage/adapter';
 import {
+  type AsideMarks,
   contractsFileOf,
   loadContracts,
   saveContracts,
@@ -72,6 +73,11 @@ export interface SessionContracts {
   withContracts<T>(run: (phase: ContractsPhase) => T): Promise<T | null>;
 }
 
+/** A copy that is to be named: its path and what is said of it. */
+export type AsideCopy = AsideMarks & { path: string };
+/** What a call tells of the copy it made, if it made one. */
+type MadeCopy = AsideMarks & { aside: string | null };
+
 type WriteFailure = Extract<Awaited<ReturnType<typeof saveContracts>>, { ok: false }>;
 
 export interface SessionContractsOptions {
@@ -84,11 +90,11 @@ export interface SessionContractsOptions {
   /** False once the session is gone (another schema was opened, the project was left): a late result is dropped (С-16). */
   isCurrent: () => boolean;
   /**
-   * The path of the copy that was made: by the first write of C over a file that appeared (`appeared`), or by
-   * "Start over" of a corrupt or foreign file (`startedOver`) (С-21). `dropped`: the copied file of this schema held
-   * contracts of edges that the schema never had in this session (SSD-893).
+   * The copy that was made: by a write of C (`appeared`), or by "Start over" of a file that was there
+   * (`startedOver`) (С-21). `dropped`: the copied file of this schema held contracts of edges that the schema never
+   * had in this session (SSD-893). `other`: it was not a file of this schema (SSD-968).
    */
-  onAside: (path: string, cause: 'appeared' | 'dropped' | 'startedOver') => void;
+  onAside: (copy: AsideCopy, cause: 'appeared' | 'startedOver') => void;
 }
 
 export interface SessionContractsParts {
@@ -136,7 +142,7 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
    * The copy made by a write of C (or "Start over") that then failed before C itself was written: the repeat
    * reuses it instead of making another (the owner's decision 2026-12-19); the message waits for the write that passes.
    */
-  let pendingAside: { path: string; dropped?: true } | null = null;
+  let pendingAside: AsideCopy | null = null;
   /**
    * Null until the session sees contracts of an edge it does not have, in its file. From then on the last text of the
    * file it read or wrote: the base after a write stays `unsure`, so every write looks at the file first (SSD-893).
@@ -309,7 +315,7 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
         },
         (value) => value.project,
       );
-      let made: { aside: string | null; dropped?: true };
+      let made: MadeCopy;
       let doc: ContractsFile;
       if (result.ok) {
         made = result.value;
@@ -337,11 +343,13 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
       if (isCurrent()) {
         // a file that appeared after the read is copied also when the block was "not found"; the dialog of a
         // corrupt or foreign file does not name the copy, so its path is told here, once (С-21)
-        if (copy !== null)
-          onAside(
-            copy.path,
-            copy.dropped ? 'dropped' : phase.block.code === 'missing' ? 'appeared' : 'startedOver',
-          );
+        if (copy !== null) {
+          // a known owner is named whatever the panel was; `dropped` is the reason of an earlier write's copy
+          const appeared =
+            copy.dropped || (phase.block.code === 'missing' && typeof copy.other !== 'object');
+          if (appeared) onAside({ path: copy.path, dropped: copy.dropped }, 'appeared');
+          else onAside(copy, 'startedOver');
+        }
         // the user went back meanwhile: the disk is right, the next entry reads it
         if (inView && store.getState().contracts.kind === 'blocked') {
           const token = store.getState().beginContractsLoad();
@@ -371,19 +379,22 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
   };
 
   /** The copy of a call that failed before C was written: it waits for the call that passes. */
-  const keepForLater = (made: { aside: string | null; dropped?: true } | undefined): void => {
-    if (made?.aside) pendingAside = { path: made.aside, dropped: made.dropped };
+  const keepForLater = (made: MadeCopy | undefined): void => {
+    if (made?.aside) pendingAside = { path: made.aside, dropped: made.dropped, other: made.other };
   };
   /** The copy to name: the one this call made, else the one no call has named yet (FR-5). */
-  const takeCopy = (made: { aside: string | null; dropped?: true }) => {
-    const copy = made.aside === null ? pendingAside : { path: made.aside, dropped: made.dropped };
+  const takeCopy = (made: MadeCopy): AsideCopy | null => {
+    const copy =
+      made.aside === null
+        ? pendingAside
+        : { path: made.aside, dropped: made.dropped, other: made.other };
     pendingAside = null;
     return copy;
   };
   /** Once C has landed. */
-  const tellAside = (made: { aside: string | null; dropped?: true }): void => {
+  const tellAside = (made: MadeCopy): void => {
     const copy = takeCopy(made);
-    if (copy !== null && isCurrent()) onAside(copy.path, copy.dropped ? 'dropped' : 'appeared');
+    if (copy !== null && isCurrent()) onAside(copy, 'appeared');
   };
 
   const write: SessionContractsParts['write'] = async (doc, untouched, keep) => {

@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import type { ContractsBlock, CorruptReason } from '../../../editor';
 import type { ModelError } from '../../../model/ops';
-import type { KeptFile, Project, ProjectError } from '../../../storage/projects';
+import type { KeptFile, OtherFile, Project, ProjectError } from '../../../storage/projects';
 import { errorReason, ProjectOpError, projectErrorText } from '../../app-context';
 
 // tests/storage imports the class from here
@@ -28,11 +28,11 @@ export type Notice =
   | { kind: 'viewFailed' }
   /**
    * The contracts file appeared after it was read (С-21), or (`dropped`) held contracts of edges that are not in the
-   * schema (SSD-893): its copy lies at `path`. Shown once.
+   * schema (SSD-893), or (`other`) was not a file of this schema (SSD-968): its copy lies at `path`. Shown once.
    */
-  | { kind: 'contractsAside'; path: string; dropped?: true }
+  | { kind: 'contractsAside'; path: string; dropped?: true; other?: OtherFile }
   /** "Start over" of a corrupt or foreign file made its copy at `path` (С-21). Shown once. */
-  | { kind: 'contractsStartedOver'; path: string }
+  | { kind: 'contractsStartedOver'; path: string; other?: Exclude<OtherFile, 'unknown'> }
   /** The reversal of an edge was refused: the contracts file at `path` could not be read (FR-138). */
   | { kind: 'reverseBlocked'; path: string }
   /** The reversal was refused: the contracts file was written by a newer version of the app. */
@@ -58,13 +58,20 @@ export function noticeText(t: TFunction, notice: Notice): string {
       const { name, path, owner, file } = notice;
       return t('editor.screen.alerts.deletedFileKept', { name, path, owner, file });
     }
-    case 'contractsAside':
-      return t(
-        `editor.screen.alerts.${notice.dropped ? 'contractsAsideDropped' : 'contractsAside'}`,
-        { path: notice.path },
-      );
-    case 'contractsStartedOver':
-      return t('editor.screen.alerts.contractsStartedOver', { path: notice.path });
+    case 'contractsAside': {
+      const { path, dropped, other } = notice;
+      if (other === 'unknown') return t('editor.screen.alerts.contractsAsideOther', { path });
+      if (other) return t('editor.screen.alerts.contractsAsideOwner', { path, ...other });
+      return t(`editor.screen.alerts.${dropped ? 'contractsAsideDropped' : 'contractsAside'}`, {
+        path,
+      });
+    }
+    case 'contractsStartedOver': {
+      const { path, other } = notice;
+      return other
+        ? t('editor.screen.alerts.contractsStartedOverOwner', { path, ...other })
+        : t('editor.screen.alerts.contractsStartedOver', { path });
+    }
     case 'reverseBlocked':
       return t('editor.screen.alerts.reverseBlocked', { path: notice.path });
     case 'reverseNewerVersion':

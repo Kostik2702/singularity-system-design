@@ -201,7 +201,7 @@ describe('S-21 every other refusal keeps its words', () => {
     await startOver(user);
     await answered();
     expect(refusal()).toBe(
-      `Путь ${w.path(XC)} занят файлом схемы «Q». Переименуйте файл одной из схем вручную и откройте проект снова.`,
+      `Путь ${w.path(XC)} занят файлом схемы «Q». Переименуйте файл одной из схем вручную — сам файл и его запись в project.json — и откройте проект снова.`,
     );
     expect(refusal()).not.toMatch(/папка/);
   });

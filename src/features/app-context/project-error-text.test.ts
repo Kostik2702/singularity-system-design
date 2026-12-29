@@ -181,9 +181,9 @@ describe('contracts codes', () => {
 
     // Expected texts are typed out from variant 2.1 of the mock (SSD-689), not read from the locale files.
     const VERBATIM = {
-      en: `The path ${PATH} is the contracts file of the schema “Payments” (pay.json). Two schemas cannot share one contracts file. Rename the file of one of the schemas by hand and open the project again.`,
-      ru: `Путь ${PATH} — это файл контрактов схемы «Payments» (pay.json). Две схемы не могут делить один файл контрактов. Переименуйте файл одной из схем вручную и откройте проект снова.`,
-      uk: `Шлях ${PATH} — це файл контрактів схеми «Payments» (pay.json). Дві схеми не можуть ділити один файл контрактів. Перейменуйте файл однієї зі схем вручну й відкрийте проєкт знову.`,
+      en: `The path ${PATH} is the contracts file of the schema “Payments” (pay.json). Two schemas cannot share one contracts file. Rename the file of one of the schemas by hand — the file and its entry in project.json — and open the project again.`,
+      ru: `Путь ${PATH} — это файл контрактов схемы «Payments» (pay.json). Две схемы не могут делить один файл контрактов. Переименуйте файл одной из схем вручную — сам файл и его запись в project.json — и откройте проект снова.`,
+      uk: `Шлях ${PATH} — це файл контрактів схеми «Payments» (pay.json). Дві схеми не можуть ділити один файл контрактів. Перейменуйте файл однієї зі схем вручну — сам файл і його запис у project.json — і відкрийте проєкт знову.`,
     } as const;
 
     it.each(['en', 'ru', 'uk'] as const)('real text in %s, word for word', (lang) => {
@@ -208,14 +208,14 @@ describe('contracts codes', () => {
       const mismatch = { code: 'schema_mismatch', path: PATH2, schemaId: 'x' } as const;
       setLanguage('en');
       expect(projectErrorText(i18n.t as TFunction, conflict, 'write')).toBe(
-        `The path ${PATH2} is taken by the file of the schema “Payments”. Rename the file of one of the schemas by hand and open the project again.`,
+        `The path ${PATH2} is taken by the file of the schema “Payments”. Rename the file of one of the schemas by hand — the file and its entry in project.json — and open the project again.`,
       );
       expect(projectErrorText(i18n.t as TFunction, mismatch, 'write')).toBe(
         `The file ${PATH2} was written for another schema. The schema files seem to have been swapped by hand.`,
       );
       setLanguage('ru');
       expect(projectErrorText(i18n.t as TFunction, conflict, 'write')).toBe(
-        `Путь ${PATH2} занят файлом схемы «Payments». Переименуйте файл одной из схем вручную и откройте проект снова.`,
+        `Путь ${PATH2} занят файлом схемы «Payments». Переименуйте файл одной из схем вручную — сам файл и его запись в project.json — и откройте проект снова.`,
       );
       expect(projectErrorText(i18n.t as TFunction, mismatch, 'write')).toBe(
         `Файл ${PATH2} записан для другой схемы. Похоже, файлы схем переставили вручную.`,

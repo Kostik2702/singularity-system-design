@@ -186,7 +186,7 @@ interface OwnerKeys {
  * the file does not say (not JSON, not an object; no schema has an empty id). Plain `JSON.parse`: the parsers of the
  * two formats refuse files whose owner is plain to see, and that of the contracts file is not part of the first load.
  */
-function keysOf(bytes: Uint8Array): OwnerKeys {
+export function keysOf(bytes: Uint8Array): OwnerKeys {
   const text = (value: unknown): string => (typeof value === 'string' ? value : '');
   try {
     const json = JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown> | null;

@@ -28,7 +28,7 @@ declare global {
   }
 }
 
-const OF_CONTRACTS = "Could not save the schema's contracts.";
+const OF_CONTRACTS = "Could not save the diagram's contracts.";
 const Y1 = 'Flow 2b';
 const N = 'Zulu';
 const bar = (page: Page) => page.getByRole('button', { name: /^save diagram/i });

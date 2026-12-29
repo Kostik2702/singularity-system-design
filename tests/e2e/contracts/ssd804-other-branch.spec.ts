@@ -28,7 +28,7 @@ type Lang = (typeof LANGS)[number];
 const T = {
   ru: {
     aside: (p: string) =>
-      `Файл контрактов появился на диске после того, как контракты были прочитаны. Он сохранён рядом как ${p}; записаны контракты из приложения.`,
+      `На месте файла контрактов лежал другой файл. Он сохранён рядом как ${p}; записаны контракты из приложения.`,
     dismiss: 'Закрыть',
     add: 'Добавить контракт',
     path: 'Путь',
@@ -40,7 +40,7 @@ const T = {
   },
   en: {
     aside: (p: string) =>
-      `The contracts file appeared on disk after the contracts were read. It has been kept next to it as ${p}; the contracts from the app were saved.`,
+      `Another file was in place of the contracts file. It has been kept next to it as ${p}; the contracts from the app were saved.`,
     dismiss: 'Dismiss',
     add: 'Add contract',
     path: 'Path',
@@ -52,7 +52,7 @@ const T = {
   },
   uk: {
     aside: (p: string) =>
-      `Файл контрактів з’явився на диску після того, як контракти було прочитано. Його збережено поруч як ${p}; записано контракти із застосунку.`,
+      `На місці файлу контрактів лежав інший файл. Його збережено поруч як ${p}; записано контракти із застосунку.`,
     dismiss: 'Закрити',
     add: 'Додати контракт',
     path: 'Шлях',

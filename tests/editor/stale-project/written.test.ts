@@ -387,7 +387,11 @@ async function untold(): Promise<{ s: Stage; told: Told[]; copy: string }> {
   s.st.mend();
   return { s, told, copy };
 }
-const appearedAs = (s: Stage, copy: string) => ({ kind: 'contractsAside', path: full(s, copy) });
+const appearedAs = (s: Stage, copy: string) => ({
+  kind: 'contractsAside',
+  path: full(s, copy),
+  other: 'unknown',
+});
 
 describe('the copy of the first pass is named once (FR-5, G-16)', () => {
   it('S-15 the text lies under the new name: named after the refusal, and not again', async () => {
@@ -587,7 +591,7 @@ describe('S-16 a file of another put at the path after "written"', () => {
       expect(await s.titleOnDisk()).toBe('mine');
       const copy = await theOnlyCopy(s);
       expect(await s.w.get(`schemas/${copy}`)).toBe(theirs);
-      expect(told).toEqual([{ kind: 'contractsAside', path: full(s, copy) }]);
+      expect(told).toEqual([appearedAs(s, copy)]);
     }
   });
 

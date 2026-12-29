@@ -662,6 +662,7 @@ describe('startOver', () => {
     expect(w.session.getSnapshot().notice).toEqual({
       kind: 'contractsStartedOver',
       path: started!.copy,
+      other: { owner: 'Beta', file: 'beta.contracts.json' },
     });
   });
 
@@ -914,7 +915,11 @@ describe('the first write of the contracts (С-21)', () => {
     const copy = w.storage.join(w.project.dir, 'schemas', copies[0]!);
     expect(await w.storage.readText(copy)).toBe(serializeContracts(other));
     expect(JSON.parse(await w.onDisk()).schemaId).toBe(w.alphaId);
-    expect(w.session.getSnapshot().notice).toEqual({ kind: 'contractsAside', path: copy });
+    expect(w.session.getSnapshot().notice).toEqual({
+      kind: 'contractsAside',
+      path: copy,
+      other: 'unknown',
+    });
   });
 
   it('the file was written and only project.json failed: the repeat makes no copy of our own file', async () => {
@@ -1536,7 +1541,11 @@ describe('after a repeat that was refused (SSD-864)', () => {
       await persistence.save();
 
       expect(await copiesOf(w)).toEqual(copies);
-      expect(w.session.getSnapshot().notice).toEqual({ kind: 'contractsAside', path: copies[0] });
+      expect(w.session.getSnapshot().notice).toEqual({
+        kind: 'contractsAside',
+        path: copies[0],
+        other: 'unknown',
+      });
       w.session.report(null);
       addContract(w, 'n2');
       await persistence.save();
@@ -1598,7 +1607,11 @@ describe('after a repeat that was refused (SSD-864)', () => {
 
     expect(persistence.lastError).toBeNull();
     expect(await copiesOf(w)).toEqual(copies);
-    expect(w.session.getSnapshot().notice).toEqual({ kind: 'contractsAside', path: copies[0] });
+    expect(w.session.getSnapshot().notice).toEqual({
+      kind: 'contractsAside',
+      path: copies[0],
+      other: 'unknown',
+    });
     w.session.report(null);
     addContract(w, 'n2');
     await persistence.save();
@@ -1939,5 +1952,108 @@ describe('the contracts of an edge that is not in the schema (SSD-893)', () => {
       .dispatch({ type: 'removeEdges', ids: ['e2'] });
     await save('two');
     expect(await copies()).toHaveLength(1);
+  });
+});
+
+describe('whose the copied file was (SSD-968)', () => {
+  const beta = { owner: 'Beta', file: 'beta.contracts.json' };
+  const noIndex = { e1: 0, e2: 0 };
+  type World = Awaited<ReturnType<typeof world>>;
+  const copiesOf = async (w: World) =>
+    (await w.fileNames())
+      .filter((name) => name.endsWith('.bak.json'))
+      .map((name) => w.storage.join(w.project.dir, 'schemas', name));
+  const addContract = (w: World, id: string) =>
+    w
+      .open()
+      .store.getState()
+      .dispatch({ type: 'addContract', edgeId: 'e1', contract: http(id) as never });
+  const own = (w: Awaited<ReturnType<typeof world>>) => DOC(w.alphaId, { e1: [http('theirs')] });
+
+  it.each([
+    ['of a schema of the project', (w) => serializeContracts(DOC(w.betaId)), beta],
+    [
+      'of a schema of the project, broken',
+      (w) => JSON.stringify({ schemaId: w.betaId, edges: 5 }),
+      beta,
+    ],
+    ['of a schema that is not there', () => serializeContracts(DOC('sch_gone')), 'unknown'],
+    ['not JSON', () => 'not json', 'unknown'],
+    ['a schema file', (w) => JSON.stringify({ id: w.betaId, nodes: [] }), 'unknown'],
+    ['an id that did not decode', (w) => `{"schemaId":"${w.betaId}\uFFFD"}`, 'unknown'],
+    ['its own', (w) => serializeContracts(own(w)), undefined],
+    ['its own, broken', (w) => JSON.stringify({ schemaId: w.alphaId, edges: 5 }), undefined],
+  ] as [string, (w: Awaited<ReturnType<typeof world>>) => string, unknown][])(
+    'a write over a file %s',
+    async (_, there, other) => {
+      const w = await world({ second: true, c: null, index: noIndex });
+      const { contracts, persistence } = w.open();
+      await contracts.enter();
+      const text = there(w);
+      await w.storage.writeText(w.cPath, text);
+      addContract(w, 'n1');
+      await persistence.save();
+      const [copy] = await copiesOf(w);
+      expect(await w.storage.readText(copy!)).toBe(text);
+      expect(w.session.getSnapshot().notice).toEqual({
+        kind: 'contractsAside',
+        path: copy,
+        ...(other !== undefined && { other }),
+      });
+    },
+  );
+
+  it('the write failed after the copy: the owner waits with the path, the file gone by then', async () => {
+    const w = await world({ second: true, c: null, index: noIndex });
+    const { contracts, persistence } = w.open();
+    await contracts.enter();
+    await w.storage.writeText(w.cPath, serializeContracts(DOC(w.betaId)));
+    addContract(w, 'n1');
+    w.storage.failOn('writeText', w.cPath);
+    await persistence.save();
+    expect(w.session.getSnapshot().notice).toBeNull();
+    w.storage.clearFailures();
+    await w.storage.remove(w.cPath);
+    await persistence.save();
+    const copies = await copiesOf(w);
+    expect(copies).toHaveLength(1);
+    expect(w.session.getSnapshot().notice).toEqual({
+      kind: 'contractsAside',
+      path: copies[0],
+      other: beta,
+    });
+  });
+
+  it.each([
+    ['not found, a file of another schema appeared', null, 'beta', 'contractsStartedOver'],
+    ['not found, a file of nobody appeared', null, 'gone', 'contractsAside'],
+    ['corrupt, a file of nobody', 'not json', null, 'contractsStartedOver'],
+  ] as const)('"Start over" on %s', async (_, c, appears, kind) => {
+    const w = await world({ second: true, c });
+    const { contracts } = w.open();
+    await contracts.enter();
+    if (appears !== null)
+      await w.storage.writeText(
+        w.cPath,
+        serializeContracts(DOC(appears === 'beta' ? w.betaId : 'sch_gone')),
+      );
+    const started = await contracts.startOver();
+    expect(w.session.getSnapshot().notice).toEqual({
+      kind,
+      path: started!.copy,
+      ...(appears === 'beta' && { other: beta }),
+    });
+  });
+
+  it('"Start over" on its own file with an edge the schema does not have: the plain message (G-12)', async () => {
+    const w = await world({ c: 'not json' });
+    const { contracts } = w.open();
+    await contracts.enter();
+    await w.storage.writeText(w.cPath, serializeContracts(DOC(w.alphaId, { gone: [http('x')] })));
+    const started = await contracts.startOver();
+    expect(w.session.getSnapshot().notice).toEqual({
+      kind: 'contractsStartedOver',
+      path: started!.copy,
+    });
   });
 });
