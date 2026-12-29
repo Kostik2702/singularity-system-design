@@ -2877,7 +2877,7 @@
       "count": 3
     },
     "local/function-declaration": {
-      "count": 5
+      "count": 4
     },
     "local/no-ticket-in-comment": {
       "count": 1
@@ -3684,7 +3684,7 @@
   },
   "src/features/contracts/edit-support.ts": {
     "local/function-declaration": {
-      "count": 4
+      "count": 3
     },
     "local/no-russian-comment": {
       "count": 3

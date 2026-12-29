@@ -3,22 +3,12 @@ import type { KeyedTaskQueue } from '../../../../common/types/storage/encode-sli
 import { STORAGE_ERROR } from '../../../../common/constants/storage/storage-error';
 import { STORAGE_ENTRY_KIND } from '../../../../common/constants/storage/storage-entry-kind';
 import { StorageError } from '../../../errors';
-import { SLICED_ABOVE_CHARS, encodeTextSliced, pathKey } from '../../encode-sliced';
+import { SLICED_ABOVE_CHARS, encodeTextSliced } from '../../encode-sliced';
 import { atomicWrite, removeEmptyEntry, removeEntry } from './commands';
 import { kindOf, nearestAncestorKind, wrapIo } from './probe';
-import { afterChanges } from './reads';
+import { afterChanges, queueChange } from './path-order';
 
 const encoder = new TextEncoder();
-
-// Every change of one path goes one after another in the order of the calls, though a long text takes longer to
-// encode; a read of the path waits for the changes called before it. The key is the normalised path, as in memory.
-function queueChange<Result>(
-  ordered: KeyedTaskQueue,
-  path: string,
-  task: () => Promise<Result>,
-): Promise<Result> {
-  return ordered(pathKey(path), task);
-}
 
 export function writeTextTo(ordered: KeyedTaskQueue, path: string, text: string): Promise<void> {
   return queueChange(ordered, path, async () => {

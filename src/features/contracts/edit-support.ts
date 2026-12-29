@@ -1,8 +1,6 @@
 import type { ContractPath } from '../../common/types/model/contracts/contract-path';
 import type { RawRecord } from '../../common/types/shared/raw-record';
-
-export const isRaw = (value: unknown): value is RawRecord =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
+import { isRawRecord as isRaw } from '../../model';
 
 export const str = (value: unknown): string => (typeof value === 'string' ? value : '');
 

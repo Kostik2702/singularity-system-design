@@ -21,7 +21,7 @@ const themeOptions = [
 ];
 
 function currentTheme(): ResolvedTheme {
-  return document.documentElement.getAttribute(THEME_ATTRIBUTE) === 'light'
+  return document.documentElement.getAttribute(THEME_ATTRIBUTE) === THEME_MODE.light
     ? THEME_MODE.light
     : THEME_MODE.dark;
 }
@@ -31,7 +31,7 @@ export default function Gallery() {
   const [theme, setTheme] = useState<ResolvedTheme>(currentTheme);
 
   function handleThemeChange(value: string) {
-    const next = value === 'light' ? 'light' : 'dark';
+    const next = value === THEME_MODE.light ? THEME_MODE.light : THEME_MODE.dark;
 
     applyTheme(next);
     setTheme(next);

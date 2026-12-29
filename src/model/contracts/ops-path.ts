@@ -6,10 +6,10 @@ import type {
   PathWalk,
 } from '../../common/types/model/contracts/operations';
 import type { RawRecord } from '../../common/types/shared/raw-record';
+import { isRawRecord } from '../raw-record';
 import { RESERVED_ID } from '../../common/constants/model/reserved-id';
 import { MODEL_OP_ERROR } from '../../common/constants/model/model-op-error';
 import { ModelError } from '../ops/errors';
-import { isRecord } from './queue';
 
 // The paths of the operations of ops.ts: how a path leads from a contract to a value, and what stops it.
 
@@ -28,7 +28,7 @@ export function partNotFound(partId: string): ModelError {
 }
 
 export function partIndex(list: readonly unknown[], partId: string): number {
-  return list.findIndex((part) => isRecord(part) && part['id'] === partId);
+  return list.findIndex((part) => isRawRecord(part) && part['id'] === partId);
 }
 
 export function isPlaceIn(index: number, length: number): boolean {
@@ -108,7 +108,7 @@ function findOwnPlace(own: FoundPart, before: ContractPath, partId: string): num
 }
 
 function assertKeyHolder(node: unknown, key: string): RawRecord {
-  if (!isRecord(node)) {
+  if (!isRawRecord(node)) {
     throw invalidPath(`"${key}" is not a key of a list or a text`);
   }
 

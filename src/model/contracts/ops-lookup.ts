@@ -12,9 +12,10 @@ import type { SchemaEdge } from '../../common/types/model/schema/schema';
 import type { RawRecord } from '../../common/types/shared/raw-record';
 import { MODEL_OP_ERROR } from '../../common/constants/model/model-op-error';
 import { isReservedId } from '../ids';
+import { isRawRecord } from '../raw-record';
 import { ModelError } from '../ops/errors';
 import { isPlaceIn } from './ops-path';
-import { isOwnKey, isRecord, queueGroupOf } from './queue';
+import { isOwnKey, queueGroupOf } from './queue';
 
 // What the operations of ops.ts find in the draft before they write, and the checks that they share.
 
@@ -50,7 +51,7 @@ export function listOf(doc: ContractsDraft, edgeId: string): unknown[] | undefin
 
 export function findContract(doc: ContractsDraft, edgeId: string, contractId: string): FoundPart {
   const list = listOf(doc, edgeId);
-  const index = list?.findIndex((item) => isRecord(item) && item['id'] === contractId) ?? -1;
+  const index = list?.findIndex((item) => isRawRecord(item) && item['id'] === contractId) ?? -1;
 
   if (list === undefined || index < 0) {
     throw new ModelError(
@@ -67,7 +68,7 @@ export function assertNewId(taken: readonly unknown[], id: unknown, what: string
     throw new ModelError(MODEL_OP_ERROR.invalidId, `Id of the ${what} is not allowed`);
   }
 
-  if (taken.some((item) => isRecord(item) && item['id'] === id)) {
+  if (taken.some((item) => isRawRecord(item) && item['id'] === id)) {
     throw new ModelError(MODEL_OP_ERROR.duplicateId, `Id "${id}" is already taken`);
   }
 }

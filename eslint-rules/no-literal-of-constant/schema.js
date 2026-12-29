@@ -1,6 +1,7 @@
-const STRING_MAP = {
+// numbers are let in because a map of constants may hold them; the rule itself looks at the strings only
+const CONSTANT_MAP = {
   type: 'object',
-  additionalProperties: { type: 'string' },
+  additionalProperties: { type: ['string', 'number'] },
 };
 
 export const SCHEMA = [
@@ -16,7 +17,7 @@ export const SCHEMA = [
           type: 'object',
           additionalProperties: false,
           required: ['name', 'file', 'entries'],
-          properties: { name: { type: 'string' }, file: { type: 'string' }, entries: STRING_MAP },
+          properties: { name: { type: 'string' }, file: { type: 'string' }, entries: CONSTANT_MAP },
         },
       },
       /** The places where the compiler only knows `string`, by the map whose values are written there. */

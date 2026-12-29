@@ -6,12 +6,12 @@ import type {
   QueueMessageGroup,
 } from '../../common/types/model/contracts/queue';
 import type { SchemaGraph } from '../../common/types/model/contracts/selection';
+import { isRawRecord } from '../raw-record';
 import { EDGE_TYPE } from '../../common/constants/model/edge-type';
 import { contractsOf } from './file';
 import {
   canonical,
   isNamed,
-  isRecord,
   queueEndOf,
   queueMembers,
   queueNodeOf,
@@ -24,7 +24,6 @@ export {
   queueRole,
   directionFor,
   QUEUE_OWN_KEYS,
-  isRecord,
   isOwnKey,
   sharedContent,
   sameContent,
@@ -207,7 +206,7 @@ export function duplicateMessageIds(contracts: ContractsFile, edgeId: string): R
   const byKey = new Map<string, number[]>();
 
   for (const [index, raw] of contractsOf(contracts, edgeId).entries()) {
-    if (!isRecord(raw) || raw['form'] !== EDGE_TYPE.async) {
+    if (!isRawRecord(raw) || raw['form'] !== EDGE_TYPE.async) {
       continue;
     }
 

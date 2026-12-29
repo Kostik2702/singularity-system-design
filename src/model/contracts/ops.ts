@@ -7,6 +7,7 @@ import type {
   MoveContractArgs,
 } from '../../common/types/model/contracts/operations';
 import type { SchemaGraph } from '../../common/types/model/contracts/selection';
+import { isRawRecord } from '../raw-record';
 import { MODEL_OP_ERROR } from '../../common/constants/model/model-op-error';
 import { ModelError } from '../ops/errors';
 import {
@@ -18,7 +19,7 @@ import {
   listOf,
   plain,
 } from './ops-lookup';
-import { isNamed, isRecord, memberOf, queueEndOf, queueMembers } from './queue';
+import { isNamed, memberOf, queueEndOf, queueMembers } from './queue';
 import { queueNodeOf } from './queue-member';
 
 export { setContractValue } from './ops-set-value';
@@ -49,7 +50,7 @@ export function addContract(file: ContractsFile, graph: SchemaGraph, a: AddContr
   let at = list?.length ?? 0;
 
   if (a.after !== undefined) {
-    const after = list?.findIndex((c) => isRecord(c) && c['id'] === a.after) ?? -1;
+    const after = list?.findIndex((c) => isRawRecord(c) && c['id'] === a.after) ?? -1;
 
     if (after < 0) {
       throw new ModelError(

@@ -58,6 +58,24 @@ module.exports = {
       },
     },
     {
+      name: 'contracts-screen-parts-lazy',
+      severity: 'error',
+      comment:
+        'Ленивые части экрана редактора для контрактов (screen/session-contracts.ts и screen/contracts-branch/) подключаются только динамическим import() (и import type): им разрешён полный баррель model/contracts, поэтому статический импорт из первой загрузки правило contracts-lazy-part-not-in-first-load не увидит (NFR-07).',
+      from: {
+        path: '^src/',
+        pathNot: [
+          '^src/features/editor/screen/(session-contracts\\.ts$|contracts-branch/)',
+          '\\.test\\.tsx?$',
+          '(^|/)test-support\\.tsx?$',
+        ],
+      },
+      to: {
+        path: '^src/features/editor/screen/(session-contracts\\.ts$|contracts-branch/)',
+        dependencyTypesNot: ['dynamic-import', 'type-only'],
+      },
+    },
+    {
       name: 'export-settings-windows-lazy',
       severity: 'error',
       comment:

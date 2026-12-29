@@ -5,18 +5,8 @@ import { STORAGE_ERROR } from '../../../../common/constants/storage/storage-erro
 import { STORAGE_ENTRY_KIND } from '../../../../common/constants/storage/storage-entry-kind';
 import { compareCodeUnits } from '../../../adapter';
 import { StorageError } from '../../../errors';
-import { pathKey } from '../../encode-sliced';
+import { afterChanges } from './path-order';
 import { kindOf, wrapIo } from './probe';
-
-// Read guarantee (readText, readBytes, exists, list, fileId): a read called after a change of the same path was
-// called sees that change, awaited or not; a read with no change pending may lag by a microtask.
-export async function afterChanges(ordered: KeyedTaskQueue, path: string): Promise<void> {
-  const pending = ordered.settled(pathKey(path));
-
-  if (pending !== undefined) {
-    await pending;
-  }
-}
 
 function expectFile(kind: StorageEntryKind | null, path: string): void {
   if (kind === null) {

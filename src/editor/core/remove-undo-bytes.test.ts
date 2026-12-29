@@ -77,7 +77,7 @@ describe('delete then undo: the saved file', () => {
 
   it('control: the key order of the layout objects in memory does differ after undo', () => {
     // The file does not depend on it: serializeSchema writes layout entries in the order of the
-    // nodes / edges arrays (storage/serialization/serialize.ts, `keyedBy`). If this ever goes
+    // nodes / edges arrays (storage/serialization/serialize/emit.ts, `keyedBy`). If this ever goes
     // red because undo restores the order, the byte tests above are still the ones that matter.
     const store = fresh();
 

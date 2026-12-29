@@ -8,6 +8,7 @@ import type { QueueMember } from '../../common/types/model/contracts/queue';
 import type { SchemaGraph } from '../../common/types/model/contracts/selection';
 import type { QueueSourceRef } from '../../common/types/model/contracts/queue-source-ref';
 import type { RawRecord } from '../../common/types/shared/raw-record';
+import { isRawRecord } from '../raw-record';
 import { MODEL_OP_ERROR } from '../../common/constants/model/model-op-error';
 import { EDGE_TYPE } from '../../common/constants/model/edge-type';
 import { ModelError } from '../ops/errors';
@@ -26,7 +27,6 @@ import {
   directionFor,
   isNamed,
   isOwnKey,
-  isRecord,
   memberOf,
   queueEndOf,
   queueMembers,
@@ -170,7 +170,7 @@ function isBlank(value: unknown): boolean {
     return value.length === 0;
   }
 
-  return isRecord(value) && Object.values(value).every(isBlank);
+  return isRawRecord(value) && Object.values(value).every(isBlank);
 }
 
 function hasNoContent(raw: RawRecord): boolean {

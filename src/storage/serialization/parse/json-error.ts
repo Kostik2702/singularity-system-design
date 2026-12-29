@@ -221,7 +221,7 @@ function skipValue(scan: JsonScan): void {
  * the text is valid. Engines word and locate JSON errors differently (V8 gives a position, WebKit often none), so the
  * line shown to the user is computed here, not read out of `Error.message`.
  */
-function jsonErrorOffset(text: string): number | null {
+export function jsonErrorOffset(text: string): number | null {
   const scan: JsonScan = { text, at: 0 };
 
   try {
@@ -243,7 +243,7 @@ function jsonErrorOffset(text: string): number | null {
 }
 
 /** 1-based line of `offset`; lines are split by `\n`, so CRLF is one break. */
-function lineAt(text: string, offset: number): number {
+export function lineAt(text: string, offset: number): number {
   let line = 1;
 
   for (let i = 0; i < offset && i < text.length; i++) {
@@ -254,5 +254,3 @@ function lineAt(text: string, offset: number): number {
 
   return line;
 }
-
-export { jsonErrorOffset, lineAt };

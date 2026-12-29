@@ -13,10 +13,10 @@ import type {
   ContractValueChange,
 } from '../../common/types/model/contracts/value-change';
 import type { RawRecord } from '../../common/types/shared/raw-record';
+import { isRawRecord } from '../raw-record';
 import { REQUIREMENT } from '../../common/constants/model/requirement';
 import { affectedRoots, assertEdge, clone, findContract, plain, write } from './ops-lookup';
 import { assertRootPath, FORBIDDEN_KEYS, indexPath, invalidPath, walk } from './ops-path';
-import { isRecord } from './queue';
 import { requirementOf } from './required';
 
 /**
@@ -101,7 +101,7 @@ function planWriteInObject(
   { node, link }: FoundPathWalk,
   { key, isRemoval, value }: ContractValueChange,
 ): () => void {
-  if (!isRecord(node)) {
+  if (!isRawRecord(node)) {
     throw invalidPath('The value is set inside an object');
   }
 

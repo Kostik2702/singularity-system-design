@@ -4,6 +4,7 @@ import type { QueueRole, QueueMember } from '../../common/types/model/contracts/
 import type { SchemaGraph } from '../../common/types/model/contracts/selection';
 import type { SchemaEdge } from '../../common/types/model/schema/schema';
 import type { RawRecord } from '../../common/types/shared/raw-record';
+import { isRawRecord } from '../raw-record';
 import { NODE_TYPE } from '../../common/constants/model/node-type';
 import { EDGE_END } from '../../common/constants/model/edge-end';
 import { MESSAGE_DIRECTION } from '../../common/constants/model/message-direction';
@@ -63,10 +64,6 @@ export const QUEUE_OWN_KEYS = [
   'name',
 ] as const;
 
-export function isRecord(value: unknown): value is RawRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 const IS_IN_ARRAY = true;
 const OWN: ReadonlySet<string> = new Set(QUEUE_OWN_KEYS);
 
@@ -85,7 +82,7 @@ export function canonical(value: unknown, isInArray = false): string {
     return `[${value.map((item) => canonical(item, IS_IN_ARRAY)).join(',')}]`;
   }
 
-  if (isRecord(value)) {
+  if (isRawRecord(value)) {
     const keys = Object.keys(value)
       .filter((key) => value[key] !== undefined && !(isInArray && key === 'id'))
       .sort();
@@ -126,7 +123,7 @@ export function memberOf(
   queueEnd: EdgeEndKey | null,
   raw: unknown,
 ): QueueMember | null {
-  if (queueEnd === null || !isRecord(raw) || raw['form'] !== EDGE_TYPE.async) {
+  if (queueEnd === null || !isRawRecord(raw) || raw['form'] !== EDGE_TYPE.async) {
     return null;
   }
 
@@ -213,7 +210,7 @@ function findEdgeMembers(
       members.push(member);
     }
 
-    if (isRecord(raw)) {
+    if (isRawRecord(raw)) {
       taken.add(raw['id']);
     }
   }

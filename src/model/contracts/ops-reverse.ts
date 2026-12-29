@@ -5,13 +5,13 @@ import type {
 } from '../../common/types/model/contracts/operations';
 import type { SchemaGraph } from '../../common/types/model/contracts/selection';
 import type { RawRecord } from '../../common/types/shared/raw-record';
+import { isRawRecord } from '../raw-record';
 import { MODEL_OP_ERROR } from '../../common/constants/model/model-op-error';
 import { EDGE_TYPE } from '../../common/constants/model/edge-type';
 import { MESSAGE_DIRECTION } from '../../common/constants/model/message-direction';
 import { ModelError } from '../ops/errors';
 import { CONTRACT_FORM_KEYS } from './keys';
 import { assertEdge, listOf } from './ops-lookup';
-import { isRecord } from './queue';
 
 const KNOWN_FORMS: ReadonlySet<string> = new Set(CONTRACT_FORM_KEYS);
 
@@ -42,7 +42,7 @@ export function reverseEdgeContracts(
   assertKnownForms(list, args.edgeId);
 
   for (const contract of list) {
-    if (isRecord(contract)) {
+    if (isRawRecord(contract)) {
       turnContract(contract);
     }
   }
@@ -51,7 +51,7 @@ export function reverseEdgeContracts(
 /** Every contract of the edge is looked at before the first one is turned. */
 function assertKnownForms(list: readonly unknown[], edgeId: string): void {
   for (const contract of list) {
-    const form = isRecord(contract) ? contract['form'] : undefined;
+    const form = isRawRecord(contract) ? contract['form'] : undefined;
 
     if (typeof form !== 'string' || !KNOWN_FORMS.has(form)) {
       throw new ModelError(
@@ -85,7 +85,7 @@ function turnWebSocketMessages(contract: RawRecord): void {
 
 /** forward ↔ backward; any other value (a damaged contract) stays as it is. */
 function flipDirection(holder: unknown): void {
-  if (!isRecord(holder)) {
+  if (!isRawRecord(holder)) {
     return;
   }
 
@@ -102,7 +102,7 @@ function flipDirection(holder: unknown): void {
 function flipResponsibility(raw: RawRecord): void {
   const responsibility = raw['responsibility'];
 
-  if (!isRecord(responsibility)) {
+  if (!isRawRecord(responsibility)) {
     return;
   }
 

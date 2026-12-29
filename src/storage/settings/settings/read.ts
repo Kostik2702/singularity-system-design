@@ -40,12 +40,16 @@ function validateKnownKeys(
   }
 
   for (const key of SCALAR_KEYS) {
-    if (!Object.hasOwn(record, key)) {
-      known[key] = DEFAULT_SETTINGS[key];
-    } else if (validators[key](record[key])) {
+    const isPresent = Object.hasOwn(record, key);
+
+    if (isPresent && validators[key](record[key])) {
       known[key] = record[key];
-    } else {
-      known[key] = DEFAULT_SETTINGS[key];
+      continue;
+    }
+
+    known[key] = DEFAULT_SETTINGS[key];
+
+    if (isPresent) {
       note.held[key] = { raw: record[key], subst: DEFAULT_SETTINGS[key] };
       warnInvalid(key);
     }

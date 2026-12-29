@@ -9,6 +9,7 @@ import type { EdgeEndKey } from '../../common/types/model/contracts/contract';
 import type { ContractRead } from '../../common/types/model/contracts/contract-read';
 import type { ContractDescription } from '../../common/types/model/contracts/description';
 import { EDGE_END } from '../../common/constants/model/edge-end';
+import { isRawRecord } from '../../model';
 import { text } from './parts';
 import { inline } from './text';
 
@@ -17,16 +18,13 @@ export const mark = (value: string): string => ` (${value})`;
 const stringOf = (value: unknown): string | undefined =>
   typeof value === 'string' ? value : undefined;
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
 /** A part of a wrong type is left out alone (SSD-806). */
 export function rawCommonParts(raw: unknown): ContractCommonParts {
-  if (!isObject(raw)) {
+  if (!isRawRecord(raw)) {
     return {};
   }
 
-  const sides = isObject(raw['responsibility']) ? raw['responsibility'] : {};
+  const sides = isRawRecord(raw['responsibility']) ? raw['responsibility'] : {};
 
   return {
     description: stringOf(raw['description']),
