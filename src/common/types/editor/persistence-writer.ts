@@ -91,3 +91,9 @@ export type SaveSign =
   | 'foreignProject'
   /** The write of the schema brought its record back into `project.json`, or put its file where there was none. */
   | 'schemaReturned';
+
+export interface DemandedSave {
+  schema: number;
+  contracts: number;
+  sheetKept?: boolean;
+}

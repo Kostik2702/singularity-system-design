@@ -3,6 +3,7 @@ import type {
   DataTableColumn,
   DataTableRow,
   DataTableProps,
+  DataTableRowViewProps,
 } from '../../../common/types/ui/data-table';
 import { cx, focusRing } from '../styles';
 
@@ -35,7 +36,7 @@ const sameCells = (a: DataTableRow['cells'], b: DataTableRow['cells']): boolean 
 
 /** Строка таблицы: перерисовывается, только если изменились её данные или столбцы (нажатие в одной строке не трогает остальные). */
 const DataTableRowView = memo(
-  function DataTableRowView({ row, columns }: { row: DataTableRow; columns: DataTableColumn[] }) {
+  function DataTableRowView({ row, columns }: DataTableRowViewProps) {
     return (
       <tr className="border-b border-border last:border-b-0">
         {columns.map((column, index) => (

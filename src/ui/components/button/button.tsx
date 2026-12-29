@@ -3,6 +3,7 @@ import type {
   ButtonRadius,
   ButtonSize,
   ButtonProps,
+  ButtonSizeClasses,
 } from '../../../common/types/ui/button';
 import { cx, focusRing } from '../styles';
 
@@ -20,7 +21,7 @@ export const buttonVariantClass: Record<ButtonVariant, string> = {
 
 const radiusClass: Record<ButtonRadius, string> = { md: 'rounded-md', sm: 'rounded-sm' };
 
-const buttonSize: Record<ButtonSize, { box: string; text: string }> = {
+const buttonSize: Record<ButtonSize, ButtonSizeClasses> = {
   sm: { box: 'h-control-sm gap-2 px-3', text: 'text-body' },
   xs: { box: 'h-control-xs gap-2 px-2', text: 'text-caption' },
 };

@@ -53,3 +53,19 @@ export interface CloseGuard {
 }
 
 export type UnsavedFailure = ReturnType<NonNullable<UnsavedWork['failure']>>;
+
+export interface CloseGuardDialogProps {
+  guard: CloseGuard;
+}
+
+/** How a wait that the user may give up on ended. */
+export type PatientWait<T> = FinishedWait<T> | AbandonedWait;
+
+export interface FinishedWait<T> {
+  done: true;
+  value: T;
+}
+
+export interface AbandonedWait {
+  done: false;
+}

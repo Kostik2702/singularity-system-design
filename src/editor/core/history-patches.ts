@@ -1,8 +1,8 @@
 import type { Patch } from 'immer';
-import type { HistoryPatch } from '../../common/types/editor/history-patches';
+import type { HistoryPatch, NodeCoordinate } from '../../common/types/editor/history-patches';
 
 /** A `replace` of one coordinate of a node's layout entry, or null for any other patch. */
-function coordinate(patch: Patch): { id: string; axis: 'x' | 'y'; value: number } | null {
+function coordinate(patch: Patch): NodeCoordinate | null {
   const { op, path, value } = patch;
 
   if (op !== 'replace' || typeof value !== 'number' || path.length !== 4) {

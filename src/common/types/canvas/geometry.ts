@@ -1,3 +1,5 @@
+import type { Position } from '@xyflow/react';
+
 /** The size of the part of the sheet a picture has to hold, in px of the sheet at 100%. */
 export interface SheetBounds {
   width: number;
@@ -17,4 +19,10 @@ export interface SheetRect {
   top: number;
   right: number;
   bottom: number;
+}
+
+/** The sides of two nodes that face each other. */
+export interface FacingSides {
+  source: Position;
+  target: Position;
 }

@@ -1,10 +1,14 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext } from 'react';
 import { useStore } from 'zustand';
-import type { EditorState, EditorStore } from '../../common/types/editor/store';
+import type {
+  EditorState,
+  EditorStore,
+  EditorProviderProps,
+} from '../../common/types/editor/store';
 
 const EditorContext = createContext<EditorStore | null>(null);
 
-export function EditorProvider({ store, children }: { store: EditorStore; children: ReactNode }) {
+export function EditorProvider({ store, children }: EditorProviderProps) {
   return <EditorContext.Provider value={store}>{children}</EditorContext.Provider>;
 }
 

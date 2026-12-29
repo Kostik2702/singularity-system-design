@@ -18,13 +18,21 @@ export interface EdgeLaneInput {
   id: string;
   source: string;
   target: string;
-  data?: { waypoints?: unknown };
+  data?: EdgeLaneData;
 }
 
 /** The part of the edges store of React Flow that the lanes read. */
 export interface EdgesSource {
-  getState(): { edges: readonly EdgeLaneInput[] };
-  subscribe(listener: (state: { edges: readonly EdgeLaneInput[] }) => void): () => void;
+  getState(): EdgeLanesState;
+  subscribe(listener: (state: EdgeLanesState) => void): () => void;
+}
+
+export interface EdgeLaneData {
+  waypoints?: unknown;
+}
+
+export interface EdgeLanesState {
+  edges: readonly EdgeLaneInput[];
 }
 
 export type SubscribeToChanges = (listener: () => void) => () => void;

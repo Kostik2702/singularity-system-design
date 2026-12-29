@@ -1,9 +1,11 @@
 import i18next, { type PostProcessorModule } from 'i18next';
 import { initReactI18next } from 'react-i18next';
-import type { Language } from '../common/types/i18n/languages';
+import type {
+  Language,
+  TranslationModule,
+  TranslationResources,
+} from '../common/types/i18n/languages';
 import en from './locales/en.json';
-// Только типы: сами строки пространства contracts грузит namespaces.ts отдельным чанком.
-import type contractsEn from './locales/contracts/en.json';
 import { LANGUAGES, isLanguage } from './languages';
 import { changeSettled, contractsWait } from './namespaces';
 
@@ -20,7 +22,7 @@ export const STARTUP_LIMIT_MS = 3000;
 declare module 'i18next' {
   interface CustomTypeOptions {
     defaultNS: 'translation';
-    resources: { translation: typeof en; contracts: typeof contractsEn };
+    resources: TranslationResources;
   }
 }
 
@@ -28,7 +30,7 @@ declare module 'i18next' {
 const resources: Record<string, Record<string, object>> = { [FALLBACK]: { [NS]: en } };
 
 // Литералы в `import()` нужны сборщику: по ним он режет чанки.
-const LOADERS: Record<Exclude<Language, typeof FALLBACK>, () => Promise<{ default: object }>> = {
+const LOADERS: Record<Exclude<Language, typeof FALLBACK>, () => Promise<TranslationModule>> = {
   ru: () => import('./locales/ru.json'),
   uk: () => import('./locales/uk.json'),
 };

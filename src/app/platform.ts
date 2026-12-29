@@ -1,4 +1,9 @@
-import type { SsdTestHandle, Platform, PlatformLoader } from '../common/types/app/platform';
+import type {
+  SsdTestHandle,
+  Platform,
+  PlatformLoader,
+  PickDirectoryOptions,
+} from '../common/types/app/platform';
 
 export const DEFAULT_FOLDER_NAME = 'singularity-system-design';
 export const WEB_PROJECTS_ROOT = '/projects';
@@ -17,10 +22,7 @@ const WINDOWS_PATH = /^(?:[A-Za-z]:[\\/]|\\\\)/;
  * the fs scope to the folder AND its subfolders (without it only the folder's direct children are
  * allowed, and projects are subfolders).
  */
-export async function pickDirectory(options?: {
-  defaultPath?: string;
-  title?: string;
-}): Promise<string | null> {
+export async function pickDirectory(options?: PickDirectoryOptions): Promise<string | null> {
   // Dynamic import: the web build must not pull Tauri in.
   const { open } = await import('@tauri-apps/plugin-dialog');
   const picked = await open({

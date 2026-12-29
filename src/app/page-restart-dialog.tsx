@@ -1,17 +1,10 @@
 import { useTranslation } from '../i18n';
 import { Button } from '../ui/components/button';
 import { Dialog } from '../ui/components/dialog';
+import type { PageRestartDialogProps } from '../common/types/app/page-restart-dialog';
 
 /** The page crashed with a project open and started over: the user is told and may go back to it. */
-export function PageRestartDialog({
-  open,
-  onBack,
-  onOpen,
-}: {
-  open: boolean;
-  onBack: () => void;
-  onOpen: () => void;
-}) {
+export function PageRestartDialog({ open, onBack, onOpen }: PageRestartDialogProps) {
   const { t } = useTranslation();
 
   return (

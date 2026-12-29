@@ -11,3 +11,13 @@ export interface GalleryDefinition {
   title: string;
   examples: GalleryExample[];
 }
+
+/** A `*.gallery.tsx` file as the gallery loads it. */
+export interface GalleryModule {
+  default: GalleryDefinition;
+}
+
+export interface GalleryExampleBodyProps {
+  example: GalleryExample;
+  label: string;
+}

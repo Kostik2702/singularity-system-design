@@ -7,8 +7,14 @@ export type ButtonSize = 'sm' | 'xs';
 
 export type ButtonRadius = 'md' | 'sm';
 
-export type ButtonProps = ComponentProps<'button'> & {
+export interface ButtonProps extends ComponentProps<'button'> {
   variant?: ButtonVariant;
   size?: ButtonSize;
   radius?: ButtonRadius;
-};
+}
+
+/** The classes of one size of a button: of its box and of its text. */
+export interface ButtonSizeClasses {
+  box: string;
+  text: string;
+}

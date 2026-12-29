@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import type { GalleryDefinition, GalleryExample } from '../../common/types/ui/gallery';
+import type { GalleryModule, GalleryExampleBodyProps } from '../../common/types/ui/gallery';
 import type { ResolvedTheme } from '../../common/types/ui/theme';
 import { Button } from '../components/button';
 import { SegmentedControl } from '../components/segmented';
 import { applyTheme, THEME_ATTRIBUTE } from '../theme';
 
-const modules = import.meta.glob<{ default: GalleryDefinition }>('../components/*/*.gallery.tsx', {
+const modules = import.meta.glob<GalleryModule>('../components/*/*.gallery.tsx', {
   eager: true,
 });
 
@@ -27,7 +27,7 @@ function currentTheme(): ResolvedTheme {
  * Пример с overlay (модальный Radix: прячет страницу от ассистивных технологий и блокирует
  * прокрутку) монтируется только по кнопке; остальные рисуются сразу.
  */
-function ExampleBody({ example, label }: { example: GalleryExample; label: string }) {
+function ExampleBody({ example, label }: GalleryExampleBodyProps) {
   const [shown, setShown] = useState(false);
 
   if (!example.overlay) {

@@ -1,36 +1,113 @@
 import type { StoreApi } from 'zustand/vanilla';
 import type { ModelError } from '../../../model/ops';
+import type { ReactNode } from 'react';
 import type { ContractsFile } from '../model/contracts/contracts-file';
 import type { SchemaFile } from '../model/schema/schema';
 import type { DocPart } from './doc-part';
 import type { EditorCommand, DispatchOptions } from './editor-command';
 import type { EditorSelection } from './editor-selection';
 import type { HistoryScope } from './history';
+import type { ReadyContractsPhase } from './ready-contracts-phase';
 
-export type DispatchResult = { ok: true } | { ok: false; error: ModelError };
+export type DispatchResult = DispatchAccepted | DispatchRefused;
+
+export interface DispatchAccepted {
+  ok: true;
+}
+
+export interface DispatchRefused {
+  ok: false;
+  error: ModelError;
+}
 
 /** What is wrong with a damaged contracts file: invalid JSON (line) or a wrong shape (place; empty for the root). */
-export type ContractsCorruptReason = { kind: 'json'; line: number } | { kind: 'shape'; at: string };
+export type ContractsCorruptReason = ContractsInvalidJson | ContractsWrongShape;
+
+export interface ContractsInvalidJson {
+  kind: 'json';
+  line: number;
+}
+
+export interface ContractsWrongShape {
+  kind: 'shape';
+  at: string;
+}
 
 /** Why the contracts document could not be used; `io` also carries `schema_not_found` and `unsafe_path` in `detail`. */
 export type ContractsBlock =
-  | { code: 'newer_version' | 'io'; path: string; detail?: string }
-  /** `reason` is absent when the format error gives nothing the panel could name. */
-  | { code: 'corrupt'; path: string; reason?: ContractsCorruptReason }
-  | { code: 'foreign'; path: string; ownerId: string }
-  | { code: 'missing'; path: string; expected: number }
-  /**
-   * The path of the contracts file is taken by the file of another schema. With `clash` the path is the contracts file
-   * of that schema (two entries, one file): `ownerFile` is then always set - the schema file of the owner.
-   */
-  | { code: 'conflict'; path: string; ownerId: string; clash?: 'contracts'; ownerFile?: string };
+  | UnreadableContractsBlock
+  | CorruptContractsBlock
+  | ForeignContractsBlock
+  | MissingContractsBlock
+  | ConflictingContractsBlock;
+
+export interface UnreadableContractsBlock {
+  code: 'newer_version' | 'io';
+  path: string;
+  detail?: string;
+}
+
+/** `reason` is absent when the format error gives nothing the panel could name. */
+export interface CorruptContractsBlock {
+  code: 'corrupt';
+  path: string;
+  reason?: ContractsCorruptReason;
+}
+
+export interface ForeignContractsBlock {
+  code: 'foreign';
+  path: string;
+  ownerId: string;
+}
+
+export interface MissingContractsBlock {
+  code: 'missing';
+  path: string;
+  expected: number;
+}
+
+/**
+ * The path of the contracts file is taken by the file of another schema. With `clash` the path is the contracts file
+ * of that schema (two entries, one file): `ownerFile` is then always set - the schema file of the owner.
+ */
+export interface ConflictingContractsBlock {
+  code: 'conflict';
+  path: string;
+  ownerId: string;
+  clash?: 'contracts';
+  ownerFile?: string;
+}
 
 /** The contracts document is in memory only in `ready`; the other phases hold none. */
 export type ContractsPhase =
-  | { kind: 'unloaded' }
-  | { kind: 'loading' }
-  | { kind: 'ready'; doc: ContractsFile }
-  | { kind: 'blocked'; block: ContractsBlock };
+  UnloadedContractsPhase | LoadingContractsPhase | ReadyContractsPhase | BlockedContractsPhase;
+
+export interface UnloadedContractsPhase {
+  kind: 'unloaded';
+}
+
+export interface LoadingContractsPhase {
+  kind: 'loading';
+}
+
+export interface BlockedContractsPhase {
+  kind: 'blocked';
+  block: ContractsBlock;
+}
+
+/** What a load of the contracts ended with. */
+export type ContractsLoadResult =
+  LoadedContractsResult | AbsentContractsResult | BlockedContractsPhase;
+
+export interface LoadedContractsResult {
+  kind: 'doc';
+  doc: ContractsFile;
+}
+
+export interface AbsentContractsResult {
+  kind: 'absent';
+  path: string;
+}
 
 export interface EditorState {
   /** Immutable: every change produces a new object, unchanged parts keep their references. */
@@ -80,13 +157,7 @@ export interface EditorState {
    * promises contracts → blocked `missing` (С-07; `path` is the contracts file path the session passes in). A token
    * that is not the current one, or a phase other than loading, is a late result and changes nothing.
    */
-  settleContractsLoad: (
-    token: number,
-    result:
-      | { kind: 'doc'; doc: ContractsFile }
-      | { kind: 'absent'; path: string }
-      | { kind: 'blocked'; block: ContractsBlock },
-  ) => void;
+  settleContractsLoad: (token: number, result: ContractsLoadResult) => void;
   /**
    * ready → unloaded when no history step touches the contracts and the part is saved; the index is reconciled
    * once more. false = the document is held. In the phases without a document there is nothing to hold: true.
@@ -122,3 +193,11 @@ export interface EditorStoreOptions {
   /** Clock for edit merging, ms. Defaults to `Date.now`. */
   now?: () => number;
 }
+
+export interface EditorProviderProps {
+  store: EditorStore;
+  children: ReactNode;
+}
+
+/** The documents a step of the store has changed; an absent one stays as it is. */
+export type ChangedDocuments = Partial<Pick<EditorState, 'schema' | 'contracts'>>;

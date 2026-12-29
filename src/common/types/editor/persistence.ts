@@ -5,7 +5,16 @@ import type { PersistenceStatus } from './persistence-status';
 import type { SaveFailure } from './persistence-writer';
 
 /** How `close()` ended: `error` is the error of the last failed write (also kept in `lastError`). */
-export type CloseResult = { ok: true } | { ok: false; error: Error };
+export type CloseResult = PersistenceCloseDone | PersistenceCloseFailed;
+
+export interface PersistenceCloseDone {
+  ok: true;
+}
+
+export interface PersistenceCloseFailed {
+  ok: false;
+  error: Error;
+}
 
 export interface PersistenceOptions {
   store: PersistableStore;

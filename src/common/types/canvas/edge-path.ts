@@ -29,3 +29,17 @@ export interface RouteSearchSpent {
   /** The states taken out of the queue by all the searches so far. */
   total: number;
 }
+
+/** The first two stretches of a way found to run over shared pieces of the grid, and the moves of those pieces. */
+export interface SharedStretches {
+  earlier: number;
+  later: number;
+  moves: [number, number, number][];
+}
+
+/** A line with one leg moved aside: how many hairpins are left in it and how long it is. */
+export interface HairpinMoveCandidate {
+  line: Point[];
+  left: number;
+  length: number;
+}

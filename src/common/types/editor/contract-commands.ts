@@ -127,3 +127,15 @@ export type ContractReversalApplier = (
   graph: SchemaGraph,
   edgeId: string,
 ) => void;
+
+/** A value of a contract to be judged: the contract, the path in it and what goes there. */
+export interface ContractValueTarget extends ContractAddress {
+  path: ContractPath;
+  value?: unknown;
+}
+
+/** A record of a list of contracts as the lookup reads it, before anything has judged it. */
+export interface UncheckedContractHead {
+  id?: unknown;
+  form?: string;
+}

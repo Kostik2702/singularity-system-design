@@ -1,6 +1,6 @@
 import { getFontEmbedCSS, toSvg } from 'html-to-image';
 import type { Options } from 'html-to-image/lib/types';
-import type { ImageExportOptions } from '../../common/types/export/export-image';
+import type { ImageExportOptions, DataUrlParts } from '../../common/types/export/export-image';
 import { normalizeSvg } from './normalize-svg';
 
 // Fixed density so the file does not depend on the screen the export runs on.
@@ -89,7 +89,7 @@ function decodeBase64(payload: string): Uint8Array {
   return bytes;
 }
 
-function splitDataUrl(dataUrl: string): { header: string; payload: string } {
+function splitDataUrl(dataUrl: string): DataUrlParts {
   const comma = dataUrl.indexOf(',');
 
   if (!dataUrl.startsWith('data:') || comma === -1) {

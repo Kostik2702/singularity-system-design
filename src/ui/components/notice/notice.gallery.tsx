@@ -1,9 +1,9 @@
 import type { GalleryDefinition } from '../../../common/types/ui/gallery';
-import type { NoticeTone, NoticeView } from '../../../common/types/ui/notice';
+import type { NoticeSample, NoticeView } from '../../../common/types/ui/notice';
 import { Button } from '../button';
 import { Notice } from './notice';
 
-const tones: { tone: NoticeTone; text: string }[] = [
+const tones: NoticeSample[] = [
   { tone: 'danger', text: 'Could not save the project. Check that the folder is writable.' },
   { tone: 'warning', text: 'The path should start with a slash.' },
   { tone: 'info', text: 'Contracts are read-only in this view.' },

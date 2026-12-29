@@ -1,6 +1,7 @@
 import type {
   MarkdownBlocks,
   MarkdownPartsContext,
+  MarkdownErrorRow,
 } from '../../common/types/export/contracts-parts';
 import type {
   AsyncContract,
@@ -76,7 +77,7 @@ const example = (heading: string, value: string | undefined): MarkdownBlocks => 
  */
 function errors(
   ctx: MarkdownPartsContext,
-  items: readonly { code?: string; status?: string; description?: string }[] | undefined,
+  items: readonly MarkdownErrorRow[] | undefined,
   key: 'code' | 'status',
 ): MarkdownBlocks {
   const rows = (items ?? []).filter((e) => isFilledError(e, key));

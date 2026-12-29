@@ -1,6 +1,6 @@
 import { Position, type NodeHandle } from '@xyflow/react';
 import type { PathAnchor } from '../common/types/canvas/edge-path';
-import type { SheetBounds, SelfLoopGeometry } from '../common/types/canvas/geometry';
+import type { SheetBounds, SelfLoopGeometry, FacingSides } from '../common/types/canvas/geometry';
 import type { Point } from '../common/types/canvas/point';
 import type { SchemaFile } from '../common/types/model/schema/schema';
 import { edgeWaypoints, nodePosition } from '../model';
@@ -141,7 +141,7 @@ export function handleAnchor(corner: Point, side: Position): PathAnchor {
  * stored: it is the pair of facing sides along the axis on which the nodes are further apart
  * (compared by the gap between them, not by the distance between their corners).
  */
-export function nearestSides(from: Point, to: Point): { source: Position; target: Position } {
+export function nearestSides(from: Point, to: Point): FacingSides {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
 

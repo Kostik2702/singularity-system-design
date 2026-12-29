@@ -1,10 +1,14 @@
 import { Component } from 'react';
-import type { ScreenBoundaryProps } from '../common/types/app/screen-boundary';
+import type {
+  ScreenBoundaryProps,
+  ErrorPanelProps,
+  ScreenBoundaryState,
+} from '../common/types/app/screen-boundary';
 import { Button } from '../ui/components/button';
 import { useTranslation } from '../i18n';
 
 /** With `onBack` a screen failed (the app runs, go back); without it the app itself did not start. */
-export function ErrorPanel({ onRetry, onBack }: { onRetry(): void; onBack?: () => void }) {
+export function ErrorPanel({ onRetry, onBack }: ErrorPanelProps) {
   const { t } = useTranslation();
 
   return (
@@ -25,7 +29,7 @@ export function ErrorPanel({ onRetry, onBack }: { onRetry(): void; onBack?: () =
 }
 
 /** Catches a screen that throws while rendering; the rest of the app keeps running. */
-export class ScreenBoundary extends Component<ScreenBoundaryProps, { failed: boolean }> {
+export class ScreenBoundary extends Component<ScreenBoundaryProps, ScreenBoundaryState> {
   override state = { failed: false };
 
   static getDerivedStateFromError() {

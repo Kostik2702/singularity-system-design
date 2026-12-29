@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Point } from './point';
 
 /** The view of the sheet: the shift of its origin on the screen and the zoom. */
@@ -25,4 +26,8 @@ export interface CanvasApi {
   screenToSheet: (point: Point) => Point;
   /** The view as it is now, to give back to `<Canvas initialViewport>` when the sheet comes back. */
   getViewport: () => Viewport;
+}
+
+export interface CanvasProviderProps {
+  children: ReactNode;
 }

@@ -1,5 +1,7 @@
 import type { SchemaFile } from '../model/schema/schema';
 import type { CommandDeps } from './command-deps';
+import type { PlacedNode } from './palette-drop';
+import type { Point } from './point';
 
 /** What React Flow gives of a finished connection; the sides it was dragged between are not stored. */
 export interface ConnectionLike {
@@ -27,4 +29,16 @@ export interface ConnectionEnd {
   onHandle: boolean;
   /** The node under the pointer, null over the empty sheet. */
   over: string | null;
+}
+
+/** A node a connection drag may be over. */
+export interface ConnectTargetNode extends PlacedNode {
+  id: string;
+}
+
+/** A connection drag under way: the node it began at, the one under it and where the pointer is. */
+export interface ConnectDrag {
+  fromId: string;
+  toId: string | null;
+  to: Point;
 }

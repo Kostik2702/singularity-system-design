@@ -12,3 +12,10 @@ export type HistoryPatch = Patch | PositionRun;
 export interface PositionRun {
   positions: readonly (readonly [id: string, x: number | null, y: number | null])[];
 }
+
+/** One coordinate of a node's layout entry and its new value. */
+export interface NodeCoordinate {
+  id: string;
+  axis: 'x' | 'y';
+  value: number;
+}

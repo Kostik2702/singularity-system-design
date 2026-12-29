@@ -9,3 +9,8 @@ export interface TypeTileProps {
   icon: IconName;
   size: TypeTileSize;
 }
+
+export interface TypeTileClasses {
+  box: string;
+  radius: string;
+}

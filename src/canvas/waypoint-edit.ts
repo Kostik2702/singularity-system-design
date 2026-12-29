@@ -1,5 +1,6 @@
 import type { PathAnchor } from '../common/types/canvas/edge-path';
 import type { Point } from '../common/types/canvas/point';
+import type { LineSpot, NearestLegPoint } from '../common/types/canvas/waypoint-edit';
 import { samePoints } from '../model';
 import { orthogonalPath, polylineLength } from './edge-path';
 import { clampPoint, limitedMoves } from './sheet-limit';
@@ -107,7 +108,7 @@ function pinned(
     along.push(along[i - 1]! + polylineLength([points[i - 1]!, points[i]!]));
   }
 
-  const spots: { along: number; point: Point }[] = [];
+  const spots: LineSpot[] = [];
   let i = 1;
   let passed = 0;
 
@@ -238,7 +239,7 @@ function bendOnLine(
   const automatic = waypoints.length === 0;
   const corners = automatic ? smoothStepCorners(source, target).slice(1, -1) : [];
   const points = orthogonalPath(source, target, automatic ? corners : waypoints).points;
-  let best: { distance: number; point: Point; leg: number } | null = null;
+  let best: NearestLegPoint | null = null;
 
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1];

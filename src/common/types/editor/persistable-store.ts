@@ -1,12 +1,12 @@
-import type { ContractsFile } from '../model/contracts/contracts-file';
 import type { SchemaFile } from '../model/schema/schema';
 import type { DocPart } from './doc-part';
+import type { ReadyContractsPhase } from './ready-contracts-phase';
 
 /** What persistence reads from the store state. The core store provides it structurally. */
 export interface PersistableState {
   schema: SchemaFile;
   /** Structurally compatible with the store's contracts phase; only the document of `ready` is written. */
-  contracts: { kind: 'ready'; doc: ContractsFile } | { kind: 'unloaded' | 'loading' | 'blocked' };
+  contracts: ReadyContractsPhase | UnwrittenContractsPhase;
   schemaDirty: boolean;
   contractsDirty: boolean;
   /** Grows only when the schema is replaced (loaded): unequal reads mean a replacement in between. */
@@ -38,6 +38,11 @@ export interface PersistableState {
   markLinkedWritten?: (part: DocPart, mark: ReadonlySet<number>, recordFailed?: boolean) => void;
   /** `DocPart` has a file of its own, so that saving does not depend on the types of the editor core. */
   markSaved: (part: DocPart) => void;
+}
+
+/** A phase without a document: there is nothing of it to write. */
+export interface UnwrittenContractsPhase {
+  kind: 'unloaded' | 'loading' | 'blocked';
 }
 
 /** What persistence needs of the store. */

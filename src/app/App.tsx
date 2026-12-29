@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import type { BootState, AppScreen } from '../common/types/app/app';
-import type { BootResult } from '../common/types/app/boot';
-import type { PlatformLoader } from '../common/types/app/platform';
+import type { BootState, AppScreen, AppProps, AppShellProps } from '../common/types/app/app';
 import type { AppContextValue } from '../common/types/features/app-context/app-context';
 import { AppContextProvider } from '../features/app-context';
 import { EditorScreen } from '../features/editor';
@@ -19,7 +17,7 @@ import { useCloseGuard } from './use-close-guard';
 import { useSettingsStore } from './use-settings-store';
 import { useUnsavedWorkRegistry } from './use-unsaved-work-registry';
 
-export function App({ platform = loadPlatform }: { platform?: PlatformLoader }) {
+export function App({ platform = loadPlatform }: AppProps) {
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<BootState>({ status: 'loading' });
 
@@ -76,7 +74,7 @@ function Loading() {
   );
 }
 
-function AppShell({ result, leftOpen }: { result: BootResult; leftOpen: string | null }) {
+function AppShell({ result, leftOpen }: AppShellProps) {
   const { platform } = result;
   const [screen, setScreen] = useState<AppScreen>({ name: 'projects' });
   const [settingsOpen, setSettingsOpen] = useState(false);

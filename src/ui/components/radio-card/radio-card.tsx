@@ -1,6 +1,6 @@
 import * as RadixRadioGroup from '@radix-ui/react-radio-group';
 import { useId } from 'react';
-import type { RadioCardOption, RadioCardProps } from '../../../common/types/ui/radio-card';
+import type { RadioCardProps, RadioCardItemProps } from '../../../common/types/ui/radio-card';
 import { cx, focusRing } from '../styles';
 
 // Высокая контрастность (Windows): выбор виден по рамке 2 px и точке. Отступ на 1 px меньше, чтобы
@@ -11,7 +11,7 @@ const forcedCircle =
   'forced-colors:group-data-[state=checked]:group-enabled:border-[Highlight] forced-colors:group-data-[state=checked]:group-disabled:border-[GrayText]';
 const forcedDot = 'forced-colors:bg-[Highlight] forced-colors:group-disabled:bg-[GrayText]';
 
-function Card({ option }: { option: RadioCardOption }) {
+function Card({ option }: RadioCardItemProps) {
   const id = useId();
   const titleId = `${id}-title`;
   const descriptionId = `${id}-description`;

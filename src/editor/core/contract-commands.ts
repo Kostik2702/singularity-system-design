@@ -1,11 +1,13 @@
 import { CONTRACT_COMMAND } from '../../common/constants/editor/contract-command';
-import type { ContractPath } from '../../common/types/model/contracts/contract-path';
 import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
 import type { SchemaGraph } from '../../common/types/model/contracts/selection';
 import type {
   AddContractCommand,
   AddContractPartCommand,
   ContractCommand,
+  ContractAddress,
+  ContractValueTarget,
+  UncheckedContractHead,
 } from '../../common/types/editor/contract-commands';
 import {
   addContract,
@@ -89,14 +91,14 @@ function checkContract(graph: SchemaGraph, command: AddContractCommand): void {
 function commandContract(
   draft: ContractsFile,
   graph: SchemaGraph,
-  { edgeId, contractId }: { edgeId: string; contractId: string },
-): { form?: string } | undefined {
+  { edgeId, contractId }: ContractAddress,
+): Pick<UncheckedContractHead, 'form'> | undefined {
   if (!graph.edges.some((e) => e.id === edgeId)) {
     return undefined;
   }
 
   const list = Object.hasOwn(draft.edges, edgeId)
-    ? (draft.edges[edgeId] as { id?: unknown; form?: string }[])
+    ? (draft.edges[edgeId] as UncheckedContractHead[])
     : undefined;
 
   return list?.find((c) => typeof c === 'object' && c !== null && c.id === contractId);
@@ -109,7 +111,7 @@ function commandContract(
 function checkContractValue(
   draft: ContractsFile,
   graph: SchemaGraph,
-  command: { edgeId: string; contractId: string; path: ContractPath; value?: unknown },
+  command: ContractValueTarget,
 ): void {
   const contract = commandContract(draft, graph, command);
 

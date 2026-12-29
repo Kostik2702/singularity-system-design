@@ -2,6 +2,8 @@ import type {
   PathAnchor,
   OrthogonalPath,
   RouteSearchSpent,
+  SharedStretches,
+  HairpinMoveCandidate,
 } from '../common/types/canvas/edge-path';
 import type { SheetRect } from '../common/types/canvas/geometry';
 import type { Point } from '../common/types/canvas/point';
@@ -763,7 +765,7 @@ function routed(
     // the stretch that went along each piece of the grid first, and the moves of the first two
     // stretches found to share pieces
     const first = new Map<number, number>();
-    let shared: { earlier: number; later: number; moves: [number, number, number][] } | null = null;
+    let shared: SharedStretches | null = null;
 
     for (let i = 1; i < way.length; i++) {
       const s = way[i - 1]!;
@@ -1020,7 +1022,7 @@ function separated(points: Point[], bends: readonly Point[], boxes: readonly She
     }
 
     const worse = flaws(line, bends, boxes);
-    let best: { line: Point[]; left: number; length: number } | null = null;
+    let best: HairpinMoveCandidate | null = null;
 
     for (const [k, other] of [
       [first[0], first[1]],
@@ -1174,7 +1176,7 @@ function toPath(points: readonly Point[], radius: number): string {
 }
 
 /** The point halfway along the polyline by length. */
-export function middle(points: readonly Point[]): { labelX: number; labelY: number } {
+export function middle(points: readonly Point[]): Pick<OrthogonalPath, 'labelX' | 'labelY'> {
   let rest = polylineLength(points) / 2;
 
   for (let i = 1; i < points.length; i++) {

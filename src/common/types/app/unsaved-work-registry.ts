@@ -8,6 +8,11 @@ export interface UnsavedWorkRegistry {
   /** The final writes of the screens that have gone: the window waits for them. They never reject. */
   getDeparting(): ReadonlySet<Promise<void>>;
   /** A screen went away with its last changes unwritten; it outlives the screen that could show it. */
-  leftover: { error: Error } | null;
+  leftover: LeftoverWork | null;
   dismissLeftover(): void;
+}
+
+/** The last changes of a screen that has gone, which were not written. */
+export interface LeftoverWork {
+  error: Error;
 }

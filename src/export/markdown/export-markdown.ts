@@ -1,6 +1,7 @@
 import type { MarkdownLabels, ContractsExport } from '../../common/types/export/export-markdown';
 import type { ProjectFile, ProjectSchemaEntry } from '../../common/types/model/schema/project-file';
 import type { SchemaEdge, SchemaFile, SchemaNode } from '../../common/types/model/schema/schema';
+import type { FieldDef } from '../../common/types/model/registry';
 import { unmarkExactNumbers } from '../../model/contracts/light';
 import { edgeArrow, getEdgeType, getNodeType } from '../../model/registry';
 
@@ -43,7 +44,7 @@ function stringifyValue(value: unknown): string {
 /** Props sentences: registry fields first (captioned), then unknown keys as `key: value`, in file order. */
 function propSentences(
   props: Readonly<Record<string, unknown>> | undefined,
-  fields: readonly { readonly key: string }[],
+  fields: readonly Pick<FieldDef, 'key'>[],
   labels: MarkdownLabels,
 ): string[] {
   if (!props) {

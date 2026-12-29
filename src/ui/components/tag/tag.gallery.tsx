@@ -1,8 +1,8 @@
 import type { GalleryDefinition } from '../../../common/types/ui/gallery';
-import type { TagTone } from '../../../common/types/ui/tag';
+import type { TagSample } from '../../../common/types/ui/tag';
 import { Tag } from './tag';
 
-const tones: { tone: TagTone; text: string }[] = [
+const tones: TagSample[] = [
   { tone: 'neutral', text: 'POST' },
   { tone: 'success', text: '200' },
   { tone: 'danger', text: '401' },

@@ -11,7 +11,7 @@ import {
   type NodeTypes,
 } from '@xyflow/react';
 import { useEffect, useRef } from 'react';
-import type { CanvasProps } from '../common/types/canvas/canvas';
+import type { CanvasProps, SettledSignalProps } from '../common/types/canvas/canvas';
 import { useTranslation } from '../i18n';
 import type { ModelError } from '../model/ops';
 import { CanvasProvider, useHasCanvasProvider } from './canvas-api';
@@ -76,7 +76,7 @@ function ViewportMark() {
  * practice the signal comes that long after mount. The wait stays as a safety net for nodes
  * without `measured`.
  */
-function SettledSignal({ empty, onSettled }: { empty: boolean; onSettled: () => void }) {
+function SettledSignal({ empty, onSettled }: SettledSignalProps) {
   const [x, y, zoom] = useViewportStore((state) => state.transform);
   const initialized = useNodesInitialized();
   const latest = useLatest(onSettled);

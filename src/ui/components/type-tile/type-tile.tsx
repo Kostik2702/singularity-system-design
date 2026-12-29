@@ -1,7 +1,11 @@
-import type { TypeTileSize, TypeTileProps } from '../../../common/types/ui/type-tile';
+import type {
+  TypeTileSize,
+  TypeTileProps,
+  TypeTileClasses,
+} from '../../../common/types/ui/type-tile';
 import { Icon } from '../icon';
 
-const sizeClass: Record<TypeTileSize, { box: string; radius: string }> = {
+const sizeClass: Record<TypeTileSize, TypeTileClasses> = {
   xs: { box: 'size-control-xs', radius: 'rounded-sm' },
   sm: { box: 'size-node-icon', radius: 'rounded-md' },
   md: { box: 'size-control-md', radius: 'rounded-md' },

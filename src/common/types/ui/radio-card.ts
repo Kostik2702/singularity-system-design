@@ -9,12 +9,16 @@ export interface RadioCardOption<V extends string = string> {
   'data-testid'?: string;
 }
 
-export type RadioCardProps<V extends string = string> = Omit<
+export interface RadioCardProps<V extends string = string> extends Omit<
   ComponentProps<typeof RadixRadioGroup.Root>,
   'asChild' | 'children' | 'value' | 'defaultValue' | 'onValueChange'
-> & {
+> {
   options: RadioCardOption<V>[];
   value?: V;
   defaultValue?: V;
   onValueChange?: (value: V) => void;
-};
+}
+
+export interface RadioCardItemProps {
+  option: RadioCardOption;
+}

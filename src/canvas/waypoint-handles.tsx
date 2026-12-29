@@ -41,7 +41,7 @@ import { movedWaypoint, nudgedWaypoint, snapPoint, withoutWaypoint } from './way
 function watchSheet(
   sheet: Element,
   handle: Element,
-  { pointerId, buttons }: { pointerId: number; buttons: number },
+  { pointerId, buttons }: Pick<globalThis.PointerEvent, 'pointerId' | 'buttons'>,
   stray: (event: globalThis.PointerEvent) => void,
 ) {
   const listeners = new AbortController();
@@ -213,7 +213,7 @@ export function WaypointHandles({ edgeId, waypoints, send, onMoving }: WaypointH
   });
 
   // no further than the sheet's limit, and clamped before it is sent: `sent` holds what will be shown
-  const at = (event: { clientX: number; clientY: number }) =>
+  const at = (event: Pick<globalThis.PointerEvent, 'clientX' | 'clientY'>) =>
     clampPoint(
       snapPoint(
         screenToFlowPosition({ x: event.clientX, y: event.clientY }, { snapToGrid: false }),
@@ -271,12 +271,9 @@ export function WaypointHandles({ edgeId, waypoints, send, onMoving }: WaypointH
     }
   };
 
-  const onPointerMove = (event: {
-    pointerId: number;
-    buttons: number;
-    clientX: number;
-    clientY: number;
-  }) => {
+  const onPointerMove = (
+    event: Pick<globalThis.PointerEvent, 'pointerId' | 'buttons' | 'clientX' | 'clientY'>,
+  ) => {
     const current = drag.current;
 
     if (current === null || current.pointerId !== event.pointerId) {
@@ -317,7 +314,7 @@ export function WaypointHandles({ edgeId, waypoints, send, onMoving }: WaypointH
     set(next, { gesture: current.gesture });
   };
 
-  const onPointerEnd = (event: { pointerId: number }) => {
+  const onPointerEnd = (event: Pick<globalThis.PointerEvent, 'pointerId'>) => {
     if (drag.current?.pointerId === event.pointerId) {
       endDrag();
     }

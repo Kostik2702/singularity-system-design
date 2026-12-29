@@ -3,7 +3,9 @@ import type {
   WriterOptions,
   PartsWriter,
   SaveFailure,
+  DemandedSave,
 } from '../../common/types/editor/persistence-writer';
+import type { PersistableState } from '../../common/types/editor/persistable-store';
 
 const asError = (error: unknown): Error =>
   error instanceof Error ? error : new Error(String(error));
@@ -26,7 +28,7 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
    * record). Dropped when an edit reaches the disk, or a cycle passes with nothing left unsaved. `sheetKept`: what the
    * last write of the schema that said anything of its file said; only beside a kept one do the contracts stay (G-56).
    */
-  let demanded: { schema: number; contracts: number; sheetKept?: boolean } | null = null;
+  let demanded: DemandedSave | null = null;
   /** A write of the contracts found the schema gone (SSD-944): the sheet is owed until a write of it passes. */
   let owed = false;
   let contractsWriting = false;
@@ -38,7 +40,10 @@ export function createWriter({ store, saveSchema, saveContracts }: WriterOptions
   let brought = false;
   let inFlight: Promise<boolean> | null = null;
 
-  const unedited = ({ schemaRev, contractsRev }: { schemaRev: number; contractsRev: number }) =>
+  const unedited = ({
+    schemaRev,
+    contractsRev,
+  }: Pick<PersistableState, 'schemaRev' | 'contractsRev'>) =>
     demanded?.schema === schemaRev && demanded.contracts === contractsRev;
   const schemaUnsaved = () => store.getState().schemaDirty || staleSchema;
   // contracts that are not loaded cannot be dirty or stale: there is nothing to write

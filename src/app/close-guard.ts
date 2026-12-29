@@ -5,6 +5,7 @@ import type {
   UnsavedFailure,
   CloseGuardOptions,
   CloseGuard,
+  PatientWait,
 } from '../common/types/app/close-guard';
 import type { CloseRequest } from '../common/types/app/platform';
 import type { UnsavedWork } from '../common/types/features/app-context/app-context';
@@ -83,7 +84,7 @@ export function createCloseGuard({
   const patiently = async <T>(
     pending: Promise<T>,
     idle: CloseGuardState,
-  ): Promise<{ done: true; value: T } | { done: false }> => {
+  ): Promise<PatientWait<T>> => {
     const outcome = pending.then((value) => ({ done: true as const, value }));
 
     for (;;) {

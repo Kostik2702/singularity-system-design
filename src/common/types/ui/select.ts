@@ -6,10 +6,10 @@ export interface SelectOption {
   disabled?: boolean;
 }
 
-export type SelectProps = Omit<
+export interface SelectProps extends Omit<
   ComponentProps<'button'>,
   'value' | 'defaultValue' | 'children' | 'dir' | 'onChange'
-> & {
+> {
   /** Подпись поля: рендерится настоящим <label for>, связанным с кнопкой-триггером. */
   label: ReactNode;
   /** Подпись остаётся в DOM как доступное имя, но скрыта с экрана (sr-only): для ячейки таблицы. */
@@ -25,4 +25,4 @@ export type SelectProps = Omit<
   labelPlacement?: 'top' | 'start';
   /** Ширина кнопки и списка: на всю ширину (fill, по умолчанию) или 220px (fixed). */
   triggerWidth?: 'fill' | 'fixed';
-};
+}

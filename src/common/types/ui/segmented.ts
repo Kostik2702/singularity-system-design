@@ -8,12 +8,12 @@ export interface SegmentedOption<V extends string = string> {
   'data-testid'?: string;
 }
 
-export type SegmentedControlProps<V extends string = string> = Omit<
+export interface SegmentedControlProps<V extends string = string> extends Omit<
   ComponentProps<typeof RadixRadioGroup.Root>,
   'asChild' | 'children' | 'value' | 'defaultValue' | 'onValueChange'
-> & {
+> {
   options: SegmentedOption<V>[];
   value?: V;
   defaultValue?: V;
   onValueChange?: (value: V) => void;
-};
+}

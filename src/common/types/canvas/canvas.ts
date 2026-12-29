@@ -26,3 +26,8 @@ export interface CanvasProps {
   /** The view the sheet opens with; with it the view is not fitted to the nodes. */
   initialViewport?: Viewport;
 }
+
+export interface SettledSignalProps {
+  empty: boolean;
+  onSettled: () => void;
+}

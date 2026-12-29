@@ -126,7 +126,7 @@ export function FlowEdge({
     nameHeights,
   ]);
   // the size of the box of the name, to keep the ghosts of bends from standing under it
-  const [labelSize, setLabelSize] = useState<{ width: number; height: number } | null>(null);
+  const [labelSize, setLabelSize] = useState<Pick<EdgeLabelBox, 'width' | 'height'> | null>(null);
   const onLabelSize = useCallback(
     (width: number, height: number) => {
       setLabelSize((prev) =>

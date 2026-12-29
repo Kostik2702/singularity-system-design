@@ -4,8 +4,9 @@ import type {
   DuplicateEdge,
   ConnectDeps,
   ConnectionEnd,
+  ConnectTargetNode,
+  ConnectDrag,
 } from '../common/types/canvas/connect';
-import type { Point } from '../common/types/canvas/point';
 import type { SchemaEdge, SchemaFile } from '../common/types/model/schema/schema';
 import { createCommandRunner } from '../editor';
 import { ModelError } from '../model/ops';
@@ -69,10 +70,7 @@ export function duplicateOfEdge(schema: SchemaFile, id: string): DuplicateEdge |
 }
 
 /** True while a connection drag is over `node`, and it is an end the drag may finish at. */
-export function isConnectTarget(
-  node: { id: string; typeKey: string; position: Point },
-  drag: { fromId: string; toId: string | null; to: Point },
-): boolean {
+export function isConnectTarget(node: ConnectTargetNode, drag: ConnectDrag): boolean {
   if (!takesEdges(node.typeKey)) {
     return false;
   }

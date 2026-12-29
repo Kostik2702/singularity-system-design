@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode } from 'react';
 
-export type TextareaProps = Omit<ComponentProps<'textarea'>, 'children'> & {
+export interface TextareaProps extends Omit<ComponentProps<'textarea'>, 'children'> {
   /** Подпись поля: рендерится настоящим <label for>. */
   label: ReactNode;
   /** Подпись остаётся в DOM как доступное имя, но скрыта с экрана (sr-only): для ячейки таблицы. */
@@ -10,4 +10,4 @@ export type TextareaProps = Omit<ComponentProps<'textarea'>, 'children'> & {
    * `value`: по нему строится копия. Классы шрифта из `className` копия не получает.
    */
   autoGrow?: boolean;
-};
+}

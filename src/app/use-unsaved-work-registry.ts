@@ -1,11 +1,11 @@
 import { useCallback, useRef, useState } from 'react';
-import type { UnsavedWorkRegistry } from '../common/types/app/unsaved-work-registry';
+import type { UnsavedWorkRegistry, LeftoverWork } from '../common/types/app/unsaved-work-registry';
 import type { UnsavedWork } from '../common/types/features/app-context/app-context';
 
 export function useUnsavedWorkRegistry(): UnsavedWorkRegistry {
   const unsavedWork = useRef<UnsavedWork | null>(null);
   const departing = useRef(new Set<Promise<void>>());
-  const [leftover, setLeftover] = useState<{ error: Error } | null>(null);
+  const [leftover, setLeftover] = useState<LeftoverWork | null>(null);
 
   const setUnsavedWork = useCallback((work: UnsavedWork | null) => {
     const gone = unsavedWork.current;

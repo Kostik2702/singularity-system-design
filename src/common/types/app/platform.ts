@@ -52,3 +52,8 @@ export interface SsdTestHandle {
   /** Returns the log since `startLog` (or the last call) and empties it; the log stays on. */
   takeLog(): readonly StorageLogEntry[];
 }
+
+export interface PickDirectoryOptions {
+  defaultPath?: string;
+  title?: string;
+}

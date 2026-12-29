@@ -1,5 +1,10 @@
 import type { IconName } from '../../../common/types/ui/icon';
-import type { NoticeTone, NoticeProps } from '../../../common/types/ui/notice';
+import type {
+  NoticeTone,
+  NoticeProps,
+  NoticeBarClasses,
+  NoticePanelClasses,
+} from '../../../common/types/ui/notice';
 import { IconButton } from '../icon-button';
 import { Icon } from '../icon';
 import { cx } from '../styles';
@@ -11,7 +16,7 @@ const toneIcon: Record<NoticeTone, IconName | null> = {
   neutral: null,
 };
 
-const barTone: Record<NoticeTone, { border: string; text: string }> = {
+const barTone: Record<NoticeTone, NoticeBarClasses> = {
   danger: { border: 'border-danger', text: 'text-danger' },
   warning: { border: 'border-warning', text: 'text-warning' },
   info: { border: 'border-accent', text: 'text-text' },
@@ -25,7 +30,7 @@ const inlineTone: Record<NoticeTone, string> = {
   neutral: 'border-border text-muted',
 };
 
-const panelTone: Record<NoticeTone, { box: string; icon: string }> = {
+const panelTone: Record<NoticeTone, NoticePanelClasses> = {
   danger: {
     box: 'border-danger/45 bg-[color-mix(in_srgb,var(--color-danger)_7%,var(--color-panel))]',
     icon: 'text-danger',

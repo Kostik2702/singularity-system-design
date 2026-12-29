@@ -20,3 +20,19 @@ export interface NoticeProps {
   showIcon?: boolean;
   className?: string;
 }
+
+export interface NoticeBarClasses {
+  border: string;
+  text: string;
+}
+
+export interface NoticePanelClasses {
+  box: string;
+  icon: string;
+}
+
+/** A tone and its text, as the gallery shows them. */
+export interface NoticeSample {
+  tone: NoticeTone;
+  text: string;
+}

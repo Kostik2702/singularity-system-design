@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 import { useSyncExternalStore } from 'react';
-import type { CloseGuard, CloseQuestion } from '../common/types/app/close-guard';
+import type { CloseGuardDialogProps, CloseQuestion } from '../common/types/app/close-guard';
 import { errorReason } from '../features/app-context';
 import { useTranslation } from '../i18n';
 import { Button } from '../ui/components/button';
@@ -33,7 +33,7 @@ function closingError(kind: CloseQuestion | undefined, failed: string, reason: s
 }
 
 /** The question when the window is asked to close with unsaved changes. */
-export function CloseGuardDialog({ guard }: { guard: CloseGuard }) {
+export function CloseGuardDialog({ guard }: CloseGuardDialogProps) {
   const { t } = useTranslation();
   const state = useSyncExternalStore(guard.subscribe, guard.getState);
   // Made at render time so a language switch applies; the technical `message` is never shown

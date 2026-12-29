@@ -1,6 +1,6 @@
 import { ReactFlowProvider, useReactFlow, useViewportStore } from '@xyflow/react';
-import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import type { CanvasApi } from '../common/types/canvas/canvas-api';
+import { createContext, useContext, useMemo } from 'react';
+import type { CanvasApi, CanvasProviderProps } from '../common/types/canvas/canvas-api';
 import { FIT_VIEW_MAX_ZOOM, ZOOM_MAX, ZOOM_MIN } from './metrics';
 
 // d3 clamps to the extent exactly; the margin is for a zoom that went through arithmetic
@@ -9,7 +9,7 @@ const ZOOM_EPSILON = 1e-6;
 const CanvasContext = createContext(false);
 
 /** Shares the sheet's viewport with components outside it (the status bar shows the zoom). */
-export function CanvasProvider({ children }: { children: ReactNode }) {
+export function CanvasProvider({ children }: CanvasProviderProps) {
   return (
     <CanvasContext.Provider value={true}>
       <ReactFlowProvider>{children}</ReactFlowProvider>

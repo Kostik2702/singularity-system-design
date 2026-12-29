@@ -3,8 +3,8 @@ import type { paths } from '../../../ui/components/icon/icon';
 
 export type IconName = keyof typeof paths;
 
-export type IconProps = Omit<ComponentProps<'svg'>, 'name' | 'children'> & {
+export interface IconProps extends Omit<ComponentProps<'svg'>, 'name' | 'children'> {
   name: IconName;
   /** xs = 12, sm = 16, md = 20. */
   size?: 'xs' | 'sm' | 'md';
-};
+}

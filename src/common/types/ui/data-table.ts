@@ -28,3 +28,8 @@ export interface DataTableProps {
   rows: DataTableRow[];
   className?: string;
 }
+
+export interface DataTableRowViewProps {
+  row: DataTableRow;
+  columns: DataTableColumn[];
+}

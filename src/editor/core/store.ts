@@ -5,8 +5,8 @@ import type {
   EditorStoreOptions,
   EditorStore,
   EditorState,
-  ContractsPhase,
   DispatchResult,
+  ChangedDocuments,
 } from '../../common/types/editor/store';
 import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
 import type { SchemaFile } from '../../common/types/model/schema/schema';
@@ -180,7 +180,7 @@ export function createEditorStore(
 
   return createStore<EditorState>()((set, get) => {
     /** Writes the documents that changed and everything derived from the history position in one `set`. */
-    const publish = (next: { schema?: SchemaFile; contracts?: ContractsPhase }) => {
+    const publish = (next: ChangedDocuments) => {
       if (next.schema !== undefined) {
         learnEdges(next.schema);
       }
@@ -357,7 +357,7 @@ export function createEditorStore(
       }
 
       const { schema: baseSchema, contracts: phase } = get();
-      const next: { schema?: SchemaFile; contracts?: ContractsPhase } = {};
+      const next: ChangedDocuments = {};
 
       if (entry.schema !== undefined) {
         next.schema = applyPatches(baseSchema, unpackPatches(entry.schema[side]));

@@ -2,15 +2,10 @@ import { errorReason } from '../features/app-context';
 import { useTranslation } from '../i18n';
 import { Button } from '../ui/components/button';
 import { Dialog } from '../ui/components/dialog';
+import type { LeftoverDialogProps } from '../common/types/app/leftover-dialog';
 
 /** A screen went away with its last changes unwritten and the write failed: the user is told. */
-export function LeftoverDialog({
-  leftover,
-  onClose,
-}: {
-  leftover: { error: Error } | null;
-  onClose: () => void;
-}) {
+export function LeftoverDialog({ leftover, onClose }: LeftoverDialogProps) {
   const { t } = useTranslation();
   const reason = leftover === null ? '' : errorReason(t, leftover.error);
 
