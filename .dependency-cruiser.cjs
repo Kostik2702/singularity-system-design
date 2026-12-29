@@ -259,7 +259,7 @@ module.exports = {
           '^src/model/contracts/',
           '^src/features/contracts/',
           '^src/export/contracts/',
-          '^src/features/editor/screen/(session-contracts|contracts-branch)\\.',
+          '^src/features/editor/screen/(session-contracts|contracts-branch)(\\.|/)',
           '^src/editor/core/contract-commands\\.ts$',
           '\\.test\\.tsx?$',
           '(^|/)test-support\\.tsx?$',

@@ -1,38 +1,47 @@
+import type { TFunction } from 'i18next';
 import type { LeaveDialogProps } from '../../../common/types/features/editor/leave-dialog';
+import type { LeaveQuestion } from '../../../common/types/features/editor/project-session';
 import { LEAVE_ANSWER } from '../../../common/constants/features/leave-answer';
 import { useTranslation } from '../../../i18n';
 import { Button } from '../../../ui/components/button';
 import { Dialog } from '../../../ui/components/dialog';
 import { errorReason } from '../../app-context';
+import { LeaveDiscardButton } from './leave-discard-button';
+
+function failureText(t: TFunction, question: LeaveQuestion): string {
+  // Made at render time so a language switch applies; the technical `message` is never shown
+  const reason = errorReason(t, question.error);
+  // Beside that half the contracts are said to be written: the words stay those of the diagram
+  const isOfContracts = question.contractsRefused && question.linkedHalfSaved !== true;
+  const failed = t(isOfContracts ? 'closing.failedContracts' : 'closing.failed');
+
+  return reason ? `${failed} ${reason}` : failed;
+}
 
 /** The question before a schema with changes that would be lost is left: the same three answers as when the window closes. */
 export function LeaveDialog({ question, onAnswer }: LeaveDialogProps) {
   const { t } = useTranslation();
-  // Made at render time so a language switch applies; the technical `message` is never shown
-  const reason = question?.error ? errorReason(t, question.error) : '';
   // Half of a linked step is on disk (С-27): leaving without saving would keep the halves apart
-  const halfSaved = question?.linkedHalfSaved === true;
-  // Beside that half the contracts are said to be written: the words stay those of the diagram
-  const failed = t(
-    question?.contractsRefused && !halfSaved ? 'closing.failedContracts' : 'closing.failed',
-  );
+  const isHalfSaved = question?.linkedHalfSaved === true;
+
+  // Esc and a click outside: "Cancel"
+  function handleOpenChange(isOpen: boolean) {
+    if (!isOpen) {
+      onAnswer(LEAVE_ANSWER.cancel);
+    }
+  }
 
   return (
     <Dialog
       open={question !== null}
-      // Esc and a click outside: "Cancel"
-      onOpenChange={(next) => {
-        if (!next) {
-          onAnswer(LEAVE_ANSWER.cancel);
-        }
-      }}
+      onOpenChange={handleOpenChange}
       title={t('closing.leaveTitle')}
       description={
         <>
           <span data-testid="leave-dialog-text">
             {t('closing.leaveDescription', { name: question?.name ?? '' })}
           </span>
-          {halfSaved ? (
+          {isHalfSaved ? (
             <span className="mt-2 block" data-testid="leave-dialog-linked">
               {t('closing.linkedHalfSavedDescription')}
             </span>
@@ -49,19 +58,11 @@ export function LeaveDialog({ question, onAnswer }: LeaveDialogProps) {
           >
             {t('closing.cancel')}
           </Button>
-          {halfSaved ? null : (
-            <Button
-              variant="danger"
-              data-testid="leave-discard"
-              onClick={() => onAnswer(LEAVE_ANSWER.discard)}
-            >
-              {t('closing.discard')}
-            </Button>
-          )}
+          {isHalfSaved ? null : <LeaveDiscardButton onAnswer={onAnswer} />}
           <Button
             variant="primary"
             data-testid="leave-save"
-            autoFocus={halfSaved}
+            autoFocus={isHalfSaved}
             onClick={() => onAnswer(LEAVE_ANSWER.save)}
           >
             {t('closing.save')}
@@ -71,7 +72,7 @@ export function LeaveDialog({ question, onAnswer }: LeaveDialogProps) {
     >
       {question?.error ? (
         <p role="alert" className="text-body text-danger">
-          {reason ? `${failed} ${reason}` : failed}
+          {failureText(t, question)}
         </p>
       ) : null}
     </Dialog>

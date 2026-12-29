@@ -11,6 +11,8 @@ import {
   SNAP_STEP,
 } from '../../../canvas';
 import type { SheetRect } from '../../../common/types/canvas/geometry';
+import type { GridAxis, RowSearch } from '../../../common/types/features/editor/add-node';
+import type { PlacedNode } from '../../../common/types/canvas/palette-drop';
 import type { NodeCornerAt } from '../../../common/types/canvas/keep-clear';
 import type { Point } from '../../../common/types/canvas/point';
 import type { EditorCommand } from '../../../common/types/editor/editor-command';
@@ -21,7 +23,20 @@ import { isNodeTypeKey } from '../../../model/registry';
 /** How many cells of the rows after the start are looked at before the diagonal. */
 const ROW_TRIES = 32;
 
-const upToGrid = (value: number) => Math.ceil(value / SNAP_STEP) * SNAP_STEP;
+function upToGrid(value: number) {
+  return Math.ceil(value / SNAP_STEP) * SNAP_STEP;
+}
+
+function placesBetween(from: number, to: number, axis: GridAxis): number[] {
+  const { origin, step } = axis;
+  const first = Math.ceil((from - origin) / step);
+  const last = Math.floor((to - origin) / step);
+
+  return Array.from(
+    { length: Math.max(last - first + 1, 0) },
+    (_, i) => origin + (first + i) * step,
+  );
+}
 
 /**
  * The cells of the grid of rows that fills `view`: columns one node wide and a grid step apart, rows
@@ -30,40 +45,61 @@ const upToGrid = (value: number) => Math.ceil(value / SNAP_STEP) * SNAP_STEP;
  * even one node, or does not hold `start`.
  */
 function rowCells(start: Point, typeKey: string, view: SheetRect) {
-  const colStep = upToGrid(NODE_WIDTH + SNAP_STEP);
+  const columnStep = upToGrid(NODE_WIDTH + SNAP_STEP);
   const rowStep = upToGrid(nodeHeight(typeKey) + SNAP_STEP);
-  const span = (from: number, to: number, at: number, step: number) => {
-    const first = Math.ceil((from - at) / step);
-    const last = Math.floor((to - at) / step);
 
-    return Array.from({ length: Math.max(last - first + 1, 0) }, (_, i) => at + (first + i) * step);
-  };
-
-  const xs = span(
+  const columns = placesBetween(
     Math.max(view.left + SNAP_STEP, -SHEET_LAST),
     Math.min(view.right - SNAP_STEP - NODE_WIDTH, SHEET_LAST),
-    start.x,
-    colStep,
+    { origin: start.x, step: columnStep },
   );
-  const ys = span(
+  const rows = placesBetween(
     Math.max(view.top + SNAP_STEP, -SHEET_LAST),
     Math.min(view.bottom - SNAP_STEP - nodeHeight(typeKey), SHEET_LAST),
-    start.y,
-    rowStep,
+    { origin: start.y, step: rowStep },
   );
-  const first = ys.indexOf(start.y) * xs.length + xs.indexOf(start.x);
+  const first = rows.indexOf(start.y) * columns.length + columns.indexOf(start.x);
 
-  return xs.length === 0 || ys.length === 0 || first < 0 ? null : { xs, ys, first };
+  return columns.length === 0 || rows.length === 0 || first < 0 ? null : { columns, rows, first };
 }
 
-const covers = (corner: Point, typeKey: string, nodes: ReturnType<typeof placedNodes>) =>
-  nodes.some(
-    (n) =>
-      corner.x < n.position.x + NODE_WIDTH &&
-      corner.x + NODE_WIDTH > n.position.x &&
-      corner.y < n.position.y + nodeHeight(n.typeKey) &&
-      corner.y + nodeHeight(typeKey) > n.position.y,
+function isOverlapping(corner: Point, typeKey: string, node: PlacedNode): boolean {
+  const isOverAcross =
+    corner.x < node.position.x + NODE_WIDTH && corner.x + NODE_WIDTH > node.position.x;
+
+  return (
+    isOverAcross &&
+    corner.y < node.position.y + nodeHeight(node.typeKey) &&
+    corner.y + nodeHeight(typeKey) > node.position.y
   );
+}
+
+/** The first free cell of the rows, from the cell of `start` on; null when the view holds none. */
+function freeRowCorner(search: RowSearch): Point | null {
+  const { start, typeKey, view, nodes, clear } = search;
+  const cells = rowCells(start, typeKey, view);
+
+  if (cells === null) {
+    return null;
+  }
+
+  const { columns, rows, first } = cells;
+
+  for (let step = 0; step <= ROW_TRIES; step++) {
+    const index = (first + step) % (columns.length * rows.length);
+    const cell = {
+      x: columns[index % columns.length] ?? start.x,
+      y: rows[Math.floor(index / columns.length)] ?? start.y,
+    };
+    const corner = step === 0 ? start : clampPoint(clear(cell));
+
+    if (!nodes.some((node) => isOverlapping(corner, typeKey, node))) {
+      return corner;
+    }
+  }
+
+  return null;
+}
 
 /**
  * The command that adds a node from the palette or the keyboard: centred on `center` (the middle of
@@ -98,23 +134,10 @@ export function addNodeCommand(
   if (view !== undefined) {
     // the rows are walked from where the first node goes
     const start = clampPoint(clear(asked));
-    const cells = rowCells(start, typeKey, view);
+    const rowCorner = freeRowCorner({ start, typeKey, view, nodes, clear });
 
-    if (cells !== null) {
-      const { xs, ys, first } = cells;
-
-      for (let step = 0; step <= ROW_TRIES; step++) {
-        const index = (first + step) % (xs.length * ys.length);
-        const cell = {
-          x: xs[index % xs.length] ?? start.x,
-          y: ys[Math.floor(index / xs.length)] ?? start.y,
-        };
-        const corner = step === 0 ? start : clampPoint(clear(cell));
-
-        if (!covers(corner, typeKey, nodes)) {
-          return newNodeCommand(newId(ID_PREFIX.node), typeKey, corner);
-        }
-      }
+    if (rowCorner !== null) {
+      return newNodeCommand(newId(ID_PREFIX.node), typeKey, rowCorner);
     }
   }
 

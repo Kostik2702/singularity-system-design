@@ -1,0 +1,125 @@
+import { useRef } from 'react';
+import { useCanvasApi, useClearPlacement } from '../../../../canvas';
+import type { SchemaBranchProps } from '../../../../common/types/features/editor/session-view';
+import { useTranslation } from '../../../../i18n';
+import { useAppContext } from '../../../app-context';
+import { EditorLayout } from '../editor-layout';
+import { FrameAlerts } from '../frame-alerts';
+import { useSessionCommands } from '../use-session-commands';
+import { InspectorPane } from './inspector-pane';
+import { SheetBottom } from './sheet-bottom';
+import { SheetCenter } from './sheet-center';
+import { SheetTopBar } from './sheet-top-bar';
+import { useBlurWhenBusy } from './use-blur-when-busy';
+import { useHistoryAnnouncement } from './use-history-announcement';
+import { useReturnFocus } from './use-return-focus';
+import { useSheetFacts } from './use-sheet-facts';
+import { useSheetLinks } from './use-sheet-links';
+import { useSheetShortcuts } from './use-sheet-shortcuts';
+
+export function SchemaBranch(props: SchemaBranchProps) {
+  const { model, session, active, returns, reversal, onExportOpen } = props;
+  const { t } = useTranslation();
+  const { openSettings } = useAppContext();
+  const { project, report, takeLater } = model;
+  // closed to the pointer and the keys: an operation runs and the press that began it is not being carried through
+  const isBusy = model.busy && !model.unlocked;
+  const { store } = session;
+  const facts = useSheetFacts(session, project);
+  const canvas = useCanvasApi();
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const stampRef = useRef<HTMLDListElement>(null);
+  const measureCorner = useClearPlacement(sheetRef, stampRef);
+
+  const commands = useSessionCommands({
+    session,
+    busy: isBusy,
+    report,
+    canvas,
+    sheetRef,
+    measureCorner,
+    reversal,
+  });
+  const { announcement, stepWithMessage } = useHistoryAnnouncement({ store, commands, t });
+
+  useSheetShortcuts({
+    isActive: active,
+    isBusy,
+    store,
+    canvas,
+    onStep: stepWithMessage,
+    onSave: commands.save,
+  });
+
+  useBlurWhenBusy(sheetRef, isBusy);
+
+  const openContracts = useSheetLinks({
+    canvas,
+    onEnterContracts: props.onEnterContracts,
+    addNode: commands.addNode,
+    addRef: props.addRef,
+    isModelBusy: model.busy,
+    takeLater,
+    sessionKey: session.key,
+  });
+
+  useReturnFocus(returns);
+
+  return (
+    <EditorLayout
+      // the top and the bottom go past the hidden wrapper of a sheet held under the contracts view: not drawn then
+      top={
+        <SheetTopBar
+          isActive={active}
+          model={model}
+          facts={facts}
+          isHistoryHeld={reversal.pending}
+          onStep={stepWithMessage}
+          onSave={commands.save}
+          onExportOpen={onExportOpen}
+          onOpenSettings={openSettings}
+        />
+      }
+      alerts={<FrameAlerts model={model} session={session} />}
+      center={
+        <SheetCenter
+          model={model}
+          sheetRef={sheetRef}
+          stampRef={stampRef}
+          isBusy={isBusy}
+          onCommandRejected={commands.onCommandRejected}
+          initialViewport={props.initialViewport}
+          facts={facts}
+        />
+      }
+      right={
+        <InspectorPane
+          store={store}
+          onUpdateNode={commands.updateNode}
+          onUpdateEdge={commands.updateEdge}
+          onResetBends={commands.resetBends}
+          onReverseEdge={commands.reverseEdge}
+          reversePending={commands.reversePending}
+          onDelete={commands.deleteTarget}
+          onSelect={commands.selectTarget}
+          onOpenContracts={openContracts}
+        />
+      }
+      rightInert={isBusy}
+      bottom={
+        <SheetBottom
+          isActive={active}
+          model={model}
+          session={session}
+          isAutosaveOn={props.autosave}
+          onToggleAutosave={props.onToggleAutosave}
+          facts={facts}
+          announcement={announcement?.text}
+          canvas={canvas}
+          isExportOpen={props.exportOpen}
+          onExportOpen={onExportOpen}
+        />
+      }
+    />
+  );
+}

@@ -1,12 +1,25 @@
-import type { RefObject, ComponentProps, ReactNode } from 'react';
+import type { TFunction } from 'i18next';
+import type {
+  ComponentProps,
+  Dispatch,
+  FocusEvent,
+  ReactNode,
+  RefObject,
+  SetStateAction,
+} from 'react';
 import type { Inspector } from '../../../../features/editor/inspector';
-import type { Viewport } from '../../canvas/canvas-api';
+import type { CanvasApi, Viewport } from '../../canvas/canvas-api';
+import type { Point } from '../../canvas/point';
 import type { EditorStore } from '../../editor/store';
+import type { PersistenceStatus } from '../../editor/persistence-status';
+import type { ModelError } from '../../../../model/ops';
 import type { ContractSelection } from '../../model/contracts/selection';
 import type { EditorSession } from './editor-session';
 import type { Session } from './project-session';
 import type { ReversalGate } from './session-commands';
 import type { DOC_PART } from '../../../constants/model/doc-part';
+import type { HISTORY_STEP } from '../../../constants/editor/history-step';
+import type { ValueOf } from '../../shared/value-of';
 
 export interface SessionViewProps {
   model: EditorSession;
@@ -69,4 +82,121 @@ export interface SchemaBranchProps extends SessionViewProps, SessionHost {
 export interface MaybeSessionViewProps extends Omit<SessionViewProps, 'session'> {
   session: Session | null;
   children?: ReactNode;
+}
+
+export interface SessionColumnProps {
+  model: EditorSession;
+  session: Session | null;
+  addRef: SessionHost['addRef'];
+  onBlurCapture(event: FocusEvent<HTMLDivElement>): void;
+  onFocusCapture(): void;
+}
+
+export interface ViewSwitchInput {
+  model: EditorSession;
+  session: Session;
+  onContracts: SessionHost['onContracts'];
+}
+
+export interface ViewExitContext {
+  readonly session: Session;
+  readonly onContracts: SessionHost['onContracts'];
+  /** The view as of now, ahead of the draw. */
+  readonly current: RefObject<EditorView>;
+  readonly setState: Dispatch<SetStateAction<ViewSwitchState>>;
+}
+
+export interface ViewEntryContext extends ViewExitContext {
+  readonly model: EditorSession;
+  /** The code of the view is on its way: a second press changes nothing. */
+  readonly isEntering: RefObject<boolean>;
+}
+
+export interface SheetPaneProps extends SessionViewProps, SessionHost {
+  switchState: ViewSwitchState;
+  onEnterContracts: SchemaBranchProps['onEnterContracts'];
+  reversal: ReversalGate;
+}
+
+export interface ContractsPaneProps extends SessionViewProps, SessionHost {
+  view: EditorView;
+  /** The view failed to draw. */
+  onFailed(): void;
+  onSelectionChange(next: ContractSelection): void;
+  onExit(): void;
+  reversal: ReversalGate;
+}
+
+export type HistoryStep = ValueOf<typeof HISTORY_STEP>;
+
+export interface HistoryAnnouncementInput {
+  store: EditorStore;
+  /** Each says whether the step was made. */
+  commands: Record<HistoryStep, () => boolean>;
+  t: TFunction;
+}
+
+export interface SheetShortcutsInput {
+  isActive: boolean;
+  isBusy: boolean;
+  store: EditorStore;
+  canvas: CanvasApi;
+  onStep(step: HistoryStep): void;
+  onSave(): void;
+}
+
+export interface SheetLinksInput {
+  canvas: CanvasApi;
+  onEnterContracts: SchemaBranchProps['onEnterContracts'];
+  addNode(type: string, at?: Point): void;
+  addRef: SessionHost['addRef'];
+  isModelBusy: EditorSession['busy'];
+  takeLater: EditorSession['takeLater'];
+  sessionKey: number;
+}
+
+/** What the screen reads about the open sheet to draw around it. */
+export interface SheetFacts {
+  nodeCount: number;
+  edgeCount: number;
+  canUndo: boolean;
+  canRedo: boolean;
+  saveState: PersistenceStatus;
+  /** The place of the open schema in the list of the project. */
+  entryIndex: number;
+  schemaName: string;
+}
+
+export interface SheetTopBarProps {
+  isActive: boolean;
+  model: EditorSession;
+  facts: SheetFacts;
+  isHistoryHeld: boolean;
+  onStep(step: HistoryStep): void;
+  onSave(): void;
+  onExportOpen(isOpen: boolean): void;
+  onOpenSettings(): void;
+}
+
+export interface SheetCenterProps {
+  model: EditorSession;
+  sheetRef: RefObject<HTMLDivElement | null>;
+  stampRef: RefObject<HTMLDListElement | null>;
+  isBusy: boolean;
+  onCommandRejected(error: ModelError): void;
+  initialViewport: Viewport | undefined;
+  facts: SheetFacts;
+}
+
+export interface SheetBottomProps {
+  isActive: boolean;
+  model: EditorSession;
+  session: Session;
+  isAutosaveOn: boolean;
+  onToggleAutosave(): void;
+  facts: SheetFacts;
+  announcement: string | undefined;
+  canvas: CanvasApi;
+  isExportOpen: boolean;
+  onExportOpen(isOpen: boolean): void;
 }

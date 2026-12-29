@@ -1,42 +1,23 @@
 import type { TFunction } from 'i18next';
 import { Fragment, type ReactNode } from 'react';
 import type { TrailItem } from '../../../common/types/features/contracts/contracts-screen';
-import type { TopBarProps } from '../../../common/types/features/editor/top-bar';
-import { SHORTCUT_ACTION } from '../../../common/constants/features/shortcut-action';
+import type {
+  ScreenHeadingNames,
+  TopBarProps,
+} from '../../../common/types/features/editor/top-bar';
 import { useTranslation } from '../../../i18n';
 import { Button } from '../../../ui/components/button';
 import { Icon } from '../../../ui/components/icon';
 import { IconButton } from '../../../ui/components/icon-button';
 import { Tooltip } from '../../../ui/components/tooltip';
-import { ariaKeyShortcuts, withShortcut } from '../screen/shortcut-label';
+import { SchemaActions } from './schema-actions';
+import { TrailCrumb } from './trail-crumb';
 import { useBackButtonFocus } from './use-back-button-focus';
 
-/**
- * What the undo or the redo button gets from the state of the history. Off for any reason (no step, a hint of
- * FR-84, a held history) is `aria-disabled`, never `disabled`: the button keeps the focus.
- */
-function historyButton(
-  canStep: boolean,
-  hint: string | undefined,
-  held: boolean | undefined,
-  onStep: () => void,
-) {
-  const off = !canStep || hint !== undefined || held === true;
-
-  return {
-    'aria-disabled': off ? true : undefined,
-    'aria-description': hint,
-    onClick: off ? undefined : onStep,
-  };
-}
-
 /** The hidden heading: the open section of the contracts, else the schema, else the project alone. */
-function screenHeading(
-  t: TFunction,
-  projectName: string,
-  schemaName: string | undefined,
-  trail: readonly TrailItem[],
-): string {
+function screenHeading(t: TFunction, names: ScreenHeadingNames): string {
+  const { projectName, schemaName, trail } = names;
+
   if (schemaName === undefined) {
     return projectName;
   }
@@ -78,25 +59,7 @@ function breadcrumbs(
           <span aria-hidden="true" className="text-faint">
             /
           </span>
-          {item.onActivate === undefined ? (
-            <span
-              className={`min-w-0 truncate font-semibold${item.mono ? ' font-mono' : ''}`}
-              title={item.label}
-              aria-current={i === trail.length - 1 ? 'page' : undefined}
-            >
-              {item.label}
-            </span>
-          ) : (
-            <Button
-              variant="quiet"
-              className="min-w-0 shrink! font-semibold"
-              onClick={item.onActivate}
-            >
-              <span className="min-w-0 truncate" title={item.label}>
-                {item.label}
-              </span>
-            </Button>
-          )}
+          <TrailCrumb item={item} isCurrent={i === trail.length - 1} />
         </Fragment>
       ))}
     </nav>
@@ -114,7 +77,9 @@ export function TopBar(props: TopBarProps) {
   return (
     <header className="flex min-h-11 items-center gap-3 border-b border-border bg-panel px-3 py-1 text-body text-text">
       {projectName || props.schemaName !== undefined ? (
-        <h1 className="sr-only">{screenHeading(t, projectName, props.schemaName, trail)}</h1>
+        <h1 className="sr-only">
+          {screenHeading(t, { projectName, schemaName: props.schemaName, trail })}
+        </h1>
       ) : null}
       <Tooltip content={t('common.backToProjects')}>
         <Button
@@ -135,51 +100,7 @@ export function TopBar(props: TopBarProps) {
       </Tooltip>
       {crumbs}
       <div className="flex-1" />
-      {props.schemaName === undefined ? null : (
-        <>
-          <Tooltip
-            content={props.undoHint ?? withShortcut(t('editor.topBar.undo'), SHORTCUT_ACTION.undo)}
-          >
-            <IconButton
-              icon="undo"
-              aria-label={t('editor.topBar.undo')}
-              aria-keyshortcuts={ariaKeyShortcuts(SHORTCUT_ACTION.undo)}
-              data-testid="btn-undo"
-              {...historyButton(props.canUndo, props.undoHint, props.historyHeld, props.onUndo)}
-            />
-          </Tooltip>
-          <Tooltip
-            content={props.redoHint ?? withShortcut(t('editor.topBar.redo'), SHORTCUT_ACTION.redo)}
-          >
-            <IconButton
-              icon="redo"
-              aria-label={t('editor.topBar.redo')}
-              aria-keyshortcuts={ariaKeyShortcuts(SHORTCUT_ACTION.redo)}
-              data-testid="btn-redo"
-              {...historyButton(props.canRedo, props.redoHint, props.historyHeld, props.onRedo)}
-            />
-          </Tooltip>
-          <Tooltip content={withShortcut(t('common.save'), SHORTCUT_ACTION.save)}>
-            <Button
-              data-testid="btn-save"
-              aria-keyshortcuts={ariaKeyShortcuts(SHORTCUT_ACTION.save)}
-              onClick={props.onSave}
-            >
-              <Icon name="save" />
-              {t('common.save')}
-            </Button>
-          </Tooltip>
-          <Button
-            variant="primary"
-            className="font-semibold"
-            data-testid="btn-export"
-            onClick={props.onExport}
-          >
-            <Icon name="export" />
-            {t('editor.topBar.export')}
-          </Button>
-        </>
-      )}
+      <SchemaActions {...props} />
       <Tooltip content={t('settings.title')}>
         <IconButton
           icon="settings"

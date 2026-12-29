@@ -29,3 +29,22 @@ export interface TopBarProjectProps {
   /** Название проекта ведёт к списку проектов. */
   onBack(): void;
 }
+
+export interface ScreenHeadingNames {
+  projectName: string;
+  schemaName: string | undefined;
+  trail: readonly TrailItem[];
+}
+
+export interface TrailCrumbProps {
+  item: TrailItem;
+  /** The last part of the path: where the user is. */
+  isCurrent: boolean;
+}
+
+export interface HistoryButtonState {
+  canStep: boolean;
+  hint: string | undefined;
+  isHeld: boolean | undefined;
+  onStep(): void;
+}

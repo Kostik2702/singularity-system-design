@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { isOverlayOpen } from '../../../canvas';
-import type { ShortcutAction } from '../../../common/types/features/editor/shortcuts';
+import type { ShortcutAction, ZoomAction } from '../../../common/types/features/editor/shortcuts';
 import { SHORTCUT_ACTION } from '../../../common/constants/features/shortcut-action';
 import { DOM_EVENT } from '../../../common/constants/shared/dom-event';
 
@@ -38,13 +38,7 @@ function letterOf(event: KeyboardEvent): string | null {
  * The physical key first (a layout with other letters says something else in `key`); the sign as well,
  * for a layout that has it on another key (German `+`).
  */
-function zoomKeyOf(
-  event: KeyboardEvent,
-):
-  | typeof SHORTCUT_ACTION.zoomIn
-  | typeof SHORTCUT_ACTION.zoomOut
-  | typeof SHORTCUT_ACTION.zoomReset
-  | null {
+function zoomKeyOf(event: KeyboardEvent): ZoomAction | null {
   if (event.code === 'Equal' || event.code === 'NumpadAdd') {
     return SHORTCUT_ACTION.zoomIn;
   }
@@ -72,13 +66,7 @@ function zoomKeyOf(
  * Ctrl/Cmd with =, +, − or 0: the keys of the page's own zoom, whatever the focus is on. Shift is part
  * of '+' on many layouts, but not of the others.
  */
-function zoomActionOf(
-  event: KeyboardEvent,
-):
-  | typeof SHORTCUT_ACTION.zoomIn
-  | typeof SHORTCUT_ACTION.zoomOut
-  | typeof SHORTCUT_ACTION.zoomReset
-  | null {
+function zoomActionOf(event: KeyboardEvent): ZoomAction | null {
   if (event.altKey || !(event.ctrlKey || event.metaKey)) {
     return null;
   }
@@ -110,37 +98,23 @@ function nativeHistoryUnderOverlay(event: KeyboardEvent): boolean {
   return !isEditable(event.target) && isOverlayOpen();
 }
 
-/**
- * Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z and Ctrl+Y redo, Ctrl/Cmd+S save, Ctrl/Cmd+A select all,
- * Ctrl/Cmd+= / − / 0 zoom, Shift+1 fit. Save is always the editor's, in a field too; everything else
- * is left to the system while the focus is in a field, and does not touch the sheet under a modal window.
- */
-export function shortcutFor(event: KeyboardEvent): ShortcutAction | null {
-  if (event.altKey) {
+/** A field has the keys, or a modal window covers the sheet. */
+function isSheetOutOfReach(event: KeyboardEvent): boolean {
+  return isEditable(event.target) || isOverlayOpen();
+}
+
+/** Without Ctrl/Cmd there is one shortcut: Shift+1 fit. */
+function plainShortcutFor(event: KeyboardEvent): ShortcutAction | null {
+  const isFit = event.shiftKey && event.code === 'Digit1';
+
+  if (!isFit || isSheetOutOfReach(event)) {
     return null;
   }
 
-  const withCommandKey = event.ctrlKey || event.metaKey;
-  const letter = withCommandKey ? letterOf(event) : null;
+  return SHORTCUT_ACTION.zoomFit;
+}
 
-  if (letter === 's') {
-    return event.shiftKey ? null : SHORTCUT_ACTION.save;
-  }
-
-  const isFit = !withCommandKey && event.shiftKey && event.code === 'Digit1';
-
-  if (!withCommandKey && !isFit) {
-    return null;
-  }
-
-  if (isEditable(event.target) || isOverlayOpen()) {
-    return null;
-  }
-
-  if (isFit) {
-    return SHORTCUT_ACTION.zoomFit;
-  }
-
+function letterShortcutFor(event: KeyboardEvent, letter: string): ShortcutAction | null {
   if (letter === 'z') {
     return event.shiftKey ? SHORTCUT_ACTION.redo : SHORTCUT_ACTION.undo;
   }
@@ -154,11 +128,36 @@ export function shortcutFor(event: KeyboardEvent): ShortcutAction | null {
     return event.shiftKey ? null : SHORTCUT_ACTION.selectAll;
   }
 
-  if (letter !== null) {
+  return null;
+}
+
+function commandShortcutFor(event: KeyboardEvent): ShortcutAction | null {
+  const letter = letterOf(event);
+
+  if (letter === 's') {
+    return event.shiftKey ? null : SHORTCUT_ACTION.save;
+  }
+
+  if (isSheetOutOfReach(event)) {
     return null;
   }
 
-  return zoomActionOf(event);
+  return letter === null ? zoomActionOf(event) : letterShortcutFor(event, letter);
+}
+
+/**
+ * Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z and Ctrl+Y redo, Ctrl/Cmd+S save, Ctrl/Cmd+A select all,
+ * Ctrl/Cmd+= / − / 0 zoom, Shift+1 fit. Save is always the editor's, in a field too; everything else
+ * is left to the system while the focus is in a field, and does not touch the sheet under a modal window.
+ */
+export function shortcutFor(event: KeyboardEvent): ShortcutAction | null {
+  if (event.altKey) {
+    return null;
+  }
+
+  const hasCommandKey = event.ctrlKey || event.metaKey;
+
+  return hasCommandKey ? commandShortcutFor(event) : plainShortcutFor(event);
 }
 
 /**

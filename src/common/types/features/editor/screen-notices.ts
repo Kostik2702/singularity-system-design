@@ -27,6 +27,24 @@ export type EditorNotice =
   | ReverseNewerVersionNotice
   | ReverseUnknownFormNotice;
 
+/** A notice whose text needs no data. */
+export type PlainNotice =
+  | UnsavedNotice
+  | SettingsFailureNotice
+  | ViewFailedNotice
+  | ReverseNewerVersionNotice
+  | ReverseUnknownFormNotice;
+
+/** A notice about the contracts file. */
+export type ContractsNotice =
+  ContractsAsideNotice | ContractsStartedOverNotice | ReverseBlockedNotice;
+
+/** A notice about an edit of the sheet, or about what its opening left out. */
+export type EditNotice = RejectedEditNotice | OpeningRemovalNotice | DuplicateEdgeNotice;
+
+/** A notice about an operation on a schema of the project. */
+export type SchemaNotice = DeletedFileKeptNotice | LoadFailureNotice | OperationFailureNotice;
+
 export interface UnsavedNotice {
   kind: typeof NOTICE_KIND.unsaved;
 }

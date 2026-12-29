@@ -1,4 +1,6 @@
 import type { RefObject } from 'react';
+import type { EditorCommand } from '../../editor/editor-command';
+import type { EditorStore } from '../../editor/store';
 import type { CanvasApi } from '../../canvas/canvas-api';
 import type { NodeCornerAt } from '../../canvas/keep-clear';
 import type { EditorSession } from './editor-session';
@@ -26,4 +28,33 @@ export interface SessionCommandsInput {
   measureCorner: () => NodeCornerAt;
   /** The gate of the session; without one the hook keeps its own, which lasts only as long as the hook. */
   reversal?: ReversalGate;
+}
+
+export type ReverseEdgeHookInput = Pick<SessionCommandsInput, 'session' | 'report' | 'reversal'>;
+
+export interface ReverseEdgeContext {
+  readonly store: EditorStore;
+  readonly session: Session;
+  readonly report: EditorSession['report'];
+  readonly isHeld: ReversalGate['isHeld'];
+  readonly hold: ReversalGate['hold'];
+  /** False once the sheet is gone: its notice would be a stranger's. */
+  readonly isMounted: RefObject<boolean>;
+}
+
+/** Sends a command to the sheet; false: it was refused, and the refusal is told. */
+export type CommandSender = (command: EditorCommand) => boolean;
+
+export interface AddNodeContext extends Pick<
+  SessionCommandsInput,
+  'busy' | 'canvas' | 'sheetRef' | 'measureCorner'
+> {
+  store: EditorStore;
+  send: CommandSender;
+}
+
+export interface InspectorCommandsInput {
+  store: EditorStore;
+  send: CommandSender;
+  report: EditorSession['report'];
 }

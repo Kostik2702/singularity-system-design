@@ -1,6 +1,15 @@
 import type { TFunction } from 'i18next';
 import type { ContractsBlock, ContractsCorruptReason } from '../../../common/types/editor/store';
-import type { EditorNotice } from '../../../common/types/features/editor/screen-notices';
+import type {
+  ContractsAsideNotice,
+  ContractsNotice,
+  ContractsStartedOverNotice,
+  EditNotice,
+  EditorNotice,
+  PlainNotice,
+  RejectedEditNotice,
+  SchemaNotice,
+} from '../../../common/types/features/editor/screen-notices';
 import type { Project, ProjectError } from '../../../common/types/storage/project';
 import { NOTICE_KIND } from '../../../common/constants/features/notice-kind';
 import { PROJECT_ERROR_PHASE } from '../../../common/constants/features/project-error-phase';
@@ -16,56 +25,89 @@ import { errorReason, ProjectOpError, projectErrorText } from '../../app-context
 // tests/storage imports the class from here
 export { ProjectOpError };
 
-export function noticeText(t: TFunction, notice: EditorNotice): string {
+const PLAIN_TEXT_KEYS = {
+  [NOTICE_KIND.unsaved]: 'editor.screen.alerts.unsaved',
+  [NOTICE_KIND.settings]: 'editor.screen.alerts.settings',
+  [NOTICE_KIND.viewFailed]: 'app.error.title',
+  [NOTICE_KIND.reverseNewerVersion]: 'editor.screen.alerts.reverseNewerVersion',
+  [NOTICE_KIND.reverseUnknownForm]: 'editor.screen.alerts.reverseUnknownForm',
+} as const satisfies Record<PlainNotice['kind'], string>;
+
+const EDIT_NOTICE_KINDS: Record<EditNotice['kind'], true> = {
+  [NOTICE_KIND.rejected]: true,
+  [NOTICE_KIND.noteEdgesDropped]: true,
+  [NOTICE_KIND.orphanLayout]: true,
+  [NOTICE_KIND.duplicateEdge]: true,
+  [NOTICE_KIND.duplicateEdgeRetyped]: true,
+};
+
+function isPlainNotice(notice: EditorNotice): notice is PlainNotice {
+  return Object.hasOwn(PLAIN_TEXT_KEYS, notice.kind);
+}
+
+function isContractsNotice(notice: EditorNotice): notice is ContractsNotice {
+  return (
+    notice.kind === NOTICE_KIND.contractsAside ||
+    notice.kind === NOTICE_KIND.contractsStartedOver ||
+    notice.kind === NOTICE_KIND.reverseBlocked
+  );
+}
+
+function isEditNotice(notice: EditorNotice): notice is EditNotice {
+  return Object.hasOwn(EDIT_NOTICE_KINDS, notice.kind);
+}
+
+function rejectedText(t: TFunction, notice: RejectedEditNotice): string {
+  const { code } = notice.error;
+
+  if (code === MODEL_OP_ERROR.emptyName) {
+    return t('editor.screen.alerts.rejectedEmptyName');
+  }
+
+  if (code === MODEL_OP_ERROR.noteEdge) {
+    return t('editor.screen.alerts.rejectedNoteEdge');
+  }
+
+  return t('editor.screen.alerts.rejected');
+}
+
+function contractsAsideText(t: TFunction, notice: ContractsAsideNotice): string {
+  const { path, dropped, other } = notice;
+
+  if (other === SCHEMA_OWNER.unknown) {
+    return t('editor.screen.alerts.contractsAsideOther', { path });
+  }
+
+  if (other) {
+    return t('editor.screen.alerts.contractsAsideOwner', { path, ...other });
+  }
+
+  return t(`editor.screen.alerts.${dropped ? 'contractsAsideDropped' : 'contractsAside'}`, {
+    path,
+  });
+}
+
+function startedOverText(t: TFunction, notice: ContractsStartedOverNotice): string {
+  const { path, other } = notice;
+
+  return other
+    ? t('editor.screen.alerts.contractsStartedOverOwner', { path, ...other })
+    : t('editor.screen.alerts.contractsStartedOver', { path });
+}
+
+function contractsNoticeText(t: TFunction, notice: ContractsNotice): string {
   switch (notice.kind) {
-    case NOTICE_KIND.unsaved:
-      return t('editor.screen.alerts.unsaved');
-    case NOTICE_KIND.settings:
-      return t('editor.screen.alerts.settings');
-    case NOTICE_KIND.viewFailed:
-      return t('app.error.title');
-    case NOTICE_KIND.load:
-      return `${t('editor.screen.alerts.load', { name: notice.name })} ${projectErrorText(t, notice.error, PROJECT_ERROR_PHASE.read)}`;
-    case NOTICE_KIND.create:
-    case NOTICE_KIND.rename:
-    case NOTICE_KIND.delete:
-      return `${t(`editor.screen.alerts.${notice.kind}`)} ${projectErrorText(t, notice.error, PROJECT_ERROR_PHASE.write)}`;
-    case NOTICE_KIND.deletedFileKept: {
-      const { name, path, owner, file } = notice;
-
-      return t('editor.screen.alerts.deletedFileKept', { name, path, owner, file });
-    }
-
-    case NOTICE_KIND.contractsAside: {
-      const { path, dropped, other } = notice;
-
-      if (other === SCHEMA_OWNER.unknown) {
-        return t('editor.screen.alerts.contractsAsideOther', { path });
-      }
-
-      if (other) {
-        return t('editor.screen.alerts.contractsAsideOwner', { path, ...other });
-      }
-
-      return t(`editor.screen.alerts.${dropped ? 'contractsAsideDropped' : 'contractsAside'}`, {
-        path,
-      });
-    }
-
-    case NOTICE_KIND.contractsStartedOver: {
-      const { path, other } = notice;
-
-      return other
-        ? t('editor.screen.alerts.contractsStartedOverOwner', { path, ...other })
-        : t('editor.screen.alerts.contractsStartedOver', { path });
-    }
-
+    case NOTICE_KIND.contractsAside:
+      return contractsAsideText(t, notice);
+    case NOTICE_KIND.contractsStartedOver:
+      return startedOverText(t, notice);
     case NOTICE_KIND.reverseBlocked:
       return t('editor.screen.alerts.reverseBlocked', { path: notice.path });
-    case NOTICE_KIND.reverseNewerVersion:
-      return t('editor.screen.alerts.reverseNewerVersion');
-    case NOTICE_KIND.reverseUnknownForm:
-      return t('editor.screen.alerts.reverseUnknownForm');
+  }
+}
+
+function editNoticeText(t: TFunction, notice: EditNotice): string {
+  switch (notice.kind) {
     case NOTICE_KIND.noteEdgesDropped:
     case NOTICE_KIND.orphanLayout:
       return t(`editor.screen.alerts.${notice.kind}`, { count: notice.count });
@@ -77,15 +119,40 @@ export function noticeText(t: TFunction, notice: EditorNotice): string {
         type: notice.type,
       });
     case NOTICE_KIND.rejected:
-      switch (notice.error.code) {
-        case MODEL_OP_ERROR.emptyName:
-          return t('editor.screen.alerts.rejectedEmptyName');
-        case MODEL_OP_ERROR.noteEdge:
-          return t('editor.screen.alerts.rejectedNoteEdge');
-        default:
-          return t('editor.screen.alerts.rejected');
-      }
+      return rejectedText(t, notice);
   }
+}
+
+function schemaNoticeText(t: TFunction, notice: SchemaNotice): string {
+  switch (notice.kind) {
+    case NOTICE_KIND.load:
+      return `${t('editor.screen.alerts.load', { name: notice.name })} ${projectErrorText(t, notice.error, PROJECT_ERROR_PHASE.read)}`;
+    case NOTICE_KIND.create:
+    case NOTICE_KIND.rename:
+    case NOTICE_KIND.delete:
+      return `${t(`editor.screen.alerts.${notice.kind}`)} ${projectErrorText(t, notice.error, PROJECT_ERROR_PHASE.write)}`;
+    case NOTICE_KIND.deletedFileKept: {
+      const { name, path, owner, file } = notice;
+
+      return t('editor.screen.alerts.deletedFileKept', { name, path, owner, file });
+    }
+  }
+}
+
+export function noticeText(t: TFunction, notice: EditorNotice): string {
+  if (isPlainNotice(notice)) {
+    return t(PLAIN_TEXT_KEYS[notice.kind]);
+  }
+
+  if (isContractsNotice(notice)) {
+    return contractsNoticeText(t, notice);
+  }
+
+  if (isEditNotice(notice)) {
+    return editNoticeText(t, notice);
+  }
+
+  return schemaNoticeText(t, notice);
 }
 
 /** The text for a failed write of the schema (status `error` of the persistence). */
@@ -108,48 +175,66 @@ function corruptReasonOf(
   return { kind: CONTRACTS_CORRUPT_REASON.shape, at: first.path ?? '' };
 }
 
+function corruptBlockOf(error: ProjectError): ContractsBlock {
+  const first = error.formatErrors?.[0];
+  const reason = first === undefined ? undefined : corruptReasonOf(first);
+
+  return reason === undefined
+    ? { code: CONTRACTS_READ_FAILURE.corrupt, path: error.path }
+    : { code: CONTRACTS_READ_FAILURE.corrupt, path: error.path, reason };
+}
+
+function conflictOwnerOf(error: ProjectError, project: Project) {
+  // an error without the id: the name is the only key, and it is not unique
+  const entries = project.manifest.schemas;
+
+  return error.ownerId === undefined
+    ? entries.find((entry) => entry.name === error.ownerName)
+    : entries.find((entry) => entry.id === error.ownerId);
+}
+
+function conflictBlockOf(error: ProjectError, project: Project): ContractsBlock {
+  const owner = conflictOwnerOf(error, project);
+  const conflict = {
+    code: CONTRACTS_READ_FAILURE.conflict,
+    path: error.path,
+    ownerId: error.ownerId ?? owner?.id ?? error.ownerName ?? '',
+  } as const;
+  // a shared contracts file gets its own text, which names the schema file of the owner; none found - the old text
+  const ownerFile = error.ownerFile ?? owner?.file;
+
+  return error.clash === DOC_PART.contracts && ownerFile !== undefined
+    ? { ...conflict, clash: DOC_PART.contracts, ownerFile }
+    : conflict;
+}
+
+function ioBlockOf(error: ProjectError): ContractsBlock {
+  const block = { code: CONTRACTS_READ_FAILURE.io, path: error.path } as const;
+
+  if (error.code === PROJECT_ERROR.schemaNotFound || error.code === PROJECT_ERROR.unsafePath) {
+    return { ...block, detail: error.code };
+  }
+
+  return block;
+}
+
 /**
  * The reason the contracts view is blocked for a failed `loadContracts` (3.2.9, К-17). `schema_not_found` and
  * `unsafe_path` are `io` with the code in `detail`; so is every other failure that is not a format one.
  * `project` is the one the read was made with: it names the schema that holds the path of a `conflict`.
  */
 export function contractsBlockOf(error: ProjectError, project: Project): ContractsBlock {
-  switch (error.code) {
-    case PROJECT_ERROR.contractsPathConflict: {
-      // an error without the id: the name is the only key, and it is not unique
-      const entries = project.manifest.schemas;
-      const owner =
-        error.ownerId === undefined
-          ? entries.find((entry) => entry.name === error.ownerName)
-          : entries.find((entry) => entry.id === error.ownerId);
-      const conflict = {
-        code: CONTRACTS_READ_FAILURE.conflict,
-        path: error.path,
-        ownerId: error.ownerId ?? owner?.id ?? error.ownerName ?? '',
-      } as const;
-      // a shared contracts file gets its own text, which names the schema file of the owner; none found - the old text
-      const ownerFile = error.ownerFile ?? owner?.file;
-
-      return error.clash === DOC_PART.contracts && ownerFile !== undefined
-        ? { ...conflict, clash: DOC_PART.contracts, ownerFile }
-        : conflict;
-    }
-
-    case PROJECT_ERROR.corrupt: {
-      const first = error.formatErrors?.[0];
-      const reason = first === undefined ? undefined : corruptReasonOf(first);
-
-      return reason === undefined
-        ? { code: CONTRACTS_READ_FAILURE.corrupt, path: error.path }
-        : { code: CONTRACTS_READ_FAILURE.corrupt, path: error.path, reason };
-    }
-
-    case PROJECT_ERROR.newerVersion:
-      return { code: CONTRACTS_READ_FAILURE.newerVersion, path: error.path };
-    case PROJECT_ERROR.schemaNotFound:
-    case PROJECT_ERROR.unsafePath:
-      return { code: CONTRACTS_READ_FAILURE.io, path: error.path, detail: error.code };
-    default:
-      return { code: CONTRACTS_READ_FAILURE.io, path: error.path };
+  if (error.code === PROJECT_ERROR.contractsPathConflict) {
+    return conflictBlockOf(error, project);
   }
+
+  if (error.code === PROJECT_ERROR.corrupt) {
+    return corruptBlockOf(error);
+  }
+
+  if (error.code === PROJECT_ERROR.newerVersion) {
+    return { code: CONTRACTS_READ_FAILURE.newerVersion, path: error.path };
+  }
+
+  return ioBlockOf(error);
 }
