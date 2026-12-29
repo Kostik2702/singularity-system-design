@@ -36,3 +36,15 @@ describe('наконечники шапки сторон в forced-colors (SSD-9
     expect(classes).toContain(toLeft);
   });
 });
+
+describe('the line of the link in the head of the sides', () => {
+  it.each([
+    ['async', true],
+    ['http', false],
+    ['websocket', false],
+  ])('of the %s link is dashed: %s', (type, isDashed) => {
+    const classes = lineOf(type);
+
+    expect(classes.includes('border-dashed')).toBe(isDashed);
+  });
+});
