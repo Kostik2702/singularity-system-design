@@ -35,6 +35,14 @@ export interface DialogFocus {
   returnToOpener(event: Event): void;
 }
 
+/** What a window is drawn from, with a portal or in place. */
+export interface DialogWindowParts {
+  /** The classes of the panel. */
+  panel: string;
+  content: ReactNode;
+  ids: DialogIds;
+}
+
 /** id заголовка и описания окна, на которые оно ссылается. */
 export interface DialogIds {
   titleId: string;

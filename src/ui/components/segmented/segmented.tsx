@@ -19,17 +19,19 @@ export function SegmentedControl<V extends string = string>({
   className,
   ...rest
 }: SegmentedControlProps<V>) {
+  function handleValueChange(value: string) {
+    // Radix gives a plain string; the option with that value carries the narrowed type
+    const chosen = options.find((option) => option.value === value);
+
+    if (chosen) {
+      onValueChange?.(chosen.value);
+    }
+  }
+
   return (
     <RadixRadioGroup.Root
       {...rest}
-      onValueChange={(value) => {
-        // Radix gives a plain string; the option with that value carries the narrowed type
-        const chosen = options.find((option) => option.value === value);
-
-        if (chosen) {
-          onValueChange?.(chosen.value);
-        }
-      }}
+      onValueChange={handleValueChange}
       className={cx(
         'inline-flex gap-0.5 rounded-md border border-control bg-field p-0.5 data-preview-hover:border-edge data-preview-focus:outline-2 data-preview-focus:outline-offset-1 data-preview-focus:outline-accent',
         className,

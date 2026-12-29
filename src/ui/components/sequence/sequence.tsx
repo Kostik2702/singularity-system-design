@@ -1,6 +1,8 @@
 import type { CSSProperties } from 'react';
-import type { SequenceProps } from '../../../common/types/ui/sequence';
+import type { SequenceLane, SequenceProps } from '../../../common/types/ui/sequence';
 import { cx } from '../styles';
+
+const GRID_CLASS = 'grid [grid-template-columns:var(--cols)]';
 
 /** Лишний столбец-промежуток между дорожками: ширина дорожки --lw, между ними резиновые столбцы. */
 function columns(count: number): string {
@@ -15,6 +17,35 @@ const lineRight =
 const lineLeft =
   'after:left-[-1px] after:border-r-[8px] after:border-r-edge forced-colors:after:[clip-path:polygon(100%_0,0_50%,100%_100%)]';
 
+/** The heads of the lanes in the full mode, and behind the whole scheme their lifelines. */
+// not a component: the scheme is drawn on each key press of the editor, and its renders are counted
+function fullLanes(lanes: SequenceLane[]) {
+  return (
+    <>
+      <div aria-hidden="true" className={cx(GRID_CLASS, 'pointer-events-none absolute inset-0')}>
+        {lanes.map((lane, index) => (
+          <i
+            key={lane.key}
+            style={{ gridColumn: 2 * index + 1 }}
+            className="row-start-1 w-0 justify-self-center border-l border-dashed border-border"
+          />
+        ))}
+      </div>
+      <div className={cx(GRID_CLASS, 'relative mb-1.5')}>
+        {lanes.map((lane, index) => (
+          <div
+            key={lane.key}
+            style={{ gridColumn: 2 * index + 1 }}
+            className="flex flex-col items-center gap-1 bg-panel pb-1 text-center"
+          >
+            {lane.head}
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
 /**
  * Схема взаимодействия на CSS-сетке (без SVG и React Flow): дорожки и стрелки-шаги с подписью.
  * Стороны и шаги приходят снаружи, домена здесь нет. Слияние и «+N» - забота вызывающего.
@@ -25,37 +56,13 @@ export function Sequence({ lanes, steps, mode = 'full', label, className }: Sequ
     '--cols': columns(lanes.length),
     '--lw': full ? '160px' : '0px',
   } as CSSProperties;
-  const grid = 'grid [grid-template-columns:var(--cols)]';
 
   return (
     <div data-mode={mode} style={style} className={cx('relative', className)}>
-      {full ? (
-        <div aria-hidden="true" className={cx(grid, 'pointer-events-none absolute inset-0')}>
-          {lanes.map((lane, index) => (
-            <i
-              key={lane.key}
-              style={{ gridColumn: 2 * index + 1 }}
-              className="row-start-1 w-0 justify-self-center border-l border-dashed border-border"
-            />
-          ))}
-        </div>
-      ) : null}
-      {full ? (
-        <div className={cx(grid, 'relative mb-1.5')}>
-          {lanes.map((lane, index) => (
-            <div
-              key={lane.key}
-              style={{ gridColumn: 2 * index + 1 }}
-              className="flex flex-col items-center gap-1 bg-panel pb-1 text-center"
-            >
-              {lane.head}
-            </div>
-          ))}
-        </div>
-      ) : null}
+      {full ? fullLanes(lanes) : null}
       <ol
         aria-label={label}
-        className={cx(grid, 'relative m-0 list-none p-0', full ? 'gap-y-2.5' : 'gap-y-0.5')}
+        className={cx(GRID_CLASS, 'relative m-0 list-none p-0', full ? 'gap-y-2.5' : 'gap-y-0.5')}
       >
         {steps.map((step, row) => {
           const lo = Math.min(step.from, step.to);

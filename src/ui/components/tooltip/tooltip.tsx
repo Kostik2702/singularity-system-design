@@ -1,5 +1,5 @@
 import * as RadixTooltip from '@radix-ui/react-tooltip';
-import { useEffect } from 'react';
+import { useEffect, type FocusEvent } from 'react';
 import type { TooltipProps } from '../../../common/types/ui/tooltip';
 import { DOM_EVENT } from '../../../common/constants/shared/dom-event';
 import { KEYBOARD_KEY } from '../../../common/constants/shared/keyboard-key';
@@ -17,14 +17,21 @@ function trackTab() {
   }
 
   tracking = true;
-  document.addEventListener(
-    DOM_EVENT.keydown,
-    (e) => (tabbedIn = e.key === KEYBOARD_KEY.tab),
-    true,
-  );
-  document.addEventListener(DOM_EVENT.keyup, () => (tabbedIn = false), true);
-  document.addEventListener(DOM_EVENT.pointerdown, () => (tabbedIn = false), true);
+  document.addEventListener(DOM_EVENT.keydown, noteKey, true);
+  document.addEventListener(DOM_EVENT.keyup, forgetTab, true);
+  document.addEventListener(DOM_EVENT.pointerdown, forgetTab, true);
 }
+
+function noteKey(event: KeyboardEvent) {
+  tabbedIn = event.key === KEYBOARD_KEY.tab;
+}
+
+function forgetTab() {
+  tabbedIn = false;
+}
+
+const SIDE_OFFSET_PX = 4;
+const OPEN_DELAY_MS = 300;
 
 const contentClass =
   'z-50 rounded-md border border-border bg-panel px-2 py-1 text-caption text-text';
@@ -39,23 +46,23 @@ export function Tooltip({
   inline = false,
 }: TooltipProps) {
   useEffect(trackTab, []);
+
+  function handleFocus(event: FocusEvent) {
+    if (!tabbedIn) {
+      event.preventDefault();
+    }
+  }
+
   const body = (
-    <RadixTooltip.Content side={side} sideOffset={4} className={contentClass}>
+    <RadixTooltip.Content side={side} sideOffset={SIDE_OFFSET_PX} className={contentClass}>
       {content}
     </RadixTooltip.Content>
   );
 
   return (
-    <RadixTooltip.Provider delayDuration={300}>
+    <RadixTooltip.Provider delayDuration={OPEN_DELAY_MS}>
       <RadixTooltip.Root open={open} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
-        <RadixTooltip.Trigger
-          asChild
-          onFocus={(event) => {
-            if (!tabbedIn) {
-              event.preventDefault();
-            }
-          }}
-        >
+        <RadixTooltip.Trigger asChild onFocus={handleFocus}>
           {children}
         </RadixTooltip.Trigger>
         {inline ? body : <RadixTooltip.Portal>{body}</RadixTooltip.Portal>}

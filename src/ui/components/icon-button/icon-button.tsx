@@ -2,12 +2,16 @@ import type { IconButtonProps } from '../../../common/types/ui/icon-button';
 import { buttonBaseClass, buttonVariantClass } from '../button/button';
 import { Icon } from '../icon';
 import { cx } from '../styles';
+import { CONTROL_SIZE_PX } from './size';
 
-const sizeClass = { 30: 'size-control-sm', 24: 'size-control-xs' } as const;
+const sizeClass = {
+  [CONTROL_SIZE_PX.sm]: 'size-control-sm',
+  [CONTROL_SIZE_PX.xs]: 'size-control-xs',
+} as const;
 
 export function IconButton({
   icon,
-  size = 30,
+  size = CONTROL_SIZE_PX.sm,
   variant = 'quiet',
   radius = 'md',
   type = 'button',

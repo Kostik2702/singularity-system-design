@@ -1,28 +1,19 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
-import { createPortal } from 'react-dom';
-import { LAZY_PHASE } from '../../common/constants/features/lazy-phase';
-import { useTranslation } from '../../i18n';
-import { Button } from '../../ui/components/button';
-import { Dialog } from '../../ui/components/dialog';
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import { LAZY_PHASE } from '../../../common/constants/features/lazy-phase';
+import { useTranslation } from '../../../i18n';
 import type {
-  FailedWindowProps,
   LazyWindowAnswer,
   LazyWindowPhase,
   LazyWindowProps,
   WindowCodeRead,
-} from '../../common/types/features/app-context/lazy-window';
-import { KEYBOARD_KEY } from '../../common/constants/shared/keyboard-key';
-import { DOM_EVENT } from '../../common/constants/shared/dom-event';
+} from '../../../common/types/features/app-context/lazy-window';
+import { KEYBOARD_KEY } from '../../../common/constants/shared/keyboard-key';
+import { DOM_EVENT } from '../../../common/constants/shared/dom-event';
+import { FailedWindow } from './failed-window';
+import { PendingLayer } from './pending-layer';
 
 /** The code that came: a later opening, on any screen, neither reads nor waits. */
 const loaded = new WeakMap<() => Promise<unknown>, unknown>();
-
-/** A held Enter or space does not press a button of the window of the refusal (G-10). */
-const ignoreRepeat = (event: KeyboardEvent) => {
-  if (event.repeat && (event.key === KEYBOARD_KEY.enter || event.key === KEYBOARD_KEY.space)) {
-    event.preventDefault();
-  }
-};
 
 /** A window other than the layer and the window of the refusal, which holds `retry`, is open (G-9). */
 const otherWindow = (layer: Element | null, retry: Element | null) =>
@@ -74,72 +65,30 @@ export function LazyWindow<M>({ open, onClose, title, load, children }: LazyWind
 
   useEffect(() => moveOnAfter(phase, retry, setPhase), [phase]);
 
+  function handleRetry() {
+    setPhase(LAZY_PHASE.retrying);
+  }
+
+  function handleDismiss() {
+    setPhase(LAZY_PHASE.idle);
+    onClose();
+  }
+
   if (code !== undefined && phase !== LAZY_PHASE.swap) {
     return children(code);
   }
 
   return (
     <>
-      {covering
-        ? createPortal(
-            <div
-              ref={layer}
-              role="dialog"
-              aria-modal="true"
-              aria-label={t('app.loading')}
-              data-testid="window-pending"
-              className="fixed inset-0 z-50"
-              onMouseDown={(event) => event.preventDefault()}
-            />,
-            document.body,
-          )
-        : null}
+      {covering ? <PendingLayer ref={layer} label={t('app.loading')} /> : null}
       <FailedWindow
         title={title}
         phase={phase}
         retryRef={retry}
-        onRetry={() => setPhase(LAZY_PHASE.retrying)}
-        onDismiss={() => {
-          setPhase(LAZY_PHASE.idle);
-          onClose();
-        }}
+        onRetry={handleRetry}
+        onDismiss={handleDismiss}
       />
     </>
-  );
-}
-
-/** The window that stands there when the code does not come. */
-function FailedWindow({ title, phase, retryRef, onRetry, onDismiss }: FailedWindowProps) {
-  const { t } = useTranslation();
-
-  return (
-    <Dialog
-      open={phase === LAZY_PHASE.failed || phase === LAZY_PHASE.retrying}
-      onOpenChange={(next) => {
-        if (!next) {
-          onDismiss();
-        }
-      }}
-      title={title}
-      description={<span className="text-text">{t('common.windowLoadFailed')}</span>}
-      data-testid="window-failed"
-      actions={
-        <>
-          <Button variant="quiet" onKeyDown={ignoreRepeat} onClick={onDismiss}>
-            {t('common.close')}
-          </Button>
-          <Button
-            ref={retryRef}
-            variant="primary"
-            aria-disabled={phase === LAZY_PHASE.retrying}
-            onKeyDown={ignoreRepeat}
-            onClick={onRetry}
-          >
-            {t('app.error.retry')}
-          </Button>
-        </>
-      }
-    />
   );
 }
 

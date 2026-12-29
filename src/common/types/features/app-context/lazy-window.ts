@@ -30,6 +30,11 @@ export interface WindowCodeRead<M> {
   readonly close: RefObject<() => void>;
 }
 
+export interface PendingLayerProps {
+  ref: Ref<HTMLDivElement>;
+  label: string;
+}
+
 export interface FailedWindowProps {
   title: string;
   phase: LazyWindowPhase;

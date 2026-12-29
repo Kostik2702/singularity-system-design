@@ -19,11 +19,19 @@ export interface CreateProjectButtonProps {
   onOpen(button: HTMLButtonElement): void;
 }
 
-export interface CreateProjectMessagesProps {
+/** What the name field is described by: the missing name, a name already taken, and the ids of the two texts. */
+export interface NameFieldNotes {
   nameMissing: boolean;
   errorId: string;
   duplicate: boolean;
   duplicateId: string;
+}
+
+export interface CreationFailureProps {
+  projectsRoot: string;
+}
+
+export interface CreateProjectMessagesProps extends NameFieldNotes {
   createError: ProjectError | null;
   projectsRoot: string;
 }

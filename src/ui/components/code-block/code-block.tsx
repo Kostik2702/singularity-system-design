@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CopyFeedback, CodeBlockProps } from '../../../common/types/ui/code-block';
 import { COPY_FEEDBACK } from '../../../common/constants/ui/copy-feedback';
-import { Button } from '../button';
 import { Tag } from '../tag';
 import { cx } from '../styles';
+import { CopyButton } from './copy-button';
 
 const FEEDBACK_MS = 2000;
 
@@ -99,18 +99,13 @@ export function CodeBlock({
         <span className="min-w-0">{caption}</span>
         {label ? <Tag>{label}</Tag> : null}
         <span className="flex-1" />
-        {copyLabel ? (
-          <span aria-live="polite" className="inline-flex">
-            <Button
-              variant="quiet"
-              size="xs"
-              onClick={copy}
-              aria-label={feedback === null ? copyName : undefined}
-            >
-              {message ?? copyLabel}
-            </Button>
-          </span>
-        ) : null}
+        <CopyButton
+          copyLabel={copyLabel}
+          copyName={copyName}
+          feedback={feedback}
+          message={message}
+          onClick={copy}
+        />
       </figcaption>
       <pre
         tabIndex={0}

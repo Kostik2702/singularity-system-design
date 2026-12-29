@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import type { GalleryModule, GalleryExampleBodyProps } from '../../common/types/ui/gallery';
+import type { GalleryModule } from '../../common/types/ui/gallery';
 import type { ResolvedTheme } from '../../common/types/ui/theme';
 import { THEME_MODE } from '../../common/constants/shared/theme-mode';
-import { Button } from '../components/button';
 import { SegmentedControl } from '../components/segmented';
 import { applyTheme, THEME_ATTRIBUTE } from '../theme';
+import { ExampleBody } from './example-body';
 
 const modules = import.meta.glob<GalleryModule>('../components/*/*.gallery.tsx', {
   eager: true,
@@ -26,30 +26,16 @@ function currentTheme(): ResolvedTheme {
     : THEME_MODE.dark;
 }
 
-/**
- * Пример с overlay (модальный Radix: прячет страницу от ассистивных технологий и блокирует
- * прокрутку) монтируется только по кнопке; остальные рисуются сразу.
- */
-function ExampleBody({ example, label }: GalleryExampleBodyProps) {
-  const [shown, setShown] = useState(false);
-
-  if (!example.overlay) {
-    return <>{example.render()}</>;
-  }
-
-  return (
-    <>
-      {shown ? example.render() : null}
-      <Button data-gallery-show={label} onClick={() => setShown((value) => !value)}>
-        {shown ? 'Hide' : 'Show'}
-      </Button>
-    </>
-  );
-}
-
 /** Страница ?gallery: все примеры всех компонентов, сверху переключатель темы. */
 export default function Gallery() {
   const [theme, setTheme] = useState<ResolvedTheme>(currentTheme);
+
+  function handleThemeChange(value: string) {
+    const next = value === 'light' ? 'light' : 'dark';
+
+    applyTheme(next);
+    setTheme(next);
+  }
 
   return (
     <main className="flex min-h-screen flex-col gap-6 bg-canvas p-6 text-text">
@@ -60,12 +46,7 @@ export default function Gallery() {
           data-testid="gallery-theme"
           options={themeOptions}
           value={theme}
-          onValueChange={(value) => {
-            const next = value === 'light' ? 'light' : 'dark';
-
-            applyTheme(next);
-            setTheme(next);
-          }}
+          onValueChange={handleThemeChange}
         />
       </header>
       {galleries.map((gallery) => (

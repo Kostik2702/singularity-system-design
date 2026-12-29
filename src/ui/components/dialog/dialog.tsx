@@ -1,7 +1,12 @@
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { useEffect, useId, useRef } from 'react';
 import type { ReactNode } from 'react';
-import type { DialogFocus, DialogIds, DialogProps } from '../../../common/types/ui/dialog';
+import type {
+  DialogFocus,
+  DialogIds,
+  DialogProps,
+  DialogWindowParts,
+} from '../../../common/types/ui/dialog';
 import { DOM_EVENT } from '../../../common/constants/shared/dom-event';
 
 /** Кнопку внутри окна, которая его закрывает, оборачивают так: <DialogClose asChild>. */
@@ -42,20 +47,16 @@ export function Dialog(props: DialogProps) {
     defaultOpen,
     onOpenChange,
     trigger,
-    description,
     inline = false,
     size = 'md',
     scrollBody = false,
-    'data-testid': testId,
   } = props;
   const panel = `${sizeClass[size]} ${panelClass} ${scrollBody ? 'max-h-[calc(100%-60px)] scroll-p-1' : 'max-h-full'}`;
   const titleId = useId();
   const descriptionId = useId();
   const focus = useDialogFocus(Boolean(trigger));
-  // Без описания Radix предупреждает об отсутствии Description; явный undefined это снимает.
-  const noDescription = description ? {} : { 'aria-describedby': undefined };
   const ids: DialogIds = { titleId, descriptionId };
-  const content = dialogContent(props, ids);
+  const parts: DialogWindowParts = { panel, content: dialogContent(props, ids), ids };
 
   return (
     <RadixDialog.Root
@@ -65,23 +66,32 @@ export function Dialog(props: DialogProps) {
       modal={!inline}
     >
       {trigger ? <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger> : null}
-      {inline ? (
-        inlineWindow(props, panel, content, ids)
-      ) : (
-        <RadixDialog.Portal>
-          <RadixDialog.Overlay className="fixed inset-0 z-40 bg-scrim/40" />
-          <RadixDialog.Content
-            {...noDescription}
-            data-testid={testId}
-            onOpenAutoFocus={focus.rememberOpener}
-            onCloseAutoFocus={focus.returnToOpener}
-            className={`fixed top-1/2 left-1/2 z-50 -translate-x-1/2 -translate-y-1/2 ${panel}`}
-          >
-            {content}
-          </RadixDialog.Content>
-        </RadixDialog.Portal>
-      )}
+      {inline ? inlineWindow(props, parts) : portalWindow(props, parts, focus)}
     </RadixDialog.Root>
+  );
+}
+
+function portalWindow(
+  { description, 'data-testid': testId }: DialogProps,
+  { panel, content }: DialogWindowParts,
+  focus: DialogFocus,
+): ReactNode {
+  // Без описания Radix предупреждает об отсутствии Description; явный undefined это снимает.
+  const noDescription = description ? {} : { 'aria-describedby': undefined };
+
+  return (
+    <RadixDialog.Portal>
+      <RadixDialog.Overlay className="fixed inset-0 z-40 bg-scrim/40" />
+      <RadixDialog.Content
+        {...noDescription}
+        data-testid={testId}
+        onOpenAutoFocus={focus.rememberOpener}
+        onCloseAutoFocus={focus.returnToOpener}
+        className={`fixed top-1/2 left-1/2 z-50 -translate-x-1/2 -translate-y-1/2 ${panel}`}
+      >
+        {content}
+      </RadixDialog.Content>
+    </RadixDialog.Portal>
   );
 }
 
@@ -153,9 +163,7 @@ function dialogContent(
 // обычным div с теми же ролью и подписями.
 function inlineWindow(
   { open, defaultOpen, description, 'data-testid': testId }: DialogProps,
-  panel: string,
-  content: ReactNode,
-  { titleId, descriptionId }: DialogIds,
+  { panel, content, ids: { titleId, descriptionId } }: DialogWindowParts,
 ): ReactNode {
   if (!(open ?? defaultOpen)) {
     return null;

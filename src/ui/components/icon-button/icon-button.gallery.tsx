@@ -1,7 +1,8 @@
 import type { GalleryDefinition } from '../../../common/types/ui/gallery';
 import { IconButton } from './icon-button';
+import { CONTROL_SIZE_PX } from './size';
 
-const sizes = [30, 24] as const;
+const sizes = [CONTROL_SIZE_PX.sm, CONTROL_SIZE_PX.xs] as const;
 
 const gallery: GalleryDefinition = {
   title: 'IconButton',

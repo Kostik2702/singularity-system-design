@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type ReactElement } from 'react';
 import type { TextareaProps } from '../../../common/types/ui/textarea';
 import { cx, fieldClass } from '../styles';
 
@@ -17,6 +17,9 @@ const growBox =
 const growField =
   'absolute inset-0 h-full w-full resize-none overflow-hidden py-[calc((var(--spacing-control-md)-2px-var(--text-body)*var(--text-body--line-height))/2)]';
 
+/** Rows of a field that does not grow by itself. */
+const FIXED_ROWS = 3;
+
 /** Атрибуты data-preview-hover / data-preview-focus показывают состояния в галерее без мыши. */
 export function Textarea({
   label,
@@ -30,7 +33,7 @@ export function Textarea({
   const textareaId = id ?? autoId;
   const field = (
     <textarea
-      rows={autoGrow ? 1 : 3}
+      rows={autoGrow ? 1 : FIXED_ROWS}
       {...rest}
       id={textareaId}
       className={cx(
@@ -47,14 +50,17 @@ export function Textarea({
       <label htmlFor={textareaId} className={hideLabel ? 'sr-only' : 'text-caption text-muted'}>
         {label}
       </label>
-      {autoGrow ? (
-        // `\r\n` из файла поле показывает одним переносом, копия должна так же
-        <div data-copy={String(rest.value ?? '').replace(/\r\n?/g, '\n')} className={growBox}>
-          {field}
-        </div>
-      ) : (
-        field
-      )}
+      {autoGrow ? growingField(field, rest.value) : field}
+    </div>
+  );
+}
+
+/** The field over the hidden copy of its text that gives it the height. */
+function growingField(field: ReactElement, value: TextareaProps['value']) {
+  // `\r\n` из файла поле показывает одним переносом, копия должна так же
+  return (
+    <div data-copy={String(value ?? '').replace(/\r\n?/g, '\n')} className={growBox}>
+      {field}
     </div>
   );
 }

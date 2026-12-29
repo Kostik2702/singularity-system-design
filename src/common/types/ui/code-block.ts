@@ -24,4 +24,14 @@ export interface CodeBlockProps {
   className?: string;
 }
 
+export interface CopyButtonProps {
+  /** The text of the button; without it there is no button. */
+  copyLabel: string | undefined;
+  copyName: string | undefined;
+  feedback: CopyFeedback;
+  /** The answer that stands on the button instead of its text for a while. */
+  message: string | null | undefined;
+  onClick(): void;
+}
+
 export type CopyFeedback = ValueOf<typeof COPY_FEEDBACK> | null;

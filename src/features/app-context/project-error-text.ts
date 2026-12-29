@@ -1,5 +1,10 @@
 import type { TFunction } from 'i18next';
-import type { ProjectErrorPhase } from '../../common/types/features/app-context/project-error-text';
+import type {
+  ProjectCodeText,
+  ProjectErrorPhase,
+  ReservedFormatError,
+} from '../../common/types/features/app-context/project-error-text';
+import type { FormatError } from '../../common/types/storage/format-error';
 import type { ProjectError } from '../../common/types/storage/project';
 import { MODEL_ERROR } from '../../common/constants/model/model-error';
 import { PROJECT_ERROR_PHASE } from '../../common/constants/features/project-error-phase';
@@ -30,20 +35,31 @@ const SECTIONS = {
 } as const;
 const SECTION_ORDER = Object.keys(SECTIONS);
 
+/** Keeps the sections apart in the rank of a reserved word: no file has so many elements. */
+const SECTION_RANK_STEP = 1e9;
+
+function isReservedError(error: FormatError): error is ReservedFormatError {
+  return Boolean(error.reserved);
+}
+
+/** The place of a reserved word in the order of replacing: the lower, the earlier. */
+function reservedRank({ code, reserved }: ReservedFormatError): number {
+  const idOrKey = code === MODEL_ERROR.reservedId ? 0 : 1;
+
+  return SECTION_ORDER.indexOf(reserved.section) * SECTION_RANK_STEP + reserved.at * 2 + idOrKey;
+}
+
 /**
  * The reserved word to replace, when the file is refused for such words only: nodes before edges before layout,
  * by element number, the id of an element before its keys. Null: the file has another error too.
  */
 function reservedText(t: TFunction, { formatErrors, path }: ProjectError): string | null {
-  if (!formatErrors?.every((e) => e.reserved)) {
+  if (!formatErrors?.every(isReservedError)) {
     return null;
   }
 
-  const rank = (e: (typeof formatErrors)[number]) =>
-    SECTION_ORDER.indexOf(e.reserved!.section) * 1e9 +
-    e.reserved!.at * 2 +
-    (e.code === MODEL_ERROR.reservedId ? 0 : 1);
-  const first = [...formatErrors].sort((a, b) => rank(a) - rank(b))[0]?.reserved;
+  const ordered = [...formatErrors].sort((left, right) => reservedRank(left) - reservedRank(right));
+  const first = ordered[0]?.reserved;
 
   if (!first) {
     return null;
@@ -51,6 +67,21 @@ function reservedText(t: TFunction, { formatErrors, path }: ProjectError): strin
 
   return t('errors.reservedId', { section: t(SECTIONS[first.section]), id: first.word, path });
 }
+
+/** The codes with words of their own; `null` is told as a failed reading or writing of the path. */
+const CODE_TEXT: Record<ProjectError['code'], ProjectCodeText | null> = {
+  [PROJECT_ERROR.corrupt]: corruptText,
+  [PROJECT_ERROR.newerVersion]: (t, { path }) => t('errors.fileTooNew', { path }),
+  [PROJECT_ERROR.manifestUnreadable]: manifestText,
+  [PROJECT_ERROR.contractsPathConflict]: contractsConflictText,
+  [PROJECT_ERROR.schemaMismatch]: (t, { path }) => t('errors.contractsSchemaMismatch', { path }),
+  [PROJECT_ERROR.projectMismatch]: (t, { path }) => t('errors.projectMismatch', { path }),
+  [PROJECT_ERROR.io]: null,
+  [PROJECT_ERROR.notFound]: null,
+  [PROJECT_ERROR.invalidName]: null,
+  [PROJECT_ERROR.schemaNotFound]: null,
+  [PROJECT_ERROR.unsafePath]: null,
+};
 
 /** What the user is told is wrong with the file. */
 export function projectErrorText(
@@ -69,22 +100,10 @@ export function projectErrorText(
     return t('errors.schemaRemoved');
   }
 
-  switch (error.code) {
-    case PROJECT_ERROR.corrupt:
-      return corruptText(t, error);
-    case PROJECT_ERROR.newerVersion:
-      return t('errors.fileTooNew', { path });
-    case PROJECT_ERROR.manifestUnreadable:
-      return manifestText(t, error);
-    case PROJECT_ERROR.contractsPathConflict:
-      return contractsConflictText(t, error);
-    case PROJECT_ERROR.schemaMismatch:
-      return t('errors.contractsSchemaMismatch', { path });
-    case PROJECT_ERROR.projectMismatch:
-      return t('errors.projectMismatch', { path });
-    default:
-      return failedPathText(t, phase, path);
-  }
+  const textOfCode = CODE_TEXT[error.code];
+
+  // not only `null`: a code the type does not know gets the generic words too
+  return textOfCode ? textOfCode(t, error) : failedPathText(t, phase, path);
 }
 
 /** The short word of the project list. */

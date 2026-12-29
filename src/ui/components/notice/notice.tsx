@@ -6,8 +6,11 @@ import type {
   NoticePanelClasses,
 } from '../../../common/types/ui/notice';
 import { IconButton } from '../icon-button';
+import { CONTROL_SIZE_PX } from '../icon-button/size';
 import { Icon } from '../icon';
 import { cx } from '../styles';
+
+const DISMISS_PX = CONTROL_SIZE_PX.xs;
 
 const toneIcon: Record<NoticeTone, IconName | null> = {
   danger: 'warning',
@@ -76,6 +79,8 @@ function barNotice(
 ) {
   const t = barTone[tone];
   const failed = tone === 'danger';
+  const iconClass = failed ? 'forced-colors:hidden' : undefined;
+  const dismissName = dismissLabel ?? '';
 
   return (
     <div
@@ -87,9 +92,7 @@ function barNotice(
         className,
       )}
     >
-      {iconName ? (
-        <Icon name={iconName} size="xs" className={failed ? 'forced-colors:hidden' : undefined} />
-      ) : null}
+      {iconName ? <Icon name={iconName} size="xs" className={iconClass} /> : null}
       {/* In forced colours red and yellow look the same, so the red bar always gets its own mark:
           `info` upside down reads as "!" in a circle. */}
       {failed ? (
@@ -98,7 +101,7 @@ function barNotice(
       <span className={cx('min-w-0 flex-1', actions ? 'basis-50' : undefined)}>{children}</span>
       {actions}
       {onDismiss ? (
-        <IconButton icon="close" size={24} aria-label={dismissLabel ?? ''} onClick={onDismiss} />
+        <IconButton icon="close" size={DISMISS_PX} aria-label={dismissName} onClick={onDismiss} />
       ) : null}
     </div>
   );
@@ -109,6 +112,8 @@ function inlineNotice(
   tone: NoticeTone,
   iconName: IconName | null,
 ) {
+  const iconClass = tone === 'info' ? 'text-accent' : undefined;
+
   return (
     <div
       className={cx(
@@ -116,9 +121,7 @@ function inlineNotice(
         className,
       )}
     >
-      {iconName ? (
-        <Icon name={iconName} className={tone === 'info' ? 'text-accent' : undefined} />
-      ) : null}
+      {iconName ? <Icon name={iconName} className={iconClass} /> : null}
       <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
     </div>
   );

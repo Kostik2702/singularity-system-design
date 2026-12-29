@@ -1,20 +1,26 @@
 import { useState } from 'react';
 import type {
-  ProjectsFolderRowProps,
   SettingsDialogProps,
   SettingsError,
-} from '../../common/types/features/settings/settings-dialog';
-import type { Settings, SettingsTheme } from '../../common/types/storage/settings';
-import { THEME_MODE } from '../../common/constants/shared/theme-mode';
-import { Dialog, DialogClose } from '../../ui/components/dialog';
-import { Button } from '../../ui/components/button';
-import { Select } from '../../ui/components/select';
-import { SegmentedControl } from '../../ui/components/segmented';
-import { labelledRowClass } from '../../ui/components/styles';
-import { Switch } from '../../ui/components/switch';
-import { LANGUAGES, LANGUAGE_NAMES, detectLanguage, isLanguage, useTranslation } from '../../i18n';
-import { useAppContext } from '../app-context';
-import { useChangeProjectsFolder } from '../app-context/use-change-projects-folder';
+} from '../../../common/types/features/settings/settings-dialog';
+import type { Settings, SettingsTheme } from '../../../common/types/storage/settings';
+import { THEME_MODE } from '../../../common/constants/shared/theme-mode';
+import { Dialog, DialogClose } from '../../../ui/components/dialog';
+import { Button } from '../../../ui/components/button';
+import { Select } from '../../../ui/components/select';
+import { SegmentedControl } from '../../../ui/components/segmented';
+import { labelledRowClass } from '../../../ui/components/styles';
+import { Switch } from '../../../ui/components/switch';
+import {
+  LANGUAGES,
+  LANGUAGE_NAMES,
+  detectLanguage,
+  isLanguage,
+  useTranslation,
+} from '../../../i18n';
+import { useAppContext } from '../../app-context';
+import { useChangeProjectsFolder } from '../../app-context/use-change-projects-folder';
+import { ProjectsFolderRow } from './projects-folder-row';
 
 const THEMES: SettingsTheme[] = [THEME_MODE.dark, THEME_MODE.light, THEME_MODE.system];
 
@@ -24,11 +30,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
   const { change: pickFolder } = useChangeProjectsFolder();
   const [error, setError] = useState<SettingsError | null>(null);
 
-  // null = язык системы: показываем тот, что действует сейчас.
-  const activeLanguage = isLanguage(i18n.resolvedLanguage)
-    ? i18n.resolvedLanguage
-    : detectLanguage();
-  const shownLanguage = settings.language ?? activeLanguage;
+  const shownLanguage = shownLanguageOf(settings.language, i18n.resolvedLanguage);
 
   // Значение уже применено контекстом; при сбое записи его не откатываем, только сообщаем.
   const apply = async (patch: Partial<Settings>, failure: SettingsError) => {
@@ -43,19 +45,41 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
   const changeFolder = async () => {
     setError(null);
 
-    if (await pickFolder()) {
+    const isFolderFailed = await pickFolder();
+
+    if (isFolderFailed) {
       setError('common.changeFolderFailed');
     }
   };
 
+  function handleOpenChange(next: boolean) {
+    if (!next) {
+      onClose();
+    }
+  }
+
+  function handleLanguageChange(value: string) {
+    if (isLanguage(value)) {
+      void apply({ language: value }, 'settings.saveFailed');
+    }
+  }
+
+  function handleThemeChange(theme: SettingsTheme) {
+    void apply({ theme }, 'settings.saveFailed');
+  }
+
+  function handleAutosaveChange(autosave: boolean) {
+    void apply({ autosave }, 'settings.saveFailed');
+  }
+
+  function handleChangeFolder() {
+    void changeFolder();
+  }
+
   return (
     <Dialog
       open={open}
-      onOpenChange={(next) => {
-        if (!next) {
-          onClose();
-        }
-      }}
+      onOpenChange={handleOpenChange}
       title={t('settings.title')}
       size="lg"
       actions={
@@ -74,11 +98,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
           triggerWidth="fixed"
           options={LANGUAGES.map((code) => ({ value: code, label: LANGUAGE_NAMES[code] }))}
           value={shownLanguage}
-          onValueChange={(value) => {
-            if (isLanguage(value)) {
-              void apply({ language: value }, 'settings.saveFailed');
-            }
-          }}
+          onValueChange={handleLanguageChange}
         />
         <div className={`${labelledRowClass} items-center`}>
           <span id="settings-theme-label" className="text-caption text-muted">
@@ -89,7 +109,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
             className="justify-self-start"
             aria-labelledby="settings-theme-label"
             value={settings.theme}
-            onValueChange={(value) => void apply({ theme: value }, 'settings.saveFailed')}
+            onValueChange={handleThemeChange}
             options={THEMES.map((theme) => ({ value: theme, label: t(`settings.theme.${theme}`) }))}
           />
         </div>
@@ -102,14 +122,12 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
               data-testid="settings-autosave"
               aria-labelledby="settings-autosave-label"
               checked={settings.autosave}
-              onCheckedChange={(checked) =>
-                void apply({ autosave: checked }, 'settings.saveFailed')
-              }
+              onCheckedChange={handleAutosaveChange}
             />
             <p className="text-caption text-muted">{t('settings.autosave.hint')}</p>
           </div>
         </div>
-        <ProjectsFolderRow projectsRoot={projectsRoot} onChange={() => void changeFolder()} />
+        <ProjectsFolderRow projectsRoot={projectsRoot} onChange={handleChangeFolder} />
         {error ? (
           <p role="alert" className="text-body text-danger" data-testid="settings-error">
             {t(error)}
@@ -120,23 +138,9 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
   );
 }
 
-function ProjectsFolderRow({ projectsRoot, onChange }: ProjectsFolderRowProps) {
-  const { t } = useTranslation();
+function shownLanguageOf(chosen: Settings['language'], resolved: string | undefined) {
+  // null = язык системы: показываем тот, что действует сейчас.
+  const activeLanguage = isLanguage(resolved) ? resolved : detectLanguage();
 
-  return (
-    <div className={`${labelledRowClass} items-center`}>
-      <span className="text-caption text-muted">{t('settings.projectsFolder')}</span>
-      <div className="flex items-center justify-between gap-3">
-        <code
-          className="min-w-0 break-all font-mono text-caption"
-          data-testid="settings-projects-folder"
-        >
-          {projectsRoot}
-        </code>
-        <Button data-testid="settings-change-folder" onClick={onChange}>
-          {t('common.changeFolder')}
-        </Button>
-      </div>
-    </div>
-  );
+  return chosen ?? activeLanguage;
 }

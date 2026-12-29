@@ -7,6 +7,13 @@ export interface ProjectRowProps {
   onOpen(project: Project): void;
 }
 
+export interface ProjectNameProps {
+  name: string;
+  /** The folder of the project; shown when the name is not the only one. */
+  dir: string;
+  isRepeated: boolean;
+}
+
 export interface FolderNameProps {
   name: string;
 }

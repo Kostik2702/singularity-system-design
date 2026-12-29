@@ -12,6 +12,17 @@ const tones: NoticeSample[] = [
 
 const views: NoticeView[] = ['bar', 'inline', 'panel'];
 
+const panelActions = (
+  <>
+    <Button>Retry</Button>
+    <Button variant="quiet">Back</Button>
+  </>
+);
+
+function ignoreDismiss() {
+  // an example has nothing to dismiss
+}
+
 const gallery: GalleryDefinition = {
   title: 'Notice',
   examples: [
@@ -23,7 +34,7 @@ const gallery: GalleryDefinition = {
             tone="warning"
             view="bar"
             actions={<Button size="xs">Save diagram</Button>}
-            onDismiss={() => {}}
+            onDismiss={ignoreDismiss}
             dismissLabel="Dismiss"
           >
             The diagram was removed from the project outside this window.
@@ -40,15 +51,8 @@ const gallery: GalleryDefinition = {
               tone={tone}
               view={view}
               title={view === 'panel' ? <h3>Contracts file is unavailable</h3> : undefined}
-              actions={
-                view === 'panel' ? (
-                  <>
-                    <Button>Retry</Button>
-                    <Button variant="quiet">Back</Button>
-                  </>
-                ) : undefined
-              }
-              onDismiss={view === 'bar' ? () => {} : undefined}
+              actions={view === 'panel' ? panelActions : undefined}
+              onDismiss={view === 'bar' ? ignoreDismiss : undefined}
               dismissLabel={view === 'bar' ? 'Dismiss' : undefined}
             >
               {text}
