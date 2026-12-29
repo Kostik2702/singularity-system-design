@@ -42,11 +42,10 @@ export function packPatches(patches: readonly Patch[]): HistoryPatch[] {
       packed.push({ positions: rows });
     }
 
-    const next = patches[i + 1];
-    const after = next === undefined ? null : coordinate(next);
+    const y = pairedY(at, patches[i + 1]);
 
-    if (at.axis === 'x' && after !== null && after.axis === 'y' && after.id === at.id) {
-      rows.push([at.id, at.value, after.value]);
+    if (y !== null) {
+      rows.push([at.id, at.value, y]);
       i++;
     } else {
       rows.push([at.id, at.axis === 'x' ? at.value : null, at.axis === 'y' ? at.value : null]);
@@ -54,6 +53,17 @@ export function packPatches(patches: readonly Patch[]): HistoryPatch[] {
   }
 
   return packed;
+}
+
+/** The value of `next` when it is the `y` of the node whose `x` is `at` (the two make one row), or null. */
+function pairedY(at: NodeCoordinate, next: Patch | undefined): number | null {
+  if (at.axis !== 'x' || next === undefined) {
+    return null;
+  }
+
+  const after = coordinate(next);
+
+  return after?.axis === 'y' && after.id === at.id ? after.value : null;
 }
 
 /** The patches `packPatches` was made from. */

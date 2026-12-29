@@ -6,7 +6,7 @@ import type {
   NodeMove,
   NodePatch,
 } from '../model/operation-args';
-import type { Position } from '../model/schema/schema';
+import type { Position, SchemaFile } from '../model/schema/schema';
 
 /** One command per model operation; the fields repeat the operation's arguments after `draft`. */
 export type SchemaCommand =
@@ -20,6 +20,18 @@ export type SchemaCommand =
   | RemoveSelectionCommand
   | RenameSchemaCommand
   | SetEdgeWaypointsCommand;
+
+export type SchemaCommandByType = {
+  [Command in SchemaCommand as Command['type']]: Command;
+};
+
+/** What each schema command does to the draft: a command that is not listed does not compile. */
+export type SchemaApplierTable = {
+  [Type in keyof SchemaCommandByType]: (
+    draft: SchemaFile,
+    command: SchemaCommandByType[Type],
+  ) => void;
+};
 
 export interface AddNodeCommand {
   type: typeof SCHEMA_COMMAND.addNode;

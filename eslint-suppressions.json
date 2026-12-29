@@ -189,29 +189,8 @@
       "count": 1
     }
   },
-  "src/editor/core/commands.ts": {
-    "complexity": {
-      "count": 2
-    }
-  },
-  "src/editor/core/contract-commands.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/editor/core/contract-values.test.ts": {
     "complexity": {
-      "count": 1
-    }
-  },
-  "src/editor/core/contract-values.ts": {
-    "complexity": {
-      "count": 2
-    },
-    "local/max-condition-parts": {
-      "count": 1
-    },
-    "max-lines-per-function": {
       "count": 1
     }
   },
@@ -221,19 +200,6 @@
     },
     "max-depth": {
       "count": 9
-    }
-  },
-  "src/editor/core/history-patches.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "local/max-condition-parts": {
-      "count": 1
-    }
-  },
-  "src/editor/core/store.ts": {
-    "max-lines-per-function": {
-      "count": 2
     }
   },
   "src/export/contracts/render.ts": {

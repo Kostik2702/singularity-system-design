@@ -6,14 +6,17 @@ import type {
   ContractCommand,
   ContractReversalApplier,
 } from '../../common/types/editor/contract-commands';
-import type {
-  DispatchOptions,
-  EditorCommand,
-  LinkedCommand,
-} from '../../common/types/editor/editor-command';
+import type { EditorCommand, LinkedCommand } from '../../common/types/editor/editor-command';
 import type { DeleteTarget } from '../../common/types/editor/editor-selection';
-import type { MergePolicy } from '../../common/types/editor/history';
-import type { SchemaCommand } from '../../common/types/editor/schema-commands';
+import type {
+  RemoveEdgesCommand,
+  RemoveNodesCommand,
+  RemoveSelectionCommand,
+  SchemaApplierTable,
+  SchemaCommand,
+  SchemaCommandByType,
+  SetEdgeWaypointsCommand,
+} from '../../common/types/editor/schema-commands';
 import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
 import type { SchemaGraph } from '../../common/types/model/contracts/selection';
 import type { SchemaFile } from '../../common/types/model/schema/schema';
@@ -32,6 +35,8 @@ import {
   updateNode,
   ModelError,
 } from '../../model/ops';
+
+export { mergePolicy } from './merge-policy';
 
 // A record over the union: a new contract command that is not listed here does not compile (Р-04).
 const CONTRACT_COMMAND_TYPES: Record<ContractCommand['type'], true> = {
@@ -55,64 +60,86 @@ export function isLinkedCommand(command: EditorCommand): command is LinkedComman
   return command.type === LINKED_COMMAND.reverseEdge;
 }
 
-function unreachable(command: never): never {
-  throw new Error(`Unhandled command ${JSON.stringify(command)}`);
-}
+const SCHEMA_APPLIERS: SchemaApplierTable = {
+  [SCHEMA_COMMAND.addNode]: (draft, command) => addNode(draft, command.args),
+  [SCHEMA_COMMAND.updateNode]: (draft, command) => updateNode(draft, command.id, command.patch),
+  [SCHEMA_COMMAND.moveNodes]: (draft, command) => moveNodes(draft, command.moves),
+  [SCHEMA_COMMAND.removeNodes]: removeListedNodes,
+  [SCHEMA_COMMAND.addEdge]: (draft, command) => addEdge(draft, command.args),
+  [SCHEMA_COMMAND.updateEdge]: (draft, command) => updateEdge(draft, command.id, command.patch),
+  [SCHEMA_COMMAND.removeEdges]: removeListedEdges,
+  [SCHEMA_COMMAND.removeSelection]: removeSelected,
+  [SCHEMA_COMMAND.renameSchema]: (draft, command) => renameSchema(draft, command.name),
+  [SCHEMA_COMMAND.setEdgeWaypoints]: replaceWaypoints,
+};
 
 /** Immer recipe body: runs the model operation on the draft. A ModelError leaves the draft untouched. */
 export function applyCommand(draft: SchemaFile, command: SchemaCommand): void {
-  switch (command.type) {
-    case SCHEMA_COMMAND.addNode:
-      return addNode(draft, command.args);
-    case SCHEMA_COMMAND.updateNode:
-      return updateNode(draft, command.id, command.patch);
-    case SCHEMA_COMMAND.moveNodes:
-      return moveNodes(draft, command.moves);
-    case SCHEMA_COMMAND.removeNodes:
-      // `removeNodes` assigns a fresh (equal) array even for no ids, which Immer records as a patch
-      if (command.ids.length === 0) {
-        return;
-      }
-
-      return removeNodes(draft, command.ids);
-    case SCHEMA_COMMAND.addEdge:
-      return addEdge(draft, command.args);
-    case SCHEMA_COMMAND.updateEdge:
-      return updateEdge(draft, command.id, command.patch);
-    case SCHEMA_COMMAND.removeEdges:
-      if (command.ids.length === 0) {
-        return;
-      }
-
-      return removeEdges(draft, command.ids);
-    case SCHEMA_COMMAND.removeSelection:
-      // Edges first: they are all checked while still in the schema, including the ones that go
-      // with a removed node anyway. Any failure throws out of the one recipe, so nothing is applied.
-      if (command.nodes.length === 0 && command.edges.length === 0) {
-        return;
-      }
-
-      removeEdges(draft, command.edges);
-
-      return removeNodes(draft, command.nodes);
-    case SCHEMA_COMMAND.renameSchema:
-      return renameSchema(draft, command.name);
-    case SCHEMA_COMMAND.setEdgeWaypoints: {
-      // Equal points would still be recorded as a replaced array: no history entry, no dirty flag.
-      // An unknown edge goes to the model, which reports it.
-      if (
-        draft.edges.some((e) => e.id === command.id) &&
-        samePoints(edgeWaypoints(draft, command.id), command.waypoints)
-      ) {
-        return;
-      }
-
-      return setEdgeWaypoints(draft, command.id, command.waypoints);
-    }
-
-    default:
-      return unreachable(command);
+  if (typeof command.type !== 'string' || !Object.hasOwn(SCHEMA_APPLIERS, command.type)) {
+    throwUnhandled(command);
   }
+
+  applyByType(draft, command.type, command);
+}
+
+/** The types rule this out, a command built past them does not: `{ type: 'toString' }` must not pass for one. */
+export function throwUnhandled(command: object): never {
+  throw new Error(`Unhandled command ${JSON.stringify(command)}`);
+}
+
+function applyByType<Type extends SchemaCommand['type']>(
+  draft: SchemaFile,
+  type: Type,
+  command: SchemaCommandByType[Type],
+): void {
+  const apply: SchemaApplierTable[Type] = SCHEMA_APPLIERS[type];
+
+  apply(draft, command);
+}
+
+function removeListedNodes(draft: SchemaFile, command: RemoveNodesCommand): void {
+  // `removeNodes` assigns a fresh (equal) array even for no ids, which Immer records as a patch
+  if (command.ids.length === 0) {
+    return;
+  }
+
+  removeNodes(draft, command.ids);
+}
+
+function removeListedEdges(draft: SchemaFile, command: RemoveEdgesCommand): void {
+  if (command.ids.length === 0) {
+    return;
+  }
+
+  removeEdges(draft, command.ids);
+}
+
+function removeSelected(draft: SchemaFile, command: RemoveSelectionCommand): void {
+  if (command.nodes.length === 0 && command.edges.length === 0) {
+    return;
+  }
+
+  // Edges first: they are all checked while still in the schema, including the ones that go
+  // with a removed node anyway. Any failure throws out of the one recipe, so nothing is applied.
+  removeEdges(draft, command.edges);
+  removeNodes(draft, command.nodes);
+}
+
+function replaceWaypoints(draft: SchemaFile, command: SetEdgeWaypointsCommand): void {
+  // Equal points would still be recorded as a replaced array: no history entry, no dirty flag.
+  // An unknown edge goes to the model, which reports it.
+  if (hasSameWaypoints(draft, command)) {
+    return;
+  }
+
+  setEdgeWaypoints(draft, command.id, command.waypoints);
+}
+
+function hasSameWaypoints(draft: SchemaFile, command: SetEdgeWaypointsCommand): boolean {
+  return (
+    draft.edges.some((edge) => edge.id === command.id) &&
+    samePoints(edgeWaypoints(draft, command.id), command.waypoints)
+  );
 }
 
 let contractApplier: ContractApplier | null = null;
@@ -173,66 +200,6 @@ export function applyContractReversal(
   }
 
   contractReversal(draft, graph, command.id);
-}
-
-/** The only patch key that carries a value, or null when there are none or several. */
-function singleField(patch: object): string | null {
-  const keys = Object.entries(patch)
-    .filter(([, value]) => value !== undefined)
-    .map(([key]) => key);
-
-  return keys.length === 1 ? (keys[0] ?? null) : null;
-}
-
-/**
- * Two consecutive commands may share one history entry only if their keys are equal:
- * same field of the same element, the same set of nodes moved from the keyboard, the waypoints
- * of the same edge within one drag gesture, or the same bend of an edge moved by the arrow keys.
- * `gesture` marks the events of one drag: its entry stays open however long the pause between two
- * events is, so the merge window of the history does not apply to it. null = never merges (a mouse
- * move, add/remove, multi-field patches, waypoints with neither a gesture nor an arrow bend).
- */
-export function mergePolicy(
-  command: EditorCommand,
-  options: DispatchOptions = {},
-): MergePolicy | null {
-  switch (command.type) {
-    case SCHEMA_COMMAND.updateNode: {
-      const field = singleField(command.patch);
-
-      return field === null ? null : merging(['node', command.id, field]);
-    }
-
-    case SCHEMA_COMMAND.updateEdge: {
-      const field = singleField(command.patch);
-
-      return field === null ? null : merging(['edge', command.id, field]);
-    }
-
-    case SCHEMA_COMMAND.renameSchema:
-      return merging(['schema', 'name']);
-    // typing into one field of one contract; another field or contract is a new entry
-    case CONTRACT_COMMAND.setContractValue:
-      return merging(['contract', command.edgeId, command.contractId, command.path]);
-    case SCHEMA_COMMAND.moveNodes:
-      return options.keyboard === true
-        ? merging(['nodes', 'keyboard-move', [...new Set(command.moves.map((m) => m.id))].sort()])
-        : null;
-    case SCHEMA_COMMAND.setEdgeWaypoints:
-      if (options.gesture !== undefined) {
-        return merging(['edge', command.id, 'waypoints-drag', options.gesture], true);
-      }
-
-      return options.arrowBend === undefined
-        ? null
-        : merging(['edge', command.id, 'waypoints-keyboard', options.arrowBend]);
-    default:
-      return null;
-  }
-}
-
-function merging(key: readonly unknown[], gesture = false): MergePolicy {
-  return { key: JSON.stringify(key), gesture };
 }
 
 /**

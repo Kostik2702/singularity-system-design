@@ -4,9 +4,13 @@ import type { SchemaGraph } from '../../common/types/model/contracts/selection';
 import type {
   AddContractCommand,
   AddContractPartCommand,
+  ContractApplierTable,
   ContractCommand,
+  ContractCommandByType,
   ContractAddress,
   ContractValueTarget,
+  JoinQueueMessageCommand,
+  SetContractValueCommand,
   UncheckedContractHead,
 } from '../../common/types/editor/contract-commands';
 import {
@@ -23,7 +27,7 @@ import {
   reverseEdgeContracts,
   setContractValue,
 } from '../../model/contracts';
-import { registerContractCommands, registerContractReversal } from './commands';
+import { registerContractCommands, registerContractReversal, throwUnhandled } from './commands';
 import {
   assertContract,
   assertContractPart,
@@ -31,49 +35,80 @@ import {
   assertContractValueType,
 } from './contract-values';
 
-function unreachable(command: never): never {
-  throw new Error(`Unhandled command ${JSON.stringify(command)}`);
-}
+const CONTRACT_APPLIERS: ContractApplierTable = {
+  [CONTRACT_COMMAND.addContract]: addCheckedContract,
+  [CONTRACT_COMMAND.setContractValue]: setCheckedValue,
+  [CONTRACT_COMMAND.removeContract]: removeContract,
+  [CONTRACT_COMMAND.duplicateContract]: duplicateContract,
+  [CONTRACT_COMMAND.moveContract]: moveContract,
+  [CONTRACT_COMMAND.addContractPart]: addCheckedPart,
+  [CONTRACT_COMMAND.removeContractPart]: removeContractPart,
+  [CONTRACT_COMMAND.moveContractPart]: moveContractPart,
+  [CONTRACT_COMMAND.joinQueueMessage]: joinCheckedMessage,
+  [CONTRACT_COMMAND.attachQueueMessage]: attachQueueMessage,
+};
 
 function applyContractCommandBody(
   draft: ContractsFile,
   graph: SchemaGraph,
   command: ContractCommand,
 ): void {
-  switch (command.type) {
-    case CONTRACT_COMMAND.addContract:
-      checkContract(graph, command);
-
-      return addContract(draft, graph, command);
-    case CONTRACT_COMMAND.setContractValue:
-      checkContractValue(draft, graph, command);
-
-      return setContractValue(draft, graph, command);
-    case CONTRACT_COMMAND.removeContract:
-      return removeContract(draft, graph, command);
-    case CONTRACT_COMMAND.duplicateContract:
-      return duplicateContract(draft, graph, command);
-    case CONTRACT_COMMAND.moveContract:
-      return moveContract(draft, graph, command);
-    case CONTRACT_COMMAND.addContractPart:
-      checkContractPart(draft, graph, command);
-
-      return addContractPart(draft, graph, command);
-    case CONTRACT_COMMAND.removeContractPart:
-      return removeContractPart(draft, graph, command);
-    case CONTRACT_COMMAND.moveContractPart:
-      return moveContractPart(draft, graph, command);
-    case CONTRACT_COMMAND.joinQueueMessage:
-      if (command.path !== undefined) {
-        checkContractValue(draft, graph, { ...command, path: command.path });
-      }
-
-      return joinQueueMessage(draft, graph, command);
-    case CONTRACT_COMMAND.attachQueueMessage:
-      return attachQueueMessage(draft, graph, command);
-    default:
-      return unreachable(command);
+  if (typeof command.type !== 'string' || !Object.hasOwn(CONTRACT_APPLIERS, command.type)) {
+    throwUnhandled(command);
   }
+
+  applyByType(draft, graph, command.type, command);
+}
+
+function applyByType<Type extends ContractCommand['type']>(
+  draft: ContractsFile,
+  graph: SchemaGraph,
+  type: Type,
+  command: ContractCommandByType[Type],
+): void {
+  const apply: ContractApplierTable[Type] = CONTRACT_APPLIERS[type];
+
+  apply(draft, graph, command);
+}
+
+function addCheckedContract(
+  draft: ContractsFile,
+  graph: SchemaGraph,
+  command: AddContractCommand,
+): void {
+  checkContract(graph, command);
+  addContract(draft, graph, command);
+}
+
+function setCheckedValue(
+  draft: ContractsFile,
+  graph: SchemaGraph,
+  command: SetContractValueCommand,
+): void {
+  checkContractValue(draft, graph, command);
+  setContractValue(draft, graph, command);
+}
+
+function addCheckedPart(
+  draft: ContractsFile,
+  graph: SchemaGraph,
+  command: AddContractPartCommand,
+): void {
+  checkContractPart(draft, graph, command);
+  addContractPart(draft, graph, command);
+}
+
+/** The name or the channel that comes with the message is judged as a value typed into it. */
+function joinCheckedMessage(
+  draft: ContractsFile,
+  graph: SchemaGraph,
+  command: JoinQueueMessageCommand,
+): void {
+  if (command.path !== undefined) {
+    checkContractValue(draft, graph, { ...command, path: command.path });
+  }
+
+  joinQueueMessage(draft, graph, command);
 }
 
 /** A contract is judged only for an edge of the schema: without one the model refuses with `not_found`. */

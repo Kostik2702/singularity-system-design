@@ -22,6 +22,19 @@ export type ContractCommand =
   | JoinQueueMessageCommand
   | AttachQueueMessageCommand;
 
+export type ContractCommandByType = {
+  [Command in ContractCommand as Command['type']]: Command;
+};
+
+/** What each contract command does to the draft: a command that is not listed does not compile. */
+export type ContractApplierTable = {
+  [Type in keyof ContractCommandByType]: (
+    draft: ContractsFile,
+    graph: SchemaGraph,
+    command: ContractCommandByType[Type],
+  ) => void;
+};
+
 export interface AddContractCommand {
   type: typeof CONTRACT_COMMAND.addContract;
   edgeId: string;
