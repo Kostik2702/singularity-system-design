@@ -32,6 +32,23 @@ function sameEnd(left: EdgeEndInfo, right: EdgeEndInfo): boolean {
   return left.id === right.id && left.name === right.name && left.type === right.type;
 }
 
+/** The same length and, place by place, the same item. */
+function isSameList<Item>(
+  left: readonly Item[],
+  right: readonly Item[],
+  isSameItem: (one: Item, another: Item) => boolean,
+): boolean {
+  if (left.length !== right.length) {
+    return false;
+  }
+
+  return left.every((item, i) => {
+    const another = right[i];
+
+    return another !== undefined && isSameItem(item, another);
+  });
+}
+
 function sameGroups(
   left: readonly QueueMessageGroup[] | null,
   right: readonly QueueMessageGroup[] | null,
@@ -40,7 +57,7 @@ function sameGroups(
     return left === right;
   }
 
-  return left.length === right.length && left.every((group, i) => sameGroup(group, right[i]!));
+  return isSameList(left, right, sameGroup);
 }
 
 function sameGroup(left: QueueMessageGroup, right: QueueMessageGroup): boolean {
@@ -48,10 +65,7 @@ function sameGroup(left: QueueMessageGroup, right: QueueMessageGroup): boolean {
     return false;
   }
 
-  return (
-    left.copies.length === right.copies.length &&
-    left.copies.every((copy, i) => sameCopy(copy, right.copies[i]!))
-  );
+  return isSameList(left.copies, right.copies, sameCopy);
 }
 
 function sameChannelAndName(left: QueueKey, right: QueueKey): boolean {
@@ -69,11 +83,7 @@ function sameSlice(left: ContractsSlice, right: ContractsSlice): boolean {
     return false;
   }
 
-  return sameSliceEdges(left.edges, right.edges) && sameQueue(left.queue, right.queue);
-}
-
-function sameSliceEdges(left: readonly SliceEdge[], right: readonly SliceEdge[]): boolean {
-  return left.length === right.length && left.every((edge, i) => sameSliceEdge(edge, right[i]!));
+  return isSameList(left.edges, right.edges, sameSliceEdge) && sameQueue(left.queue, right.queue);
 }
 
 function sameSliceEdge(left: SliceEdge, right: SliceEdge): boolean {

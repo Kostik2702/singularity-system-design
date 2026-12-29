@@ -1,19 +1,15 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
-import type { EditorStore } from '../../common/types/editor/store';
+import type { EditorStore } from '../../../common/types/editor/store';
 import type {
   AnnouncementAction,
+  Announcer,
   HistoryStepNotice,
-} from '../../common/types/features/contracts/announcer';
-import type {
-  ActionButtonProps,
-  StatusLineProps,
-} from '../../common/types/features/contracts/status-line';
-import { Button } from '../../ui/components/button';
+} from '../../../common/types/features/contracts/announcer';
 
 /** FR-5: отмена и повтор вида контрактов - только диктору; новый `id` - новый шаг. */
 export function useStepsHeard(
   said: HistoryStepNotice | null | undefined,
-  announce: (text: string, action?: AnnouncementAction, quiet?: boolean) => void,
+  announceQuietly: Announcer['announceQuietly'],
 ): void {
   const heard = useRef(said?.id);
 
@@ -23,8 +19,8 @@ export function useStepsHeard(
     }
 
     heard.current = said.id;
-    announce(said.text, undefined, true);
-  }, [said, announce]);
+    announceQuietly(said.text);
+  }, [said, announceQuietly]);
 }
 
 /**
@@ -79,42 +75,4 @@ export function useLostFocus(
   return useCallback((lost) => {
     pending.current = lost;
   }, []);
-}
-
-function ActionButton({ action, onRun, onFocusLost }: ActionButtonProps) {
-  const ref = useRef<HTMLButtonElement>(null);
-  const lost = useEffectEvent(() => onFocusLost(action));
-
-  // Кнопка исчезает вместе с объявлением; фокус, стоявший на ней, иначе уходит на body (SSD-808, G-12).
-  useLayoutEffect(() => {
-    const button = ref.current;
-
-    return () => {
-      if (document.activeElement === button) {
-        lost();
-      }
-    };
-  }, []);
-
-  return (
-    <Button ref={ref} size="xs" variant="quiet" onClick={() => onRun(action)}>
-      {action.label}
-    </Button>
-  );
-}
-
-/** Объявление в строке состояния; `quiet` - только диктору (SSD-808, G-6). */
-export function StatusLine({ announcement, onRun, onFocusLost }: StatusLineProps) {
-  return (
-    <span
-      data-testid="contracts-announcement"
-      // в объявлении имя контракта: длинное без пробелов переносится, а не растягивает вид
-      className={announcement.quiet ? 'sr-only' : 'min-w-0 wrap-anywhere'}
-    >
-      {announcement.text}
-      {announcement.action === undefined ? null : (
-        <ActionButton action={announcement.action} onRun={onRun} onFocusLost={onFocusLost} />
-      )}
-    </span>
-  );
 }

@@ -130,12 +130,12 @@ export function useScreenEffects({
   announcer,
   said,
 }: ContractsScreenEffectsInput): void {
-  const { announcement, announce, dismiss } = announcer;
+  const { announcement, announce, announceQuietly, dismiss } = announcer;
   const { t, phase, view, focus } = screen;
 
   useEscapeBack(() => goBack(screen));
   // раньше следующего эффекта: «Контракт удалён» заменяет «Отменено» того же шага (SSD-808, G-13)
-  useStepsHeard(said, announce);
+  useStepsHeard(said, announceQuietly);
   useDeletedNotice(screen, announce);
   useEntryNotice(screen, phase, announcer);
   usePhaseFocus(phase, retryFrom, focus.rootRef);

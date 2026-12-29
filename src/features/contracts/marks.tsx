@@ -7,42 +7,45 @@ import { getEdgeType } from '../../model/registry';
 import { Icon } from '../../ui/components/icon';
 import { sameValue } from './same-value';
 
+/** A warning mark: what is heard is what is seen. */
+function warningMark(key: string, text: string): ContractMarkText {
+  return { key, text, a11y: text, tone: 'warning', icon: 'warning' };
+}
+
 /** Отметки контракта (FR-15, FR-16, FR-91, FR-95): текст, а не только цвет. */
 export function marksOf(row: ContractListRow, edge: SliceEdge, t: Translate): ContractMarkText[] {
   const { flags } = row.description;
   const out: ContractMarkText[] = [];
-  const add = (
-    key: string,
-    text: string,
-    tone: ContractMarkText['tone'],
-    icon: ContractMarkText['icon'],
-    a11y = text,
-  ) => out.push({ key, text, a11y, tone, icon });
 
   if (row.duplicateId) {
-    add('duplicate', t('mark.duplicateId'), 'warning', 'warning');
+    out.push(warningMark('duplicate', t('mark.duplicateId')));
   } else if (flags.unknownForm) {
-    add('unknown', t('mark.unknownForm'), 'faint', null);
+    const text = t('mark.unknownForm');
+
+    out.push({ key: 'unknown', text, a11y: text, tone: 'faint', icon: null });
   }
 
   if (flags.incomplete) {
-    add('incomplete', t('mark.incomplete'), 'faint', 'incomplete', t('mark.incompleteA11y'));
+    out.push({
+      key: 'incomplete',
+      text: t('mark.incomplete'),
+      a11y: t('mark.incompleteA11y'),
+      tone: 'faint',
+      icon: 'incomplete',
+    });
   }
 
   if (flags.formMismatch && row.read.known) {
-    add(
-      'mismatch',
-      t('mark.formMismatch', {
-        form: getEdgeType(row.read.contract.form).label,
-        type: getEdgeType(edge.type).label,
-      }),
-      'warning',
-      'warning',
-    );
+    const text = t('mark.formMismatch', {
+      form: getEdgeType(row.read.contract.form).label,
+      type: getEdgeType(edge.type).label,
+    });
+
+    out.push(warningMark('mismatch', text));
   }
 
   if (flags.exampleNotJson) {
-    add('json', t('mark.exampleNotJson'), 'warning', 'warning');
+    out.push(warningMark('json', t('mark.exampleNotJson')));
   }
 
   return out;
@@ -54,9 +57,7 @@ export function rowMarks(row: ContractListRow, edge: SliceEdge, t: Translate): C
   const count = row.description.warnings.length + (row.duplicateMessage ? 1 : 0);
 
   if (count > 0) {
-    const text = t('warningCount', { count });
-
-    out.push({ key: 'warnings', text, a11y: text, tone: 'warning', icon: 'warning' });
+    out.push(warningMark('warnings', t('warningCount', { count })));
   }
 
   return out;

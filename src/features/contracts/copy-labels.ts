@@ -61,16 +61,26 @@ function exampleEntries(item: DetailItem, t: Translate): DetailCopyEntry[] {
   });
 }
 
-function numberRepeated(entries: readonly DetailCopyEntry[]): DetailCopyLabels {
-  const total = new Map<string, number>();
+function repeatedLabels(entries: readonly DetailCopyEntry[]): ReadonlySet<string> {
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
 
-  for (const entry of entries) {
-    total.set(entry.label, (total.get(entry.label) ?? 0) + 1);
+  for (const { label } of entries) {
+    if (seen.has(label)) {
+      repeated.add(label);
+    }
+
+    seen.add(label);
   }
 
+  return repeated;
+}
+
+function numberRepeated(entries: readonly DetailCopyEntry[]): DetailCopyLabels {
+  const repeated = repeatedLabels(entries);
   const numbering: DetailCopyNumbering = {
     taken: new Set(
-      entries.filter((entry) => total.get(entry.label) === 1).map((entry) => entry.label),
+      entries.filter((entry) => !repeated.has(entry.label)).map((entry) => entry.label),
     ),
     next: new Map(),
   };
@@ -78,8 +88,9 @@ function numberRepeated(entries: readonly DetailCopyEntry[]): DetailCopyLabels {
   let rawName: string | null = null;
 
   for (const entry of entries) {
-    const label =
-      total.get(entry.label)! > 1 ? takeNumberedLabel(numbering, entry.label) : entry.label;
+    const label = repeated.has(entry.label)
+      ? takeNumberedLabel(numbering, entry.label)
+      : entry.label;
 
     if (entry.key === null) {
       rawName = label;

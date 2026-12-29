@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   Announcement,
   AnnouncementAction,
+  AnnouncementContent,
   Announcer,
 } from '../../common/types/features/contracts/announcer';
 import { useTranslation } from '../../i18n';
@@ -27,20 +28,28 @@ export function useAnnouncer(): Announcer {
 
   // номер не повторяется и после `dismiss`: по нему объявление становится новым узлом
   const count = useRef(0);
-  const announce = useCallback((text: string, action?: AnnouncementAction, quiet?: boolean) => {
+  const show = useCallback((content: AnnouncementContent) => {
     const id = ++count.current;
 
     setLast(id);
-    setAnnouncement({
-      id,
-      text,
-      ...(action === undefined ? {} : { action }),
-      ...(quiet ? { quiet } : {}),
-    });
+    setAnnouncement({ id, ...content });
   }, []);
+  const announce = useCallback(
+    (text: string, action?: AnnouncementAction) => {
+      const content: AnnouncementContent = { text };
+
+      if (action !== undefined) {
+        content.action = action;
+      }
+
+      show(content);
+    },
+    [show],
+  );
+  const announceQuietly = useCallback((text: string) => show({ text, quiet: true }), [show]);
   const dismiss = useCallback(() => setAnnouncement(null), []);
   const spoken = useCallback(() => count.current, []);
-  const timed = announcement?.action !== undefined ? announcement.id : null;
+  const timed = announcement?.action === undefined ? null : announcement.id;
 
   useEffect(() => {
     if (timed === null) {
@@ -52,5 +61,5 @@ export function useAnnouncer(): Announcer {
     return () => clearTimeout(timer);
   }, [timed, dismiss]);
 
-  return { announcement, announce, dismiss, last, spoken };
+  return { announcement, announce, announceQuietly, dismiss, last, spoken };
 }

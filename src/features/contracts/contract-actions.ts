@@ -26,13 +26,13 @@ export function addContract(context: EditActionsContext, edge: SliceEdge): strin
     newId: () => newId(ID_PREFIX.contract),
   });
 
-  return dispatchOrAnnounce(context, {
+  const isAdded = dispatchOrAnnounce(context, {
     type: CONTRACT_COMMAND.addContract,
     edgeId: edge.id,
     contract,
-  })
-    ? contract.id
-    : null;
+  });
+
+  return isAdded ? contract.id : null;
 }
 
 /** Без источника - новое сообщение, с ним - уже описанное на другой связи. */
@@ -52,15 +52,15 @@ export function addMessage(
   const id = newId(ID_PREFIX.contract);
   const role = queueRole(MESSAGE_DIRECTION.forward, edge.queueEnd);
 
-  return dispatchOrAnnounce(context, {
+  const isAttached = dispatchOrAnnounce(context, {
     type: CONTRACT_COMMAND.attachQueueMessage,
     edgeId: edge.id,
     newId: id,
     source,
     role,
-  })
-    ? id
-    : null;
+  });
+
+  return isAttached ? id : null;
 }
 
 export function duplicateContract(
@@ -142,9 +142,9 @@ export function pickableMessages(
 
 function withoutRepeatedIds(doc: ContractsFile): ContractsFile {
   const edges = Object.keys(doc.edges).map((edgeId) => {
-    const reads = readEdgeContracts(doc, edgeId);
+    const repeats = readEdgeContracts(doc, edgeId).map(isDuplicateIdRead);
 
-    return [edgeId, contractsOf(doc, edgeId).filter((_, i) => !isDuplicateIdRead(reads[i]!))];
+    return [edgeId, contractsOf(doc, edgeId).filter((_, i) => !repeats[i])];
   });
 
   return { ...doc, edges: Object.fromEntries(edges) };

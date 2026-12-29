@@ -22,6 +22,9 @@ export interface ContractRowStep {
   tags: readonly ContractFlowTag[];
 }
 
+/** What differs between the two arrows of a chain message; both are dashed and have no tags. */
+export type ChainArrow = Pick<ContractRowStep, 'key' | 'from' | 'to' | 'label' | 'role'>;
+
 export interface ContractListRow {
   /** Уникален в списке (в цепочке - по связи и контракту публикатора). */
   key: string;

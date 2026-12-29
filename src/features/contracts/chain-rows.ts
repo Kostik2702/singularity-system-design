@@ -1,4 +1,5 @@
 import type {
+  ChainArrow,
   ContractListRow,
   ContractPeerCopy,
   ContractRowStep,
@@ -7,7 +8,7 @@ import type {
 import type { ContractsSlice, EdgeEndInfo } from '../../common/types/features/contracts/slice';
 import type { ChainItem } from '../../common/types/model/contracts/chain';
 import type { ContractRead } from '../../common/types/model/contracts/contract-read';
-import type { QueueCopy, QueueRole } from '../../common/types/model/contracts/queue';
+import type { QueueCopy } from '../../common/types/model/contracts/queue';
 import { QUEUE_ROLE } from '../../common/constants/model/queue-role';
 import { EDGE_TYPE } from '../../common/constants/model/edge-type';
 import { MESSAGE_DIRECTION } from '../../common/constants/model/message-direction';
@@ -89,29 +90,25 @@ function publisherText(read: ContractRead, edgeType: string, item: ChainItem): P
 }
 
 /** Две стрелки через очередь; дорожки считаются от конца первой связи выборки. */
-function chainSteps(label: string, onFirst: boolean): ContractRowStep[] {
-  const [start, queue, end] = onFirst ? ([0, 1, 2] as const) : ([2, 1, 0] as const);
+function chainSteps(label: string, isOnFirst: boolean): ContractRowStep[] {
+  const [start, queue, end] = isOnFirst ? ([0, 1, 2] as const) : ([2, 1, 0] as const);
 
   return [
-    chainStep('publish', start, queue, label, QUEUE_ROLE.publishes),
-    chainStep('read', queue, end, '', QUEUE_ROLE.reads),
+    chainStep({ key: 'publish', from: start, to: queue, label, role: QUEUE_ROLE.publishes }),
+    chainStep({ key: 'read', from: queue, to: end, label: '', role: QUEUE_ROLE.reads }),
   ];
 }
 
-function chainStep(
-  key: string,
-  from: number,
-  to: number,
-  text: string,
-  role: QueueRole,
-): ContractRowStep {
-  return { key, from, to, label: text, dashed: true, stream: false, role, tags: [] };
+function chainStep({ key, from, to, label, role }: ChainArrow): ContractRowStep {
+  return { key, from, to, label, dashed: true, stream: false, role, tags: [] };
 }
 
 function peerOf(reader: QueueCopy): ContractPeerCopy {
-  return {
-    edgeId: reader.edgeId,
-    contractId: reader.contractId,
-    ...(reader.index === undefined ? {} : { index: reader.index }),
-  };
+  const peer: ContractPeerCopy = { edgeId: reader.edgeId, contractId: reader.contractId };
+
+  if (reader.index !== undefined) {
+    peer.index = reader.index;
+  }
+
+  return peer;
 }

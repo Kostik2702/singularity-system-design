@@ -18,9 +18,14 @@ export interface Announcement {
   quiet?: boolean;
 }
 
+/** An announcement before it gets its number. */
+export type AnnouncementContent = Omit<Announcement, 'id'>;
+
 export interface Announcer {
   announcement: Announcement | null;
-  announce: (text: string, action?: AnnouncementAction, quiet?: boolean) => void;
+  announce: (text: string, action?: AnnouncementAction) => void;
+  /** Heard by the reader and not seen on screen. */
+  announceQuietly: (text: string) => void;
   dismiss: () => void;
   /** Номер последнего объявления: в отрисовке (`last`) и на момент вызова (`spoken`). */
   last: number;

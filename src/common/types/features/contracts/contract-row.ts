@@ -25,3 +25,10 @@ export interface ContractRowProps {
   onOpen: () => void;
   actions?: ContractRowActions;
 }
+
+export interface RowActionButtonsProps {
+  actions: ContractRowActions;
+  /** The title of the row: it says which contract a button is about. */
+  titleId: string;
+  t: Translate;
+}

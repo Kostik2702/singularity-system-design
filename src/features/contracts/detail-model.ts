@@ -14,6 +14,8 @@ import type {
   Contract,
   ContractField,
   WsMessage,
+  WsReply,
+  MessageDirection,
 } from '../../common/types/model/contracts/contract';
 import type {
   ContractWarning,
@@ -22,7 +24,6 @@ import type {
 import { DETAIL_ITEM_KIND } from '../../common/constants/features/detail-item-kind';
 import { EDGE_TYPE } from '../../common/constants/model/edge-type';
 import { CONTRACT_FLOW_TONE } from '../../common/constants/model/contract-flow-tone';
-import type { ValueOf } from '../../common/types/shared/value-of';
 import { MESSAGE_DIRECTION } from '../../common/constants/model/message-direction';
 import { CONTRACT_WARNING } from '../../common/constants/model/contract-warning';
 import {
@@ -42,40 +43,47 @@ const fields = (label: string, list: readonly ContractField[] | undefined): Deta
     : [];
 const example = (caption: string, text: string | undefined): DetailItem[] =>
   filled(text) ? [{ kind: DETAIL_ITEM_KIND.example, caption, text }] : [];
-const text = (label: string, value: string | undefined, mono = false): DetailItem[] =>
-  filled(value) ? [{ kind: DETAIL_ITEM_KIND.text, label, text: value, mono }] : [];
+
+function text(label: string, value: string | undefined): DetailItem[] {
+  return filled(value) ? [{ kind: DETAIL_ITEM_KIND.text, label, text: value, mono: false }] : [];
+}
+
+function monoText(label: string, value: string | undefined): DetailItem[] {
+  return filled(value) ? [{ kind: DETAIL_ITEM_KIND.text, label, text: value, mono: true }] : [];
+}
+
 /** An address in a tag: it has no spaces to break at, so a long one breaks inside the tag. */
 const address = (label: string, value: string | undefined): DetailItem[] =>
   filled(value)
     ? [{ kind: DETAIL_ITEM_KIND.text, label, text: value, mono: true, wrap: true }]
     : [];
+
 /** An error is marked by `status` in gRPC and by `code` elsewhere; the other key is not read (FR-95). */
-const codes = (
-  c: ContractOfForm<
+function codes(
+  contract: ContractOfForm<
     | typeof EDGE_TYPE.grpc
     | typeof EDGE_TYPE.websocket
     | typeof EDGE_TYPE.async
     | typeof EDGE_TYPE.data
     | typeof EDGE_TYPE.generic
   >,
-): DetailItem[] => {
-  const key = c.form === EDGE_TYPE.grpc ? 'status' : 'code';
-  const list: readonly AnyContractErrorEntry[] | undefined = c.errors;
-  const shown = (list ?? []).filter((e) => isFilledError(e, key));
+): DetailItem[] {
+  const key = contract.form === EDGE_TYPE.grpc ? 'status' : 'code';
+  const list: readonly AnyContractErrorEntry[] | undefined = contract.errors;
+  const shown = (list ?? []).filter((error) => isFilledError(error, key));
 
-  return shown.length > 0
-    ? [
-        {
-          kind: DETAIL_ITEM_KIND.codes,
-          rows: shown.map((e) => ({
-            key: e.id,
-            code: e[key] ?? '',
-            description: e.description ?? '',
-          })),
-        },
-      ]
-    : [];
-};
+  if (shown.length === 0) {
+    return [];
+  }
+
+  const rows = shown.map((error) => ({
+    key: error.id,
+    code: error[key] ?? '',
+    description: error.description ?? '',
+  }));
+
+  return [{ kind: DETAIL_ITEM_KIND.codes, rows }];
+}
 
 const section = (key: string, title: string, items: readonly DetailItem[]): DetailSection[] =>
   items.length > 0 ? [{ key, title, items }] : [];
@@ -98,7 +106,7 @@ const BUILDERS: DetailBuilders = {
 
     return [
       ...section('request', 'section.request', [
-        ...text('form.contentType', c.contentType, true),
+        ...monoText('form.contentType', c.contentType),
         ...fields('block.pathParams', c.pathParams),
         ...fields('block.query', c.query),
         ...fields('block.headers', c.headers),
@@ -116,13 +124,13 @@ const BUILDERS: DetailBuilders = {
   grpc: (c) => [
     ...section('request', 'section.request', [
       ...address('form.service', c.service),
-      ...text('form.message', c.request?.message, true),
+      ...monoText('form.message', c.request?.message),
       ...fields('block.metadata', c.metadata),
       ...fields('block.fields', c.request?.fields),
       ...example('example.request', c.request?.example),
     ]),
     ...section('result', 'section.result', [
-      ...text('form.message', c.response?.message, true),
+      ...monoText('form.message', c.response?.message),
       ...fields('block.fields', c.response?.fields),
       ...example('example.response', c.response?.example),
     ]),
@@ -195,25 +203,28 @@ function namesOf(list: readonly ContractField[] | undefined): string {
 const plain = (text: string): StepCaption | null => (text === '' ? null : { key: null, text });
 const NONE: StepCaptions = { request: null, forward: null, backward: null };
 
+/** The `when` notes of the replies that go one way. */
+function replyCaption(
+  replies: readonly WsReply[] | undefined,
+  direction: MessageDirection,
+): StepCaption | null {
+  const notes = (replies ?? [])
+    .filter((reply) => reply.direction === direction)
+    .map((reply) => reply.when)
+    .filter(filled);
+
+  return plain(notes.map((note) => note.trim()).join('; '));
+}
+
 /** Подписи под стрелками по форме: таблица, как `BUILDERS`; формы без подписей - `NONE`. */
 const CAPTIONS: StepCaptionBuilders = {
   http: (c) => ({ ...NONE, request: plain(namesOf(c.body)) }),
   grpc: () => NONE,
-  websocket: (c) => {
-    const when = (dir: ValueOf<typeof MESSAGE_DIRECTION>) =>
-      plain(
-        (c.replies ?? [])
-          .filter((r) => r.direction === dir && filled(r.when))
-          .map((r) => r.when!.trim())
-          .join('; '),
-      );
-
-    return {
-      request: null,
-      forward: when(MESSAGE_DIRECTION.forward),
-      backward: when(MESSAGE_DIRECTION.backward),
-    };
-  },
+  websocket: (c) => ({
+    request: null,
+    forward: replyCaption(c.replies, MESSAGE_DIRECTION.forward),
+    backward: replyCaption(c.replies, MESSAGE_DIRECTION.backward),
+  }),
   async: () => NONE,
   data: (c) => {
     const names = namesOf(c.condition);

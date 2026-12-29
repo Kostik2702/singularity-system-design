@@ -8,6 +8,7 @@ import type {
   DetailOutcomeItem,
   DetailSection,
   DetailTextItem,
+  StepCaptions,
 } from './detail-model';
 import type { ContractListRow } from './rows';
 import type { EdgeEndInfo, SliceEdge } from './slice';
@@ -59,6 +60,14 @@ export interface LaneProps extends ContractDetailLane {
   t: Translate;
 }
 
+/** What the arrows of the scheme are drawn from. */
+export interface DetailArrows {
+  lanes: readonly ContractDetailLane[];
+  /** `null` - a record with no readable contract has no captions. */
+  captions: StepCaptions | null;
+  t: Translate;
+}
+
 export interface OpenOnEdgeAction {
   key: string;
   label: string;
@@ -99,8 +108,10 @@ export interface DetailCodesViewProps {
   t: Translate;
 }
 
-export interface DetailOutcomeViewProps extends Omit<DetailItemViewProps, 'item'> {
+export interface DetailOutcomeViewProps extends Pick<DetailItemViewProps, 'ends'> {
   item: DetailOutcomeItem;
+  /** The blocks of the outcome, drawn by the block view that holds it. */
+  children: ReactNode;
 }
 
 export interface DetailHeaderProps {
