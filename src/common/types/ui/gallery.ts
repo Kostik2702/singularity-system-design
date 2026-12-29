@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 export interface GalleryExample {
   name: string;
   render: () => ReactNode;
-  /** Пример перекрывает страницу (модальный Radix): страница показывает его по кнопке. */
+  /** The example covers the page (a modal of Radix), so the page shows it on a button press. */
   overlay?: boolean;
 }
 

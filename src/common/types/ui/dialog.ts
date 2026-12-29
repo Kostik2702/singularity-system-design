@@ -4,38 +4,35 @@ export interface DialogProps {
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
-  /** Открывающий элемент (кнопка): после закрытия фокус возвращается на него. */
+  /** Focus returns to it after the window closes. */
   trigger?: ReactElement;
   title: ReactNode;
   description?: ReactNode;
-  /** Тело окна. */
   children?: ReactNode;
   /**
-   * Длинный список: прокручивается только тело, заголовок и кнопки на месте, окно не встаёт вплотную
-   * к краям экрана. В низком окне, где телу не остаётся места, прокручивается всё окно.
-   * Тело короче 80 px этим признаком не помечают: под ним осталось бы пустое место.
+   * For a long list: only the body scrolls and the window stays off the screen edges; a low window
+   * scrolls as a whole. Not for a body under 80px: it would leave empty space.
    */
   scrollBody?: boolean;
-  /** Кнопки внизу справа; закрывающая кнопка оборачивается в DialogClose. */
+  /** A closing button is wrapped in `DialogClose`. */
   actions?: ReactNode;
   /**
-   * Только для галереи: окно рисуется на месте, без портала, затемнения и ловушки фокуса.
-   * Показано, пока open (или defaultOpen) истинно; Esc и фокус Radix не обрабатывает.
+   * Gallery only: drawn in place, without portal, overlay or focus trap. Shown while `open` (or
+   * `defaultOpen`) is true; Radix does not handle Esc or focus.
    */
   inline?: boolean;
-  /** Ширина окна: md — 384px (по умолчанию), lg — 600px; на узком экране окно сужается до экрана. */
+  /** `md` is 384px wide (default), `lg` 600px; a narrow screen shrinks the window to fit. */
   size?: 'md' | 'lg';
-  /** Маркер для тестов: попадает на саму панель окна. */
+  /** Put on the panel itself. */
   'data-testid'?: string;
 }
 
-/** Что окно без Trigger делает с фокусом при открытии и закрытии. */
+/** Focus handling of a window without a `trigger`. */
 export interface DialogFocus {
   rememberOpener(): void;
   returnToOpener(event: Event): void;
 }
 
-/** What a window is drawn from, with a portal or in place. */
 export interface DialogWindowParts {
   /** The classes of the panel. */
   panel: string;
@@ -43,7 +40,6 @@ export interface DialogWindowParts {
   ids: DialogIds;
 }
 
-/** id заголовка и описания окна, на которые оно ссылается. */
 export interface DialogIds {
   titleId: string;
   descriptionId: string;

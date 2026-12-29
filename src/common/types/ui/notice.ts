@@ -8,15 +8,18 @@ export interface NoticeProps {
   tone?: NoticeTone;
   view?: NoticeView;
   children: ReactNode;
-  /** panel: заголовок. Уровень и tabIndex задаёт вызывающий (передаёт готовый элемент). */
+  /** `panel` only. The caller passes a ready element and so picks its level and `tabIndex`. */
   title?: ReactNode;
-  /** panel: слот кнопок под текстом; bar: кнопка перед «Закрыть», на узкой полосе переносится вниз. */
+  /**
+   * `panel`: buttons under the text. `bar`: a button before the close button, moved below on a narrow
+   * bar.
+   */
   actions?: ReactNode;
-  /** bar: показывает кнопку «Закрыть»; нужна и dismissLabel. */
+  /** `bar` only. The close button needs `dismissLabel` too. */
   onDismiss?: () => void;
-  /** bar: доступное имя кнопки «Закрыть». */
+  /** `bar` only: accessible name of the close button. */
   dismissLabel?: string;
-  /** false отключает значок тона (AlertBar сохраняет прежний вид полосы без значка). */
+  /** False hides the tone icon (`AlertBar` is a bar without it). */
   showIcon?: boolean;
   className?: string;
 }
@@ -31,7 +34,6 @@ export interface NoticePanelClasses {
   icon: string;
 }
 
-/** A tone and its text, as the gallery shows them. */
 export interface NoticeSample {
   tone: NoticeTone;
   text: string;

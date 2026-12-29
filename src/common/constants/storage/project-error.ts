@@ -1,4 +1,3 @@
-/** The codes of the errors of a project: `ProjectErrorCode` and `ContractsErrorCode`. */
 export const PROJECT_ERROR = {
   newerVersion: 'newer_version',
   io: 'io',

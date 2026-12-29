@@ -6,20 +6,18 @@ import type { PersistableState, PersistableStore } from './persistable-store';
 
 export interface WriterOptions {
   store: PersistableStore;
-  /** Write one part. Never called concurrently with each other or with themselves: `start` is called only while idle. */
+  /** Never called concurrently with each other or with themselves: `start` runs only while idle. */
   saveSchema: (schema: SchemaFile, onlyGone?: true) => Promise<unknown>;
   /** `untouched`, `keep`: see `PersistenceOptions.saveContracts`; passed only when true. */
   saveContracts: (doc: ContractsFile, untouched?: true, keep?: true) => Promise<unknown>;
 }
 
-/** What the user is told of the standing error. */
 export interface SaveFailure {
   readonly error: Error;
   /** The contracts alone were refused, not the sheet. */
   readonly contracts: boolean;
 }
 
-/** What `Writer.start` is told beyond the callback. */
 export interface WriteStartOptions {
   isContractsOnly: boolean;
 }
@@ -40,13 +38,9 @@ export interface Writer {
    */
   readonly diskStale: boolean;
   /**
-   * Runs one cycle: writes the schema when it is unsaved, then the contracts when they are. A failed
-   * part does not stop the other. With `linkedUnsaved` (a reversal not saved yet) the contracts go first
-   * and the schema only after they were written. The loss of the schema is the exception (FR-2): contracts refused for
-   * it go after the schema, once a cycle; a schema refused for it takes the contracts of the cycle with it (FR-6); a
-   * schema whose record came back takes its contracts along (FR-3). `afterWrite` runs when the cycle has ended and its outcome is
-   * recorded, before the promise of `inFlight` resolves: it may start the next cycle. With `isContractsOnly` the cycle
-   * is the contracts alone, to lie beside a schema whose record another action brought back (G-41): no sheet.
+   * Runs one cycle: the unsaved schema, then the unsaved contracts; a failed part does not stop the
+   * other. `afterWrite` may start the next cycle. A reversal and a lost schema change the order:
+   * see docs/code/core-types.md.
    */
   start(afterWrite: (ok: boolean) => void, options?: WriteStartOptions): void;
   /** A part was replaced (or left): what the disk holds no longer matters for it. Without a part: both. */
@@ -55,16 +49,16 @@ export interface Writer {
   clearError(): void;
 }
 
-/** What the persistence layer reads of the writer beyond what the scheduler needs. */
 export interface PartsWriter extends Writer {
   /**
-   * The schema is unsaved although nothing of it is edited, until a write of it passes; while nothing is edited since
-   * this call the writes only add what the disk lacks: `onlyGone`, and `keep` beside a schema file left as it lay (SSD-835, FR-20, G-53).
+   * The schema is unsaved, with nothing of it edited, until a write of it passes. While nothing is edited
+   * since this call the writes only add what the disk lacks: `onlyGone`, and `keep` beside a schema
+   * file left as it lay.
    */
   demand(): void;
   /**
-   * The disk lacks the loaded contracts: they stay unsaved until a write of them passes, also after an undo. A write
-   * that finds no edit of theirs, and every repeat of it, is one of unedited contracts (SSD-931).
+   * The disk lacks the loaded contracts: they stay unsaved until a write of them passes, also after an
+   * undo. A write that finds no edit of theirs, and every repeat of it, is one of unedited contracts.
    */
   holdContracts(): void;
   /**
@@ -113,15 +107,15 @@ export interface WriterContext extends Readonly<WriterOptions> {
   staleSchema: boolean;
   staleContracts: boolean;
   /**
-   * The revisions at `demand`. While both stand nothing is edited, whatever else holds a part unsaved (a refused
-   * record). Dropped when an edit reaches the disk, or a cycle passes with nothing left unsaved. `sheetKept`: what the
-   * last write of the schema that said anything of its file said; only beside a kept one do the contracts stay (G-56).
+   * Revisions at `demand`: while they stand nothing is edited. Dropped when an edit reaches the disk or a
+   * cycle ends with nothing unsaved. `sheetKept`: the last word on the schema file; contracts stay only
+   * beside a kept one.
    */
   demanded: DemandedSave | null;
-  /** A write of the contracts found the schema gone (SSD-944): the sheet is owed until a write of it passes. */
+  /** A write of the contracts found the schema gone: the sheet is owed until a write of it passes. */
   owed: boolean;
   contractsWriting: boolean;
-  /** The revision of the contracts that had nothing unsaved when the record of the schema came back (FR-3). */
+  /** The revision of the contracts that had nothing unsaved when the record of the schema came back. */
   untouchedRev: number | null;
   /** `holdContracts`, until a write of the contracts passes. */
   held: boolean;
@@ -130,7 +124,7 @@ export interface WriterContext extends Readonly<WriterOptions> {
   inFlight: Promise<boolean> | null;
 }
 
-/** What one write of the schema holds from the moment before it. */
+/** Captured before the write starts. */
 export interface SchemaWrite {
   snapshot: SchemaFile;
   epoch: number;
@@ -142,19 +136,17 @@ export interface SchemaWrite {
   adds: boolean;
 }
 
-/** What the caller of a write of the schema knows of it. */
 export interface SchemaWriteOptions {
   /** This cycle has just found the schema gone. */
   isLossFound: boolean;
 }
 
-/** A refused write of the schema: its error and the state of the store as it was told of it. */
 export interface RefusedSchemaWrite {
   error: unknown;
   state: PersistableState;
 }
 
-/** What one write of the contracts holds from the moment before it. */
+/** Captured before the write starts. */
 export interface ContractsWrite {
   doc: ContractsFile;
   rev: number;
@@ -168,7 +160,6 @@ export interface ContractsWrite {
   untouched: boolean;
 }
 
-/** One run of `Writer.start`. */
 export interface WriteCycle {
   afterWrite: (ok: boolean) => void;
   isContractsOnly: boolean | undefined;

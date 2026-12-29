@@ -12,7 +12,6 @@ export interface UnsavedWorkRegistry {
   dismissLeftover(): void;
 }
 
-/** The last changes of a screen that has gone, which were not written. */
 export interface LeftoverWork {
   error: Error;
 }

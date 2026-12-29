@@ -3,26 +3,24 @@ import type { ReactNode } from 'react';
 export interface DataTableColumn {
   key: string;
   header: ReactNode;
-  /** Заголовок остаётся для ассистивных технологий, но скрыт с экрана (колонка действий). */
+  /** Hidden on screen, still read by assistive technology (the actions column). */
   headerHidden?: boolean;
-  /** CSS-ширина колонки (например, '120px'); без неё колонка делит остаток. */
+  /** A CSS width such as `120px`; without it the column shares the rest. */
   width?: string;
-  /** Моно-шрифт ячеек колонки (имена и типы полей). */
   mono?: boolean;
-  /** Приглушённый цвет текста ячеек колонки (описания). */
   muted?: boolean;
 }
 
 export interface DataTableRow {
   key: string;
-  /** Уровень вложенности первой колонки: отступ 16px на уровень. */
+  /** Nesting level of the first column: 16px of indent per level. */
   depth?: number;
-  /** Содержимое ячеек по ключу колонки. */
+  /** Keyed by the column `key`. */
   cells: Record<string, ReactNode>;
 }
 
 export interface DataTableProps {
-  /** Доступное имя таблицы и области прокрутки. */
+  /** Accessible name of the table and of its scroll area. */
   label: string;
   columns: DataTableColumn[];
   rows: DataTableRow[];

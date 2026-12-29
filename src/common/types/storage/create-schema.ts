@@ -2,7 +2,6 @@ import type { SchemaFile } from '@/common/types/model/schema/schema';
 import type { StorageAdapter, StorageEntry } from './adapter';
 import type { ClockOptions, Project } from './project';
 
-/** What one call of `createSchema` is given. */
 export interface SchemaCreation {
   readonly adapter: StorageAdapter;
   readonly project: Project;

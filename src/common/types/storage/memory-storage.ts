@@ -31,7 +31,6 @@ export interface SnapshotTarget {
   key: string;
 }
 
-/** One storage operation of the log (`startLog` / `takeLog`). */
 export interface StorageLogEntry {
   op:
     | typeof STORAGE_OP.readText
@@ -70,7 +69,6 @@ export interface RefusedSnapshot {
   cause: unknown;
 }
 
-/** What writing the snapshot of a storage needs and keeps between its changes. */
 export interface SnapshotKeeper {
   readonly nodes: Map<string, StoredNode>;
   readonly target: SnapshotTarget | undefined;
@@ -81,7 +79,6 @@ export interface SnapshotKeeper {
   refusedAtChars: RefusedSnapshot | undefined;
 }
 
-/** A snapshot as it was parsed, before its version and nodes are checked. */
 export interface RawSnapshot {
   version?: unknown;
   nodes?: unknown;

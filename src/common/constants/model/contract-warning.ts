@@ -1,4 +1,3 @@
-/** The codes of the warnings about a contract. */
 export const CONTRACT_WARNING = {
   duplicateStatus: 'duplicate_status',
   duplicateField: 'duplicate_field',

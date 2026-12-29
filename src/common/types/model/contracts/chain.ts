@@ -11,7 +11,6 @@ export interface ChainMessages {
   conflicts: number;
 }
 
-/** An item with the keys the items of a chain are sorted by. */
 export interface SortableChainItem {
   item: ChainItem;
   name: string;

@@ -23,10 +23,9 @@ export interface Platform {
   defaultProjectsRoot: string;
   pickDirectory(): Promise<string | null>;
   /**
-   * Subscribes to the requests to close the window; resolves to the unsubscribe function. Absent in the
-   * browser: the page warns through `beforeunload` instead. The platform closes the window itself once
-   * `handler` settles without `preventDefault()`; when every such close not yet refused has failed (the window
-   * stays), `onCloseFailed` is called.
+   * Absent in the browser, where `beforeunload` warns instead. The platform closes the window itself
+   * once `handler` settles without `preventDefault()`. `onCloseFailed` is called when every such close
+   * not yet refused has failed and the window stays.
    */
   onCloseRequested?(
     handler: CloseRequestHandler,

@@ -1,0 +1,217 @@
+# Contracts of the core types
+
+The longer notes behind the types in `src/common/types`. The code keeps a short comment at each place; the full contract is here. The design of the contracts feature is in `docs/contracts/architecture.md`.
+
+## `editor/editor-command.ts`: `DispatchOptions.gesture`
+
+A `setEdgeWaypoints` that belongs to one handle drag carries `gesture`.
+
+- The canvas makes up a fresh id when the pointer goes down on a handle and passes the same id with every `setEdgeWaypoints` until the pointer is released. The id is any string that the next drag never reuses: a counter or a nanoid.
+- Commands with the same gesture id on the same edge share one history entry. One undo goes back to the waypoints from before the drag, one redo to where it ended.
+- A new drag takes a new id and stays a separate entry, also on the same edge.
+- Without `gesture` and without `arrowBend` every command is its own entry. Adding or deleting a bend point by a click is one command and needs neither.
+- The entry is closed by a new gesture id, another edge, any other command, undo and `replaceSchema`.
+- A pause inside the drag does not close it: `MERGE_WINDOW_MS` does not apply to gestures. `markSaved` does not close it either, so an autosave in the middle of a drag leaves it one entry.
+- Other commands ignore `gesture`.
+
+## `editor/history.ts`: `History.markLinkedWritten`
+
+The disk of the part holds the reversal steps of `mark` although the part was not marked saved. This happens when the part changed during the write, or the write failed after the file was written. The linked positions of the part move to `mark`. The dirty positions do not move.
+
+With `recordFailed` only the record of the file failed. The part then stays dirty until `markSaved`, whatever an undo or a redo does.
+
+## `editor/persistable-store.ts`: `linkedMark` and `markLinkedWritten`
+
+`linkedMark` gives the reversal steps applied now. `markLinkedWritten` moves the linked positions of a part to such a mark.
+
+The writer takes the mark before a write and gives it back, for the schema as for the contracts, when the file is on disk but the part cannot be marked saved: it changed during the write, or the write failed after the file was written. The store then still knows what the disk holds (`linkedHalfSaved`).
+
+`recordFailed` is true when only the record of the written file failed: the part stays dirty until `markSaved`. Both members are absent when nothing is linked.
+
+## `editor/persistence-writer.ts`: `Writer.start`
+
+One cycle writes the schema when it is unsaved, then the contracts when they are. A failed part does not stop the other.
+
+- With `linkedUnsaved` (a reversal that is not saved yet) the contracts go first, and the schema only after they were written.
+- The loss of the schema is the exception. Contracts refused for it go after the schema, once a cycle. A schema refused for it takes the contracts of the cycle with it. A schema whose record came back takes its contracts along.
+- `afterWrite` runs when the cycle has ended and its outcome is recorded, before the promise of `inFlight` resolves. It may start the next cycle.
+- With `isContractsOnly` the cycle is the contracts alone, to lie beside a schema whose record another action brought back. No schema is written.
+
+## `editor/persistence-writer.ts`: `WriterContext.demanded`
+
+The revisions at the moment of `demand`. While both stand nothing is edited, whatever else holds a part unsaved, for example a refused record in `project.json`. It is dropped when an edit reaches the disk, or when a cycle passes with nothing left unsaved.
+
+`sheetKept` is what the last write of the schema that said anything about its file said. The contracts stay only beside a file that was kept.
+
+## `editor/persistence.ts`
+
+### `PersistenceOptions.saveSchema` and `saveContracts`
+
+Each writes one part. Neither is called concurrently with the other or with itself. In a cycle the schema goes first, except with `linkedUnsaved`: then the contracts go first, and the schema only after they were written.
+
+`onlyGone` (passed only when true): nothing is edited, so write only what of the schema the disk lacks. `sheetKept: true` on the answer or on the error says that the schema file was left as it lay.
+
+Either call may reject with `schemaWritten: true` / `contractsWritten: true` on the error: the file is on disk, only the stamp of `project.json` failed. With `schemaWritten` there may be `schemaMoved: true`: `project.json` names another file for the schema than the one written.
+
+A schema that is gone from the project, or one whose file is not there, is told as `schemaLost: true`, on the error of either call or on the value that `saveContracts` resolves with. A schema whose record the write brought back, or whose file it put where there was none, is told as `schemaReturned: true` on the value of `saveSchema`: the contracts follow. `Writer.start` describes the order of a cycle after these signs.
+
+`untouched` (passed only when true): the contracts have no edits of their own and are written because the schema came back.
+
+`keep` (passed only when true, without `untouched`): nothing at all is edited and the schema file was left as it lay, so a contracts file of this schema stays as it is even when it says otherwise.
+
+### `PersistenceOptions.gone`
+
+Every `save()` asks it: was the schema removed from the project outside? The screen offers to save it then. True with nothing edited: the schema is saved all the same. Until an edit, that save, its repeats included, only adds what the disk lacks: the schema file, the loaded contracts and the record in `project.json`.
+
+### `Persistence.bringContracts`
+
+Another action wrote `project.json` and brought the record of the schema back. The loaded contracts go beside it at once, by a cycle of their own that writes no schema. Neither autosave off nor `hold` stops it.
+
+Unsaved edits of the contracts wait for their save and stay unsaved until it, also after an undo.
+
+False means that the contracts are still not written, or that the schema waits for a write. It never rejects.
+
+### `Persistence.close`
+
+The final flush of a session that goes away.
+
+1. It drops the store subscription and the timer at once, so no write starts from them any more.
+2. With autosave on it waits for the running write and writes again while the schema is unsaved, until the schema is clean or a write fails. With autosave off it only waits for a running write.
+3. It drops the listeners. They hear the whole run.
+
+It never rejects: a failed write is in the result and stays in `status` / `lastError`. It is idempotent.
+
+## `editor/store.ts`: `EditorState`
+
+### `settleContractsLoad`
+
+Moves `loading` to `ready`. The records of the edges that the session has never had are dropped, and the index of the schema is reconciled with the document. Both happen outside the history and do not make anything unsaved.
+
+`absent` while the index promises contracts moves to `blocked` with `missing`; `path` of the result is the contracts file path that the session passes in.
+
+A token that is not the current one, or a phase other than `loading`, is a late result and changes nothing.
+
+### `releaseContracts`
+
+Moves `ready` to `unloaded` when no history step touches the contracts and the part is saved. The index is reconciled once more. False means that the document is held. In the phases without a document there is nothing to hold, so the answer is true.
+
+Call it only after `persistence.contractsSettled()`: the store does not see a write that has not finished, so true is possible while the disk still holds a state that was undone since.
+
+### `markLinkedWritten`
+
+The disk of the part holds the reversal steps of `mark` while the part is not marked saved: the part changed during the write, or only the stamp of `project.json` failed after the file was written. `linkedUnsaved` and `linkedHalfSaved` move to what the disk holds. The dirty flags do not move.
+
+With `recordFailed` (the file is on disk, only its record failed) the `unrecorded` flag holds the part dirty until `markSaved`, whatever an undo does to the position.
+
+### `replaceSchema`
+
+Replaces the schema and resets the history, the selection and the dirty flags. The contracts document goes with the old schema: the phase becomes `unloaded` and a late result of a load is skipped.
+
+The caller must pass a schema that was just read from disk, so the disk is considered equal to it. Persistence relies on that: when `schemaEpoch` grows it forgets that the disk is stale and does not write the loaded schema back over the disk, even when the very same object is passed again.
+
+## `storage/adapter.ts`: `StorageAdapter`
+
+Every operation is asynchronous except `join`, which is pure string work. Paths are strings built with `join` and use `/` as the separator. Failures are `StorageError`s.
+
+`removeEmptyDir` checks and removes in one step, so another writer cannot put a file in between. `remove` would take such a file with the subtree. A directory with any entry fails and nothing is removed.
+
+`fileId` is optional. It is the id that the file system gives the file at `path`: two paths with one id are one file, whatever their spelling (APFS folds names that the string key of `pathKey` keeps apart). It is null when the file is missing, the platform has no such id or the check failed, and it never throws. Null means "unknown", never "another file": the caller falls back to comparing the paths as strings. An adapter whose paths compare exactly as strings, like the memory one, leaves it out.
+
+## `storage/errors.ts`: `StorageErrorCode`
+
+This table binds every `StorageAdapter` implementation. `describeStorageContract` checks it.
+
+| situation                                                                     | code              |
+| ----------------------------------------------------------------------------- | ----------------- |
+| `readText` / `readBytes` / `list` / `remove` / `removeEmptyDir`, missing path | `not_found`       |
+| `writeText` / `writeBytes`: parent directory is missing                       | `not_found`       |
+| `writeText` / `writeBytes`: parent (or an ancestor) is a file                 | `not_a_directory` |
+| `list` / `removeEmptyDir` on a file                                           | `not_a_directory` |
+| `removeEmptyDir` on a path below a file                                       | `not_found`       |
+| `removeEmptyDir` on a directory with anything inside                          | `not_empty`       |
+| `mkdir`: an ancestor is a file                                                | `not_a_directory` |
+| `mkdir`: the path itself is a file                                            | `already_exists`  |
+| `readText` / `readBytes` on a directory                                       | `io`              |
+| `writeText` / `writeBytes` onto a directory                                   | `io`              |
+| any failed write (disk error, injected failure)                               | `io`              |
+
+These are not errors: `mkdir` on an existing directory (no-op), `remove` of a non-empty directory (it removes the whole subtree), and `exists` on anything (it never throws for a missing path, including a path below a file).
+
+## `storage/project.ts`
+
+### `ProjectErrorCode` and `ContractsErrorCode`
+
+| code               | situation                                                                 |
+| ------------------ | ------------------------------------------------------------------------- |
+| `not_found`        | a folder or file that the operation needs is missing (`path` says which)  |
+| `corrupt`          | the file is not valid JSON or does not match the format (`formatErrors`)  |
+| `newer_version`    | the file has a `formatVersion` newer than this build supports             |
+| `io`               | any other storage failure (`storageCode` is the code of the adapter)      |
+| `invalid_name`     | the name is empty after trimming                                          |
+| `schema_not_found` | no schema with this id in the project (`schemaId`)                        |
+| `unsafe_path`      | the manifest names a schema file outside `schemas/` (`..`, absolute, `.`) |
+
+The writers add `manifest_unreadable`: `project.json` is there but cannot be read (`reason`: `corrupt`, `newer_version` or `io`; `path` is the file) and is left as it is. A missing `project.json` is not this error: the write creates it.
+
+The writers, and a failed `loadSchema`, give `project_mismatch`: the `project.json` in the folder has another `id`, so another project lies there (`path` is that file). Nothing in the folder is written, created or removed. Only what an operation wrote before that file appeared stays.
+
+The contracts functions (`storage/projects/contracts.ts`) add two codes. `ContractsErrorCode` keeps them apart from `ProjectErrorCode`.
+
+- `contracts_path_conflict`: the path of the contracts file of the schema is the file of a schema of `project.json` (`path`, `ownerName`; `ownerFile` too for a shared contracts file). No file of the schema is left changed. "Start over" gives this code without `ownerName` when the file it was told about is another one by now.
+- `schema_mismatch`, with nothing written. Either `doc.schemaId` is not the schema that the call is for (`path` is the contracts file, `schemaId` the id in the document), or the schema file holds another schema (`path` is that file, `schemaId` the id there), or the contracts file that the write moved to is that of another schema (`path`, `schemaId` its owner).
+
+`saveSchema` and `renameSchema` give `schema_mismatch` too, for the schema file.
+
+### `ProjectError.schemaLost`
+
+The failed call was for a schema that the `project.json` read for it has no entry of, and whose file is not its own: it is gone, it is of another schema, or it does not say whose it is. The sign is also set for a schema whose file alone is not there, with or without an entry or `project.json`.
+
+- `saveSchema` sets it with any code of such a run. For the missing file alone it sets it only once this save has put a file there.
+- The writes of the contracts set it only with a refusal that the loss leads to (`schema_not_found`, `contracts_path_conflict`, `schema_mismatch` of the schema file), not with `io`, `newer_version` or a failed write.
+
+### `SaveSchemaOptions.onlyGone`
+
+The save of an unedited schema that the window holds as removed. Only what the disk lacks is written.
+
+- Its own file and its entry are there: nothing is written, and the value is the `project` given.
+- Its own file without an entry: only the entry is written, the schema is in `restored`, and a refusal carries no `schemaWritten`.
+- Both answers, passed or failed, carry `sheetKept`: the file stays as it lay.
+- A file that does not say whose it is is not its own: the schema is saved as without `onlyGone`.
+
+## `storage/contracts.ts`
+
+### `ContractsBase`
+
+What lay on disk when the contracts were loaded, or after "Start over". It decides whether the first write needs a copy.
+
+- `ours` with `file` (the contracts file that was read or written last, relative to the project folder): a write to another path reads what lies there first. Without `file` no read is made.
+- `unsure`: a write was refused and what lies there may be another's by now, so it is read by the rules of a write that moved to another path. It is also the base of a window that saw contracts of edges it does not have, with `seen`.
+- `untouched`: the window has no edits of the contracts of its own. A file of this schema that says the same is not written again, one that says otherwise is copied first.
+- `keep`: nothing is edited at all and the schema file on disk is left, so a contracts file of this schema is not written whatever it says.
+
+### `ContractsWriteFailure`
+
+A write of the contracts that did not finish.
+
+- `written`: the contracts file itself already lies on disk and only the stamp in `project.json` failed, so the base of the caller is `ours` and the file is not to be copied again.
+- `aside`: the path of the copy made before the failure, null when none was made.
+- `dropped`: the copied file held contracts of edges that are not in `known`.
+- `repeated`: the call was run once more (`writeContracts`) and failed, so another writer had a hand in the files while it ran.
+
+### `ContractsWriteOptions`
+
+- `reuseAside`: the copy that an earlier write of the contracts made before it failed (`written: false`, `aside`). It is kept instead of making another copy of the same file when it is a copy of the contracts file of this schema (in its folder, named `<stem>.<stamp>[-n].bak.json`, case aside) and its bytes are the bytes of the file that lies there now. A file that changed since, and any other path, gets a copy of its own.
+- `known`: the ids of the edges that the session has had. Contracts of another edge in a file that was read are copied before they are written over.
+- `onFile`: told each text of the file of this schema that the call read or wrote.
+
+## `storage/settings.ts`: `SettingsLoadNote`
+
+What this build could not use from the settings file. It is kept outside the `Settings` object, per adapter and path, so that it survives every `{ ...settings, ...patch }` copy the callers make and never shows up as a key. A `Symbol`-keyed field does not work here: it copies fine, but test matchers compare own symbols, so the plain settings object would differ from the defaults.
+
+The latest `loadSettings` of a path replaces the note. `owned` holds the keys that the user has taken over; a key never goes back once owned.
+
+## `canvas/edge-label-sizes.ts`: `EdgeLabelHeights`
+
+The measured heights of the names of the edges of one sheet, by edge id. The names of the edges of a pair are put apart by how high each is, and a name of several lines is higher than a name of one line.
+
+The name measures itself (`EdgeLabel`) and the edge reports it here. Only the edges that share their two nodes with others read it, so an edge alone does not subscribe to anything.

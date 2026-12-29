@@ -12,7 +12,6 @@ export interface MergePolicy {
   gesture: boolean;
 }
 
-/** The patches that undo and redo one change (or a run of merged changes). */
 export interface ChangePatches {
   undo: HistoryPatch[];
   redo: HistoryPatch[];
@@ -28,9 +27,8 @@ export interface PartPatches {
 }
 
 /**
- * What a step touches: the schema (any schema command), the contracts of these edges, or both at once — the
- * reversal of an edge with records in the contracts, the linked step. The contracts view undoes only the steps
- * whose edges it shows (FR-84), so a schema step never looks like its own, and a reversal is never its own (Q3).
+ * `reversal` is the reversal of an edge with records in the contracts. The contracts view undoes only
+ * the steps of the edges it shows, so neither a schema step nor a reversal counts as its own.
  */
 export type HistoryScope = SchemaHistoryScope | ContractsHistoryScope | ReversalHistoryScope;
 
@@ -67,23 +65,19 @@ export interface History {
   undo(): PartPatches | null;
   /** The last undone entry (apply `.redo` of each part), or null when there is nothing to redo. */
   redo(): PartPatches | null;
-  /** The scope of the entry `undo` would take. */
   peekUndo(): HistoryScope | null;
-  /** The scope of the entry `redo` would take. */
   peekRedo(): HistoryScope | null;
   /**
-   * The current state of the part becomes its saved one. A drag gesture's entry stays open: an autosave
-   * in the middle of a drag must not split it. The other entries stop merging only when they touch `part`.
+   * A drag gesture's entry stays open: an autosave in the middle of a drag must not split it. Other
+   * entries stop merging only when they touch `part`.
    */
   markSaved(part: DocPart): void;
   /** The reversal steps applied now: what a write that starts now puts on disk (with `markLinkedWritten`). */
   linkedMark(): ReadonlySet<number>;
   /**
-   * The disk of the part holds the reversal steps of `mark` although the part was not marked saved (it changed during the
-   * write, or the write failed after the file was written): the linked positions move. With `written` (the stamp of the
-   * state whose file is on disk, the write failed only after it) the saved position moves to that state too, so that
-   * an undo to the older state makes the part dirty and the next save writes it back; the part stays dirty until
-   * `markSaved` (the stamp in `project.json` is repeated). Without it the dirty positions do not move.
+   * The file of `part` holds the reversal steps of `mark`, but the part was not marked saved: it changed
+   * during the write, or only the record of the file failed (`recordFailed`).
+   * See docs/code/core-types.md.
    */
   markLinkedWritten(part: DocPart, mark: ReadonlySet<number>, recordFailed?: boolean): void;
   /** Forgets all entries; the current state of both parts is the saved one. */
@@ -94,18 +88,17 @@ export interface History {
   /** Entries (undo + redo) that touch the part. */
   steps(part: DocPart): number;
   /**
-   * A reversal step lies between the saved state of the part and its current one (3.2.5 п. 5): the writer writes
-   * the contracts first then. Read from the positions: undoing the step back to the saved state clears it.
+   * A reversal step lies between the saved and the current state of the part, so the writer writes the
+   * contracts first. Undoing back to the saved state clears it.
    */
   linkedSince(part: DocPart): boolean;
   /**
-   * The saved states of the contracts and of the schema lie on different sides of some reversal step, in either
-   * direction (С-27): one part of the step (or of its undo) is on disk and the other is not.
+   * The saved states of the two parts lie on different sides of some reversal step, in either
+   * direction: one half of the step (or of its undo) is on disk and the other is not.
    */
   linkedHalfSaved(): boolean;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
-  /** Any part. */
   readonly isDirty: boolean;
 }
 
@@ -128,7 +121,6 @@ export interface HistoryEntry {
   time: number;
 }
 
-/** One call of `History.record`: the patches of a change that was already applied, and what it was. */
 export interface HistoryChange {
   patches: PartPatches;
   merge: MergePolicy | null;
@@ -136,19 +128,16 @@ export interface HistoryChange {
   scope: HistoryScope;
 }
 
-/** A change with the stamps of the states it puts its parts in. */
 export interface StampedHistoryChange extends HistoryChange {
   after: Partial<PartStamps>;
 }
 
-/** One call of `markLinkedWritten`: the part, the mark the write took and whether only its record failed. */
 export interface LinkedWrite {
   part: DocPart;
   mark: ReadonlySet<number>;
   isRecordFailed: boolean | undefined;
 }
 
-/** Everything a history remembers between the calls. */
 export interface HistoryState extends HistoryOptions {
   undoStack: HistoryEntry[];
   redoStack: HistoryEntry[];

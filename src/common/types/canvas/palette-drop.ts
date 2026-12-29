@@ -20,7 +20,6 @@ export interface PlacedNode {
 
 export interface DropDeps extends CommandDeps {
   getSchema: () => SchemaFile;
-  /** Selects the node that was added. */
   select: (selection: EditorSelection) => void;
   /** Screen (client) coordinates -> canvas coordinates, accounting for pan and zoom. */
   toFlowPosition: (screen: Point) => Point;
@@ -29,7 +28,6 @@ export interface DropDeps extends CommandDeps {
   cornerAt?: NodeCornerAt;
 }
 
-/** One search of `freeCorner` for the corner of a new node. */
 export interface CornerSearch {
   readonly wanted: Point;
   /** The corners the nodes stand on, as `x,y`. */
@@ -41,7 +39,6 @@ export interface CornerSearch {
   isLimitReached: boolean;
 }
 
-/** How the squares around the first place are walked. */
 export interface RingWalk {
   readonly step: number;
   /** The sign of the roomier side on each axis. */

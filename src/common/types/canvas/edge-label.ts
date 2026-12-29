@@ -2,7 +2,6 @@ import type { MouseEvent } from 'react';
 
 export interface EdgeLabelProps {
   edgeId: string;
-  /** The name written on the line. */
   text: string;
   /** The middle of the name, in the coordinates of the sheet. */
   x: number;

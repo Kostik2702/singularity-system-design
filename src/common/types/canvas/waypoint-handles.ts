@@ -26,13 +26,11 @@ export interface WaypointHandlesProps {
   onMoving: (moving: boolean) => void;
 }
 
-/** The element of the sheet and the handle the press fell on. */
 export interface SheetPress {
   sheet: Element;
   handle: Element;
 }
 
-/** The hold of one drag on the sheet. */
 export interface SheetWatch {
   /** Takes the listeners off at once. */
   remove: () => void;
@@ -40,7 +38,6 @@ export interface SheetWatch {
   end: () => void;
 }
 
-/** What the listeners of one watch share. */
 export interface SheetWatchState {
   readonly handle: Element;
   readonly pointerId: number;

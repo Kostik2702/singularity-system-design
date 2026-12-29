@@ -1,4 +1,4 @@
-/** The types of an edge; the form of its contracts has the same key. */
+/** A contract form has the same key as its edge type. */
 export const EDGE_TYPE = {
   http: 'http',
   websocket: 'websocket',

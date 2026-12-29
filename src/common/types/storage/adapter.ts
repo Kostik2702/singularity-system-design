@@ -9,10 +9,8 @@ export interface StorageEntry {
 }
 
 /**
- * Every operation is asynchronous except `join`, which is pure string work. Failures are `StorageError`s; the code for
- * each situation is in the table in ./errors.ts.
- *
- * Paths are strings built with `join` and use '/' as the separator.
+ * Paths are built with `join` and use '/'. Failures are `StorageError`s; which code each situation
+ * gives is tabled in docs/code/core-types.md.
  */
 export interface StorageAdapter {
   /** Reads a file as UTF-8 text. */
@@ -50,19 +48,15 @@ export interface StorageAdapter {
   remove(path: string): Promise<void>;
 
   /**
-   * Removes a directory only if it has nothing inside, in one step: the check and the removal cannot be split by
-   * another writer, so a file that appears meanwhile is never lost (`remove` would take it with the subtree).
-   * A directory with any entry fails with `not_empty` and nothing is removed; a file fails with `not_a_directory`,
-   * a missing path with `not_found`.
+   * Removes only an empty directory, in one step, so that a file appearing meanwhile is never lost.
+   * Fails with `not_empty`, with `not_a_directory` for a file, with `not_found`.
    */
   removeEmptyDir(path: string): Promise<void>;
 
   /**
-   * Optional. An id the file system gives the file at `path`: two paths with one id are one file, whatever their
-   * spelling (APFS folds names the string key of `pathKey` keeps apart). Null when the file is missing, the
-   * platform has no such id, or the check failed; it never throws. Null means "unknown", never "another file": the
-   * caller falls back to comparing the paths as strings. An adapter whose paths compare exactly as strings (the
-   * memory one) leaves it out.
+   * Optional. One id for two paths means one file, however they are spelled. Null means "unknown",
+   * never "another file": compare the paths then. Never throws.
+   * See docs/code/core-types.md.
    */
   fileId?(path: string): Promise<string | null>;
 

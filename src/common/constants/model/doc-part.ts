@@ -1,4 +1,4 @@
-/** The parts of the open document, and the reversal of an edge that writes both. */
+/** `reversal` is not a part: it marks a history step that writes both. */
 export const DOC_PART = {
   schema: 'schema',
   contracts: 'contracts',

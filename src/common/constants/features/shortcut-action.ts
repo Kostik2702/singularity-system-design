@@ -1,4 +1,3 @@
-/** The actions of the keyboard shortcuts. */
 export const SHORTCUT_ACTION = {
   undo: 'undo',
   redo: 'redo',

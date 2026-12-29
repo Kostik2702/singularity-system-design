@@ -15,7 +15,6 @@ export interface UnknownContractRead {
   reason: ValueOf<typeof CONTRACT_READ_ERROR>;
 }
 
-/** The keys a record is told by before the schema of its form has checked it. */
 export interface UncheckedContract {
   id?: unknown;
   form?: unknown;

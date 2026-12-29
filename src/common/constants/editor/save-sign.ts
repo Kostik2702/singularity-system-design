@@ -1,4 +1,3 @@
-/** The signs of what a write did. */
 export const SAVE_SIGN = {
   schemaWritten: 'schemaWritten',
   schemaMoved: 'schemaMoved',

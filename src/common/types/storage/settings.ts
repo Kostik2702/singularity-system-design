@@ -43,11 +43,9 @@ export type ValueSettingsKey = Exclude<KnownSettingsKey, 'formatVersion'>;
 export type ScalarSettingsKey = Exclude<ValueSettingsKey, 'exportFolders'>;
 
 /**
- * What this build could not use from the file. It is kept outside the settings object, per adapter and
- * path, so it survives every `{ ...settings, ...patch }` copy the callers make and never shows up as a key
- * (a Symbol-keyed field was tried first: it copies fine, but test matchers compare own symbols, so the
- * plain settings object would differ from the defaults). The latest `loadSettings` of a path replaces it.
- * `owned` holds the keys the user has taken over; a key never goes back once owned.
+ * What this build could not use from the file, kept outside `Settings` per adapter and path, so that
+ * `{ ...settings, ...patch }` keeps it. `owned` keys were taken over by the user and never go back.
+ * See docs/code/core-types.md.
  */
 export interface SettingsLoadNote {
   /** Known key -> value found in the file (`raw`) and the stand-in used in memory (`subst`). */
@@ -72,7 +70,6 @@ export interface SettingsReadState {
   note?: SettingsLoadNote;
 }
 
-/** Where a settings file is. */
 export interface SettingsLocation {
   readonly adapter: StorageAdapter;
   readonly path: string;

@@ -7,7 +7,7 @@ export type ContractFormKey = ValueOf<typeof EDGE_TYPE>;
 
 export type EdgeEndKey = ValueOf<typeof EDGE_END>;
 
-/** Относительно стрелки связи: forward = from → to. */
+/** Relative to the arrow of the edge: `forward` is from → to. */
 export type MessageDirection = ValueOf<typeof MESSAGE_DIRECTION>;
 
 export interface ContractField {
@@ -44,7 +44,6 @@ export interface ContractResponsibility {
   to?: string;
 }
 
-/** One contract of one edge. */
 export interface EdgeContractRef {
   edgeId: string;
   contractId: string;
@@ -59,7 +58,6 @@ export interface HttpResponse {
   example?: string;
 }
 
-/** A response that has its code. */
 export interface CodedHttpResponse extends HttpResponse {
   status: number;
 }

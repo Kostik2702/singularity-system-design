@@ -1,4 +1,3 @@
-/** The codes of the errors found while a schema is parsed: `ModelErrorCode`. */
 export const MODEL_ERROR = {
   invalidShape: 'invalid_shape',
   duplicateId: 'duplicate_id',

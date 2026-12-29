@@ -1,4 +1,4 @@
-/** The operations of the storage adapter, as the fake storages name them. */
+/** As the fake storages name them; `rename` is not a method of `StorageAdapter`. */
 export const STORAGE_OP = {
   list: 'list',
   rename: 'rename',

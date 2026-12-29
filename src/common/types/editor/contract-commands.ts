@@ -6,9 +6,9 @@ import type { QueueRole } from '@/common/types/model/contracts/queue';
 import type { SchemaGraph } from '@/common/types/model/contracts/selection';
 
 /**
- * One command per operation of the contracts model; the fields repeat the operation's arguments after
- * `draft` and `graph`. It changes the contracts document and, through `syncContractCounts`, the index of
- * the edges it touched; it is refused (`contracts_unavailable`) while the document is not `ready`.
+ * The fields repeat the arguments of the model operation after `draft` and `graph`. A command also
+ * updates the index of the edges it touched (`syncContractCounts`) and is refused
+ * (`contracts_unavailable`) while the document is not `ready`.
  */
 export type ContractCommand =
   | AddContractCommand
@@ -26,7 +26,7 @@ export type ContractCommandByType = {
   [Command in ContractCommand as Command['type']]: Command;
 };
 
-/** What each contract command does to the draft: a command that is not listed does not compile. */
+/** A mapped type: a command that is not listed does not compile. */
 export type ContractApplierTable = {
   [Type in keyof ContractCommandByType]: (
     draft: ContractsFile,
@@ -35,7 +35,6 @@ export type ContractApplierTable = {
   ) => void;
 };
 
-/** What a contract command is applied to: the draft of the document and the graph of its schema. */
 export interface ContractDraftTarget {
   draft: ContractsFile;
   graph: SchemaGraph;
@@ -122,7 +121,6 @@ export interface AttachQueueMessageCommand {
   role: QueueRole;
 }
 
-/** One contract of one edge. */
 export interface ContractAddress {
   edgeId: string;
   contractId: string;
@@ -140,20 +138,18 @@ export type ContractApplier = (
   command: ContractCommand,
 ) => void;
 
-/** The body of the contracts half of a linked step: the chunk of the contracts registers it too. */
+/** Registered by the chunk of the contracts, like `ContractApplier`. */
 export type ContractReversalApplier = (
   draft: ContractsFile,
   graph: SchemaGraph,
   edgeId: string,
 ) => void;
 
-/** A value of a contract to be judged: the contract, the path in it and what goes there. */
 export interface ContractValueTarget extends ContractAddress {
   path: ContractPath;
   value?: unknown;
 }
 
-/** A record of a list of contracts as the lookup reads it, before anything has judged it. */
 export interface UncheckedContractHead {
   id?: unknown;
   form?: string;

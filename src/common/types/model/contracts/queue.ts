@@ -27,9 +27,9 @@ export interface QueueCopy {
 export interface QueueMessageGroup {
   key: QueueKey;
   copies: readonly QueueCopy[];
-  /** Копия-представитель: общее содержимое берётся из неё. */
+  /** The copy that the shared content is taken from. */
   sample: EdgeContractRef;
-  /** Есть группа с тем же ключом и другим содержимым (FR-71). */
+  /** Another group has the same key and other content. */
   conflict: boolean;
 }
 
@@ -42,5 +42,4 @@ export interface QueueMember {
   name: string;
 }
 
-/** The members that fall under one key; there is no empty bucket. */
 export type QueueBucket = [QueueMember, ...QueueMember[]];

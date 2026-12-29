@@ -4,7 +4,7 @@ import type { PersistableStore } from './persistable-store';
 import type { PersistenceStatus } from './persistence-status';
 import type { SaveFailure } from './persistence-writer';
 
-/** How `close()` ended: `error` is the error of the last failed write (also kept in `lastError`). */
+/** `error` is that of the last failed write, also kept in `lastError`. */
 export type CloseResult = PersistenceCloseDone | PersistenceCloseFailed;
 
 export interface PersistenceCloseDone {
@@ -18,25 +18,21 @@ export interface PersistenceCloseFailed {
 
 export interface PersistenceOptions {
   store: PersistableStore;
-  /** Write one part. Never called concurrently with each other or with themselves; in a cycle the schema goes first, except with `linkedUnsaved`: the contracts first, and the schema only after they were written. `onlyGone` (only when true): nothing is edited, write only what of the schema the disk lacks (G-53); `sheetKept: true` on the answer or the error says that its file was left as it lay. */
+  /**
+   * Write one part, never two at once. A cycle writes the schema first, except with `linkedUnsaved`.
+   * `onlyGone` (only when true): write only what of the schema the disk lacks.
+   * See docs/code/core-types.md.
+   */
   saveSchema: (schema: SchemaFile, onlyGone?: true) => Promise<unknown>;
   /**
-   * Asked by every `save()`: the schema was removed from the project outside and the screen offers to save it (SSD-835,
-   * FR-20, G-45). True with nothing edited: the schema is saved all the same, and until an edit that save, its
-   * repeats included, only adds what the disk lacks: the schema file, the loaded contracts, the record (G-53).
+   * Asked by every `save()`: was the schema removed from the project outside? If true with nothing
+   * edited, it is saved all the same, and until an edit the saves only add what the disk lacks.
    */
   gone?: () => boolean;
   /**
-   * Either may reject with `schemaWritten` / `contractsWritten: true` on the error: the file is on disk, only the
-   * stamp of `project.json` failed. With `schemaWritten` there may be `schemaMoved: true`: `project.json` names another
-   * file for the schema than the one written.
-   * A schema gone from the project, or one whose file is not there, is told as `schemaLost: true`, on the error of
-   * either or on the value the contracts resolve with; a schema whose record the write brought back, or whose file it
-   * put where there was none, as `schemaReturned: true` on the value of `saveSchema`: the contracts follow.
-   * The order of a cycle after them: `Writer.start`. `untouched` (only when true): the contracts have no edits of their
-   * own and are written because the schema came back (FR-3). `keep` (only when true, without `untouched`): nothing at
-   * all is edited and the schema file was left as it lay, so a file of this schema stays as it is even when it says
-   * otherwise (G-53, G-56).
+   * May reject with `schemaWritten` / `contractsWritten` on the error: the file is on disk, only the
+   * stamp failed. `untouched`: no own edits. `keep`: leave the file of this schema as it is.
+   * The signs of a write: docs/code/core-types.md.
    */
   saveContracts: (doc: ContractsFile, untouched?: true, keep?: true) => Promise<unknown>;
   /** Read at the moment of every decision, not once. */
@@ -87,10 +83,9 @@ export interface Persistence {
   /** There are no unsaved changes of the contracts and no write of them is running. */
   contractsSettled(): boolean;
   /**
-   * Another action wrote `project.json` and brought the record of the schema back: the loaded contracts go beside it
-   * at once, by a cycle of their own that neither autosave off nor `hold` stops and that writes no sheet (FR-25,
-   * G-41, K-9). Unsaved edits of the contracts wait for their save and stay unsaved until it, also after an undo
-   * (SSD-931). False: the contracts are still not written, or the schema waits for a write. Never rejects.
+   * Writes the loaded contracts at once beside a schema record that another action brought back; neither
+   * autosave off nor `hold` stops it. False: still not written, or the schema waits for a write.
+   * Never rejects. See docs/code/core-types.md.
    */
   bringContracts(): Promise<boolean>;
   /** Calls `listener` after every change of `status` or `lastError`. Returns the unsubscribe function. */
@@ -98,11 +93,9 @@ export interface Persistence {
   /** Drops the store subscription, the timer and the listeners. A running write is not cancelled. */
   dispose(): void;
   /**
-   * The final flush of a session that goes away: at once drops the store subscription and the timer
-   * (no write starts from them any more), then, with autosave on, waits for the running write and
-   * writes again while the schema is unsaved, until it is clean or a write fails. With autosave off
-   * it only waits for a running write. Then drops the listeners (they hear the whole run). Never
-   * rejects; a failed write is in the result and stays in `status` / `lastError`. Idempotent.
+   * The final flush of a session that goes away: no write starts from the timer any more, and with
+   * autosave on the schema is written until clean or a write fails. Idempotent, never rejects.
+   * See docs/code/core-types.md.
    */
   close(): Promise<CloseResult>;
 }

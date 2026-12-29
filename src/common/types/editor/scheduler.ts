@@ -4,7 +4,6 @@ export interface SaveSchedulerOptions {
   writer: Writer;
   /** Quiet period after the LAST schema change before the timer writes, ms. */
   delayMs: number;
-  /** Something is unsaved. */
   isDirty: () => boolean;
   /** Read at the moment of every decision, not once. */
   getAutosave: () => boolean;
@@ -12,7 +11,6 @@ export interface SaveSchedulerOptions {
   onChange: () => void;
 }
 
-/** Decides when the writer runs: the autosave timer, the repeat after a busy timer, the waiting loop. */
 export interface SaveScheduler {
   readonly disposed: boolean;
   /** Arms the timer at the start of the session when something is already unsaved. */
@@ -30,7 +28,6 @@ export interface SaveScheduler {
   detach(): void;
 }
 
-/** How a cycle ended, as the scheduler counts it. */
 export interface ScheduledWriteEnd {
   isOk: boolean;
 }

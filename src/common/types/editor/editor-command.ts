@@ -9,7 +9,6 @@ export type EditorCommandByType = {
   [Command in EditorCommand as Command['type']]: Command;
 };
 
-/** By what each command type merges with the one before it (`mergePolicy`). */
 export type MergePolicyTable = {
   [Type in keyof EditorCommandByType]: (
     command: EditorCommandByType[Type],
@@ -18,10 +17,9 @@ export type MergePolicyTable = {
 };
 
 /**
- * One command that changes the schema and the contracts in one step (the reversal of an edge, FR-138). Not a
- * `SchemaCommand`: those never touch the contracts document (CT-07). It never merges (`mergePolicy` is null).
- * It is refused (`contracts_unavailable`) while the document is not `ready`, whatever the index of the edge says;
- * an edge with no records in the document makes a step of the schema alone.
+ * Changes the schema and the contracts in one step, so it is not a `SchemaCommand`. It never merges,
+ * and is refused (`contracts_unavailable`) while the document is not `ready`, whatever the index
+ * of the edge says. An edge without records makes a step of the schema alone.
  */
 export type LinkedCommand = ReverseEdgeCommand;
 
@@ -39,25 +37,15 @@ export interface DispatchOptions {
    */
   keyboard?: boolean;
   /**
-   * A `setEdgeWaypoints` made by an arrow key on a bend handle: the index of that bend (0 is the
-   * first one). Presses in a row on the same bend of the same edge share one history entry, within
-   * the merge window and until `markSaved`, like the arrow presses on nodes. Ignored with a
-   * `gesture`, and by other commands.
+   * Index of the bend (0 is the first) that an arrow key moved. Presses in a row on that bend share one
+   * history entry, within the merge window and until `markSaved`. Ignored with a `gesture` and by
+   * commands other than `setEdgeWaypoints`.
    */
   arrowBend?: number;
   /**
-   * A `setEdgeWaypoints` that belongs to one handle drag. The canvas makes up a fresh id when the
-   * pointer goes down on a handle (any string, never reused by the next drag: a counter or a
-   * nanoid) and passes the same id with every `setEdgeWaypoints` until the pointer is released.
-   * Commands with the same gesture id on the same edge share one history entry, so one undo goes
-   * back to the waypoints from before the drag and one redo to where it ended. A new drag takes a
-   * new id and stays a separate entry, also on the same edge. Without it and without `arrowBend`
-   * every command is its own entry (adding or deleting a bend point by a click is one command and
-   * needs neither). The
-   * entry is closed by a new gesture id, another edge, any other command, undo and replaceSchema; a
-   * pause inside the drag does not close it (MERGE_WINDOW_MS does not apply to gestures), nor does
-   * markSaved, so an autosave in the middle of a drag leaves it one entry. Ignored by other
-   * commands.
+   * One id for every `setEdgeWaypoints` of one handle drag, so that the drag is one history entry even
+   * across a pause or an autosave. A new drag takes a new id.
+   * See docs/code/core-types.md.
    */
   gesture?: string;
 }

@@ -1,4 +1,3 @@
-/** The HTTP methods of a contract. */
 export const HTTP_METHOD = {
   GET: 'GET',
   POST: 'POST',

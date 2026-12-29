@@ -1,4 +1,3 @@
-/** The kinds of the notices of the editor screen. */
 export const NOTICE_KIND = {
   unsaved: 'unsaved',
   settings: 'settings',

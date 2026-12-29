@@ -3,23 +3,23 @@ import type { ValueOf } from '@/common/types/shared/value-of';
 import type { COPY_FEEDBACK } from '@/common/constants/ui/copy-feedback';
 
 export interface CodeBlockProps {
-  /** Текст примера; показывается как есть, без подсветки. */
   code: string;
-  /** Подпись над примером. */
   caption: ReactNode;
-  /** Метка рядом с подписью (например, «json»); без неё не рисуется. */
   label?: ReactNode;
-  /** Подпись кнопки копирования; без неё кнопки нет. */
+  /** Without it there is no copy button. */
   copyLabel?: string;
-  /** Готовое доступное имя кнопки копирования (различает несколько блоков); на время отклика снимается, имя = текст отклика. */
+  /**
+   * Accessible name that tells several blocks apart. It is dropped while the feedback shows, so that
+   * the feedback text is the name.
+   */
   copyName?: string;
-  /** Копирование: по умолчанию в буфер обмена, свой обработчик получает текст примера. */
+  /** Default: copy to the clipboard. */
   onCopy?: (code: string) => void;
-  /** Отклик об успешном копировании в буфер (~2 с вместо кнопки); без него отклика нет. */
+  /** Shown for about 2 s instead of the button after a copy; without it there is no feedback. */
   copiedLabel?: string;
-  /** Отклик об отказе буфера обмена; без него отказ молчит. */
+  /** Without it a refused clipboard is silent. */
   copyFailedLabel?: string;
-  /** Доступное имя прокручиваемой области кода; по умолчанию не задано. Задано - pre получает role=region (aria-label на generic запрещён ARIA 1.2); не задано - роли нет. */
+  /** With it `pre` gets `role=region`: ARIA 1.2 forbids `aria-label` on a generic element. */
   codeLabel?: string;
   className?: string;
 }

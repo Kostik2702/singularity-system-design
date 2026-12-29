@@ -10,19 +10,19 @@ export interface SelectProps extends Omit<
   ComponentProps<'button'>,
   'value' | 'defaultValue' | 'children' | 'dir' | 'onChange'
 > {
-  /** Подпись поля: рендерится настоящим <label for>, связанным с кнопкой-триггером. */
+  /** Rendered as a real `<label for>` tied to the trigger button. */
   label: ReactNode;
-  /** Подпись остаётся в DOM как доступное имя, но скрыта с экрана (sr-only): для ячейки таблицы. */
+  /** Keeps the label as the accessible name but hides it on screen (`sr-only`), for a table cell. */
   hideLabel?: boolean;
   options: SelectOption[];
   value?: string;
   defaultValue?: string;
   onValueChange?: (value: string) => void;
   placeholder?: ReactNode;
-  /** Только для галереи: открывает список сразу. */
+  /** Gallery only: the list starts open. */
   defaultOpen?: boolean;
-  /** Подпись над списком (top, по умолчанию) или слева в колонке 160px (start). */
+  /** `top` (default) puts the label above; `start` puts it in a 160px column on the left. */
   labelPlacement?: 'top' | 'start';
-  /** Ширина кнопки и списка: на всю ширину (fill, по умолчанию) или 220px (fixed). */
+  /** Width of the button and of the list: `fill` (default) takes all of it, `fixed` is 220px. */
   triggerWidth?: 'fill' | 'fixed';
 }

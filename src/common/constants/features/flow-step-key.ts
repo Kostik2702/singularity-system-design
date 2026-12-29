@@ -1,4 +1,4 @@
-/** Keys of the arrows of a contract row that are not numbered. */
+/** The other arrows of a contract row are keyed by their number. */
 export const FLOW_STEP_KEY = {
   request: 'request',
 } as const;

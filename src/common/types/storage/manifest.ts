@@ -7,13 +7,12 @@ export type SameFileEntries = [ProjectSchemaEntry, ...ProjectSchemaEntry[]];
 export type ManifestRead = ProjectResult<ProjectFile> & Pick<ProjectOpenResult, 'shared'>;
 
 /**
- * Told the `file` an operation wrote to when `project.json` by now names another for its entry, or has lost the entry
- * it had at the first read together with the file: the refusal of its write (FR-19). Also when what it wrote is gone
- * before the entry comes back (`own.stillThere`, FR-22).
+ * Told the `file` an operation wrote to when `project.json` by now names another for its entry, or has
+ * lost that entry together with the file: the refusal of the write. Also when what it wrote is gone
+ * before the entry comes back (`own.stillThere`).
  */
 export type MovedFileRefusal = (wrote: string) => ProjectResult<never>;
 
-/** What the operation that writes `project.json` did to the copy of the project it was given. */
 export interface ManifestChange {
   /**
    * The entry the operation works with. While `project.json` has it, its `file` and the fields `sets` does not name
@@ -29,8 +28,8 @@ export interface ManifestChange {
    */
   onRemoved?: (file: string | null) => void;
   /**
-   * The `project.json` just read (`disk`) gives the file of the own entry to another schema: the new file for that
-   * entry, or the refusal of the write (FR-16).
+   * The `project.json` just read (`disk`) gives the file of the own entry to another schema: the new
+   * file for that entry, or the refusal of the write.
    */
   onTaken?: (disk: ProjectFile) => Promise<ProjectResult<string>>;
 }
@@ -43,8 +42,8 @@ export interface ManifestOwnEntryFields {
   id: string;
   sets?: readonly ('name' | 'updatedAt')[];
   /**
-   * The operation writes the schema file alone, one that exists: its path is taken only when another entry holds
-   * that very path, whoever holds its contracts path (G-54).
+   * The operation writes the schema file alone, one that exists: its path is taken only when another
+   * entry holds that very path, whoever holds its contracts path.
    */
   fileAlone?: true;
 }
@@ -62,18 +61,18 @@ export interface ManifestOwnEntryWatched {
    */
   moved: (wrote: string, named?: string) => ReturnType<MovedFileRefusal>;
   /**
-   * The first read of `project.json` in this run of the operation had the entry: only then is the file of an
-   * entry lost since looked at (G-57).
+   * The first read of `project.json` in this run of the operation had the entry: only then is the file of
+   * an entry lost since looked at.
    */
   seen: boolean;
   /**
-   * Asked only when the entry is about to come back, whatever `seen` says: whether what the operation wrote
-   * beside the schema still lies there (FR-21). No is `moved`, and nothing is written.
+   * Asked only when the entry is about to come back, whatever `seen` says: whether what the operation
+   * wrote beside the schema still lies there. No is `moved`, and nothing is written.
    */
   stillThere?: () => Promise<boolean>;
 }
 
-/** What `project.json` is to be and to stay after the merge of a copy with the file on disk. */
+/** `written` goes to `project.json`; `kept` is the manifest the caller goes on with. */
 export interface ManifestMerge {
   written: ProjectFile;
   kept: ProjectFile;
@@ -87,7 +86,6 @@ export interface RepeatedRun<R> {
   first?: R;
 }
 
-/** An operation that may be run once more, and what tells that it passed. */
 export interface RepeatSteps<Outcome> {
   run: (moved: MovedFileRefusal) => Promise<Outcome>;
   /** The project of a run that passed, `null` for one that failed. */

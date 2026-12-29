@@ -7,6 +7,6 @@ export interface SwitchProps extends Omit<
   ComponentProps<typeof RadixSwitch.Root>,
   'asChild' | 'children'
 > {
-  /** md - 36x20 (по умолчанию), sm - 30x16 (строка состояния). */
+  /** `md` is 36x20px (default); `sm` is 30x16px, for the status bar. */
   size?: SwitchSize;
 }

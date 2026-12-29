@@ -2,31 +2,31 @@ import type { ReactNode } from 'react';
 
 export interface SequenceLane {
   key: string;
-  /** Шапка дорожки (значок, имя, роль); в режиме compact не показывается. */
+  /** Not shown in `compact` mode. */
   head: ReactNode;
 }
 
 export interface SequenceStep {
   key: string;
-  /** Индексы дорожек: стрелка идёт от `from` к `to`; равные индексы не допускаются. */
+  /** Lane indexes; `from` and `to` must differ. */
   from: number;
   to: number;
   label: ReactNode;
-  /** Всплывающая подсказка подписи (обычным текстом); только в compact, где подпись обрезается. */
+  /** Plain-text tooltip of the label; only `compact` mode, which truncates the label. */
   title?: string;
-  /** Подпись под стрелкой (full); в compact не показывается. */
+  /** Under the arrow; `full` mode only. */
   caption?: ReactNode;
   dashed?: boolean;
-  /** Текст для чтения с экрана перед подписью, например «A → B:». */
+  /** Read by screen readers before the label, e.g. `A → B:`. */
   srLabel?: string;
 }
 
 export interface SequenceProps {
   lanes: SequenceLane[];
   steps: SequenceStep[];
-  /** full - деталь: шапка, линии жизни, подпись под стрелкой; compact - строка списка. */
+  /** `full` (detail view) draws heads, lifelines and captions; `compact` is a list row. */
   mode?: 'full' | 'compact';
-  /** Доступное имя списка шагов. */
+  /** Accessible name of the list of steps. */
   label: string;
   className?: string;
 }

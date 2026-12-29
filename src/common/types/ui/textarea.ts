@@ -1,13 +1,13 @@
 import type { ComponentProps, ReactNode } from 'react';
 
 export interface TextareaProps extends Omit<ComponentProps<'textarea'>, 'children'> {
-  /** Подпись поля: рендерится настоящим <label for>. */
+  /** Rendered as a real `<label for>`. */
   label: ReactNode;
-  /** Подпись остаётся в DOM как доступное имя, но скрыта с экрана (sr-only): для ячейки таблицы. */
+  /** Keeps the label as the accessible name but hides it on screen (`sr-only`), for a table cell. */
   hideLabel?: boolean;
   /**
-   * Высота по тексту, без ручки размера и внутренней прокрутки; минимум - одна строка в 32px. Только с управляемым
-   * `value`: по нему строится копия. Классы шрифта из `className` копия не получает.
+   * Height follows the text: no resize handle, no inner scroll, 32px at least. Needs a controlled
+   * `value`: a mirror copy is built from it, and the copy does not get the font classes of `className`.
    */
   autoGrow?: boolean;
 }

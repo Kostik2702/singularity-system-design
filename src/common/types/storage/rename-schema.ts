@@ -5,7 +5,6 @@ import type { FormatResult } from './format-error';
 import type { MovedFileRefusal } from './manifest';
 import type { ClockOptions, Project, ProjectResult } from './project';
 
-/** What one call of `renameSchema` is given. */
 export interface SchemaRename {
   readonly adapter: StorageAdapter;
   readonly project: Project;
@@ -14,10 +13,7 @@ export interface SchemaRename {
   readonly options: ClockOptions | undefined;
 }
 
-/**
- * What one run of a rename holds. `file`, `path` and `read` (the bytes of the file) are those of memory until
- * `project.json` names another file.
- */
+/** `file`, `path` and `read` (the bytes) are those of memory until `project.json` names another file. */
 export interface RenameRun {
   title: string;
   index: number;
@@ -27,7 +23,6 @@ export interface RenameRun {
   moved: MovedFileRefusal;
 }
 
-/** What a run of a rename knows once `project.json` was read. */
 export interface RenameFound {
   readable: ProjectResult<ProjectFile | null>;
   disk: ProjectFile | null;
@@ -35,7 +30,6 @@ export interface RenameFound {
   lost: string[];
 }
 
-/** The schema file of a rename as it was read, for the question whether it is still this schema's. */
 export interface RenamedSheet {
   parsed: FormatResult<SchemaFile>;
   before: Uint8Array;

@@ -7,7 +7,7 @@ import type { CloseRequest } from './platform';
 /** `wait` answers the question "the wait is long, close anyway?"; there `discard` means "close anyway". */
 export type CloseAnswer = ValueOf<typeof CLOSE_ANSWER>;
 
-/** Which question is open: `slow` — the wait for the writes is long; `operation` — an operation failed. */
+/** `slow`: the wait for the writes is long. `operation`: an operation failed. */
 export type CloseQuestion = typeof CLOSE_QUESTION.slow | typeof CLOSE_QUESTION.operation;
 
 export interface CloseGuardState {
@@ -18,7 +18,7 @@ export interface CloseGuardState {
   error: Error | null;
   /** Absent: the usual question about unsaved changes. */
   kind?: CloseQuestion;
-  /** Present (true) only for the usual question while half of a linked step is on disk (С-27): no "discard". */
+  /** Set only on the usual question while half of a linked step is on disk: it offers no "discard". */
   linkedHalfSaved?: true;
   /** Present (true) only when `error` is of a write of the contracts alone. */
   contractsRefused?: true;
@@ -26,8 +26,8 @@ export interface CloseGuardState {
 
 export interface CloseGuardOptions {
   /**
-   * The unsaved work of the screen. An operation error that appears while the window waits is asked
-   * about, because the screen that would show it is about to go away.
+   * An operation error that appears while the window waits is asked about here: the screen that would
+   * show it is about to go away.
    */
   getWork(): UnsavedWork | null;
   /** Read at the moment of the request, not once. */
@@ -42,11 +42,10 @@ export interface CloseGuardOptions {
 export interface CloseGuard {
   getState(): CloseGuardState;
   subscribe(listener: () => void): () => void;
-  /** The user's answer to the open question; ignored while no question is open or a write is running. */
+  /** Ignored while no question is open or a write is running. */
   answer(answer: CloseAnswer): void;
-  /** The window asks to close. It closes when this settles without `preventDefault()`. */
+  /** The window closes when this settles without `preventDefault()`. */
   onCloseRequest(request: CloseRequest): Promise<void>;
-  /** The page is going away (browser). */
   onBeforeUnload(event: BeforeUnloadEvent): void;
   /**
    * The window was decided to close and the platform could not close it: the screen lives on, so the
@@ -73,7 +72,6 @@ export interface AbandonedWait {
   done: false;
 }
 
-/** What lives between the close requests of one window. */
 export interface CloseGuardContext {
   readonly getWork: CloseGuardOptions['getWork'];
   readonly getAutosave: CloseGuardOptions['getAutosave'];
@@ -89,13 +87,11 @@ export interface CloseGuardContext {
   readonly listeners: Set<() => void>;
 }
 
-/** One close request that found unsaved changes, and the work they are in. */
 export interface Departure {
   readonly request: CloseRequest;
   readonly work: UnsavedWork;
 }
 
-/** The usual question while it is open. */
 export interface UsualQuestion {
   readonly answered: Promise<CloseAnswer>;
   /** Stops following the writes; absent when the work does not tell of them. */

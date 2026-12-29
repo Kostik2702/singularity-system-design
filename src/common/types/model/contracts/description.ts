@@ -6,10 +6,10 @@ import type {
 } from './contract-form';
 
 export interface ContractDescription {
-  title: string | null; // null → «Новый контракт» из интерфейса
+  title: string | null; // null: the interface shows "New contract"
   signature: string;
   outcomes: ContractOutcomes;
-  /** null у незнакомой и повреждённой формы: строка без стрелок, только подпись «незнакомая форма». */
+  /** null for an unknown or damaged form: the row has no arrows, only the "unknown form" label. */
   flow: ContractFlow | null;
   flags: ContractDescriptionFlags;
   missing: readonly MissingContractPart[];

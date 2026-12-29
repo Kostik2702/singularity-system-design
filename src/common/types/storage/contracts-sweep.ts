@@ -41,20 +41,17 @@ export interface FreeSchemaFile {
 /** The key of a file that names its owner: `id` of a schema file, `schemaId` of a contracts file. */
 export type OwnerKey = keyof Pick<FileOwnerKeys, 'id' | 'schemaId'>;
 
-/** What a file has to say to be that of the schema. */
 export interface OwnerMark {
   key: OwnerKey;
   schemaId: string;
 }
 
-/** A free file is looked for: from which name, among which entries, for which schema. */
 export interface FreeFileQuery {
   previous: string;
   schemas: readonly Pick<ProjectSchemaEntry, 'file'>[];
   schemaId: string;
 }
 
-/** The schema that was just deleted. */
 export interface DeletedSchema {
   /** The `file` of its entry. */
   file: string;
@@ -67,7 +64,6 @@ export interface DeletedSchema {
 export interface FileUnderDeletedName {
   /** `null`: it was not read. */
   keys: FileOwnerKeys | null;
-  /** The key that names its owner. */
   key: OwnerKey;
   /** The second file under that name. */
   other: FileOwnerKeys | null;

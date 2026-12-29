@@ -47,27 +47,23 @@ export interface FlowEdgeInputs {
   isMoving: boolean;
 }
 
-/** One edge as the converter made it last time. */
 export interface FlowEdgeCacheEntry {
   inputs: FlowEdgeInputs;
   flow: SchemaFlowEdge;
 }
 
-/** What the converter keeps between its calls. */
 export interface FlowEdgesContext {
   readonly spoken: SpokenNames;
   entries: Map<string, FlowEdgeCacheEntry>;
   previous: SchemaFlowEdge[];
 }
 
-/** What one call of the converter is given. */
 export interface FlowEdgesCall {
   readonly schema: SchemaFile;
   readonly selectedIds: ReadonlySet<string>;
   readonly dragged: ReadonlyMap<string, Point>;
 }
 
-/** One call under way: what it was given, the names of the nodes and the entries it has made. */
 export interface FlowEdgesPass extends FlowEdgesCall {
   readonly names: ReadonlyMap<string, string>;
   readonly next: Map<string, FlowEdgeCacheEntry>;

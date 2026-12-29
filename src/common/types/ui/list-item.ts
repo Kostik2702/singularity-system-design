@@ -2,6 +2,6 @@ import type { ComponentProps } from 'react';
 
 export interface ListItemProps extends ComponentProps<'button'> {
   selected?: boolean;
-  /** md - фиксированная высота control-md; auto - по содержимому (многострочная строка). */
+  /** `md` has the fixed height `control-md`; `auto` follows the content, for a multi-line row. */
   size?: 'md' | 'auto';
 }

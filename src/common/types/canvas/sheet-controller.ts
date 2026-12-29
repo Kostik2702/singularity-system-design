@@ -9,14 +9,12 @@ import type { NodeChangeDeps } from './node-moves';
 import type { Point } from './point';
 import type { SelectionDeps } from './selection-changes';
 
-/** The part of the editor's state the sheet is drawn from. */
 export interface DrawnState {
   schema: SchemaFile;
   selection: EditorSelection;
   dragged: ReadonlyMap<string, Point>;
 }
 
-/** What the sheet reads of the editor's store to answer gestures. */
 export interface SheetStore {
   schema: SchemaFile;
   selection: EditorSelection;
@@ -31,7 +29,6 @@ export interface ChangeWiring {
   connectDeps: ConnectDeps;
 }
 
-/** The dragged positions as the handler of node changes reads and writes them. */
 export interface DragWiring {
   draggedRef: RefObject<ReadonlyMap<string, Point>>;
   updateDragged: NodeChangeDeps['setDragged'];

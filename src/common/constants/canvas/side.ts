@@ -1,4 +1,3 @@
-/** The sides of a node on the canvas. */
 export const SIDE = {
   left: 'left',
   right: 'right',

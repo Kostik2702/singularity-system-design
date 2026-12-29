@@ -1,8 +1,7 @@
 /**
- * The measured heights of the names of the edges of one sheet, by edge id (SSD-355): the names of the
- * edges of a pair are put apart by how high each is, and a name of several lines is higher than one of
- * one line. The name measures itself (`EdgeLabel`) and the edge reports it here; only the edges that
- * share their two nodes with others read it, so an edge alone does not subscribe to anything.
+ * Measured heights of edge names, by edge id, to set apart the names of a pair. Only edges that share
+ * their two nodes with others read it, so an edge alone does not subscribe.
+ * See docs/code/core-types.md.
  */
 export interface EdgeLabelHeights {
   /** Keeps the height; tells the readers only when it is not the one already kept. */

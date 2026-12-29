@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react';
 
 export type ButtonVariant = 'primary' | 'default' | 'quiet' | 'danger';
 
-/** sm - 30px (по умолчанию), xs - 24px с мелким текстом (строка состояния). */
+/** `sm` is 30px high (default); `xs` is 24px with small text, for the status bar. */
 export type ButtonSize = 'sm' | 'xs';
 
 export type ButtonRadius = 'md' | 'sm';
@@ -13,7 +13,6 @@ export interface ButtonProps extends ComponentProps<'button'> {
   radius?: ButtonRadius;
 }
 
-/** The classes of one size of a button: of its box and of its text. */
 export interface ButtonSizeClasses {
   box: string;
   text: string;

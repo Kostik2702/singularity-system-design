@@ -1,4 +1,4 @@
-/** What the inspector shows, by the selection: the `data-mode` of the panel. */
+/** The values of `data-mode` on the inspector panel. */
 export const INSPECTOR_MODE = {
   node: 'node',
   edge: 'edge',

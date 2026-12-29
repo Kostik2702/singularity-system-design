@@ -1,4 +1,3 @@
-/** Where the focus returns on the contracts screen. */
 export const FOCUS_TARGET = {
   panel: 'panel',
   detail: 'detail',

@@ -2,9 +2,8 @@ import type { SchemaOwner } from './contracts-sweep';
 import type { ProjectFailure, ProjectResult } from './project';
 import type { SchemaInStorage } from './project-place';
 
-/** What the place of a write of C is asked for. */
 export interface PlaceQuery extends SchemaInStorage {
-  /** A schema without its file, whose contracts lie at the path, is answered `unrecorded` (G-26). */
+  /** A schema without its file, whose contracts lie at the path, is answered `unrecorded`. */
   readonly besideOwn: boolean;
 }
 
@@ -14,7 +13,6 @@ export interface RefusedPlace {
   owner: ProjectResult<SchemaOwner> | undefined;
 }
 
-/** What the last question of a place is asked with. */
 export interface SheetQuestion {
   /** `project.json` has no entry of the schema. */
   isGone: boolean;

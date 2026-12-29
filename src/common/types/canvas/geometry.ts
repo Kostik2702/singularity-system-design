@@ -21,7 +21,6 @@ export interface SheetRect {
   bottom: number;
 }
 
-/** The sides of two nodes that face each other. */
 export interface FacingSides {
   source: Position;
   target: Position;

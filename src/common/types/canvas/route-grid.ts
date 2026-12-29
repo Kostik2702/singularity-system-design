@@ -3,20 +3,17 @@ import type { LineEnds } from './edge-path';
 import type { SheetRect } from './geometry';
 import type { Point } from './point';
 
-/** What the lines of a route grid on one axis are made from. */
 export interface RouteAxisSource {
   /** Where the source and the target handle are on the axis. */
   ends: readonly [number, number];
   /** Where the bends the line has to pass are on the axis. */
   bends: readonly number[];
-  /** What the line has beside it: the two nodes. */
   boxes: readonly [SheetRect, SheetRect];
   /** The borders of a box across the axis. */
   low: typeof SIDE.left | typeof SIDE.top;
   high: typeof SIDE.right | typeof SIDE.bottom;
 }
 
-/** What a route grid is laid through: the handles, the bends to pass and the two nodes. */
 export interface RouteGridInput extends LineEnds {
   bends: readonly Point[];
   boxes: readonly [SheetRect, SheetRect];
@@ -35,7 +32,6 @@ export interface RouteGridLines {
   ny: number;
 }
 
-/** What the searches for one line are laid on: the grid, what is open on it and where they have to go. */
 export interface RouteGrid extends RouteGridLines {
   offX: number[];
   offY: number[];

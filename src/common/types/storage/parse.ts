@@ -30,7 +30,6 @@ export interface JsonTextSuccess {
 
 export type EnvelopeResult = EnvelopeSuccess | FormatFailure;
 
-/** The root object of a file and the version it says it has. */
 export interface EnvelopeSuccess {
   ok: true;
   root: RawFile;

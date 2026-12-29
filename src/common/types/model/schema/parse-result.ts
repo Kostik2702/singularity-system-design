@@ -31,7 +31,6 @@ export interface ReservedKeyIssue {
   at: PropertyKey[];
 }
 
-/** A value of the raw file still to be walked in the search for a reserved key, with the path to it. */
 export interface PendingKeyWalk {
   value: unknown;
   path: PropertyKey[];

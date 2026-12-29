@@ -4,7 +4,6 @@ import type { PersistenceStatus } from './persistence-status';
 import type { PartsWriter } from './persistence-writer';
 import type { SaveScheduler } from './scheduler';
 
-/** What the status of a persistence and the end of a saving are told from. */
 export interface SaveStatusContext {
   readonly writer: PartsWriter;
   status: PersistenceStatus;
@@ -23,7 +22,6 @@ export interface PersistenceContext extends SaveStatusContext {
   /** Asks `PersistenceOptions.gone` anew at every call. */
   readonly gone: () => boolean | undefined;
   holds: number;
-  /** Drops the store subscription. */
   unsubscribe: () => void;
   /** The result of the one `close` of the session; null until it is called. */
   closing: Promise<CloseResult> | null;

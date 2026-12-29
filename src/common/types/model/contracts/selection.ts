@@ -11,7 +11,7 @@ export interface EdgeContractSelection {
   edgeId: string;
 }
 
-/** edges[0] стоит раньше в schema.edges (FR-78). */
+/** `edges[0]` comes before `edges[1]` in `schema.edges`. */
 export interface ChainContractSelection {
   kind: typeof CONTRACT_ENTRY_KIND.chain;
   queueId: string;
@@ -46,7 +46,6 @@ export interface ChainContractEntry {
 
 export type SchemaGraph = Pick<SchemaFile, 'nodes' | 'edges'>;
 
-/** What the check of two edges gives: the queue they make a chain through, or why they do not. */
 export type ChainCheck = FoundChain | RefusedChain;
 
 export interface FoundChain {
@@ -57,7 +56,6 @@ export interface RefusedChain {
   refusal: ChainRefusal;
 }
 
-/** The nodes and edges of a selection on the sheet. */
 export interface SelectedElements {
   nodes: readonly string[];
   edges: readonly string[];

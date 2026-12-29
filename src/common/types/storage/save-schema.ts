@@ -22,7 +22,6 @@ export interface SchemaSave {
   kept: boolean;
 }
 
-/** What one run of a save is given: the place of the entry in memory and what a moved file is told to. */
 export interface SaveRun {
   index: number;
   /** The entry of the schema in memory. */
@@ -30,13 +29,11 @@ export interface SaveRun {
   moved: MovedFileRefusal;
 }
 
-/** A run that knows which file `project.json` names for the schema now. */
 export interface AimedRun extends SaveRun {
   /** The file `project.json` names for the schema, the one of memory when it has no entry there. */
   known: string;
 }
 
-/** What the read of `project.json` before the write told. */
 export interface DiskAnswer {
   before: ProjectResult<Project['manifest'] | null>;
   /** It had an entry of the schema (`ManifestChange.own.seen`). */
@@ -48,9 +45,7 @@ export interface RetakenTarget extends Pick<SaveTarget, 'known' | 'recordOnly'> 
   path: string;
 }
 
-/** Where a run of a save writes, as it was chosen. */
 export interface SaveTarget extends AimedRun {
-  /** The file to write. */
   file: string;
   /** There is no file of this schema yet. */
   absent: boolean;

@@ -1,10 +1,10 @@
 import type { IconName } from './icon';
 
-/** xs - 24px (палитра), sm - 28px (узел листа), md - 32px (инспектор). */
+/** `xs` is 24px (palette), `sm` 28px (node on the sheet), `md` 32px (inspector). */
 export type TypeTileSize = 'xs' | 'sm' | 'md';
 
 export interface TypeTileProps {
-  /** Имя цветового токена типа (`--color-<имя>`): реестр типов знает фича, не ui. */
+  /** The `<name>` of the token `--color-<name>`. The feature knows the type registry, `ui` does not. */
   colorToken: string;
   icon: IconName;
   size: TypeTileSize;

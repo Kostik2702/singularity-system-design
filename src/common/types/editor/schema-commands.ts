@@ -25,7 +25,7 @@ export type SchemaCommandByType = {
   [Command in SchemaCommand as Command['type']]: Command;
 };
 
-/** What each schema command does to the draft: a command that is not listed does not compile. */
+/** A mapped type: a command that is not listed does not compile. */
 export type SchemaApplierTable = {
   [Type in keyof SchemaCommandByType]: (
     draft: SchemaFile,

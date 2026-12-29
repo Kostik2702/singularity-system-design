@@ -16,11 +16,9 @@ export interface MergedCopies extends ManifestCopies {
   disk: ProjectFile;
 }
 
-/** What one merge of a copy with `project.json` on disk holds while the entries the disk lacks are judged. */
 export interface EntryMerge {
   readonly adapter: StorageAdapter;
   readonly dir: string;
-  /** `project.json` as it was read. */
   readonly disk: ProjectFile;
   /** The list of `mergeDiskEntries`: the root of what is written and kept. */
   readonly merged: ProjectFile;

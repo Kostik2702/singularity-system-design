@@ -1,4 +1,3 @@
-/** The codes of the warnings about the settings. */
 export const SETTINGS_WARNING = {
   unreadable: 'unreadable',
   invalidJson: 'invalid_json',

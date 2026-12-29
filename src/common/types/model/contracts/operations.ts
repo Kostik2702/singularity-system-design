@@ -35,7 +35,6 @@ export interface MissingPathWalk {
   creates: [string, ...string[]];
 }
 
-/** Where a part operation writes: the list at the end of the path of one contract. */
 export type PartListTarget = ExistingPartList | MissingPartList;
 
 export type ExistingPartList = Pick<FoundPart, 'list'>;
@@ -69,7 +68,6 @@ export interface MoveContractArgs extends EdgeContractRef {
   to: number;
 }
 
-/** A list of parts of one contract. */
 export interface ContractPartListArgs extends EdgeContractRef {
   path: ContractPath;
 }

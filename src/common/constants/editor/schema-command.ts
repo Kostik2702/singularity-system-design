@@ -1,4 +1,3 @@
-/** The kinds of schema commands: the `type` of every `SchemaCommand`. */
 export const SCHEMA_COMMAND = {
   addNode: 'addNode',
   updateNode: 'updateNode',

@@ -6,11 +6,8 @@ import type { ContractsMarkdownRenderer } from './contracts-render';
  * everything that is neither schema data nor markup comes from here.
  */
 export interface MarkdownLabels {
-  /** Heading of the nodes section. */
   readonly nodes: string;
-  /** Heading of the edges section. */
   readonly edges: string;
-  /** Heading of the notes section. */
   readonly notes: string;
   /** Heading of the schemas list in the project index. */
   readonly schemas: string;
@@ -18,7 +15,7 @@ export interface MarkdownLabels {
   readonly fields: Readonly<Record<string, string>>;
 }
 
-/** Contracts of the schema and the renderer that turns them into the section «Контракты» (loaded lazily by the caller). */
+/** The renderer of the contracts section is loaded lazily by the caller. */
 export interface ContractsExport {
   readonly doc: ContractsFile;
   readonly renderer: ContractsMarkdownRenderer;

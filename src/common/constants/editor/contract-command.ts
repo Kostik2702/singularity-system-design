@@ -1,4 +1,3 @@
-/** The kinds of contract commands: the `type` of every `ContractCommand`. */
 export const CONTRACT_COMMAND = {
   addContract: 'addContract',
   setContractValue: 'setContractValue',

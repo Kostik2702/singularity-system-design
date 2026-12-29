@@ -1,4 +1,3 @@
-/** The codes with which an operation of the model refuses. */
 export const MODEL_OP_ERROR = {
   emptyName: 'empty_name',
   unknownNode: 'unknown_node',

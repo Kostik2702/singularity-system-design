@@ -9,7 +9,7 @@ export interface ConnectionLike {
   target: string;
 }
 
-/** What a warning about two identical edges says: the names of the two nodes and the label of the type. */
+/** `from` and `to` are the names of the nodes, `type` is the label of the edge type. */
 export interface DuplicateEdge {
   from: string;
   to: string;
@@ -21,7 +21,6 @@ export interface ConnectDeps extends CommandDeps {
   newId: () => string;
 }
 
-/** Where a connection drag ended, as far as the sheet needs it. */
 export interface ConnectionEnd {
   /** The node the drag started at; null when React Flow reports no connection. */
   from: string | null;
@@ -31,12 +30,10 @@ export interface ConnectionEnd {
   over: string | null;
 }
 
-/** A node a connection drag may be over. */
 export interface ConnectTargetNode extends PlacedNode {
   id: string;
 }
 
-/** A connection drag under way: the node it began at, the one under it and where the pointer is. */
 export interface ConnectDrag {
   fromId: string;
   toId: string | null;

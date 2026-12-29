@@ -14,7 +14,6 @@ import type { MovedFileRefusal } from './manifest';
 import type { ClockOptions, Project } from './project';
 import type { SchemaInStorage } from './project-place';
 
-/** What a call that writes C is made for, and its clock. */
 export interface ContractsCall extends SchemaInStorage {
   readonly options: ClockOptions | undefined;
 }
@@ -45,7 +44,6 @@ export interface ContractsStartOver {
   reuseAside: string | null | undefined;
 }
 
-/** One run of a write of C, from the place it goes to. */
 export interface ContractsRun {
   place: ContractsWritePlace;
   onMoved: MovedFileRefusal;
@@ -68,7 +66,7 @@ export interface StartOverRun extends ContractsRun {
 /** The copy a write made before it, null when none was made, and what is said of it. */
 export interface CopyBeforeWrite {
   aside: string | null;
-  /** Of that copy: it held contracts of edges the session never had (SSD-893), or was not this schema's file. */
+  /** Of that copy: it held contracts of edges the session never had, or was not this schema's file. */
   why?: AsideMarks;
 }
 
@@ -76,7 +74,7 @@ export interface CopyBeforeWrite {
 export interface LyingVerdict {
   onDisk: DiskFile;
   replaced: boolean;
-  /** It holds contracts of edges the session never had: copied first all the same (SSD-893). */
+  /** It holds contracts of edges the session never had: copied first all the same. */
   dropped: boolean;
 }
 

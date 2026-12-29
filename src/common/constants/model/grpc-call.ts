@@ -1,4 +1,3 @@
-/** The kinds of a gRPC call. */
 export const GRPC_CALL = {
   unary: 'unary',
   serverStreaming: 'server-streaming',
