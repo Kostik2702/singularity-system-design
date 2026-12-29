@@ -16,3 +16,11 @@ export interface NodeChangeDeps extends CommandDeps, SelectionDeps {
    */
   resync?: (ids: readonly string[]) => void;
 }
+
+/** The places React Flow reports in one batch of changes, by node id. */
+export interface PositionReports {
+  /** Of nodes being dragged. */
+  streaming: Map<string, Point>;
+  /** Of nodes that have settled. */
+  reported: Map<string, Point>;
+}

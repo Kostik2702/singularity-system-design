@@ -28,3 +28,23 @@ export interface DropDeps extends CommandDeps {
   /** The corner of a node of this type centred on a point of the canvas (`placeClear`); defaults to `nodeCornerAt`. */
   cornerAt?: NodeCornerAt;
 }
+
+/** One search of `freeCorner` for the corner of a new node. */
+export interface CornerSearch {
+  readonly wanted: Point;
+  /** The corners the nodes stand on, as `x,y`. */
+  readonly occupied: ReadonlySet<string>;
+  readonly clear: (corner: Point) => Point;
+  /** The place for the wanted corner: every way of the search starts at it. */
+  readonly first: Point;
+  /** Whether the way down and to the right has come to the sheet's limit. */
+  isLimitReached: boolean;
+}
+
+/** How the squares around the first place are walked. */
+export interface RingWalk {
+  readonly step: number;
+  /** The sign of the roomier side on each axis. */
+  readonly toward: Point;
+  readonly place: (corner: Point) => Point;
+}

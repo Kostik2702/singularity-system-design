@@ -17,6 +17,11 @@ export interface FlowNodeCacheEntry {
   flow: SchemaFlowNode;
 }
 
+/** Where a node is drawn and whether it is picked: what its object is made from besides the node itself. */
+export interface FlowNodeView extends Point {
+  selected: boolean;
+}
+
 export type FlowNodesConverter = (
   schema: SchemaFile,
   selectedIds: ReadonlySet<string>,

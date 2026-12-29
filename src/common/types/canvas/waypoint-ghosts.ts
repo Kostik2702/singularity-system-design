@@ -21,3 +21,13 @@ export interface WaypointGhostsProps {
   /** A ghost was double clicked: the bend goes where the click fell, as for a double click on the line. */
   onDoubleClick: (event: MouseEvent) => void;
 }
+
+/** One level or upright leg of the line, as the search of a place for its ghost reads it. */
+export interface GhostLeg {
+  isHorizontal: boolean;
+  /** The coordinate all of the leg shares: its `y` when level, else its `x`. */
+  cross: number;
+  /** Where the leg begins and ends along itself. */
+  from: number;
+  to: number;
+}

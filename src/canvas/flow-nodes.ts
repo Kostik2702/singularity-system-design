@@ -1,6 +1,7 @@
 import type {
   FlowNodesConverter,
   FlowNodeCacheEntry,
+  FlowNodeView,
   SchemaFlowNode,
 } from '../common/types/canvas/flow-nodes';
 import type { Point } from '../common/types/canvas/point';
@@ -9,6 +10,7 @@ import type { SchemaFile, SchemaNode } from '../common/types/model/schema/schema
 import { NODE_HANDLES, NO_DRAG, layoutPosition } from './geometry';
 import { NODE_WIDTH } from './metrics';
 import { nodeData, nodeHeight, takesEdges } from './node-look';
+import { hasSameItems } from './same-items';
 import { currentLanguage } from './spoken-names';
 
 export const FLOW_NODE_TYPE = 'schema';
@@ -37,21 +39,16 @@ export function createFlowNodes(spoken: SpokenNames = currentLanguage): FlowNode
       const renewal = renewed.get(node.id) ?? 0;
       const entry = entries.get(node.id);
 
-      if (
-        entry !== undefined &&
-        entry.name === node.name &&
-        entry.type === node.type &&
-        entry.x === x &&
-        entry.y === y &&
-        entry.selected === selected &&
-        entry.renewal === renewal
-      ) {
+      const isSameInput =
+        entry !== undefined && isSameNode(entry, node) && isSamePlace(entry, x, y);
+
+      if (isSameInput && entry.selected === selected && entry.renewal === renewal) {
         next.set(node.id, entry);
 
         return entry.flow;
       }
 
-      const flow = buildFlowNode(node, { x, y }, selected, spoken);
+      const flow = buildFlowNode(node, { x, y, selected }, spoken);
 
       next.set(node.id, { name: node.name, type: node.type, x, y, selected, renewal, flow });
 
@@ -60,7 +57,7 @@ export function createFlowNodes(spoken: SpokenNames = currentLanguage): FlowNode
 
     entries = next;
 
-    if (flows.length === previous.length && flows.every((flow, i) => flow === previous[i])) {
+    if (hasSameItems(flows, previous)) {
       return previous;
     }
 
@@ -70,22 +67,25 @@ export function createFlowNodes(spoken: SpokenNames = currentLanguage): FlowNode
   };
 }
 
-function buildFlowNode(
-  node: SchemaNode,
-  position: Point,
-  selected: boolean,
-  spoken: SpokenNames,
-): SchemaFlowNode {
+function isSameNode(entry: FlowNodeCacheEntry, node: SchemaNode): boolean {
+  return entry.name === node.name && entry.type === node.type;
+}
+
+function isSamePlace(entry: FlowNodeCacheEntry, x: number, y: number): boolean {
+  return entry.x === x && entry.y === y;
+}
+
+function buildFlowNode(node: SchemaNode, view: FlowNodeView, spoken: SpokenNames): SchemaFlowNode {
   const height = nodeHeight(node.type);
 
   return {
     id: node.id,
     type: FLOW_NODE_TYPE,
-    position: { x: position.x, y: position.y },
+    position: { x: view.x, y: view.y },
     data: nodeData(node),
     // the name is drawn inside the node, but a node that is labelled is read as that label alone
     ariaLabel: spoken.node(node.name),
-    selected,
+    selected: view.selected,
     width: NODE_WIDTH,
     height,
     // the size is fixed, so there is nothing to measure; without it React Flow refuses to drag the node

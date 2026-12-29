@@ -1,6 +1,10 @@
 import { useEffect, useRef, type MouseEvent } from 'react';
 import type { Point } from '../common/types/canvas/point';
-import type { EdgeLabelBox, WaypointGhostsProps } from '../common/types/canvas/waypoint-ghosts';
+import type {
+  EdgeLabelBox,
+  GhostLeg,
+  WaypointGhostsProps,
+} from '../common/types/canvas/waypoint-ghosts';
 import { useTranslation } from '../i18n';
 import { HANDLE_SIZE, SNAP_STEP, SPACING_STEP, snapToGrid } from './metrics';
 
@@ -22,61 +26,85 @@ const END_MARGIN = HANDLE_SIZE / 2;
  */
 export function ghostPositions(points: readonly Point[], label: EdgeLabelBox | null): Point[] {
   const ghosts: Point[] = [];
+  let previous: Point | undefined;
 
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1]!;
-    const b = points[i]!;
-    const horizontal = a.y === b.y;
+  for (const point of points) {
+    const leg = previous === undefined ? null : legOf(previous, point);
+    const place = leg === null ? undefined : placeOnLeg(leg, label);
 
-    if (!horizontal && a.x !== b.x) {
-      continue;
+    if (leg !== null && place !== undefined) {
+      ghosts.push(pointOnLeg(leg, place));
     }
 
-    const [from, to] = horizontal ? [a.x, b.x] : [a.y, b.y];
-    const lo = Math.min(from, to) + END_MARGIN;
-    const hi = Math.max(from, to) - END_MARGIN;
-
-    if (lo > hi) {
-      continue;
-    }
-
-    const mid = (Math.min(from, to) + Math.max(from, to)) / 2;
-    const candidates = [snapToGrid(mid)];
-
-    if (label !== null) {
-      const cross = horizontal ? a.y : a.x;
-      const [centre, across, along] = horizontal
-        ? [label.y, label.height, label.width]
-        : [label.x, label.width, label.height];
-
-      if (Math.abs(cross - centre) < across / 2 + CLEARANCE) {
-        const middle = horizontal ? label.x : label.y;
-
-        candidates.push(
-          Math.floor((middle - along / 2 - CLEARANCE) / SNAP_STEP) * SNAP_STEP,
-          Math.ceil((middle + along / 2 + CLEARANCE) / SNAP_STEP) * SNAP_STEP,
-        );
-      }
-    }
-
-    const free = candidates
-      .filter((t) => t >= lo && t <= hi)
-      .filter((t) => label === null || !coveredBy(label, horizontal, horizontal ? a.y : a.x, t))
-      .sort((m, n) => Math.abs(m - mid) - Math.abs(n - mid));
-    const t = free[0];
-
-    if (t !== undefined) {
-      ghosts.push(horizontal ? { x: t, y: a.y } : { x: a.x, y: t });
-    }
+    previous = point;
   }
 
   return ghosts;
 }
 
-/** Whether a ghost at `t` along a leg at `cross` touches the box of the name (with the clearance). */
-function coveredBy(label: EdgeLabelBox, horizontal: boolean, cross: number, t: number): boolean {
-  const x = horizontal ? t : cross;
-  const y = horizontal ? cross : t;
+/** The leg from `start` to `end`; null for one that is neither level nor upright. */
+function legOf(start: Point, end: Point): GhostLeg | null {
+  if (start.y === end.y) {
+    return { isHorizontal: true, cross: start.y, from: start.x, to: end.x };
+  }
+
+  if (start.x === end.x) {
+    return { isHorizontal: false, cross: start.x, from: start.y, to: end.y };
+  }
+
+  return null;
+}
+
+function pointOnLeg({ isHorizontal, cross }: GhostLeg, place: number): Point {
+  return isHorizontal ? { x: place, y: cross } : { x: cross, y: place };
+}
+
+/** The coordinate along the leg where its ghost stands; undefined when the leg has no free place. */
+function placeOnLeg(leg: GhostLeg, label: EdgeLabelBox | null): number | undefined {
+  const lowest = Math.min(leg.from, leg.to) + END_MARGIN;
+  const highest = Math.max(leg.from, leg.to) - END_MARGIN;
+
+  if (lowest > highest) {
+    return undefined;
+  }
+
+  const halfway = (Math.min(leg.from, leg.to) + Math.max(leg.from, leg.to)) / 2;
+  const free = candidatesOf(leg, halfway, label)
+    .filter((place) => place >= lowest && place <= highest)
+    .filter((place) => label === null || !isUnderName(label, leg, place))
+    .sort((first, second) => Math.abs(first - halfway) - Math.abs(second - halfway));
+
+  return free[0];
+}
+
+/** The places to try: the middle of the leg and, where the name lies over the leg, one on each side of it. */
+function candidatesOf(leg: GhostLeg, halfway: number, label: EdgeLabelBox | null): number[] {
+  const candidates = [snapToGrid(halfway)];
+
+  if (label === null) {
+    return candidates;
+  }
+
+  const [centre, across, along] = leg.isHorizontal
+    ? [label.y, label.height, label.width]
+    : [label.x, label.width, label.height];
+
+  if (Math.abs(leg.cross - centre) < across / 2 + CLEARANCE) {
+    const middle = leg.isHorizontal ? label.x : label.y;
+
+    candidates.push(
+      Math.floor((middle - along / 2 - CLEARANCE) / SNAP_STEP) * SNAP_STEP,
+      Math.ceil((middle + along / 2 + CLEARANCE) / SNAP_STEP) * SNAP_STEP,
+    );
+  }
+
+  return candidates;
+}
+
+/** Whether a ghost at `place` along the leg touches the box of the name (with the clearance). */
+function isUnderName(label: EdgeLabelBox, leg: GhostLeg, place: number): boolean {
+  const x = leg.isHorizontal ? place : leg.cross;
+  const y = leg.isHorizontal ? leg.cross : place;
 
   return (
     Math.abs(x - label.x) < label.width / 2 + CLEARANCE &&
@@ -89,6 +117,34 @@ function coveredBy(label: EdgeLabelBox, horizontal: boolean, cross: number, t: n
  * under the ghost and not two clicks on the ghost: one bend, at the point of the click.
  */
 export const GHOST_CLICK_DELAY = 250;
+
+// a ghost that would lie in the area of a handle is left out: the handle is what the pointer must find there
+function shownGhosts(
+  points: readonly Point[],
+  waypoints: readonly Point[],
+  label: EdgeLabelBox | null,
+): Point[] {
+  return ghostPositions(points, label).filter(
+    (ghost) =>
+      !waypoints.some(
+        (waypoint) => Math.hypot(waypoint.x - ghost.x, waypoint.y - ghost.y) < HANDLE_SIZE,
+      ),
+  );
+}
+
+// two legs that double back over each other have the same middle: the coordinates alone are no key
+function ghostKeys(ghosts: readonly Point[]): string[] {
+  const seen = new Map<string, number>();
+
+  return ghosts.map((ghost) => {
+    const at = `${ghost.x},${ghost.y}`;
+    const count = seen.get(at) ?? 0;
+
+    seen.set(at, count + 1);
+
+    return `${at}#${count}`;
+  });
+}
 
 /**
  * The hollow circles on the legs of the selected edge that say it bends: a click on one adds a bend
@@ -115,20 +171,29 @@ export function WaypointGhosts({
 
   // a ghost that goes away (the edge is deselected) takes its waiting click with it
   useEffect(() => cancel, []);
-  // a ghost that would lie in the area of a handle is left out: the handle is what the pointer must find there
-  const ghosts = ghostPositions(points, label).filter(
-    (g) => !waypoints.some((w) => Math.hypot(w.x - g.x, w.y - g.y) < HANDLE_SIZE),
-  );
-  // two legs that double back over each other have the same middle: the coordinates alone are no key
-  const seen = new Map<string, number>();
-  const keys = ghosts.map((g) => {
-    const at = `${g.x},${g.y}`;
-    const n = seen.get(at) ?? 0;
 
-    seen.set(at, n + 1);
+  const ghosts = shownGhosts(points, waypoints, label);
+  const keys = ghostKeys(ghosts);
 
-    return `${at}#${n}`;
-  });
+  const handleClick = (event: MouseEvent<SVGGElement>, point: Point) => {
+    event.stopPropagation();
+    cancel();
+
+    if (event.detail > 1) {
+      return;
+    }
+
+    pending.current = setTimeout(() => {
+      pending.current = null;
+      onAdd(point);
+    }, GHOST_CLICK_DELAY);
+  };
+
+  const handleDoubleClick = (event: MouseEvent<SVGGElement>) => {
+    event.stopPropagation();
+    cancel();
+    onDoubleClick(event);
+  };
 
   return (
     <>
@@ -143,24 +208,8 @@ export function WaypointGhosts({
           className="nopan nodrag nokey group cursor-copy outline-none"
           style={{ pointerEvents: 'all' }}
           transform={`translate(${point.x} ${point.y})`}
-          onClick={(event: MouseEvent<SVGGElement>) => {
-            event.stopPropagation();
-            cancel();
-
-            if (event.detail > 1) {
-              return;
-            }
-
-            pending.current = setTimeout(() => {
-              pending.current = null;
-              onAdd(point);
-            }, GHOST_CLICK_DELAY);
-          }}
-          onDoubleClick={(event: MouseEvent<SVGGElement>) => {
-            event.stopPropagation();
-            cancel();
-            onDoubleClick(event);
-          }}
+          onClick={(event) => handleClick(event, point)}
+          onDoubleClick={handleDoubleClick}
         >
           <circle r={HANDLE_SIZE} fill="transparent" />
           <circle

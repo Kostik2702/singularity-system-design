@@ -1,10 +1,16 @@
 import { MarkerType, Position, type EdgeMarker } from '@xyflow/react';
 import type {
   FlowEdgesConverter,
+  FlowEdgesContext,
+  FlowEdgesCall,
+  FlowEdgesPass,
   FlowEdgeCacheEntry,
+  FlowEdgeInputs,
+  SchemaEdgeData,
   SchemaFlowEdge,
   EdgeAttributes,
 } from '../common/types/canvas/flow-edges';
+import type { FacingSides } from '../common/types/canvas/geometry';
 import type { Point } from '../common/types/canvas/point';
 import type { SpokenNames } from '../common/types/canvas/spoken-names';
 import type { SchemaEdge, SchemaFile } from '../common/types/model/schema/schema';
@@ -15,9 +21,10 @@ import { getEdgeType } from '../model/registry';
 import { edgeColor, edgeLabel } from './edge-style';
 import { NO_DRAG, layoutPosition, nearestSides } from './geometry';
 import { EDGE_DASH, EDGE_STROKE, EDGE_STROKE_SELECTED } from './metrics';
+import { hasSameItems } from './same-items';
 import { currentLanguage, spokenEdge } from './spoken-names';
 
-/** The orthogonal edge, right angles with rounded corners, drawn as React Flow's `smoothstep` is (flow-edge.tsx). */
+/** The orthogonal edge, right angles with rounded corners, drawn as React Flow's `smoothstep` is (flow-edge/use-edge-path.ts). */
 export const FLOW_EDGE_TYPE = 'smoothstep';
 
 /** The edge of a node to itself: it has no other node to run to, so it is its own component (self-loop-edge.tsx). */
@@ -32,97 +39,138 @@ export const LOOP_EDGE_TYPE = 'selfLoop';
  * names is not an input: it is not in the edge (`labelLayer`).
  * `dragged` holds positions of nodes that are being dragged right now, so the line follows the node.
  * The `waypoints` of the layout are read (copied, compared by value) and never changed: an edge that
- * has some is drawn through them (flow-edge.tsx), one that has none is as before.
+ * has some is drawn through them (flow-edge/use-edge-path.ts), one that has none is as before.
  */
 export function createFlowEdges(spoken: SpokenNames = currentLanguage): FlowEdgesConverter {
-  let entries = new Map<string, FlowEdgeCacheEntry>();
-  let previous: SchemaFlowEdge[] = [];
+  const context: FlowEdgesContext = { spoken, entries: new Map(), previous: [] };
 
-  return (schema, selectedIds, dragged = NO_DRAG) => {
-    const position = (id: string) => dragged.get(id) ?? layoutPosition(schema, id);
-    const next = new Map<string, FlowEdgeCacheEntry>();
-    const names = new Map(schema.nodes.map((node) => [node.id, node.name]));
-    const flows = schema.edges.map((edge) => {
-      // an end the file has no node for is spoken by its id
-      const endNames: readonly [string, string] = [
-        names.get(edge.from.node) ?? edge.from.node,
-        names.get(edge.to.node) ?? edge.to.node,
-      ];
-      const source = position(edge.from.node);
-      const target = position(edge.to.node);
-      const selected = selectedIds.has(edge.id);
-      const entry = entries.get(edge.id);
-      const bends = bendsOf(schema, edge);
-      // The same bends keep their array when only the name or the selection made the object anew: the line
-      // is looked for again when the array changes (flow-edge.tsx), and a rename or a click does not move it.
-      const waypoints =
-        entry !== undefined && sameWaypoints(entry.waypoints, bends) ? entry.waypoints : bends;
-      const moving =
-        waypoints !== undefined && (dragged.has(edge.from.node) || dragged.has(edge.to.node));
+  return (schema, selectedIds, dragged = NO_DRAG) =>
+    convertEdges(context, { schema, selectedIds, dragged });
+}
 
-      if (
-        entry !== undefined &&
-        entry.type === edge.type &&
-        entry.name === edge.name &&
-        entry.from === edge.from.node &&
-        entry.to === edge.to.node &&
-        entry.endNames[0] === endNames[0] &&
-        entry.endNames[1] === endNames[1] &&
-        entry.selected === selected &&
-        entry.ends[0] === source.x &&
-        entry.ends[1] === source.y &&
-        entry.ends[2] === target.x &&
-        entry.ends[3] === target.y &&
-        entry.moving === moving &&
-        sameWaypoints(entry.waypoints, waypoints)
-      ) {
-        next.set(edge.id, entry);
+function convertEdges(context: FlowEdgesContext, input: FlowEdgesCall): SchemaFlowEdge[] {
+  const names = new Map(input.schema.nodes.map((node) => [node.id, node.name]));
+  const pass: FlowEdgesPass = { ...input, names, next: new Map() };
+  const flows = input.schema.edges.map((edge) => flowOfEdge(context, pass, edge));
 
-        return entry.flow;
-      }
+  context.entries = pass.next;
 
-      const flow = buildFlowEdge(
-        edge,
-        source,
-        target,
-        selected,
-        endNames,
-        spoken,
-        waypoints,
-        moving,
-      );
+  if (hasSameItems(flows, context.previous)) {
+    return context.previous;
+  }
 
-      next.set(edge.id, {
-        type: edge.type,
-        name: edge.name,
-        from: edge.from.node,
-        to: edge.to.node,
-        endNames,
-        selected,
-        ends: [source.x, source.y, target.x, target.y],
-        waypoints,
-        moving,
-        flow,
-      });
+  context.previous = flows;
 
-      return flow;
-    });
+  return flows;
+}
 
-    entries = next;
+/** The object of one edge: the one made last time while nothing it depends on has changed. */
+function flowOfEdge(
+  context: FlowEdgesContext,
+  pass: FlowEdgesPass,
+  edge: SchemaEdge,
+): SchemaFlowEdge {
+  const { schema, dragged } = pass;
+  // an end the file has no node for is spoken by its id
+  const endNames: readonly [string, string] = [
+    pass.names.get(edge.from.node) ?? edge.from.node,
+    pass.names.get(edge.to.node) ?? edge.to.node,
+  ];
+  const source = positionOf(pass, edge.from.node);
+  const target = positionOf(pass, edge.to.node);
+  const selected = pass.selectedIds.has(edge.id);
+  const last = context.entries.get(edge.id);
+  const waypoints = keptWaypoints(last, bendsOf(schema, edge));
+  const isMoving =
+    waypoints !== undefined && (dragged.has(edge.from.node) || dragged.has(edge.to.node));
+  const isSameInput =
+    last !== undefined &&
+    isSameEdge(last.inputs, edge, endNames) &&
+    isSamePlace(last.inputs, source, target);
 
-    if (flows.length === previous.length && flows.every((flow, i) => flow === previous[i])) {
-      return previous;
-    }
+  if (
+    isSameInput &&
+    last.inputs.selected === selected &&
+    isSameLine(last.inputs, waypoints, isMoving)
+  ) {
+    pass.next.set(edge.id, last);
 
-    previous = flows;
+    return last.flow;
+  }
 
-    return flows;
+  const inputs: FlowEdgeInputs = {
+    type: edge.type,
+    name: edge.name,
+    from: edge.from.node,
+    to: edge.to.node,
+    endNames,
+    selected,
+    sourceX: source.x,
+    sourceY: source.y,
+    targetX: target.x,
+    targetY: target.y,
+    sides: sidesOf(edge, source, target),
+    waypoints,
+    isMoving,
   };
+  const flow = buildFlowEdge(edge, inputs, context.spoken);
+
+  pass.next.set(edge.id, { inputs, flow });
+
+  return flow;
+}
+
+function positionOf({ schema, dragged }: FlowEdgesPass, id: string): Point {
+  return dragged.get(id) ?? layoutPosition(schema, id);
+}
+
+// The same bends keep their array when only the name or the selection made the object anew: the line
+// is looked for again when the array changes (flow-edge/use-edge-path.ts), and a rename or a click does not move it.
+function keptWaypoints(
+  last: FlowEdgeCacheEntry | undefined,
+  bends: readonly Point[] | undefined,
+): readonly Point[] | undefined {
+  return last !== undefined && sameWaypoints(last.inputs.waypoints, bends)
+    ? last.inputs.waypoints
+    : bends;
+}
+
+/** Whether the edge itself is the one the entry was made from, between the same names. */
+function isSameEdge(
+  inputs: FlowEdgeInputs,
+  edge: SchemaEdge,
+  endNames: readonly [string, string],
+): boolean {
+  const isSameLink = inputs.from === edge.from.node && inputs.to === edge.to.node;
+
+  if (!isSameLink || inputs.type !== edge.type || inputs.name !== edge.name) {
+    return false;
+  }
+
+  return inputs.endNames[0] === endNames[0] && inputs.endNames[1] === endNames[1];
+}
+
+function isSamePlace(inputs: FlowEdgeInputs, source: Point, target: Point): boolean {
+  const isSameStart = inputs.sourceX === source.x && inputs.sourceY === source.y;
+
+  return isSameStart && inputs.targetX === target.x && inputs.targetY === target.y;
+}
+
+function isSameLine(
+  inputs: FlowEdgeInputs,
+  waypoints: readonly Point[] | undefined,
+  isMoving: boolean,
+): boolean {
+  return inputs.isMoving === isMoving && sameWaypoints(inputs.waypoints, waypoints);
+}
+
+function isLoop(edge: SchemaEdge): boolean {
+  return edge.from.node === edge.to.node;
 }
 
 /** The bends of the edge's line, copied; `undefined` for none. A loop has no bends: its line is its own. */
 function bendsOf(schema: SchemaFile, edge: SchemaEdge): readonly Point[] | undefined {
-  if (edge.from.node === edge.to.node) {
+  if (isLoop(edge)) {
     return undefined;
   }
 
@@ -143,24 +191,42 @@ function sameWaypoints(a: readonly Point[] | undefined, b: readonly Point[] | un
   return samePoints(a, b);
 }
 
-function buildFlowEdge(
-  edge: SchemaEdge,
-  source: Point,
-  target: Point,
-  selected: boolean,
-  [sourceName, targetName]: readonly [string, string],
-  spoken: SpokenNames,
-  waypoints: readonly Point[] | undefined,
-  moving: boolean,
-): SchemaFlowEdge {
-  const { line, arrows } = getEdgeType(edge.type);
-  const label = edgeLabel(edge);
-  const color = edgeColor(selected);
-  const marker: EdgeMarker = { type: MarkerType.ArrowClosed, color };
-  const isLoop = edge.from.node === edge.to.node;
-  const sides = isLoop
+function sidesOf(edge: SchemaEdge, source: Point, target: Point): FacingSides {
+  return isLoop(edge)
     ? { source: Position.Right, target: Position.Top }
     : nearestSides(source, target);
+}
+
+function edgeData(
+  edge: SchemaEdge,
+  waypoints: readonly Point[] | undefined,
+  isMoving: boolean,
+): SchemaEdgeData {
+  const data: SchemaEdgeData = { typeKey: edge.type, label: edgeLabel(edge) };
+
+  if (waypoints === undefined) {
+    return data;
+  }
+
+  data.waypoints = waypoints;
+
+  if (isMoving) {
+    data.moving = true;
+  }
+
+  return data;
+}
+
+function buildFlowEdge(
+  edge: SchemaEdge,
+  inputs: FlowEdgeInputs,
+  spoken: SpokenNames,
+): SchemaFlowEdge {
+  const { selected, sides, waypoints, isMoving } = inputs;
+  const [sourceName, targetName] = inputs.endNames;
+  const { line, arrows } = getEdgeType(edge.type);
+  const color = edgeColor(selected);
+  const marker: EdgeMarker = { type: MarkerType.ArrowClosed, color };
   const attributes: EdgeAttributes = {
     'data-testid': 'canvas-edge',
     'data-edge-id': edge.id,
@@ -170,16 +236,13 @@ function buildFlowEdge(
 
   return {
     id: edge.id,
-    type: isLoop ? LOOP_EDGE_TYPE : FLOW_EDGE_TYPE,
+    type: isLoop(edge) ? LOOP_EDGE_TYPE : FLOW_EDGE_TYPE,
     source: edge.from.node,
     target: edge.to.node,
     sourceHandle: sides.source,
     targetHandle: sides.target,
     selected,
-    data:
-      waypoints === undefined
-        ? { typeKey: edge.type, label }
-        : { typeKey: edge.type, label, waypoints, ...(moving ? { moving: true as const } : {}) },
+    data: edgeData(edge, waypoints, isMoving),
     style: {
       stroke: color,
       strokeWidth: selected ? EDGE_STROKE_SELECTED : EDGE_STROKE,

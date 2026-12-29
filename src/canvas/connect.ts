@@ -7,6 +7,7 @@ import type {
   ConnectTargetNode,
   ConnectDrag,
 } from '../common/types/canvas/connect';
+import type { Point } from '../common/types/canvas/point';
 import type { SchemaEdge, SchemaFile } from '../common/types/model/schema/schema';
 import { EDGE_TYPE } from '../common/constants/model/edge-type';
 import { MODEL_OP_ERROR } from '../common/constants/model/model-op-error';
@@ -86,12 +87,13 @@ export function isConnectTarget(node: ConnectTargetNode, drag: ConnectDrag): boo
     return false;
   }
 
-  return (
-    drag.to.x >= node.position.x &&
-    drag.to.x <= node.position.x + NODE_WIDTH &&
-    drag.to.y >= node.position.y &&
-    drag.to.y <= node.position.y + nodeHeight(node.typeKey)
-  );
+  return isOverBody(node, drag.to);
+}
+
+function isOverBody({ position, typeKey }: ConnectTargetNode, point: Point): boolean {
+  const isInColumn = point.x >= position.x && point.x <= position.x + NODE_WIDTH;
+
+  return isInColumn && point.y >= position.y && point.y <= position.y + nodeHeight(typeKey);
 }
 
 /** A connection dragged between two points of the nodes (of one node too) is one `addEdge` of the generic type; one that cannot be an edge sends nothing, and the exact copy of an existing edge is refused with a `DuplicateEdgeError`. */
@@ -134,7 +136,12 @@ export function handleConnect(connection: ConnectionLike, deps: ConnectDeps): vo
  * edges; the node itself does not take its own body, and what `canConnect` refuses stays refused.
  */
 export function handleConnectionEnd(end: ConnectionEnd, deps: ConnectDeps): void {
-  if (end.onHandle || end.from === null || end.over === null || end.over === end.from) {
+  if (end.onHandle || end.from === null) {
+    return;
+  }
+
+  // the empty sheet, or the body of the node the drag began at
+  if (end.over === null || end.over === end.from) {
     return;
   }
 
