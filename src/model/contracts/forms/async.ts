@@ -24,12 +24,12 @@ export const AsyncContractSchema = z.looseObject({
 });
 
 /** `Name @ channel`, or the name alone when there is no channel. */
-const signature = (c: AsyncContract): string => {
+function signature(c: AsyncContract): string {
   const name = c.name.trim();
   const channel = c.channel?.trim() ?? '';
 
   return channel === '' ? name : `${name} @ ${channel}`.trim();
-};
+}
 
 export const asyncForm: ContractFormDef<AsyncContract> = {
   key: EDGE_TYPE.async,

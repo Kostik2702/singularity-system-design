@@ -95,5 +95,6 @@ export function cleanName(name: string): string | null {
   return trimmed === '' ? null : trimmed;
 }
 
-export const lowerNames = (entries: readonly Pick<StorageEntry, 'name'>[]): Set<string> =>
-  new Set(entries.map((entry) => entry.name.toLowerCase()));
+export function lowerNames(entries: readonly Pick<StorageEntry, 'name'>[]): Set<string> {
+  return new Set(entries.map((entry) => entry.name.toLowerCase()));
+}

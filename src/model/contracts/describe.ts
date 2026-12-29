@@ -3,7 +3,7 @@ import type { ContractDescription } from '@/common/types/model/contracts/descrip
 import { formOfEdgeType } from './common';
 import { formDefOf } from './forms/registry';
 
-const parses = (text: string): boolean => {
+function parses(text: string): boolean {
   try {
     JSON.parse(text);
 
@@ -11,7 +11,7 @@ const parses = (text: string): boolean => {
   } catch {
     return false;
   }
-};
+}
 
 // The row of the list is described again on every keystroke of the form, while a big example does not change
 // with it: the verdict on a long text is kept by the text itself (a map compares strings by content), the
@@ -20,7 +20,7 @@ const LONG_EXAMPLE = 1024;
 const KEPT_VERDICTS = 16;
 const verdicts = new Map<string, boolean>();
 
-const isJson = (text: string): boolean => {
+function isJson(text: string): boolean {
   if (text.length < LONG_EXAMPLE) {
     return parses(text);
   }
@@ -40,10 +40,11 @@ const isJson = (text: string): boolean => {
   verdicts.set(text, verdict);
 
   return verdict;
-};
+}
 
-const nonBlankString = (v: unknown): string | null =>
-  typeof v === 'string' && v.trim() !== '' ? v : null;
+function nonBlankString(v: unknown): string | null {
+  return typeof v === 'string' && v.trim() !== '' ? v : null;
+}
 
 /**
  * Pure: everything a row of the list needs, derived and never stored (FR-15, FR-16, FR-91, FR-95).

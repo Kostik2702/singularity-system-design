@@ -6,9 +6,17 @@ import { NODE_WIDTH, SHEET_LAST, SNAP_STEP } from './metrics';
 import { nodeHeight } from './node-look';
 
 // `Math.ceil(-0.4)` is -0, which is not equal to 0 under Object.is
-const noNegativeZero = (value: number) => (value === 0 ? 0 : value);
-const floorToGrid = (value: number) => noNegativeZero(Math.floor(value / SNAP_STEP) * SNAP_STEP);
-const ceilToGrid = (value: number) => noNegativeZero(Math.ceil(value / SNAP_STEP) * SNAP_STEP);
+function noNegativeZero(value: number) {
+  return value === 0 ? 0 : value;
+}
+
+function floorToGrid(value: number) {
+  return noNegativeZero(Math.floor(value / SNAP_STEP) * SNAP_STEP);
+}
+
+function ceilToGrid(value: number) {
+  return noNegativeZero(Math.ceil(value / SNAP_STEP) * SNAP_STEP);
+}
 
 /**
  * The top-left corner for a node of this type centred on `center`, moved to where it is neither

@@ -4,7 +4,9 @@ import type { SchemaOperationResult } from '@/common/types/features/editor/proje
 import { useTranslation } from '@/i18n';
 import { Palette, SchemaList } from '@/features/editor/left-panel';
 
-const done = (result: SchemaOperationResult) => result.ok;
+function done(result: SchemaOperationResult) {
+  return result.ok;
+}
 
 export function LeftColumn({
   onAdd,

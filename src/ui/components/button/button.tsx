@@ -26,8 +26,9 @@ const buttonSize: Record<ButtonSize, ButtonSizeClasses> = {
   xs: { box: 'h-control-xs gap-2 px-2', text: 'text-caption' },
 };
 
-export const buttonBaseClass = (radius: ButtonRadius = 'md', text = 'text-body') =>
-  `inline-flex shrink-0 cursor-pointer items-center justify-center ${radiusClass[radius]} ${text} disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 ${focusRing}`;
+export function buttonBaseClass(radius: ButtonRadius = 'md', text = 'text-body') {
+  return `inline-flex shrink-0 cursor-pointer items-center justify-center ${radiusClass[radius]} ${text} disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 ${focusRing}`;
+}
 
 export function Button({
   variant = 'default',

@@ -62,8 +62,10 @@ function cornerKey({ x, y }: Point): string {
 }
 
 /** `cornerAt`, which is asked about the middle of a node, as the `clear` of `freeCorner`, which gives its corner. */
-export const clearCorner = (typeKey: string, cornerAt: NodeCornerAt) => (corner: Point) =>
-  cornerAt({ x: corner.x + NODE_WIDTH / 2, y: corner.y + nodeHeight(typeKey) / 2 }, typeKey);
+export function clearCorner(typeKey: string, cornerAt: NodeCornerAt) {
+  return (corner: Point) =>
+    cornerAt({ x: corner.x + NODE_WIDTH / 2, y: corner.y + nodeHeight(typeKey) / 2 }, typeKey);
+}
 
 /**
  * The corner for a new node of this type asked to go to `wanted`. `clear` gives the nearest place to a

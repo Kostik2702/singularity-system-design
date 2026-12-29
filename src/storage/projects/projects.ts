@@ -96,13 +96,13 @@ export async function listProjects(
   return ok(entries.sort(compareListings));
 }
 
-const byFolderName = (a: string, b: string): number => {
+function byFolderName(a: string, b: string): number {
   if (a < b) {
     return -1;
   }
 
   return a > b ? 1 : 0;
-};
+}
 
 function updatedAtMs(listing: Project): number {
   const ms = Date.parse(listing.manifest.updatedAt);

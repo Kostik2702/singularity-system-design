@@ -5,7 +5,9 @@ import { isTauri } from './platform';
 export const OPEN_PROJECT_KEY = 'ssd.open-project.v1';
 
 // The built app only: elsewhere a plain reload would look like a crash.
-const watched = () => isTauri() && !import.meta.env.DEV;
+function watched() {
+  return isTauri() && !import.meta.env.DEV;
+}
 
 export function rememberOpenProject(dir: string): void {
   if (!watched()) {

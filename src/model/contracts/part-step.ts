@@ -23,8 +23,9 @@ function addressOf(seen: Set<string>, id: string, place: number): ContractPartAd
 }
 
 /** The step of a path that leads to the part at an address. */
-export const partStep = (address: ContractPartAddress): number | ContractPartStep =>
-  typeof address === 'number' ? address : { id: address };
+export function partStep(address: ContractPartAddress): number | ContractPartStep {
+  return typeof address === 'number' ? address : { id: address };
+}
 
 export function partsWithSteps<Part extends IdentifiedPart>(
   parts: readonly Part[],

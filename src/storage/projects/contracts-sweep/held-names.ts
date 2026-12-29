@@ -76,12 +76,14 @@ export function freeSchemaStem(
 }
 
 /** The part of a file name that comes from the id; one edited by hand may be longer: the number still has to fit. */
-const ownPart = (id: string): string =>
-  slugify(id, 'schema').slice(0, OWN_PART_LIMIT_CHARS).replace(/-$/, '');
+function ownPart(id: string): string {
+  return slugify(id, 'schema').slice(0, OWN_PART_LIMIT_CHARS).replace(/-$/, '');
+}
 
 /** Whether `file` is named by the id of its schema (`fileByOwnId`): the name alone says nothing about what lies there. */
-export const namedByOwnId = ({ id, file }: Pick<ProjectSchemaEntry, 'id' | 'file'>): boolean =>
-  new RegExp(`-${ownPart(id)}(-\\d+)?$`, 'i').test(stemOf(file));
+export function namedByOwnId({ id, file }: Pick<ProjectSchemaEntry, 'id' | 'file'>): boolean {
+  return new RegExp(`-${ownPart(id)}(-\\d+)?$`, 'i').test(stemOf(file));
+}
 
 /**
  * A file for a schema that exists already, named without a look at the disk: the stem of `file` with the id of the

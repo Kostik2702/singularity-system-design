@@ -4,13 +4,15 @@ import { Tag } from '@/ui/components/tag';
 import { TypeTile } from '@/ui/components/type-tile';
 import { Sequence } from './sequence';
 
-const head = (type: 'client' | 'service' | 'database', name: string, role: string) => (
-  <>
-    <TypeTile colorToken={`node-${type}`} icon={type} size="sm" />
-    <b className="text-body font-semibold">{name}</b>
-    <small className="text-caption text-muted">{role}</small>
-  </>
-);
+function head(type: 'client' | 'service' | 'database', name: string, role: string) {
+  return (
+    <>
+      <TypeTile colorToken={`node-${type}`} icon={type} size="sm" />
+      <b className="text-body font-semibold">{name}</b>
+      <small className="text-caption text-muted">{role}</small>
+    </>
+  );
+}
 
 const lanes: SequenceLane[] = [
   { key: 'a', head: head('client', 'Web client', 'caller') },

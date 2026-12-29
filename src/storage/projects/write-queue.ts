@@ -11,7 +11,9 @@ const chains = new WeakMap<StorageAdapter, Map<string, Promise<void>>>();
 /** Writes that are running outside this module and will call the functions below (see `trackProjectWrite`). */
 const tracked = new WeakMap<StorageAdapter, Map<string, Set<Promise<void>>>>();
 
-const dirKey = (adapter: StorageAdapter, dir: string): string => adapter.join(dir);
+function dirKey(adapter: StorageAdapter, dir: string): string {
+  return adapter.join(dir);
+}
 
 function entriesOf<V>(table: WeakMap<StorageAdapter, Map<string, V>>, adapter: StorageAdapter) {
   let byDir = table.get(adapter);
@@ -24,11 +26,12 @@ function entriesOf<V>(table: WeakMap<StorageAdapter, Map<string, V>>, adapter: S
   return byDir;
 }
 
-const settledQuietly = (promise: Promise<unknown>): Promise<void> =>
-  promise.then(
+function settledQuietly(promise: Promise<unknown>): Promise<void> {
+  return promise.then(
     () => undefined,
     () => undefined,
   );
+}
 
 /** Runs `task` after every write already queued for the project; a failed write does not stop the chain. */
 export function enqueueWrite<T>(

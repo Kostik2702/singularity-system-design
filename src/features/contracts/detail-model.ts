@@ -31,15 +31,19 @@ import {
   toneOf,
 } from '@/model/contracts/forms';
 
-const filled = (text: string | undefined): text is string =>
-  text !== undefined && text.trim() !== '';
+function filled(text: string | undefined): text is string {
+  return text !== undefined && text.trim() !== '';
+}
 
-const fields = (label: string, list: readonly ContractField[] | undefined): DetailItem[] =>
-  list !== undefined && list.length > 0
+function fields(label: string, list: readonly ContractField[] | undefined): DetailItem[] {
+  return list !== undefined && list.length > 0
     ? [{ kind: DETAIL_ITEM_KIND.fields, label, fields: list }]
     : [];
-const example = (caption: string, text: string | undefined): DetailItem[] =>
-  filled(text) ? [{ kind: DETAIL_ITEM_KIND.example, caption, text }] : [];
+}
+
+function example(caption: string, text: string | undefined): DetailItem[] {
+  return filled(text) ? [{ kind: DETAIL_ITEM_KIND.example, caption, text }] : [];
+}
 
 function text(label: string, value: string | undefined): DetailItem[] {
   return filled(value) ? [{ kind: DETAIL_ITEM_KIND.text, label, text: value, mono: false }] : [];
@@ -50,10 +54,11 @@ function monoText(label: string, value: string | undefined): DetailItem[] {
 }
 
 /** An address in a tag: it has no spaces to break at, so a long one breaks inside the tag. */
-const address = (label: string, value: string | undefined): DetailItem[] =>
-  filled(value)
+function address(label: string, value: string | undefined): DetailItem[] {
+  return filled(value)
     ? [{ kind: DETAIL_ITEM_KIND.text, label, text: value, mono: true, wrap: true }]
     : [];
+}
 
 /** An error is marked by `status` in gRPC and by `code` elsewhere; the other key is not read (FR-95). */
 function codes(
@@ -82,8 +87,9 @@ function codes(
   return [{ kind: DETAIL_ITEM_KIND.codes, rows }];
 }
 
-const section = (key: string, title: string, items: readonly DetailItem[]): DetailSection[] =>
-  items.length > 0 ? [{ key, title, items }] : [];
+function section(key: string, title: string, items: readonly DetailItem[]): DetailSection[] {
+  return items.length > 0 ? [{ key, title, items }] : [];
+}
 
 const BUILDERS: DetailBuilders = {
   http: (c) => {
@@ -197,7 +203,10 @@ function namesOf(list: readonly ContractField[] | undefined): string {
   return names.length > MAX_NAMES ? `${shown} +${names.length - MAX_NAMES}` : shown;
 }
 
-const plain = (text: string): StepCaption | null => (text === '' ? null : { key: null, text });
+function plain(text: string): StepCaption | null {
+  return text === '' ? null : { key: null, text };
+}
+
 const NONE: StepCaptions = { request: null, forward: null, backward: null };
 
 /** The `when` notes of the replies that go one way. */

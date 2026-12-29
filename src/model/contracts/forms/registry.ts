@@ -21,8 +21,10 @@ export const CONTRACT_FORMS: ContractFormTable = {
 };
 
 /** The definition of the form a contract of that form belongs to (a union cannot index the table itself). */
-export const formDefOf = (c: Contract): ContractFormDef<Contract> =>
-  CONTRACT_FORMS[c.form] as ContractFormDef<Contract>;
+export function formDefOf(c: Contract): ContractFormDef<Contract> {
+  return CONTRACT_FORMS[c.form] as ContractFormDef<Contract>;
+}
 
-export const isFormKey = (form: string): form is ContractFormKey =>
-  Object.hasOwn(CONTRACT_FORMS, form);
+export function isFormKey(form: string): form is ContractFormKey {
+  return Object.hasOwn(CONTRACT_FORMS, form);
+}

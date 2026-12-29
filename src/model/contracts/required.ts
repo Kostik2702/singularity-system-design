@@ -95,8 +95,9 @@ function objectKind(form: ContractFormKey, key: string): ContractPartKind | null
   return null;
 }
 
-const isForm = (form: unknown): form is ContractFormKey =>
-  typeof form === 'string' && (CONTRACT_FORM_KEYS as readonly string[]).includes(form);
+function isForm(form: unknown): form is ContractFormKey {
+  return typeof form === 'string' && (CONTRACT_FORM_KEYS as readonly string[]).includes(form);
+}
 
 /**
  * `'text'`: the key is required and its type takes a text, so `''` is its empty value. `'other'`: required, but
@@ -148,8 +149,10 @@ export function requirementOf(
   return notText.includes(key) ? REQUIREMENT.other : REQUIREMENT.text;
 }
 
-export const isRequiredKey = (
+export function isRequiredKey(
   form: unknown,
   parent: readonly ContractPathStep[],
   key: string,
-): boolean => requirementOf(form, parent, key) !== null;
+): boolean {
+  return requirementOf(form, parent, key) !== null;
+}

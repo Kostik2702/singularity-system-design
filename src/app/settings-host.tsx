@@ -2,7 +2,9 @@ import type { SettingsDialogProps } from '@/common/types/features/settings/setti
 import { LazyWindow } from '@/features/app-context';
 import { useTranslation } from '@/i18n';
 
-const loadWindow = () => import('@/features/settings');
+function loadWindow() {
+  return import('@/features/settings');
+}
 
 /** The code of the settings window comes with its first opening (SSD-920). */
 export function SettingsHost(props: SettingsDialogProps) {

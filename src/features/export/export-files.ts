@@ -102,8 +102,9 @@ function folderWriter(storage: StorageAdapter, folder: string) {
 }
 
 /** A document with no contract at all renders to the same bytes as no document (S-17.2). */
-const hasContracts = (doc: ContractsFile): boolean =>
-  Object.values(doc.edges).some((list) => list.length > 0);
+function hasContracts(doc: ContractsFile): boolean {
+  return Object.values(doc.edges).some((list) => list.length > 0);
+}
 
 /**
  * Markdown, one schema at a time (3.6): the schema, then its contracts, the text is rendered, both are let go,

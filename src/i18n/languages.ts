@@ -10,5 +10,6 @@ export const LANGUAGE_NAMES: Record<Language, string> = {
   uk: 'Українська',
 };
 
-export const isLanguage = (value: string | null | undefined): value is Language =>
-  (LANGUAGES as readonly string[]).includes(value ?? '');
+export function isLanguage(value: string | null | undefined): value is Language {
+  return (LANGUAGES as readonly string[]).includes(value ?? '');
+}

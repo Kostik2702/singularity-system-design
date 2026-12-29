@@ -58,8 +58,9 @@ export function compareCodePoints(left: string, right: string): number {
 }
 
 /** The connections a message is on: two records of one edge are one connection. */
-const linkCount = (copies: readonly QueueCopy[]): number =>
-  new Set(copies.map((c) => c.edgeId)).size;
+function linkCount(copies: readonly QueueCopy[]): number {
+  return new Set(copies.map((c) => c.edgeId)).size;
+}
 
 /**
  * Groups of the members: one key, equal shared content. Content is compared only inside a key that repeats.

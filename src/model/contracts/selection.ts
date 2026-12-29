@@ -15,8 +15,9 @@ import { contractCount } from './file';
 
 const NONE: ContractEntry = { kind: CONTRACT_ENTRY_KIND.none };
 
-const isQueueNode = (graph: SchemaGraph, id: string): boolean =>
-  graph.nodes.some((n) => n.id === id && n.type === NODE_TYPE.queue);
+function isQueueNode(graph: SchemaGraph, id: string): boolean {
+  return graph.nodes.some((n) => n.id === id && n.type === NODE_TYPE.queue);
+}
 
 /**
  * Two Async edges through one Queue (FR-75) or the first reason why not (FR-76). The reasons are checked in

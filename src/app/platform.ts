@@ -1,9 +1,4 @@
-import type {
-  SsdTestHandle,
-  Platform,
-  PlatformLoader,
-  PickDirectoryOptions,
-} from '@/common/types/app/platform';
+import type { SsdTestHandle, Platform, PickDirectoryOptions } from '@/common/types/app/platform';
 import { PLATFORM_KIND } from '@/common/constants/features/platform-kind';
 
 export const DEFAULT_FOLDER_NAME = 'singularity-system-design';
@@ -14,7 +9,9 @@ export function isTauri(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 }
 
-const toSlashes = (path: string): string => path.replaceAll('\\', '/');
+function toSlashes(path: string): string {
+  return path.replaceAll('\\', '/');
+}
 
 const WINDOWS_PATH = /^(?:[A-Za-z]:[\\/]|\\\\)/;
 
@@ -158,5 +155,6 @@ async function loadTauriPlatform(): Promise<Platform> {
   };
 }
 
-export const loadPlatform: PlatformLoader = () =>
-  isTauri() ? loadTauriPlatform() : loadWebPlatform();
+export function loadPlatform(): Promise<Platform> {
+  return isTauri() ? loadTauriPlatform() : loadWebPlatform();
+}

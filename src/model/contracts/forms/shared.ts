@@ -15,18 +15,22 @@ import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
 import { CONTRACT_WARNING } from '@/common/constants/model/contract-warning';
 import { partsWithSteps } from '@/model/contracts/part-step';
 
-export const isBlank = (s: string | undefined): boolean => s === undefined || s.trim() === '';
+export function isBlank(s: string | undefined): boolean {
+  return s === undefined || s.trim() === '';
+}
 
 /** Texts that are not blank, as written (a free-text example keeps its whitespace, FR-29). */
-export const nonBlank = (values: readonly (string | undefined)[]): string[] =>
-  values.filter((v): v is string => v !== undefined && v.trim() !== '');
+export function nonBlank(values: readonly (string | undefined)[]): string[] {
+  return values.filter((v): v is string => v !== undefined && v.trim() !== '');
+}
 
 /**
  * A row of an error list is shown by the detail and the export when the key of its form (`status` in gRPC, `code`
  * elsewhere) or the description is filled; the other key is not read (FR-95).
  */
-export const isFilledError = (e: ContractErrorRow, key: 'code' | 'status'): boolean =>
-  !isBlank(e[key]) || !isBlank(e.description);
+export function isFilledError(e: ContractErrorRow, key: 'code' | 'status'): boolean {
+  return !isBlank(e[key]) || !isBlank(e.description);
+}
 
 export function repeatedValues<Value>(values: readonly Value[]): ReadonlySet<Value> {
   const seen = new Set<Value>();
@@ -51,8 +55,9 @@ export function missingOf(
 }
 
 /** Non-blank names of a field block, as written. */
-export const fieldNames = (block: readonly ContractField[] | undefined): string[] =>
-  nonBlank((block ?? []).map((f) => f.name.trim()));
+export function fieldNames(block: readonly ContractField[] | undefined): string[] {
+  return nonBlank((block ?? []).map((f) => f.name.trim()));
+}
 
 /**
  * Order of codes: numbers (by value) first, then the rest by code units. The sort is stable,
@@ -82,14 +87,18 @@ export function compareCodes(a: string, b: string): number {
 }
 
 /** The first non-blank name of a field block: the one success tag of a row (the full list is for the detail). */
-export const firstFieldName = (block: readonly ContractField[] | undefined): string[] =>
-  fieldNames(block).slice(0, 1);
+export function firstFieldName(block: readonly ContractField[] | undefined): string[] {
+  return fieldNames(block).slice(0, 1);
+}
 
 /** Codes of an error list, blank ones left out, ascending. */
-export const errorCodes = (items: readonly ContractErrorEntry[] | undefined): string[] =>
-  nonBlank((items ?? []).map((e) => e.code?.trim())).sort(compareCodes);
+export function errorCodes(items: readonly ContractErrorEntry[] | undefined): string[] {
+  return nonBlank((items ?? []).map((e) => e.code?.trim())).sort(compareCodes);
+}
 
-export const tag = (text: string, tone: ContractFlowTone): ContractFlowTag => ({ text, tone });
+export function tag(text: string, tone: ContractFlowTone): ContractFlowTag {
+  return { text, tone };
+}
 
 /**
  * One arrow per direction, the direction of the request first; the stream mark is kept if any part has it.
@@ -148,6 +157,8 @@ export function fieldWarnings(
 }
 
 /** The same for several blocks: `[[path, block], …]`. */
-export const blocksWarnings = (
+export function blocksWarnings(
   blocks: readonly (readonly [ContractWarning['path'], readonly ContractField[] | undefined])[],
-): ContractWarning[] => blocks.flatMap(([path, block]) => fieldWarnings(block, path));
+): ContractWarning[] {
+  return blocks.flatMap(([path, block]) => fieldWarnings(block, path));
+}

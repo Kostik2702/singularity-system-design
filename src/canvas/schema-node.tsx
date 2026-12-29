@@ -40,7 +40,9 @@ const SIDES = [Position.Top, Position.Right, Position.Bottom, Position.Left];
 
 const HIDDEN: CSSProperties = { visibility: 'hidden' };
 
-const join = (...classes: (string | false)[]) => classes.filter(Boolean).join(' ');
+function join(...classes: (string | false)[]) {
+  return classes.filter(Boolean).join(' ');
+}
 
 /** The border says the state of the node: selected wins over the end a dragged connection may take. */
 function borderColour(selected: boolean | undefined, target: boolean): string {

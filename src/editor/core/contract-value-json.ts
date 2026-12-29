@@ -29,17 +29,17 @@ export function assertJson(value: unknown, key: string, top: string | null = key
 }
 
 /** The verdict of a check of a value from outside: a revoked or a throwing proxy makes it throw, which is a "no". */
-export const holds = (check: () => boolean): boolean => {
+export function holds(check: () => boolean): boolean {
   try {
     return check();
   } catch {
     return false;
   }
-};
+}
 
 /** A plain object: its prototype is `Object.prototype` or none, and it inherits no enumerable key (the file keeps only own keys). */
-export const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  holds(() => {
+export function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return holds(() => {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) {
       return false;
     }
@@ -58,19 +58,26 @@ export const isPlainObject = (value: unknown): value is Record<string, unknown> 
 
     return true;
   });
+}
 
 /** The key a refusal stopped at, and the key of the contract or of the command it is under. */
-const named = (key: string, top: string | null): string =>
-  top === null || top === key ? `The key "${key}"` : `The key "${key}" in "${top}"`;
+function named(key: string, top: string | null): string {
+  return top === null || top === key ? `The key "${key}"` : `The key "${key}" in "${top}"`;
+}
 
-const notJson = ({ key, top }: JsonPlace): ModelError =>
-  new ModelError(MODEL_OP_ERROR.invalidPath, `${named(key, top)} takes only data that JSON holds`);
+function notJson({ key, top }: JsonPlace): ModelError {
+  return new ModelError(
+    MODEL_OP_ERROR.invalidPath,
+    `${named(key, top)} takes only data that JSON holds`,
+  );
+}
 
-const tooDeep = ({ key, top }: JsonPlace): ModelError =>
-  new ModelError(
+function tooDeep({ key, top }: JsonPlace): ModelError {
+  return new ModelError(
     MODEL_OP_ERROR.invalidPath,
     `${named(key, top)} takes data nested no deeper than ${MAX_DEPTH} levels`,
   );
+}
 
 /**
  * The levels of objects and lists in `value`, which stands at `place`. A getter is refused by its descriptor and

@@ -26,22 +26,25 @@ export const GrpcContractSchema = z.looseObject({
 });
 
 /** `Service.Method`; a call kind other than unary follows it (FR-12), unless there is nothing to name yet. */
-const signature = (c: GrpcContract): string => {
+function signature(c: GrpcContract): string {
   const name = nonBlank([c.service.trim(), c.method.trim()]).join('.');
   const call = c.call.trim();
 
   return name === '' || call === '' || call === GRPC_CALL.unary ? name : `${name} · ${call}`;
-};
+}
 
 // The client sends a stream in `client-streaming` and `bidi-streaming`, the provider in `server-streaming`
 // and `bidi-streaming` (FR-52).
-const clientStreams = (c: GrpcContract) =>
-  c.call === GRPC_CALL.clientStreaming || c.call === GRPC_CALL.bidiStreaming;
-const serverStreams = (c: GrpcContract) =>
-  c.call === GRPC_CALL.serverStreaming || c.call === GRPC_CALL.bidiStreaming;
+function clientStreams(c: GrpcContract) {
+  return c.call === GRPC_CALL.clientStreaming || c.call === GRPC_CALL.bidiStreaming;
+}
+
+function serverStreams(c: GrpcContract) {
+  return c.call === GRPC_CALL.serverStreaming || c.call === GRPC_CALL.bidiStreaming;
+}
 
 /** Statuses in the order of their numeric codes; a status outside the known list goes after them. */
-const statuses = (c: GrpcContract): string[] => {
+function statuses(c: GrpcContract): string[] {
   const rank = (s: string) => {
     const i = GRPC_STATUSES.indexOf(s);
 
@@ -49,9 +52,11 @@ const statuses = (c: GrpcContract): string[] => {
   };
 
   return nonBlank((c.errors ?? []).map((e) => e.status.trim())).sort((a, b) => rank(a) - rank(b));
-};
+}
 
-const responseName = (c: GrpcContract): string[] => nonBlank([c.response?.message?.trim()]);
+function responseName(c: GrpcContract): string[] {
+  return nonBlank([c.response?.message?.trim()]);
+}
 
 export const grpcForm: ContractFormDef<GrpcContract> = {
   key: EDGE_TYPE.grpc,

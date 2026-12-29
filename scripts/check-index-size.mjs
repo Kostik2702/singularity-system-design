@@ -20,10 +20,11 @@ const MAX_REPORT_MIB = 64;
 const MAX_REPORT_BYTES = MAX_REPORT_MIB * BYTES_PER_KIB * BYTES_PER_KIB;
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const fail = (code, text) => {
+
+function fail(code, text) {
   console.error(`check-index-size: ${text}`);
   process.exit(code);
-};
+}
 
 const vite = join(root, 'node_modules', 'vite', 'bin', 'vite.js');
 const build = spawnSync(process.execPath, [vite, 'build', '--manifest'], {

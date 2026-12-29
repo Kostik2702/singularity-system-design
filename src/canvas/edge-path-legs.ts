@@ -8,8 +8,9 @@ export const HEADING_COUNT = DX.length;
 export const OUT: Record<PathAnchor['side'], number> = { right: 0, bottom: 1, left: 2, top: 3 };
 
 /** Whether the leg from `a` to `b` heads in direction `d`. */
-export const heads = (a: Point, b: Point, d: number) =>
-  Math.sign(b.x - a.x) === DX[d] && Math.sign(b.y - a.y) === DY[d];
+export function heads(a: Point, b: Point, d: number) {
+  return Math.sign(b.x - a.x) === DX[d] && Math.sign(b.y - a.y) === DY[d];
+}
 
 /** Whether `point` lies on the horizontal or vertical leg from `from` to `to`. */
 export function isOnLeg(from: Point, to: Point, point: Point): boolean {

@@ -8,7 +8,9 @@ import { SNAP_STEP, WAYPOINT_LARGE_STEP, snapToGrid } from './metrics';
 import { pinned } from './waypoint-edit-pin';
 import { smoothStepCorners } from './xyflow-adapter';
 
-export const snapPoint = (p: Point): Point => ({ x: snapToGrid(p.x), y: snapToGrid(p.y) });
+export function snapPoint(p: Point): Point {
+  return { x: snapToGrid(p.x), y: snapToGrid(p.y) };
+}
 
 /** The bends with the one at `index` put at `to`; every other bend stays as it is. */
 export function movedWaypoint(waypoints: readonly Point[], index: number, to: Point): Point[] {
@@ -77,7 +79,9 @@ function placed({ source, target }: LineEnds, list: readonly Point[], p: Point):
   return [...copy.slice(0, chosen), p, ...copy.slice(chosen)];
 }
 
-const placeOf = ({ x, y }: Point) => `${x} ${y}`;
+function placeOf({ x, y }: Point) {
+  return `${x} ${y}`;
+}
 
 /**
  * The bends of `next` that are not among `had` brought inside the sheet's limit; those that come to the

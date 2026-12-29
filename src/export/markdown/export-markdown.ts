@@ -75,7 +75,9 @@ function propSentences(
   return out;
 }
 
-const displayName = (name: string, id: string): string => inline(name) || inline(id);
+function displayName(name: string, id: string): string {
+  return inline(name) || inline(id);
+}
 
 /** The line of a node: its name and type, then what is said of it. */
 function nodeLine(node: SchemaNode, labels: MarkdownLabels): string {

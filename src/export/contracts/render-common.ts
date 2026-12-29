@@ -10,10 +10,13 @@ import { isRawRecord } from '@/model';
 import { text } from './parts';
 import { inline } from './text';
 
-export const mark = (value: string): string => ` (${value})`;
+export function mark(value: string): string {
+  return ` (${value})`;
+}
 
-const stringOf = (value: unknown): string | undefined =>
-  typeof value === 'string' ? value : undefined;
+function stringOf(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined;
+}
 
 /** A part of a wrong type is left out alone (SSD-806). */
 export function rawCommonParts(raw: unknown): ContractCommonParts {
@@ -29,8 +32,9 @@ export function rawCommonParts(raw: unknown): ContractCommonParts {
   };
 }
 
-export const commonParts = (read: ContractRead): ContractCommonParts =>
-  read.known ? read.contract : rawCommonParts(read.raw);
+export function commonParts(read: ContractRead): ContractCommonParts {
+  return read.known ? read.contract : rawCommonParts(read.raw);
+}
 
 /** One at a time: `push(...items)` passes every block as an argument, and a long text overflows the stack. */
 export function append(target: MarkdownBlocks, ...lists: readonly MarkdownBlocks[]): void {
@@ -45,8 +49,9 @@ export function nameOf(names: ReadonlyMap<string, string>, id: string): string {
   return names.get(id) ?? inline(id);
 }
 
-const formName = (labels: ContractsMarkdownLabels, form: string): string =>
-  (labels.forms as Readonly<Record<string, string | undefined>>)[form] ?? inline(form);
+function formName(labels: ContractsMarkdownLabels, form: string): string {
+  return (labels.forms as Readonly<Record<string, string | undefined>>)[form] ?? inline(form);
+}
 
 export function marks(
   labels: ContractsMarkdownLabels,

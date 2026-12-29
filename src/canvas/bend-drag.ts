@@ -2,7 +2,9 @@
 let drags = 0;
 const listeners = new Set<() => void>();
 
-export const bendDragged = (): boolean => drags > 0;
+export function bendDragged(): boolean {
+  return drags > 0;
+}
 
 export function holdBendDrag(on: boolean): void {
   drags += on ? 1 : -1;

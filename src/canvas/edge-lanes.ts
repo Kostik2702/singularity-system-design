@@ -8,17 +8,20 @@ import type {
 export { LANE_LABEL_PITCH, lanePath, laneShift, offsetPolyline } from './edge-lanes-path';
 
 /** An edge the user has put bends in keeps its own line; a loop has no other node to run beside. */
-const isAutomatic = (edge: EdgeLaneInput): boolean =>
-  edge.source !== edge.target &&
-  !(Array.isArray(edge.data?.waypoints) && edge.data.waypoints.length > 0);
+function isAutomatic(edge: EdgeLaneInput): boolean {
+  return (
+    edge.source !== edge.target &&
+    !(Array.isArray(edge.data?.waypoints) && edge.data.waypoints.length > 0)
+  );
+}
 
-const before = (a: string, b: string) => {
+function before(a: string, b: string) {
   if (a < b) {
     return -1;
   }
 
   return a > b ? 1 : 0;
-};
+}
 
 let seenEdges: readonly EdgeLaneInput[] | null = null;
 let seenLanes: ReadonlyMap<string, EdgeLane> = new Map();

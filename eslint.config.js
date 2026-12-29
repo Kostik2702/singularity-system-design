@@ -66,7 +66,9 @@ const ANY_LENGTH = [
   'src/storage/adapters/tauri/fake-plugin-fs.ts',
 ];
 
-const functionLength = (max) => ['error', { max, skipBlankLines: true, skipComments: true }];
+function functionLength(max) {
+  return ['error', { max, skipBlankLines: true, skipComments: true }];
+}
 
 /** Tests and their support: their types stay next to them (SSD-1003). */
 const TYPES_STAY = [

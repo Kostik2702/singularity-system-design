@@ -52,4 +52,6 @@ export function ContractDetail({ row, edge, lanes, onOpenOnEdge, editor, t }: Co
 }
 
 /** A node without a name is shown by its id, as the export does. */
-const shownName = (end: EdgeEndInfo): string => (end.name.trim() === '' ? end.id : end.name);
+function shownName(end: EdgeEndInfo): string {
+  return end.name.trim() === '' ? end.id : end.name;
+}

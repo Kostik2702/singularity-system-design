@@ -20,8 +20,9 @@ export function escapeLine(line: string): string {
  * The text on one line: a whitespace run with a line break in it becomes one space, the ends are trimmed. Whole
  * runs are matched: a pattern with the break between two `\s*` rescans a run from each of its characters.
  */
-const flatten = (text: string): string =>
-  text.replace(/\s+/g, (run) => (/[\r\n\u2028\u2029]/.test(run) ? ' ' : run)).trim();
+function flatten(text: string): string {
+  return text.replace(/\s+/g, (run) => (/[\r\n\u2028\u2029]/.test(run) ? ' ' : run)).trim();
+}
 
 /** One line of Markdown-safe text: line breaks become spaces, specials are escaped. */
 export function inline(text: string): string {
@@ -126,8 +127,9 @@ function codePointHex(character: string): string {
   return code.toString(HEX_RADIX);
 }
 
-const anchorPart = (id: string): string =>
-  id.replace(/[^A-Za-z0-9_-]/gu, (character) => `.${codePointHex(character)}.`);
+function anchorPart(id: string): string {
+  return id.replace(/[^A-Za-z0-9_-]/gu, (character) => `.${codePointHex(character)}.`);
+}
 
 /**
  * Anchor of a queue message group: the queue and the contract id of the group's first copy, so it does not shift

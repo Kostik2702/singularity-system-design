@@ -13,10 +13,13 @@ const TRANSPARENT = new Set([
   'TSTypeAssertion',
 ]);
 
-const isJoin = (node) => node.type === 'LogicalExpression' && node.operator !== '??';
+function isJoin(node) {
+  return node.type === 'LogicalExpression' && node.operator !== '??';
+}
 
-const isTransparent = (node) =>
-  TRANSPARENT.has(node.type) || (node.type === 'UnaryExpression' && node.operator === '!');
+function isTransparent(node) {
+  return TRANSPARENT.has(node.type) || (node.type === 'UnaryExpression' && node.operator === '!');
+}
 
 function unwrap(node) {
   return isTransparent(node) ? unwrap(node.argument ?? node.expression) : node;

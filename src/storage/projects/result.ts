@@ -12,16 +12,23 @@ import { FORMAT_ERROR } from '@/common/constants/storage/format-error';
 import { MODEL_WARNING } from '@/common/constants/model/model-warning';
 import { StorageError } from '@/storage/errors';
 
-export const ok = <T>(value: T): ProjectResult<T> => ({ ok: true, value });
-export const fail = (error: ProjectError): ProjectFailure => ({
-  ok: false,
-  error,
-});
+export function ok<T>(value: T): ProjectResult<T> {
+  return { ok: true, value };
+}
 
-export const invalidName = (path: string): ProjectError => ({
-  code: PROJECT_ERROR.invalidName,
-  path,
-});
+export function fail(error: ProjectError): ProjectFailure {
+  return {
+    ok: false,
+    error,
+  };
+}
+
+export function invalidName(path: string): ProjectError {
+  return {
+    code: PROJECT_ERROR.invalidName,
+    path,
+  };
+}
 
 function fromStorage(error: unknown, path: string): ProjectError {
   if (error instanceof StorageError) {

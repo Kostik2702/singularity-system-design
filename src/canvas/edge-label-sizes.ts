@@ -44,8 +44,13 @@ export function labelHeightsOf(owner: object): EdgeLabelHeights {
   return kept;
 }
 
-const nothing = () => () => {};
-const none = () => '';
+function nothing() {
+  return () => {};
+}
+
+function none() {
+  return '';
+}
 
 /**
  * The heights of the names of `members` (see `EdgeLabelHeights.read`), drawn again when one of them changes.
@@ -62,5 +67,6 @@ export function useLabelHeights(
 }
 
 /** The numbers of a string `useLabelHeights` gave. */
-export const parseHeights = (read: string): number[] =>
-  read === '' ? [] : read.split(',').map(Number);
+export function parseHeights(read: string): number[] {
+  return read === '' ? [] : read.split(',').map(Number);
+}

@@ -162,5 +162,6 @@ export function touched(project: Project, changes: Partial<ProjectFile>, now: st
   return { ...project.manifest, ...changes, updatedAt: now };
 }
 
-export const timestamp = (options: ClockOptions | undefined): string =>
-  (options?.now?.() ?? new Date()).toISOString();
+export function timestamp(options: ClockOptions | undefined): string {
+  return (options?.now?.() ?? new Date()).toISOString();
+}

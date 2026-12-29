@@ -10,11 +10,18 @@ import { edgeWaypoints } from '@/model';
 import { layoutPosition } from './geometry';
 import { SHEET_LAST, SHEET_LIMIT } from './metrics';
 
-const beyond = (value: number) => Math.abs(value) > SHEET_LIMIT;
-const clamp = (value: number) => Math.min(Math.max(value, -SHEET_LAST), SHEET_LAST);
+function beyond(value: number) {
+  return Math.abs(value) > SHEET_LIMIT;
+}
+
+function clamp(value: number) {
+  return Math.min(Math.max(value, -SHEET_LAST), SHEET_LAST);
+}
 
 /** The place for something new: inside the limit on both axes. */
-export const clampPoint = ({ x, y }: Point): Point => ({ x: clamp(x), y: clamp(y) });
+export function clampPoint({ x, y }: Point): Point {
+  return { x: clamp(x), y: clamp(y) };
+}
 
 /**
  * How many nodes and bends stand beyond the limit, each counted once. The bends of a loop are not on

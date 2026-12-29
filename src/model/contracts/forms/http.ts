@@ -51,21 +51,24 @@ export const HttpContractSchema = z.looseObject({
  * A copy of the responses in the order they are shown: ascending by the code, equal codes in the order they were
  * added, those without a code last (FR-48). The contract keeps its own order.
  */
-export const byStatus = (responses: readonly HttpResponse[]): HttpResponse[] =>
-  [...responses].sort((a, b) => {
+export function byStatus(responses: readonly HttpResponse[]): HttpResponse[] {
+  return [...responses].sort((a, b) => {
     if (a.status === undefined || b.status === undefined) {
       return Number(a.status === undefined) - Number(b.status === undefined);
     }
 
     return a.status - b.status;
   });
+}
 
-const coded = (c: HttpContract): CodedHttpResponse[] =>
-  byStatus(c.responses ?? []).filter((r): r is CodedHttpResponse => r.status !== undefined);
+function coded(c: HttpContract): CodedHttpResponse[] {
+  return byStatus(c.responses ?? []).filter((r): r is CodedHttpResponse => r.status !== undefined);
+}
 
 /** The one border of the errors for the list, the detail and the export: a code from 400 on (FR-47). */
-export const isErrorResponse = (r: Pick<HttpResponse, 'status'>): boolean =>
-  r.status !== undefined && r.status >= FIRST_ERROR_STATUS_CODE;
+export function isErrorResponse(r: Pick<HttpResponse, 'status'>): boolean {
+  return r.status !== undefined && r.status >= FIRST_ERROR_STATUS_CODE;
+}
 
 /** A response with nothing filled in is shown neither in the detail nor in the export. */
 export function isFilledResponse(response: HttpResponse): boolean {
@@ -81,7 +84,7 @@ function hasAnyContent(response: HttpResponse): boolean {
 }
 
 // Tone (ux.md §2.1): 2xx success, 1xx and 3xx neutral, an error danger.
-export const toneOf = (status: number): ContractFlowTone => {
+export function toneOf(status: number): ContractFlowTone {
   if (isErrorResponse({ status })) {
     return CONTRACT_FLOW_TONE.danger;
   }
@@ -89,12 +92,15 @@ export const toneOf = (status: number): ContractFlowTone => {
   const isSuccess = status >= FIRST_SUCCESS_STATUS_CODE && status < FIRST_REDIRECT_STATUS_CODE;
 
   return isSuccess ? CONTRACT_FLOW_TONE.success : CONTRACT_FLOW_TONE.neutral;
-};
+}
 
-const validStatus = (status: number): boolean =>
-  Number.isInteger(status) && status >= MIN_STATUS_CODE && status <= MAX_STATUS_CODE;
+function validStatus(status: number): boolean {
+  return Number.isInteger(status) && status >= MIN_STATUS_CODE && status <= MAX_STATUS_CODE;
+}
 
-const signature = (c: HttpContract): string => nonBlank([c.method.trim(), c.path.trim()]).join(' ');
+function signature(c: HttpContract): string {
+  return nonBlank([c.method.trim(), c.path.trim()]).join(' ');
+}
 
 export const httpForm: ContractFormDef<HttpContract> = {
   key: EDGE_TYPE.http,

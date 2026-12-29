@@ -48,8 +48,10 @@ function addUndeclaredProps(out: OtherProperty[], props: unknown, fieldKeys: rea
   }
 }
 
-export const otherNodeProperties = (node: Record<string, unknown>, fieldKeys: readonly string[]) =>
-  otherProperties(node, KNOWN_NODE_KEYS, fieldKeys);
+export function otherNodeProperties(node: Record<string, unknown>, fieldKeys: readonly string[]) {
+  return otherProperties(node, KNOWN_NODE_KEYS, fieldKeys);
+}
 
-export const otherEdgeProperties = (edge: Record<string, unknown>, fieldKeys: readonly string[]) =>
-  otherProperties(edge, KNOWN_EDGE_KEYS, fieldKeys);
+export function otherEdgeProperties(edge: Record<string, unknown>, fieldKeys: readonly string[]) {
+  return otherProperties(edge, KNOWN_EDGE_KEYS, fieldKeys);
+}

@@ -45,7 +45,9 @@ export async function ownerKeysIn(
 }
 
 /** The key names an owner. U+FFFD stands for bytes that could not be decoded: such an id does not tell the owner. */
-export const namesOwner = (key: string): boolean => key !== '' && !key.includes('\uFFFD');
+export function namesOwner(key: string): boolean {
+  return key !== '' && !key.includes('\uFFFD');
+}
 
 /**
  * What lies at the place of the file of the schema `schemaId` in place of it, for the words of a refusal (SSD-790):

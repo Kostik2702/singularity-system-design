@@ -18,11 +18,13 @@ import { ProjectFileSchema, SchemaFileSchema } from './format';
 
 // A "__proto__" layout key with no element is dropped by z.record unreported; see RESERVED_IDS.
 
-const reservedIdIssue = (path: string, id: string): ModelIssue<ModelErrorCode> => ({
-  code: MODEL_ERROR.reservedId,
-  path,
-  message: `Id "${id}" is reserved`,
-});
+function reservedIdIssue(path: string, id: string): ModelIssue<ModelErrorCode> {
+  return {
+    code: MODEL_ERROR.reservedId,
+    path,
+    message: `Id "${id}" is reserved`,
+  };
+}
 
 // Zod 4 drops a "__proto__" key from z.record and from the unknown fields of a looseObject, so the
 // key would vanish on open -> save. In the raw value after JSON.parse it is an ordinary own

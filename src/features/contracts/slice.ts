@@ -16,7 +16,9 @@ import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
 import { CONTRACT_ENTRY_KIND } from '@/common/constants/model/contract-entry-kind';
 import { contractsOf, queueEndOf, queueMessages } from '@/model/contracts';
 
-export const selectionKey = (selection: ContractSelection): string => JSON.stringify(selection);
+export function selectionKey(selection: ContractSelection): string {
+  return JSON.stringify(selection);
+}
 
 function endOf(graph: SchemaGraph, id: string): EdgeEndInfo {
   const node = graph.nodes.find((candidate) => candidate.id === id);

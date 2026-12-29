@@ -36,15 +36,20 @@ function loadCode(): Promise<ContractsModule> {
  * Once the code is loaded this is a plain call. An `import()` of a loaded module is still a task of its own in
  * the browser, and a frame fits between the click that asks for an export and its result (SSD-915).
  */
-const withContracts = <T>(run: (module: ContractsModule) => Promise<T>): Promise<T> =>
-  loaded ? run(loaded) : loadCode().then(run);
+function withContracts<T>(run: (module: ContractsModule) => Promise<T>): Promise<T> {
+  return loaded ? run(loaded) : loadCode().then(run);
+}
 
-export const loadContracts = (...args: Parameters<typeof load>): ReturnType<typeof load> =>
-  withContracts((module) => module.loadContracts(...args));
+export function loadContracts(...args: Parameters<typeof load>): ReturnType<typeof load> {
+  return withContracts((module) => module.loadContracts(...args));
+}
 
-export const saveContracts = (...args: Parameters<typeof save>): ReturnType<typeof save> =>
-  withContracts((module) => module.saveContracts(...args));
+export function saveContracts(...args: Parameters<typeof save>): ReturnType<typeof save> {
+  return withContracts((module) => module.saveContracts(...args));
+}
 
-export const setAsideContracts = (
+export function setAsideContracts(
   ...args: Parameters<typeof setAside>
-): ReturnType<typeof setAside> => withContracts((module) => module.setAsideContracts(...args));
+): ReturnType<typeof setAside> {
+  return withContracts((module) => module.setAsideContracts(...args));
+}

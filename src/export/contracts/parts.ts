@@ -28,15 +28,21 @@ import {
 } from '@/model/contracts/forms';
 import { cell, codeBlock, codeSpan, paragraphs } from './text';
 
-const isBlank = (s: string | undefined): boolean => s === undefined || s.trim() === '';
+function isBlank(s: string | undefined): boolean {
+  return s === undefined || s.trim() === '';
+}
 
-export const caption = (text: string): string[] => [`**${text}**`];
+export function caption(text: string): string[] {
+  return [`**${text}**`];
+}
 
-export const text = (heading: string, value: string | undefined): MarkdownBlocks =>
-  value === undefined || isBlank(value) ? [] : [caption(heading), ...paragraphs(value)];
+export function text(heading: string, value: string | undefined): MarkdownBlocks {
+  return value === undefined || isBlank(value) ? [] : [caption(heading), ...paragraphs(value)];
+}
 
-const code = (heading: string, value: string | undefined): MarkdownBlocks =>
-  value === undefined || isBlank(value) ? [] : [[`**${heading}:** ${codeSpan(value)}`]];
+function code(heading: string, value: string | undefined): MarkdownBlocks {
+  return value === undefined || isBlank(value) ? [] : [[`**${heading}:** ${codeSpan(value)}`]];
+}
 
 function table(
   ctx: MarkdownPartsContext,
@@ -60,18 +66,19 @@ function table(
   ];
 }
 
-const fields = (
+function fields(
   ctx: MarkdownPartsContext,
   heading: string,
   block: readonly ContractField[] | undefined,
-): MarkdownBlocks =>
-  block === undefined || block.length === 0 ? [] : [caption(heading), ...table(ctx, block)];
+): MarkdownBlocks {
+  return block === undefined || block.length === 0 ? [] : [caption(heading), ...table(ctx, block)];
+}
 
-const example = (heading: string, value: string | undefined): MarkdownBlocks => {
+function example(heading: string, value: string | undefined): MarkdownBlocks {
   const block = value === undefined ? null : codeBlock(value);
 
   return block === null ? [] : [caption(heading), block];
-};
+}
 
 /**
  * Errors by code or by gRPC status: `key` is the one key of the form that marks an error.
@@ -100,10 +107,12 @@ function errors(
   ];
 }
 
-const codeItems = (
+function codeItems(
   ctx: MarkdownPartsContext,
   items: readonly ContractErrorEntry[] | undefined,
-): MarkdownBlocks => errors(ctx, items, 'code');
+): MarkdownBlocks {
+  return errors(ctx, items, 'code');
+}
 
 function http(ctx: MarkdownPartsContext, c: HttpContract): MarkdownBlocks {
   const l = ctx.labels;
@@ -155,11 +164,11 @@ function grpcPart(
   return body.length === 0 ? [] : [caption(heading), ...body];
 }
 
-const exampleOnly = (value: string | undefined): MarkdownBlocks => {
+function exampleOnly(value: string | undefined): MarkdownBlocks {
   const block = value === undefined ? null : codeBlock(value);
 
   return block === null ? [] : [block];
-};
+}
 
 function grpc(ctx: MarkdownPartsContext, c: GrpcContract): MarkdownBlocks {
   const l = ctx.labels;
@@ -172,10 +181,11 @@ function grpc(ctx: MarkdownPartsContext, c: GrpcContract): MarkdownBlocks {
   ];
 }
 
-const direction = (ctx: MarkdownPartsContext, dir: MessageDirection): string =>
-  dir === MESSAGE_DIRECTION.forward
+function direction(ctx: MarkdownPartsContext, dir: MessageDirection): string {
+  return dir === MESSAGE_DIRECTION.forward
     ? `${ctx.endNames.from} → ${ctx.endNames.to}`
     : `${ctx.endNames.to} → ${ctx.endNames.from}`;
+}
 
 /** `when` is a key of a reply only: the caller passes it, the first message has none. */
 function wsMessage(

@@ -10,8 +10,9 @@ const MARK = '\u0000n';
 /** The name of the key of a mark: it is no id either, ids are written as keys. */
 export const EXACT_NUMBER_KEY: string = MARK;
 
-export const isExactNumber = (value: unknown): boolean =>
-  typeof value === 'object' && value !== null && Object.hasOwn(value, MARK);
+export function isExactNumber(value: unknown): boolean {
+  return typeof value === 'object' && value !== null && Object.hasOwn(value, MARK);
+}
 
 /** Digits of a JSON number without the zeros at both ends; loops, not a regexp, over the zeros: it stays linear. */
 function significant(token: string): string {
@@ -174,5 +175,8 @@ function isObject(value: unknown): boolean {
 }
 
 /** JSON text, indented or on one line, every mark in it as its number. */
-export const unmarkExactNumbers = (json: string): string =>
-  json.includes('"\\u0000n"') ? json.replace(/\{\s*"\\u0000n":\s*"([^"]*)"\s*\}/g, '$1') : json;
+export function unmarkExactNumbers(json: string): string {
+  return json.includes('"\\u0000n"')
+    ? json.replace(/\{\s*"\\u0000n":\s*"([^"]*)"\s*\}/g, '$1')
+    : json;
+}

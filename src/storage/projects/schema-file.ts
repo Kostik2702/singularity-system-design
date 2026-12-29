@@ -30,12 +30,13 @@ export function onSchemaFile(
 }
 
 /** Writes the text of a schema into `path`. */
-export const writeSchema = (
+export function writeSchema(
   adapter: StorageAdapter,
   path: string,
   schema: SchemaFile,
-): Promise<ProjectResult<void>> =>
-  attempt(path, () => adapter.writeText(path, serializeSchema(schema)));
+): Promise<ProjectResult<void>> {
+  return attempt(path, () => adapter.writeText(path, serializeSchema(schema)));
+}
 
 /**
  * A `corrupt` refusal of the file of the schema `schemaId`, with what `content`, the very content refused, says about

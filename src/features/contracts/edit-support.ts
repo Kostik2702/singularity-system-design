@@ -2,7 +2,9 @@ import type { ContractPath } from '@/common/types/model/contracts/contract-path'
 import type { RawRecord } from '@/common/types/shared/raw-record';
 import { isRawRecord as isRaw } from '@/model';
 
-export const str = (value: unknown): string => (typeof value === 'string' ? value : '');
+export function str(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
 
 /** Значение по пути контракта: ключ, индекс или часть по `{ id }`; нет пути - `undefined`. */
 export function getAt(root: unknown, path: ContractPath): unknown {
@@ -26,9 +28,11 @@ export function getAt(root: unknown, path: ContractPath): unknown {
 }
 
 /** Ключ пути для сравнения с путями предупреждений модели (`ContractWarning.path`). */
-export const pathKey = (path: ContractPath): string => JSON.stringify(path);
+export function pathKey(path: ContractPath): string {
+  return JSON.stringify(path);
+}
 
-export const isJsonText = (text: string): boolean => {
+export function isJsonText(text: string): boolean {
   try {
     JSON.parse(text);
 
@@ -36,7 +40,7 @@ export const isJsonText = (text: string): boolean => {
   } catch {
     return false;
   }
-};
+}
 
 /** Части списка по пути: только записи-объекты с `id`. */
 export function partsAt(root: unknown, path: ContractPath): RawRecord[] {

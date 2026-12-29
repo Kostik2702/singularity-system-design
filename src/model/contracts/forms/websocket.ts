@@ -23,11 +23,13 @@ export const WebSocketContractSchema = z.looseObject({
   errors: z.optional(z.array(CodeItemSchema)),
 });
 
-const opposite = (dir: MessageDirection): MessageDirection =>
-  dir === MESSAGE_DIRECTION.forward ? MESSAGE_DIRECTION.backward : MESSAGE_DIRECTION.forward;
+function opposite(dir: MessageDirection): MessageDirection {
+  return dir === MESSAGE_DIRECTION.forward ? MESSAGE_DIRECTION.backward : MESSAGE_DIRECTION.forward;
+}
 
-const replyNames = (c: WebSocketContract): string[] =>
-  nonBlank((c.replies ?? []).map((r) => r.name.trim()));
+function replyNames(c: WebSocketContract): string[] {
+  return nonBlank((c.replies ?? []).map((r) => r.name.trim()));
+}
 
 /** A reply without a name draws no arrow. */
 function replyArrows(reply: WsReply): ContractFlowArrow[] {

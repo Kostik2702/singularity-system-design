@@ -31,8 +31,9 @@ export const DataContractSchema = z.looseObject({
 });
 
 /** `write orders`: the kind of operation and the object. */
-const signature = (c: DataContract): string =>
-  nonBlank([c.operation.trim(), c.object.trim()]).join(' ');
+function signature(c: DataContract): string {
+  return nonBlank([c.operation.trim(), c.object.trim()]).join(' ');
+}
 
 export const dataForm: ContractFormDef<DataContract> = {
   key: EDGE_TYPE.data,

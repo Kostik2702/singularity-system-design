@@ -91,8 +91,9 @@ export function copiesBefore(
 }
 
 /** Одна запись связи: повтор id различается местом. */
-const recordKey = (copy: QueueCopies[number]) =>
-  JSON.stringify([copy.edgeId, copy.contractId, copy.index]);
+function recordKey(copy: QueueCopies[number]) {
+  return JSON.stringify([copy.edgeId, copy.contractId, copy.index]);
+}
 
 // Слияние - записей группы стало больше; в тексте - другие связи присоединившихся записей, но не меньше 1:
 // слияние внутри одной связи тоже объявляется (SSD-815, G-9).

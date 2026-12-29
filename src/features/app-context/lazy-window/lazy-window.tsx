@@ -16,10 +16,11 @@ import { PendingLayer } from './pending-layer';
 const loaded = new WeakMap<() => Promise<unknown>, unknown>();
 
 /** A window other than the layer and the window of the refusal, which holds `retry`, is open (G-9). */
-const otherWindow = (layer: Element | null, retry: Element | null) =>
-  [...document.querySelectorAll('[role="dialog"]')].some(
+function otherWindow(layer: Element | null, retry: Element | null) {
+  return [...document.querySelectorAll('[role="dialog"]')].some(
     (el) => el !== layer && !el.contains(retry),
   );
+}
 
 /**
  * A window whose code is read at its first opening (SSD-920). While the code comes, a clear layer closes the page

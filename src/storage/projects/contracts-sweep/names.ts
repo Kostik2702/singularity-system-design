@@ -15,11 +15,14 @@ const CONTRACTS_INFIX = '.contracts.';
  * first write of an unseen file leave): this builds it (`n` = 1 is the first try, no number; a clash counts from 2),
  * `isAsideTailKey` recognises it for `isAsideOf` and `isReservedContractsName`. `stamp` is `YYYYMMDDTHHmmssZ`.
  */
-export const asideName = (stem: string, stamp: string, n: number): string =>
-  `${stem}.${stamp}${n === 1 ? '' : `-${n}`}${ASIDE_EXTENSION}`;
+export function asideName(stem: string, stamp: string, n: number): string {
+  return `${stem}.${stamp}${n === 1 ? '' : `-${n}`}${ASIDE_EXTENSION}`;
+}
 
 /** Whether `tailKey` (the part of `pathKey(name)` after `<stem>.`) is the stamp, the clash number and the extension. */
-export const isAsideTailKey = (tailKey: string): boolean => ASIDE_TAIL.test(tailKey);
+export function isAsideTailKey(tailKey: string): boolean {
+  return ASIDE_TAIL.test(tailKey);
+}
 
 /** 'schemas/a.json' -> 'schemas/a.contracts.json'; a file name without `.json` gets `.contracts.json` appended. */
 export function contractsFileOf(schemaFile: string): string {
@@ -50,8 +53,9 @@ export function isReservedContractsName(fileName: string): boolean {
  * (`toUpperCase` gives `SS`) and `ſ` is `s`. The final NFC puts the result back into one form, because the fold can
  * leave letter and accent apart (`ΐ` U+0390 and `Ϊ́` U+03AA U+0301 are one name on APFS and differ without it).
  */
-const foldOnce = (path: string): string =>
-  path.normalize('NFC').toUpperCase().toLowerCase().normalize('NFC');
+function foldOnce(path: string): string {
+  return path.normalize('NFC').toUpperCase().toLowerCase().normalize('NFC');
+}
 
 /**
  * The key two paths are compared by: `foldOnce` applied twice. Once is not enough: `ẞ` (U+1E9E) is upper case already
@@ -61,15 +65,19 @@ const foldOnce = (path: string): string =>
  * side: deletion removes less, a new schema avoids more, and two live entries that fold together show up as
  * a `contracts_path_conflict` instead of losing a file.
  */
-export const pathKey = (path: string): string => foldOnce(foldOnce(path));
+export function pathKey(path: string): string {
+  return foldOnce(foldOnce(path));
+}
 
 /** The stem a free name of `file` grows from: its file name without `.json`. */
-export const stemOf = (file: string): string =>
-  (file.split('/').pop() ?? '').replace(/\.json$/i, '');
+export function stemOf(file: string): string {
+  return (file.split('/').pop() ?? '').replace(/\.json$/i, '');
+}
 
 /** How a message names the schema of `entry` (G-18): a blank name gives way to the stem of its file. */
-export const ownerTitle = ({ name, file }: Pick<ProjectSchemaEntry, 'name' | 'file'>): string =>
-  name.trim() || stemOf(file);
+export function ownerTitle({ name, file }: Pick<ProjectSchemaEntry, 'name' | 'file'>): string {
+  return name.trim() || stemOf(file);
+}
 
 /**
  * The name a message asks to give back to the file at `at`, `own` being where it belongs, both as `project.json` writes

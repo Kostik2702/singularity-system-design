@@ -34,16 +34,29 @@ export function contentAt(path: ContractPath, form?: string): ContractValueCheck
   return key === 'errors' && form === EDGE_TYPE.grpc ? GRPC_ERRORS : CONTENT.get(key);
 }
 
-const isText: ContractValueCheck = (value) => fits(CONTRACT_VALUE_KIND.text, value);
-const isFlag: ContractValueCheck = (value) => fits(CONTRACT_VALUE_KIND.boolean, value);
-const isNumber: ContractValueCheck = (value) => fits(CONTRACT_VALUE_KIND.number, value);
-const isDirection: ContractValueCheck = (value) => fits(CONTRACT_VALUE_KIND.direction, value);
-const isId: ContractValueCheck = (value) => typeof value === 'string' && value !== '';
+function isText(value: unknown): boolean {
+  return fits(CONTRACT_VALUE_KIND.text, value);
+}
+
+function isFlag(value: unknown): boolean {
+  return fits(CONTRACT_VALUE_KIND.boolean, value);
+}
+
+function isNumber(value: unknown): boolean {
+  return fits(CONTRACT_VALUE_KIND.number, value);
+}
+
+function isDirection(value: unknown): boolean {
+  return fits(CONTRACT_VALUE_KIND.direction, value);
+}
+
+function isId(value: unknown): boolean {
+  return typeof value === 'string' && value !== '';
+}
 
 /** Every index is visited, a hole too: the form reads a hole as `undefined`, which no item is. */
-const listOf =
-  (item: ContractValueCheck): ContractValueCheck =>
-  (value) => {
+function listOf(item: ContractValueCheck): ContractValueCheck {
+  return (value) => {
     if (!Array.isArray(value)) {
       return false;
     }
@@ -56,6 +69,7 @@ const listOf =
 
     return true;
   };
+}
 
 /**
  * An object of the forms: the keys it names are checked, a key it does not name is let through (the objects of the
@@ -77,8 +91,15 @@ const FIELD = shape(
   ['required', 'description'],
 );
 const FIELDS = listOf(FIELD);
-const GRPC_PART = (keys: Record<string, ContractValueCheck>) =>
-  shape({ ...keys, fields: FIELDS, example: isText }, [...Object.keys(keys), 'fields', 'example']);
+
+function GRPC_PART(keys: Record<string, ContractValueCheck>) {
+  return shape({ ...keys, fields: FIELDS, example: isText }, [
+    ...Object.keys(keys),
+    'fields',
+    'example',
+  ]);
+}
+
 const GRPC_ERRORS = listOf(
   shape({ id: isId, status: isText, description: isText }, ['description']),
 );

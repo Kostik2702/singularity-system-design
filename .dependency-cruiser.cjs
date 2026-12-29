@@ -10,71 +10,86 @@
  */
 
 /** Код слоя, его типы и константы. */
-const layerPath = (layer) => `^src/(common/(?:types|constants)/)?${layer}/`;
+function layerPath(layer) {
+  return `^src/(common/(?:types|constants)/)?${layer}/`;
+}
 
 /** Типы и константы, общие для всех слоёв. */
 const SHARED = '^src/common/(?:types|constants)/shared/';
 
 /** Правило: слой `layer` может импортировать из проекта только `allowed` (и себя). */
-const onlyLayers = (layer, allowed, exempt = []) => ({
-  name: `layer-${layer}-allowed-imports`,
-  severity: 'error',
-  comment: `src/${layer}, src/common/types/${layer} и src/common/constants/${layer} импортируют из проекта только: ${allowed.join(', ') || 'ничего'} (docs/process.md §2)`,
-  from: { path: layerPath(layer) },
-  to: {
-    path: '^src/',
-    pathNot: [layerPath(layer), SHARED, ...allowed.map(layerPath), ...exempt],
-  },
-});
+function onlyLayers(layer, allowed, exempt = []) {
+  return {
+    name: `layer-${layer}-allowed-imports`,
+    severity: 'error',
+    comment: `src/${layer}, src/common/types/${layer} и src/common/constants/${layer} импортируют из проекта только: ${allowed.join(', ') || 'ничего'} (docs/process.md §2)`,
+    from: { path: layerPath(layer) },
+    to: {
+      path: '^src/',
+      pathNot: [layerPath(layer), SHARED, ...allowed.map(layerPath), ...exempt],
+    },
+  };
+}
 
 /**
  * Правило: из src/** вне слоя `layer` в него входят только через `entryPoints` (регулярные выражения
  * путей). Тестовые каталоги слоя (`testOnly`) здесь не проверяются: за них отвечают правила
  * "только для тестов" ниже.
  */
-const onlyEntryPoints = (layer, entryPoints, testOnly = []) => ({
-  name: `${layer}-only-through-entry-points`,
-  severity: 'error',
-  comment: `Из src/** вне src/${layer} слой берётся только через разрешённые точки входа, не по глубоким путям (docs/refactoring, R1-08, R1-09, R2-19).`,
-  // the types of the layer are a part of it: they may name its values through `import type`
-  from: { path: '^src/', pathNot: layerPath(layer) },
-  to: {
-    path: `^src/${layer}/`,
-    pathNot: [...entryPoints, ...testOnly],
-  },
-});
+function onlyEntryPoints(layer, entryPoints, testOnly = []) {
+  return {
+    name: `${layer}-only-through-entry-points`,
+    severity: 'error',
+    comment: `Из src/** вне src/${layer} слой берётся только через разрешённые точки входа, не по глубоким путям (docs/refactoring, R1-08, R1-09, R2-19).`,
+    // the types of the layer are a part of it: they may name its values through `import type`
+    from: { path: '^src/', pathNot: layerPath(layer) },
+    to: {
+      path: `^src/${layer}/`,
+      pathNot: [...entryPoints, ...testOnly],
+    },
+  };
+}
 
 /** Правило: тестовые данные `testPath` импортируют только тесты, поддержка тестов и фикстуры листа. */
-const onlyForTests = (name, testPath) => ({
-  name,
-  severity: 'error',
-  comment: `${testPath} - тестовые данные: импорт разрешён только из *.test.ts(x), src/canvas/fixtures* и */test-support.ts (и из самого каталога).`,
-  from: {
-    path: '^src/',
-    pathNot: [testPath, '\\.test\\.tsx?$', '^src/canvas/fixtures[^/]*$', '(^|/)test-support\\.ts$'],
-  },
-  to: { path: testPath },
-});
+function onlyForTests(name, testPath) {
+  return {
+    name,
+    severity: 'error',
+    comment: `${testPath} - тестовые данные: импорт разрешён только из *.test.ts(x), src/canvas/fixtures* и */test-support.ts (и из самого каталога).`,
+    from: {
+      path: '^src/',
+      pathNot: [
+        testPath,
+        '\\.test\\.tsx?$',
+        '^src/canvas/fixtures[^/]*$',
+        '(^|/)test-support\\.ts$',
+      ],
+    },
+    to: { path: testPath },
+  };
+}
 
 /**
  * Правило: фича берёт другую фичу только через её index.ts (docs/process.md §2). Общее тело правил
  * "через index" для продуктового кода и для тестов; `allowed` - дополнительные разрешённые пути.
  */
-const featureOnlyThroughIndex = ({ name, comment, from, allowed }) => ({
-  name,
-  severity: 'error',
-  comment,
-  from,
-  to: {
-    path: '^src/features/[^/]+/',
-    pathNot: [
-      '^src/features/$1/',
-      '^src/features/[^/]+/index\\.ts$',
-      ...allowed,
-      '^src/features/app-context/use-change-projects-folder\\.ts$',
-    ],
-  },
-});
+function featureOnlyThroughIndex({ name, comment, from, allowed }) {
+  return {
+    name,
+    severity: 'error',
+    comment,
+    from,
+    to: {
+      path: '^src/features/[^/]+/',
+      pathNot: [
+        '^src/features/$1/',
+        '^src/features/[^/]+/index\\.ts$',
+        ...allowed,
+        '^src/features/app-context/use-change-projects-folder\\.ts$',
+      ],
+    },
+  };
+}
 
 const EXPORT_LABELS_FIXTURE = '^src/export/contracts/labels\\.fixture\\.ts$';
 

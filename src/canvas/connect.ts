@@ -47,17 +47,21 @@ export class DuplicateEdgeError extends ModelError {
   }
 }
 
-const nameOf = (schema: SchemaFile, id: string) =>
-  schema.nodes.find((n) => n.id === id)?.name ?? id;
+function nameOf(schema: SchemaFile, id: string) {
+  return schema.nodes.find((n) => n.id === id)?.name ?? id;
+}
 
-const describeDuplicate = (schema: SchemaFile, edge: Pick<SchemaEdge, 'from' | 'to' | 'type'>) => ({
-  from: nameOf(schema, edge.from.node),
-  to: nameOf(schema, edge.to.node),
-  type: getEdgeType(edge.type).label,
-});
+function describeDuplicate(schema: SchemaFile, edge: Pick<SchemaEdge, 'from' | 'to' | 'type'>) {
+  return {
+    from: nameOf(schema, edge.from.node),
+    to: nameOf(schema, edge.to.node),
+    type: getEdgeType(edge.type).label,
+  };
+}
 
-const sameEdge = (a: Pick<SchemaEdge, 'from' | 'to' | 'type'>, b: typeof a) =>
-  a.from.node === b.from.node && a.to.node === b.to.node && a.type === b.type;
+function sameEdge(a: Pick<SchemaEdge, 'from' | 'to' | 'type'>, b: typeof a) {
+  return a.from.node === b.from.node && a.to.node === b.to.node && a.type === b.type;
+}
 
 /** The text of the warning for the edge `id` when another edge of the schema is its exact copy; null when it has no twin. */
 export function duplicateOfEdge(schema: SchemaFile, id: string): DuplicateEdge | null {

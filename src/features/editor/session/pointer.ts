@@ -44,15 +44,19 @@ export function countBegun(): number {
 }
 
 /** No button is down, nothing is dragged, and the latest input is a while ago (FR-16). */
-export const pointerIdle = (): boolean =>
-  !pointer.pressed && !pointer.dragging && Date.now() - pointer.at >= INPUT_QUIET_MS;
+export function pointerIdle(): boolean {
+  return !pointer.pressed && !pointer.dragging && Date.now() - pointer.at >= INPUT_QUIET_MS;
+}
 
 /** A button of the pointer is down, whenever it was pressed (SSD-905). */
-export const pointerPressed = (): boolean => pointer.pressed;
+export function pointerPressed(): boolean {
+  return pointer.pressed;
+}
 
 /** A drag is under way, or a button pressed after the `presses`-th press is still down. */
-export const pressedSince = (presses: number): boolean =>
-  pointer.pressed && (pointer.dragging || pointer.presses !== presses);
+export function pressedSince(presses: number): boolean {
+  return pointer.pressed && (pointer.dragging || pointer.presses !== presses);
+}
 
 /** A button pressed on the sheet is down: what it drags or connects is not in the document yet. */
 export function isHeldOnSheet(): boolean {
