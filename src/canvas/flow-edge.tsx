@@ -14,6 +14,7 @@ import {
   useSyncExternalStore,
   type MouseEvent,
 } from 'react';
+import { SCHEMA_COMMAND } from '../common/constants/editor/schema-command';
 import { EdgeLabel } from './edge-label';
 import { labelHeightsOf, parseHeights, useLabelHeights } from './edge-label-sizes';
 import { laneAssignments, laneMembers, lanePath, laneWatch, type Lane } from './edge-lanes';
@@ -126,7 +127,7 @@ export function FlowEdge({
   const addBendAt = (at: Point) => {
     if (send === null) return;
     const next = insertedWaypoints(source, target, bends ?? [], at);
-    if (next !== null) send({ type: 'setEdgeWaypoints', id, waypoints: next });
+    if (next !== null) send({ type: SCHEMA_COMMAND.setEdgeWaypoints, id, waypoints: next });
   };
   const addBend = (event: MouseEvent) =>
     addBendAt(screenToFlowPosition({ x: event.clientX, y: event.clientY }, { snapToGrid: false }));

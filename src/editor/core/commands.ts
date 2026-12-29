@@ -1,3 +1,6 @@
+import { SCHEMA_COMMAND } from '../../common/constants/editor/schema-command';
+import { CONTRACT_COMMAND } from '../../common/constants/editor/contract-command';
+import { LINKED_COMMAND } from '../../common/constants/editor/linked-command';
 import type {
   ContractApplier,
   ContractCommand,
@@ -29,16 +32,16 @@ import type { MergePolicy } from './history';
 
 // A record over the union: a new contract command that is not listed here does not compile (Р-04).
 const CONTRACT_COMMAND_TYPES: Record<ContractCommand['type'], true> = {
-  addContract: true,
-  setContractValue: true,
-  removeContract: true,
-  duplicateContract: true,
-  moveContract: true,
-  addContractPart: true,
-  removeContractPart: true,
-  moveContractPart: true,
-  joinQueueMessage: true,
-  attachQueueMessage: true,
+  [CONTRACT_COMMAND.addContract]: true,
+  [CONTRACT_COMMAND.setContractValue]: true,
+  [CONTRACT_COMMAND.removeContract]: true,
+  [CONTRACT_COMMAND.duplicateContract]: true,
+  [CONTRACT_COMMAND.moveContract]: true,
+  [CONTRACT_COMMAND.addContractPart]: true,
+  [CONTRACT_COMMAND.removeContractPart]: true,
+  [CONTRACT_COMMAND.moveContractPart]: true,
+  [CONTRACT_COMMAND.joinQueueMessage]: true,
+  [CONTRACT_COMMAND.attachQueueMessage]: true,
 };
 
 export function isContractCommand(command: EditorCommand): command is ContractCommand {
@@ -46,7 +49,7 @@ export function isContractCommand(command: EditorCommand): command is ContractCo
 }
 
 export function isLinkedCommand(command: EditorCommand): command is LinkedCommand {
-  return command.type === 'reverseEdge';
+  return command.type === LINKED_COMMAND.reverseEdge;
 }
 
 function unreachable(command: never): never {
@@ -56,32 +59,32 @@ function unreachable(command: never): never {
 /** Immer recipe body: runs the model operation on the draft. A ModelError leaves the draft untouched. */
 export function applyCommand(draft: SchemaFile, command: SchemaCommand): void {
   switch (command.type) {
-    case 'addNode':
+    case SCHEMA_COMMAND.addNode:
       return addNode(draft, command.args);
-    case 'updateNode':
+    case SCHEMA_COMMAND.updateNode:
       return updateNode(draft, command.id, command.patch);
-    case 'moveNodes':
+    case SCHEMA_COMMAND.moveNodes:
       return moveNodes(draft, command.moves);
-    case 'removeNodes':
+    case SCHEMA_COMMAND.removeNodes:
       // `removeNodes` assigns a fresh (equal) array even for no ids, which Immer records as a patch
       if (command.ids.length === 0) return;
       return removeNodes(draft, command.ids);
-    case 'addEdge':
+    case SCHEMA_COMMAND.addEdge:
       return addEdge(draft, command.args);
-    case 'updateEdge':
+    case SCHEMA_COMMAND.updateEdge:
       return updateEdge(draft, command.id, command.patch);
-    case 'removeEdges':
+    case SCHEMA_COMMAND.removeEdges:
       if (command.ids.length === 0) return;
       return removeEdges(draft, command.ids);
-    case 'removeSelection':
+    case SCHEMA_COMMAND.removeSelection:
       // Edges first: they are all checked while still in the schema, including the ones that go
       // with a removed node anyway. Any failure throws out of the one recipe, so nothing is applied.
       if (command.nodes.length === 0 && command.edges.length === 0) return;
       removeEdges(draft, command.edges);
       return removeNodes(draft, command.nodes);
-    case 'renameSchema':
+    case SCHEMA_COMMAND.renameSchema:
       return renameSchema(draft, command.name);
-    case 'setEdgeWaypoints': {
+    case SCHEMA_COMMAND.setEdgeWaypoints: {
       // Equal points would still be recorded as a replaced array: no history entry, no dirty flag.
       // An unknown edge goes to the model, which reports it.
       if (
@@ -170,24 +173,24 @@ export function mergePolicy(
   options: DispatchOptions = {},
 ): MergePolicy | null {
   switch (command.type) {
-    case 'updateNode': {
+    case SCHEMA_COMMAND.updateNode: {
       const field = singleField(command.patch);
       return field === null ? null : merging(['node', command.id, field]);
     }
-    case 'updateEdge': {
+    case SCHEMA_COMMAND.updateEdge: {
       const field = singleField(command.patch);
       return field === null ? null : merging(['edge', command.id, field]);
     }
-    case 'renameSchema':
+    case SCHEMA_COMMAND.renameSchema:
       return merging(['schema', 'name']);
     // typing into one field of one contract; another field or contract is a new entry
-    case 'setContractValue':
+    case CONTRACT_COMMAND.setContractValue:
       return merging(['contract', command.edgeId, command.contractId, command.path]);
-    case 'moveNodes':
+    case SCHEMA_COMMAND.moveNodes:
       return options.keyboard === true
         ? merging(['nodes', 'keyboard-move', [...new Set(command.moves.map((m) => m.id))].sort()])
         : null;
-    case 'setEdgeWaypoints':
+    case SCHEMA_COMMAND.setEdgeWaypoints:
       if (options.gesture !== undefined) {
         return merging(['edge', command.id, 'waypoints-drag', options.gesture], true);
       }
@@ -223,7 +226,8 @@ export function deleteSelection(
   );
   const edges = target.edges.filter((id) => own.has(id));
   const nodes = [...target.nodes];
-  if (nodes.length > 0 && edges.length > 0) send({ type: 'removeSelection', nodes, edges });
-  else if (edges.length > 0) send({ type: 'removeEdges', ids: edges });
-  else if (nodes.length > 0) send({ type: 'removeNodes', ids: nodes });
+  if (nodes.length > 0 && edges.length > 0)
+    send({ type: SCHEMA_COMMAND.removeSelection, nodes, edges });
+  else if (edges.length > 0) send({ type: SCHEMA_COMMAND.removeEdges, ids: edges });
+  else if (nodes.length > 0) send({ type: SCHEMA_COMMAND.removeNodes, ids: nodes });
 }

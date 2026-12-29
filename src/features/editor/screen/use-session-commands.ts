@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { SCHEMA_COMMAND } from '../../../common/constants/editor/schema-command';
+import { LINKED_COMMAND } from '../../../common/constants/editor/linked-command';
 import {
   DuplicateEdgeError,
   duplicateOfEdge,
@@ -130,19 +132,19 @@ export function useSessionCommands({
         ? undefined
         : { left: topLeft.x, top: topLeft.y, right: bottomRight.x, bottom: bottomRight.y };
     const command = addNodeCommand(store.getState().schema, center, type, measureCorner(), view);
-    if (command !== null && send(command) && command.type === 'addNode') {
+    if (command !== null && send(command) && command.type === SCHEMA_COMMAND.addNode) {
       store.getState().select({ nodes: [command.args.id], edges: [] });
     }
   };
 
   const updateNode = useCallback(
-    (id: string, patch: NodePatch) => void send({ type: 'updateNode', id, patch }),
+    (id: string, patch: NodePatch) => void send({ type: SCHEMA_COMMAND.updateNode, id, patch }),
     [send],
   );
   const updateEdge = useCallback(
     (id: string, patch: EdgePatch) => {
       // a change of type that makes the edge a copy of another is not refused: only said
-      if (!send({ type: 'updateEdge', id, patch }) || patch.type === undefined) return;
+      if (!send({ type: SCHEMA_COMMAND.updateEdge, id, patch }) || patch.type === undefined) return;
       const twin = duplicateOfEdge(store.getState().schema, id);
       if (twin !== null) report({ kind: 'duplicateEdgeRetyped', ...twin });
     },
@@ -196,7 +198,7 @@ export function useSessionCommands({
     [store, session, report, isHeld, hold],
   );
   const resetBends = useCallback(
-    (id: string) => void send({ type: 'setEdgeWaypoints', id, waypoints: [] }),
+    (id: string) => void send({ type: SCHEMA_COMMAND.setEdgeWaypoints, id, waypoints: [] }),
     [send],
   );
   const deleteTarget = useCallback(
@@ -235,7 +237,7 @@ function reversalRefusal(
       ? { kind: 'reverseNewerVersion' }
       : { kind: 'reverseBlocked', path: phase.block.path };
   }
-  const result = dispatch({ type: 'reverseEdge', id });
+  const result = dispatch({ type: LINKED_COMMAND.reverseEdge, id });
   if (result.ok) return null;
   return result.error.code === 'unknown_form'
     ? { kind: 'reverseUnknownForm' }

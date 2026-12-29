@@ -1,3 +1,4 @@
+import type { SCHEMA_COMMAND } from '../../constants/editor/schema-command';
 import type { Position } from '../../../model';
 import type { AddEdgeArgs, AddNodeArgs, EdgePatch, NodeMove, NodePatch } from '../../../model/ops';
 
@@ -15,56 +16,56 @@ export type SchemaCommand =
   | SetEdgeWaypointsCommand;
 
 export interface AddNodeCommand {
-  type: 'addNode';
+  type: typeof SCHEMA_COMMAND.addNode;
   args: AddNodeArgs;
 }
 
 export interface UpdateNodeCommand {
-  type: 'updateNode';
+  type: typeof SCHEMA_COMMAND.updateNode;
   id: string;
   patch: NodePatch;
 }
 
 export interface MoveNodesCommand {
-  type: 'moveNodes';
+  type: typeof SCHEMA_COMMAND.moveNodes;
   moves: readonly NodeMove[];
 }
 
 export interface RemoveNodesCommand {
-  type: 'removeNodes';
+  type: typeof SCHEMA_COMMAND.removeNodes;
   ids: readonly string[];
 }
 
 export interface AddEdgeCommand {
-  type: 'addEdge';
+  type: typeof SCHEMA_COMMAND.addEdge;
   args: AddEdgeArgs;
 }
 
 export interface UpdateEdgeCommand {
-  type: 'updateEdge';
+  type: typeof SCHEMA_COMMAND.updateEdge;
   id: string;
   patch: EdgePatch;
 }
 
 export interface RemoveEdgesCommand {
-  type: 'removeEdges';
+  type: typeof SCHEMA_COMMAND.removeEdges;
   ids: readonly string[];
 }
 
 export interface RemoveSelectionCommand {
-  type: 'removeSelection';
+  type: typeof SCHEMA_COMMAND.removeSelection;
   nodes: readonly string[];
   edges: readonly string[];
 }
 
 export interface RenameSchemaCommand {
-  type: 'renameSchema';
+  type: typeof SCHEMA_COMMAND.renameSchema;
   name: string;
 }
 
 /** The whole new list of bend points of one edge; `[]` removes all of them. */
 export interface SetEdgeWaypointsCommand {
-  type: 'setEdgeWaypoints';
+  type: typeof SCHEMA_COMMAND.setEdgeWaypoints;
   id: string;
   waypoints: readonly Position[];
 }

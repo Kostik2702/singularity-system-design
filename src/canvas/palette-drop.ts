@@ -1,3 +1,4 @@
+import { SCHEMA_COMMAND } from '../common/constants/editor/schema-command';
 import { createCommandRunner } from '../editor';
 import type { EditorCommand } from '../common/types/editor/editor-command';
 import type { EditorSelection } from '../common/types/editor/editor-selection';
@@ -29,7 +30,7 @@ export function acceptsNodeDrag(event: Pick<DragEventLike, 'dataTransfer'>): boo
 /** The command that adds a node of this type at `corner` (the top-left corner, as the layout stores it), named by its type. */
 export function newNodeCommand(id: string, typeKey: string, corner: Point): EditorCommand {
   return {
-    type: 'addNode',
+    type: SCHEMA_COMMAND.addNode,
     args: { id, type: typeKey, name: getNodeType(typeKey).label, position: corner },
   };
 }

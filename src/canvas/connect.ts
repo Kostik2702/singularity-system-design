@@ -1,3 +1,4 @@
+import { SCHEMA_COMMAND } from '../common/constants/editor/schema-command';
 import { createCommandRunner } from '../editor';
 import type { SchemaEdge, SchemaFile } from '../model';
 import { ModelError } from '../model/ops';
@@ -109,7 +110,7 @@ export function handleConnect(connection: ConnectionLike, deps: ConnectDeps): vo
     deps.dispatch,
     deps.onRejected,
   )({
-    type: 'addEdge',
+    type: SCHEMA_COMMAND.addEdge,
     args: {
       id: deps.newId(),
       type: NEW_EDGE_TYPE,

@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { CONTRACT_COMMAND } from '../../common/constants/editor/contract-command';
 import type { EditorStore } from '../../editor';
 import type { ContractCommand } from '../../common/types/editor/contract-commands';
 import { ID_PREFIX, formOfEdgeType, newId } from '../../model';
@@ -172,28 +173,28 @@ export function useEditActions(
     return {
       set: (path, value) => {
         latest.current.runCounting(
-          { type: 'setContractValue', ...ids, path, value },
+          { type: CONTRACT_COMMAND.setContractValue, ...ids, path, value },
           edgeNow(),
           contractId,
         );
       },
       addPart: (path, part) => {
         latest.current.runCounting(
-          { type: 'addContractPart', ...ids, path, part },
+          { type: CONTRACT_COMMAND.addContractPart, ...ids, path, part },
           edgeNow(),
           contractId,
         );
       },
       removePart: (path, partId) => {
         latest.current.runCounting(
-          { type: 'removeContractPart', ...ids, path, partId },
+          { type: CONTRACT_COMMAND.removeContractPart, ...ids, path, partId },
           edgeNow(),
           contractId,
         );
       },
       movePart: (path, partId, to) => {
         latest.current.runCounting(
-          { type: 'moveContractPart', ...ids, path, partId, to },
+          { type: CONTRACT_COMMAND.moveContractPart, ...ids, path, partId, to },
           edgeNow(),
           contractId,
         );
@@ -204,7 +205,7 @@ export function useEditActions(
         now.setJoined(null);
         const before = now.copiesBefore(edgeId, contractId);
         const content = now.contentOf(edgeId, contractId);
-        if (!now.run({ type: 'joinQueueMessage', ...ids, path, value })) return;
+        if (!now.run({ type: CONTRACT_COMMAND.joinQueueMessage, ...ids, path, value })) return;
         if (now.contentOf(edgeId, contractId) !== content) {
           now.announceJoined(contractId);
           return;
@@ -256,14 +257,22 @@ export function useEditActions(
         queueEnd: edge.queueEnd,
         newId: () => newId(ID_PREFIX.contract),
       });
-      return run({ type: 'addContract', edgeId: edge.id, contract }) ? contract.id : null;
+      return run({ type: CONTRACT_COMMAND.addContract, edgeId: edge.id, contract })
+        ? contract.id
+        : null;
     },
     addMessage(edge, source) {
       if (source === null) return this.addContract(edge);
       if (edge.queueEnd === null) return null;
       const id = newId(ID_PREFIX.contract);
       const role = queueRole('forward', edge.queueEnd);
-      return run({ type: 'attachQueueMessage', edgeId: edge.id, newId: id, source, role })
+      return run({
+        type: CONTRACT_COMMAND.attachQueueMessage,
+        edgeId: edge.id,
+        newId: id,
+        source,
+        role,
+      })
         ? id
         : null;
     },
@@ -271,7 +280,7 @@ export function useEditActions(
       const id = newId(ID_PREFIX.contract);
       const ok = runCounting(
         {
-          type: 'duplicateContract',
+          type: CONTRACT_COMMAND.duplicateContract,
           edgeId: edge.id,
           contractId,
           newId: id,
@@ -284,12 +293,13 @@ export function useEditActions(
       return ok ? id : null;
     },
     remove(edge, contractId) {
-      if (!run({ type: 'removeContract', edgeId: edge.id, contractId })) return false;
+      if (!run({ type: CONTRACT_COMMAND.removeContract, edgeId: edge.id, contractId }))
+        return false;
       announce(t('announce.deleted'), undo({ edgeId: edge.id, contractId }));
       return true;
     },
     move(edge, contractId, to) {
-      run({ type: 'moveContract', edgeId: edge.id, contractId, to });
+      run({ type: CONTRACT_COMMAND.moveContract, edgeId: edge.id, contractId, to });
     },
     pickable(edge) {
       const { schema, contracts } = state();

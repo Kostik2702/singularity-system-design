@@ -1,3 +1,4 @@
+import { SCHEMA_COMMAND } from '../../../common/constants/editor/schema-command';
 import {
   createEditorStore,
   createPersistence,
@@ -231,7 +232,11 @@ export interface ProjectSessionOptions extends ProjectSessionCallbacks {
 }
 
 /** The commands a key of the sheet sends although the sheet is inert: React Flow listens on the document. */
-const REMOVALS: ReadonlySet<string> = new Set(['removeNodes', 'removeEdges', 'removeSelection']);
+const REMOVALS: ReadonlySet<string> = new Set([
+  SCHEMA_COMMAND.removeNodes,
+  SCHEMA_COMMAND.removeEdges,
+  SCHEMA_COMMAND.removeSelection,
+]);
 
 /** How long a write waits for a pressed pointer to be released; a release that never comes must not hold the screen. */
 const POINTER_WAIT_MS = 1000;

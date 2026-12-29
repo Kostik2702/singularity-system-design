@@ -1,4 +1,5 @@
 import type { NodeChange } from '@xyflow/react';
+import { SCHEMA_COMMAND } from '../common/constants/editor/schema-command';
 import { createCommandRunner } from '../editor';
 import type { SchemaFile } from '../model';
 import type { CommandDeps } from './command-deps';
@@ -80,7 +81,7 @@ export function handleNodeChanges(changes: readonly NodeChange[], deps: NodeChan
   if (moves.length > 0) {
     const keyboard = [...settled.keys()].every((id) => !wasDragged.has(id));
     createCommandRunner(deps.dispatch, deps.onRejected)(
-      { type: 'moveNodes', moves },
+      { type: SCHEMA_COMMAND.moveNodes, moves },
       keyboard ? { keyboard } : undefined,
     );
   }

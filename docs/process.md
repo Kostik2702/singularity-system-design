@@ -26,6 +26,7 @@ src/export/     экспорт в Markdown, PNG, SVG
 src/features/   экраны: projects, editor, settings, export
 src/app/        запуск, провайдеры, переходы между экранами
 src/common/types/  типы: папка на слой, файл на сущность
+src/common/constants/  константы: папка на слой, файл на сущность
 src-tauri/      оболочка Tauri
 tests/          всё, что пишет тестер: format, storage, export, e2e, manual
 schema/         сгенерированная JSON Schema формата
@@ -41,7 +42,7 @@ schema/         сгенерированная JSON Schema формата
 - `features` импортирует всё, кроме `app`;
 - `app` импортирует всё.
 
-Типы `src/common/types/<слой>` подчиняются тем же правилам, что сам слой: берёт их тот, кому разрешён `<слой>`, а они берут чужое только через `import type`.
+Типы `src/common/types/<слой>` подчиняются тем же правилам, что сам слой: берёт их тот, кому разрешён `<слой>`, а они берут чужое только через `import type`. Константы `src/common/constants/<слой>` подчиняются тем же правилам слоя и не импортируют код.
 
 Правило проверяется командой `npm run lint:deps`.
 

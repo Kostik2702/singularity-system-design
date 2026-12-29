@@ -1,3 +1,4 @@
+import type { CONTRACT_COMMAND } from '../../constants/editor/contract-command';
 import type {
   Contract,
   ContractPath,
@@ -24,14 +25,14 @@ export type ContractCommand =
   | AttachQueueMessageCommand;
 
 export interface AddContractCommand {
-  type: 'addContract';
+  type: typeof CONTRACT_COMMAND.addContract;
   edgeId: string;
   contract: Contract;
   after?: string;
 }
 
 export interface SetContractValueCommand {
-  type: 'setContractValue';
+  type: typeof CONTRACT_COMMAND.setContractValue;
   edgeId: string;
   contractId: string;
   path: ContractPath;
@@ -40,13 +41,13 @@ export interface SetContractValueCommand {
 }
 
 export interface RemoveContractCommand {
-  type: 'removeContract';
+  type: typeof CONTRACT_COMMAND.removeContract;
   edgeId: string;
   contractId: string;
 }
 
 export interface DuplicateContractCommand {
-  type: 'duplicateContract';
+  type: typeof CONTRACT_COMMAND.duplicateContract;
   edgeId: string;
   contractId: string;
   newId: string;
@@ -55,14 +56,14 @@ export interface DuplicateContractCommand {
 }
 
 export interface MoveContractCommand {
-  type: 'moveContract';
+  type: typeof CONTRACT_COMMAND.moveContract;
   edgeId: string;
   contractId: string;
   to: number;
 }
 
 export interface AddContractPartCommand {
-  type: 'addContractPart';
+  type: typeof CONTRACT_COMMAND.addContractPart;
   edgeId: string;
   contractId: string;
   path: ContractPath;
@@ -70,7 +71,7 @@ export interface AddContractPartCommand {
 }
 
 export interface RemoveContractPartCommand {
-  type: 'removeContractPart';
+  type: typeof CONTRACT_COMMAND.removeContractPart;
   edgeId: string;
   contractId: string;
   path: ContractPath;
@@ -79,7 +80,7 @@ export interface RemoveContractPartCommand {
 }
 
 export interface MoveContractPartCommand {
-  type: 'moveContractPart';
+  type: typeof CONTRACT_COMMAND.moveContractPart;
   edgeId: string;
   contractId: string;
   path: ContractPath;
@@ -88,7 +89,7 @@ export interface MoveContractPartCommand {
 }
 
 export interface JoinQueueMessageCommand {
-  type: 'joinQueueMessage';
+  type: typeof CONTRACT_COMMAND.joinQueueMessage;
   edgeId: string;
   contractId: string;
   /** The name or the channel, renamed in the same step; without it the message stays as it is named. */
@@ -97,7 +98,7 @@ export interface JoinQueueMessageCommand {
 }
 
 export interface AttachQueueMessageCommand {
-  type: 'attachQueueMessage';
+  type: typeof CONTRACT_COMMAND.attachQueueMessage;
   edgeId: string;
   newId: string;
   source: ContractAddress;

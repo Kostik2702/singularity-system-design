@@ -2,6 +2,13 @@ import js from '@eslint/js';
 import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
+import noLiteralOfConstant from './eslint-rules/no-literal-of-constant.js';
+import { CONTRACT_COMMAND } from './src/common/constants/editor/contract-command.ts';
+import { LINKED_COMMAND } from './src/common/constants/editor/linked-command.ts';
+import { SCHEMA_COMMAND } from './src/common/constants/editor/schema-command.ts';
+
+/** The maps of src/common/constants whose strings src/** takes from them and does not write again (SSD-995). */
+const CONSTANT_MAPS = { SCHEMA_COMMAND, CONTRACT_COMMAND, LINKED_COMMAND };
 
 /** Code files whose types already live in src/common/types (SSD-993); SSD-994 widens the list to src/**. */
 const TYPES_MOVED = ['src/editor/core/commands.ts'];
@@ -39,6 +46,27 @@ const onlyNamedTypes = [
   },
 ];
 
+const onlyConstants = [
+  {
+    selector: 'Program > :not(ImportDeclaration, ExportNamedDeclaration[declaration.kind="const"])',
+    message:
+      'src/common/constants holds `export const … = … as const` only: move the code to the layer that runs it.',
+  },
+  {
+    selector: 'VariableDeclarator:not([init.typeAnnotation.typeName.name="const"])',
+    message: 'A constant of src/common/constants is written with `as const`.',
+  },
+  {
+    selector:
+      ':function, ClassExpression, CallExpression, NewExpression, TaggedTemplateExpression, ImportExpression',
+    message: 'No code in src/common/constants: no functions, classes or calls.',
+  },
+  {
+    selector: 'ImportDeclaration[importKind!="type"]',
+    message: 'src/common/constants takes no code: write `import type`.',
+  },
+];
+
 export default tseslint.config(
   {
     ignores: [
@@ -69,5 +97,15 @@ export default tseslint.config(
   {
     files: ['src/common/types/**'],
     rules: { 'no-restricted-syntax': ['error', ...onlyNamedTypes] },
+  },
+  {
+    files: ['src/common/constants/**'],
+    rules: { 'no-restricted-syntax': ['error', ...onlyConstants] },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/common/constants/**', 'src/**/*.test.{ts,tsx}'],
+    plugins: { local: { rules: { 'no-literal-of-constant': noLiteralOfConstant } } },
+    rules: { 'local/no-literal-of-constant': ['error', CONSTANT_MAPS] },
   },
 );

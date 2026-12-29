@@ -1,4 +1,5 @@
 import { useReactFlow } from '@xyflow/react';
+import { SCHEMA_COMMAND } from '../common/constants/editor/schema-command';
 import { holdBendDrag } from './bend-drag';
 import {
   useEffect,
@@ -191,7 +192,7 @@ export function WaypointHandles({ edgeId, waypoints, send, onMoving }: WaypointH
       ),
     );
   const set = (next: readonly PathPoint[], options?: Parameters<WaypointCommandSender>[1]) =>
-    send({ type: 'setEdgeWaypoints', id: edgeId, waypoints: next }, options);
+    send({ type: SCHEMA_COMMAND.setEdgeWaypoints, id: edgeId, waypoints: next }, options);
 
   const remove = (index: number, element: Element) => {
     focusAfterRemoval(element, index, waypoints.length);

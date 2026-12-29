@@ -3,17 +3,18 @@
  * Границы слоёв из docs/process.md §2. Все нарушения - error.
  * Каждый слой описан правилом "из src/<слой> нельзя в src/ вне разрешённого списка";
  * файлы в корне src (vite-env.d.ts) считаются внешними для любого слоя.
- * Типы слоя лежат в src/common/types/<слой> и подчиняются тем же правилам, что и src/<слой>.
+ * Типы слоя лежат в src/common/types/<слой>, константы - в src/common/constants/<слой>: и те и другие
+ * подчиняются тем же правилам, что и src/<слой>.
  */
 
-/** Код слоя и его типы. */
-const layerPath = (layer) => `^src/(common/types/)?${layer}/`;
+/** Код слоя, его типы и константы. */
+const layerPath = (layer) => `^src/(common/(?:types|constants)/)?${layer}/`;
 
 /** Правило: слой `layer` может импортировать из проекта только `allowed` (и себя). */
 const onlyLayers = (layer, allowed, exempt = []) => ({
   name: `layer-${layer}-allowed-imports`,
   severity: 'error',
-  comment: `src/${layer} и src/common/types/${layer} импортируют из проекта только: ${allowed.join(', ') || 'ничего'} (docs/process.md §2)`,
+  comment: `src/${layer}, src/common/types/${layer} и src/common/constants/${layer} импортируют из проекта только: ${allowed.join(', ') || 'ничего'} (docs/process.md §2)`,
   from: { path: layerPath(layer) },
   to: {
     path: '^src/',
@@ -81,6 +82,14 @@ module.exports = {
       comment:
         'Типы не тянут код: из src/common/types всё берётся только через import type (docs/process.md §2).',
       from: { path: '^src/common/types/' },
+      to: { dependencyTypesNot: ['type-only'] },
+    },
+    {
+      name: 'common-constants-import-type-only',
+      severity: 'error',
+      comment:
+        'Константы не импортируют код: в src/common/constants допустим только import type (docs/process.md §2).',
+      from: { path: '^src/common/constants/' },
       to: { dependencyTypesNot: ['type-only'] },
     },
     {

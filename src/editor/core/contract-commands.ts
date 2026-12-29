@@ -1,3 +1,4 @@
+import { CONTRACT_COMMAND } from '../../common/constants/editor/contract-command';
 import {
   addContract,
   addContractPart,
@@ -16,7 +17,11 @@ import {
   type SchemaGraph,
 } from '../../model/contracts';
 import { registerContractCommands, registerContractReversal } from './commands';
-import type { ContractCommand } from '../../common/types/editor/contract-commands';
+import type {
+  AddContractCommand,
+  AddContractPartCommand,
+  ContractCommand,
+} from '../../common/types/editor/contract-commands';
 import {
   assertContract,
   assertContractPart,
@@ -34,31 +39,31 @@ function applyContractCommandBody(
   command: ContractCommand,
 ): void {
   switch (command.type) {
-    case 'addContract':
+    case CONTRACT_COMMAND.addContract:
       checkContract(graph, command);
       return addContract(draft, graph, command);
-    case 'setContractValue':
+    case CONTRACT_COMMAND.setContractValue:
       checkContractValue(draft, graph, command);
       return setContractValue(draft, graph, command);
-    case 'removeContract':
+    case CONTRACT_COMMAND.removeContract:
       return removeContract(draft, graph, command);
-    case 'duplicateContract':
+    case CONTRACT_COMMAND.duplicateContract:
       return duplicateContract(draft, graph, command);
-    case 'moveContract':
+    case CONTRACT_COMMAND.moveContract:
       return moveContract(draft, graph, command);
-    case 'addContractPart':
+    case CONTRACT_COMMAND.addContractPart:
       checkContractPart(draft, graph, command);
       return addContractPart(draft, graph, command);
-    case 'removeContractPart':
+    case CONTRACT_COMMAND.removeContractPart:
       return removeContractPart(draft, graph, command);
-    case 'moveContractPart':
+    case CONTRACT_COMMAND.moveContractPart:
       return moveContractPart(draft, graph, command);
-    case 'joinQueueMessage':
+    case CONTRACT_COMMAND.joinQueueMessage:
       if (command.path !== undefined) {
         checkContractValue(draft, graph, { ...command, path: command.path });
       }
       return joinQueueMessage(draft, graph, command);
-    case 'attachQueueMessage':
+    case CONTRACT_COMMAND.attachQueueMessage:
       return attachQueueMessage(draft, graph, command);
     default:
       return unreachable(command);
@@ -66,10 +71,7 @@ function applyContractCommandBody(
 }
 
 /** A contract is judged only for an edge of the schema: without one the model refuses with `not_found`. */
-function checkContract(
-  graph: SchemaGraph,
-  command: Extract<ContractCommand, { type: 'addContract' }>,
-): void {
+function checkContract(graph: SchemaGraph, command: AddContractCommand): void {
   if (graph.edges.some((e) => e.id === command.edgeId)) {
     assertContract(command.contract, REQUIRED_CONTRACT_KEYS);
   }
@@ -110,7 +112,7 @@ function checkContractValue(
 function checkContractPart(
   draft: ContractsFile,
   graph: SchemaGraph,
-  command: Extract<ContractCommand, { type: 'addContractPart' }>,
+  command: AddContractPartCommand,
 ): void {
   const contract = commandContract(draft, graph, command);
   if (contract !== undefined) assertContractPart(command.path, command.part, contract.form);

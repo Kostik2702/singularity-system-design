@@ -1,3 +1,4 @@
+import type { LINKED_COMMAND } from '../../constants/editor/linked-command';
 import type { ContractCommand } from './contract-commands';
 import type { SchemaCommand } from './schema-commands';
 
@@ -12,7 +13,7 @@ export type EditorCommand = SchemaCommand | ContractCommand | LinkedCommand;
 export type LinkedCommand = ReverseEdgeCommand;
 
 export interface ReverseEdgeCommand {
-  type: 'reverseEdge';
+  type: typeof LINKED_COMMAND.reverseEdge;
   id: string;
 }
 
