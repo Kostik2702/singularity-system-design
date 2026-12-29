@@ -15,6 +15,9 @@ import { fileURLToPath } from 'node:url';
 const LIMIT_GZIP_KB = 328.57;
 // Языки со своим файлом; en вшит в index.
 const PACKS = ['ru', 'uk'];
+const BYTES_PER_KIB = 1024;
+const MAX_REPORT_MIB = 64;
+const MAX_REPORT_BYTES = MAX_REPORT_MIB * BYTES_PER_KIB * BYTES_PER_KIB;
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const fail = (code, text) => {
@@ -26,7 +29,7 @@ const vite = join(root, 'node_modules', 'vite', 'bin', 'vite.js');
 const build = spawnSync(process.execPath, [vite, 'build', '--manifest'], {
   cwd: root,
   encoding: 'utf8',
-  maxBuffer: 64 * 1024 * 1024,
+  maxBuffer: MAX_REPORT_BYTES,
   env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' },
 });
 
@@ -76,7 +79,13 @@ const packs = PACKS.map((lang) => {
 
   return { lang, ...sizeOf(file) };
 });
-const pack = packs.reduce((a, b) => (b.gzipKb > a.gzipKb ? b : a));
+let pack = packs[0];
+
+for (const other of packs) {
+  if (other.gzipKb > pack.gzipKb) {
+    pack = other;
+  }
+}
 
 const totalKb = index.gzipKb + pack.gzipKb;
 const margin = LIMIT_GZIP_KB - totalKb;

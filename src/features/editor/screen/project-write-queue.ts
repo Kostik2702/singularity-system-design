@@ -29,15 +29,18 @@ export function createProjectWriteQueue(options: ProjectWriteQueueOptions): Proj
     change: (call, toProject) =>
       enqueue(async () => {
         const result = await call(project);
+        const before = project;
 
         if (result.ok) {
-          const before = project;
-
           project = toProject(result.value);
-          onAnswer?.(result, project !== before);
+        }
+
+        const hasWritten = project !== before;
+
+        onAnswer?.(result, hasWritten);
+
+        if (result.ok) {
           onProject(project);
-        } else {
-          onAnswer?.(result, false);
         }
 
         return result;

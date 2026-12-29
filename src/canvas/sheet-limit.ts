@@ -31,7 +31,8 @@ export function countBeyondLimit(schema: SchemaFile): number {
   return points.filter(({ x, y }) => beyond(x) || beyond(y)).length;
 }
 
-function limitedAxis(moves: readonly MovedObject[], axis: 'x' | 'y'): number[] {
+/** How much of the way of the group is given back on the axis, so that it stops at the limit as one. */
+function givenBack(moves: readonly MovedObject[], axis: 'x' | 'y'): number {
   // how far past the last place the group is asked to go, and the least it is asked to go at all
   let over = 0;
   let under = 0;
@@ -51,28 +52,28 @@ function limitedAxis(moves: readonly MovedObject[], axis: 'x' | 'y'): number[] {
   }
 
   // never against the way the group goes: an axis it does not move along is not pulled back
-  const back = Math.min(over, Math.max(0, least)) + Math.max(under, Math.min(0, most));
+  return Math.min(over, Math.max(0, least)) + Math.max(under, Math.min(0, most));
+}
 
-  return moves.map(({ from, to }) => {
-    const start = from[axis];
+function limitedPlace({ from, to }: MovedObject, axis: 'x' | 'y', back: number): number {
+  const start = from[axis];
 
-    if (beyond(start)) {
-      return clamp(to[axis] - back);
-    }
+  if (beyond(start)) {
+    return clamp(to[axis] - back);
+  }
 
-    // a start between the last place and the limit is left alone until it is pushed outward
-    const value = to[axis] - back;
+  // a start between the last place and the limit is left alone until it is pushed outward
+  const value = to[axis] - back;
 
-    if (to[axis] > start) {
-      return Math.min(value, SHEET_LAST);
-    }
+  if (to[axis] > start) {
+    return Math.min(value, SHEET_LAST);
+  }
 
-    if (to[axis] < start) {
-      return Math.max(value, -SHEET_LAST);
-    }
+  if (to[axis] < start) {
+    return Math.max(value, -SHEET_LAST);
+  }
 
-    return value;
-  });
+  return value;
 }
 
 /**
@@ -81,8 +82,11 @@ function limitedAxis(moves: readonly MovedObject[], axis: 'x' | 'y'): number[] {
  * was beyond it on. A place is worked out from where the move began, never from the last step of it.
  */
 export function limitedMoves(moves: readonly MovedObject[]): Point[] {
-  const xs = limitedAxis(moves, 'x');
-  const ys = limitedAxis(moves, 'y');
+  const xBack = givenBack(moves, 'x');
+  const yBack = givenBack(moves, 'y');
 
-  return moves.map((_, i) => ({ x: xs[i]!, y: ys[i]! }));
+  return moves.map((move) => ({
+    x: limitedPlace(move, 'x', xBack),
+    y: limitedPlace(move, 'y', yBack),
+  }));
 }

@@ -11,9 +11,6 @@
     },
     "local/no-ticket-in-comment": {
       "count": 4
-    },
-    "max-lines": {
-      "count": 1
     }
   },
   ".dependency-cruiser.cycles.cjs": {
@@ -38,23 +35,11 @@
     }
   },
   "eslint-rules/no-literal-of-constant.js": {
-    "id-length": {
-      "count": 2
-    },
     "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-reduce": {
       "count": 1
     },
     "local/no-ticket-in-comment": {
       "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 2
     }
   },
   "eslint-rules/no-literal-of-constant.test.ts": {
@@ -63,9 +48,6 @@
     }
   },
   "eslint.config.js": {
-    "@typescript-eslint/no-magic-numbers": {
-      "count": 3
-    },
     "local/function-declaration": {
       "count": 1
     },
@@ -82,9 +64,6 @@
     }
   },
   "playwright.nfr-prod.config.ts": {
-    "@typescript-eslint/no-magic-numbers": {
-      "count": 1
-    },
     "local/max-comment-lines": {
       "count": 1
     },
@@ -96,19 +75,13 @@
     }
   },
   "scripts/check-index-size.mjs": {
-    "@typescript-eslint/no-magic-numbers": {
-      "count": 3
-    },
     "id-length": {
-      "count": 4
+      "count": 2
     },
     "local/function-declaration": {
       "count": 1
     },
     "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-reduce": {
       "count": 1
     },
     "local/no-russian-comment": {
@@ -127,13 +100,7 @@
     "id-length": {
       "count": 2
     },
-    "local/named-argument": {
-      "count": 1
-    },
     "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-lines": {
       "count": 1
     },
     "max-params": {
@@ -522,12 +489,6 @@
     }
   },
   "src/canvas/canvas-api.tsx": {
-    "@typescript-eslint/no-magic-numbers": {
-      "count": 1
-    },
-    "local/no-void-arrow": {
-      "count": 4
-    },
     "local/yes-no-function": {
       "count": 1
     }
@@ -611,17 +572,6 @@
     },
     "max-params": {
       "count": 2
-    }
-  },
-  "src/canvas/canvas.tsx": {
-    "@typescript-eslint/naming-convention": {
-      "count": 3
-    },
-    "local/max-comment-lines": {
-      "count": 2
-    },
-    "local/one-component": {
-      "count": 4
     }
   },
   "src/canvas/connect.test.ts": {
@@ -1051,11 +1001,6 @@
       "count": 1
     }
   },
-  "src/canvas/metrics.ts": {
-    "@typescript-eslint/no-magic-numbers": {
-      "count": 8
-    }
-  },
   "src/canvas/node-look.ts": {
     "local/yes-no-function": {
       "count": 1
@@ -1144,9 +1089,6 @@
     },
     "local/max-comment-lines": {
       "count": 1
-    },
-    "local/no-condition-in-spread": {
-      "count": 1
     }
   },
   "src/canvas/selection-changes.test.ts": {
@@ -1218,9 +1160,6 @@
     }
   },
   "src/canvas/sheet-limit.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "local/function-declaration": {
       "count": 3
     }
@@ -4669,20 +4608,6 @@
       "count": 1
     }
   },
-  "src/features/editor/screen/editor-layout.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
-    "local/max-ternary-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "local/one-component": {
-      "count": 1
-    }
-  },
   "src/features/editor/screen/editor-screen.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 16
@@ -4703,23 +4628,6 @@
       "count": 9
     },
     "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "src/features/editor/screen/editor-screen.tsx": {
-    "@typescript-eslint/naming-convention": {
-      "count": 3
-    },
-    "local/no-await-in-condition": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "local/no-void-arrow": {
-      "count": 1
-    },
-    "local/one-component": {
       "count": 1
     }
   },
@@ -5042,9 +4950,6 @@
     }
   },
   "src/features/editor/screen/project-write-queue.ts": {
-    "local/named-argument": {
-      "count": 1
-    },
     "local/type-parameter-name": {
       "count": 1
     }
@@ -5057,23 +4962,6 @@
       "count": 4
     },
     "local/no-inline-handler": {
-      "count": 1
-    }
-  },
-  "src/features/editor/screen/saved-apart-host.tsx": {
-    "@typescript-eslint/naming-convention": {
-      "count": 4
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
-    "id-length": {
-      "count": 3
-    },
-    "local/no-ticket-in-comment": {
-      "count": 4
-    },
-    "local/one-component": {
       "count": 1
     }
   },

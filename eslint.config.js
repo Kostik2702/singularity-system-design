@@ -9,8 +9,12 @@ import maxConditionParts from './eslint-rules/max-condition-parts.js';
 import dependencyRules from './.dependency-cruiser.cjs';
 import noLiteralOfConstant from './eslint-rules/no-literal-of-constant.js';
 import { STYLE_RULES, styleConfig } from './eslint-rules/style-config.js';
+import { PLAIN_STRING_PLACES } from './eslint-rules/plain-string-places.js';
 
 const CONSTANTS_DIR = path.join(import.meta.dirname, 'src/common/constants');
+const MAX_NESTING_DEPTH = 3;
+const MAX_FUNCTION_LINES = 60;
+const MAX_COMPONENT_LINES = 100;
 
 /** The maps that a file of src/common/constants exports, each with the file it is imported from. */
 async function mapsOfFile(name) {
@@ -38,50 +42,6 @@ const LAYERS = dependencyRules.forbidden
   .filter((rule) => rule.name.startsWith('layer-'))
   .filter((rule) => rule.to.pathNot !== undefined)
   .map((rule) => ({ from: rule.from.path, to: rule.to.pathNot }));
-
-/** Where the compiler only knows `string`: the places whose value is a value of the named map. */
-const PLAIN_STRING_PLACES = [
-  {
-    map: 'DOM_EVENT',
-    firstArgumentOf: ['addEventListener', 'removeEventListener'],
-    comparedWithProperty: ['type'],
-  },
-  { map: 'KEYBOARD_KEY', comparedWithProperty: ['key'], comparedWithVariable: ['key'] },
-  {
-    map: 'TAURI_COMMAND',
-    firstArgumentOf: ['invoke', 'checkInjected'],
-    comparedWithVariable: ['command'],
-  },
-  { map: 'STORAGE_OP', firstArgumentOf: ['checkInjected'] },
-  {
-    map: 'EDGE_TYPE',
-    comparedWithProperty: ['form', 'type'],
-    comparedWithVariable: ['form'],
-    valueOfProperty: ['form', 'type'],
-  },
-  {
-    map: 'NODE_TYPE',
-    comparedWithProperty: ['type'],
-    comparedWithVariable: ['typeKey'],
-    valueOfProperty: ['type'],
-  },
-  {
-    map: 'MESSAGE_DIRECTION',
-    comparedWithProperty: ['direction'],
-    comparedWithVariable: ['direction'],
-    valueOfProperty: ['direction'],
-  },
-  {
-    map: 'GRPC_CALL',
-    comparedWithProperty: ['call'],
-    comparedWithVariable: ['call'],
-    valueOfProperty: ['call'],
-  },
-  { map: 'CONTRACT_WARNING', comparedWithProperty: ['code'], valueOfProperty: ['code'] },
-  { map: 'HTTP_METHOD', valueOfProperty: ['method'] },
-  { map: 'DATA_OPERATION', valueOfProperty: ['operation'] },
-  { map: 'I18N_NAMESPACE', valueOfProperty: ['ns'] },
-];
 
 /** The rules of this project: ESLint takes one object under one plugin name. */
 const LOCAL = {
@@ -249,13 +209,13 @@ export default tseslint.config(
     plugins: { local: LOCAL },
     rules: {
       complexity: ['error', { max: 10 }],
-      'max-depth': ['error', 3],
-      'max-lines-per-function': functionLength(60),
+      'max-depth': ['error', MAX_NESTING_DEPTH],
+      'max-lines-per-function': functionLength(MAX_FUNCTION_LINES),
       'local/max-condition-parts': 'error',
     },
   },
   // a component is mostly markup
-  { files: ['**/*.tsx'], rules: { 'max-lines-per-function': functionLength(100) } },
+  { files: ['**/*.tsx'], rules: { 'max-lines-per-function': functionLength(MAX_COMPONENT_LINES) } },
   { files: ANY_LENGTH, rules: { 'max-lines-per-function': 'off' } },
   {
     files: ['**/*.{ts,tsx}'],

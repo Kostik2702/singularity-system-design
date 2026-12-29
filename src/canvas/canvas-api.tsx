@@ -5,6 +5,7 @@ import { FIT_VIEW_MAX_ZOOM, ZOOM_MAX, ZOOM_MIN } from './metrics';
 
 // d3 clamps to the extent exactly; the margin is for a zoom that went through arithmetic
 const ZOOM_EPSILON = 1e-6;
+const PERCENT_PER_UNIT = 100;
 
 const CanvasContext = createContext(false);
 
@@ -29,13 +30,21 @@ export function useCanvasApi(): CanvasApi {
 
   return useMemo(
     () => ({
-      zoomPercent: Math.round(zoom * 100),
+      zoomPercent: Math.round(zoom * PERCENT_PER_UNIT),
       canZoomIn: zoom < ZOOM_MAX - ZOOM_EPSILON,
       canZoomOut: zoom > ZOOM_MIN + ZOOM_EPSILON,
-      zoomIn: () => void flow.zoomIn(),
-      zoomOut: () => void flow.zoomOut(),
-      zoomReset: () => void flow.zoomTo(1),
-      fitView: () => void flow.fitView({ maxZoom: FIT_VIEW_MAX_ZOOM }),
+      zoomIn: () => {
+        void flow.zoomIn();
+      },
+      zoomOut: () => {
+        void flow.zoomOut();
+      },
+      zoomReset: () => {
+        void flow.zoomTo(1);
+      },
+      fitView: () => {
+        void flow.fitView({ maxZoom: FIT_VIEW_MAX_ZOOM });
+      },
       screenToSheet: (point) => flow.screenToFlowPosition(point),
       getViewport: () => flow.getViewport(),
     }),

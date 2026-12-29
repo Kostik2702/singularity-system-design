@@ -69,7 +69,8 @@ export function SchemaNode({
       ),
   );
   const attributes = {
-    ...(target && { 'data-connect-target': 'true' }),
+    // first, so that the attributes keep their order in the markup; React writes none for `undefined`
+    'data-connect-target': target ? 'true' : undefined,
     'data-testid': 'canvas-node',
     'data-node-id': id,
     'data-node-type': data.typeKey,

@@ -5,22 +5,30 @@
  */
 export const SPACING_STEP = 4;
 
-/** 46 steps. */
-export const NODE_WIDTH = 46 * SPACING_STEP;
-/** 16 steps; the same value as `--spacing-node`. */
-export const NODE_HEIGHT = 16 * SPACING_STEP;
-/** A note is taller than a node: 22 steps. */
-export const NOTE_HEIGHT = 22 * SPACING_STEP;
-/** Node positions snap to this grid: 3 steps. */
-export const SNAP_STEP = 3 * SPACING_STEP;
+const NODE_WIDTH_STEPS = 46;
+const NODE_HEIGHT_STEPS = 16;
+const NOTE_HEIGHT_STEPS = 22;
+const SNAP_SPACING_STEPS = 3;
+const HANDLE_SIZE_STEPS = 3;
+const DOT_GAP_STEPS = 6;
+const SELF_LOOP_REACH_STEPS = 10;
+const WAYPOINT_LARGE_SNAP_STEPS = 4;
+
+export const NODE_WIDTH = NODE_WIDTH_STEPS * SPACING_STEP;
+/** The same value as `--spacing-node`. */
+export const NODE_HEIGHT = NODE_HEIGHT_STEPS * SPACING_STEP;
+/** A note is taller than a node. */
+export const NOTE_HEIGHT = NOTE_HEIGHT_STEPS * SPACING_STEP;
+/** Node positions snap to this grid. */
+export const SNAP_STEP = SNAP_SPACING_STEPS * SPACING_STEP;
 /** How far from the origin of the sheet a node's corner and a bend can be taken, on each axis. */
 export const SHEET_LIMIT = 8000;
 /** The last place of the grid inside that limit. */
 export const SHEET_LAST = Math.floor(SHEET_LIMIT / SNAP_STEP) * SNAP_STEP;
-/** Side of a connection point: 3 steps (`size-3` on the handle in schema-node.tsx). */
-export const HANDLE_SIZE = 3 * SPACING_STEP;
-/** Distance between the background dots: 6 steps. */
-export const DOT_GAP = 6 * SPACING_STEP;
+/** Side of a connection point (`size-3` on the handle in schema-node.tsx). */
+export const HANDLE_SIZE = HANDLE_SIZE_STEPS * SPACING_STEP;
+/** Distance between the background dots. */
+export const DOT_GAP = DOT_GAP_STEPS * SPACING_STEP;
 /** Radius of a background dot, in px at 100%. */
 export const DOT_RADIUS = 1;
 
@@ -29,8 +37,8 @@ export const EDGE_DASH = `${2 * SPACING_STEP} ${SPACING_STEP}`;
 /** Line weights, not layout: a plain edge, and one that is selected or being drawn. */
 export const EDGE_STROKE = 2;
 export const EDGE_STROKE_SELECTED = 3;
-/** How far the loop of an edge from a node to itself reaches out of the node: 10 steps. */
-export const SELF_LOOP_REACH = 10 * SPACING_STEP;
+/** How far the loop of an edge from a node to itself reaches out of the node. */
+export const SELF_LOOP_REACH = SELF_LOOP_REACH_STEPS * SPACING_STEP;
 /** Rounding of the corners of that loop: 2 steps. */
 export const SELF_LOOP_RADIUS = 2 * SPACING_STEP;
 /**
@@ -39,8 +47,8 @@ export const SELF_LOOP_RADIUS = 2 * SPACING_STEP;
  * as before.
  */
 export const EDGE_CORNER_RADIUS = 5;
-/** Shift+arrow moves a bend handle this far: 4 grid steps. */
-export const WAYPOINT_LARGE_STEP = 4 * SNAP_STEP;
+/** Shift+arrow moves a bend handle this far. */
+export const WAYPOINT_LARGE_STEP = WAYPOINT_LARGE_SNAP_STEPS * SNAP_STEP;
 /** Space between an edge's name and the box behind it (horizontal, vertical): 2 and 1 steps. */
 export const EDGE_LABEL_PADDING: [number, number] = [2 * SPACING_STEP, SPACING_STEP];
 /** Same value as `--radius-sm`. */

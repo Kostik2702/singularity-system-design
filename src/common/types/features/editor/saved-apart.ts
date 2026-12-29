@@ -14,6 +14,15 @@ export interface SavedApartBarProps {
   model: EditorSession;
 }
 
+export interface SavedApartTextBarProps extends SavedApartBarProps {
+  /** The first schema of `returned`: the one the bar tells of. */
+  id: string;
+}
+
+export interface SavedApartLostBarProps extends SavedApartBarProps {
+  session: NonNullable<EditorSession['session']>;
+}
+
 export interface SavedApartViews {
   bar: ReactNode;
   window: ReactNode;

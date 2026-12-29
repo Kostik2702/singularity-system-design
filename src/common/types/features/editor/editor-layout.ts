@@ -16,3 +16,7 @@ export interface EditorLayoutProps {
 export interface EditorFrameProps extends Pick<EditorLayoutProps, 'left'> {
   children: ReactNode;
 }
+
+export interface EditorRightColumnProps extends Pick<EditorLayoutProps, 'rightInert'> {
+  children: ReactNode;
+}

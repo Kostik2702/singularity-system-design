@@ -7,7 +7,8 @@ import { defineConfig } from '@playwright/test';
 // конфига; NFR_PROD_PORT — для частной копии). Каталог сборки — NFR_PROD_DIST (по умолчанию в test-results/, вне git),
 // чтобы чужой `vite build` в dist/ не стёр файлы под работающим preview. Один воркер: параллельные серии портят замеры.
 // Запуск: npx playwright test -c playwright.nfr-prod.config.ts
-const PORT = Number(process.env.NFR_PROD_PORT ?? 1489);
+const DEFAULT_PORT = 1489;
+const PORT = Number(process.env.NFR_PROD_PORT ?? DEFAULT_PORT);
 const DIST = process.env.NFR_PROD_DIST ?? 'test-results/nfr-prod-dist';
 
 export default defineConfig({
