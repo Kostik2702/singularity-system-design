@@ -53,32 +53,115 @@ jobs:
       - name: Integration tests
         run: npm run test:integration
 
+  # The browser tests (project `chromium`: everything but the measurements). On one runner they took 77 minutes, so
+  # they are split into parts, each on a runner of its own with the same workers and retries. Eight parts: by a model
+  # over the log of that run the slowest one takes about 14 minutes. Every part hands its blob report to `e2e-report`.
+  e2e:
+    name: End-to-end (${{ matrix.shard }}/8)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      # Full history: tests may compare the tree with an earlier commit of this repository.
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
 
-      # Everything except the measurements, which have their own job below.
       - name: End-to-end tests
-        run: npm run test:e2e -- --project=chromium --reporter=line,html
+        run: npm run test:e2e -- --project=chromium --shard=${{ matrix.shard }}/8 --reporter=line,blob
+
+      # Also after a green run: the total is counted over all parts. The file name carries the part number.
+      - name: Upload blob report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: blob-report-${{ matrix.shard }}
+          path: blob-report/
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-${{ matrix.shard }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # One place for the total count and the HTML report of all parts; red if any part is not green.
+  e2e-report:
+    name: End-to-end (all parts)
+    needs: e2e
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Download blob reports
+        uses: actions/download-artifact@v8
+        with:
+          pattern: blob-report-*
+          path: all-blob-reports
+          merge-multiple: true
+
+      - name: Merge reports
+        run: npx playwright merge-reports --reporter=line,html all-blob-reports
         env:
           PLAYWRIGHT_HTML_OPEN: never
+
+      # `merge-reports` judges only the reports it got: a part that broke before its tests leaves none.
+      - name: Every part passed
+        if: ${{ needs.e2e.result != 'success' }}
+        run: |
+          echo '::error::not every part of the end-to-end tests passed'
+          exit 1
 
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: playwright-report
-          path: |
-            playwright-report/
-            test-results/
+          path: playwright-report/
           if-no-files-found: ignore
           retention-days: 7
 
   # Time, heap and bundle measurements (project `measure` of playwright.config.ts: nfr-*.spec.ts and performance.spec.ts).
   # A separate runner and one worker: next to another test the same action took 183..380 ms in one run, and the ratio
-  # with a limit of 1.1 failed on noise alone (SSD-781).
+  # with a limit of 1.1 failed on noise alone (SSD-781). Hence the three parts are three runners, one part on each:
+  # no file needs the result of another, and nothing else runs next to a measurement.
   measure:
-    name: Measurements
+    name: Measurements (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       # The NFR tests build the version from before the contracts epic via `git archive cab63e5`,
       # so the full history is needed (a shallow clone does not contain that commit).
@@ -100,7 +183,7 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Measurements
-        run: npm run test:e2e -- --project=measure --workers=1 --reporter=line,html
+        run: npm run test:e2e -- --project=measure --workers=1 --shard=${{ matrix.shard }}/3 --reporter=line,html
         env:
           PLAYWRIGHT_HTML_OPEN: never
 
@@ -108,7 +191,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report-measure
+          name: playwright-report-measure-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
