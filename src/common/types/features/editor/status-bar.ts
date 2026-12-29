@@ -29,8 +29,12 @@ export interface StatusBarBase {
   announcement?: ReactNode;
 }
 
-export type StatusBarProps = StatusBarBase &
-  (
-    | (SheetBar & { [K in keyof ContractsBar]?: undefined })
-    | (ContractsBar & { [K in keyof SheetBar]?: undefined })
-  );
+export type StatusBarProps = StatusBarBase & (SheetStatusBar | ContractsStatusBar);
+
+export type SheetStatusBar = SheetBar & ContractsBarAbsent;
+
+export type ContractsStatusBar = ContractsBar & SheetBarAbsent;
+
+export type ContractsBarAbsent = { [K in keyof ContractsBar]?: undefined };
+
+export type SheetBarAbsent = { [K in keyof SheetBar]?: undefined };

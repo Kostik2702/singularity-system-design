@@ -6,7 +6,23 @@ export interface EditorScreenProps {
   onBack(): void;
 }
 
-export type ProjectRead =
-  | { status: 'loading' }
-  | { status: 'ready'; project: Project; shared?: readonly SharedSchemaFile[] }
-  | { status: 'failed'; error: ProjectError };
+export type ProjectRead = ProjectReadLoading | ProjectReadReady | ProjectReadFailed;
+
+export interface ProjectReadLoading {
+  status: 'loading';
+}
+
+export interface ProjectReadReady {
+  status: 'ready';
+  project: Project;
+  shared?: readonly SharedSchemaFile[];
+}
+
+export interface ProjectReadFailed {
+  status: 'failed';
+  error: ProjectError;
+}
+
+export interface LoadedEditorScreenProps extends Pick<EditorScreenProps, 'onBack'> {
+  project: Project;
+}

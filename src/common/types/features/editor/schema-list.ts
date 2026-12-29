@@ -27,3 +27,16 @@ export interface HeldSchemaRow {
   entry: ProjectSchemaEntry;
   at: number;
 }
+
+export interface SchemaNameEditorProps {
+  initial: string;
+  /** Потеря фокуса с этим названием ничего не сохраняет (переименование без правки). */
+  unchanged?: string;
+  /** Названия остальных схем: совпадение показывается предупреждением, сохранение не блокируется. */
+  otherNames: readonly string[];
+  /** `false` — не вышло: поле остаётся. При успехе его закрывает вызывающий. */
+  onSubmit(name: string): Promise<boolean>;
+  onCancel(): void;
+  /** The field lost the focus to a press and leaves at its release. */
+  onLeaving?(): void;
+}

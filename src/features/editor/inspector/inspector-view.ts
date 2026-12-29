@@ -5,6 +5,7 @@ import type {
   InspectorEntry,
   InspectorSchema,
   InspectorView,
+  LastInspectorSnapshot,
 } from '../../../common/types/features/editor/inspector-view';
 import type { SchemaFile, SchemaNode } from '../../../common/types/model/schema/schema';
 import { contractEntry } from '../../../model';
@@ -184,7 +185,7 @@ export function inspectorView(
 
 /** A `getSnapshot` for `useSyncExternalStore`: the same object until the view of the store changes. */
 export function createInspectorSnapshot(store: EditorStore): () => InspectorView {
-  let last: { schema: SchemaFile; selection: EditorSelection; view: InspectorView } | null = null;
+  let last: LastInspectorSnapshot | null = null;
 
   return () => {
     const { schema, selection } = store.getState();

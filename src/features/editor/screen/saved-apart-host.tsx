@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { EditorSession } from '../../../common/types/features/editor/editor-session';
 import type { Project } from '../../../common/types/storage/project';
 import { useTranslation } from '../../../i18n';
@@ -7,6 +7,10 @@ import { Button } from '../../../ui/components/button';
 import { useAppContext } from '../../app-context';
 import { WarningBar } from './frame-alerts';
 import { barStands } from './project-session';
+import type {
+  SavedApartBarProps,
+  SavedApartViews,
+} from '../../../common/types/features/editor/saved-apart';
 
 /**
  * FR-19: the links of the schema have contracts and no contracts file lies beside its file. Never rejects: a file
@@ -30,7 +34,7 @@ async function lacksContracts(
 }
 
 /** FR-24: the code of the window did not come, its text stands as a bar. */
-function TextBar({ model }: { model: EditorSession }) {
+function TextBar({ model }: SavedApartBarProps) {
   const { t } = useTranslation();
   const { storage } = useAppContext();
   const id = model.returned[0]!;
@@ -50,7 +54,7 @@ function TextBar({ model }: { model: EditorSession }) {
 }
 
 /** The yellow bar of the open schema that is lost and has nothing to save (FR-12, FR-20). */
-function LostBar({ model }: { model: EditorSession }) {
+function LostBar({ model }: SavedApartBarProps) {
   const { t } = useTranslation();
   const { settings } = useAppContext();
   const session = model.session!;
@@ -86,7 +90,7 @@ function LostBar({ model }: { model: EditorSession }) {
  * The window "saved separately" and the bar of the lost open schema (SSD-835). The bar is always here: its button
  * saves the schema whatever becomes of other code. The code of the window comes with the first loss (G-42).
  */
-export function useSavedApart(model: EditorSession): { bar: ReactNode; window: ReactNode } {
+export function useSavedApart(model: EditorSession): SavedApartViews {
   const [code, setCode] = useState<typeof import('./saved-apart') | 'failed' | null>(null);
   const lost = model.session !== null && model.removed.has(model.session.schemaId);
   const told = model.returned.length > 0;

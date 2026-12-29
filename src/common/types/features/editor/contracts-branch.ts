@@ -1,3 +1,4 @@
+import type { ContractsFrameParts } from '../contracts/contracts-screen';
 import type { ContractSelection } from '../../model/contracts/selection';
 import type { EditorSession } from './editor-session';
 import type { Session } from './project-session';
@@ -18,4 +19,9 @@ export interface ContractsBranchProps {
   /** One state of the export window for both views, held above them (SSD-949). */
   exportOpen?: boolean;
   onExportOpen?(open: boolean): void;
+}
+
+export interface ContractsBranchFrameProps extends ContractsBranchProps {
+  parts: ContractsFrameParts;
+  onStep(kind: 'undo' | 'redo', edgeIds: readonly string[]): void;
 }

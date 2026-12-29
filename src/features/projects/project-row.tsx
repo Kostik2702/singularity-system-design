@@ -1,4 +1,7 @@
-import type { ProjectRowProps } from '../../common/types/features/projects/project-row';
+import type {
+  ProjectRowProps,
+  FolderNameProps,
+} from '../../common/types/features/projects/project-row';
 import { focusRing } from '../../ui/components/styles';
 import { Icon } from '../../ui/components/icon';
 import { formatDate, useTranslation } from '../../i18n';
@@ -12,7 +15,7 @@ const rowClass = `flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5
  * the tail (where same-named folders differ: `-2`, `-3`) never shrinks. The text stays unaltered;
  * `whitespace-pre` keeps a space at the seam of the two parts (a folder not made by the app).
  */
-function FolderName({ name }: { name: string }) {
+function FolderName({ name }: FolderNameProps) {
   const { head, tail } = splitFolderName(name);
 
   return (

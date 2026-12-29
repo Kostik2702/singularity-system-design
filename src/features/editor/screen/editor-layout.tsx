@@ -1,6 +1,9 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { EditorLayoutProps } from '../../../common/types/features/editor/editor-layout';
+import type {
+  EditorLayoutProps,
+  EditorFrameProps,
+} from '../../../common/types/features/editor/editor-layout';
 
 const Frame = createContext<HTMLElement | null>(null);
 
@@ -8,7 +11,7 @@ const Frame = createContext<HTMLElement | null>(null);
  * The frame that outlives the open schema: `left` stands in it while the `EditorLayout` inside is built anew (SSD-924).
  * That one puts its top and bottom into the slots here, so the order in the document is the same as without the frame.
  */
-export function EditorFrame({ left, children }: { left?: ReactNode; children: ReactNode }) {
+export function EditorFrame({ left, children }: EditorFrameProps) {
   const [frame, setFrame] = useState<HTMLElement | null>(null);
 
   return (

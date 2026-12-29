@@ -1,8 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react';
-import type { EditorStore } from '../../../common/types/editor/store';
-import type { ExportDialogProps } from '../../../common/types/features/export/export-dialog';
 import { useTranslation } from '../../../i18n';
 import { LazyWindow } from '../../app-context';
+import type { ExportHostProps } from '../../../common/types/features/editor/export-host';
 
 const NEVER_CHANGES = () => () => {};
 const loadWindow = () => import('../../export');
@@ -12,15 +11,7 @@ const loadWindow = () => import('../../export');
  * open: a closed dialog is not drawn again for every edit of the sheet. Its code comes with its first
  * opening (SSD-920).
  */
-export function ExportHost({
-  open,
-  store,
-  schemaName,
-  ...props
-}: Omit<ExportDialogProps, 'schema'> & {
-  store: EditorStore;
-  schemaName: string;
-}) {
+export function ExportHost({ open, store, schemaName, ...props }: ExportHostProps) {
   const schema = useSyncExternalStore(
     open ? store.subscribe : NEVER_CHANGES,
     () => store.getState().schema,

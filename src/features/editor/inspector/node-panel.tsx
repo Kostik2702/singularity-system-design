@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import type { InspectorSchema } from '../../../common/types/features/editor/inspector-view';
-import type { NodeEdgeDirection } from '../../../common/types/features/editor/node-panel';
-import type { NodePatch } from '../../../common/types/model/operation-args';
-import type { SchemaEdge, SchemaNode } from '../../../common/types/model/schema/schema';
-import type { EditorSelection } from '../../../common/types/editor/editor-selection';
+import type {
+  NodeEdgeDirection,
+  NodeEdgesProps,
+  NodePanelProps,
+} from '../../../common/types/features/editor/node-panel';
+import type { SchemaEdge } from '../../../common/types/model/schema/schema';
 import { useTranslation } from '../../../i18n';
 import { NODE_TYPES, getEdgeType, getNodeType } from '../../../model/registry';
 import { Button } from '../../../ui/components/button';
@@ -22,15 +23,7 @@ function directionOf(edge: SchemaEdge, nodeId: string): NodeEdgeDirection {
   return edge.from.node === nodeId ? 'outgoing' : 'incoming';
 }
 
-function NodeEdges({
-  schema,
-  node,
-  onSelect,
-}: {
-  schema: InspectorSchema;
-  node: SchemaNode;
-  onSelect(selection: EditorSelection): void;
-}) {
+function NodeEdges({ schema, node, onSelect }: NodeEdgesProps) {
   const { t } = useTranslation();
   const edges = schema.edges.filter((e) => e.from.node === node.id || e.to.node === node.id);
 
@@ -69,19 +62,7 @@ function NodeEdges({
   );
 }
 
-export function NodePanel({
-  schema,
-  node,
-  onUpdateNode,
-  onDelete,
-  onSelect,
-}: {
-  schema: InspectorSchema;
-  node: SchemaNode;
-  onUpdateNode(id: string, patch: NodePatch): void;
-  onDelete(selection: EditorSelection): void;
-  onSelect(selection: EditorSelection): void;
-}) {
+export function NodePanel({ schema, node, onUpdateNode, onDelete, onSelect }: NodePanelProps) {
   const { t } = useTranslation();
   const def = getNodeType(node.type);
   // The type the user picked while the question about its edges is open; the select keeps showing node.type

@@ -5,6 +5,9 @@ import type {
   ExportRequest,
   ExportItem,
   SheetJob,
+  ExportContractsFailure,
+  ExportTextFile,
+  ExportPictureFile,
 } from '../../common/types/features/export/export-files';
 import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
 import type { ProjectSchemaEntry } from '../../common/types/model/schema/project-file';
@@ -29,13 +32,13 @@ export class ExportError extends Error {
   readonly kind: 'read' | 'write' | 'render' | 'load';
   readonly path: string;
   /** Only for `read`: the contracts file of this schema was not read; the dialog words it by reason and name. */
-  readonly contracts?: { reason: ContractsReadFailure; schemaName: string };
+  readonly contracts?: ExportContractsFailure;
 
   constructor(
     kind: 'read' | 'write' | 'render' | 'load',
     path: string,
     cause?: unknown,
-    contracts?: { reason: ContractsReadFailure; schemaName: string },
+    contracts?: ExportContractsFailure,
   ) {
     super(`Export failed (${kind}): ${path}`, cause === undefined ? undefined : { cause });
     this.name = 'ExportError';
@@ -118,7 +121,7 @@ function exportNames({ project, format }: ExportRequest) {
  * The entry of the schema in the manifest; a schema outside it gets the entry its id would give, and `exportNames`
  * keeps its file off the names that are taken.
  */
-function entryOf(request: ExportRequest): { entry: ProjectSchemaEntry; index: number } {
+function entryOf(request: ExportRequest): Omit<ExportItem, 'schema'> {
   const { project, schema } = request;
   const index = project.manifest.schemas.findIndex((entry) => entry.id === schema.id);
   const entry = project.manifest.schemas[index] ?? {
@@ -305,7 +308,7 @@ const hasContracts = (doc: ContractsFile): boolean =>
  */
 async function exportMarkdown(request: ExportRequest): Promise<string[]> {
   const { storage, project, schema, scope, folder, labels, language, readContracts } = request;
-  const texts: { name: string; text: string }[] = [];
+  const texts: ExportTextFile[] = [];
   const nameOf = exportNames(request);
 
   // Each `import()` is a task boundary and the export of a schema without contracts must not cross it (NFR-08):
@@ -406,7 +409,7 @@ export async function runExport(request: ExportRequest): Promise<string[]> {
   const total = project.manifest.schemas.length;
   const nameOf = exportNames(request);
 
-  const files: { name: string; write(path: string): Promise<void> }[] = [];
+  const files: ExportPictureFile[] = [];
 
   for (const { entry, schema, index } of items) {
     const name = nameOf(entry);

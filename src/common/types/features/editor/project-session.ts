@@ -1,3 +1,4 @@
+import type { Point } from '../../canvas/point';
 import type { Persistence } from '../../editor/persistence';
 import type { EditorStore } from '../../editor/store';
 import type { StorageAdapter } from '../../storage/adapter';
@@ -43,7 +44,7 @@ export type LeaveAnswer = 'save' | 'discard' | 'cancel';
 export interface LaterNode {
   type: string;
   /** The point of the screen where the type was let go; absent: the middle of the sheet. */
-  at?: { x: number; y: number };
+  at?: Point;
 }
 
 export interface LeaveQuestion {
@@ -65,7 +66,16 @@ export interface LeaveQuestion {
  * operation did not run to the end without failing: it was refused (another one is running) or the
  * user answered "Cancel" to the question before leaving the open schema.
  */
-export type SchemaOperationResult = { ok: true } | { ok: false; error: ProjectError | null };
+export type SchemaOperationResult = SchemaOperationDone | SchemaOperationFailed;
+
+export interface SchemaOperationDone {
+  ok: true;
+}
+
+export interface SchemaOperationFailed {
+  ok: false;
+  error: ProjectError | null;
+}
 
 /** What the screen draws; a new object whenever one of the fields changes. */
 export interface ProjectSessionState {
@@ -149,22 +159,24 @@ export interface ProjectSessionCommands {
    * One stable object that always reads the CURRENT session; for the close guard of the window. It
    * outlives the screen: after `dispose` it still waits for the final write and reports its result.
    */
-  unsavedWork: UnsavedWork & {
-    /** The latest failure of create / rename / delete or of a waited reversal: a new object each time, null before the first. */
-    operationError(): Error | null;
-    /**
-     * The contracts view hands over how to put the half-typed name or channel of a queue message into the
-     * document (FR-98): the window is going away. null when the view is gone. The editor cannot import the
-     * contracts feature statically (NFR-07), so the view brings it.
-     */
-    setDraftFlusher(flush: ((request: WindowDraftRequest) => void) | null): void;
-    /**
-     * The guard of the window is deciding: a half-typed name of a group > 1 stays in its field until the answer
-     * (FR-98); `releaseDrafts` after a "Cancel". Optional for the guard, which calls them when present.
-     */
-    holdDrafts(): void;
-    releaseDrafts(): void;
-  };
+  unsavedWork: SessionUnsavedWork;
+}
+
+export interface SessionUnsavedWork extends UnsavedWork {
+  /** The latest failure of create / rename / delete or of a waited reversal: a new object each time, null before the first. */
+  operationError(): Error | null;
+  /**
+   * The contracts view hands over how to put the half-typed name or channel of a queue message into the
+   * document (FR-98): the window is going away. null when the view is gone. The editor cannot import the
+   * contracts feature statically (NFR-07), so the view brings it.
+   */
+  setDraftFlusher(flush: ((request: WindowDraftRequest) => void) | null): void;
+  /**
+   * The guard of the window is deciding: a half-typed name of a group > 1 stays in its field until the answer
+   * (FR-98); `releaseDrafts` after a "Cancel". Optional for the guard, which calls them when present.
+   */
+  holdDrafts(): void;
+  releaseDrafts(): void;
 }
 
 export interface ProjectSession extends ProjectSessionCommands {
@@ -206,4 +218,32 @@ export interface WayOut {
   to?: string;
   /** It was called off after it was chosen. */
   off?(): boolean;
+}
+
+export interface PostponedWayOut extends WayOut {
+  failed: number;
+  run(): void;
+}
+
+export interface PressedOperation {
+  presses: number;
+  failures: number;
+}
+
+export interface OpenHold {
+  newer?: (closing?: true) => void;
+}
+
+export interface HandedNodes {
+  key: number;
+  nodes: LaterNode[];
+}
+
+export interface CaughtError {
+  error: unknown;
+}
+
+export interface OperationOptions extends Pick<WayOut, 'to' | 'off'> {
+  again?: () => void;
+  postpones?: 'create';
 }

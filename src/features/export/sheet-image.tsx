@@ -4,7 +4,11 @@ import { createRoot } from 'react-dom/client';
 import { Canvas, sheetBounds } from '../../canvas';
 import type { SheetRect } from '../../common/types/canvas/geometry';
 import type { SheetJob, SheetRenderer } from '../../common/types/features/export/export-files';
-import type { SheetPaneSize, SheetFrame } from '../../common/types/features/export/sheet-image';
+import type {
+  SheetPaneSize,
+  SheetFrame,
+  ExportSheetProps,
+} from '../../common/types/features/export/sheet-image';
 import { createEditorStore, EditorProvider } from '../../editor';
 import { exportElementToPng, exportElementToSvg } from '../../export/image';
 import { i18n, I18nextProvider } from '../../i18n';
@@ -107,16 +111,7 @@ function drawnBox(sheet: HTMLElement): SheetRect | null {
 }
 
 /** The sheet as the editor draws it, without anything the user works with: no selection, no controls. */
-function ExportSheet({
-  job,
-  frame,
-  onSettled,
-}: {
-  job: SheetJob;
-  /** A tight frame with its view; without it the pane is `paneSize` and the view is fitted to the nodes. */
-  frame?: SheetFrame;
-  onSettled: () => void;
-}) {
+function ExportSheet({ job, frame, onSettled }: ExportSheetProps) {
   const [store] = useState(() => createEditorStore(job.schema));
   const size = frame ?? paneSize(job);
 

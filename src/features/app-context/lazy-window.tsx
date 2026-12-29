@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from '../../i18n';
 import { Button } from '../../ui/components/button';
 import { Dialog } from '../../ui/components/dialog';
+import type { LazyWindowProps } from '../../common/types/features/app-context/lazy-window';
 
 /** The code that came: a later opening, on any screen, neither reads nor waits. */
 const loaded = new WeakMap<() => Promise<unknown>, unknown>();
@@ -25,21 +26,7 @@ const otherWindow = (layer: Element | null, retry: Element | null) =>
  * to the mouse and the keys; if it does not come, a small window stands there with "Try again" and "Close". Once
  * the code is here the window stays mounted, `open` or not, so it keeps what was chosen in it.
  */
-export function LazyWindow<M>({
-  open,
-  onClose,
-  title,
-  load,
-  children,
-}: {
-  open: boolean;
-  onClose(): void;
-  /** The title of the window: the window of the refusal carries it. */
-  title: string;
-  /** Reads the code. The same function on every render: what came is remembered by it. */
-  load(): Promise<M>;
-  children(code: M): ReactNode;
-}) {
+export function LazyWindow<M>({ open, onClose, title, load, children }: LazyWindowProps<M>) {
   const { t } = useTranslation();
   // `swap`: the window of the refusal gives the focus back before the window that came takes it.
   const [phase, setPhase] = useState<'idle' | 'failed' | 'retrying' | 'swap' | 'ready'>('idle');

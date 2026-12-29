@@ -11,3 +11,10 @@ export interface TitleBlockProps {
   /** The element itself, for whoever has to keep a node from under it. */
   ref?: Ref<HTMLDListElement>;
 }
+
+export interface StampCellProps {
+  label: string;
+  value: string;
+  testId: string;
+  className: string;
+}

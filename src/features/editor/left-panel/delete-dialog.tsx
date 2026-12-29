@@ -1,7 +1,7 @@
-import type { ProjectSchemaEntry } from '../../../common/types/model/schema/project-file';
 import { useTranslation } from '../../../i18n';
 import { Button } from '../../../ui/components/button';
 import { Dialog, DialogClose } from '../../../ui/components/dialog';
+import type { DeleteSchemaDialogProps } from '../../../common/types/features/editor/delete-dialog';
 
 /** Вопрос об удалении схемы; отдельно от списка: его открывают и вне его (SSD-835). */
 export function DeleteSchemaDialog({
@@ -9,15 +9,7 @@ export function DeleteSchemaDialog({
   schema,
   onConfirm,
   onClose,
-}: {
-  /** Список, в котором вопрос называет место схемы: «N из M». */
-  schemas: readonly ProjectSchemaEntry[];
-  /** О какой схеме спрашивают; null - вопрос закрыт. */
-  schema: ProjectSchemaEntry | null;
-  onConfirm(schema: ProjectSchemaEntry): void;
-  /** После любого ответа, после `onConfirm`. */
-  onClose(): void;
-}) {
+}: DeleteSchemaDialogProps) {
   const { t } = useTranslation();
 
   return (

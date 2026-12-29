@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type {
   EditorScreenProps,
   ProjectRead,
+  LoadedEditorScreenProps,
 } from '../../../common/types/features/editor/editor-screen';
-import type { Project } from '../../../common/types/storage/project';
 import { useTranslation } from '../../../i18n';
 import { openProject } from '../../../storage/projects';
 import { projectErrorText, useAppContext, useHeldKeyGuard } from '../../app-context';
@@ -82,7 +82,7 @@ export function EditorScreen({ dir, onBack }: EditorScreenProps) {
 }
 
 /** Assembles the panels, the sheet, the editor core and the saving around one project. */
-function LoadedEditorScreen({ project: initial, onBack }: { project: Project; onBack(): void }) {
+function LoadedEditorScreen({ project: initial, onBack }: LoadedEditorScreenProps) {
   const { t } = useTranslation();
   const { storage, settings, updateSettings, setUnsavedWork, openSettings } = useAppContext();
 

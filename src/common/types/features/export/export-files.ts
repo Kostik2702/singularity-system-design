@@ -61,3 +61,18 @@ export interface ExportItem {
   schema: SchemaFile;
   index: number;
 }
+
+export interface ExportContractsFailure {
+  reason: ContractsReadFailure;
+  schemaName: string;
+}
+
+export interface ExportTextFile {
+  name: string;
+  text: string;
+}
+
+export interface ExportPictureFile {
+  name: string;
+  write(path: string): Promise<void>;
+}

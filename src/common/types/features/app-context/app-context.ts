@@ -1,7 +1,17 @@
+import type { SaveFailure } from '../../editor/persistence-writer';
 import type { StorageAdapter } from '../../storage/adapter';
 import type { Settings, SettingsWarning } from '../../storage/settings';
 
-export type SaveSettingsResult = { ok: true } | { ok: false; error: unknown };
+export type SaveSettingsResult = SaveSettingsSuccess | SaveSettingsFailure;
+
+export interface SaveSettingsSuccess {
+  ok: true;
+}
+
+export interface SaveSettingsFailure {
+  ok: false;
+  error: unknown;
+}
 
 export interface AppPlatform {
   kind: 'tauri' | 'web';
@@ -24,7 +34,7 @@ export interface UnsavedWork {
    * What a question says of the failed write: the error whose reason it shows, and whether the contracts alone
    * failed. Null without an error. Optional: without it the question speaks of the schema and of `lastError`.
    */
-  failure?(): { error: Error; contracts: boolean } | null;
+  failure?(): SaveFailure | null;
   /**
    * True while the contracts file of a linked step is on disk and the schema file is not (С-27): the guard then
    * never offers "Don't save". During a save it may be true for a moment: an answer is checked after the save
@@ -40,7 +50,7 @@ export interface UnsavedWork {
    * saving under way goes on, its repeats included. `done` resolves when it has ended and never rejects; null
    * when no write runs. Optional, as `onWritesEnd`: work that does not write by itself declares neither.
    */
-  holdWrites?(): { done: Promise<void> | null; release(): void };
+  holdWrites?(): WriteHold;
   /**
    * Calls `listener` each time a saving has ended, so that an open question can say what is on disk now.
    * Returns the unsubscribe function.
@@ -67,6 +77,11 @@ export interface UnsavedWork {
   holdDrafts?(): void;
   /** Lets the drafts go after a "Cancel" (or a failed close); not called when the window goes. */
   releaseDrafts?(): void;
+}
+
+export interface WriteHold {
+  done: Promise<void> | null;
+  release(): void;
 }
 
 /** Built by src/app; screens only read it. */

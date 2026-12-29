@@ -1,4 +1,7 @@
-import type { TitleBlockProps } from '../../common/types/features/sheet-stamp/title-block';
+import type {
+  TitleBlockProps,
+  StampCellProps,
+} from '../../common/types/features/sheet-stamp/title-block';
 import { formatDate, useTranslation } from '../../i18n';
 
 /** Width of the stamp in px: the `w-80` of `TitleBlock`. */
@@ -11,17 +14,7 @@ export function formatModified(iso: string, language: string): string {
   return formatDate(iso, language, 'long', '—');
 }
 
-function Cell({
-  label,
-  value,
-  testId,
-  className,
-}: {
-  label: string;
-  value: string;
-  testId: string;
-  className: string;
-}) {
+function Cell({ label, value, testId, className }: StampCellProps) {
   return (
     <div className={`min-w-0 border-border px-2.5 py-1.5 ${className}`}>
       <dt className="text-key text-faint">{label}</dt>

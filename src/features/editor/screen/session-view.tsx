@@ -8,7 +8,6 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type ReactNode,
 } from 'react';
 import {
   acceptsNodeDrag,
@@ -21,7 +20,6 @@ import {
 import type { Viewport } from '../../../common/types/canvas/canvas-api';
 import type { EditorState } from '../../../common/types/editor/store';
 import type { ContractsEntryBlocked } from '../../../common/types/features/editor/contracts-entry';
-import type { Session } from '../../../common/types/features/editor/project-session';
 import type {
   SessionViewProps,
   SessionHost,
@@ -29,6 +27,7 @@ import type {
   EditorView,
   InspectorPaneProps,
   SchemaBranchProps,
+  MaybeSessionViewProps,
 } from '../../../common/types/features/editor/session-view';
 import type { ContractSelection } from '../../../common/types/model/contracts/selection';
 import { EditorProvider, useEditor } from '../../../editor';
@@ -48,6 +47,7 @@ import { somethingBegun } from './project-session';
 import { useEditorShortcuts } from './shortcuts';
 import { useReversalGate, useSessionCommands } from './use-session-commands';
 import { ViewBoundary } from './view-boundary';
+import type { Announcement } from '../../../common/types/features/contracts/announcer';
 
 // The code of the contracts view (frame, strings, view itself) is loaded at the first entry (FR-125).
 const ContractsBranch = lazy(() =>
@@ -58,11 +58,7 @@ const ContractsBranch = lazy(() =>
  * The editor. The key makes every opening start from a clean subtree; the left column and the wish to export stand
  * above it, so what is begun there outlives a change of the schema (SSD-924). `children`: shown with no schema open.
  */
-export function SessionView({
-  session,
-  children,
-  ...props
-}: Omit<SessionViewProps, 'session'> & { session: Session | null; children?: ReactNode }) {
+export function SessionView({ session, children, ...props }: MaybeSessionViewProps) {
   const { model } = props;
   const { holdOpen } = model;
   const addRef = useRef<((type: string) => void) | null>(null);
@@ -389,7 +385,7 @@ function SchemaBranch({
   const canRedo = useEditor((state) => state.canRedo);
   const canvas = useCanvasApi();
   const saveState = useSyncExternalStore(persistence.subscribe, () => persistence.status);
-  const [announcement, setAnnouncement] = useState<{ id: number; text: string } | null>(null);
+  const [announcement, setAnnouncement] = useState<Pick<Announcement, 'id' | 'text'> | null>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const stampRef = useRef<HTMLDListElement>(null);
   const measureCorner = useClearPlacement(sheetRef, stampRef);

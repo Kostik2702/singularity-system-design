@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { isOverlayOpen } from '../../../canvas';
 import type { EditorSession } from '../../../common/types/features/editor/editor-session';
-import type { SavedApartSchema } from '../../../common/types/features/editor/saved-apart';
-import type { Project } from '../../../common/types/storage/project';
+import type {
+  SavedApartSchema,
+  SavedApartWindowProps,
+  AskedSavedApartSchema,
+} from '../../../common/types/features/editor/saved-apart';
 import { useTranslation } from '../../../i18n';
 import { Button } from '../../../ui/components/button';
 import { Dialog } from '../../../ui/components/dialog';
@@ -40,21 +43,11 @@ function hindered(model: EditorSession, id: string): boolean {
  * The window "Diagram saved separately" for the oldest schema of `returned`, one at a time (FR-11), and the delete
  * question that its "Delete diagram" asks (FR-18).
  */
-export function SavedApartWindow({
-  model,
-  lacksContracts,
-}: {
-  model: EditorSession;
-  lacksContracts(
-    storage: ReturnType<typeof useAppContext>['storage'],
-    project: Project,
-    id: string,
-  ): Promise<boolean>;
-}) {
+export function SavedApartWindow({ model, lacksContracts }: SavedApartWindowProps) {
   const { t } = useTranslation();
   const { storage } = useAppContext();
   const [shown, setShown] = useState<SavedApartSchema | null>(null);
-  const [asking, setAsking] = useState<(SavedApartSchema & { open: boolean }) | null>(null);
+  const [asking, setAsking] = useState<AskedSavedApartSchema | null>(null);
   const latest = useRef(model);
 
   useEffect(() => {

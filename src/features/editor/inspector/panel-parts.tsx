@@ -1,18 +1,22 @@
 import { createContext, useContext } from 'react';
-import type { InspectorSchema } from '../../../common/types/features/editor/inspector-view';
-import type { OtherProperty } from '../../../common/types/features/editor/other-properties';
-import type { EditorSelection } from '../../../common/types/editor/editor-selection';
 import { useTranslation } from '../../../i18n';
 import { getNodeType } from '../../../model/registry';
 import { Button } from '../../../ui/components/button';
 import { Icon } from '../../../ui/components/icon';
 import { ListItem } from '../../../ui/components/list-item';
 import { TypeTile } from '../../../ui/components/type-tile';
+import type {
+  OtherPropertiesProps,
+  PanelFooterProps,
+  NodeIconProps,
+  PanelHeaderProps,
+  EdgeEndButtonProps,
+} from '../../../common/types/features/editor/panel-parts';
 
 /** The id of the node or edge the panel shows: it is not printed, the heading keeps it in `title`. */
 export const PanelIdContext = createContext<string | undefined>(undefined);
 
-export function OtherProperties({ items }: { items: readonly OtherProperty[] }) {
+export function OtherProperties({ items }: OtherPropertiesProps) {
   const { t } = useTranslation();
 
   if (items.length === 0) {
@@ -47,15 +51,7 @@ export function OtherProperties({ items }: { items: readonly OtherProperty[] }) 
   );
 }
 
-export function Footer({
-  id,
-  deleteLabel,
-  onDelete,
-}: {
-  id: string;
-  deleteLabel: string;
-  onDelete(): void;
-}) {
+export function Footer({ id, deleteLabel, onDelete }: PanelFooterProps) {
   return (
     <>
       <div className="flex-1" />
@@ -71,21 +67,13 @@ export function Footer({
   );
 }
 
-export function NodeIcon({ typeKey }: { typeKey: string }) {
+export function NodeIcon({ typeKey }: NodeIconProps) {
   const { icon, colorToken } = getNodeType(typeKey);
 
   return <TypeTile colorToken={colorToken} icon={icon} size="md" />;
 }
 
-export function Header({
-  icon,
-  title,
-  caption,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  caption: string;
-}) {
+export function Header({ icon, title, caption }: PanelHeaderProps) {
   const id = useContext(PanelIdContext);
 
   return (
@@ -101,19 +89,7 @@ export function Header({
   );
 }
 
-export function EndButton({
-  label,
-  testId,
-  schema,
-  nodeId,
-  onSelect,
-}: {
-  label: string;
-  testId: string;
-  schema: InspectorSchema;
-  nodeId: string;
-  onSelect(selection: EditorSelection): void;
-}) {
+export function EndButton({ label, testId, schema, nodeId, onSelect }: EdgeEndButtonProps) {
   const node = schema.nodes.find((n) => n.id === nodeId);
 
   return (

@@ -50,9 +50,6 @@ const TYPES_STAY = [
   'src/common/**',
 ];
 
-/** Code files where anonymous object types are banned already. */
-const NAMED_ONLY = ['src/editor/core/commands.ts'];
-
 /** `declare module` and `declare global` extend the types of others: they stay where they are. */
 const noDeclarations = {
   selector:
@@ -107,11 +104,6 @@ const onlyConstants = [
     selector: 'ImportDeclaration[importKind!="type"]',
     message: 'src/common/constants takes no code: write `import type`.',
   },
-];
-
-/** Type files where every variant has a name already (SSD-993); the next tickets widen it to the folder. */
-const NAMED_TYPES = [
-  'src/common/types/editor/{contract-commands,editor-command,editor-selection,schema-commands}.ts',
 ];
 
 export default tseslint.config(
@@ -202,18 +194,10 @@ export default tseslint.config(
   {
     files: ['src/**/*.{ts,tsx}'],
     ignores: TYPES_STAY,
-    rules: { 'no-restricted-syntax': ['error', noDeclarations] },
-  },
-  {
-    files: NAMED_ONLY,
     rules: { 'no-restricted-syntax': ['error', noDeclarations, noAnonymousInCode] },
   },
   {
     files: ['src/common/types/**'],
-    rules: { 'no-restricted-syntax': ['error', ...declarationsOnly] },
-  },
-  {
-    files: NAMED_TYPES,
     rules: { 'no-restricted-syntax': ['error', noAnonymousInTypes, ...declarationsOnly] },
   },
   {

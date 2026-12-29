@@ -5,3 +5,7 @@ export interface ViewBoundaryProps {
   onError(error: unknown): void;
   children: ReactNode;
 }
+
+export interface ViewBoundaryState {
+  failed: boolean;
+}

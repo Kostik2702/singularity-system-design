@@ -1,21 +1,9 @@
-import type { NoSessionKind } from '../../../common/types/features/editor/no-session';
+import type { NoSessionProps } from '../../../common/types/features/editor/no-session';
 import { useTranslation } from '../../../i18n';
 import { Button } from '../../../ui/components/button';
 
 /** The centre when there is no sheet: loading, a project that could not be read, no diagrams, or nothing chosen. */
-export function NoSession({
-  kind,
-  target = 'schema',
-  onCreateFirst,
-  onBack,
-}: {
-  kind: NoSessionKind;
-  /** What `loading` waits for: the project read from the disk, or a schema inside the open project. */
-  target?: 'project' | 'schema';
-  /** Only the `empty` kind has the button. */
-  onCreateFirst?: () => void;
-  onBack(): void;
-}) {
+export function NoSession({ kind, target = 'schema', onCreateFirst, onBack }: NoSessionProps) {
   const { t } = useTranslation();
 
   return (

@@ -5,6 +5,12 @@ import { useTranslation } from '../../../i18n';
 import { Input } from '../../../ui/components/input';
 import { Textarea } from '../../../ui/components/textarea';
 import { useBlurOnOverlayOpen, useOverlayOpen } from './use-overlay-open';
+import type {
+  InspectorTextFieldProps,
+  InspectorAreaFieldProps,
+  InspectorTypeFieldsProps,
+} from '../../../common/types/features/editor/inspector-fields';
+import type { NodeTypeDef } from '../../../common/types/model/registry';
 
 /**
  * Модель обрезает пробелы по краям при каждой правке, поэтому поле, целиком управляемое значением
@@ -26,14 +32,7 @@ export function TextField({
   onCommit,
   testId,
   allowEmpty = true,
-}: {
-  label: string;
-  value: string;
-  onCommit(value: string): void;
-  testId?: string;
-  /** false: пустую строку не отправлять (название узла обязательно). */
-  allowEmpty?: boolean;
-}) {
+}: InspectorTextFieldProps) {
   const draft = useDraft(value);
   const overlayOpen = useOverlayOpen();
   const ref = useBlurOnOverlayOpen<HTMLInputElement>();
@@ -57,17 +56,7 @@ export function TextField({
   );
 }
 
-export function AreaField({
-  label,
-  value,
-  onCommit,
-  testId,
-}: {
-  label: string;
-  value: string;
-  onCommit(value: string): void;
-  testId: string;
-}) {
+export function AreaField({ label, value, onCommit, testId }: InspectorAreaFieldProps) {
   const draft = useDraft(value);
   const overlayOpen = useOverlayOpen();
   const ref = useBlurOnOverlayOpen<HTMLTextAreaElement>();
@@ -89,7 +78,7 @@ export function AreaField({
 }
 
 export function typeOptions(
-  defs: readonly { key: string; label: string }[],
+  defs: readonly Pick<NodeTypeDef, 'key' | 'label'>[],
   current: string,
 ): SelectOption[] {
   const options = defs.map((d) => ({ value: d.key, label: d.label }));
@@ -108,15 +97,7 @@ function readProp(props: SchemaNode['props'], key: string): string {
   return typeof value === 'string' ? value : '';
 }
 
-export function TypeFields({
-  fields,
-  props,
-  onChange,
-}: {
-  fields: readonly { key: string; labelKey: string }[];
-  props: SchemaNode['props'];
-  onChange(props: Record<string, unknown>): void;
-}) {
+export function TypeFields({ fields, props, onChange }: InspectorTypeFieldsProps) {
   const { t } = useTranslation();
 
   return (

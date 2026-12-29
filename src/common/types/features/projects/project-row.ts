@@ -6,3 +6,12 @@ export interface ProjectRowProps {
   repeated: ReadonlySet<string>;
   onOpen(project: Project): void;
 }
+
+export interface FolderNameProps {
+  name: string;
+}
+
+export interface FolderNameParts {
+  head: string;
+  tail: string;
+}

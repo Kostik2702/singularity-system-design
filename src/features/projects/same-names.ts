@@ -1,3 +1,5 @@
+import type { FolderNameParts } from '../../common/types/features/projects/project-row';
+
 /**
  * Two names look the same to a person when they differ only in case or in edge spaces
  * ("Shop" and "shop "), so the comparison ignores both.
@@ -41,7 +43,7 @@ const FOLDER_TAIL_LENGTH = 8;
 export function splitFolderName(
   name: string,
   tailLength: number = FOLDER_TAIL_LENGTH,
-): { head: string; tail: string } {
+): FolderNameParts {
   const chars = Array.from(name);
   const cut = Math.max(0, chars.length - tailLength);
 

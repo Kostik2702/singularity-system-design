@@ -1,13 +1,4 @@
 import { useId } from 'react';
-import type { ContractsEntryBlocked } from '../../../common/types/features/editor/contracts-entry';
-import type {
-  InspectorEntry,
-  InspectorSchema,
-} from '../../../common/types/features/editor/inspector-view';
-import type { ContractSelection } from '../../../common/types/model/contracts/selection';
-import type { EdgePatch } from '../../../common/types/model/operation-args';
-import type { SchemaEdge } from '../../../common/types/model/schema/schema';
-import type { EditorSelection } from '../../../common/types/editor/editor-selection';
 import { useTranslation } from '../../../i18n';
 import { EDGE_TYPES, getEdgeType } from '../../../model/registry';
 import { Button } from '../../../ui/components/button';
@@ -17,6 +8,7 @@ import { ContractsEntry } from './contracts-entry';
 import { AreaField, TextField, TypeFields, typeOptions } from './fields';
 import { otherEdgeProperties } from './other-properties';
 import { EndButton, Footer, Header, OtherProperties } from './panel-parts';
+import type { EdgePanelProps } from '../../../common/types/features/editor/edge-panel';
 
 export function EdgePanel({
   schema,
@@ -30,21 +22,7 @@ export function EdgePanel({
   entry,
   blocked,
   onOpenContracts,
-}: {
-  schema: InspectorSchema;
-  edge: SchemaEdge;
-  onUpdateEdge(id: string, patch: EdgePatch): void;
-  onDelete(selection: EditorSelection): void;
-  onSelect(selection: EditorSelection): void;
-  onResetBends?(id: string): void;
-  /** Undefined: the step is done; a promise: the contracts are being read (`reversePending` tells the panel). */
-  onReverseEdge?(id: string): Promise<void> | undefined;
-  /** A reversal of any edge waits for the contracts: the button is busy and does nothing, on this edge too. */
-  reversePending?: boolean;
-  entry?: InspectorEntry;
-  blocked?: ContractsEntryBlocked;
-  onOpenContracts?(selection: ContractSelection): void;
-}) {
+}: EdgePanelProps) {
   const { t } = useTranslation();
   const def = getEdgeType(edge.type);
   const loop = edge.from.node === edge.to.node;

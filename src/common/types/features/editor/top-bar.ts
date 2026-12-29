@@ -20,10 +20,12 @@ export interface TopBarSchemaProps {
 
 export type TopBarSchemaAbsent = { [K in keyof TopBarSchemaProps]?: undefined };
 
-export type TopBarProps = {
+export type TopBarProps = TopBarProjectProps & (TopBarSchemaProps | TopBarSchemaAbsent);
+
+export interface TopBarProjectProps {
   /** Пустая строка, пока имя проекта неизвестно (проект читается или не прочитался). */
   projectName: string;
   onOpenSettings(): void;
   /** Название проекта ведёт к списку проектов. */
   onBack(): void;
-} & (TopBarSchemaProps | TopBarSchemaAbsent);
+}

@@ -9,7 +9,10 @@ import {
   type ReactNode,
 } from 'react';
 import type { ContractsFrameParts } from '../../../common/types/features/contracts/contracts-screen';
-import type { ContractsBranchProps } from '../../../common/types/features/editor/contracts-branch';
+import type {
+  ContractsBranchProps,
+  ContractsBranchFrameProps,
+} from '../../../common/types/features/editor/contracts-branch';
 import type { ContractSelection } from '../../../common/types/model/contracts/selection';
 import { scopeIn, useEditor } from '../../../editor';
 import { CONTRACTS_NS, useTranslation } from '../../../i18n';
@@ -22,6 +25,7 @@ import { edgesLabel } from './edges-label';
 import { ExportHost } from './export-host';
 import { FrameAlerts } from './frame-alerts';
 import { useEditorShortcuts } from './shortcuts';
+import type { Announcement } from '../../../common/types/features/contracts/announcer';
 
 // The one place where the editor takes the contracts feature: by `import()` only (FR-125, NFR-07).
 const ContractsScreen = lazy(() =>
@@ -101,7 +105,7 @@ export function ContractsBranch(props: ContractsBranchProps) {
   );
   // FR-5: undo and redo of this view are told to the reader by the screen, which owns the status line
   const { t: tStep } = useTranslation();
-  const [step, setStep] = useState<{ id: number; text: string } | null>(null);
+  const [step, setStep] = useState<Pick<Announcement, 'id' | 'text'> | null>(null);
   const onStep = useCallback(
     (kind: 'undo' | 'redo', edgeIds: readonly string[]) => {
       const edge = edgesLabel(store.getState().schema, edgeIds);
@@ -166,10 +170,7 @@ function ContractsFrame({
   exportOpen = false,
   onExportOpen,
   onStep,
-}: ContractsBranchProps & {
-  parts: ContractsFrameParts;
-  onStep(kind: 'undo' | 'redo', edgeIds: readonly string[]): void;
-}) {
+}: ContractsBranchFrameProps) {
   const { t } = useTranslation();
   const { openSettings } = useAppContext();
   const { project, busy } = model;

@@ -6,7 +6,6 @@ import type {
   ProjectSessionOptions,
   ProjectSession,
   ProjectSessionCallbacks,
-  WayOut,
   SchemaOperationResult,
   LaterNode,
   ReversalEnd,
@@ -15,6 +14,12 @@ import type {
   LeaveQuestion,
   WindowDraftRequest,
   ProjectSessionCommands,
+  PostponedWayOut,
+  CaughtError,
+  OperationOptions,
+  PressedOperation,
+  OpenHold,
+  HandedNodes,
 } from '../../../common/types/features/editor/project-session';
 import type { EditorNotice } from '../../../common/types/features/editor/screen-notices';
 import type { SchemaFile } from '../../../common/types/model/schema/schema';
@@ -32,6 +37,7 @@ import {
 import { ProjectOpError } from './errors';
 import { createProjectWriteQueue } from './project-write-queue';
 import { createLazySessionContracts } from './lazy-session-contracts';
+import type { ProjectSchemaEntry } from '../../../common/types/model/schema/project-file';
 
 /**
  * The bar of the lost open schema stands: with autosave on and unsaved edits it does not, the write brings the
@@ -407,12 +413,12 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
    * The way out clicked while an operation ran: it goes after it and what was confirmed, unless a renaming or a
    * deletion failed since it was chosen (`failed`: `failures` at that moment).
    */
-  let postponed: (WayOut & { failed: number; run(): void }) | null = null;
+  let postponed: PostponedWayOut | null = null;
   /**
    * Set while the running operation is one a press began. The click of that press was chosen at the press, so
    * before a failure that came in between (SSD-382).
    */
-  let begunByPress: { presses: number; failures: number } | null = null;
+  let begunByPress: PressedOperation | null = null;
   /** The answer to the question, waiting for the end of what runs and was confirmed (SSD-949, G-24). */
   let answeredLater: (() => void) | null = null;
   /** The running operation is a create / rename, so it may hold its end for a release of the pointer. */
@@ -422,7 +428,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
   /** The chosen schema that is on its way: the same one is not chosen twice (G-32). */
   let heading: string | null = null;
   /** The deletions confirmed and not ended yet, one entry each. */
-  const deleting = new Set<{ id: string }>();
+  const deleting = new Set<Pick<ProjectSchemaEntry, 'id'>>();
   /** The schema that the way out under way opens: nothing calls it off but its own end. */
   let beingOpened: string | null = null;
   /**
@@ -484,7 +490,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
   /** The user has worked on the open schema since the running operation was asked for (SSD-876, SSD-878). */
   const worked = () => kept || editedSince();
   /** The holders of `holdOpen`. */
-  const over = new Set<{ newer?: (closing?: true) => void }>();
+  const over = new Set<OpenHold>();
   const supersede = (closing?: true) => {
     for (const held of [...over]) {
       held.newer?.(closing);
@@ -534,7 +540,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
   let waiting: LaterNode[] = [];
   const takesLater = () => state.busy && takesNodes && !worked();
   /** The kept types, given to the session that is open once it is decided which one that is. */
-  let handed: { key: number; nodes: LaterNode[] } | null = null;
+  let handed: HandedNodes | null = null;
   const hand = () => {
     if (state.session !== null) {
       handed = { key: state.session.key, nodes: waiting.splice(0) };
@@ -1096,7 +1102,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     }
 
     const running = task();
-    let thrown: { error: unknown } | null = null;
+    let thrown: CaughtError | null = null;
     // Settles also when the task failed; the failure is reported by the task itself (a notice).
     const ended = (async () => {
       try {
@@ -1158,7 +1164,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     await ended;
 
     if (thrown !== null) {
-      throw (thrown as { error: unknown }).error;
+      throw (thrown as CaughtError).error;
     }
   };
 
@@ -1263,12 +1269,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
    */
   const depart = <T = void>(
     go: (discard: boolean) => Promise<T> | T,
-    {
-      again,
-      postpones,
-      to,
-      off,
-    }: { again?: () => void; postpones?: 'create' } & Pick<WayOut, 'to' | 'off'> = {},
+    { again, postpones, to, off }: OperationOptions = {},
   ): Promise<T | null> =>
     new Promise((resolve, reject) => {
       const heads = (target: string | undefined) => {
@@ -1366,7 +1367,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
           };
 
           const answered = () => {
-            let way: WayOut & { failed: number } = { go, to, off, failed: failedBefore };
+            let way: Omit<PostponedWayOut, 'run'> = { go, to, off, failed: failedBefore };
 
             // a creation is confirmed itself: no way out takes its place, and no failure stops it
             if (!postpones) {

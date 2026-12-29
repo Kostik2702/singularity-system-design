@@ -6,13 +6,10 @@ import type {
   AsideCopy,
   SessionContracts,
   MadeCopy,
+  SeenWriteFailure,
 } from '../../../common/types/features/editor/session-contracts';
 import type { ContractsFile } from '../../../common/types/model/contracts/contracts-file';
-import type {
-  ContractsWriteFailure,
-  ContractsBase,
-  ContractsSeen,
-} from '../../../common/types/storage/contracts';
+import type { ContractsBase, ContractsSeen } from '../../../common/types/storage/contracts';
 import type { Project, ProjectResult } from '../../../common/types/storage/project';
 import '../../../editor/core/contract-commands';
 import {
@@ -303,7 +300,7 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
 
     try {
       // the queue hands back a plain `ProjectResult`: what the write knows beyond the error is kept here
-      const seen: { failure?: ContractsWriteFailure } = {};
+      const seen: SeenWriteFailure = {};
       const result = await queue.change(
         async (current) => {
           const outcome = await setAsideContracts(storage, current, schemaId, {
@@ -453,7 +450,7 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
 
     // of this call only: left in `base`, `keep` would keep a later edit off the disk
     const from: ContractsBase = keep ? { kind: 'unsure', keep } : base;
-    const seen: { failure?: ContractsWriteFailure } = {};
+    const seen: SeenWriteFailure = {};
     const result = await queue.change(
       async (current) => {
         const outcome = await saveContracts(storage, current, schemaId, doc, from, {

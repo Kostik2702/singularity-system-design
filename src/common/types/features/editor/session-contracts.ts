@@ -1,7 +1,8 @@
+import type { ContractsStartOverResult } from '../contracts/contracts-screen';
 import type { ContractsPhase, EditorStore } from '../../editor/store';
 import type { ContractsFile } from '../../model/contracts/contracts-file';
 import type { StorageAdapter } from '../../storage/adapter';
-import type { AsideMarks } from '../../storage/contracts';
+import type { AsideMarks, ContractsWriteFailure } from '../../storage/contracts';
 import type { ProjectError, ProjectResult } from '../../storage/project';
 import type { ProjectWriteQueue } from './project-write-queue';
 
@@ -32,7 +33,7 @@ export interface SessionContracts {
    * failed, the disk is already changed (the empty file and the copy lie there): the start counts as done and
    * the stamp is made by the next write of the project.
    */
-  startOver(refused?: (error: ProjectError) => void): Promise<{ copy: string | null } | null>;
+  startOver(refused?: (error: ProjectError) => void): Promise<ContractsStartOverResult | null>;
   /**
    * The document of the store when it is `ready` (with unsaved edits, as the schema), else a read around the
    * store. A file that is not usable is an error with its path: `corrupt`, `newer_version`, `io`,
@@ -55,10 +56,14 @@ export interface SessionContracts {
 }
 
 /** A copy that is to be named: its path and what is said of it. */
-export type AsideCopy = AsideMarks & { path: string };
+export interface AsideCopy extends AsideMarks {
+  path: string;
+}
 
 /** What a call tells of the copy it made, if it made one. */
-export type MadeCopy = AsideMarks & { aside: string | null };
+export interface MadeCopy extends AsideMarks {
+  aside: string | null;
+}
 
 export interface SessionContractsOptions {
   storage: StorageAdapter;
@@ -91,5 +96,9 @@ export interface SessionContractsParts {
     doc: ContractsFile,
     untouched?: true,
     keep?: true,
-  ) => Promise<{ schemaLost?: true } | void>;
+  ) => Promise<Pick<ProjectError, 'schemaLost'> | void>;
+}
+
+export interface SeenWriteFailure {
+  failure?: ContractsWriteFailure;
 }

@@ -12,12 +12,7 @@ import {
 } from 'react';
 import { useBeyondLimit } from '../../../canvas';
 import type { EditorStore } from '../../../common/types/editor/store';
-import type { EditorSession } from '../../../common/types/features/editor/editor-session';
-import type { Session } from '../../../common/types/features/editor/project-session';
-import type {
-  OpeningRemoval,
-  EditorNotice as ScreenNotice,
-} from '../../../common/types/features/editor/screen-notices';
+import type { EditorNotice as ScreenNotice } from '../../../common/types/features/editor/screen-notices';
 import type { SharedSchemaFile } from '../../../common/types/storage/project';
 import { useTranslation } from '../../../i18n';
 import { Notice } from '../../../ui/components/notice';
@@ -25,6 +20,17 @@ import { errorReason } from '../../app-context';
 import { screenOf } from '../left-panel';
 import { AlertBar } from './alert-bar';
 import { noticeText, saveErrorText } from './errors';
+import type {
+  WarningBarProps,
+  SharedFilesContextValue,
+  SharedFilesProviderProps,
+  StoreBarProps,
+  OpeningBar,
+  OpeningBarsProps,
+  ProjectBarsProps,
+  NoticeBarProps,
+  FrameAlertsProps,
+} from '../../../common/types/features/editor/frame-alerts';
 
 /**
  * G-29: where the focus goes from a closed bar, the first of these on the screen: the row of the open schema, the
@@ -65,7 +71,7 @@ function useShowNewBar(bar: RefObject<HTMLDivElement | null>, message?: ScreenNo
  * 31.7vh, not a third: the edge then cuts a line of text more often, which shows that there is more (G-7). The
  * scroll padding keeps the focus ring of a close button that Tab scrolled to inside the box.
  */
-function BarArea({ children }: { children: ReactNode }) {
+function BarArea({ children }: Pick<WarningBarProps, 'children'>) {
   const box = useRef<HTMLDivElement>(null);
   // FR-6: the area goes to the start of the new bar, but not from under the focus (G-9). Not `scrollIntoView`:
   // that one moves the page too. The bars that are there from the start run their effect before React sets the
@@ -94,15 +100,7 @@ function BarArea({ children }: { children: ReactNode }) {
 }
 
 /** A warning bar. Gone with the focus inside it, closed or not, it hands the focus on. */
-export function WarningBar({
-  children,
-  actions,
-  onDismiss,
-}: {
-  children: ReactNode;
-  actions?: ReactNode;
-  onDismiss(): void;
-}) {
+export function WarningBar({ children, actions, onDismiss }: WarningBarProps) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
 
@@ -151,10 +149,7 @@ export function WarningBar({
 /** The bar of a lost schema, the last of `ProjectBars` (SSD-835): made above the views, shown in any of them. */
 export const LostSchemaBar = createContext<ReactNode>(null);
 
-const SharedFiles = createContext<{
-  files: readonly SharedSchemaFile[];
-  close(file: SharedSchemaFile): void;
-}>({
+const SharedFiles = createContext<SharedFilesContextValue>({
   files: [],
   close: () => {},
 });
@@ -163,13 +158,7 @@ const SharedFiles = createContext<{
  * Keeps what `openProject` told about shared schema files while the project is on the screen, whatever is open in
  * it: no other message replaces these bars, and a closed one does not come back (SSD-796).
  */
-export function SharedFilesProvider({
-  initial = [],
-  children,
-}: {
-  initial?: readonly SharedSchemaFile[];
-  children: ReactNode;
-}) {
+export function SharedFilesProvider({ initial = [], children }: SharedFilesProviderProps) {
   const [files, setFiles] = useState(initial);
   const close = (closed: SharedSchemaFile) =>
     setFiles((all) => all.filter((file) => file !== closed));
@@ -193,15 +182,7 @@ function SharedFileBars() {
 }
 
 /** A store lives from one opening of a schema to the next: a bar closed for it stays closed that long (SSD-910). */
-function StoreBar({
-  store,
-  closed,
-  children,
-}: {
-  store: EditorStore;
-  closed: WeakSet<EditorStore>;
-  children: ReactNode;
-}) {
+function StoreBar({ store, closed, children }: StoreBarProps) {
   const [, redraw] = useReducer((times: number) => times + 1, 0);
 
   if (closed.has(store)) {
@@ -221,12 +202,12 @@ function StoreBar({
 }
 
 /** What the opening of a schema left out, top to bottom: the loss of content above that of places (SSD-186). */
-const openingBars: readonly { kind: OpeningRemoval; closed: WeakSet<EditorStore> }[] = [
+const openingBars: readonly OpeningBar[] = [
   { kind: 'noteEdgesDropped', closed: new WeakSet() },
   { kind: 'orphanLayout', closed: new WeakSet() },
 ];
 
-function OpeningBars({ store, opened }: { store: EditorStore; opened: Session['opened'] }) {
+function OpeningBars({ store, opened }: OpeningBarsProps) {
   const { t } = useTranslation();
 
   return openingBars.map(({ kind, closed }) => {
@@ -242,7 +223,7 @@ function OpeningBars({ store, opened }: { store: EditorStore; opened: Session['o
 
 const closedLimitBars = new WeakSet<EditorStore>();
 
-function SheetLimitBar({ store }: { store: EditorStore }) {
+function SheetLimitBar({ store }: Pick<OpeningBarsProps, 'store'>) {
   const { t } = useTranslation();
   // the number, not the layout: drawn again only when the number changes
   const count = useBeyondLimit(store);
@@ -263,15 +244,7 @@ function SheetLimitBar({ store }: { store: EditorStore }) {
  * is a line here, top to bottom: shared file, links of Note, extra records, sheet limit, lost schema (SSD-835,
  * SSD-186, SSD-198); `children` stand last.
  */
-export function ProjectBars({
-  store,
-  opened,
-  children,
-}: {
-  store?: EditorStore;
-  opened?: Session['opened'];
-  children?: ReactNode;
-}) {
+export function ProjectBars({ store, opened, children }: ProjectBarsProps) {
   const lost = useContext(LostSchemaBar);
 
   return (
@@ -289,7 +262,7 @@ export function ProjectBars({
  * A notice of the screen that is a warning, not an error: the one-time message about the copy of the contracts file
  * (С-21) or about a kept file (SSD-790); a new one can take the place of the old.
  */
-export function NoticeBar({ notice, onDismiss }: { notice: ScreenNotice; onDismiss(): void }) {
+export function NoticeBar({ notice, onDismiss }: NoticeBarProps) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
 
@@ -313,7 +286,7 @@ export function NoticeBar({ notice, onDismiss }: { notice: ScreenNotice; onDismi
  * The bars above the centre, the same in both views: the yellow area, then the red bars, which do not scroll: the
  * notice of the screen and the failed write (С-04, С-05).
  */
-export function FrameAlerts({ model, session }: { model: EditorSession; session: Session }) {
+export function FrameAlerts({ model, session }: FrameAlertsProps) {
   const { t } = useTranslation();
   const { persistence } = session;
   const { notice, report } = model;

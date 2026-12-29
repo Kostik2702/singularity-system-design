@@ -12,6 +12,7 @@ import { isOverlayOpen } from '../../../canvas';
 import type {
   SchemaListProps,
   HeldSchemaRow,
+  SchemaNameEditorProps,
 } from '../../../common/types/features/editor/schema-list';
 import type { ProjectSchemaEntry } from '../../../common/types/model/schema/project-file';
 import { useTranslation } from '../../../i18n';
@@ -80,18 +81,7 @@ function NameEditor({
   onSubmit,
   onCancel,
   onLeaving,
-}: {
-  initial: string;
-  /** Потеря фокуса с этим названием ничего не сохраняет (переименование без правки). */
-  unchanged?: string;
-  /** Названия остальных схем: совпадение показывается предупреждением, сохранение не блокируется. */
-  otherNames: readonly string[];
-  /** `false` — не вышло: поле остаётся. При успехе его закрывает вызывающий. */
-  onSubmit(name: string): Promise<boolean>;
-  onCancel(): void;
-  /** The field lost the focus to a press and leaves at its release. */
-  onLeaving?(): void;
-}) {
+}: SchemaNameEditorProps) {
   const { t } = useTranslation();
   const [value, setValue] = useState(initial);
   const [invalid, setInvalid] = useState(false);

@@ -12,3 +12,7 @@ export interface EditorLayoutProps {
   /** The status bar and whatever hangs on the screen as a whole (dialogs). */
   bottom?: ReactNode;
 }
+
+export interface EditorFrameProps extends Pick<EditorLayoutProps, 'left'> {
+  children: ReactNode;
+}

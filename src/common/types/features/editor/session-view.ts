@@ -1,4 +1,4 @@
-import type { RefObject, ComponentProps } from 'react';
+import type { RefObject, ComponentProps, ReactNode } from 'react';
 import type { Inspector } from '../../../../features/editor/inspector';
 import type { Viewport } from '../../canvas/canvas-api';
 import type { EditorStore } from '../../editor/store';
@@ -25,7 +25,16 @@ export interface SessionHost {
 }
 
 /** Which of the two views of the open schema is shown (architecture 3.4); not a step of the history (FR-87). */
-export type EditorView = { kind: 'schema' } | { kind: 'contracts'; selection: ContractSelection };
+export type EditorView = SchemaEditorView | ContractsEditorView;
+
+export interface SchemaEditorView {
+  kind: 'schema';
+}
+
+export interface ContractsEditorView {
+  kind: 'contracts';
+  selection: ContractSelection;
+}
 
 export interface ViewSwitchState {
   view: EditorView;
@@ -40,12 +49,12 @@ export interface ViewSwitchState {
   returns: number;
 }
 
-export type InspectorPaneProps = Omit<
+export interface InspectorPaneProps extends Omit<
   ComponentProps<typeof Inspector>,
   'schema' | 'selection' | 'entry' | 'contractsBlocked'
-> & {
+> {
   store: EditorStore;
-};
+}
 
 export interface SchemaBranchProps extends SessionViewProps, SessionHost {
   /** False while the branch is only kept for one more task under the contracts view: its keys are not its own then. */
@@ -54,4 +63,9 @@ export interface SchemaBranchProps extends SessionViewProps, SessionHost {
   returns: number;
   onEnterContracts(selection: ContractSelection, viewport: Viewport): void;
   reversal: ReversalGate;
+}
+
+export interface MaybeSessionViewProps extends Omit<SessionViewProps, 'session'> {
+  session: Session | null;
+  children?: ReactNode;
 }
