@@ -4,7 +4,9 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.1.1] - 2026-12-29
+
+Second release. **Alpha:** expect rough edges; data formats and features may still change. The main change is contracts on connections.
 
 ### Added
 
@@ -42,7 +44,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - When another project takes the place of the open project's folder (sync, an archive, git), the app now writes, creates and deletes nothing in it and says why. Before, the first save replaced that project's `project.json`.
-- A node can be dragged from the palette onto the sheet in the app window on Windows and macOS. In 0.1.0 the window kept the drop for itself there, and only a click or Enter added a node.
+- A node can be dragged from the palette onto the sheet in the app window on Windows. In 0.1.0, judging by the sources, the window kept the drop for itself there, and only a click or Enter added a node. Not checked on real Windows.
 - A file or a link dropped into the window from outside opens nothing and changes nothing. Dragged text is inserted only into a text field.
 - When the page inside the app window crashed on Windows or Linux, the window could be left showing an error or nothing, with no way to close it. Now the app loads the page again, on the list of projects, and the window closes as usual. Edits that were not saved are lost. If a project was open when the page crashed (on macOS too), a message says so once and offers to open that project again; it does not open on its own. If the page cannot be loaded again, the window closes on the first request, without a question.
 - Saving, renaming or deleting a diagram no longer overwrites or removes the file of another diagram, when the files were swapped by hand or the project was changed by another window or program.
@@ -80,6 +82,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - After you choose another diagram, Enter no longer takes you back to the projects: the keyboard focus stays on the chosen diagram.
 - While the app is still opening, renaming or deleting a diagram, what you do next is no longer silently ignored: a name or a deletion you confirm, and another diagram or the way back to the projects you choose, are carried out right after it.
 - A node you are still dragging, or a connection you are still drawing, is no longer lost when you choose another diagram, go back to the projects, rename or delete another diagram, or create a new one from the keyboard: the sheet stays usable until you release the mouse button.
+
+### Known limitations
+
+- Windows and Linux builds have not been checked by hand.
+- The manual checklists for the desktop window are not completed. Contracts have been checked by automated tests in a browser, not accepted by hand in the app window.
+- Screen reader support is checked by roles and names in automated tests, not with a real screen reader.
+- The builds are not signed: macOS has an ad-hoc signature only (no Developer ID, no notarization) and Windows may show a SmartScreen message. See "First launch of an unsigned build" in the [README](README.md#first-launch-of-an-unsigned-build).
+- Data formats may change between versions.
 
 ## [0.1.0] - 2026-12-18
 
@@ -156,4 +166,5 @@ First release. **Alpha:** expect rough edges; data formats and features may stil
 - The builds are not signed: macOS has an ad-hoc signature only (no Developer ID, no notarization) and Windows may show a SmartScreen message. See "First launch of an unsigned build" in the [README](README.md#first-launch-of-an-unsigned-build).
 - Data formats may change between versions.
 
+[0.1.1]: https://github.com/Kostik2702/singularity-system-design/releases/tag/v0.1.1
 [0.1.0]: https://github.com/Kostik2702/singularity-system-design/releases/tag/v0.1.0

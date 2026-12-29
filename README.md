@@ -41,6 +41,20 @@ Every connection has a type: HTTP, WebSocket, gRPC, Async, Data or Generic. The 
 
 ![Choosing the type of a connection in the properties panel](docs/images/demo-link-types.gif)
 
+### Contracts on connections
+
+A selected connection has a "Contracts (N)" button that opens its contracts in place of the sheet.
+
+- Each of the six connection types has its own contract form, from an HTTP request with its responses to a gRPC call or a storage operation.
+- Contracts describe fields with types and nesting, examples and errors.
+- A queue message is shared by all connections of that queue that have the same channel and name. Select two Async connections through one queue to read the chain of messages from one side to the other.
+- Contracts are part of the Markdown spec and are kept next to the diagram in `schemas/<name>.contracts.json`.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/contracts-dark.png">
+  <img alt="The HTTP contract &quot;Send a message&quot; between Web Client and Load Balancer: POST /v1/messages, the request body fields with a nested attachment, and the responses 201, 400, 401 and 429" src="docs/images/contracts-light.png">
+</picture>
+
 ### Connection bends
 
 A connection can be given manual bends. Select it, then double-click the line to add a bend; drag a handle to move it, double-click it or press Delete / Backspace to remove it. With the keyboard: Tab moves between handles, the arrow keys move a bend by one grid step, Shift makes the step four times larger. "Reset bends" in the properties panel returns the automatic route. Bends are stored in the diagram file in sheet coordinates and do not move with the nodes; PNG and SVG exports draw them, the Markdown spec does not depend on them. The ids `__proto__`, `constructor` and `prototype` are reserved: a file that uses one as an id is not opened and is left unchanged.
@@ -57,7 +71,7 @@ Dark and light themes, or follow the system. The interface language is English, 
 
 Export the current diagram, or the whole project, as:
 
-- a Markdown spec for the implementer (nodes with types and descriptions, connections with directions);
+- a Markdown spec for the implementer (nodes with types and descriptions, connections with directions, contracts and queue messages);
 - a PNG image;
 - an SVG image.
 
