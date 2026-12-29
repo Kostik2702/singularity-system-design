@@ -4,12 +4,12 @@ import { EDGE_TYPES, getEdgeType } from '../../../model/registry';
 import { Button } from '../../../ui/components/button';
 import { Icon } from '../../../ui/components/icon';
 import { Select } from '../../../ui/components/select';
+import type { EdgePanelProps } from '../../../common/types/features/editor/edge-panel';
 import { ContractsSlot } from './contracts-slot';
 import { AreaField, TextField, TypeFields, typeOptions } from './fields';
 import { otherEdgeProperties } from './other-properties';
 import { EndButton, Footer, Header, OtherProperties } from './panel-parts';
 import { ReverseEdge } from './reverse-edge';
-import type { EdgePanelProps } from '../../../common/types/features/editor/edge-panel';
 
 export function EdgePanel({
   schema,

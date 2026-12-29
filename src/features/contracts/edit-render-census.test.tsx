@@ -140,8 +140,8 @@ const SHELLS = [
   'ExampleField',
   'PickField',
   'SegField',
-  'Common',
-  'Http',
+  'CommonFields',
+  'HttpForm',
 ];
 
 describe('нажатие в поле большого контракта перерисовывает только это поле (NFR-06)', () => {

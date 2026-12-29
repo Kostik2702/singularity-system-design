@@ -1,0 +1,45 @@
+import type { AreaFieldViewProps } from '../../../common/types/features/contracts/edit-fields';
+import type { TextareaProps } from '../../../common/types/ui/textarea';
+import { Textarea } from '../../../ui/components/textarea';
+import { useFieldText } from '../draft-input';
+import { WarningNotices, focusMarkOf, memoByValue } from '../field-shared';
+
+export const AreaFieldView = memoByValue(function AreaFieldView({
+  path,
+  label,
+  mono,
+  rows,
+  deferred,
+  value,
+  first,
+  warnings,
+  commands,
+}: AreaFieldViewProps) {
+  const field = useFieldText(value, deferred, (text) => commands.set(path, text));
+
+  return (
+    <div className="flex flex-col gap-1">
+      <Textarea
+        label={label}
+        value={field.value}
+        className={mono ? 'font-mono' : undefined}
+        {...rowsAttribute(rows)}
+        {...focusMarkOf(first)}
+        onChange={(event) => field.onChange(event.target.value)}
+        onBlur={field.onBlur}
+      />
+      <WarningNotices warnings={warnings} t={commands.t} />
+    </div>
+  );
+});
+
+// `rows: undefined` would override the default number of rows of `Textarea`, so the attribute is left out.
+function rowsAttribute(rows: number | undefined): Pick<TextareaProps, 'rows'> {
+  const attribute: Pick<TextareaProps, 'rows'> = {};
+
+  if (rows !== undefined) {
+    attribute.rows = rows;
+  }
+
+  return attribute;
+}

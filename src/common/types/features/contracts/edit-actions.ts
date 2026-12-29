@@ -2,6 +2,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import type { EditorState, EditorStore } from '../../editor/store';
 import type { EdgeContractRef } from '../../model/contracts/contract';
 import type { ContractsFile } from '../../model/contracts/contracts-file';
+import type { ContractPath } from '../../model/contracts/contract-path';
 import type { QueueMessageGroup } from '../../model/contracts/queue';
 import type { AnnouncementAction } from './announcer';
 import type { ContractEditData, ContractEditCommands } from './edit-context';
@@ -50,4 +51,22 @@ export interface EditActionsContext {
   /** Документ и схема этой отрисовки: по ним посчитаны группы среза. */
   readonly sliceDoc: ContractsFile | null;
   readonly sliceSchema: EditorState['schema'];
+}
+
+/** The message a command is run over: its edge and its record. */
+export interface CountedMessage {
+  edge: Pick<SliceEdge, 'id' | 'queueEnd'>;
+  contractId: string;
+}
+
+/** The copies of a message before a command and after it. */
+export interface QueueCopiesChange {
+  before: QueueCopies;
+  after: QueueCopies;
+}
+
+/** A new name or channel of a queue message. */
+export interface MessageFix {
+  path: ContractPath;
+  value: string;
 }

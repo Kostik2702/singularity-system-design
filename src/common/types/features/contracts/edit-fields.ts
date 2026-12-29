@@ -170,3 +170,21 @@ export interface PartCardsProps {
   make: (existing: readonly RawRecord[]) => NewContractPart & RawRecord;
   children: (at: (key: string) => ContractPath) => ReactNode;
 }
+
+/** A part of a list in a contract: the path of the list and the address of the part in it. */
+export interface ContractPartLocation {
+  path: ContractPath;
+  at: ContractPartAddress;
+}
+
+/** The place counts the rows on screen: the focus goes to the neighbour of the removed one. */
+export interface RemovedPartLocation extends ContractPartLocation {
+  place: number;
+}
+
+/** The table of a field block; with no rows there is no table. */
+export interface FieldTableProps {
+  label: string;
+  rows: DataTableRow[];
+  t: Translate;
+}

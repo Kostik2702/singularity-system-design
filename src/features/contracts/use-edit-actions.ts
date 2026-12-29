@@ -13,6 +13,7 @@ import type {
 import type { ContractListRow } from '../../common/types/features/contracts/rows';
 import type { ContractsSlice, SliceEdge } from '../../common/types/features/contracts/slice';
 import type { Translate } from '../../common/types/features/contracts/translate';
+import type { EdgeContractRef } from '../../common/types/model/contracts/contract';
 import type { QueueMessageGroup } from '../../common/types/model/contracts/queue';
 import type { RawRecord } from '../../common/types/shared/raw-record';
 import { EDGE_TYPE } from '../../common/constants/model/edge-type';
@@ -136,7 +137,7 @@ function queueInfo(
 
   return {
     end,
-    groupSize: groupSizeOf(context, group, edge.id, contractId),
+    groupSize: groupSizeOf(context, group, { edgeId: edge.id, contractId }),
     conflict: group?.conflict === true,
     participant: participant.name,
     joined: context.joined?.id === contractId,
@@ -147,8 +148,7 @@ function queueInfo(
 function groupSizeOf(
   context: EditActionsContext,
   group: QueueMessageGroup | null,
-  edgeId: string,
-  contractId: string,
+  { edgeId, contractId }: EdgeContractRef,
 ): number {
   return (group?.copies.length ?? 0) > 1 ? linksOf(context, edgeId, contractId) : 1;
 }

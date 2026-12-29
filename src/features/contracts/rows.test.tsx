@@ -323,7 +323,7 @@ describe('срез выборки: мемоизация', () => {
 
 describe('код вида: без выбора по форме, ключи переводов', () => {
   const dir = __dirname;
-  const sources = readdirSync(dir)
+  const sources = readdirSync(dir, { recursive: true, encoding: 'utf8' })
     .filter((f) => /\.tsx?$/.test(f) && !/\.test\./.test(f) && f !== 'test-support.tsx')
     .map((f) => ({ f, text: readFileSync(join(dir, f), 'utf8') }));
 

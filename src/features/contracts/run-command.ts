@@ -2,10 +2,11 @@ import type { ContractCommand } from '../../common/types/editor/contract-command
 import type { EditorStore } from '../../common/types/editor/store';
 import type { AnnouncementAction } from '../../common/types/features/contracts/announcer';
 import type {
+  CountedMessage,
   EditActionsContext,
   QueueCopies,
+  QueueCopiesChange,
 } from '../../common/types/features/contracts/edit-actions';
-import type { SliceEdge } from '../../common/types/features/contracts/slice';
 import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
 import type { QueueMessageGroup } from '../../common/types/model/contracts/queue';
 import type { RawRecord } from '../../common/types/shared/raw-record';
@@ -37,8 +38,7 @@ export function dispatchOrAnnounce(
 export function runCounting(
   context: EditActionsContext,
   command: ContractCommand,
-  edge: Pick<SliceEdge, 'id' | 'queueEnd'>,
-  contractId: string,
+  { edge, contractId }: CountedMessage,
 ): boolean {
   const counting = edge.queueEnd !== null;
   const before = counting ? copiesBefore(context, edge.id, contractId) : [];
@@ -48,7 +48,7 @@ export function runCounting(
   }
 
   if (counting) {
-    announceMerged(context, before, copiesNow(context, edge.id, contractId), edge.id);
+    announceMerged(context, { before, after: copiesNow(context, edge.id, contractId) }, edge.id);
   }
 
   return true;
@@ -98,8 +98,7 @@ const recordKey = (copy: QueueCopies[number]) =>
 // слияние внутри одной связи тоже объявляется (SSD-815, G-9).
 export function announceMerged(
   context: EditActionsContext,
-  before: QueueCopies,
-  after: QueueCopies,
+  { before, after }: QueueCopiesChange,
   edgeId: string,
 ): void {
   if (before.length === 0 || after.length <= before.length) {
@@ -136,10 +135,9 @@ export function undoAction(
   const stands = () =>
     store.getState().contractsRev === contractsRev && store.getState().schemaRev === schemaRev;
 
-  return {
+  const action: AnnouncementAction = {
     label: t('undo'),
     stands,
-    ...(restores === undefined ? {} : { restores }),
     run: () => {
       if (!stands() || isHistoryHeldNow()) {
         return false;
@@ -150,6 +148,12 @@ export function undoAction(
       return true;
     },
   };
+
+  if (restores !== undefined) {
+    action.restores = restores;
+  }
+
+  return action;
 }
 
 // Запись без имени и канала текстом: переименование её не меняет, меняет только подстановка описания.

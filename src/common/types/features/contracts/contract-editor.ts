@@ -22,3 +22,7 @@ export interface EditorHostProps extends ContractEditorProps {
   commandsFor: (edgeId: string, contractId: string) => ContractEditCommands;
   t: Translate;
 }
+
+export interface AsyncAddressProps {
+  isQueued: boolean;
+}

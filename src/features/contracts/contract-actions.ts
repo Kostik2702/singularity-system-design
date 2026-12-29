@@ -79,8 +79,7 @@ export function duplicateContract(
       titleSuffix: context.t('copySuffix', { title: '' }).trim(),
       queueNameSuffix: context.t('queue.nameSuffix'),
     },
-    edge,
-    contractId,
+    { edge, contractId },
   );
 
   return ok ? id : null;

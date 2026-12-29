@@ -1,19 +1,19 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
-import type { DraftFlushReason } from '../../common/types/features/contracts/draft-flush';
+import type { DraftFlushReason } from '../../../common/types/features/contracts/draft-flush';
 import type {
   CommitFieldContext,
   CommitRefocus,
   PendingCommit,
-} from '../../common/types/features/contracts/queue-fields';
-import type { ContractPath } from '../../common/types/model/contracts/contract-path';
-import { COMMIT_REFOCUS } from '../../common/constants/features/commit-refocus';
-import { DRAFT_FLUSH_REQUEST } from '../../common/constants/features/draft-flush-request';
-import { DOM_EVENT } from '../../common/constants/shared/dom-event';
-import { KEYBOARD_KEY } from '../../common/constants/shared/keyboard-key';
-import { isComposingKey } from '../../ui/components/input';
-import { draftsHeld, registerDraftFlusher } from './draft-flush';
-import { useEdit } from './edit-context';
-import { getAt, str } from './edit-support';
+} from '../../../common/types/features/contracts/queue-fields';
+import type { ContractPath } from '../../../common/types/model/contracts/contract-path';
+import { COMMIT_REFOCUS } from '../../../common/constants/features/commit-refocus';
+import { DRAFT_FLUSH_REQUEST } from '../../../common/constants/features/draft-flush-request';
+import { DOM_EVENT } from '../../../common/constants/shared/dom-event';
+import { KEYBOARD_KEY } from '../../../common/constants/shared/keyboard-key';
+import { isComposingKey } from '../../../ui/components/input';
+import { draftsHeld, registerDraftFlusher } from '../draft-flush';
+import { useEdit } from '../edit-context';
+import { getAt, str } from '../edit-support';
 
 /** Черновик поля, вопрос о переименовании и перенос фокуса вокруг него (см. `CommitField`). */
 export function useCommitField(path: ContractPath) {
@@ -156,11 +156,17 @@ function watchOutside(box: RefObject<HTMLDivElement | null>, dismiss: () => void
   };
 }
 
-/** «Вернуть»: черновик снова равен модели; `focus` - вернуть фокус в поле. */
-export function revertDraft(field: CommitFieldContext, focus: boolean): void {
+/** Revert: the draft equals the model again, the focus stays where it is. */
+function revertDraft(field: CommitFieldContext): void {
   field.setDraft(field.current);
   field.setAsking(false);
-  field.refocusRef.current = focus ? COMMIT_REFOCUS.select : null;
+  field.refocusRef.current = null;
+}
+
+/** Revert asked for by the user from the question: the focus returns to the field with the value selected. */
+export function revertDraftAndSelect(field: CommitFieldContext): void {
+  revertDraft(field);
+  field.refocusRef.current = COMMIT_REFOCUS.select;
 }
 
 /** «Переименовать». */
@@ -207,7 +213,7 @@ export function handleFieldKeyDown(
     handleEnterKey(field, event);
   } else if (event.key === KEYBOARD_KEY.escape && (field.asking || field.draft !== field.current)) {
     event.preventDefault();
-    revertDraft(field, false);
+    revertDraft(field);
   }
 }
 
@@ -233,5 +239,5 @@ export function handleQuestionKeyDown(field: CommitFieldContext, event: Keyboard
 
   event.preventDefault();
   event.stopPropagation();
-  revertDraft(field, true);
+  revertDraftAndSelect(field);
 }

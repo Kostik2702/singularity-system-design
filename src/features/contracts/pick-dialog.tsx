@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import type { PickDialogProps } from '../../common/types/features/contracts/pick-dialog';
+import type { QueueMessageGroup } from '../../common/types/model/contracts/queue';
+import type { RadioCardOption } from '../../common/types/ui/radio-card';
 import { I18N_NAMESPACE } from '../../common/constants/i18n/i18n-namespace';
 import { Button } from '../../ui/components/button';
 import { Dialog, DialogClose } from '../../ui/components/dialog';
@@ -13,20 +15,23 @@ const NEW = 'new';
  */
 export function PickDialog({ groups, queueName, t, onConfirm, onClose }: PickDialogProps) {
   const [choice, setChoice] = useState<string>(NEW);
-  const confirm = () => {
-    const group = groups.find((_, i) => String(i) === choice);
 
-    onConfirm(group === undefined ? null : group.sample);
-  };
+  function handleConfirm() {
+    const chosen = groups.find((_, i) => String(i) === choice);
+
+    onConfirm(chosen === undefined ? null : chosen.sample);
+  }
+
+  function handleOpenChange(isOpen: boolean) {
+    if (!isOpen) {
+      onClose();
+    }
+  }
 
   return (
     <Dialog
       open
-      onOpenChange={(open) => {
-        if (!open) {
-          onClose();
-        }
-      }}
+      onOpenChange={handleOpenChange}
       title={t('queue.pickTitle')}
       description={t('queue.pickText', { queue: queueName })}
       data-testid="pick-message-dialog"
@@ -36,7 +41,7 @@ export function PickDialog({ groups, queueName, t, onConfirm, onClose }: PickDia
           <DialogClose asChild>
             <Button>{t('common.cancel', { ns: I18N_NAMESPACE.translation })}</Button>
           </DialogClose>
-          <Button variant="primary" onClick={confirm}>
+          <Button variant="primary" onClick={handleConfirm}>
             {t('queue.pickConfirm')}
           </Button>
         </>
@@ -48,13 +53,20 @@ export function PickDialog({ groups, queueName, t, onConfirm, onClose }: PickDia
         onValueChange={setChoice}
         options={[
           { value: NEW, title: t('queue.pickNew'), description: t('queue.pickNewText') },
-          ...groups.map((g, i) => ({
-            value: String(i),
-            title: g.key.name,
-            ...(g.key.channel.trim() === '' ? {} : { description: g.key.channel }),
-          })),
+          ...groups.map(groupOption),
         ]}
       />
     </Dialog>
   );
+}
+
+/** A message without a channel gets a card without a second line. */
+function groupOption({ key }: QueueMessageGroup, index: number): RadioCardOption {
+  const option: RadioCardOption = { value: String(index), title: key.name };
+
+  if (key.channel.trim() !== '') {
+    option.description = key.channel;
+  }
+
+  return option;
 }

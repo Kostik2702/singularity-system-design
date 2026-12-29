@@ -1,0 +1,20 @@
+import type { FieldViewProps } from '../../../common/types/features/contracts/edit-fields';
+import { MESSAGE_DIRECTION } from '../../../common/constants/model/message-direction';
+import { useEditCommands, useEditSelect } from '../edit-context';
+import { SegField } from '../edit-fields';
+
+export function Direction({ path }: Pick<FieldViewProps, 'path'>) {
+  const names = useEditSelect((data) => ({ from: data.edge.from.name, to: data.edge.to.name }));
+  const { t } = useEditCommands();
+
+  return (
+    <SegField
+      path={path}
+      label={t('form.direction')}
+      options={[
+        { value: MESSAGE_DIRECTION.forward, label: `${names.from} → ${names.to}` },
+        { value: MESSAGE_DIRECTION.backward, label: `${names.to} → ${names.from}` },
+      ]}
+    />
+  );
+}

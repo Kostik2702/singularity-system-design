@@ -14,7 +14,7 @@ function flatten(obj: object, prefix = ''): string[] {
 const has = (keys: Set<string>, key: string) =>
   keys.has(key) || ['_one', '_other', '_few', '_many'].some((s) => keys.has(key + s));
 
-const sources = readdirSync(__dirname)
+const sources = readdirSync(__dirname, { recursive: true, encoding: 'utf8' })
   .filter((f) => /\.tsx?$/.test(f) && !/\.test\./.test(f) && f !== 'test-support.tsx')
   .map((f) => readFileSync(join(__dirname, f), 'utf8'));
 // t('ключ'), t("ключ") и ключи, переданные пропсами частей (titleKey, deleteKey, addKey)

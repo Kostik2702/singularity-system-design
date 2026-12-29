@@ -1,10 +1,12 @@
 import type { RefObject } from 'react';
 import { CONTRACT_COMMAND } from '../../common/constants/editor/contract-command';
 import type { ContractCommand } from '../../common/types/editor/contract-commands';
-import type { EditActionsContext } from '../../common/types/features/contracts/edit-actions';
+import type {
+  EditActionsContext,
+  MessageFix,
+} from '../../common/types/features/contracts/edit-actions';
 import type { ContractEditCommands } from '../../common/types/features/contracts/edit-context';
 import type { EdgeContractRef } from '../../common/types/model/contracts/contract';
-import type { ContractPath } from '../../common/types/model/contracts/contract-path';
 import {
   announceJoined,
   announceMerged,
@@ -34,7 +36,7 @@ export function createEditCommands(
       dispatch({ type: CONTRACT_COMMAND.removeContractPart, ...ids, path, partId }),
     movePart: (path, partId, to) =>
       dispatch({ type: CONTRACT_COMMAND.moveContractPart, ...ids, path, partId, to }),
-    fixMessage: (path, value) => fixMessage(latest.current, ids, path, value),
+    fixMessage: (path, value) => fixMessage(latest.current, ids, { path, value }),
   };
 }
 
@@ -45,15 +47,14 @@ function dispatchNow(
 ): void {
   const queueEnd = now.slice.edges.find((edge) => edge.id === edgeId)?.queueEnd ?? null;
 
-  runCounting(now, command, { id: edgeId, queueEnd }, contractId);
+  runCounting(now, command, { edge: { id: edgeId, queueEnd }, contractId });
 }
 
 // Переименование и подстановка описания - одна команда и один шаг истории (SSD-813, FR-1).
 function fixMessage(
   now: EditActionsContext,
   ids: EdgeContractRef,
-  path: ContractPath,
-  value: string,
+  { path, value }: MessageFix,
 ): void {
   const { edgeId, contractId } = ids;
 
@@ -71,5 +72,5 @@ function fixMessage(
     return;
   }
 
-  announceMerged(now, before, copiesNow(now, edgeId, contractId), edgeId);
+  announceMerged(now, { before, after: copiesNow(now, edgeId, contractId) }, edgeId);
 }

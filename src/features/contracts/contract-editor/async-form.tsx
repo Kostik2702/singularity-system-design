@@ -1,0 +1,35 @@
+import type { ContractEditorSlots } from '../../../common/types/features/contracts/contract-editor';
+import { Notice } from '../../../ui/components/notice';
+import { useEditCommands, useEditSelect } from '../edit-context';
+import { ExampleField, FieldBlock } from '../edit-fields';
+import { QueueNotices } from '../queue-fields';
+import { AsyncAddress } from './async-address';
+import { CodeCards } from './code-cards';
+import { Section } from './form-section';
+
+export function AsyncForm({ common }: ContractEditorSlots) {
+  const isQueued = useEditSelect((data) => data.queue !== null);
+  const isDuplicate = useEditSelect((data) => data.duplicateMessage);
+  const { t } = useEditCommands();
+
+  return (
+    <>
+      <QueueNotices />
+      {isDuplicate ? (
+        <Notice view="inline" tone="warning">
+          {t('warn.duplicateMessage')}
+        </Notice>
+      ) : null}
+      <AsyncAddress isQueued={isQueued} />
+      {common}
+      <Section title={t('section.message')}>
+        <FieldBlock path={['headers']} label={t('block.headersAndKey')} />
+        <FieldBlock path={['payload']} label={t('block.payload')} />
+        <ExampleField path={['example']} label={t('example.message')} />
+      </Section>
+      <Section title={t('section.processingErrors')}>
+        <CodeCards path={['errors']} />
+      </Section>
+    </>
+  );
+}

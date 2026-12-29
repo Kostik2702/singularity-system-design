@@ -1,0 +1,30 @@
+import type { NameCellProps } from '../../../common/types/features/contracts/edit-fields';
+import { DraftInput } from '../draft-input';
+import { WarningNotices, memoByValue } from '../field-shared';
+import { cellPath } from './cell-path';
+
+export const NameCell = memoByValue(function NameCell({
+  path,
+  at,
+  name,
+  deferred,
+  warnings,
+  commands,
+}: NameCellProps) {
+  const { t } = commands;
+
+  return (
+    <div className="flex flex-col gap-1">
+      <DraftInput
+        label={t('field.name')}
+        hideLabel
+        className="font-mono"
+        data-field-name={at}
+        value={name}
+        deferred={deferred}
+        onCommit={(text) => commands.set(cellPath(path, at, 'name'), text)}
+      />
+      <WarningNotices warnings={warnings} t={t} />
+    </div>
+  );
+});
