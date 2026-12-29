@@ -1,10 +1,6 @@
 /**
- * A string that a map of constants holds is not written again (SSD-995, SSD-1007): it is taken from the
- * map. Which map a string belongs to is decided by the type expected at its place, so the same word in an
- * unrelated list of values, a name of a field or a text stays as it is. The maps are those of the options
- * (the files of src/common/constants) and the `const NAME = { … } as const` maps of the linted file.
- *
- * Needs type information: `languageOptions.parserOptions.projectService`.
+ * The type expected at its place decides which map a string belongs to, so the same word elsewhere
+ * stays. Needs `parserOptions.projectService`. See docs/code/project-setup.md.
  */
 import { wholeListValues, expectedValues } from './no-literal-of-constant/expected-values.js';
 import {
@@ -33,8 +29,6 @@ import { isCalledPlace, isOpenPlace } from './no-literal-of-constant/places.js';
 import { SCHEMA } from './no-literal-of-constant/schema.js';
 import { declaredDiscriminantValues, unionValues } from './no-literal-of-constant/union-values.js';
 
-/* ---------------------------------------------------------------- the rule */
-
 function typeServices(context) {
   const services = context.sourceCode.parserServices;
 
@@ -47,7 +41,6 @@ function typeServices(context) {
   return { services, checker: services.program.getTypeChecker() };
 }
 
-/** What the rule knows about the linted file. */
 function fileState(context) {
   const { sourceCode, filename } = context;
   const { maps, places = [], layers = [], prefer = {}, byHand = [], valueOf } = context.options[0];
@@ -118,7 +111,6 @@ function mapsByPlace({ places, visible }, node, values) {
   return visible.filter((map) => names.includes(map.name) && map.keys.has(value));
 }
 
-/** By hand first, then by the type of the place, then by the place itself. */
 function mapsOf(state, node) {
   const values = valuesByType(state, node);
   const byHand = mapsByHand(state, node);

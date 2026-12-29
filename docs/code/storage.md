@@ -576,3 +576,32 @@ value back. `exportFolders` is judged entry by entry: the good entries act, the 
 is not a map waits as a whole. After a failed read `saveSettings` looks at the file again and keeps what the user has
 not changed since. It serialises by hand, because an object literal would reorder integer-like unknown keys ahead of
 the known ones.
+
+## Fake of the file system for tests
+
+`adapters/tauri/fake-plugin-fs.ts` is an in-memory stand-in for `@tauri-apps/plugin-fs`. What it assumes about the real
+plugin is derived from its `index.d.ts` and the Rust `fs` semantics it wraps, and is not verified on a real disk:
+
+- `exists()` resolves `false` for a missing path and for a path below a file; it does not reject.
+- `stat()` rejects for a missing path (and below a file); it follows symlinks.
+- `readDir`, `readTextFile` and `readFile` reject for a missing path or the wrong kind.
+- `writeFile` and `writeTextFile` create the file (`create` defaults to `true`), never the parent. They reject when the
+  parent is missing or not a directory, or when the target is a directory.
+- `rename` replaces an existing non-directory target and rejects when the source is missing.
+- `mkdir` with `recursive` creates the ancestors and accepts an existing directory; it rejects through a file.
+- `remove` rejects for a missing path and for a non-empty directory unless `recursive` is set. The adapter does not
+  call it any more (the window has no `fs:allow-remove`); it stays for the tests that prove that.
+
+The adapter writes files through our own Rust command `write_file_atomic` and removes through `remove_entry`, not
+through the plugin. The real `invoke` of `@tauri-apps/api/core` runs on top of `window.__TAURI_INTERNALS__.invoke`.
+Importing the fake installs `ipc.invoke` there, so the fake sits at the native boundary and every test that uses the
+fake disk gets the fake commands. They stand in for what the Rust tests of the commands prove:
+
+- `write_file_atomic`: the bytes land in the target as a whole or not at all, the parent is never created, a target
+  that is a directory is rejected, and no temporary file is left behind on an error.
+- `remove_entry`: removes a file, or a directory with everything in it, and rejects for a missing path. With
+  `emptyOnly` a folder is removed only if it is empty, as `fs::remove_dir` does; otherwise it fails with the code
+  `not_empty`.
+
+That `remove_entry` refuses the roots of the scope and what holds them is proven by the Rust tests and by the
+self-check of the window: the fake has no scope.

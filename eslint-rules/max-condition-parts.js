@@ -1,7 +1,6 @@
 /**
- * A condition of many parts has to be worked out in the reader's head (SSD-998): at most three parts
- * are joined by `&&` and `||` in one expression, a longer check gets a name. Brackets and `!` do not
- * hide parts. `??` picks a value and checks nothing, so it joins no parts.
+ * A condition of many parts has to be worked out in the reader's head, so a longer check gets a name.
+ * Brackets and `!` do not hide parts; `??` picks a value and checks nothing, so it joins none.
  */
 const MAX_PARTS = 3;
 

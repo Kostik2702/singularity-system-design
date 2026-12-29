@@ -1,6 +1,6 @@
 import type { ContractsMarkdownLabels } from '@/common/types/export/contracts-labels';
 
-/** Russian sample of every label: the list for CT-11 (strings) and CT-12 (assembly of labels). Tests only. */
+/** A Russian sample of every label, for the tests of the strings and of their assembly only. */
 export const RU_LABELS: ContractsMarkdownLabels = {
   section: 'Контракты',
   untitled: 'Новый контракт',

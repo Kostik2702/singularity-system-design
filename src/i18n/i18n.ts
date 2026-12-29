@@ -16,11 +16,11 @@ const PSEUDO = 'qps';
 const PSEUDO_PROCESSOR = 'pseudo';
 const NS = I18N_NAMESPACE.translation;
 
-/** Сколько запуск ждёт файл перевода, прежде чем показать экран без него. */
+/** How long startup waits for a translation file before it shows the screen without it. */
 export const STARTUP_LIMIT_MS = 3000;
 
-// Ключи типизируются по en.json: опечатка в t('...') ловится typecheck.
-// Формы числительных ru/uk (_few, _many) в типы не входят, их сверяет тест локалей.
+// Keys are typed by en.json, so a typo in `t('...')` fails typecheck. The ru/uk plural forms
+// (_few, _many) are not in the types: the locale test compares them.
 declare module 'i18next' {
   interface CustomTypeOptions {
     defaultNS: typeof I18N_NAMESPACE.translation;
@@ -28,22 +28,21 @@ declare module 'i18next' {
   }
 }
 
-// en вшит: он запасной. Остальные языки дописываются сюда после загрузки и переживают повторный `init`.
+// en is bundled as the fallback. Loaded languages are added here to survive a repeated `init`.
 const resources: Record<string, Record<string, object>> = { [FALLBACK]: { [NS]: en } };
 
-// Литералы в `import()` нужны сборщику: по ним он режет чанки.
+// the bundler cuts chunks by the literal paths in `import()`
 const LOADERS: Record<Exclude<Language, typeof FALLBACK>, () => Promise<TranslationModule>> = {
   ru: () => import('./locales/ru.json'),
   uk: () => import('./locales/uk.json'),
 };
 
 const loading = new Map<Language, Promise<void>>();
-// Файлы, которых уже не дождались: второе ожидание того же файла удвоило бы предел запуска.
+// Files given up on: waiting for one of them again would double the startup limit.
 const expired = new Set<Language>();
-// Номер последнего выбора языка: файл, пришедший после более позднего выбора, экран не меняет.
+// Number of the last choice: a file that arrives after a later choice does not change the screen.
 let choice = 0;
 
-/** Теги языков системы по порядку предпочтений; вне браузера их нет. */
 function preferredTags(): readonly string[] {
   if (typeof navigator === 'undefined') {
     return [];
@@ -56,7 +55,6 @@ function preferredTags(): readonly string[] {
   return [navigator.language];
 }
 
-/** Язык системы из navigator.languages (по порядку предпочтений), иначе en. */
 export function detectLanguage(): Language {
   for (const tag of preferredTags()) {
     const base = tag?.toLowerCase().split(/[-_]/)[0] ?? '';
@@ -69,7 +67,7 @@ export function detectLanguage(): Language {
   return FALLBACK;
 }
 
-/** Тестовый псевдоязык: только параметр адреса ?lang=qps, любое другое значение игнорируется. */
+/** A pseudo-language for tests, so only the address can switch it on. */
 function isPseudoRequested(): boolean {
   if (typeof window === 'undefined') {
     return false;
@@ -86,8 +84,8 @@ const pseudoProcessor: PostProcessorModule = {
 
 let pluginsAttached = false;
 
-// Единственное место, где язык попадает в <html lang>: экранный диктор выбирает голос по нему.
-// Событие приходит и при init, и при каждой смене языка.
+// The only writer of `<html lang>`: a screen reader picks its voice by it.
+// The event comes both at `init` and at every language change.
 function syncHtmlLang(lng: string): void {
   if (typeof document === 'undefined') {
     return;
@@ -97,8 +95,8 @@ function syncHtmlLang(lng: string): void {
 }
 
 /**
- * Инициализирует переводы. `null` - определить язык системы. Синхронно: язык, строки которого ещё не
- * загружены, не включается (экран остаётся на en), его загружает `setLanguage`.
+ * `null` means the system language. Synchronous, so a language whose strings are not loaded yet is
+ * not switched on and the screen stays in en: `setLanguage` loads it.
  */
 export function initI18n(lang: Language | null): typeof i18next {
   if (!pluginsAttached) {
@@ -151,15 +149,12 @@ function within(pending: Promise<void>, lang: Language, limitMs: number): Promis
 }
 
 /**
- * Единственный вход для смены языка. Язык, у которого загружено всё нужное, включается в этом же вызове;
- * иначе сначала приходят строки (и контрактов, если их уже просили), потом меняется язык (и `<html lang>`),
- * из нескольких выборов остаётся последний. Не отклоняется: без основного файла на экране остаётся прежний
- * язык, без файла контрактов язык меняется; причина - в консоли. `limitMs` задаёт только запуск; опоздавший
- * файл экран не меняет, но следующий выбор этого языка мгновенный.
+ * The only way to change the language. Never rejects: without the main file the old language stays.
+ * `limitMs` is for startup only: a late file changes nothing, but the next choice of it is instant.
  */
 export function setLanguage(lang: Language, limitMs?: number): Promise<unknown> {
   const mine = ++choice;
-  // Спрашивается в миг смены, а не выбора: вид контрактов могли открыть, пока шёл основной файл.
+  // asked at the change, not at the choice: the contracts view may have opened while the file loaded
   const change = (): Promise<unknown> | undefined => {
     if (mine !== choice) {
       return undefined;
@@ -194,6 +189,6 @@ export function setLanguage(lang: Language, limitMs?: number): Promise<unknown> 
   return awaited.then(change, refused);
 }
 
-// Экраны загрузки и ошибки показывают тексты до того, как известны настройки. Импорт модуля даёт en;
-// язык системы включает `main.tsx` перед первым рендером, язык настройки - `boot`.
+// Loading and error screens show text before the settings are known, so the import alone gives en.
+// `main.tsx` turns on the system language before the first render, `boot` the language of the settings.
 initI18n(null);

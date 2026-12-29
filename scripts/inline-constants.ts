@@ -1,5 +1,5 @@
 // Puts the value in place of `NAME.key` for the maps of src/common/constants when the app is built, so that
-// naming a string costs no bytes of the page (SSD-1006). Code that needs a map as a whole keeps the map.
+// naming a string costs no bytes of the page. Code that needs a map as a whole keeps the map.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { normalizePath, parseSync, type ESTree, type Plugin } from 'vite';
@@ -78,7 +78,6 @@ export async function inlineConstants(
   return writeReplacements(code, replacements);
 }
 
-/** The maps that one file of constants exports, by their names. */
 export function readMaps(path: string, code: string): Map<string, ConstantMap> {
   const { program } = parseSync(path, code);
   const declarators = program.body.flatMap(exportedDeclarators);
@@ -153,7 +152,6 @@ function literalValue(node: ESTree.Node): string | number | undefined {
   return node.value;
 }
 
-/** The word that a node spells: the text of a literal or the name of an identifier. */
 function spelledName(node: ESTree.Node): string | undefined {
   if (node.type === 'Literal') {
     return String(node.value);

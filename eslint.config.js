@@ -16,7 +16,6 @@ const MAX_NESTING_DEPTH = 3;
 const MAX_FUNCTION_LINES = 60;
 const MAX_COMPONENT_LINES = 100;
 
-/** The maps that a file of src/common/constants exports, each with the file it is imported from. */
 async function mapsOfFile(name) {
   const file = path.join(CONSTANTS_DIR, name);
   const exported = await import(pathToFileURL(file).href);
@@ -25,8 +24,8 @@ async function mapsOfFile(name) {
 }
 
 /**
- * The maps of src/common/constants whose strings src/** takes from them and does not write again (SSD-995,
- * SSD-1007). The folder is the list: a new file there is a new map.
+ * src/** takes the strings of these maps and does not write them again. The folder is the list: a new
+ * file there is a new map.
  */
 const CONSTANT_MAPS = (
   await Promise.all(
@@ -54,7 +53,7 @@ const LOCAL = {
 
 /**
  * Tests and their support are not held to the length of a function: a `describe` is a list of cases, and
- * ESLint cannot exempt it by name. The other limits of size hold for them too (SSD-998).
+ * ESLint cannot exempt it by name. The other limits of size hold for them too.
  */
 const ANY_LENGTH = [
   'tests/**',
@@ -70,7 +69,7 @@ function functionLength(max) {
   return ['error', { max, skipBlankLines: true, skipComments: true }];
 }
 
-/** Tests and their support: their types stay next to them (SSD-1003). */
+/** Tests and their support: their types stay next to them. */
 const TYPES_STAY = [
   'src/**/*.test.{ts,tsx}',
   'src/**/*.fixture.{ts,tsx}',
@@ -150,20 +149,20 @@ export default tseslint.config(
       'playwright-report',
       'test-results',
       'src-tauri/target',
-      // Vite cacheDir that the acceptance stand (docs/acceptance.conf.sh acc_pwsetup) puts in the copy's root (SSD-401).
+      // Vite cacheDir that the acceptance stand (docs/acceptance.conf.sh acc_pwsetup) puts in the copy's root.
       '.vite-cache',
-      // The debug self-check's page scripts are Rust `include_str!` data (SSD-233, Q17), not app code.
+      // The debug self-check's page scripts are Rust `include_str!` data, not app code.
       'src-tauri/src/selfcheck/*.js',
     ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    // a ternary inside a ternary is a riddle: the fork is written as `if` with early return or a map (SSD-1000)
+    // a ternary inside a ternary is a riddle: the fork is written as `if` with early return or a map
     rules: { 'no-nested-ternary': 'error' },
   },
   {
-    // every block has braces, and the logical parts of a body are told apart by a blank line (SSD-997)
+    // every block has braces, and the logical parts of a body are told apart by a blank line
     rules: {
       curly: ['error', 'all'],
       // built into ESLint until 11 removes it: then take the same rule from @stylistic/eslint-plugin
@@ -206,7 +205,7 @@ export default tseslint.config(
     },
   },
   {
-    // a function is small enough to be read at once (SSD-998); what old code breaks is listed in
+    // a function is small enough to be read at once; what old code breaks is listed in
     // eslint-suppressions.json, and that list only shrinks
     plugins: { local: LOCAL },
     rules: {

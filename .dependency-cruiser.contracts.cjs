@@ -6,7 +6,7 @@ module.exports = {
       name: 'contracts-view-no-canvas',
       severity: 'error',
       comment:
-        'Вид контрактов не рисует лист: src/features/contracts не импортирует src/canvas (FR-123, docs/contracts/architecture.md §3.7). Статическое доказательство лёгкости вида.',
+        'The contracts view draws no canvas: src/features/contracts does not import src/canvas. A static proof that the view is light (docs/contracts/architecture.md).',
       from: { path: '^src/features/contracts/' },
       to: { path: '^src/canvas/' },
     },
@@ -14,7 +14,7 @@ module.exports = {
       name: 'contracts-lazy-part-not-in-first-load',
       severity: 'error',
       comment:
-        'Операции, очередь, цепочка и обязательность контрактов (src/model/contracts/{index,ops,queue,chain,required}.ts) берут только ленивые части: фича и экспорт контрактов, чанки сессии контрактов и тесты. Без `sideEffects: false` любое статическое ребро из начального бандла втягивает их в index (NFR-07, SSD-553, SSD-554): начальная загрузка берёт src/model/contracts/light.ts.',
+        'Only lazy parts and tests take the operations, queue, chain and required modules of contracts. Without `sideEffects: false` any static edge from the initial bundle pulls them into index: the first load takes src/model/contracts/light.ts.',
       from: {
         path: '^src/',
         pathNot: [
@@ -36,7 +36,7 @@ module.exports = {
       name: 'contracts-export-lazy',
       severity: 'error',
       comment:
-        'Рендер Markdown контрактов (src/export/contracts) подключается только динамическим import() (и import type): он берёт полный баррель model/contracts, а правило contracts-lazy-part-not-in-first-load изнутри export/contracts его не видит - статический импорт из начальной загрузки держал lint:deps зелёным при index 324-328 КБ gzip (NFR-07, SSD-562). Размер index проверяет npm run check:size.',
+        'The Markdown renderer of contracts (src/export/contracts) is loaded only by dynamic import() (and import type): it takes the full model/contracts barrel. npm run check:size checks the size of index.',
       from: {
         path: '^src/',
         pathNot: ['^src/export/contracts/', '\\.test\\.tsx?$', '(^|/)test-support\\.tsx?$'],
@@ -50,7 +50,7 @@ module.exports = {
       name: 'contracts-feature-lazy',
       severity: 'error',
       comment:
-        'Фича контрактов подключается только динамическим import() (и import type): статический импорт втянул бы её в начальный бандл (FR-125, NFR-07).',
+        'The contracts feature is loaded only by dynamic import() (and import type): a static import would pull it into the initial bundle.',
       from: { path: '^src/', pathNot: '^src/features/contracts/' },
       to: {
         path: '^src/features/contracts/',
@@ -61,7 +61,7 @@ module.exports = {
       name: 'contracts-screen-parts-lazy',
       severity: 'error',
       comment:
-        'Ленивые части экрана редактора для контрактов (screen/session-contracts.ts и screen/contracts-branch/) подключаются только динамическим import() (и import type): им разрешён полный баррель model/contracts, поэтому статический импорт из первой загрузки правило contracts-lazy-part-not-in-first-load не увидит (NFR-07).',
+        'The lazy contract parts of the editor screen are loaded only by dynamic import() (and import type): they may take the full model/contracts barrel, which contracts-lazy-part-not-in-first-load would not see.',
       from: {
         path: '^src/',
         pathNot: [
@@ -79,7 +79,7 @@ module.exports = {
       name: 'export-settings-windows-lazy',
       severity: 'error',
       comment:
-        'Окна «Экспорт» и «Настройки» (src/features/export и src/features/settings, через index.ts и мимо него) берутся только динамическим import() (и import type): статический импорт вернул бы их в первую загрузку (SSD-920). Размер проверяет npm run check:size.',
+        'The Export and Settings windows are loaded only by dynamic import() (and import type): a static import would return them to the first load. npm run check:size checks the size.',
       from: {
         path: '^src/',
         pathNot: [
@@ -97,7 +97,7 @@ module.exports = {
       name: 'storage-light-contracts',
       severity: 'error',
       comment:
-        'Хранилище и ядро редактора знают только лёгкую точку входа контрактов: src/storage и src/editor не импортируют src/model/contracts/forms, иначе Zod форм попадёт в начальный бандл (docs/contracts/architecture.md §3.7; SSD-516, ревью SSD-512 F6). Тесты src/editor (*.test.ts(x)) - исключение: они сверяют таблицу значений с формами.',
+        'src/storage and src/editor know only the light entry of contracts: importing src/model/contracts/forms would put the Zod forms into the initial bundle. Tests of src/editor compare the value table with the forms.',
       from: { path: '^src/(storage|editor)/', pathNot: '^src/editor/.*\\.test\\.tsx?$' },
       to: { path: '^src/model/contracts/forms/' },
     },
@@ -105,14 +105,14 @@ module.exports = {
       name: 'contracts-feature-no-editor',
       severity: 'error',
       comment:
-        'Фича контрактов не импортирует src/features/editor: типы рамки (TrailItem, ContractsFrameParts) объявлены в фиче контрактов, редактор берёт их import type; иначе no-circular сработает на паре фич.',
+        'The contracts feature does not import src/features/editor: it declares the frame types and the editor takes them with import type, otherwise no-circular fires on the pair.',
       from: { path: '^src/features/contracts/' },
       to: { path: '^src/features/editor/' },
     },
     {
       name: 'src-not-import-tests',
       severity: 'error',
-      comment: 'src/** не импортирует tests/** (docs/process.md §2)',
+      comment: 'src/** does not import tests/** (docs/process.md).',
       from: { path: '^src/' },
       to: { path: '^tests/' },
     },

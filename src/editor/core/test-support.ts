@@ -13,7 +13,6 @@ import { emptyContractsFile } from '@/model/contracts';
 import { serializeContracts, serializeSchema } from '@/storage/serialization';
 import { createEditorStore } from './store';
 
-/** A clock the test drives by hand. */
 export function clock(start = 1_000_000) {
   let t = start;
 
@@ -126,7 +125,7 @@ export function readyStore(doc: ContractsFile = contractsDoc(), schema = contrac
   return { store, c };
 }
 
-/** The documents of the store as the writer would write them: the comparison the lead decided on (CT-05). */
+/** The documents as the writer would write them: tests compare the store in this form. */
 export function written(store: EditorStore): { schema: string; contracts: string | null } {
   const { schema, contracts } = store.getState();
 

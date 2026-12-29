@@ -3,12 +3,12 @@ import type { Language, TranslationModule } from '@/common/types/i18n/languages'
 import { LANGUAGE } from '@/common/constants/shared/language';
 import { isLanguage } from './languages';
 
-/** Пространство строк вида контрактов: не входит в начальный бандл, каждый язык - отдельный чанк. */
+/** Not in the initial bundle: each language is a chunk of its own. */
 export const CONTRACTS_NS = 'contracts';
 
 const FALLBACK: Language = LANGUAGE.en;
 
-// Литералы в `import()` нужны сборщику: по ним он режет чанки.
+// the bundler cuts chunks by the literal paths in `import()`
 const LOADERS: Record<Language, () => Promise<TranslationModule>> = {
   en: () => import('./locales/contracts/en.json'),
   ru: () => import('./locales/contracts/ru.json'),
@@ -17,10 +17,10 @@ const LOADERS: Record<Language, () => Promise<TranslationModule>> = {
 
 const loading = new Map<Language, Promise<boolean>>();
 let followingLanguage = false;
-// Смена через `setLanguage`: файл уже дождались или он отказал, второй раз слушатель его не читает.
+// Set while `setLanguage` switches: it has waited for the file or seen it fail, so the listener skips it.
 let settled = false;
 
-/** Загружает пакет языка; `true`, если пакет добавлен этим вызовом, `false`, если уже был. */
+/** `true` when this call added the bundle. */
 function load(lng: Language): Promise<boolean> {
   if (i18next.hasResourceBundle(lng, CONTRACTS_NS)) {
     return Promise.resolve(false);
@@ -51,8 +51,8 @@ function refused(lng: Language, reason: unknown): void {
 }
 
 /**
- * Чего ждать перед сменой на этот язык: `null` - ничего (строки контрактов никто не просил или они уже
- * есть), иначе обещание прихода файла. Не отклоняется: отказ - одна запись в консоль.
+ * `null` when there is nothing to wait for: nobody has asked for the contract strings, or they are
+ * loaded. The promise never rejects: a refusal is one record in the console.
  */
 export function contractsWait(lng: Language): Promise<void> | null {
   if (!followingLanguage || i18next.hasResourceBundle(lng, CONTRACTS_NS)) {
@@ -65,7 +65,7 @@ export function contractsWait(lng: Language): Promise<void> | null {
   );
 }
 
-/** Смена языка, перед которой всё нужное уже дождались (`contractsWait`). */
+/** Only for a language whose strings `contractsWait` has already awaited. */
 export function changeSettled(lng: Language): ReturnType<typeof i18next.changeLanguage> {
   settled = true;
 
@@ -89,8 +89,8 @@ function followLanguage(): void {
 
     void load(lng).then(
       (added) => {
-        // Подгруженный пакет сам не перерисовывает экран; повторная смена на тот же язык - перерисовывает.
-        // Только если пакет добавлен: иначе повторная смена вызвала бы этот обработчик снова.
+        // A loaded bundle does not redraw the screen, a change to the same language does.
+        // Only for an added bundle: otherwise that change would call this handler again.
         if (added && i18next.language === lng) {
           void i18next.changeLanguage(lng);
         }
@@ -101,11 +101,8 @@ function followLanguage(): void {
 }
 
 /**
- * Загружает пространство `contracts` для языка `language` (без него - текущего) и запасного (en) и держит его
- * в ногу с языком интерфейса:
- * `setLanguage` ждёт новый пакет до смены, после `i18next.changeLanguage` он подгружается следом.
- * Отклоняется, когда кончились обе загрузки: к этому мигу видно, есть ли английские строки. Вызывается вместе
- * с чанком вида контрактов, до первого показа строк. Повторный вызов безопасен.
+ * Loads `contracts` for `language` (default: the current one) and en, then follows the interface
+ * language. Rejects only when both loads have ended, so the caller can tell whether en is there.
  */
 export async function ensureContractsNamespace(language?: string): Promise<void> {
   followLanguage();

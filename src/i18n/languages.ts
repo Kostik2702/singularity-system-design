@@ -3,7 +3,7 @@ import { LANGUAGE } from '@/common/constants/shared/language';
 
 export const LANGUAGES = [LANGUAGE.en, LANGUAGE.ru, LANGUAGE.uk] as const;
 
-// Названия языков не переводятся: каждый показан на своём языке.
+// not translated: each language is shown under its own name
 export const LANGUAGE_NAMES: Record<Language, string> = {
   en: 'English',
   ru: 'Русский',

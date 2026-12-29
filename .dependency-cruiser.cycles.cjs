@@ -1,9 +1,7 @@
 /* global module, require */
 /**
- * Циклы между файлами с кодом. Отдельный прогон по графу без src/common/types: оттуда всё берётся только
- * через import type (правило common-types-import-type-only), так что цикл через типы при выполнении не
- * существует. Одним правилом с `viaOnly` этого не выразить: dependency-cruiser находит на ребро один цикл,
- * и если первым нашёлся путь через типы, настоящий цикл кода остаётся незамеченным.
+ * Cycles between files of code, on a graph without src/common/types: types do not exist at run time.
+ * `viaOnly` cannot say this: the tool finds one cycle per edge, and one through types would hide a real one.
  */
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- a CommonJS config reads another one
 const base = require('./.dependency-cruiser.cjs');
@@ -14,7 +12,7 @@ module.exports = {
     {
       name: 'no-circular',
       severity: 'error',
-      comment: 'Циклические зависимости запрещены',
+      comment: 'Circular dependencies are forbidden.',
       from: {},
       to: { circular: true },
     },

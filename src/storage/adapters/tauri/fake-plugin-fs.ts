@@ -4,27 +4,8 @@ import { STORAGE_OP } from '@/common/constants/storage/storage-op';
 import { STORAGE_ERROR } from '@/common/constants/storage/storage-error';
 import { TAURI_COMMAND } from '@/common/constants/storage/tauri-command';
 
-// An in-memory stand-in for @tauri-apps/plugin-fs. Assumptions about the real plugin, derived from its
-// index.d.ts and the Rust fs semantics it wraps (not verified on a real disk):
-// - exists() resolves false for a missing path and for a path below a file; it does not reject.
-// - stat() rejects for a missing path (and below a file); it follows symlinks.
-// - readDir / readTextFile / readFile reject for a missing path or the wrong kind.
-// - writeFile / writeTextFile create the file (create defaults to true), never the parent; they reject
-//   when the parent is missing or not a directory, or when the target is a directory.
-// - rename replaces an existing non-directory target and rejects when the source is missing.
-// - mkdir with recursive creates ancestors and accepts an existing directory; it rejects through a file.
-// - remove rejects for a missing path and for a non-empty directory unless recursive is set. The adapter does not
-//   call it any more (the window has no `fs:allow-remove`), it stays here for the tests that prove that.
-// The adapter writes files through our own Rust command `write_file_atomic` and removes through `remove_entry`, not
-// through the plugin. The real
-// `invoke` of @tauri-apps/api/core runs on top of `window.__TAURI_INTERNALS__.invoke`; importing this module
-// installs `ipc.invoke` there, so the fake sits at the native boundary and every test that uses the fake
-// disk gets the fake command. It stands in for what the Rust tests of the command prove: the bytes land in
-// the target as a whole or not at all, it never creates the parent, it rejects when the target is a
-// directory, and it leaves no temporary file behind on an error. `remove_entry` removes a file, or a directory
-// with everything in it, and rejects for a missing path (with `emptyOnly`: a folder only if it is empty, as
-// `fs::remove_dir` does, and fails with the code `not_empty` if not); that it refuses the roots of the scope and what holds
-// them is proven by the Rust tests and by the window's self-check, there is no scope here.
+// An in-memory stand-in for @tauri-apps/plugin-fs and our `write_file_atomic` and `remove_entry`.
+// What it assumes about them is not verified on a real disk. See docs/code/storage.md.
 
 type Node =
   | { kind: typeof STORAGE_ENTRY_KIND.dir }

@@ -1,7 +1,6 @@
-// The app loads ru and uk as separate chunks and switches only when they arrive; the tests switch the
-// language without waiting, so both are registered in advance. Without a page too: some node-environment
-// tests print the export in Russian. A setup file runs before the test file, so the translations are
-// imported before a test can define a `window` that has no `location` (`tests/storage`).
+// The app waits for the ru and uk chunks, tests switch without waiting: both are registered here,
+// also without a page, for node-environment tests. A setup file imports them before a test can
+// define a `window` that has no `location` (`tests/storage`).
 import i18next from 'i18next';
 import { LANGUAGE } from '@/common/constants/shared/language';
 import { I18N_NAMESPACE } from '@/common/constants/i18n/i18n-namespace';

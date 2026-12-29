@@ -1,8 +1,8 @@
 import type { DateStyle } from '@/common/types/i18n/format-date';
 
 /**
- * The date in `language`. A value that is not a date comes back as `fallback`: the title block shows a
- * dash, the project list the raw ISO string (open question Q10 in docs/refactoring/plan.md).
+ * A value that is not a date comes back as `fallback`, because the callers differ: the title block
+ * shows a dash, the project list the raw ISO string.
  */
 export function formatDate(
   iso: string,

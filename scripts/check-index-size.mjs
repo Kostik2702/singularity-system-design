@@ -1,19 +1,15 @@
 /* global process, console */
-// Проверка размера первой загрузки: входной чанк index плюс больший из файлов перевода (NFR-07,
-// docs/contracts/requirements.md). Перевод считается: порог утверждён, когда ru и uk были внутри index.
-// NFR-07 (решение владельца 2026-12-19, SSD-589): index после эпика контрактов (318,57) + 10 КБ запаса на рост poc; 1 КБ = 1000 байт, как в отчёте vite.
-// Запускает `vite build`, вход находит по dist/index.html (<script type="module" src=...>), не по маске
-// имени, и берёт gzip из отчёта самой сборки: бюджет и замеры тестеров заданы в этих числах, а
-// zlib.gzipSync даёт другое (315,58 против 318,54 на HEAD 6c81170) - сборка считает иначе.
-// Файлы перевода находит по манифесту сборки (ключ - путь исходника): по имени их не отличить от
-// `locales/contracts`, там такие же `ru` и `uk`.
+// First load: the `index` chunk plus the larger translation file, since ru and uk were inside index when
+// the limit was set. The gzip numbers come from the vite report: zlib.gzipSync counts differently.
+// See docs/code/project-setup.md.
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// index after the contracts work (318.57) plus 10 kB of room to grow; 1 kB = 1000 bytes, as vite reports.
 const LIMIT_GZIP_KB = 328.57;
-// Языки со своим файлом; en вшит в index.
+// en is inside index
 const PACKS = ['ru', 'uk'];
 const BYTES_PER_KIB = 1024;
 const MAX_REPORT_MIB = 64;
@@ -51,7 +47,7 @@ if (!src) {
   fail(2, 'в dist/index.html нет <script type="module" src=...>');
 }
 
-/** Размеры файла сборки из её отчёта; `file` - путь внутри dist. */
+/** `file` is a path inside dist. */
 function sizeOf(file) {
   const escaped = file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const line = report.split('\n').find((l) => new RegExp(`dist/${escaped}\\s`).test(l));
@@ -70,6 +66,7 @@ function sizeOf(file) {
 
 const index = sizeOf(src.replace(/^\.?\//, ''));
 const manifest = JSON.parse(readFileSync(join(root, 'dist', '.vite', 'manifest.json'), 'utf8'));
+// by the manifest: by name a pack looks the same as `ru` and `uk` of `locales/contracts`
 const packs = PACKS.map((lang) => {
   const source = `src/i18n/locales/${lang}.json`;
   const file = manifest[source]?.file;
