@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.tests-dom.json",
     "lint": "eslint .",
     "format:check": "prettier --check .",
-    "test": "vitest run --dir src",
+    "test": "vitest run --dir src && vitest run --dir scripts",
     "test:integration": "vitest run --dir tests",
     "test:e2e": "playwright test",
     "lint:deps": "depcruise src --config .dependency-cruiser.cjs",
