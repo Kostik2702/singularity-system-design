@@ -1,4 +1,5 @@
 import type { ContractsPhase } from '../../../common/types/editor/store';
+import type { LazySessionContractsContext } from '../../../common/types/features/editor/lazy-session-contracts-context';
 import type {
   SessionContracts,
   SessionContractsOptions,
@@ -17,96 +18,111 @@ import { contractsFileOf } from '../../../storage/projects';
 export function createLazySessionContracts(
   options: SessionContractsOptions,
 ): SessionContractsParts {
-  let loading: Promise<SessionContractsParts> | null = null;
-  let loaded: SessionContractsParts | null = null;
-  /** `enter` came and `leave` did not: a `leave` that comes while the code is still loading cancels the entry. */
-  let wanted = false;
-
-  const load = (): Promise<SessionContractsParts> => {
-    loading ??= import('./session-contracts').then(
-      (module) => (loaded = module.createSessionContracts(options)),
-      (error: unknown) => {
-        loading = null;
-
-        throw error;
-      },
-    );
-
-    return loading;
+  const context: LazySessionContractsContext = {
+    options,
+    loading: null,
+    loaded: null,
+    wanted: false,
+    entering: null,
   };
-
-  /** The entry that waits for the code: an `enter` that comes meanwhile is the same promise, as while loading. */
-  let entering: Promise<void> | null = null;
-
-  const enter = (): Promise<void> => {
-    wanted = true;
-
-    if (loaded) {
-      return loaded.contracts.enter();
-    }
-
-    entering ??= load()
-      .then((parts) => (wanted ? parts.contracts.enter() : undefined))
-      .finally(() => {
-        entering = null;
-      });
-
-    return entering;
-  };
-
-  /**
-   * Runs `run` on the session part. Once the code is loaded this is a plain call: an operation that starts in
-   * the same task as another one is queued in the project queue in the order it started, as before the split
-   * (the order of the writes of the queue is part of its contract). `write` and `startOver` need the loaded
-   * code only after `enter` has brought it (a phase `ready` or `blocked` exists only then), so the branch that
-   * waits for the code is for a caller that never entered.
-   */
-  const withParts = <T>(run: (parts: SessionContractsParts) => Promise<T>): Promise<T> =>
-    loaded ? run(loaded) : load().then(run);
-
-  /**
-   * The loader of a command from the schema view (`SessionContracts.withContracts`). Only a chunk that does
-   * not come gives `null`: an exception of `run` or of the part is not swallowed, and there is no entry to
-   * cancel, so a `leave` meanwhile changes nothing here.
-   */
-  const withContracts = async <T>(run: (phase: ContractsPhase) => T): Promise<T | null> => {
-    let parts: SessionContractsParts;
-
-    try {
-      parts = loaded ?? (await load());
-    } catch {
-      return null;
-    }
-
-    return parts.contracts.withContracts(run);
-  };
-
-  /** The path `session-contracts` names for an `io` block: the contracts file of the schema. */
-  const contractsPath = (): string => {
-    const { storage, queue, schemaId } = options;
-    const project = queue.project();
-    const entry = project.manifest.schemas.find((e) => e.id === schemaId);
-
-    return storage.join(project.dir, contractsFileOf(entry?.file ?? ''));
-  };
+  const enter = () => enterWhenLoaded(context);
 
   const contracts: SessionContracts = {
     enter,
-    leave: () => {
-      wanted = false;
-      // not loaded: no phase of C was ever begun, there is nothing to cancel or release
-      loaded?.contracts.leave();
-    },
+    leave: () => leaveIfLoaded(context),
     retry: enter,
-    startOver: (refused) => withParts((parts) => parts.contracts.startOver(refused)),
-    // a chunk that does not come is an error of the read like any other, not an exception (Q1)
-    readForExport: (): Promise<ProjectResult<ContractsFile | null>> =>
-      withParts((parts) => parts.contracts.readForExport()).catch(() => ({
-        ok: false as const,
-        error: { code: PROJECT_ERROR.io, path: contractsPath() },
-      })),
-    withContracts,
+    startOver: (refused) => withParts(context, (parts) => parts.contracts.startOver(refused)),
+    readForExport: () => readForExportWhenLoaded(context),
+    withContracts: (run) => runWhenLoaded(context, run),
   };
 
-  return { contracts, write: (...args) => withParts((parts) => parts.write(...args)) };
+  return { contracts, write: (...args) => withParts(context, (parts) => parts.write(...args)) };
+}
+
+function loadParts(context: LazySessionContractsContext): Promise<SessionContractsParts> {
+  context.loading ??= import('./session-contracts').then(
+    (module) => (context.loaded = module.createSessionContracts(context.options)),
+    (error: unknown) => {
+      context.loading = null;
+
+      throw error;
+    },
+  );
+
+  return context.loading;
+}
+
+function enterWhenLoaded(context: LazySessionContractsContext): Promise<void> {
+  context.wanted = true;
+
+  if (context.loaded) {
+    return context.loaded.contracts.enter();
+  }
+
+  context.entering ??= loadParts(context)
+    .then((parts) => (context.wanted ? parts.contracts.enter() : undefined))
+    .finally(() => {
+      context.entering = null;
+    });
+
+  return context.entering;
+}
+
+function leaveIfLoaded(context: LazySessionContractsContext): void {
+  context.wanted = false;
+  // not loaded: no phase of C was ever begun, there is nothing to cancel or release
+  context.loaded?.contracts.leave();
+}
+
+/**
+ * Runs `run` on the session part. Once the code is loaded this is a plain call: an operation that starts in
+ * the same task as another one is queued in the project queue in the order it started, as before the split
+ * (the order of the writes of the queue is part of its contract). `write` and `startOver` need the loaded
+ * code only after `enter` has brought it (a phase `ready` or `blocked` exists only then), so the branch that
+ * waits for the code is for a caller that never entered.
+ */
+function withParts<T>(
+  context: LazySessionContractsContext,
+  run: (parts: SessionContractsParts) => Promise<T>,
+): Promise<T> {
+  return context.loaded ? run(context.loaded) : loadParts(context).then(run);
+}
+
+/**
+ * The loader of a command from the schema view (`SessionContracts.withContracts`). Only a chunk that does
+ * not come gives `null`: an exception of `run` or of the part is not swallowed, and there is no entry to
+ * cancel, so a `leave` meanwhile changes nothing here.
+ */
+async function runWhenLoaded<T>(
+  context: LazySessionContractsContext,
+  run: (phase: ContractsPhase) => T,
+): Promise<T | null> {
+  let parts: SessionContractsParts;
+
+  try {
+    parts = context.loaded ?? (await loadParts(context));
+  } catch {
+    return null;
+  }
+
+  return parts.contracts.withContracts(run);
+}
+
+function readForExportWhenLoaded(
+  context: LazySessionContractsContext,
+): Promise<ProjectResult<ContractsFile | null>> {
+  // a chunk that does not come is an error of the read like any other, not an exception (Q1)
+  return withParts(context, (parts) => parts.contracts.readForExport()).catch(() => ({
+    ok: false as const,
+    error: { code: PROJECT_ERROR.io, path: contractsPathOf(context.options) },
+  }));
+}
+
+/** The path `session-contracts` names for an `io` block: the contracts file of the schema. */
+function contractsPathOf(options: SessionContractsOptions): string {
+  const { storage, queue, schemaId } = options;
+  const project = queue.project();
+  const entry = project.manifest.schemas.find((e) => e.id === schemaId);
+
+  return storage.join(project.dir, contractsFileOf(entry?.file ?? ''));
 }

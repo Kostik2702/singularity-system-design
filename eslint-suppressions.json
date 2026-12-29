@@ -447,11 +447,6 @@
       "count": 1
     }
   },
-  "src/features/editor/screen/lazy-session-contracts.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/features/editor/screen/leave-dialog.tsx": {
     "complexity": {
       "count": 1
@@ -482,20 +477,6 @@
   "src/features/editor/screen/session-contracts.test.ts": {
     "complexity": {
       "count": 1
-    }
-  },
-  "src/features/editor/screen/session-contracts.ts": {
-    "complexity": {
-      "count": 3
-    },
-    "local/max-condition-parts": {
-      "count": 1
-    },
-    "max-depth": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
     }
   },
   "src/features/editor/screen/session-view.tsx": {
