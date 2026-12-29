@@ -3,12 +3,17 @@ import type {
   ContractsFrameParts,
   ContractsRetryContext,
   ContractsScreenFullProps,
-} from '../../../common/types/features/contracts/contracts-screen';
-import { useDraftFlushTriggers } from '../draft-flush';
-import { useBlock, useContractsSlice, usePhaseKind, useSchemaName } from '../slice';
-import { useAnnouncer } from '../use-announcer';
-import { useEditActions } from '../use-edit-actions';
-import { useT } from '../use-t';
+} from '@/common/types/features/contracts/contracts-screen';
+import { useDraftFlushTriggers } from '@/features/contracts/draft-flush';
+import {
+  useBlock,
+  useContractsSlice,
+  usePhaseKind,
+  useSchemaName,
+} from '@/features/contracts/slice';
+import { useAnnouncer } from '@/features/contracts/use-announcer';
+import { useEditActions } from '@/features/contracts/use-edit-actions';
+import { useT } from '@/features/contracts/use-t';
 import { bodyOf } from './screen-body';
 import { contentOf } from './screen-content';
 import { screenContextOf } from './screen-context';

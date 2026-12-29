@@ -1,8 +1,8 @@
-import { isOverlayOpen } from '../../../../canvas';
-import { PERSISTENCE_STATUS } from '../../../../common/constants/editor/persistence-status';
-import type { EditorSession } from '../../../../common/types/features/editor/editor-session';
-import type { SavedApartWatch } from '../../../../common/types/features/editor/saved-apart';
-import { pointerIdle } from '../project-session';
+import { isOverlayOpen } from '@/canvas';
+import { PERSISTENCE_STATUS } from '@/common/constants/editor/persistence-status';
+import type { EditorSession } from '@/common/types/features/editor/editor-session';
+import type { SavedApartWatch } from '@/common/types/features/editor/saved-apart';
+import { pointerIdle } from '@/features/editor/screen/project-session';
 
 /** How often a waiting window looks whether its way is clear: it comes within 500 ms (NFR-3). */
 const LOOK_MS = 50;

@@ -1,6 +1,6 @@
-import type { ExportOutcomeProps } from '../../../common/types/features/export/export-dialog';
-import { useTranslation } from '../../../i18n';
-import { exportFailureText } from '../export-failure';
+import type { ExportOutcomeProps } from '@/common/types/features/export/export-dialog';
+import { useTranslation } from '@/i18n';
+import { exportFailureText } from '@/features/export/export-failure';
 import { ExportSuccess } from './export-success';
 
 /** What the last choice and the last export came to. */

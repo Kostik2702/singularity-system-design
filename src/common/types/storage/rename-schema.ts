@@ -1,5 +1,5 @@
-import type { ProjectFile, ProjectSchemaEntry } from '../model/schema/project-file';
-import type { SchemaFile } from '../model/schema/schema';
+import type { ProjectFile, ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
 import type { StorageAdapter } from './adapter';
 import type { FormatResult } from './format-error';
 import type { MovedFileRefusal } from './manifest';

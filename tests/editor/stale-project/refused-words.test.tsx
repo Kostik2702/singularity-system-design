@@ -3,7 +3,9 @@
 // storage refuses. The texts are typed by hand from the ticket (G-1) and from docs/contracts/ux.md.
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { setLanguage } from '../../../src/i18n';
+import { setLanguage } from '@/i18n';
+import { text } from '@tests/storage/stale-project/support';
+import type { World } from '@tests/storage/stale-project/support';
 import {
   X,
   XC,
@@ -21,8 +23,6 @@ import {
   store,
 } from './apart-room';
 import type { Lang, Options, Room } from './apart-room';
-import { text } from '../../storage/stale-project/support';
-import type { World } from '../../storage/stale-project/support';
 
 /** Answers the window that a failed test left open: an unanswered close would hold up the tests after it. */
 let answerLeft: (() => Promise<void>) | null = null;

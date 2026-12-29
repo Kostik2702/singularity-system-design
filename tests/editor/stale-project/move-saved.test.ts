@@ -3,8 +3,8 @@
 // schema and its contracts on the disk. S-3 to S-7, S-13 to S-17, S-21, S-27, S-28, S-40, S-43 of the ticket. The files
 // are read past the application.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { contractsFileOf } from '../../../src/storage/projects';
-import { X, contractsOf, text } from '../../storage/stale-project/support';
+import { contractsFileOf } from '@/storage/projects';
+import { X, contractsOf, text } from '@tests/storage/stale-project/support';
 import { XC, edited, stage, until } from './stage';
 import type { Stage } from './stage';
 import {

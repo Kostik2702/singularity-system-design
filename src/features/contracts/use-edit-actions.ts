@@ -1,24 +1,21 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import type { EditorStore } from '../../common/types/editor/store';
+import type { EditorStore } from '@/common/types/editor/store';
 import type {
   ContractEditActions,
   EditActionsContext,
   EditAnnounce,
   JoinedContract,
-} from '../../common/types/features/contracts/edit-actions';
-import type {
-  ContractEditData,
-  QueueInfo,
-} from '../../common/types/features/contracts/edit-context';
-import type { ContractListRow } from '../../common/types/features/contracts/rows';
-import type { ContractsSlice, SliceEdge } from '../../common/types/features/contracts/slice';
-import type { Translate } from '../../common/types/features/contracts/translate';
-import type { EdgeContractRef } from '../../common/types/model/contracts/contract';
-import type { QueueMessageGroup } from '../../common/types/model/contracts/queue';
-import type { RawRecord } from '../../common/types/shared/raw-record';
-import { EDGE_TYPE } from '../../common/constants/model/edge-type';
-import { EDGE_END } from '../../common/constants/model/edge-end';
-import { duplicateMessageIds, groupOfRecord } from '../../model/contracts';
+} from '@/common/types/features/contracts/edit-actions';
+import type { ContractEditData, QueueInfo } from '@/common/types/features/contracts/edit-context';
+import type { ContractListRow } from '@/common/types/features/contracts/rows';
+import type { ContractsSlice, SliceEdge } from '@/common/types/features/contracts/slice';
+import type { Translate } from '@/common/types/features/contracts/translate';
+import type { EdgeContractRef } from '@/common/types/model/contracts/contract';
+import type { QueueMessageGroup } from '@/common/types/model/contracts/queue';
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import { EDGE_TYPE } from '@/common/constants/model/edge-type';
+import { EDGE_END } from '@/common/constants/model/edge-end';
+import { duplicateMessageIds, groupOfRecord } from '@/model/contracts';
 import {
   addContract,
   addMessage,

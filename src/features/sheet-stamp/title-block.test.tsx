@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { createRef } from 'react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { i18n, initI18n, setLanguage } from '../../i18n';
+import { i18n, initI18n, setLanguage } from '@/i18n';
 import { TitleBlock, formatModified } from './title-block';
 
 beforeAll(() => initI18n('en'));

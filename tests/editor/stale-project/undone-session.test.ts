@@ -3,9 +3,9 @@
 // its contracts, the person edited a contract, an action that does not save X brought the record back, and the edit was
 // undone. The contracts of the window stay unsaved until a write of them passes; the disk alone says what lies there.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { barStands } from '../../../src/features/editor/screen/project-session';
-import { contractsFileOf } from '../../../src/storage/projects';
-import { namesake } from '../../storage/stale-project/support';
+import { barStands } from '@/features/editor/screen/project-session';
+import { contractsFileOf } from '@/storage/projects';
+import { namesake } from '@tests/storage/stale-project/support';
 import {
   allWrites,
   cancelQuestion,

@@ -1,6 +1,6 @@
+import type { ReactNode } from 'react';
 import type { InspectorProps } from './inspector';
 import type { OtherProperty } from './other-properties';
-import type { ReactNode } from 'react';
 
 export interface OtherPropertiesProps {
   items: readonly OtherProperty[];

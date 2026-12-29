@@ -3,7 +3,7 @@
 // показывает только браузер. Остальное - tests/editor/history-focus.test.tsx. Ожидания - из FR-1…FR-4.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { REDO, rows, UNDO } from '../../fixtures/contracts/two-files';
+import { REDO, rows, UNDO } from '@tests/fixtures/contracts/two-files';
 import {
   AUTH_WORLD,
   enterContracts,
@@ -11,7 +11,7 @@ import {
   openWorld,
   selectEdge,
   setTheme,
-} from '../contracts/support/world';
+} from '@tests/e2e/contracts/support/world';
 import { nodeByName, nodes, selectNode, setName } from './support';
 
 test.use({ locale: 'en-US' });

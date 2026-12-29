@@ -1,4 +1,4 @@
-import type { ParseResult } from '../model/schema/parse-result';
+import type { ParseResult } from '@/common/types/model/schema/parse-result';
 import type { FormatFailure } from './format-error';
 import type { MigrationTable, RawFile } from './migrations';
 

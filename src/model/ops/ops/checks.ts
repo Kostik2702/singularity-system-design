@@ -1,8 +1,8 @@
-import type { NodePatch } from '../../../common/types/model/operation-args';
-import type { SchemaEdge, SchemaFile, SchemaNode } from '../../../common/types/model/schema/schema';
-import { MODEL_OP_ERROR } from '../../../common/constants/model/model-op-error';
-import { isReservedId } from '../../ids';
-import { ModelError } from '../errors';
+import type { NodePatch } from '@/common/types/model/operation-args';
+import type { SchemaEdge, SchemaFile, SchemaNode } from '@/common/types/model/schema/schema';
+import { MODEL_OP_ERROR } from '@/common/constants/model/model-op-error';
+import { isReservedId } from '@/model/ids';
+import { ModelError } from '@/model/ops/errors';
 
 export function assertIdValid(id: string): void {
   if (id === '' || isReservedId(id)) {

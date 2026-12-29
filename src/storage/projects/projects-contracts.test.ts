@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { ProjectSchemaEntry } from '../../common/types/model/schema/project-file';
-import type { StorageAdapter } from '../../common/types/storage/adapter';
-import { emptySchema } from '../../model';
-import { MemoryStorage } from '../adapters/memory/memory-storage';
-import { serializeProject, serializeSchema } from '../serialization';
-import { unwrap } from '../testing/results';
-import { ScriptedStorage } from '../testing/scripted-storage';
+import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import { emptySchema } from '@/model';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { serializeProject, serializeSchema } from '@/storage/serialization';
+import { unwrap } from '@/storage/testing/results';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { contractsFileOf } from './contracts';
 import { createProject, createSchema, deleteSchema, openProject, renameSchema } from './projects';
 

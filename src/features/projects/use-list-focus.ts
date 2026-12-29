@@ -1,6 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react';
-import type { ProjectListState } from '../../common/types/features/projects/project-list';
-import { LOAD_STATUS } from '../../common/constants/features/load-status';
+import type { ProjectListState } from '@/common/types/features/projects/project-list';
+import { LOAD_STATUS } from '@/common/constants/features/load-status';
 
 /**
  * Once per visit, when the list is known, and only a focus that is nowhere: the first row you can open

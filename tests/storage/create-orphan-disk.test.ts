@@ -4,9 +4,9 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createProject, listProjects } from '../../src/storage/projects';
-import { unwrap } from '../../src/storage/testing/results';
-import { ScriptedStorage } from '../../src/storage/testing/scripted-storage';
+import { createProject, listProjects } from '@/storage/projects';
+import { unwrap } from '@/storage/testing/results';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createDiskBackend, type Backend } from './support';
 
 const at = (iso: string): { now: () => Date } => ({ now: () => new Date(iso) });

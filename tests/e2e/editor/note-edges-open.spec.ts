@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { expectState, PERSIST_URL, recordDialogs, setAutosave } from '@tests/e2e/save/support';
 import {
   blank,
   edges,
@@ -11,7 +12,6 @@ import {
   setName,
   tid,
 } from './support';
-import { expectState, PERSIST_URL, recordDialogs, setAutosave } from '../save/support';
 
 // SSD-266 / SSD-272: a file edited by hand may hold edges at a note. Opening it drops those edges with
 // their layout entries, tells the number, and does not count as an edit: the file on disk stays as it was

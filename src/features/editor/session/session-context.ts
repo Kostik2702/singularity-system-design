@@ -1,13 +1,13 @@
 import type {
   OperationsContext,
   SessionContext,
-} from '../../../common/types/features/editor/session-context';
+} from '@/common/types/features/editor/session-context';
 import type {
   ProjectSessionOptions,
   ProjectSessionState,
-} from '../../../common/types/features/editor/project-session';
-import type { Project, ProjectResult } from '../../../common/types/storage/project';
-import { createProjectWriteQueue } from '../screen/project-write-queue';
+} from '@/common/types/features/editor/project-session';
+import type { Project, ProjectResult } from '@/common/types/storage/project';
+import { createProjectWriteQueue } from '@/features/editor/screen/project-write-queue';
 
 /** `learn` takes in every answer of the storage to a change of the project. */
 export function createSessionContext(

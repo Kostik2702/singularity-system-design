@@ -1,9 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import en from '../../i18n/locales/contracts/en.json';
-import ru from '../../i18n/locales/contracts/ru.json';
-import uk from '../../i18n/locales/contracts/uk.json';
+import en from '@/i18n/locales/contracts/en.json';
+import ru from '@/i18n/locales/contracts/ru.json';
+import uk from '@/i18n/locales/contracts/uk.json';
 
 function flatten(obj: object, prefix = ''): string[] {
   return Object.entries(obj).flatMap(([k, v]) =>

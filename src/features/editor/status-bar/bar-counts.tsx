@@ -1,5 +1,5 @@
-import type { StatusBarContent } from '../../../common/types/features/editor/status-bar';
-import { useTranslation } from '../../../i18n';
+import type { StatusBarContent } from '@/common/types/features/editor/status-bar';
+import { useTranslation } from '@/i18n';
 
 /** The counts of the sheet, or what the contracts view says in their place. */
 export function BarCounts(props: StatusBarContent) {

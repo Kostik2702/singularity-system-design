@@ -1,11 +1,8 @@
-import type {
-  ContractValueCheck,
-  ContractValueKind,
-} from '../../common/types/editor/contract-values';
-import type { ContractPath } from '../../common/types/model/contracts/contract-path';
-import { CONTRACT_VALUE_KIND } from '../../common/constants/editor/contract-value-kind';
-import { EDGE_TYPE } from '../../common/constants/model/edge-type';
-import { MESSAGE_DIRECTION } from '../../common/constants/model/message-direction';
+import type { ContractValueCheck, ContractValueKind } from '@/common/types/editor/contract-values';
+import type { ContractPath } from '@/common/types/model/contracts/contract-path';
+import { CONTRACT_VALUE_KIND } from '@/common/constants/editor/contract-value-kind';
+import { EDGE_TYPE } from '@/common/constants/model/edge-type';
+import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
 import { holds, isPlainObject } from './contract-value-json';
 import { FIELD_BLOCKS, keyOf } from './contract-value-kinds';
 

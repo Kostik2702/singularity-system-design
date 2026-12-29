@@ -1,5 +1,5 @@
 import type { StoreApi } from 'zustand/vanilla';
-import type { SchemaFile } from '../model/schema/schema';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
 import type { History } from './history';
 import type { EditorState } from './store';
 

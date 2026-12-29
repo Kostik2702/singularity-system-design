@@ -1,7 +1,7 @@
-import type { DescriptionCellProps } from '../../../common/types/features/contracts/edit-fields';
-import { Textarea } from '../../../ui/components/textarea';
-import { useFieldText } from '../draft-input';
-import { memoByValue } from '../field-shared';
+import type { DescriptionCellProps } from '@/common/types/features/contracts/edit-fields';
+import { Textarea } from '@/ui/components/textarea';
+import { useFieldText } from '@/features/contracts/draft-input';
+import { memoByValue } from '@/features/contracts/field-shared';
 import { cellPath } from './cell-path';
 
 export const DescriptionCell = memoByValue(function DescriptionCell({

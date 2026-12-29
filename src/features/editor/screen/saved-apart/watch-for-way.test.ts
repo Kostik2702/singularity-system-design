@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EditorSession } from '../../../../common/types/features/editor/editor-session';
-import { MemoryStorage } from '../../../../storage/adapters/memory/memory-storage';
+import type { EditorSession } from '@/common/types/features/editor/editor-session';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { watchForWay } from './watch-for-way';
 
 beforeEach(() => {

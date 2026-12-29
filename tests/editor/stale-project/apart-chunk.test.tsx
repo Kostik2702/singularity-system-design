@@ -26,7 +26,7 @@ import {
 
 const refused = vi.hoisted(() => ({ times: 0 }));
 
-vi.mock('../../../src/features/editor/screen/saved-apart', () => {
+vi.mock('@/features/editor/screen/saved-apart', () => {
   refused.times += 1;
 
   throw new Error('the chunk did not come');

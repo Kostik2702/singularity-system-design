@@ -1,6 +1,6 @@
-import { HISTORY_STEP } from '../../../../common/constants/editor/history-step';
-import type { SheetTopBarProps } from '../../../../common/types/features/editor/session-view';
-import { TopBar } from '../../top-bar';
+import { HISTORY_STEP } from '@/common/constants/editor/history-step';
+import type { SheetTopBarProps } from '@/common/types/features/editor/session-view';
+import { TopBar } from '@/features/editor/top-bar';
 
 export function SheetTopBar(props: SheetTopBarProps) {
   const { isActive, model, facts, isHistoryHeld } = props;

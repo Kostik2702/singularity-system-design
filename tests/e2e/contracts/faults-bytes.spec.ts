@@ -4,8 +4,7 @@
 // keeps a BOM (requirements.md:1471). The bytes are placed into the storage snapshot of the web build (the «disk» the
 // app reads at load) and read back from it as base64, past the app; oracles are hand-written byte arrays.
 import { expect, test, type Page } from '@playwright/test';
-import { tid } from '../editor/support';
-import { enterContracts, openWorld, selectEdge, type World } from './support/world';
+import { tid } from '@tests/e2e/editor/support';
 import {
   diskC,
   diskText,
@@ -13,7 +12,8 @@ import {
   saved,
   sPathOf,
   tokenWorld,
-} from '../../fixtures/contracts/two-files';
+} from '@tests/fixtures/contracts/two-files';
+import { enterContracts, openWorld, selectEdge, type World } from './support/world';
 
 test.use({ locale: 'en-US' });
 

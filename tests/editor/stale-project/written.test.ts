@@ -1,7 +1,7 @@
 // SSD-864 (tester): the screen after a save of contracts whose repeat was refused. The files are read past the
 // application; the way an edge and its contracts must agree is that of `move.ts` (FORWARD, REVERSED).
 import { expect, describe, it, vi } from 'vitest';
-import { X, Z, contractsOf, text } from '../../storage/stale-project/support';
+import { X, Z, contractsOf, text } from '@tests/storage/stale-project/support';
 import { XC, edited, stage, until } from './stage';
 import type { Stage } from './stage';
 import {

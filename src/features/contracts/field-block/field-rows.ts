@@ -1,11 +1,8 @@
 import type { RefObject } from 'react';
-import type {
-  FieldRowCache,
-  FieldRowsInput,
-} from '../../../common/types/features/contracts/edit-fields';
-import type { DataTableRow } from '../../../common/types/ui/data-table';
-import { warningsAt } from '../field-shared';
-import { sameValue } from '../same-value';
+import type { FieldRowCache, FieldRowsInput } from '@/common/types/features/contracts/edit-fields';
+import type { DataTableRow } from '@/common/types/ui/data-table';
+import { warningsAt } from '@/features/contracts/field-shared';
+import { sameValue } from '@/features/contracts/same-value';
 import { cellPath } from './cell-path';
 import { fieldCells } from './field-cells';
 

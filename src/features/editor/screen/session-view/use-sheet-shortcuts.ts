@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
-import { HISTORY_STEP } from '../../../../common/constants/editor/history-step';
-import type { SheetShortcutsInput } from '../../../../common/types/features/editor/session-view';
-import { useEditorShortcuts } from '../shortcuts';
+import { HISTORY_STEP } from '@/common/constants/editor/history-step';
+import type { SheetShortcutsInput } from '@/common/types/features/editor/session-view';
+import { useEditorShortcuts } from '@/features/editor/screen/shortcuts';
 
 /** The keys of the schema view; none of them while the sheet is only held under the contracts view. */
 export function useSheetShortcuts(input: SheetShortcutsInput) {

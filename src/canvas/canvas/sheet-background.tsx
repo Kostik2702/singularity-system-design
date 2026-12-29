@@ -1,5 +1,5 @@
 import { Background, BackgroundVariant, useViewportStore } from '@xyflow/react';
-import { DOT_GAP, DOT_RADIUS, DOTS_MIN_ZOOM } from '../metrics';
+import { DOT_GAP, DOT_RADIUS, DOTS_MIN_ZOOM } from '@/canvas/metrics';
 
 /** The dots are left out where they would crowd: below `DOTS_MIN_ZOOM` they are a haze under the nodes. */
 export function SheetBackground() {

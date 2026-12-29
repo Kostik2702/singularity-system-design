@@ -1,6 +1,6 @@
-import type { PersistableState } from '../../common/types/editor/persistable-store';
-import type { SaveSign, WriterContext } from '../../common/types/editor/persistence-writer';
-import { CONTRACTS_PHASE } from '../../common/constants/editor/contracts-phase';
+import type { PersistableState } from '@/common/types/editor/persistable-store';
+import type { SaveSign, WriterContext } from '@/common/types/editor/persistence-writer';
+import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
 
 export function asError(error: unknown): Error {
   return error instanceof Error ? error : new Error(String(error));

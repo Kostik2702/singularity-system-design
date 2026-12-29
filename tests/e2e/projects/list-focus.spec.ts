@@ -4,7 +4,7 @@
 // for `releaseList`. Every move of the focus is recorded, so a focus that went away and came back is seen too.
 // The rows "Changes were not saved" and "the message of a crash" with a real crash are in ../platform/page-restart.spec.ts.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { openEmptySheet } from '../editor/support';
+import { openEmptySheet } from '@tests/e2e/editor/support';
 import {
   APP_URL,
   buildPage,
@@ -14,7 +14,7 @@ import {
   releaseWrites,
   requestClose,
   serveBuilt,
-} from '../platform/support';
+} from '@tests/e2e/platform/support';
 import { row, rows, settingsDialog, tid } from './support';
 
 const SETTINGS_FILE = '/home/user/.config/com.singularity.systemdesign/settings.json';

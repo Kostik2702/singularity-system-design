@@ -1,7 +1,7 @@
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import { APP_VIEW } from '../common/constants/app/app-view';
-import { detectLanguage, setLanguage, STARTUP_LIMIT_MS } from '../i18n';
+import { APP_VIEW } from '@/common/constants/app/app-view';
+import { detectLanguage, setLanguage, STARTUP_LIMIT_MS } from '@/i18n';
 import { App } from './App';
 import { installForeignDropGuard } from './foreign-drop';
 import { isTauri } from './platform';
@@ -10,7 +10,7 @@ import { installSystemMenuGuard } from './system-menu';
 import './styles.css';
 
 // Галерея дизайн-системы — страница разработки (`?gallery`): свой чанк, обычный запуск его не грузит.
-const Gallery = lazy(() => import('../ui/gallery'));
+const Gallery = lazy(() => import('@/ui/gallery'));
 
 const root = document.getElementById('root');
 

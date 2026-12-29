@@ -9,8 +9,8 @@ import {
   holdWrites,
   releaseWrites,
   requestClose,
-} from '../platform/support';
-import { createProject, openSheet } from '../projects/support';
+} from '@tests/e2e/platform/support';
+import { createProject, openSheet } from '@tests/e2e/projects/support';
 import { createSchema, setAutosave } from './support';
 import { answer, dialogs, field, key, pause } from './gesture-support';
 import {

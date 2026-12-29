@@ -5,28 +5,22 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event';
 import { StrictMode, useLayoutEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EditorStore } from '../../../src/common/types/editor/store';
-import type { ContractsBranchProps } from '../../../src/common/types/features/editor/contracts-branch';
-import type { Contract } from '../../../src/common/types/model/contracts/contract';
-import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
-import type { ContractSelection } from '../../../src/common/types/model/contracts/selection';
-import '../../../src/editor/core/contract-commands';
-import { EditorProvider } from '../../../src/editor';
-import { AppContextProvider } from '../../../src/features/app-context';
-import { fakeAppContext } from '../../../src/features/app-context/test-support';
-import { ContractsScreen } from '../../../src/features/contracts';
-import {
-  edge,
-  http,
-  newStore,
-  node,
-  rowButton,
-} from '../../../src/features/contracts/test-support';
-import { ContractsBranch } from '../../../src/features/editor/screen/contracts-branch';
-import { initI18n } from '../../../src/i18n';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { ContractsBranchProps } from '@/common/types/features/editor/contracts-branch';
+import type { Contract } from '@/common/types/model/contracts/contract';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { ContractSelection } from '@/common/types/model/contracts/selection';
+import '@/editor/core/contract-commands';
+import { EditorProvider } from '@/editor';
+import { AppContextProvider } from '@/features/app-context';
+import { fakeAppContext } from '@/features/app-context/test-support';
+import { ContractsScreen } from '@/features/contracts';
+import { edge, http, newStore, node, rowButton } from '@/features/contracts/test-support';
+import { ContractsBranch } from '@/features/editor/screen/contracts-branch';
+import { initI18n } from '@/i18n';
 
-vi.mock('../../../src/features/editor/screen/export-host', () => ({ ExportHost: () => null }));
-vi.mock('../../../src/features/editor/screen/frame-alerts', () => ({ FrameAlerts: () => null }));
+vi.mock('@/features/editor/screen/export-host', () => ({ ExportHost: () => null }));
+vi.mock('@/features/editor/screen/frame-alerts', () => ({ FrameAlerts: () => null }));
 
 type User = ReturnType<typeof userEvent.setup>;
 type Raw = Record<string, unknown>;

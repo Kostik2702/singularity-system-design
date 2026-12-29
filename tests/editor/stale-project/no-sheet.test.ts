@@ -2,8 +2,8 @@
 // SSD-877 (tester), scenarios S-11 and S-20 to S-30: the schema file of the open X is not on the disk. "Saved" means that
 // both files are there, on every way a save may go and whatever call fails; project.json alone erased costs little.
 import { describe, expect, it } from 'vitest';
-import { X, Z, schemaOf, text, without } from '../../storage/stale-project/support';
-import type { Seed } from '../../storage/stale-project/support';
+import { X, Z, schemaOf, text, without } from '@tests/storage/stale-project/support';
+import type { Seed } from '@tests/storage/stale-project/support';
 import { XC, edited, stage, until } from './stage';
 import type { Stage } from './stage';
 import { MANIFEST, OF_Z, allWrites, discardBy, docOf, guardOf, jsonAt, leaveQuietly } from './move';

@@ -1,10 +1,10 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { makePlatform, SETTINGS_DIR, SETTINGS_PATH } from '../features/app-context/test-support';
-import { i18n, initI18n } from '../i18n';
-import { MemoryStorage } from '../storage/adapters/memory/memory-storage';
-import { DEFAULT_SETTINGS, loadSettings } from '../storage/settings';
-import { ScriptedStorage } from '../storage/testing/scripted-storage';
+import { makePlatform, SETTINGS_DIR, SETTINGS_PATH } from '@/features/app-context/test-support';
+import { i18n, initI18n } from '@/i18n';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { DEFAULT_SETTINGS, loadSettings } from '@/storage/settings';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { useSettingsStore } from './use-settings-store';
 
 beforeEach(() => {

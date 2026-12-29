@@ -1,10 +1,10 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ContractEditorProps } from '../../../common/types/features/contracts/contract-editor';
+import type { ContractEditorProps } from '@/common/types/features/contracts/contract-editor';
 import { ContractEditor } from './contract-editor';
 
 // only the note about the missing parts is under test, so the form and its context are stubbed
-vi.mock('../edit-context', () => ({
+vi.mock('@/features/contracts/edit-context', () => ({
   useEditCommands: () => ({
     t: (key: string, values?: { what: string }) =>
       values === undefined ? key : `${key}: ${values.what}`,

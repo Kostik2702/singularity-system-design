@@ -4,9 +4,9 @@ import type {
   Language,
   TranslationModule,
   TranslationResources,
-} from '../common/types/i18n/languages';
-import { LANGUAGE } from '../common/constants/shared/language';
-import { I18N_NAMESPACE } from '../common/constants/i18n/i18n-namespace';
+} from '@/common/types/i18n/languages';
+import { LANGUAGE } from '@/common/constants/shared/language';
+import { I18N_NAMESPACE } from '@/common/constants/i18n/i18n-namespace';
 import en from './locales/en.json';
 import { LANGUAGES, isLanguage } from './languages';
 import { changeSettled, contractsWait } from './namespaces';

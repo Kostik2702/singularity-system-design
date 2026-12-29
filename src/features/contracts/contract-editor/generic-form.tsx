@@ -1,6 +1,6 @@
-import type { ContractEditorSlots } from '../../../common/types/features/contracts/contract-editor';
-import { useEditCommands } from '../edit-context';
-import { ExampleField, FieldBlock, TextField } from '../edit-fields';
+import type { ContractEditorSlots } from '@/common/types/features/contracts/contract-editor';
+import { useEditCommands } from '@/features/contracts/edit-context';
+import { ExampleField, FieldBlock, TextField } from '@/features/contracts/edit-fields';
 import { CodeCards } from './code-cards';
 import { Section } from './form-section';
 

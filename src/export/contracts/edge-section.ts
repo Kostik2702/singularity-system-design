@@ -1,25 +1,22 @@
-import type { ContractsMarkdownLabels } from '../../common/types/export/contracts-labels';
-import type {
-  MarkdownBlocks,
-  MarkdownPartsContext,
-} from '../../common/types/export/contracts-parts';
+import type { ContractsMarkdownLabels } from '@/common/types/export/contracts-labels';
+import type { MarkdownBlocks, MarkdownPartsContext } from '@/common/types/export/contracts-parts';
 import type {
   EdgeRecords,
   EdgeSectionSource,
   MarkdownQueueMember,
-} from '../../common/types/export/contracts-render';
-import type { Contract, EdgeEndKey } from '../../common/types/model/contracts/contract';
-import type { ContractRead } from '../../common/types/model/contracts/contract-read';
-import type { ContractDescription } from '../../common/types/model/contracts/description';
-import type { QueueRole } from '../../common/types/model/contracts/queue';
-import type { SchemaEdge } from '../../common/types/model/schema/schema';
-import { EDGE_END } from '../../common/constants/model/edge-end';
-import { MESSAGE_DIRECTION } from '../../common/constants/model/message-direction';
-import { EDGE_TYPE } from '../../common/constants/model/edge-type';
-import { QUEUE_ROLE } from '../../common/constants/model/queue-role';
-import { contractsOf } from '../../model/contracts';
-import { describeContract, readContract } from '../../model/contracts/forms';
-import { edgeArrow, getEdgeType } from '../../model/registry';
+} from '@/common/types/export/contracts-render';
+import type { Contract, EdgeEndKey } from '@/common/types/model/contracts/contract';
+import type { ContractRead } from '@/common/types/model/contracts/contract-read';
+import type { ContractDescription } from '@/common/types/model/contracts/description';
+import type { QueueRole } from '@/common/types/model/contracts/queue';
+import type { SchemaEdge } from '@/common/types/model/schema/schema';
+import { EDGE_END } from '@/common/constants/model/edge-end';
+import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
+import { EDGE_TYPE } from '@/common/constants/model/edge-type';
+import { QUEUE_ROLE } from '@/common/constants/model/queue-role';
+import { contractsOf } from '@/model/contracts';
+import { describeContract, readContract } from '@/model/contracts/forms';
+import { edgeArrow, getEdgeType } from '@/model/registry';
 import { caption, formParts, text } from './parts';
 import {
   append,

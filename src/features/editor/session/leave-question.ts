@@ -1,12 +1,9 @@
-import type { SessionContext } from '../../../common/types/features/editor/session-context';
-import type {
-  LeaveAnswer,
-  LeaveQuestion,
-} from '../../../common/types/features/editor/project-session';
-import type { Persistence } from '../../../common/types/editor/persistence';
-import { PROJECT_ERROR } from '../../../common/constants/storage/project-error';
-import { LEAVE_ANSWER } from '../../../common/constants/features/leave-answer';
-import { ProjectOpError } from '../screen/errors';
+import type { SessionContext } from '@/common/types/features/editor/session-context';
+import type { LeaveAnswer, LeaveQuestion } from '@/common/types/features/editor/project-session';
+import type { Persistence } from '@/common/types/editor/persistence';
+import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
+import { LEAVE_ANSWER } from '@/common/constants/features/leave-answer';
+import { ProjectOpError } from '@/features/editor/screen/errors';
 import { setState } from './session-context';
 
 /**

@@ -1,6 +1,6 @@
 import { useEffectEvent, useLayoutEffect, useRef } from 'react';
-import type { ActionButtonProps } from '../../../common/types/features/contracts/status-line';
-import { Button } from '../../../ui/components/button';
+import type { ActionButtonProps } from '@/common/types/features/contracts/status-line';
+import { Button } from '@/ui/components/button';
 
 export function ActionButton({ action, onRun, onFocusLost }: ActionButtonProps) {
   const ref = useRef<HTMLButtonElement>(null);

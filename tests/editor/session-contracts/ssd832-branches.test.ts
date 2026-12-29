@@ -2,10 +2,10 @@
 // module: a late result of a session that is gone is dropped (С-16); the release is not made inside the
 // notification of the store.
 import { describe, expect, it, vi } from 'vitest';
-import { createEditorStore } from '../../../src/editor/core/store';
-import { createProjectWriteQueue } from '../../../src/features/editor/screen/project-write-queue';
-import { createSessionContracts } from '../../../src/features/editor/screen/session-contracts';
-import { serializeContracts } from '../../../src/storage/serialization';
+import { createEditorStore } from '@/editor/core/store';
+import { createProjectWriteQueue } from '@/features/editor/screen/project-write-queue';
+import { createSessionContracts } from '@/features/editor/screen/session-contracts';
+import { serializeContracts } from '@/storage/serialization';
 import { docOf, settleAll, world } from './support';
 
 /** The part built directly, on the real queue and store, with the session state in the hands of the test. */

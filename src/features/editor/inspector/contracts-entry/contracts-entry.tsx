@@ -1,5 +1,5 @@
-import { CONTRACT_ENTRY_KIND } from '../../../../common/constants/model/contract-entry-kind';
-import type { ContractsEntryProps } from '../../../../common/types/features/editor/contracts-entry';
+import { CONTRACT_ENTRY_KIND } from '@/common/constants/model/contract-entry-kind';
+import type { ContractsEntryProps } from '@/common/types/features/editor/contracts-entry';
 import { ChainEntry } from './chain-entry';
 import { ContractsHint } from './contracts-hint';
 import { EdgeEntry } from './edge-entry';

@@ -1,14 +1,14 @@
-import type { PersistableState } from '../../common/types/editor/persistable-store';
+import type { PersistableState } from '@/common/types/editor/persistable-store';
 import type {
   PersistenceOptions,
   Persistence,
   CloseResult,
-} from '../../common/types/editor/persistence';
-import type { PersistenceContext } from '../../common/types/editor/persistence-context';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
-import { PERSISTENCE_STATUS } from '../../common/constants/editor/persistence-status';
-import { CONTRACTS_PHASE } from '../../common/constants/editor/contracts-phase';
-import { DOC_PART } from '../../common/constants/model/doc-part';
+} from '@/common/types/editor/persistence';
+import type { PersistenceContext } from '@/common/types/editor/persistence-context';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import { PERSISTENCE_STATUS } from '@/common/constants/editor/persistence-status';
+import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
+import { DOC_PART } from '@/common/constants/model/doc-part';
 import { createScheduler } from './scheduler';
 import { refreshStatus, waitUntilIdle, watchSaveEnd } from './status-watch';
 import { createWriter } from './writer';

@@ -1,11 +1,11 @@
 import type {
   AddFirstButtonProps,
   ContractListProps,
-} from '../../../common/types/features/contracts/contract-list';
-import { CONTRACT_LIST_KIND } from '../../../common/constants/features/contract-list-kind';
-import { formOfEdgeType } from '../../../model';
-import { Button } from '../../../ui/components/button';
-import { Icon } from '../../../ui/components/icon';
+} from '@/common/types/features/contracts/contract-list';
+import { CONTRACT_LIST_KIND } from '@/common/constants/features/contract-list-kind';
+import { formOfEdgeType } from '@/model';
+import { Button } from '@/ui/components/button';
+import { Icon } from '@/ui/components/icon';
 import { ChainConflicts } from './chain-conflicts';
 import { EdgeButtons } from './edge-buttons';
 import { Empty } from './empty-state';

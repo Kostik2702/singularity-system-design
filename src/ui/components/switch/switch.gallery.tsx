@@ -1,4 +1,4 @@
-import type { GalleryDefinition } from '../../../common/types/ui/gallery';
+import type { GalleryDefinition } from '@/common/types/ui/gallery';
 import { Switch } from './switch';
 
 const states = [

@@ -2,7 +2,7 @@
 // estimate = 40 (envelope) + sum over nodes of (path length + 40) + sum over files of 4 * ceil(bytes / 3);
 // the limit is 10 Mi = 10 485 760 characters; at the limit the snapshot is written, one character above it is refused.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { StorageError } from '../../errors';
+import { StorageError } from '@/storage/errors';
 import { MemoryStorage } from './memory-storage';
 
 const LIMIT = 10 * 1024 * 1024;

@@ -1,11 +1,11 @@
-import type { ContractsBlock, ContractsLoadResult } from '../../common/types/editor/store';
-import type { EditorStoreContext } from '../../common/types/editor/store-context';
-import type { SchemaFile } from '../../common/types/model/schema/schema';
-import { CONTRACTS_PHASE } from '../../common/constants/editor/contracts-phase';
-import { CONTRACTS_LOAD_RESULT } from '../../common/constants/editor/contracts-load-result';
-import { CONTRACTS_READ_FAILURE } from '../../common/constants/editor/contracts-read-failure';
-import { DOC_PART } from '../../common/constants/model/doc-part';
-import { contractCount, dropOrphans, emptyContractsFile } from '../../model/contracts/light';
+import type { ContractsBlock, ContractsLoadResult } from '@/common/types/editor/store';
+import type { EditorStoreContext } from '@/common/types/editor/store-context';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
+import { CONTRACTS_LOAD_RESULT } from '@/common/constants/editor/contracts-load-result';
+import { CONTRACTS_READ_FAILURE } from '@/common/constants/editor/contracts-read-failure';
+import { DOC_PART } from '@/common/constants/model/doc-part';
+import { contractCount, dropOrphans, emptyContractsFile } from '@/model/contracts/light';
 import { reconciled } from './store-state';
 
 export function beginContractsLoad(context: EditorStoreContext): number {

@@ -1,7 +1,7 @@
-import type { TypeCellProps } from '../../../common/types/features/contracts/edit-fields';
-import { FIELD_TYPES } from '../../../model';
-import { Select } from '../../../ui/components/select';
-import { memoByValue, rawOptions } from '../field-shared';
+import type { TypeCellProps } from '@/common/types/features/contracts/edit-fields';
+import { FIELD_TYPES } from '@/model';
+import { Select } from '@/ui/components/select';
+import { memoByValue, rawOptions } from '@/features/contracts/field-shared';
 import { cellPath } from './cell-path';
 
 export const TypeCell = memoByValue(function TypeCell({ path, at, type, commands }: TypeCellProps) {

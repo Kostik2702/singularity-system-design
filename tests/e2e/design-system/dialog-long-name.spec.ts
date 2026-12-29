@@ -7,7 +7,7 @@ import {
   openWorld,
   selectEdge,
   viewOf,
-} from '../contracts/support/world';
+} from '@tests/e2e/contracts/support/world';
 import {
   createSchema,
   expectState,
@@ -15,7 +15,7 @@ import {
   schemaItem,
   setAutosave,
   tid,
-} from '../save/support';
+} from '@tests/e2e/save/support';
 import { openLive } from './support';
 
 // SSD-922: слово, которое шире окна, переносится внутри него; окно не выше экрана. Ожидания - из сценариев тикета

@@ -10,8 +10,7 @@
 // - «слой без роли»: блок с полем и aria-hidden на #root (так прячут страницу списки и поповеры Radix);
 // - «inert»: блок с полем и inert на #root.
 import { expect, test, type Page } from '@playwright/test';
-import { blank } from './support';
-import { closeSettings, openSettings } from '../projects/support';
+import { closeSettings, openSettings } from '@tests/e2e/projects/support';
 import {
   addSelectedNode,
   expectState,
@@ -21,7 +20,8 @@ import {
   saveButton,
   startPersistent,
   tid,
-} from '../save/support';
+} from '@tests/e2e/save/support';
+import { blank } from './support';
 
 test.use({ locale: 'en-US' });
 test.beforeEach(({ page }) => {

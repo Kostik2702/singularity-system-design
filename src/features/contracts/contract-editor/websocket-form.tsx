@@ -1,8 +1,14 @@
-import type { ContractEditorSlots } from '../../../common/types/features/contracts/contract-editor';
-import { MESSAGE_DIRECTION } from '../../../common/constants/model/message-direction';
-import { useEditCommands, useEditSelect } from '../edit-context';
-import { ExampleField, FieldBlock, PartCards, TextField, newPartId } from '../edit-fields';
-import { getAt } from '../edit-support';
+import type { ContractEditorSlots } from '@/common/types/features/contracts/contract-editor';
+import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
+import { useEditCommands, useEditSelect } from '@/features/contracts/edit-context';
+import {
+  ExampleField,
+  FieldBlock,
+  PartCards,
+  TextField,
+  newPartId,
+} from '@/features/contracts/edit-fields';
+import { getAt } from '@/features/contracts/edit-support';
 import { CodeCards } from './code-cards';
 import { Direction } from './direction-field';
 import { Section } from './form-section';

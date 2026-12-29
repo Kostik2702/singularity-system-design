@@ -2,10 +2,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event';
 import { useLayoutEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { EditorStore } from '../../common/types/editor/store';
-import type { Contract } from '../../common/types/model/contracts/contract';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
-import type { ContractSelection } from '../../common/types/model/contracts/selection';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { Contract } from '@/common/types/model/contracts/contract';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { ContractSelection } from '@/common/types/model/contracts/selection';
 import { ContractsScreen } from './contracts-screen';
 import { edge, focusRow, frame, http, mount, newStore, node, rowButton } from './test-support';
 

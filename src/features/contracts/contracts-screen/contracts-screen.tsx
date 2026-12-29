@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
-import type { ContractsScreenFullProps } from '../../../common/types/features/contracts/contracts-screen';
-import { CONTRACTS_LEVEL } from '../../../common/constants/features/contracts-level';
-import { useHeldEnterGuard } from '../held-enter';
+import type { ContractsScreenFullProps } from '@/common/types/features/contracts/contracts-screen';
+import { CONTRACTS_LEVEL } from '@/common/constants/features/contracts-level';
+import { useHeldEnterGuard } from '@/features/contracts/held-enter';
 import { LoadedScreen } from './loaded-screen';
 import { useNamespace } from './use-namespace';
 

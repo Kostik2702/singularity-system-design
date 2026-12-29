@@ -1,7 +1,7 @@
 // SSD-816, чтение контракта: S-1, S-2, S-14 и AC-8. Подписи набраны руками из согласованного макета (SSD-847, вопрос 11).
 import { expect, test, type Page } from '@playwright/test';
-import { rows } from '../../fixtures/contracts/two-files';
-import { tid } from '../editor/support';
+import { rows } from '@tests/fixtures/contracts/two-files';
+import { tid } from '@tests/e2e/editor/support';
 import { TYPES_WORLD, enterContracts, openWorld, selectEdge } from './support/world';
 import { section, sideways } from './support/ssd816';
 

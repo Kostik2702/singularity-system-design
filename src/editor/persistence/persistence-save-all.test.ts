@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { SchemaFile } from '../../common/types/model/schema/schema';
-import { blankSchema } from '../../model/fixtures';
-import { createEditorStore } from '../core/store';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import { blankSchema } from '@/model/fixtures';
+import { createEditorStore } from '@/editor/core/store';
 import { createPersistence } from './persistence';
 
 const noContracts = () => Promise.resolve();

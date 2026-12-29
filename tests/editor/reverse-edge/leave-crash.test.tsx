@@ -3,22 +3,22 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import { ScreenBoundary } from '../../../src/app/screen-boundary';
-import { CloseGuardDialog } from '../../../src/app/close-guard-dialog';
-import { useCloseGuard } from '../../../src/app/use-close-guard';
-import { useSettingsStore } from '../../../src/app/use-settings-store';
-import { useUnsavedWorkRegistry } from '../../../src/app/use-unsaved-work-registry';
-import type { CloseRequestHandler, Platform } from '../../../src/common/types/app/platform';
-import { useEditor } from '../../../src/editor';
-import { AppContextProvider } from '../../../src/features/app-context';
-import { fakeAppContext } from '../../../src/features/app-context/test-support';
-import { EditorScreen } from '../../../src/features/editor/screen/editor-screen';
-import { initI18n } from '../../../src/i18n';
-import { DEFAULT_SETTINGS } from '../../../src/storage/settings';
+import { ScreenBoundary } from '@/app/screen-boundary';
+import { CloseGuardDialog } from '@/app/close-guard-dialog';
+import { useCloseGuard } from '@/app/use-close-guard';
+import { useSettingsStore } from '@/app/use-settings-store';
+import { useUnsavedWorkRegistry } from '@/app/use-unsaved-work-registry';
+import type { CloseRequestHandler, Platform } from '@/common/types/app/platform';
+import { useEditor } from '@/editor';
+import { AppContextProvider } from '@/features/app-context';
+import { fakeAppContext } from '@/features/app-context/test-support';
+import { EditorScreen } from '@/features/editor/screen/editor-screen';
+import { initI18n } from '@/i18n';
+import { DEFAULT_SETTINGS } from '@/storage/settings';
 import { calm, pass, stand, type Stand } from './leave-wait';
 
-vi.mock('../../../src/canvas', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../../src/canvas')>();
+vi.mock('@/canvas', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/canvas')>();
 
   function Canvas() {
     const select = useEditor((state) => state.select);

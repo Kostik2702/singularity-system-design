@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SchemaFile } from '../common/types/model/schema/schema';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
 import { sheetBounds } from './geometry';
 import { NODE_HEIGHT } from './metrics';
 

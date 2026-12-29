@@ -1,10 +1,10 @@
-import type { StorageEntry } from '../../../common/types/storage/adapter';
-import type { StoredFileNode, StoredNode } from '../../../common/types/storage/memory-storage';
-import { STORAGE_ERROR } from '../../../common/constants/storage/storage-error';
-import { STORAGE_ENTRY_KIND } from '../../../common/constants/storage/storage-entry-kind';
-import { compareCodeUnits } from '../../adapter';
-import { StorageError } from '../../errors';
-import { pathKey } from '../encode-sliced';
+import type { StorageEntry } from '@/common/types/storage/adapter';
+import type { StoredFileNode, StoredNode } from '@/common/types/storage/memory-storage';
+import { STORAGE_ERROR } from '@/common/constants/storage/storage-error';
+import { STORAGE_ENTRY_KIND } from '@/common/constants/storage/storage-entry-kind';
+import { compareCodeUnits } from '@/storage/adapter';
+import { StorageError } from '@/storage/errors';
+import { pathKey } from '@/storage/adapters/encode-sliced';
 
 export const ROOT_KEY = '/';
 

@@ -3,13 +3,13 @@
 // Scenarios S-8, S-9, S-10, S-12, S-13, S-14, S-17, S-19. "Alpha" is the open schema, `sch_a` is the former one.
 // Expectations come from the scenarios and are typed by hand, never from the code under test.
 import { describe, expect, it, vi } from 'vitest';
-import type { Contract } from '../../../src/common/types/model/contracts/contract';
-import { blankSchema } from '../../../src/model/fixtures';
-import { serializeContracts, serializeSchema } from '../../../src/storage/serialization';
-import { createCloseGuard } from '../../../src/app/close-guard';
-import { createProjectSession } from '../../../src/features/editor/screen/project-session';
-import { openProject } from '../../../src/storage/projects';
-import { unwrap } from '../../../src/storage/testing/results';
+import type { Contract } from '@/common/types/model/contracts/contract';
+import { blankSchema } from '@/model/fixtures';
+import { serializeContracts, serializeSchema } from '@/storage/serialization';
+import { createCloseGuard } from '@/app/close-guard';
+import { createProjectSession } from '@/features/editor/screen/project-session';
+import { openProject } from '@/storage/projects';
+import { unwrap } from '@/storage/testing/results';
 import { addContract, docOf, editTitle, http, moveNode, world, type World } from './support';
 
 const OWNER = 'sch_a';

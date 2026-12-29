@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ProjectSchemaEntry } from '../../../common/types/model/schema/project-file';
-import { initI18n } from '../../../i18n';
+import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
+import { initI18n } from '@/i18n';
 import { SchemaList } from './schema-list';
 
 function entry(id: string): ProjectSchemaEntry {

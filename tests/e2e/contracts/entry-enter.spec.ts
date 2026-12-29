@@ -1,7 +1,7 @@
 // SSD-478 CT-T5, группа «вход»: S-01.1…S-01.9, S-13.1, S-13.3, S-13.7 (требования docs/contracts/requirements.md US-01, US-13).
 // NFR-02: в виде контрактов нет ни одного `.react-flow` (проверка в каждом тесте входа через enteredView).
 import { expect, test, type Page } from '@playwright/test';
-import { canvasOf, tid } from '../editor/support';
+import { canvasOf, tid } from '@tests/e2e/editor/support';
 import {
   AUTH_WORLD,
   TYPES_WORLD,

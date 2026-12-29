@@ -2,8 +2,8 @@
 // фокус. Сценарии S-1…S-8 тикета, каждая строка Examples; ожидания из FR-1…FR-3 и решений G-1…G-7. Автоповтор
 // настоящий: повторный `keyboard.down` приходит с `repeat: true` тому, кто в фокусе, а щелчок делает сам браузер.
 import { expect, test, type Page } from '@playwright/test';
-import { blockOf, editor, rows } from '../../fixtures/contracts/two-files';
-import { tid } from '../editor/support';
+import { blockOf, editor, rows } from '@tests/fixtures/contracts/two-files';
+import { tid } from '@tests/e2e/editor/support';
 import {
   AUTH_WORLD,
   clickEdge,

@@ -1,9 +1,9 @@
 import { cleanup, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { setLanguage } from '../../i18n';
+import { setLanguage } from '@/i18n';
 import { http, mount, newStore, webApi } from './test-support';
 
-vi.mock('../../i18n/locales/contracts/uk.json', () => ({
+vi.mock('@/i18n/locales/contracts/uk.json', () => ({
   get default(): never {
     throw new Error('refused');
   },

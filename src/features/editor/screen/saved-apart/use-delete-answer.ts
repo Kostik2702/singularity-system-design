@@ -1,6 +1,6 @@
 import { useRef, type RefObject } from 'react';
-import type { DeleteAnswerInput } from '../../../../common/types/features/editor/saved-apart';
-import { focusRow, neighbours, screenOf } from '../../left-panel';
+import type { DeleteAnswerInput } from '@/common/types/features/editor/saved-apart';
+import { focusRow, neighbours, screenOf } from '@/features/editor/left-panel';
 import { afterTwoTicks } from './after-two-ticks';
 
 /** After the question gave the focus back. Not once the screen is gone. */

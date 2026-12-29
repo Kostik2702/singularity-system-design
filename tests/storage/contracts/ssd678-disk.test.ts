@@ -5,8 +5,8 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Project } from '../../../src/common/types/storage/project';
-import { emptyContractsFile } from '../../../src/model';
+import type { Project } from '@/common/types/storage/project';
+import { emptyContractsFile } from '@/model';
 import {
   createProject,
   createSchema,
@@ -15,8 +15,8 @@ import {
   saveSchema,
   setAsideContracts,
   loadSchema,
-} from '../../../src/storage/projects';
-import { NodeFsAdapter } from '../node-fs-adapter';
+} from '@/storage/projects';
+import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
 
 const T0 = '2026-01-01T00:00:00.000Z';
 const at = (iso: string) => ({ now: () => new Date(iso) });

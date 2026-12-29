@@ -1,8 +1,8 @@
 import { useState, type MouseEvent } from 'react';
-import type { CreateProjectButtonProps } from '../../../common/types/features/projects/create-project-dialog';
-import { useTranslation } from '../../../i18n';
-import { Button } from '../../../ui/components/button';
-import { Icon } from '../../../ui/components/icon';
+import type { CreateProjectButtonProps } from '@/common/types/features/projects/create-project-dialog';
+import { useTranslation } from '@/i18n';
+import { Button } from '@/ui/components/button';
+import { Icon } from '@/ui/components/icon';
 
 export function CreateProjectButton({
   testId = 'create-project',

@@ -3,10 +3,10 @@ import type {
   PathAnchor,
   RouteSearchSpent,
   SharedStretches,
-} from '../common/types/canvas/edge-path';
-import type { Point } from '../common/types/canvas/point';
-import type { RouteGrid } from '../common/types/canvas/route-grid';
-import type { RouteAttempt, RouteRun } from '../common/types/canvas/route-search';
+} from '@/common/types/canvas/edge-path';
+import type { Point } from '@/common/types/canvas/point';
+import type { RouteGrid } from '@/common/types/canvas/route-grid';
+import type { RouteAttempt, RouteRun } from '@/common/types/canvas/route-search';
 import { bodiesOf, boxBehind, inside } from './edge-path-boxes';
 import { pointAt, routeGrid } from './edge-path-grid';
 import { separated } from './edge-path-hairpins';

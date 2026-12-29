@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import type { GalleryModule } from '../../common/types/ui/gallery';
-import type { ResolvedTheme } from '../../common/types/ui/theme';
-import { THEME_MODE } from '../../common/constants/shared/theme-mode';
-import { SegmentedControl } from '../components/segmented';
-import { applyTheme, THEME_ATTRIBUTE } from '../theme';
+import type { GalleryModule } from '@/common/types/ui/gallery';
+import type { ResolvedTheme } from '@/common/types/ui/theme';
+import { THEME_MODE } from '@/common/constants/shared/theme-mode';
+import { SegmentedControl } from '@/ui/components/segmented';
+import { applyTheme, THEME_ATTRIBUTE } from '@/ui/theme';
 import { ExampleBody } from './example-body';
 
 const modules = import.meta.glob<GalleryModule>('../components/*/*.gallery.tsx', {

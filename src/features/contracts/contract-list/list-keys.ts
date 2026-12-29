@@ -1,6 +1,6 @@
-import type { ContractListEditing } from '../../../common/types/features/contracts/contract-list';
-import type { ContractListModel } from '../../../common/types/features/contracts/rows';
-import { KEYBOARD_KEY } from '../../../common/constants/shared/keyboard-key';
+import type { ContractListEditing } from '@/common/types/features/contracts/contract-list';
+import type { ContractListModel } from '@/common/types/features/contracts/rows';
+import { KEYBOARD_KEY } from '@/common/constants/shared/keyboard-key';
 
 /** ↑ / ↓ на строке переходят к соседней строке (FR-118, Should). */
 function moveFocus(event: React.KeyboardEvent<HTMLElement>): void {

@@ -1,6 +1,6 @@
 // SSD-129 (по SSD-127): под открытым окном или раскрытым списком клавиши не принадлежат листу.
 import { expect, test, type Page } from '@playwright/test';
-import { openExportDialog } from '../export/support';
+import { openExportDialog } from '@tests/e2e/export/support';
 import { dropNode, nodes, openEmptySheet, selectNode, snapshot, tid } from './support';
 
 test.use({ locale: 'en-US' });

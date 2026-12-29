@@ -3,15 +3,15 @@ import type {
   MessageDirection,
   WebSocketContract,
   WsReply,
-} from '../../../common/types/model/contracts/contract';
+} from '@/common/types/model/contracts/contract';
 import type {
   ContractFlowArrow,
   ContractFormDef,
-} from '../../../common/types/model/contracts/contract-form';
-import { EDGE_TYPE } from '../../../common/constants/model/edge-type';
-import { MESSAGE_DIRECTION } from '../../../common/constants/model/message-direction';
-import { CONTRACT_FLOW_TONE } from '../../../common/constants/model/contract-flow-tone';
-import { partsWithSteps } from '../part-step';
+} from '@/common/types/model/contracts/contract-form';
+import { EDGE_TYPE } from '@/common/constants/model/edge-type';
+import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
+import { CONTRACT_FLOW_TONE } from '@/common/constants/model/contract-flow-tone';
+import { partsWithSteps } from '@/model/contracts/part-step';
 import { CodeItemSchema, commonShape, WsMessageSchema, WsReplySchema, OptionalText } from './parts';
 import { blocksWarnings, errorCodes, mergeArrows, missingOf, nonBlank, tag } from './shared';
 

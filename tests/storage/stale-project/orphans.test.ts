@@ -2,8 +2,8 @@
 // SSD-893 (tester): `saveContracts` over a file with contracts of an edge that the caller does not know (S-3, S-9, G-15,
 // G-16, G-17 of the ticket). X has the edge `e_1`; `e_9` lies in the file alone.
 import { expect, it } from 'vitest';
-import type { ContractsBase } from '../../../src/common/types/storage/contracts';
-import { contractsFileOf, saveContracts } from '../../../src/storage/projects';
+import type { ContractsBase } from '@/common/types/storage/contracts';
+import { contractsFileOf, saveContracts } from '@/storage/projects';
 import { X, Z, at, contractsOf, memoryWorld, text } from './support';
 import type { World } from './support';
 

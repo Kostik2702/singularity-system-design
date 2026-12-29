@@ -1,13 +1,10 @@
-import { NODE_EDGE_DIRECTION } from '../../../common/constants/features/node-edge-direction';
-import { EDGE_ARROWS } from '../../../common/constants/model/edge-arrows';
-import type {
-  NodeEdgeDirection,
-  NodeEdgesProps,
-} from '../../../common/types/features/editor/node-panel';
-import type { SchemaEdge } from '../../../common/types/model/schema/schema';
-import { useTranslation } from '../../../i18n';
-import { getEdgeType } from '../../../model/registry';
-import { ListItem } from '../../../ui/components/list-item';
+import { NODE_EDGE_DIRECTION } from '@/common/constants/features/node-edge-direction';
+import { EDGE_ARROWS } from '@/common/constants/model/edge-arrows';
+import type { NodeEdgeDirection, NodeEdgesProps } from '@/common/types/features/editor/node-panel';
+import type { SchemaEdge } from '@/common/types/model/schema/schema';
+import { useTranslation } from '@/i18n';
+import { getEdgeType } from '@/model/registry';
+import { ListItem } from '@/ui/components/list-item';
 import { linksOf, otherEndOf } from './edge-ends';
 
 function directionOf(edge: SchemaEdge, nodeId: string): NodeEdgeDirection {

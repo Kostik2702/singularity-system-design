@@ -2,8 +2,17 @@
 // SSD-799 (tester): S-8 … S-12, S-14, S-24 and S-27: a project created, opened and its schemas read while another
 // project comes into the folder; and the folder swapped between two readings of project.json.
 import { afterEach, describe, expect, it } from 'vitest';
-import { createProject, openProject } from '../../../src/storage/projects';
-import { Tap, X, Z, at, contractsOf, ok, schemaOf, text } from '../stale-project/support';
+import { createProject, openProject } from '@/storage/projects';
+import {
+  Tap,
+  X,
+  Z,
+  at,
+  contractsOf,
+  ok,
+  schemaOf,
+  text,
+} from '@tests/storage/stale-project/support';
 import {
   ACTS,
   KINDS,

@@ -1,5 +1,5 @@
 import { customAlphabet } from 'nanoid';
-import { RESERVED_ID } from '../common/constants/model/reserved-id';
+import { RESERVED_ID } from '@/common/constants/model/reserved-id';
 
 const ID_LENGTH_CHARS = 8;
 

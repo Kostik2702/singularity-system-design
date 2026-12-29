@@ -2,8 +2,8 @@
 // person is told when a schema was taken out of the project, and when it was not. The texts are typed by hand.
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { stubSheetDom } from '../../../src/canvas/fixtures-dom';
-import { theirTree, treeOf, lay } from '../../storage/foreign-project/support';
+import { stubSheetDom } from '@/canvas/fixtures-dom';
+import { theirTree, treeOf, lay } from '@tests/storage/foreign-project/support';
 import {
   MANIFEST,
   Q,
@@ -15,9 +15,9 @@ import {
   idsOnDisk,
   occupy,
   take,
-} from '../../storage/stale-project/gone';
-import { schemaOf, text } from '../../storage/stale-project/support';
-import type { Seed, World } from '../../storage/stale-project/support';
+} from '@tests/storage/stale-project/gone';
+import { schemaOf, text } from '@tests/storage/stale-project/support';
+import type { Seed, World } from '@tests/storage/stale-project/support';
 import {
   REMOVED,
   active,

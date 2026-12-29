@@ -3,8 +3,8 @@ import type {
   WriteCycle,
   WriteStartOptions,
   WriterContext,
-} from '../../common/types/editor/persistence-writer';
-import { SAVE_SIGN } from '../../common/constants/editor/save-sign';
+} from '@/common/types/editor/persistence-writer';
+import { SAVE_SIGN } from '@/common/constants/editor/save-sign';
 import { markContractsUnsaved, writeContracts } from './write-contracts';
 import { writeSchema } from './write-schema';
 import { isAnyUnsaved, isContractsUnsaved, isSchemaUnsaved, says } from './writer-checks';

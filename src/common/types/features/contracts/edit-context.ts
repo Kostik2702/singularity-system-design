@@ -1,8 +1,11 @@
-import type { NewContractPart } from '../../editor/contract-commands';
-import type { EdgeEndKey } from '../../model/contracts/contract';
-import type { ContractWarning } from '../../model/contracts/contract-form';
-import type { ContractPath, ContractPartAddress } from '../../model/contracts/contract-path';
-import type { RawRecord } from '../../shared/raw-record';
+import type { NewContractPart } from '@/common/types/editor/contract-commands';
+import type { EdgeEndKey } from '@/common/types/model/contracts/contract';
+import type { ContractWarning } from '@/common/types/model/contracts/contract-form';
+import type {
+  ContractPath,
+  ContractPartAddress,
+} from '@/common/types/model/contracts/contract-path';
+import type { RawRecord } from '@/common/types/shared/raw-record';
 import type { SliceEdge } from './slice';
 import type { Translate } from './translate';
 

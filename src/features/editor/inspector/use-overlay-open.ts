@@ -1,5 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore, type RefObject } from 'react';
-import { isOverlayOpen } from '../../../canvas';
+import { isOverlayOpen } from '@/canvas';
 
 // Один наблюдатель на все поля: getSnapshot зовётся на каждом рендере каждого поля, обход
 // документа в нём стоил бы десятки querySelector на один знак ввода.

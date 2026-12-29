@@ -1,8 +1,8 @@
-import type { EdgeEndKey } from '../../model/contracts/contract';
-import type { QueueMessageGroup } from '../../model/contracts/queue';
-import type { ContractSelection, SchemaGraph } from '../../model/contracts/selection';
-import type { ValueOf } from '../../shared/value-of';
-import type { CONTRACTS_PHASE } from '../../../constants/editor/contracts-phase';
+import type { EdgeEndKey } from '@/common/types/model/contracts/contract';
+import type { QueueMessageGroup } from '@/common/types/model/contracts/queue';
+import type { ContractSelection, SchemaGraph } from '@/common/types/model/contracts/selection';
+import type { ValueOf } from '@/common/types/shared/value-of';
+import type { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
 
 export interface EdgeEndInfo {
   id: string;

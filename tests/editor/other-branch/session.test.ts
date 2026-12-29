@@ -1,11 +1,11 @@
 // SSD-804 (tester): the screen of a project whose folder holds the contracts of a schema of another git branch, under the
 // name of the open schema. Scenarios S-8, S-9, S-11, S-16, S-18, S-19 of the ticket. "Alpha" is the open schema.
 import { describe, expect, it, vi } from 'vitest';
-import type { Contract } from '../../../src/common/types/model/contracts/contract';
-import { openProject } from '../../../src/storage/projects';
-import { serializeContracts } from '../../../src/storage/serialization';
-import { addContract, docOf, http, moveNode, world } from '../session-contracts/support';
-import type { World } from '../session-contracts/support';
+import type { Contract } from '@/common/types/model/contracts/contract';
+import { openProject } from '@/storage/projects';
+import { serializeContracts } from '@/storage/serialization';
+import { addContract, docOf, http, moveNode, world } from '@tests/editor/session-contracts/support';
+import type { World } from '@tests/editor/session-contracts/support';
 
 /** The contracts of the other branch: a BOM, CRLF, a key the application does not know. */
 const branch = (tag: string) =>

@@ -1,8 +1,8 @@
-import { errorReason } from '../features/app-context';
-import { useTranslation } from '../i18n';
-import { Button } from '../ui/components/button';
-import { Dialog } from '../ui/components/dialog';
-import type { LeftoverDialogProps } from '../common/types/app/leftover-dialog';
+import { errorReason } from '@/features/app-context';
+import { useTranslation } from '@/i18n';
+import { Button } from '@/ui/components/button';
+import { Dialog } from '@/ui/components/dialog';
+import type { LeftoverDialogProps } from '@/common/types/app/leftover-dialog';
 
 /** A screen went away with its last changes unwritten and the write failed: the user is told. */
 export function LeftoverDialog({ leftover, onClose }: LeftoverDialogProps) {

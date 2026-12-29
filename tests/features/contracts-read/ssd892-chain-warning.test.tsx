@@ -2,8 +2,8 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Contract } from '../../../src/common/types/model/contracts/contract';
-import { edge, mount, newStore, node } from '../../../src/features/contracts/test-support';
+import type { Contract } from '@/common/types/model/contracts/contract';
+import { edge, mount, newStore, node } from '@/features/contracts/test-support';
 
 afterEach(cleanup);
 

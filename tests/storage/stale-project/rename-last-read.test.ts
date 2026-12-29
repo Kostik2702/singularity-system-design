@@ -3,9 +3,9 @@
 // ended», so it is the same instant whether the code reads the file once more or not. Every file is compared byte for
 // byte with what lay there after the other program was done, in memory and on a real folder.
 import { afterEach, describe, expect, it } from 'vitest';
-import { renameSchema } from '../../../src/storage/projects';
-import { KINDS, cleanup, shop } from '../other-branch/support';
-import type { Kind } from '../other-branch/support';
+import { renameSchema } from '@/storage/projects';
+import { KINDS, cleanup, shop } from '@tests/storage/other-branch/support';
+import type { Kind } from '@tests/storage/other-branch/support';
 import { D, X, Z, at, contractsOf, schemaOf, text } from './support';
 import type { Seed, Tap, World } from './support';
 

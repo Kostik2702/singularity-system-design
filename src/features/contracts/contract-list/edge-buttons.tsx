@@ -1,5 +1,5 @@
-import type { EdgeButtonsProps } from '../../../common/types/features/contracts/contract-list';
-import { Button } from '../../../ui/components/button';
+import type { EdgeButtonsProps } from '@/common/types/features/contracts/contract-list';
+import { Button } from '@/ui/components/button';
 
 /** Переходы на связи цепочки: пустая цепочка и FR-81 открывают ту же выборку одной связи. */
 export function EdgeButtons({

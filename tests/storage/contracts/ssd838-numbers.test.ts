@@ -3,27 +3,27 @@
 // Files are compared as text: `JSON.parse` loses these numbers itself. The expected texts are built here, by an
 // indenter of the test and the rule of G-7 in exact decimal arithmetic (BigInt), never by the code under test.
 import { describe, expect, it } from 'vitest';
-import type { Contract } from '../../../src/common/types/model/contracts/contract';
-import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
-import { describeContract } from '../../../src/model/contracts/describe';
+import type { Contract } from '@/common/types/model/contracts/contract';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import { describeContract } from '@/model/contracts/describe';
 import {
   CONTRACT_FORM_KEYS,
   CONTRACT_FORM_WRITE_KEYS,
   CONTRACT_PART_KEYS,
-} from '../../../src/model/contracts/keys';
-import { readContract } from '../../../src/model/contracts/read';
-import { queueGroupOf } from '../../../src/model/contracts/queue';
-import { createContractsMarkdown } from '../../../src/export/contracts/render';
-import { RU_LABELS } from '../../../src/export/contracts/labels.fixture';
-import { blankSchema } from '../../../src/model/fixtures';
-import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
+} from '@/model/contracts/keys';
+import { readContract } from '@/model/contracts/read';
+import { queueGroupOf } from '@/model/contracts/queue';
+import { createContractsMarkdown } from '@/export/contracts/render';
+import { RU_LABELS } from '@/export/contracts/labels.fixture';
+import { blankSchema } from '@/model/fixtures';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import {
   contractsFileOf,
   createProject,
   createSchema,
   openProject,
   saveSchema,
-} from '../../../src/storage/projects';
+} from '@/storage/projects';
 import {
   parseContractsFile,
   parseProjectFile,
@@ -32,9 +32,9 @@ import {
   serializeContractsSliced,
   serializeProject,
   serializeSchema,
-} from '../../../src/storage/serialization';
-import { unwrap } from '../../../src/storage/testing/results';
-import { createProjectSession } from '../../../src/features/editor/screen/project-session';
+} from '@/storage/serialization';
+import { unwrap } from '@/storage/testing/results';
+import { createProjectSession } from '@/features/editor/screen/project-session';
 
 type Json = Record<string, unknown>;
 

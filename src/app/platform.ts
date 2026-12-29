@@ -3,8 +3,8 @@ import type {
   Platform,
   PlatformLoader,
   PickDirectoryOptions,
-} from '../common/types/app/platform';
-import { PLATFORM_KIND } from '../common/constants/features/platform-kind';
+} from '@/common/types/app/platform';
+import { PLATFORM_KIND } from '@/common/constants/features/platform-kind';
 
 export const DEFAULT_FOLDER_NAME = 'singularity-system-design';
 export const WEB_PROJECTS_ROOT = '/projects';
@@ -57,7 +57,7 @@ declare global {
 }
 
 async function createWebPlatform(): Promise<Platform> {
-  const { MemoryStorage } = await import('../storage/adapters/memory/memory-storage');
+  const { MemoryStorage } = await import('@/storage/adapters/memory/memory-storage');
   const persistent = new URLSearchParams(window.location.search).get('storage') === 'session';
   const storage = new MemoryStorage(
     persistent ? { snapshot: { store: window.sessionStorage, key: WEB_SNAPSHOT_KEY } } : {},
@@ -111,7 +111,7 @@ function loadWebPlatform(): Promise<Platform> {
 async function loadTauriPlatform(): Promise<Platform> {
   // Dynamic imports: the web build must not pull Tauri in.
   const [{ createTauriStorage }, path] = await Promise.all([
-    import('../storage/adapters/tauri'),
+    import('@/storage/adapters/tauri'),
     import('@tauri-apps/api/path'),
   ]);
   const storage = createTauriStorage();

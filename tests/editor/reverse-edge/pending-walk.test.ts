@@ -1,20 +1,15 @@
 // SSD-753: no step of the contracts is in the history while a reversal waits for the document (why undo in the
 // contracts view has nothing to take then). Random walks over the session of a project, the seeds are fixed.
 import { expect, it } from 'vitest';
-import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
-import '../../../src/editor/core/contract-commands';
-import { blankSchema } from '../../../src/model/fixtures';
-import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
-import { serializeContracts } from '../../../src/storage/serialization';
-import {
-  contractsFileOf,
-  createProject,
-  createSchema,
-  saveSchema,
-} from '../../../src/storage/projects';
-import { unwrap } from '../../../src/storage/testing/results';
-import { ScriptedStorage, type HeldCall } from '../../../src/storage/testing/scripted-storage';
-import { createProjectSession } from '../../../src/features/editor/screen/project-session';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import '@/editor/core/contract-commands';
+import { blankSchema } from '@/model/fixtures';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { serializeContracts } from '@/storage/serialization';
+import { contractsFileOf, createProject, createSchema, saveSchema } from '@/storage/projects';
+import { unwrap } from '@/storage/testing/results';
+import { ScriptedStorage, type HeldCall } from '@/storage/testing/scripted-storage';
+import { createProjectSession } from '@/features/editor/screen/project-session';
 
 const NOW = () => new Date(2020, 0, 2, 12);
 // a task of its own, without the least delay of a timer

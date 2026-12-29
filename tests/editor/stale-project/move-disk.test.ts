@@ -5,9 +5,9 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createProjectSession } from '../../../src/features/editor/screen/project-session';
-import { NodeFsAdapter } from '../../storage/node-fs-adapter';
-import { X, Z, contractsOf, makeWorld, schemaOf, text } from '../../storage/stale-project/support';
+import { createProjectSession } from '@/features/editor/screen/project-session';
+import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
+import { X, Z, contractsOf, makeWorld, schemaOf, text } from '@tests/storage/stale-project/support';
 import { until } from './stage';
 
 const roots: string[] = [];

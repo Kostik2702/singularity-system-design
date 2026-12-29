@@ -7,7 +7,7 @@
 // 20 ответам, лента SSD-610 2026-12-19; EDGE200 под объём NFR-10 доводит SSD-613). Счёт элементов — весь документ
 // (`document.querySelectorAll('*')`), то есть экран целиком, а не только корень вида.
 import { expect, test, type Page } from '@playwright/test';
-import { nodes, tid } from '../editor/support';
+import { nodes, tid } from '@tests/e2e/editor/support';
 import { buildFixture, HOT_EDGE, putPair, takeLog, type Placed } from './support/nfr';
 
 test.use({ locale: 'en-US' });

@@ -2,23 +2,19 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event';
 import { Component, StrictMode, useEffect, useState, type ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CanvasProps } from '../../../common/types/canvas/canvas';
-import type { UnsavedWork } from '../../../common/types/features/app-context/app-context';
-import type { Project } from '../../../common/types/storage/project';
-import type { Settings } from '../../../common/types/storage/settings';
-import { AUTOSAVE_DELAY_MS, useEditor } from '../../../editor';
-import { initI18n } from '../../../i18n';
-import { ModelError } from '../../../model/ops';
-import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
-import { createProject, createSchema, openProject } from '../../../storage/projects';
-import {
-  ScriptedStorage,
-  type HeldCall,
-  type StorageOp,
-} from '../../../storage/testing/scripted-storage';
-import { DEFAULT_SETTINGS } from '../../../storage/settings';
-import { AppContextProvider } from '../../app-context';
-import { fakeAppContext, fakeUpdateSettings } from '../../app-context/test-support';
+import type { CanvasProps } from '@/common/types/canvas/canvas';
+import type { UnsavedWork } from '@/common/types/features/app-context/app-context';
+import type { Project } from '@/common/types/storage/project';
+import type { Settings } from '@/common/types/storage/settings';
+import { AUTOSAVE_DELAY_MS, useEditor } from '@/editor';
+import { initI18n } from '@/i18n';
+import { ModelError } from '@/model/ops';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { createProject, createSchema, openProject } from '@/storage/projects';
+import { ScriptedStorage, type HeldCall, type StorageOp } from '@/storage/testing/scripted-storage';
+import { DEFAULT_SETTINGS } from '@/storage/settings';
+import { AppContextProvider } from '@/features/app-context';
+import { fakeAppContext, fakeUpdateSettings } from '@/features/app-context/test-support';
 import { EditorScreen } from './editor-screen';
 
 // jsdom has no layout engine for React Flow; the stub draws one button per node and selects on click,
@@ -30,8 +26,8 @@ const registry: { work: UnsavedWork | null; calls: (UnsavedWork | null)[] } = {
   calls: [],
 };
 
-vi.mock('../../../canvas', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../../canvas')>();
+vi.mock('@/canvas', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/canvas')>();
 
   function Canvas(props: CanvasProps) {
     useEffect(() => {

@@ -1,6 +1,5 @@
 // SSD-346 (UX-06) / проверка SSD-392: длинные имена, критерии 1-4, 6, 7.
 import { writeFileSync } from 'node:fs';
-import { selectEdgeVia } from './support';
 import { expect, test, type Page } from '@playwright/test';
 import {
   runExport,
@@ -9,7 +8,8 @@ import {
   writtenFiles,
   asText,
   type SeedProject,
-} from '../export/support';
+} from '@tests/e2e/export/support';
+import { selectEdgeVia } from './support';
 
 test.use({ locale: 'en-US' });
 

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import type { ValueOf } from '../shared/value-of';
-import type { COPY_FEEDBACK } from '../../constants/ui/copy-feedback';
+import type { ValueOf } from '@/common/types/shared/value-of';
+import type { COPY_FEEDBACK } from '@/common/constants/ui/copy-feedback';
 
 export interface CodeBlockProps {
   /** Текст примера; показывается как есть, без подсветки. */

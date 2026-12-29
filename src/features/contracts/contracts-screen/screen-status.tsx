@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
-import type { AnnouncementAction } from '../../../common/types/features/contracts/announcer';
-import type { ContractsStatusInput } from '../../../common/types/features/contracts/contracts-screen';
-import { HISTORY_STEP } from '../../../common/constants/editor/history-step';
-import { StatusLine } from '../status-line';
+import type { AnnouncementAction } from '@/common/types/features/contracts/announcer';
+import type { ContractsStatusInput } from '@/common/types/features/contracts/contracts-screen';
+import { HISTORY_STEP } from '@/common/constants/editor/history-step';
+import { StatusLine } from '@/features/contracts/status-line';
 
 /** The announcement for the status bar of the frame; `null` - there is none. */
 export function statusOf(input: ContractsStatusInput): ReactNode {

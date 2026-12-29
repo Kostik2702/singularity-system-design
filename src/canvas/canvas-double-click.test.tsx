@@ -1,7 +1,7 @@
 import { cleanup } from '@testing-library/react';
 import type { ReactFlowProps } from '@xyflow/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { initI18n } from '../i18n';
+import { initI18n } from '@/i18n';
 import { mountSheet } from './fixtures-dom';
 
 // jsdom cannot run the zoom of d3, so a double click cannot show whether it zooms: the test reads the

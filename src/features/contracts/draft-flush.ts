@@ -2,9 +2,9 @@ import { useEffect } from 'react';
 import type {
   DraftFlushReason,
   DraftFlushRequest,
-} from '../../common/types/features/contracts/draft-flush';
-import { DRAFT_FLUSH_REQUEST } from '../../common/constants/features/draft-flush-request';
-import { DOM_EVENT } from '../../common/constants/shared/dom-event';
+} from '@/common/types/features/contracts/draft-flush';
+import { DRAFT_FLUSH_REQUEST } from '@/common/constants/features/draft-flush-request';
+import { DOM_EVENT } from '@/common/constants/shared/dom-event';
 
 const flushers = new Set<(reason: DraftFlushReason) => void>();
 let held = false;

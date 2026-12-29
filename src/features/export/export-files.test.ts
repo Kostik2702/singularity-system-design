@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { sampleSchema } from '../../canvas/fixtures';
-import type { ExportFormat, SheetRenderer } from '../../common/types/features/export/export-files';
-import type { ProjectFile } from '../../common/types/model/schema/project-file';
-import type { SchemaEdge, SchemaFile } from '../../common/types/model/schema/schema';
-import { exportSchemaMarkdown } from '../../export/markdown';
-import { ensureContractsNamespace, initI18n, setLanguage } from '../../i18n';
-import { contractsFileOf, createProject, createSchema, saveSchema } from '../../storage/projects';
-import { MemoryStorage } from '../../storage/adapters/memory/memory-storage';
+import { sampleSchema } from '@/canvas/fixtures';
+import type { ExportFormat, SheetRenderer } from '@/common/types/features/export/export-files';
+import type { ProjectFile } from '@/common/types/model/schema/project-file';
+import type { SchemaEdge, SchemaFile } from '@/common/types/model/schema/schema';
+import { exportSchemaMarkdown } from '@/export/markdown';
+import { ensureContractsNamespace, initI18n, setLanguage } from '@/i18n';
+import { contractsFileOf, createProject, createSchema, saveSchema } from '@/storage/projects';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { runExport } from './export-files';
 
 const LABELS = { nodes: 'Nodes', edges: 'Edges', notes: 'Notes', schemas: 'Schemas', fields: {} };
@@ -239,9 +239,9 @@ describe('the contracts modules of the Markdown export (NFR-08)', () => {
   const loads = { renderer: 0, labels: 0, namespace: 0 };
 
   afterEach(() => {
-    vi.doUnmock('../../export/contracts');
+    vi.doUnmock('@/export/contracts');
     vi.doUnmock('./contracts-labels');
-    vi.doUnmock('../../i18n');
+    vi.doUnmock('@/i18n');
     vi.resetModules();
   });
 
@@ -249,7 +249,7 @@ describe('the contracts modules of the Markdown export (NFR-08)', () => {
   async function freshRunExport() {
     vi.resetModules();
     loads.renderer = loads.labels = loads.namespace = 0;
-    vi.doMock('../../export/contracts', async (original) => {
+    vi.doMock('@/export/contracts', async (original) => {
       loads.renderer += 1;
 
       return original();
@@ -259,8 +259,8 @@ describe('the contracts modules of the Markdown export (NFR-08)', () => {
 
       return original();
     });
-    vi.doMock('../../i18n', async (original) => {
-      const actual = await original<typeof import('../../i18n')>();
+    vi.doMock('@/i18n', async (original) => {
+      const actual = await original<typeof import('@/i18n')>();
 
       return {
         ...actual,

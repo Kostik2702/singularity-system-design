@@ -4,30 +4,26 @@
 import { act, cleanup, configure, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../../../src/app/App';
-import { stubSheetDom } from '../../../src/canvas/fixtures-dom';
-import type { Platform } from '../../../src/common/types/app/platform';
-import type { EditorStore } from '../../../src/common/types/editor/store';
-import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
-import type { EditorProvider } from '../../../src/editor';
-import {
-  SETTINGS_DIR,
-  SETTINGS_PATH,
-  makePlatform,
-} from '../../../src/features/app-context/test-support';
-import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
-import { createProject, createSchema } from '../../../src/storage/projects';
-import { setLanguage } from '../../../src/i18n';
-import { DEFAULT_SETTINGS, saveSettings } from '../../../src/storage/settings';
-import { Tap, ok } from '../../storage/stale-project/support';
+import { App } from '@/app/App';
+import { stubSheetDom } from '@/canvas/fixtures-dom';
+import type { Platform } from '@/common/types/app/platform';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { EditorCommand } from '@/common/types/editor/editor-command';
+import type { EditorProvider } from '@/editor';
+import { SETTINGS_DIR, SETTINGS_PATH, makePlatform } from '@/features/app-context/test-support';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { createProject, createSchema } from '@/storage/projects';
+import { setLanguage } from '@/i18n';
+import { DEFAULT_SETTINGS, saveSettings } from '@/storage/settings';
+import { Tap, ok } from '@tests/storage/stale-project/support';
 
 configure({ asyncUtilTimeout: 15_000 });
 vi.setConfig({ testTimeout: 60_000 });
 
 const probe: { store: EditorStore | null } = { store: null };
 
-vi.mock('../../../src/editor', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../../src/editor')>();
+vi.mock('@/editor', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/editor')>();
 
   return {
     ...original,

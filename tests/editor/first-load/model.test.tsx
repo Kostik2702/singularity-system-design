@@ -4,18 +4,15 @@
 // no edit is gone without "Don't save" or the deletion of its schema; the wait never comes back; a deleted schema is not
 // opened; X is read once by itself and once for each ordinary opening; everything ends.
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
+import type { EditorCommand } from '@/common/types/editor/editor-command';
 import type {
   SchemaOperationResult,
   Session,
-} from '../../../src/common/types/features/editor/project-session';
-import {
-  createProjectSession,
-  somethingBegun,
-} from '../../../src/features/editor/screen/project-session';
-import { createSchema, deleteSchema, openProject } from '../../../src/storage/projects';
+} from '@/common/types/features/editor/project-session';
+import { createProjectSession, somethingBegun } from '@/features/editor/screen/project-session';
+import { createSchema, deleteSchema, openProject } from '@/storage/projects';
+import { putProject } from '@tests/editor/reopen/support';
 import { DIR, LateDisk, X, Y, calm, folder, ok, refused } from './support';
-import { putProject } from '../reopen/support';
 
 const RUNS = 2000;
 const STEPS = 22;
@@ -64,8 +61,8 @@ const rare = { clickedADeleted: 0, deletedUnderTheQuestionBehind: 0 };
 
 beforeAll(async () => {
   // the lazy parts are loaded beforehand, so a run takes the same course every time
-  await import('../../../src/features/editor/screen/session-contracts');
-  await import('../../../src/storage/projects/contracts');
+  await import('@/features/editor/screen/session-contracts');
+  await import('@/storage/projects/contracts');
 });
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);

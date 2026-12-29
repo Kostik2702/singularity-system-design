@@ -1,4 +1,4 @@
-import type { ContractsFile } from '../model/contracts/contracts-file';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { StorageAdapter } from './adapter';
 import type {
   AsideMarks,

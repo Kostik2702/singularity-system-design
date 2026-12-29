@@ -1,12 +1,12 @@
 // SSD-517 tester (T517-S), moved by SSD-473 (CT-T3) per the lead's note SSD-517 F2.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
-import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
-import { serializeContracts } from '../../../src/storage/serialization';
-import { unwrap } from '../../../src/storage/testing/results';
-import { ScriptedStorage } from '../../../src/storage/testing/scripted-storage';
-import { saveContracts } from '../../../src/storage/projects/contracts';
-import { createProject, createSchema } from '../../../src/storage/projects/projects';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { serializeContracts } from '@/storage/serialization';
+import { unwrap } from '@/storage/testing/results';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { saveContracts } from '@/storage/projects/contracts';
+import { createProject, createSchema } from '@/storage/projects/projects';
 
 // SSD-517: saveContracts over the sliced serializer — a failed yield is a failed write, never a partial file.
 

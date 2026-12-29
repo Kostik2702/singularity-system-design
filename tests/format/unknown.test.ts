@@ -10,16 +10,9 @@ import {
   getNodeType,
   isEdgeTypeKey,
   isNodeTypeKey,
-} from '../../src/model/registry';
-import {
-  addNode,
-  moveNodes,
-  removeNodes,
-  renameSchema,
-  updateEdge,
-  updateNode,
-} from '../../src/model/ops';
-import { serializeProject, serializeSchema } from '../../src/storage/serialization';
+} from '@/model/registry';
+import { addNode, moveNodes, removeNodes, renameSchema, updateEdge, updateNode } from '@/model/ops';
+import { serializeProject, serializeSchema } from '@/storage/serialization';
 import {
   appParse,
   at,

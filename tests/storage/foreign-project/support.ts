@@ -5,9 +5,9 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { expect } from 'vitest';
-import type { StorageAdapter } from '../../../src/common/types/storage/adapter';
-import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
-import { NodeFsAdapter } from '../node-fs-adapter';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
 import {
   T0,
   Tap,
@@ -18,9 +18,9 @@ import {
   ok,
   schemaOf,
   text,
-} from '../stale-project/support';
-import type { Seed, Window, World } from '../stale-project/support';
-import { loadSchema, openProject } from '../../../src/storage/projects';
+} from '@tests/storage/stale-project/support';
+import type { Seed, Window, World } from '@tests/storage/stale-project/support';
+import { loadSchema, openProject } from '@/storage/projects';
 
 export const KINDS = ['memory', 'disk'] as const;
 export type Kind = (typeof KINDS)[number];

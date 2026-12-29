@@ -1,7 +1,7 @@
 // SSD-816: помощники проверок чтения адресов и многострочного описания поля.
 import { expect, type Locator, type Page } from '@playwright/test';
-import { box, editor, rows, tokenWorld, type Rec } from '../../../fixtures/contracts/two-files';
-import { tid } from '../../editor/support';
+import { box, editor, rows, tokenWorld, type Rec } from '@tests/fixtures/contracts/two-files';
+import { tid } from '@tests/e2e/editor/support';
 import { enterContracts, http, openWorld, selectEdge } from './world';
 
 export const EDGE = 'e_web_auth';

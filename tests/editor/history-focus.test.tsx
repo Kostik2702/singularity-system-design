@@ -12,32 +12,32 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createCloseGuard } from '../../src/app/close-guard';
-import { CloseGuardDialog } from '../../src/app/close-guard-dialog';
-import { stubSheetDom } from '../../src/canvas/fixtures-dom';
-import type { EditorStore } from '../../src/common/types/editor/store';
-import type { UnsavedWork } from '../../src/common/types/features/app-context/app-context';
-import type { TopBarProps } from '../../src/common/types/features/editor/top-bar';
-import { AUTOSAVE_DELAY_MS, type EditorProvider } from '../../src/editor';
-import { AppContextProvider } from '../../src/features/app-context';
-import { fakeAppContext } from '../../src/features/app-context/test-support';
-import { EditorScreen } from '../../src/features/editor/screen';
-import { TopBar } from '../../src/features/editor/top-bar/top-bar';
-import { initI18n } from '../../src/i18n';
-import { blankSchema } from '../../src/model/fixtures';
-import { MemoryStorage } from '../../src/storage/adapters/memory/memory-storage';
-import { createProject, createSchema, saveSchema } from '../../src/storage/projects';
-import { DEFAULT_SETTINGS } from '../../src/storage/settings';
-import { unwrap } from '../../src/storage/testing/results';
-import { ScriptedStorage } from '../../src/storage/testing/scripted-storage';
+import { createCloseGuard } from '@/app/close-guard';
+import { CloseGuardDialog } from '@/app/close-guard-dialog';
+import { stubSheetDom } from '@/canvas/fixtures-dom';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { UnsavedWork } from '@/common/types/features/app-context/app-context';
+import type { TopBarProps } from '@/common/types/features/editor/top-bar';
+import { AUTOSAVE_DELAY_MS, type EditorProvider } from '@/editor';
+import { AppContextProvider } from '@/features/app-context';
+import { fakeAppContext } from '@/features/app-context/test-support';
+import { EditorScreen } from '@/features/editor/screen';
+import { TopBar } from '@/features/editor/top-bar/top-bar';
+import { initI18n } from '@/i18n';
+import { blankSchema } from '@/model/fixtures';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { createProject, createSchema, saveSchema } from '@/storage/projects';
+import { DEFAULT_SETTINGS } from '@/storage/settings';
+import { unwrap } from '@/storage/testing/results';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 
 configure({ asyncUtilTimeout: 15_000 });
 vi.setConfig({ testTimeout: 60_000 });
 
 const probe: { store: EditorStore | null } = { store: null };
 
-vi.mock('../../src/editor', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../src/editor')>();
+vi.mock('@/editor', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/editor')>();
 
   return {
     ...original,

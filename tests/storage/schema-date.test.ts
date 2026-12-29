@@ -3,7 +3,7 @@
 // project.json. Ожидания — литералы от фиксированных часов, написаны руками по спецификации; манифест и файлы схем
 // читаются напрямую и разбираются JSON.parse. Память и диск.
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
-import type { Project } from '../../src/common/types/storage/project';
+import type { Project } from '@/common/types/storage/project';
 import {
   createProject,
   createSchema,
@@ -13,9 +13,9 @@ import {
   openProject,
   renameSchema,
   saveSchema,
-} from '../../src/storage/projects';
-import { unwrap } from '../../src/storage/testing/results';
-import { ScriptedStorage } from '../../src/storage/testing/scripted-storage';
+} from '@/storage/projects';
+import { unwrap } from '@/storage/testing/results';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import {
   CLOCK_1,
   CLOCK_2,

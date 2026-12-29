@@ -1,5 +1,5 @@
-import type { ValueOf } from '../../shared/value-of';
-import type { PROPERTY_ORIGIN } from '../../../constants/features/property-origin';
+import type { ValueOf } from '@/common/types/shared/value-of';
+import type { PROPERTY_ORIGIN } from '@/common/constants/features/property-origin';
 
 export interface OtherProperty {
   /** Where the entry lives, so two entries with the same key stay distinct. */

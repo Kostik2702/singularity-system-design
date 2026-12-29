@@ -1,4 +1,4 @@
-import type { SchemaEdge } from '../../../common/types/model/schema/schema';
+import type { SchemaEdge } from '@/common/types/model/schema/schema';
 
 export function linksOf(edges: readonly SchemaEdge[], nodeId: string): SchemaEdge[] {
   return edges.filter((edge) => edge.from.node === nodeId || edge.to.node === nodeId);

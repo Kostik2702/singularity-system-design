@@ -3,11 +3,11 @@
 // deleted between the two reads of project.json of one operation. Scenarios S-52 ... S-55, S-57, S-58 of the ticket on
 // every storage.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { StorageEntry } from '../../../src/common/types/storage/adapter';
-import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
-import { createTauriStorage } from '../../../src/storage/adapters/tauri';
-import { fake } from '../../../src/storage/adapters/tauri/fake-plugin-fs';
-import { createDiskBackend } from '../support';
+import type { StorageEntry } from '@/common/types/storage/adapter';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { createTauriStorage } from '@/storage/adapters/tauri';
+import { fake } from '@/storage/adapters/tauri/fake-plugin-fs';
+import { createDiskBackend } from '@tests/storage/support';
 import {
   OF_Y,
   Q,
@@ -33,7 +33,7 @@ vi.hoisted(() => {
 });
 vi.mock(
   '@tauri-apps/plugin-fs',
-  async () => (await import('../../../src/storage/adapters/tauri/fake-plugin-fs')).fsModule,
+  async () => (await import('@/storage/adapters/tauri/fake-plugin-fs')).fsModule,
 );
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
 

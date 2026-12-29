@@ -1,7 +1,7 @@
 // SSD-478 CT-T5 (второй заход), группа «первое чтение файла контрактов»: S-01.10…S-01.13.
 // Медленное чтение — тестовая ручка хранилища setDelay (7.7): каждая следующая операция стартует через ms.
 import { expect, test, type Page } from '@playwright/test';
-import { tid } from '../editor/support';
+import { tid } from '@tests/e2e/editor/support';
 import { AUTH_WORLD, enterContracts, openWorld, selectEdge } from './support/world';
 
 test.use({ locale: 'en-US' });

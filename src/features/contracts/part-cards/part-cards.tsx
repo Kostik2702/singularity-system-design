@@ -1,11 +1,11 @@
-import type { PartCardsProps } from '../../../common/types/features/contracts/edit-fields';
-import { partStep } from '../../../model/contracts';
-import { Button } from '../../../ui/components/button';
-import { Icon } from '../../../ui/components/icon';
-import { IconButton } from '../../../ui/components/icon-button';
-import { useEditCommands, useEditGet, useEditSelect } from '../edit-context';
-import { partsAt } from '../edit-support';
-import { noEnterRepeat } from '../field-shared';
+import type { PartCardsProps } from '@/common/types/features/contracts/edit-fields';
+import { partStep } from '@/model/contracts';
+import { Button } from '@/ui/components/button';
+import { Icon } from '@/ui/components/icon';
+import { IconButton } from '@/ui/components/icon-button';
+import { useEditCommands, useEditGet, useEditSelect } from '@/features/contracts/edit-context';
+import { partsAt } from '@/features/contracts/edit-support';
+import { noEnterRepeat } from '@/features/contracts/field-shared';
 import { MoveButtons } from './move-buttons';
 import { moveRow, partRows, removeRow } from './part-rows';
 

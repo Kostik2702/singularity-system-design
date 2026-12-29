@@ -1,8 +1,8 @@
 // SSD-816, высота описания поля: S-3…S-6, сверка невидимой копии с полем, фокус и состояния. Высота сверяется со второй
 // меркой (support/ssd816.ts, fitOf), а не с копией, на которой её держит код.
 import { expect, test, type Page } from '@playwright/test';
-import { box, editor } from '../../fixtures/contracts/two-files';
-import { tid } from '../editor/support';
+import { box, editor } from '@tests/fixtures/contracts/two-files';
+import { tid } from '@tests/e2e/editor/support';
 import { setTheme } from './support/world';
 import { bodyOf, descriptionAt, expectFits, fieldRow, fitOf, openEdit } from './support/ssd816';
 

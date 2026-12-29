@@ -6,20 +6,15 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import nodePath from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { SchemaFile } from '../../../src/common/types/model/schema/schema';
-import type { Project } from '../../../src/common/types/storage/project';
-import { blankSchema } from '../../../src/model/fixtures';
-import {
-  contractsFileOf,
-  createProject,
-  createSchema,
-  saveSchema,
-} from '../../../src/storage/projects';
-import { unwrap } from '../../../src/storage/testing/results';
-import { createProjectSession } from '../../../src/features/editor/screen/project-session';
-import { ProjectOpError } from '../../../src/features/app-context';
-import { NodeFsAdapter } from '../node-fs-adapter';
-import { settleAll } from '../../editor/session-contracts/support';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { Project } from '@/common/types/storage/project';
+import { blankSchema } from '@/model/fixtures';
+import { contractsFileOf, createProject, createSchema, saveSchema } from '@/storage/projects';
+import { unwrap } from '@/storage/testing/results';
+import { createProjectSession } from '@/features/editor/screen/project-session';
+import { ProjectOpError } from '@/features/app-context';
+import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
+import { settleAll } from '@tests/editor/session-contracts/support';
 
 const NOW = () => new Date(2020, 0, 2, 12);
 const temps: string[] = [];

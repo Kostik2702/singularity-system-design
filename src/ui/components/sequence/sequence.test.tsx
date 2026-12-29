@@ -1,6 +1,6 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { SequenceLane, SequenceStep } from '../../../common/types/ui/sequence';
+import type { SequenceLane, SequenceStep } from '@/common/types/ui/sequence';
 import { Sequence } from './sequence';
 
 afterEach(cleanup);

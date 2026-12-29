@@ -1,4 +1,4 @@
-import type { StorageAdapter } from '../../common/types/storage/adapter';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
 import type {
   AsideMarks,
   ContractsWriteFailure,
@@ -7,12 +7,12 @@ import type {
   ContractsWriteValue,
   MoveTrail,
   SchemaStamp,
-} from '../../common/types/storage/contracts';
-import type { MovedFileRefusal } from '../../common/types/storage/manifest';
-import type { ContractsCall, ContractsRun } from '../../common/types/storage/contracts-write';
-import type { ProjectError } from '../../common/types/storage/project';
-import type { SchemaInStorage } from '../../common/types/storage/project-place';
-import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
+} from '@/common/types/storage/contracts';
+import type { MovedFileRefusal } from '@/common/types/storage/manifest';
+import type { ContractsCall, ContractsRun } from '@/common/types/storage/contracts-write';
+import type { ProjectError } from '@/common/types/storage/project';
+import type { SchemaInStorage } from '@/common/types/storage/project-place';
+import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
 import { lostBy, placeOf } from './contracts-place';
 import { contractsFileOf, removeIfOwnedBy, stillHolds } from './contracts-sweep';
 import { repeatIfMoved, timestamp, touched, writeChangedManifest } from './manifest';

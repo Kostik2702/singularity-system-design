@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { enterContracts } from '../contracts/support/world';
+import { enterContracts } from '@tests/e2e/contracts/support/world';
 import {
   expectState,
   filesOf,

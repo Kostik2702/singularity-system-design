@@ -3,9 +3,9 @@ import type {
   ExportActions,
   ExportClick,
   ExportWindow,
-} from '../../common/types/features/export/export-dialog';
-import type { SheetRenderer } from '../../common/types/features/export/export-files';
-import { useTranslation } from '../../i18n';
+} from '@/common/types/features/export/export-dialog';
+import type { SheetRenderer } from '@/common/types/features/export/export-files';
+import { useTranslation } from '@/i18n';
 import { runExport } from './export-files';
 
 // `import()`: the drawing code (html-to-image and the sheet) comes with the first picture, not with the

@@ -3,10 +3,10 @@ import type {
   ValueSettingsKey,
   ScalarSettingsKey,
   KnownSettingsKey,
-} from '../../../common/types/storage/settings';
-import { LANGUAGE } from '../../../common/constants/shared/language';
-import { THEME_MODE } from '../../../common/constants/shared/theme-mode';
-import { isKeyedObject } from '../../serialization/keyed-object';
+} from '@/common/types/storage/settings';
+import { LANGUAGE } from '@/common/constants/shared/language';
+import { THEME_MODE } from '@/common/constants/shared/theme-mode';
+import { isKeyedObject } from '@/storage/serialization/keyed-object';
 
 export const LANGUAGE_VALUES = [LANGUAGE.en, LANGUAGE.ru, LANGUAGE.uk] as const;
 export const THEME_VALUES = [THEME_MODE.dark, THEME_MODE.light, THEME_MODE.system] as const;

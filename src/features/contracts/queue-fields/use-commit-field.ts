@@ -1,19 +1,19 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
-import type { DraftFlushReason } from '../../../common/types/features/contracts/draft-flush';
+import type { DraftFlushReason } from '@/common/types/features/contracts/draft-flush';
 import type {
   CommitFieldContext,
   CommitRefocus,
   PendingCommit,
-} from '../../../common/types/features/contracts/queue-fields';
-import type { ContractPath } from '../../../common/types/model/contracts/contract-path';
-import { COMMIT_REFOCUS } from '../../../common/constants/features/commit-refocus';
-import { DRAFT_FLUSH_REQUEST } from '../../../common/constants/features/draft-flush-request';
-import { DOM_EVENT } from '../../../common/constants/shared/dom-event';
-import { KEYBOARD_KEY } from '../../../common/constants/shared/keyboard-key';
-import { isComposingKey } from '../../../ui/components/input';
-import { draftsHeld, registerDraftFlusher } from '../draft-flush';
-import { useEdit } from '../edit-context';
-import { getAt, str } from '../edit-support';
+} from '@/common/types/features/contracts/queue-fields';
+import type { ContractPath } from '@/common/types/model/contracts/contract-path';
+import { COMMIT_REFOCUS } from '@/common/constants/features/commit-refocus';
+import { DRAFT_FLUSH_REQUEST } from '@/common/constants/features/draft-flush-request';
+import { DOM_EVENT } from '@/common/constants/shared/dom-event';
+import { KEYBOARD_KEY } from '@/common/constants/shared/keyboard-key';
+import { isComposingKey } from '@/ui/components/input';
+import { draftsHeld, registerDraftFlusher } from '@/features/contracts/draft-flush';
+import { useEdit } from '@/features/contracts/edit-context';
+import { getAt, str } from '@/features/contracts/edit-support';
 
 /** Черновик поля, вопрос о переименовании и перенос фокуса вокруг него (см. `CommitField`). */
 export function useCommitField(path: ContractPath) {

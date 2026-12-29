@@ -1,7 +1,7 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { initI18n } from '../i18n';
+import { initI18n } from '@/i18n';
 import { installForeignDropGuard } from './foreign-drop';
 import { ScreenBoundary } from './screen-boundary';
 import { allowsSystemMenu } from './system-menu';

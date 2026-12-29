@@ -1,12 +1,12 @@
-import { NOTICE_KIND } from '../../../../common/constants/features/notice-kind';
-import { DOC_PART } from '../../../../common/constants/model/doc-part';
-import type { Viewport } from '../../../../common/types/canvas/canvas-api';
+import { NOTICE_KIND } from '@/common/constants/features/notice-kind';
+import { DOC_PART } from '@/common/constants/model/doc-part';
+import type { Viewport } from '@/common/types/canvas/canvas-api';
 import type {
   ViewEntryContext,
   ViewExitContext,
-} from '../../../../common/types/features/editor/session-view';
-import type { ContractSelection } from '../../../../common/types/model/contracts/selection';
-import { selectionEdges } from '../../../../model';
+} from '@/common/types/features/editor/session-view';
+import type { ContractSelection } from '@/common/types/model/contracts/selection';
+import { selectionEdges } from '@/model';
 import { withViewCode } from './view-code';
 
 /** After the next paint, in a task of its own. */

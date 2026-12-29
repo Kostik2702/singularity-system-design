@@ -1,5 +1,5 @@
-import type { SchemaFile, DroppedNoteEdges } from '../../common/types/model/schema/schema';
-import { getNodeType } from '../registry';
+import type { SchemaFile, DroppedNoteEdges } from '@/common/types/model/schema/schema';
+import { getNodeType } from '@/model/registry';
 
 /**
  * Removes the edges that start or end at a node whose type takes no edges (a note), with their layout

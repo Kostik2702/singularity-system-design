@@ -2,8 +2,7 @@
 // контрактов на «диске» хранилища после автосохранения (по умолчанию включено), доступность отмены — по кнопке
 // верхней панели и её подсказке (ux.md §5), без внутренностей компонентов.
 import { expect, test, type Page } from '@playwright/test';
-import { nodeByName, snapshot, tid } from '../editor/support';
-import { enterContracts, openWorld, selectEdge } from './support/world';
+import { nodeByName, snapshot, tid } from '@tests/e2e/editor/support';
 import {
   REDO,
   TOKEN,
@@ -18,7 +17,8 @@ import {
   tokenWorld,
   type CFile,
   type Rec,
-} from '../../fixtures/contracts/two-files';
+} from '@tests/fixtures/contracts/two-files';
+import { enterContracts, openWorld, selectEdge } from './support/world';
 
 test.use({ locale: 'en-US' });
 

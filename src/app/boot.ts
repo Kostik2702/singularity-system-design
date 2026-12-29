@@ -1,8 +1,8 @@
-import type { BootResult } from '../common/types/app/boot';
-import type { Platform, PlatformLoader } from '../common/types/app/platform';
-import { applyTheme } from '../ui/theme';
-import { detectLanguage, setLanguage, STARTUP_LIMIT_MS } from '../i18n';
-import { loadSettings } from '../storage/settings';
+import type { BootResult } from '@/common/types/app/boot';
+import type { Platform, PlatformLoader } from '@/common/types/app/platform';
+import { applyTheme } from '@/ui/theme';
+import { detectLanguage, setLanguage, STARTUP_LIMIT_MS } from '@/i18n';
+import { loadSettings } from '@/storage/settings';
 
 function parentDir(path: string): string {
   const index = path.lastIndexOf('/');

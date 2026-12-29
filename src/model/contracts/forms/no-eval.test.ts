@@ -22,7 +22,7 @@ describe('contracts under a strict CSP', () => {
 
       // the heavy entry point first: it must set up zod before its own schemas, with no help from the schema layer
       const forms = await import('./index');
-      const light = await import('../index');
+      const light = await import('@/model/contracts/index');
       const raw = {
         id: 'c',
         form: 'http',

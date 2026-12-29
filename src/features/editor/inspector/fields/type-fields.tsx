@@ -1,6 +1,6 @@
-import type { InspectorTypeFieldsProps } from '../../../../common/types/features/editor/inspector-fields';
-import type { SchemaNode } from '../../../../common/types/model/schema/schema';
-import { useTranslation } from '../../../../i18n';
+import type { InspectorTypeFieldsProps } from '@/common/types/features/editor/inspector-fields';
+import type { SchemaNode } from '@/common/types/model/schema/schema';
+import { useTranslation } from '@/i18n';
 import { TextField } from './text-field';
 
 function readProp(props: SchemaNode['props'], key: string): string {

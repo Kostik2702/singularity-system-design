@@ -1,9 +1,9 @@
 import { enablePatches, produce, produceWithPatches } from 'immer';
 import { describe, expect, it } from 'vitest';
-import type { ModelOpErrorCode } from '../../common/types/model/operation-error';
-import type { SchemaFile } from '../../common/types/model/schema/schema';
-import { abcSchema } from '../fixtures';
-import { parseSchemaFile } from '../schema/parse';
+import type { ModelOpErrorCode } from '@/common/types/model/operation-error';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import { abcSchema } from '@/model/fixtures';
+import { parseSchemaFile } from '@/model/schema/parse';
 import { ModelError, addEdge, updateNode } from './index';
 
 /** a, b, c of `abcSchema` and a note `nt`; `l1` is a loop on b, e2 has a bend point. */

@@ -1,6 +1,6 @@
-import type { CreationFailureProps } from '../../../common/types/features/projects/create-project-dialog';
-import { useTranslation } from '../../../i18n';
-import { alertClass } from '../styles';
+import type { CreationFailureProps } from '@/common/types/features/projects/create-project-dialog';
+import { useTranslation } from '@/i18n';
+import { alertClass } from '@/features/projects/styles';
 
 export function CreationFailure({ projectsRoot }: CreationFailureProps) {
   const { t } = useTranslation();

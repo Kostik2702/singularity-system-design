@@ -1,5 +1,5 @@
-import type { ContractsFile } from '../model/contracts/contracts-file';
-import type { SchemaFile } from '../model/schema/schema';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
 import type { PersistableStore } from './persistable-store';
 import type { PersistenceStatus } from './persistence-status';
 import type { SaveFailure } from './persistence-writer';

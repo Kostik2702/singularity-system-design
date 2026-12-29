@@ -1,8 +1,8 @@
 import { memo } from 'react';
-import type { ContractEditorProps } from '../../../common/types/features/contracts/contract-editor';
-import type { ContractFormKey } from '../../../common/types/model/contracts/contract';
-import { Notice } from '../../../ui/components/notice';
-import { useEditCommands } from '../edit-context';
+import type { ContractEditorProps } from '@/common/types/features/contracts/contract-editor';
+import type { ContractFormKey } from '@/common/types/model/contracts/contract';
+import { Notice } from '@/ui/components/notice';
+import { useEditCommands } from '@/features/contracts/edit-context';
 import { CommonFields } from './common-fields';
 import { FORM_EDITORS } from './form-editors';
 

@@ -1,16 +1,16 @@
-import type { StorageAdapter } from '../../common/types/storage/adapter';
-import type { MovedFileRefusal } from '../../common/types/storage/manifest';
-import type { ClockOptions, Project, ProjectResult } from '../../common/types/storage/project';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { MovedFileRefusal } from '@/common/types/storage/manifest';
+import type { ClockOptions, Project, ProjectResult } from '@/common/types/storage/project';
 import type {
   RenameChecked,
   RenameFound,
   RenameRun,
   RenamedSheet,
   SchemaRename,
-} from '../../common/types/storage/rename-schema';
-import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
-import { SCHEMA_OWNER } from '../../common/constants/storage/schema-owner';
-import { parseSchemaFile } from '../serialization';
+} from '@/common/types/storage/rename-schema';
+import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
+import { SCHEMA_OWNER } from '@/common/constants/storage/schema-owner';
+import { parseSchemaFile } from '@/storage/serialization';
 import { heldBySchema, removeIfOwnedBy, schemaFileOwner, schemaOwnerOf } from './contracts-sweep';
 import {
   lostSchemas,

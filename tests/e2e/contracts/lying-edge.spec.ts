@@ -2,8 +2,7 @@
 // contracts keeps the file beside and says so in a yellow bar, on three languages. The texts are typed from the table of
 // the ticket (`LYING_BAR`), those of the buttons by hand.
 import { expect, test } from '@playwright/test';
-import { enterContracts, fileText, http, openWorld, selectEdge } from './support/world';
-import { schemaIdOf, setAutosave } from '../../fixtures/contracts/states';
+import { schemaIdOf, setAutosave } from '@tests/fixtures/contracts/states';
 import {
   TOKEN,
   copiesOf,
@@ -11,7 +10,8 @@ import {
   keptBeside,
   saveStatus,
   tokenWorld,
-} from '../../fixtures/contracts/two-files';
+} from '@tests/fixtures/contracts/two-files';
+import { enterContracts, fileText, http, openWorld, selectEdge } from './support/world';
 
 const LANGS = {
   ru: { locale: 'ru-RU', dismiss: 'Закрыть', add: 'Добавить контракт' },

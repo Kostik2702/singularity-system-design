@@ -1,8 +1,8 @@
-import type { ProjectSchemaEntry } from '../../common/types/model/schema/project-file';
-import type { StorageAdapter } from '../../common/types/storage/adapter';
-import type { Project, ProjectResult } from '../../common/types/storage/project';
-import type { LocatedSchema } from '../../common/types/storage/schema-path';
-import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
+import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { Project, ProjectResult } from '@/common/types/storage/project';
+import type { LocatedSchema } from '@/common/types/storage/schema-path';
+import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
 import { fail, ok } from './result';
 
 export const SCHEMAS_DIR = 'schemas';

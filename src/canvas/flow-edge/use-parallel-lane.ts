@@ -1,7 +1,7 @@
 import { useReactFlowStoreApi } from '@xyflow/react';
 import { useEffect, useSyncExternalStore } from 'react';
-import { labelHeightsOf, useLabelHeights } from '../edge-label-sizes';
-import { laneAssignments, laneMembers, laneWatch } from '../edge-lanes';
+import { labelHeightsOf, useLabelHeights } from '@/canvas/edge-label-sizes';
+import { laneAssignments, laneMembers, laneWatch } from '@/canvas/edge-lanes';
 
 /**
  * The lane of an edge among those that join the same two nodes, the other edges of its group, and the

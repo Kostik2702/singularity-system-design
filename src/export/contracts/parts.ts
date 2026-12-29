@@ -3,7 +3,7 @@ import type {
   MarkdownPartsContext,
   MarkdownErrorRow,
   WsMessageBlock,
-} from '../../common/types/export/contracts-parts';
+} from '@/common/types/export/contracts-parts';
 import type {
   AsyncContract,
   ContractErrorEntry,
@@ -17,15 +17,15 @@ import type {
   HttpResponse,
   MessageDirection,
   WebSocketContract,
-} from '../../common/types/model/contracts/contract';
-import { MESSAGE_DIRECTION } from '../../common/constants/model/message-direction';
-import { EDGE_TYPE } from '../../common/constants/model/edge-type';
+} from '@/common/types/model/contracts/contract';
+import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
+import { EDGE_TYPE } from '@/common/constants/model/edge-type';
 import {
   byStatus,
   isErrorResponse,
   isFilledError,
   isFilledResponse,
-} from '../../model/contracts/forms';
+} from '@/model/contracts/forms';
 import { cell, codeBlock, codeSpan, paragraphs } from './text';
 
 const isBlank = (s: string | undefined): boolean => s === undefined || s.trim() === '';

@@ -1,4 +1,4 @@
-import type { ProjectFile, ProjectSchemaEntry } from '../model/schema/project-file';
+import type { ProjectFile, ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
 import type { Project, ProjectResult, ProjectOpenResult } from './project';
 
 /** The entries of `project.json` that name one file, in its order. */

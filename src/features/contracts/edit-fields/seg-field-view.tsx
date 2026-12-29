@@ -1,6 +1,6 @@
-import type { SegFieldViewProps } from '../../../common/types/features/contracts/edit-fields';
-import { SegmentedControl } from '../../../ui/components/segmented';
-import { focusMarkOf, memoByValue } from '../field-shared';
+import type { SegFieldViewProps } from '@/common/types/features/contracts/edit-fields';
+import { SegmentedControl } from '@/ui/components/segmented';
+import { focusMarkOf, memoByValue } from '@/features/contracts/field-shared';
 
 export const SegFieldView = memoByValue(function SegFieldView({
   path,

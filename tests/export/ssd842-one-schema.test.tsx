@@ -6,28 +6,25 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type {
-  ExportFormat,
-  SheetRenderer,
-} from '../../src/common/types/features/export/export-files';
-import type { ProjectFile } from '../../src/common/types/model/schema/project-file';
-import type { SchemaFile } from '../../src/common/types/model/schema/schema';
-import type { StorageAdapter } from '../../src/common/types/storage/adapter';
-import type { Project } from '../../src/common/types/storage/project';
-import { AppContextProvider } from '../../src/features/app-context';
-import { fakeAppContext } from '../../src/features/app-context/test-support';
-import { ExportDialog } from '../../src/features/export';
-import { runExport } from '../../src/features/export/export-files';
-import { initI18n } from '../../src/i18n';
-import { blankSchema } from '../../src/model/fixtures';
-import { MemoryStorage } from '../../src/storage/adapters/memory/memory-storage';
-import { createProject, createSchema, saveSchema } from '../../src/storage/projects';
-import { NodeFsAdapter } from '../storage/node-fs-adapter';
+import type { ExportFormat, SheetRenderer } from '@/common/types/features/export/export-files';
+import type { ProjectFile } from '@/common/types/model/schema/project-file';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { Project } from '@/common/types/storage/project';
+import { AppContextProvider } from '@/features/app-context';
+import { fakeAppContext } from '@/features/app-context/test-support';
+import { ExportDialog } from '@/features/export';
+import { runExport } from '@/features/export/export-files';
+import { initI18n } from '@/i18n';
+import { blankSchema } from '@/model/fixtures';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { createProject, createSchema, saveSchema } from '@/storage/projects';
+import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
 
 const fault = vi.hoisted(() => ({ text: '' }));
 
-vi.mock('../../src/export/markdown', async (original) => {
-  const actual = await original<typeof import('../../src/export/markdown')>();
+vi.mock('@/export/markdown', async (original) => {
+  const actual = await original<typeof import('@/export/markdown')>();
 
   return {
     ...actual,

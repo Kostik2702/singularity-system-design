@@ -1,9 +1,9 @@
-import { SCHEMA_COMMAND } from '../../common/constants/editor/schema-command';
-import type { Point } from '../../common/types/canvas/point';
-import type { WaypointCommandSender } from '../../common/types/canvas/sheet-context';
-import type { BendDragContext } from '../../common/types/canvas/waypoint-handles';
-import { focusAfterRemoval } from '../sheet-controller';
-import { withoutWaypoint } from '../waypoint-edit';
+import { SCHEMA_COMMAND } from '@/common/constants/editor/schema-command';
+import type { Point } from '@/common/types/canvas/point';
+import type { WaypointCommandSender } from '@/common/types/canvas/sheet-context';
+import type { BendDragContext } from '@/common/types/canvas/waypoint-handles';
+import { focusAfterRemoval } from '@/canvas/sheet-controller';
+import { withoutWaypoint } from '@/canvas/waypoint-edit';
 
 export function sendBends(
   { send, edgeId }: BendDragContext,

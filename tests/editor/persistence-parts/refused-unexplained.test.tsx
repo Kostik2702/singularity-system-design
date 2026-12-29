@@ -2,17 +2,14 @@
 // save functions refuse with what the scenario says. The texts are typed by hand from the ticket (G-1, G-12).
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
-import { createCloseGuard } from '../../../src/app/close-guard';
-import { CloseGuardDialog } from '../../../src/app/close-guard-dialog';
-import type {
-  PersistableState,
-  PersistableStore,
-} from '../../../src/common/types/editor/persistable-store';
-import { createPersistence } from '../../../src/editor/persistence/persistence';
-import { ProjectOpError } from '../../../src/features/app-context';
-import { initI18n } from '../../../src/i18n';
-import { emptyContractsFile } from '../../../src/model/contracts';
-import { blankSchema } from '../../../src/model/fixtures';
+import { createCloseGuard } from '@/app/close-guard';
+import { CloseGuardDialog } from '@/app/close-guard-dialog';
+import type { PersistableState, PersistableStore } from '@/common/types/editor/persistable-store';
+import { createPersistence } from '@/editor/persistence/persistence';
+import { ProjectOpError } from '@/features/app-context';
+import { initI18n } from '@/i18n';
+import { emptyContractsFile } from '@/model/contracts';
+import { blankSchema } from '@/model/fixtures';
 
 afterEach(cleanup);
 

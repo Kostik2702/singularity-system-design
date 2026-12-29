@@ -9,9 +9,9 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import nodePath from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { StorageAdapter } from '../../../src/common/types/storage/adapter';
-import type { Project } from '../../../src/common/types/storage/project';
-import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { Project } from '@/common/types/storage/project';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import {
   contractsFileOf,
   createProject,
@@ -19,12 +19,12 @@ import {
   isReservedContractsName,
   saveContracts,
   setAsideContracts,
-} from '../../../src/storage/projects';
-import { serializeContracts } from '../../../src/storage/serialization';
-import { unwrap } from '../../../src/storage/testing/results';
-import { ScriptedStorage } from '../../../src/storage/testing/scripted-storage';
-import { NodeFsAdapter } from '../../storage/node-fs-adapter';
-import { docOf, http } from '../../editor/session-contracts/support';
+} from '@/storage/projects';
+import { serializeContracts } from '@/storage/serialization';
+import { unwrap } from '@/storage/testing/results';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
+import { docOf, http } from '@tests/editor/session-contracts/support';
 
 const BAK = /\.bak\.json$/i;
 // a stamp no clock of this file makes (the writes run at 2020-01-02 12:0x local time)

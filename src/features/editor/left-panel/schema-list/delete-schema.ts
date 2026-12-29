@@ -1,10 +1,10 @@
-import { isOverlayOpen } from '../../../../canvas';
-import { DOM_EVENT } from '../../../../common/constants/shared/dom-event';
+import { isOverlayOpen } from '@/canvas';
+import { DOM_EVENT } from '@/common/constants/shared/dom-event';
 import type {
   FocusAfterDeletion,
   SchemaDeletion,
-} from '../../../../common/types/features/editor/schema-deletion';
-import { focusRow, neighbours, screenOf } from '../focus-row';
+} from '@/common/types/features/editor/schema-deletion';
+import { focusRow, neighbours, screenOf } from '@/features/editor/left-panel/focus-row';
 
 export async function deleteSchema({ entry, rows, section, onDelete }: SchemaDeletion) {
   const ids = neighbours(rows, entry.id);

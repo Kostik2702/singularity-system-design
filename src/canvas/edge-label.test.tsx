@@ -1,8 +1,8 @@
 import { act, cleanup, screen } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createEditorStore } from '../editor';
-import { initI18n } from '../i18n';
-import { blankSchema } from '../model/fixtures';
+import { createEditorStore } from '@/editor';
+import { initI18n } from '@/i18n';
+import { blankSchema } from '@/model/fixtures';
 import { sampleSchema } from './fixtures';
 import { mountSheet, stubSheetDom } from './fixtures-dom';
 import { EDGE_LABEL_MAX_WIDTH } from './metrics';

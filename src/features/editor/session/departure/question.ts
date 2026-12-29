@@ -1,19 +1,19 @@
-import type { SessionContext } from '../../../../common/types/features/editor/session-context';
-import type { ChosenWayOut } from '../../../../common/types/features/editor/project-session';
+import type { SessionContext } from '@/common/types/features/editor/session-context';
+import type { ChosenWayOut } from '@/common/types/features/editor/project-session';
 import type {
   AnsweredDeparture,
   DepartureStep,
   LeaveReply,
   SessionDeparture,
-} from '../../../../common/types/features/editor/session-departure';
-import type { Persistence } from '../../../../common/types/editor/persistence';
-import { LEAVE_ANSWER } from '../../../../common/constants/features/leave-answer';
-import { NOTICE_KIND } from '../../../../common/constants/features/notice-kind';
-import { callOff, stopAwaiting } from '../awaited-schema';
-import { askLeave, halfSaved } from '../leave-question';
-import { attempt } from '../operations';
-import { refusedSince } from '../pending-reversal';
-import { setState } from '../session-context';
+} from '@/common/types/features/editor/session-departure';
+import type { Persistence } from '@/common/types/editor/persistence';
+import { LEAVE_ANSWER } from '@/common/constants/features/leave-answer';
+import { NOTICE_KIND } from '@/common/constants/features/notice-kind';
+import { callOff, stopAwaiting } from '@/features/editor/session/awaited-schema';
+import { askLeave, halfSaved } from '@/features/editor/session/leave-question';
+import { attempt } from '@/features/editor/session/operations';
+import { refusedSince } from '@/features/editor/session/pending-reversal';
+import { setState } from '@/features/editor/session/session-context';
 import {
   discardThen,
   waitForGesture,

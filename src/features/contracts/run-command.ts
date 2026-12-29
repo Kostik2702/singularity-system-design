@@ -1,17 +1,17 @@
-import type { ContractCommand } from '../../common/types/editor/contract-commands';
-import type { EditorStore } from '../../common/types/editor/store';
-import type { AnnouncementAction } from '../../common/types/features/contracts/announcer';
+import type { ContractCommand } from '@/common/types/editor/contract-commands';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { AnnouncementAction } from '@/common/types/features/contracts/announcer';
 import type {
   CountedMessage,
   EditActionsContext,
   QueueCopies,
   QueueCopiesChange,
-} from '../../common/types/features/contracts/edit-actions';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
-import type { QueueMessageGroup } from '../../common/types/model/contracts/queue';
-import type { RawRecord } from '../../common/types/shared/raw-record';
-import { CONTRACTS_PHASE } from '../../common/constants/editor/contracts-phase';
-import { contractsOf, groupOfRecord, queueMessages, usageCount } from '../../model/contracts';
+} from '@/common/types/features/contracts/edit-actions';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { QueueMessageGroup } from '@/common/types/model/contracts/queue';
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
+import { contractsOf, groupOfRecord, queueMessages, usageCount } from '@/model/contracts';
 
 /** Документ контрактов стора; `null`, пока он не в фазе ready. */
 export function readyDoc(store: EditorStore): ContractsFile | null {

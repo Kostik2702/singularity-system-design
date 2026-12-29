@@ -3,7 +3,7 @@
 // значениями прежнего контракта, затем исправлялись; 95 e2e и 189 unit этот порядок не ловили (подсадка P7 SSD-625:
 // put данных в layout-эффекте вместо рендера). Ожидания — из критерия SSD-625 (AC2, смена формы), не из кода.
 import { expect, test, type Page } from '@playwright/test';
-import { tid } from '../editor/support';
+import { tid } from '@tests/e2e/editor/support';
 import {
   AUTH_WORLD,
   enterContracts,

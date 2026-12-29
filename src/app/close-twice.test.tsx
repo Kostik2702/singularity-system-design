@@ -2,20 +2,20 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { sampleSchema } from '../canvas/fixtures';
-import { stubSheetDom } from '../canvas/fixtures-dom';
-import type { CloseRequest } from '../common/types/app/platform';
-import type { CanvasProps } from '../common/types/canvas/canvas';
-import type { UnsavedWork } from '../common/types/features/app-context/app-context';
-import { drain } from '../features/app-context/test-support';
-import { initI18n } from '../i18n';
-import { blankSchema } from '../model/fixtures';
-import { MemoryStorage } from '../storage/adapters/memory/memory-storage';
-import { contractsFileOf, createProject, createSchema, saveSchema } from '../storage/projects';
-import { serializeContracts } from '../storage/serialization';
-import { DEFAULT_SETTINGS, saveSettings } from '../storage/settings';
-import { unwrap } from '../storage/testing/results';
-import { ScriptedStorage } from '../storage/testing/scripted-storage';
+import { sampleSchema } from '@/canvas/fixtures';
+import { stubSheetDom } from '@/canvas/fixtures-dom';
+import type { CloseRequest } from '@/common/types/app/platform';
+import type { CanvasProps } from '@/common/types/canvas/canvas';
+import type { UnsavedWork } from '@/common/types/features/app-context/app-context';
+import { drain } from '@/features/app-context/test-support';
+import { initI18n } from '@/i18n';
+import { blankSchema } from '@/model/fixtures';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { contractsFileOf, createProject, createSchema, saveSchema } from '@/storage/projects';
+import { serializeContracts } from '@/storage/serialization';
+import { DEFAULT_SETTINGS, saveSettings } from '@/storage/settings';
+import { unwrap } from '@/storage/testing/results';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { App } from './App';
 import { createCloseGuard } from './close-guard';
 import { loadPlatform } from './platform';
@@ -59,13 +59,13 @@ vi.mock('@tauri-apps/api/path', () => ({
   appConfigDir: async () => '/config/app',
   documentDir: async () => '/docs',
 }));
-vi.mock('../storage/adapters/tauri', () => ({ createTauriStorage: () => tauri.storage }));
+vi.mock('@/storage/adapters/tauri', () => ({ createTauriStorage: () => tauri.storage }));
 
 // The sheet fails on demand: the error screen of the app is one of the ways out of a frozen screen.
 const sheet = { crash: false };
 
-vi.mock('../canvas', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../canvas')>();
+vi.mock('@/canvas', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/canvas')>();
 
   return {
     ...original,

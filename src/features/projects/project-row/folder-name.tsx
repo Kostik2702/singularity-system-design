@@ -1,5 +1,5 @@
-import type { FolderNameProps } from '../../../common/types/features/projects/project-row';
-import { splitFolderName } from '../same-names';
+import type { FolderNameProps } from '@/common/types/features/projects/project-row';
+import { splitFolderName } from '@/features/projects/same-names';
 
 /**
  * Folder name next to a repeated project name. Two-part layout: the head shrinks with an ellipsis,

@@ -3,17 +3,17 @@ import type {
   ContractField,
   MessageDirection,
   ContractErrorRow,
-} from '../../../common/types/model/contracts/contract';
+} from '@/common/types/model/contracts/contract';
 import type {
   ContractFlowArrow,
   ContractWarning,
   ContractFlowTag,
   ContractFlowTone,
   MissingContractPart,
-} from '../../../common/types/model/contracts/contract-form';
-import { MESSAGE_DIRECTION } from '../../../common/constants/model/message-direction';
-import { CONTRACT_WARNING } from '../../../common/constants/model/contract-warning';
-import { partsWithSteps } from '../part-step';
+} from '@/common/types/model/contracts/contract-form';
+import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
+import { CONTRACT_WARNING } from '@/common/constants/model/contract-warning';
+import { partsWithSteps } from '@/model/contracts/part-step';
 
 export const isBlank = (s: string | undefined): boolean => s === undefined || s.trim() === '';
 

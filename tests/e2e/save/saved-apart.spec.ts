@@ -1,13 +1,13 @@
 /// <reference lib="dom" />
 import { expect, test, type Page } from '@playwright/test';
-import { blank, edges, nodes } from '../editor/support';
+import { blank, edges, nodes } from '@tests/e2e/editor/support';
 import {
   clickEdge,
   enterContracts,
   fileText,
   openWorld,
   QUEUE_WORLD,
-} from '../contracts/support/world';
+} from '@tests/e2e/contracts/support/world';
 import {
   alerts,
   createSchema,

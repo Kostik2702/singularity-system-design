@@ -1,6 +1,6 @@
-import type { SegFieldProps } from '../../../common/types/features/contracts/edit-fields';
-import { useEditCommands, useEditSelect } from '../edit-context';
-import { getAt, pathKey, str } from '../edit-support';
+import type { SegFieldProps } from '@/common/types/features/contracts/edit-fields';
+import { useEditCommands, useEditSelect } from '@/features/contracts/edit-context';
+import { getAt, pathKey, str } from '@/features/contracts/edit-support';
 import { SegFieldView } from './seg-field-view';
 
 export function SegField({ path, label, options }: SegFieldProps) {

@@ -5,10 +5,18 @@
 // opposite answer, otherwise "refused" would prove nothing. What the menu holds is checked by a person
 // (tests/manual/desktop.md, block K).
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { enterContracts, http, schemaText } from '../contracts/support/world';
-import { blank, canvasOf, connect, dropNode, edges, nodeByName, nodes } from '../editor/support';
-import { openEmptySheet, place, selectNode, tid } from '../editor/support';
-import { alerts, expectState, saveButton, setAutosave, status } from '../save/support';
+import { enterContracts, http, schemaText } from '@tests/e2e/contracts/support/world';
+import {
+  blank,
+  canvasOf,
+  connect,
+  dropNode,
+  edges,
+  nodeByName,
+  nodes,
+} from '@tests/e2e/editor/support';
+import { openEmptySheet, place, selectNode, tid } from '@tests/e2e/editor/support';
+import { alerts, expectState, saveButton, setAutosave, status } from '@tests/e2e/save/support';
 import {
   APP_URL,
   buildPage,

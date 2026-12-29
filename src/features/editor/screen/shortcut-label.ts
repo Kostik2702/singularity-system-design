@@ -1,7 +1,7 @@
 import type {
   NavigatorWithBrands,
   LabelledShortcut,
-} from '../../../common/types/features/editor/shortcut-label';
+} from '@/common/types/features/editor/shortcut-label';
 
 /** The keyboard layout of the labels of the shortcuts. */
 const SHORTCUT_PLATFORM = {

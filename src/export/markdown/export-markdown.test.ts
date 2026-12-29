@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { MarkdownLabels } from '../../common/types/export/export-markdown';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
-import type { ProjectFile } from '../../common/types/model/schema/project-file';
-import type { SchemaEdge, SchemaFile, SchemaNode } from '../../common/types/model/schema/schema';
-import { emptyContractsFile, markExactNumbers } from '../../model/contracts';
-import { blankSchema } from '../../model/fixtures';
-import { createContractsMarkdown } from '../contracts';
-import { RU_LABELS } from '../contracts/labels.fixture';
+import type { MarkdownLabels } from '@/common/types/export/export-markdown';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { ProjectFile } from '@/common/types/model/schema/project-file';
+import type { SchemaEdge, SchemaFile, SchemaNode } from '@/common/types/model/schema/schema';
+import { emptyContractsFile, markExactNumbers } from '@/model/contracts';
+import { blankSchema } from '@/model/fixtures';
+import { createContractsMarkdown } from '@/export/contracts';
+import { RU_LABELS } from '@/export/contracts/labels.fixture';
 import {
   exportProjectIndexMarkdown,
   exportSchemaMarkdown,

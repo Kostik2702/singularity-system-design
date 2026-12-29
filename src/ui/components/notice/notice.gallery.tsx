@@ -1,6 +1,6 @@
-import type { GalleryDefinition } from '../../../common/types/ui/gallery';
-import type { NoticeSample, NoticeView } from '../../../common/types/ui/notice';
-import { Button } from '../button';
+import type { GalleryDefinition } from '@/common/types/ui/gallery';
+import type { NoticeSample, NoticeView } from '@/common/types/ui/notice';
+import { Button } from '@/ui/components/button';
 import { Notice } from './notice';
 
 const tones: NoticeSample[] = [

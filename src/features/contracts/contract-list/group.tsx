@@ -1,5 +1,5 @@
-import type { ContractGroupProps } from '../../../common/types/features/contracts/contract-list';
-import { ContractRow } from '../contract-row';
+import type { ContractGroupProps } from '@/common/types/features/contracts/contract-list';
+import { ContractRow } from '@/features/contracts/contract-row';
 
 export function Group({ group, label, edge, t, onOpen, actionsOf }: ContractGroupProps) {
   const list = (

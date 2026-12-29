@@ -3,15 +3,14 @@
 // Ожидания — из требований docs/contracts/requirements.md и макета, не из кода; тексты — локаль en.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { tid } from './support';
 import {
   chooseTheme,
   closeSettings,
   expectTheme,
   openSettings,
   type Theme,
-} from '../projects/support';
-import { expectState, setAutosave } from '../save/support';
+} from '@tests/e2e/projects/support';
+import { expectState, setAutosave } from '@tests/e2e/save/support';
 import {
   AUTH_WORLD as BASE_WORLD,
   clickEdge,
@@ -21,7 +20,8 @@ import {
   openWorld,
   selectEdge,
   type World,
-} from '../contracts/support/world';
+} from '@tests/e2e/contracts/support/world';
+import { tid } from './support';
 
 test.use({ locale: 'en-US' });
 

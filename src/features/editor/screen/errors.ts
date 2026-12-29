@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import type { ContractsBlock, ContractsCorruptReason } from '../../../common/types/editor/store';
+import type { ContractsBlock, ContractsCorruptReason } from '@/common/types/editor/store';
 import type {
   ContractsAsideNotice,
   ContractsNotice,
@@ -9,18 +9,18 @@ import type {
   PlainNotice,
   RejectedEditNotice,
   SchemaNotice,
-} from '../../../common/types/features/editor/screen-notices';
-import type { Project, ProjectError } from '../../../common/types/storage/project';
-import { NOTICE_KIND } from '../../../common/constants/features/notice-kind';
-import { PROJECT_ERROR_PHASE } from '../../../common/constants/features/project-error-phase';
-import { SCHEMA_OWNER } from '../../../common/constants/storage/schema-owner';
-import { MODEL_OP_ERROR } from '../../../common/constants/model/model-op-error';
-import { FORMAT_ERROR } from '../../../common/constants/storage/format-error';
-import { CONTRACTS_CORRUPT_REASON } from '../../../common/constants/editor/contracts-corrupt-reason';
-import { PROJECT_ERROR } from '../../../common/constants/storage/project-error';
-import { CONTRACTS_READ_FAILURE } from '../../../common/constants/editor/contracts-read-failure';
-import { DOC_PART } from '../../../common/constants/model/doc-part';
-import { errorReason, ProjectOpError, projectErrorText } from '../../app-context';
+} from '@/common/types/features/editor/screen-notices';
+import type { Project, ProjectError } from '@/common/types/storage/project';
+import { NOTICE_KIND } from '@/common/constants/features/notice-kind';
+import { PROJECT_ERROR_PHASE } from '@/common/constants/features/project-error-phase';
+import { SCHEMA_OWNER } from '@/common/constants/storage/schema-owner';
+import { MODEL_OP_ERROR } from '@/common/constants/model/model-op-error';
+import { FORMAT_ERROR } from '@/common/constants/storage/format-error';
+import { CONTRACTS_CORRUPT_REASON } from '@/common/constants/editor/contracts-corrupt-reason';
+import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
+import { CONTRACTS_READ_FAILURE } from '@/common/constants/editor/contracts-read-failure';
+import { DOC_PART } from '@/common/constants/model/doc-part';
+import { errorReason, ProjectOpError, projectErrorText } from '@/features/app-context';
 
 // tests/storage imports the class from here
 export { ProjectOpError };

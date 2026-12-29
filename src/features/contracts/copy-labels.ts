@@ -2,14 +2,14 @@ import type {
   DetailCopyEntry,
   DetailCopyLabels,
   DetailCopyNumbering,
-} from '../../common/types/features/contracts/contract-detail';
+} from '@/common/types/features/contracts/contract-detail';
 import type {
   DetailExampleItem,
   DetailItem,
   DetailSection,
-} from '../../common/types/features/contracts/detail-model';
-import type { Translate } from '../../common/types/features/contracts/translate';
-import { DETAIL_ITEM_KIND } from '../../common/constants/features/detail-item-kind';
+} from '@/common/types/features/contracts/detail-model';
+import type { Translate } from '@/common/types/features/contracts/translate';
+import { DETAIL_ITEM_KIND } from '@/common/constants/features/detail-item-kind';
 
 /**
  * Подписи кнопок копирования примеров в порядке показа: «<подпись>[, <код исхода>]». Совпавшие на карточке

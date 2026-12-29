@@ -3,8 +3,8 @@
 // edit, the autosave, and how X came back. One rule: contracts without edits look at the file before they write, so
 // nothing of another program goes without a copy; edited ones are written as before, and a copy is not made of them.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { barStands } from '../../../src/features/editor/screen/project-session';
-import { contractsFileOf } from '../../../src/storage/projects';
+import { barStands } from '@/features/editor/screen/project-session';
+import { contractsFileOf } from '@/storage/projects';
 import { ACTIONS, LIES, X, XC, copied, lay, redo, three, told, undo } from './undone';
 import type { Stage } from './undone';
 

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import type { CopyFeedback, CodeBlockProps } from '../../../common/types/ui/code-block';
-import { COPY_FEEDBACK } from '../../../common/constants/ui/copy-feedback';
-import { Tag } from '../tag';
-import { cx } from '../styles';
+import type { CopyFeedback, CodeBlockProps } from '@/common/types/ui/code-block';
+import { COPY_FEEDBACK } from '@/common/constants/ui/copy-feedback';
+import { Tag } from '@/ui/components/tag';
+import { cx } from '@/ui/components/styles';
 import { CopyButton } from './copy-button';
 
 const FEEDBACK_MS = 2000;

@@ -1,13 +1,13 @@
-import { SCHEMA_COMMAND } from '../../common/constants/editor/schema-command';
-import { CONTRACT_COMMAND } from '../../common/constants/editor/contract-command';
-import { LINKED_COMMAND } from '../../common/constants/editor/linked-command';
+import { SCHEMA_COMMAND } from '@/common/constants/editor/schema-command';
+import { CONTRACT_COMMAND } from '@/common/constants/editor/contract-command';
+import { LINKED_COMMAND } from '@/common/constants/editor/linked-command';
 import type {
   ContractApplier,
   ContractCommand,
   ContractReversalApplier,
-} from '../../common/types/editor/contract-commands';
-import type { EditorCommand, LinkedCommand } from '../../common/types/editor/editor-command';
-import type { DeleteTarget } from '../../common/types/editor/editor-selection';
+} from '@/common/types/editor/contract-commands';
+import type { EditorCommand, LinkedCommand } from '@/common/types/editor/editor-command';
+import type { DeleteTarget } from '@/common/types/editor/editor-selection';
 import type {
   RemoveEdgesCommand,
   RemoveNodesCommand,
@@ -16,12 +16,12 @@ import type {
   SchemaCommand,
   SchemaCommandByType,
   SetEdgeWaypointsCommand,
-} from '../../common/types/editor/schema-commands';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
-import type { SchemaGraph } from '../../common/types/model/contracts/selection';
-import type { SchemaFile } from '../../common/types/model/schema/schema';
-import { MODEL_OP_ERROR } from '../../common/constants/model/model-op-error';
-import { edgeWaypoints, samePoints } from '../../model';
+} from '@/common/types/editor/schema-commands';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { SchemaGraph } from '@/common/types/model/contracts/selection';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import { MODEL_OP_ERROR } from '@/common/constants/model/model-op-error';
+import { edgeWaypoints, samePoints } from '@/model';
 import {
   addEdge,
   addNode,
@@ -34,7 +34,7 @@ import {
   updateEdge,
   updateNode,
   ModelError,
-} from '../../model/ops';
+} from '@/model/ops';
 
 export { mergePolicy } from './merge-policy';
 

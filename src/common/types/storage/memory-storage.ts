@@ -1,5 +1,5 @@
-import type { STORAGE_ENTRY_KIND } from '../../constants/storage/storage-entry-kind';
-import type { STORAGE_OP } from '../../constants/storage/storage-op';
+import type { STORAGE_ENTRY_KIND } from '@/common/constants/storage/storage-entry-kind';
+import type { STORAGE_OP } from '@/common/constants/storage/storage-op';
 
 /** `encoded` is the base64 of `bytes`: filled by the first snapshot that needs it; a rewrite makes a new node. */
 export type StoredNode = StoredDirNode | StoredFileNode;

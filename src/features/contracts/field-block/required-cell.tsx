@@ -1,6 +1,6 @@
-import type { RequiredCellProps } from '../../../common/types/features/contracts/edit-fields';
-import { Switch } from '../../../ui/components/switch';
-import { memoByValue } from '../field-shared';
+import type { RequiredCellProps } from '@/common/types/features/contracts/edit-fields';
+import { Switch } from '@/ui/components/switch';
+import { memoByValue } from '@/features/contracts/field-shared';
 import { cellPath } from './cell-path';
 
 export const RequiredCell = memoByValue(function RequiredCell({

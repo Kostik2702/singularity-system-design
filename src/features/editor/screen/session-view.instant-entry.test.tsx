@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { EditorSession } from '../../../common/types/features/editor/editor-session';
-import type { Session } from '../../../common/types/features/editor/project-session';
+import type { EditorSession } from '@/common/types/features/editor/editor-session';
+import type { Session } from '@/common/types/features/editor/project-session';
 
 // An entry with the code of the view already loaded changes the view in the press itself (SSD-875).
 // "Loaded" lives in the module of the screen: every test takes a fresh one, so none depends on another.
@@ -15,9 +15,9 @@ vi.mock('./contracts-branch', () => ({
     </button>
   ),
 }));
-vi.mock('../../contracts', () => ({}));
-vi.mock('../../../canvas', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../../canvas')>();
+vi.mock('@/features/contracts', () => ({}));
+vi.mock('@/canvas', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/canvas')>();
 
   return { ...original, Canvas: () => <div data-testid="canvas" className="react-flow" /> };
 });
@@ -38,11 +38,11 @@ async function setup() {
 
     return {};
   });
-  const { createEditorStore } = await import('../../../editor');
-  const { initI18n } = await import('../../../i18n');
-  const { blankSchema } = await import('../../../model/fixtures');
-  const { AppContextProvider } = await import('../../app-context');
-  const { fakeAppContext } = await import('../../app-context/test-support');
+  const { createEditorStore } = await import('@/editor');
+  const { initI18n } = await import('@/i18n');
+  const { blankSchema } = await import('@/model/fixtures');
+  const { AppContextProvider } = await import('@/features/app-context');
+  const { fakeAppContext } = await import('@/features/app-context/test-support');
   const { SessionView } = await import('./session-view');
 
   await initI18n('en');

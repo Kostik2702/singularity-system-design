@@ -1,5 +1,5 @@
-import type { SCHEMA_OWNER } from '../../constants/storage/schema-owner';
-import type { ProjectSchemaEntry } from '../model/schema/project-file';
+import type { SCHEMA_OWNER } from '@/common/constants/storage/schema-owner';
+import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
 
 /**
  * What a file says about its owner: `id` and `schemaId` of the top level of its JSON; `''` for one that is no string.

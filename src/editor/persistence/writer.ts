@@ -1,12 +1,12 @@
-import type { DocPart } from '../../common/types/editor/doc-part';
+import type { DocPart } from '@/common/types/editor/doc-part';
 import type {
   WriterOptions,
   PartsWriter,
   SaveFailure,
   WriterContext,
-} from '../../common/types/editor/persistence-writer';
-import { SAVE_SIGN } from '../../common/constants/editor/save-sign';
-import { DOC_PART } from '../../common/constants/model/doc-part';
+} from '@/common/types/editor/persistence-writer';
+import { SAVE_SIGN } from '@/common/constants/editor/save-sign';
+import { DOC_PART } from '@/common/constants/model/doc-part';
 import { startCycle } from './write-cycle';
 import { isAnyUnsaved, isContractsUnsaved, says } from './writer-checks';
 

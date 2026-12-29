@@ -1,7 +1,7 @@
-import type { NameNoteProps } from '../../../../common/types/features/editor/name-editor';
-import type { SchemaNameEditorProps } from '../../../../common/types/features/editor/schema-list';
-import { useTranslation } from '../../../../i18n';
-import { Input } from '../../../../ui/components/input';
+import type { NameNoteProps } from '@/common/types/features/editor/name-editor';
+import type { SchemaNameEditorProps } from '@/common/types/features/editor/schema-list';
+import { useTranslation } from '@/i18n';
+import { Input } from '@/ui/components/input';
 import { handleNameBlur, handleNameKeyDown } from './name-actions';
 import { NameNote } from './name-note';
 import { useNameEditor } from './use-name-editor';

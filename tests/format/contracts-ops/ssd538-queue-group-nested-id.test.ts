@@ -2,9 +2,9 @@
 // of a list item (a part) is left out. An `id` of an object that sits INSIDE a part (not a list item itself) is data:
 // copies differing only there are other groups and conflict. Expectations come from the owner decision, not from queue.ts.
 import { describe, expect, it } from 'vitest';
-import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
-import type { SchemaGraph } from '../../../src/common/types/model/contracts/selection';
-import { queueMessages } from '../../../src/model/contracts';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { SchemaGraph } from '@/common/types/model/contracts/selection';
+import { queueMessages } from '@/model/contracts';
 
 type Raw = Record<string, unknown>;
 const graph = {

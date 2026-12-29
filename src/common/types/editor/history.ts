@@ -1,6 +1,6 @@
+import type { DOC_PART } from '@/common/constants/model/doc-part';
 import type { DocPart } from './doc-part';
 import type { HistoryPatch } from './history-patches';
-import type { DOC_PART } from '../../constants/model/doc-part';
 
 /**
  * What decides whether a change may join the previous history entry: the entries merge only when

@@ -4,7 +4,7 @@
 // runs the user turns an edge, leaves, saves or closes the window, X goes out of the project once more, or the write is
 // refused. The sheet is written only when it was asked for, or when X lost it and nobody edited it (FR-2).
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { X, Z } from '../../storage/stale-project/support';
+import { X, Z } from '@tests/storage/stale-project/support';
 import { XC, edited, until } from './stage';
 import type { Stage } from './stage';
 import {

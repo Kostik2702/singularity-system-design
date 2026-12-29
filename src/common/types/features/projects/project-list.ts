@@ -1,5 +1,5 @@
-import type { ProjectListing, ProjectError } from '../../storage/project';
-import type { LOAD_STATUS } from '../../../constants/features/load-status';
+import type { ProjectListing, ProjectError } from '@/common/types/storage/project';
+import type { LOAD_STATUS } from '@/common/constants/features/load-status';
 
 export type ProjectListState = ProjectListLoading | ProjectListReady | ProjectListFailed;
 

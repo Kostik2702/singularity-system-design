@@ -1,5 +1,5 @@
 import { useContext } from 'react';
-import { useTranslation } from '../../../../i18n';
+import { useTranslation } from '@/i18n';
 import { SharedFiles } from './shared-files-context';
 import { WarningBar } from './warning-bar';
 

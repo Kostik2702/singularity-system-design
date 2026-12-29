@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contracts, whole } from '../../storage/foreign-file/support';
+import { contracts, whole } from '@tests/storage/foreign-file/support';
 import {
   ORDERS,
   ORDERS_CONTRACTS,

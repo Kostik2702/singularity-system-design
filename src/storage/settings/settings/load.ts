@@ -1,6 +1,6 @@
-import type { StorageAdapter } from '../../../common/types/storage/adapter';
-import type { LoadedSettings, SettingsLoadNote } from '../../../common/types/storage/settings';
-import { SETTINGS_READ_STATUS } from '../../../common/constants/storage/settings-read-status';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { LoadedSettings, SettingsLoadNote } from '@/common/types/storage/settings';
+import { SETTINGS_READ_STATUS } from '@/common/constants/storage/settings-read-status';
 import { newNote, rememberNote } from './note';
 import { readState } from './read';
 

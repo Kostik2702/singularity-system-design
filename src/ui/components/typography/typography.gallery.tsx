@@ -1,4 +1,4 @@
-import type { GalleryDefinition } from '../../../common/types/ui/gallery';
+import type { GalleryDefinition } from '@/common/types/ui/gallery';
 
 const sizes = [
   { token: 'display', px: 28, className: 'text-display' },

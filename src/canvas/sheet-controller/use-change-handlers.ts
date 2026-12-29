@@ -6,12 +6,12 @@ import type {
   OnNodesChange,
 } from '@xyflow/react';
 import { useCallback } from 'react';
-import type { SchemaFlowNode } from '../../common/types/canvas/flow-nodes';
-import type { ChangeWiring, DragWiring } from '../../common/types/canvas/sheet-controller';
-import { canConnect, handleConnect, handleConnectionEnd } from '../connect';
-import { nodeIdAtRelease } from '../connection-end';
-import { handleNodeChanges } from '../node-moves';
-import { handleEdgeChanges } from '../selection-changes';
+import type { SchemaFlowNode } from '@/common/types/canvas/flow-nodes';
+import type { ChangeWiring, DragWiring } from '@/common/types/canvas/sheet-controller';
+import { canConnect, handleConnect, handleConnectionEnd } from '@/canvas/connect';
+import { nodeIdAtRelease } from '@/canvas/connection-end';
+import { handleNodeChanges } from '@/canvas/node-moves';
+import { handleEdgeChanges } from '@/canvas/selection-changes';
 
 /** How the sheet answers React Flow's changes of nodes and edges and its connection drags. */
 export function useChangeHandlers(

@@ -3,7 +3,7 @@
 // повторный `keyboard.down` даёт событие с `repeat: true`. `Date.now` страницы закреплён, чтобы медленная
 // машина не разорвала серию (окно 1 с). Связь `e` с изломами A (192, 72) на ручке 1 и B (216, 72) на ручке 2.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { expectState, failNextWrite, setAutosave, setDelay } from '../save/support';
+import { expectState, failNextWrite, setAutosave, setDelay } from '@tests/e2e/save/support';
 import {
   canvasOf,
   edges,

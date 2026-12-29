@@ -1,16 +1,21 @@
-import type { StorageAdapter, StorageEntry } from '../../../common/types/storage/adapter';
+import type { StorageAdapter, StorageEntry } from '@/common/types/storage/adapter';
 import type {
   StoredNode,
   StorageLogEntry,
   MemoryStorageOptions,
   InjectedWriteFailure,
   SnapshotKeeper,
-} from '../../../common/types/storage/memory-storage';
-import { STORAGE_ERROR } from '../../../common/constants/storage/storage-error';
-import { STORAGE_OP } from '../../../common/constants/storage/storage-op';
-import { joinPath } from '../../adapter';
-import { StorageError } from '../../errors';
-import { SLICED_ABOVE_CHARS, encodeTextSliced, orderedByKey, pathKey } from '../encode-sliced';
+} from '@/common/types/storage/memory-storage';
+import { STORAGE_ERROR } from '@/common/constants/storage/storage-error';
+import { STORAGE_OP } from '@/common/constants/storage/storage-op';
+import { joinPath } from '@/storage/adapter';
+import { StorageError } from '@/storage/errors';
+import {
+  SLICED_ABOVE_CHARS,
+  encodeTextSliced,
+  orderedByKey,
+  pathKey,
+} from '@/storage/adapters/encode-sliced';
 import { commitChange, restoreSnapshot } from './snapshot';
 import {
   ROOT_KEY,

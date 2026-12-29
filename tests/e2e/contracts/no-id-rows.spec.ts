@@ -1,7 +1,7 @@
 // SSD-656 (долг SSD-649): у строки контракта без собственного id в файле C (null, примитив, объект без id)
 // кнопок «Duplicate» и «Delete contract» нет ни в списке, ни в детали; у контракта с id (в том числе неизвестной формы) они работают.
 import { expect, test, type Page } from '@playwright/test';
-import { tid } from '../editor/support';
+import { tid } from '@tests/e2e/editor/support';
 import { AUTH_WORLD, enterContracts, http, openWorld, selectEdge } from './support/world';
 
 test.use({ locale: 'en-US' });

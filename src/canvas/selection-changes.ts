@@ -1,5 +1,5 @@
 import type { EdgeChange, NodeChange } from '@xyflow/react';
-import type { SelectionDeps } from '../common/types/canvas/selection-changes';
+import type { SelectionDeps } from '@/common/types/canvas/selection-changes';
 
 /** Applies select / deselect changes to the selected ids (of nodes or of edges); returns `current` itself when nothing changed. */
 export function applySelectionChanges(

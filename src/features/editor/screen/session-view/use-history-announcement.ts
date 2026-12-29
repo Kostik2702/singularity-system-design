@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { HISTORY_STEP } from '../../../../common/constants/editor/history-step';
-import { DOC_PART } from '../../../../common/constants/model/doc-part';
-import type { Announcement } from '../../../../common/types/features/contracts/announcer';
+import { HISTORY_STEP } from '@/common/constants/editor/history-step';
+import { DOC_PART } from '@/common/constants/model/doc-part';
+import type { Announcement } from '@/common/types/features/contracts/announcer';
 import type {
   HistoryAnnouncementInput,
   HistoryStep,
-} from '../../../../common/types/features/editor/session-view';
-import { edgesLabel } from '../edges-label';
+} from '@/common/types/features/editor/session-view';
+import { edgesLabel } from '@/features/editor/screen/edges-label';
 
 const ANNOUNCEMENT_MS = 6000;
 

@@ -1,13 +1,13 @@
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { DuplicateEdgeError, SNAP_STEP } from '../../../canvas';
-import type { Session } from '../../../common/types/features/editor/project-session';
-import type { EditorNotice } from '../../../common/types/features/editor/screen-notices';
-import type { SchemaFile } from '../../../common/types/model/schema/schema';
-import { createEditorStore, EditorProvider } from '../../../editor';
-import { blankSchema } from '../../../model/fixtures';
-import { ModelError } from '../../../model/ops';
+import { DuplicateEdgeError, SNAP_STEP } from '@/canvas';
+import type { Session } from '@/common/types/features/editor/project-session';
+import type { EditorNotice } from '@/common/types/features/editor/screen-notices';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import { createEditorStore, EditorProvider } from '@/editor';
+import { blankSchema } from '@/model/fixtures';
+import { ModelError } from '@/model/ops';
 import { useSessionCommands } from './use-session-commands';
 
 function twoNodes(): SchemaFile {

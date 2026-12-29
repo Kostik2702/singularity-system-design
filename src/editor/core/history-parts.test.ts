@@ -4,8 +4,8 @@ import type {
   HistoryScope,
   MergePolicy,
   PartPatches,
-} from '../../common/types/editor/history';
-import type { HistoryPatch } from '../../common/types/editor/history-patches';
+} from '@/common/types/editor/history';
+import type { HistoryPatch } from '@/common/types/editor/history-patches';
 import { createHistory } from './history';
 
 const WINDOW = 1000;

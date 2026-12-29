@@ -1,26 +1,26 @@
-import type { ProjectSchemaEntry } from '../../common/types/model/schema/project-file';
-import type { StorageAdapter } from '../../common/types/storage/adapter';
+import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
 import type {
   ContractsPlace,
   ContractsWritePlace,
   UnrecordedWritePlace,
-} from '../../common/types/storage/contracts';
+} from '@/common/types/storage/contracts';
 import type {
   PlaceQuery,
   RefusedPlace,
   SheetQuestion,
-} from '../../common/types/storage/contracts-place';
+} from '@/common/types/storage/contracts-place';
 import type {
   Project,
   ProjectError,
   ProjectFailure,
   ProjectResult,
-} from '../../common/types/storage/project';
-import type { SchemaInStorage } from '../../common/types/storage/project-place';
-import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
-import { DOC_PART } from '../../common/constants/model/doc-part';
-import { SCHEMA_OWNER } from '../../common/constants/storage/schema-owner';
-import { parseContractsFile } from '../serialization';
+} from '@/common/types/storage/project';
+import type { SchemaInStorage } from '@/common/types/storage/project-place';
+import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
+import { DOC_PART } from '@/common/constants/model/doc-part';
+import { SCHEMA_OWNER } from '@/common/constants/storage/schema-owner';
+import { parseContractsFile } from '@/storage/serialization';
 import { newerVersion, readFileIfPresent } from './contracts-read';
 import { contractsFileOf, namesSchema, ownerOfCandidate, pathKey } from './contracts-sweep';
 import { lostSchemas, readManifestOnDisk, withLost } from './manifest';

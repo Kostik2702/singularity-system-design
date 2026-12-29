@@ -1,8 +1,8 @@
 import type { TFunction } from 'i18next';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Project, ProjectError } from '../../../common/types/storage/project';
-import { i18n, initI18n, setLanguage } from '../../../i18n';
-import { ModelError } from '../../../model/ops';
+import type { Project, ProjectError } from '@/common/types/storage/project';
+import { i18n, initI18n, setLanguage } from '@/i18n';
+import { ModelError } from '@/model/ops';
 import { contractsBlockOf, noticeText, ProjectOpError, saveErrorText } from './errors';
 
 const rejected = (code: ConstructorParameters<typeof ModelError>[0]) =>

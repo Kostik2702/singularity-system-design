@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { diskC, diskText, sPathOf, tokenWorld } from '../../fixtures/contracts/two-files';
-import { enterContracts, openWorld, selectEdge } from '../contracts/support/world';
+import { diskC, diskText, sPathOf, tokenWorld } from '@tests/fixtures/contracts/two-files';
+import { enterContracts, openWorld, selectEdge } from '@tests/e2e/contracts/support/world';
 import {
   addSelectedNode,
   autosaveSwitch,

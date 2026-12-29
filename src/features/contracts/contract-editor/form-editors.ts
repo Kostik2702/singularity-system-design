@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import type { ContractEditorSlots } from '../../../common/types/features/contracts/contract-editor';
-import type { ContractFormKey } from '../../../common/types/model/contracts/contract';
+import type { ContractEditorSlots } from '@/common/types/features/contracts/contract-editor';
+import type { ContractFormKey } from '@/common/types/model/contracts/contract';
 import { AsyncForm } from './async-form';
 import { DataForm } from './data-form';
 import { GenericForm } from './generic-form';

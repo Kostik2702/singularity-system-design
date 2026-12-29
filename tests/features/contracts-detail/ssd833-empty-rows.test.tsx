@@ -4,39 +4,28 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../../../src/app/App';
-import type { Contract } from '../../../src/common/types/model/contracts/contract';
-import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
-import { useEditor } from '../../../src/editor';
-import { createContractsMarkdown } from '../../../src/export/contracts';
-import { RU_LABELS } from '../../../src/export/contracts/labels.fixture';
-import { exportSchemaMarkdown } from '../../../src/export/markdown';
+import { App } from '@/app/App';
+import type { Contract } from '@/common/types/model/contracts/contract';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import { useEditor } from '@/editor';
+import { createContractsMarkdown } from '@/export/contracts';
+import { RU_LABELS } from '@/export/contracts/labels.fixture';
+import { exportSchemaMarkdown } from '@/export/markdown';
 import {
   DEFAULT_PROJECTS_ROOT,
   makePlatform,
   SETTINGS_PATH,
-} from '../../../src/features/app-context/test-support';
-import { detailSections } from '../../../src/features/contracts/detail-model';
-import {
-  edge,
-  mount,
-  newStore,
-  node,
-  rowButton,
-} from '../../../src/features/contracts/test-support';
-import { blankSchema } from '../../../src/model/fixtures';
-import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
-import {
-  contractsFileOf,
-  createProject,
-  createSchema,
-  saveSchema,
-} from '../../../src/storage/projects';
-import { DEFAULT_SETTINGS, saveSettings } from '../../../src/storage/settings';
-import { unwrap } from '../../../src/storage/testing/results';
+} from '@/features/app-context/test-support';
+import { detailSections } from '@/features/contracts/detail-model';
+import { edge, mount, newStore, node, rowButton } from '@/features/contracts/test-support';
+import { blankSchema } from '@/model/fixtures';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { contractsFileOf, createProject, createSchema, saveSchema } from '@/storage/projects';
+import { DEFAULT_SETTINGS, saveSettings } from '@/storage/settings';
+import { unwrap } from '@/storage/testing/results';
 
-vi.mock('../../../src/canvas', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../../src/canvas')>();
+vi.mock('@/canvas', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/canvas')>();
 
   function Canvas() {
     const select = useEditor((state) => state.select);

@@ -1,8 +1,8 @@
-import type { ModelError } from '../../../../model/ops';
-import type { ForeignFileOwner } from '../../storage/contracts';
-import type { KeptFile, ProjectError } from '../../storage/project';
-import type { NOTICE_KIND } from '../../../constants/features/notice-kind';
-import type { SCHEMA_OWNER } from '../../../constants/storage/schema-owner';
+import type { ModelError } from '@/model/ops';
+import type { ForeignFileOwner } from '@/common/types/storage/contracts';
+import type { KeptFile, ProjectError } from '@/common/types/storage/project';
+import type { NOTICE_KIND } from '@/common/constants/features/notice-kind';
+import type { SCHEMA_OWNER } from '@/common/constants/storage/schema-owner';
 
 /**
  * What the opening of a schema took out of it. Told by bars of their own, never in `notice`, where any other action

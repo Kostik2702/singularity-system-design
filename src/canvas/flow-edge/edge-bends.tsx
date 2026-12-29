@@ -1,6 +1,6 @@
-import type { EdgeBendsProps } from '../../common/types/canvas/flow-edge';
-import { WaypointGhosts } from '../waypoint-ghosts';
-import { WaypointHandles } from '../waypoint-handles';
+import type { EdgeBendsProps } from '@/common/types/canvas/flow-edge';
+import { WaypointGhosts } from '@/canvas/waypoint-ghosts';
+import { WaypointHandles } from '@/canvas/waypoint-handles';
 
 /** What the selected edge of a sheet with handles shows to shape its line. */
 export function EdgeBends({

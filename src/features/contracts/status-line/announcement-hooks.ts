@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
-import type { EditorStore } from '../../../common/types/editor/store';
+import type { EditorStore } from '@/common/types/editor/store';
 import type {
   AnnouncementAction,
   Announcer,
   HistoryStepNotice,
-} from '../../../common/types/features/contracts/announcer';
+} from '@/common/types/features/contracts/announcer';
 
 /** FR-5: отмена и повтор вида контрактов - только диктору; новый `id` - новый шаг. */
 export function useStepsHeard(

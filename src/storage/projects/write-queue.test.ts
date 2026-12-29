@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { SchemaFile } from '../../common/types/model/schema/schema';
-import type { Project } from '../../common/types/storage/project';
-import { MemoryStorage } from '../adapters/memory/memory-storage';
-import { unwrap } from '../testing/results';
-import { ScriptedStorage } from '../testing/scripted-storage';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { Project } from '@/common/types/storage/project';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { unwrap } from '@/storage/testing/results';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import {
   createProject,
   createSchema,

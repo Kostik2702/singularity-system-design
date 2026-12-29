@@ -3,17 +3,10 @@
 // операций над схемой (src/model/ops: ModelError.code).
 import { createDraft, finishDraft, produce } from 'immer';
 import { describe, expect, it } from 'vitest';
-import type { ModelOpErrorCode } from '../../src/common/types/model/operation-error';
-import type { SchemaFile } from '../../src/common/types/model/schema/schema';
-import {
-  ModelError,
-  addEdge,
-  addNode,
-  moveNodes,
-  removeEdges,
-  removeNodes,
-} from '../../src/model/ops';
-import { parseSchemaFile, serializeSchema } from '../../src/storage/serialization';
+import type { ModelOpErrorCode } from '@/common/types/model/operation-error';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import { ModelError, addEdge, addNode, moveNodes, removeEdges, removeNodes } from '@/model/ops';
+import { parseSchemaFile, serializeSchema } from '@/storage/serialization';
 import { ajvText, mustParseSchema, readFixture, selfLoopEdgeIds, sub, type Doc } from './support';
 
 const fullText = () => readFixture('good', 'chat-full.schema.json');

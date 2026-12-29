@@ -2,18 +2,18 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event';
 import { Profiler, StrictMode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { nodeCornerAt } from '../../../canvas';
-import type { Project } from '../../../common/types/storage/project';
-import { initI18n } from '../../../i18n';
-import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
-import { createProject, createSchema } from '../../../storage/projects';
-import { ScriptedStorage } from '../../../storage/testing/scripted-storage';
-import { AppContextProvider } from '../../app-context';
-import { fakeAppContext } from '../../app-context/test-support';
+import { nodeCornerAt } from '@/canvas';
+import type { Project } from '@/common/types/storage/project';
+import { initI18n } from '@/i18n';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { createProject, createSchema } from '@/storage/projects';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { AppContextProvider } from '@/features/app-context';
+import { fakeAppContext } from '@/features/app-context/test-support';
 import { EditorScreen } from './editor-screen';
 
-vi.mock('../../../canvas', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../../canvas')>();
+vi.mock('@/canvas', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/canvas')>();
 
   return {
     ...original,

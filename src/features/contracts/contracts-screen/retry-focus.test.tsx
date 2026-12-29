@@ -1,8 +1,8 @@
 import { act, cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
-import { setLanguage } from '../../../i18n';
-import { mount } from '../test-support';
+import { setLanguage } from '@/i18n';
+import { mount } from '@/features/contracts/test-support';
 import {
   blockedStore,
   confirmStartOver,

@@ -1,7 +1,7 @@
 // @vitest-environment node
 // SSD-805 (tester): the cleanup of the temporary files at the open and the writes of the project (S-5, S-9, S-10).
 import { describe, expect, it } from 'vitest';
-import { loadSchema, openProject, renameSchema, saveSchema } from '../../../src/storage/projects';
+import { loadSchema, openProject, renameSchema, saveSchema } from '@/storage/projects';
 import { DIR, TempDisk, X, calm, folder, ok, openScreen, putProject, watch } from './support';
 
 async function closed() {

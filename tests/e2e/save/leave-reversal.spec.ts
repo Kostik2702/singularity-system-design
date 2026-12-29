@@ -4,7 +4,7 @@
 // нажать, пока новая схема уже создаётся. Остальные сценарии - на уровне сессии и экрана,
 // tests/editor/reverse-edge/leave-*.test.tsx.
 import { expect, test, type Page } from '@playwright/test';
-import { AUTH_WORLD, fileText, openWorld, selectEdge } from '../contracts/support/world';
+import { AUTH_WORLD, fileText, openWorld, selectEdge } from '@tests/e2e/contracts/support/world';
 import {
   alerts,
   createSchema,

@@ -6,8 +6,8 @@ import type {
   DialogIds,
   DialogProps,
   DialogWindowParts,
-} from '../../../common/types/ui/dialog';
-import { DOM_EVENT } from '../../../common/constants/shared/dom-event';
+} from '@/common/types/ui/dialog';
+import { DOM_EVENT } from '@/common/constants/shared/dom-event';
 
 /** Кнопку внутри окна, которая его закрывает, оборачивают так: <DialogClose asChild>. */
 export const DialogClose = RadixDialog.Close;

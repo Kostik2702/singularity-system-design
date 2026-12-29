@@ -1,9 +1,9 @@
 /// <reference lib="dom" />
 // SSD-198: помощники сквозных тестов границы листа (±8000, крайнее место сетки ±7992).
 import { expect, type Locator, type Page } from '@playwright/test';
-import { canvasOf, tid } from '../editor/support';
-import { openSeeded, seedProjects, writtenFiles, asText } from '../export/support';
-import { viewOf } from '../contracts/support/world';
+import { canvasOf, tid } from '@tests/e2e/editor/support';
+import { openSeeded, seedProjects, writtenFiles, asText } from '@tests/e2e/export/support';
+import { viewOf } from '@tests/e2e/contracts/support/world';
 
 export type Pt = { x: number; y: number };
 export interface SheetNode extends Pt {

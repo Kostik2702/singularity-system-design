@@ -3,8 +3,8 @@
 // very window, or lies beside the file of another. S-8 to S-12, S-18 to S-20, S-24 to S-26, the third row of S-34, S-36
 // to S-38, S-42, S-44, S-45 of the ticket. The files are read past the application.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { contractsFileOf } from '../../../src/storage/projects';
-import { X, Z, contractsOf, schemaOf, text } from '../../storage/stale-project/support';
+import { contractsFileOf } from '@/storage/projects';
+import { X, Z, contractsOf, schemaOf, text } from '@tests/storage/stale-project/support';
 import { XC, edited, stage, until } from './stage';
 import type { Stage } from './stage';
 import {

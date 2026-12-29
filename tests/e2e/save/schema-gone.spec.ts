@@ -5,7 +5,7 @@ import {
   fileText,
   openWorld,
   QUEUE_WORLD,
-} from '../contracts/support/world';
+} from '@tests/e2e/contracts/support/world';
 import { alerts, expectState, filesOf, PROJECT, reopen, tid } from './support';
 
 // SSD-798, S-23 и S-41: открытую схему убирают из проекта снаружи (git, синхронизация), а человек продолжает правку.

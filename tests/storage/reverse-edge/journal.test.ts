@@ -4,8 +4,8 @@
 // recomputed by the code under test: a ticket that adds an operation changes the lines here by hand and says so.
 // SSD-829 (NFR-1) added `readBytes schema`: one before each write of the schema or of its contracts.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { StorageAdapter } from '../../../src/common/types/storage/adapter';
-import { AUTOSAVE_DELAY_MS } from '../../../src/editor/persistence/persistence';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import { AUTOSAVE_DELAY_MS } from '@/editor/persistence/persistence';
 import { calm, closeWindow, leaveQ, reverse, untilReal, world, type World } from './support';
 
 const REFERENCE: Record<string, readonly string[]> = {

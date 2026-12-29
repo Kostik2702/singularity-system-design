@@ -1,9 +1,9 @@
 import type * as z from 'zod/mini';
-import type { SchemaEdge } from '../schema/schema';
+import type { SchemaEdge } from '@/common/types/model/schema/schema';
+import type { ValueOf } from '@/common/types/shared/value-of';
+import type { CONTRACT_FLOW_TONE } from '@/common/constants/model/contract-flow-tone';
 import type { EdgeEndKey, MessageDirection, Contract, ContractFormKey } from './contract';
 import type { ContractPath } from './contract-path';
-import type { ValueOf } from '../../shared/value-of';
-import type { CONTRACT_FLOW_TONE } from '../../../constants/model/contract-flow-tone';
 
 export interface ContractCreateContext {
   edge: Pick<SchemaEdge, 'id' | 'type' | 'from' | 'to'>;

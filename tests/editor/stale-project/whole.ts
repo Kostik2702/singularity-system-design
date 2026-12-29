@@ -1,9 +1,9 @@
 // SSD-877 (tester): what the scenarios of a schema saved whole share: the mishap that leaves X without a file of its
 // own, the pair of files compared with the window, and the calls of one save that may fail.
 import { expect } from 'vitest';
-import { StorageError } from '../../../src/storage/errors';
-import { contractsFileOf } from '../../../src/storage/projects';
-import type { Op } from '../../storage/stale-project/support';
+import { StorageError } from '@/storage/errors';
+import { contractsFileOf } from '@/storage/projects';
+import type { Op } from '@tests/storage/stale-project/support';
 import {
   OF_Y,
   X,
@@ -13,8 +13,8 @@ import {
   part,
   schemaOf,
   text,
-} from '../../storage/stale-project/support';
-import { Meddler } from '../../storage/stale-project/meddler';
+} from '@tests/storage/stale-project/support';
+import { Meddler } from '@tests/storage/stale-project/meddler';
 import { docOf, jsonAt, reopened } from './move';
 import { edited, stage } from './stage';
 import type { Stage } from './stage';

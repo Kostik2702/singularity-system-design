@@ -3,8 +3,13 @@
 // стрелок на одной ручке — один шаг истории, двойной щелчок по линии не меняет её форму, Delete на ручке
 // удаляет только излом.
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import {
+  expectState,
+  reloadAndReopen,
+  recordDialogs,
+  startPersistent,
+} from '@tests/e2e/save/support';
 import { blank, connect, edges, nodes, openEmptySheet, place, tid } from './support';
-import { expectState, reloadAndReopen, recordDialogs, startPersistent } from '../save/support';
 
 type Point = { x: number; y: number };
 

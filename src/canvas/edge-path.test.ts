@@ -1,7 +1,7 @@
 import { getSmoothStepPath, Position } from '@xyflow/react';
 import { describe, expect, it } from 'vitest';
-import type { PathAnchor } from '../common/types/canvas/edge-path';
-import type { Point } from '../common/types/canvas/point';
+import type { PathAnchor } from '@/common/types/canvas/edge-path';
+import type { Point } from '@/common/types/canvas/point';
 import { EDGE_CORNER_RADIUS, HANDLE_SIZE, NODE_HEIGHT, NODE_WIDTH, SNAP_STEP } from './metrics';
 import { orthogonalPath, polylineLength } from './edge-path';
 import { at } from './fixtures-dom';

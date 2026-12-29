@@ -1,8 +1,8 @@
-import type { SchemaFile } from '../../common/types/model/schema/schema';
-import type { StorageAdapter } from '../../common/types/storage/adapter';
-import type { FileReadResult, Project } from '../../common/types/storage/project';
-import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
-import { parseSchemaFile } from '../serialization';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { FileReadResult, Project } from '@/common/types/storage/project';
+import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
+import { parseSchemaFile } from '@/storage/serialization';
 import { lostSchemas, readManifestOnDisk, withLost } from './manifest';
 import { fail, readParsed } from './result';
 import { locate } from './schema-path';

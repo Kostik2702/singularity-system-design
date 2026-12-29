@@ -11,8 +11,8 @@ import {
   fakeTauri,
   putOnDisk,
   serveBuilt,
-} from '../platform/support';
-import { alerts, expectState, schemaItem, tid } from '../save/support';
+} from '@tests/e2e/platform/support';
+import { alerts, expectState, schemaItem, tid } from '@tests/e2e/save/support';
 import { enterContracts, selectEdge } from './support/world';
 
 const DIR = '/home/user/Documents/singularity-system-design/shop';

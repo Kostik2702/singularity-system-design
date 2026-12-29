@@ -18,7 +18,7 @@ import {
   settingsDialog,
   tid,
   type Lang,
-} from '../projects/support';
+} from '@tests/e2e/projects/support';
 import {
   APP_URL,
   buildPage,

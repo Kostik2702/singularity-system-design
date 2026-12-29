@@ -1,10 +1,10 @@
 import type { KeyboardEvent } from 'react';
-import { LAZY_PHASE } from '../../../common/constants/features/lazy-phase';
-import { KEYBOARD_KEY } from '../../../common/constants/shared/keyboard-key';
-import type { FailedWindowProps } from '../../../common/types/features/app-context/lazy-window';
-import { useTranslation } from '../../../i18n';
-import { Button } from '../../../ui/components/button';
-import { Dialog } from '../../../ui/components/dialog';
+import { LAZY_PHASE } from '@/common/constants/features/lazy-phase';
+import { KEYBOARD_KEY } from '@/common/constants/shared/keyboard-key';
+import type { FailedWindowProps } from '@/common/types/features/app-context/lazy-window';
+import { useTranslation } from '@/i18n';
+import { Button } from '@/ui/components/button';
+import { Dialog } from '@/ui/components/dialog';
 
 /** A held Enter or space does not press a button of the window of the refusal (G-10). */
 function ignoreRepeat(event: KeyboardEvent) {

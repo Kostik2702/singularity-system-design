@@ -1,7 +1,7 @@
-import type { ProjectsFolderRowProps } from '../../../common/types/features/settings/settings-dialog';
-import { useTranslation } from '../../../i18n';
-import { Button } from '../../../ui/components/button';
-import { labelledRowClass } from '../../../ui/components/styles';
+import type { ProjectsFolderRowProps } from '@/common/types/features/settings/settings-dialog';
+import { useTranslation } from '@/i18n';
+import { Button } from '@/ui/components/button';
+import { labelledRowClass } from '@/ui/components/styles';
 
 export function ProjectsFolderRow({ projectsRoot, onChange }: ProjectsFolderRowProps) {
   const { t } = useTranslation();

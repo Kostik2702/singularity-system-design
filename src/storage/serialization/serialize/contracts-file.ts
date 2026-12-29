@@ -1,14 +1,14 @@
-import type { ContractFormKey } from '../../../common/types/model/contracts/contract';
-import type { UncheckedContract } from '../../../common/types/model/contracts/contract-read';
-import type { ContractsFile } from '../../../common/types/model/contracts/contracts-file';
-import type { JsonEmitter } from '../../../common/types/storage/serialize';
+import type { ContractFormKey } from '@/common/types/model/contracts/contract';
+import type { UncheckedContract } from '@/common/types/model/contracts/contract-read';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { JsonEmitter } from '@/common/types/storage/serialize';
 import {
   CONTRACTS_FILE_KEYS,
   CONTRACT_FORM_WRITE_KEYS,
   CONTRACT_PART_KEYS,
   unmarkExactNumbers,
-} from '../../../model';
-import { isKeyedObject } from '../keyed-object';
+} from '@/model';
+import { isKeyedObject } from '@/storage/serialization/keyed-object';
 import { arrayOf, byCodeUnits, definedKeys, emitAny, emitMembers, record } from './emit';
 
 // Contracts file. Same emitter, driven by the key tuples of the model (CONTRACT_FORM_WRITE_KEYS, CONTRACT_PART_KEYS).

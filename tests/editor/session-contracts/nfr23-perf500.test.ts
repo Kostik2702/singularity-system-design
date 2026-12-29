@@ -2,19 +2,14 @@
 // SSD-476 CT-T4: NFR-23 on PERF500 (500 nodes, 700 edges, index contractCount 5 on every edge, C of 3500
 // contracts on disk). Expectations come from requirements NFR-23 and epic-plan CT-14 criterion 1, typed by hand.
 import { describe, expect, it, vi } from 'vitest';
-import type { SchemaFile } from '../../../src/common/types/model/schema/schema';
-import type { Project } from '../../../src/common/types/storage/project';
-import {
-  createProject,
-  createSchema,
-  contractsFileOf,
-  saveSchema,
-} from '../../../src/storage/projects';
-import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
-import { unwrap } from '../../../src/storage/testing/results';
-import { ScriptedStorage } from '../../../src/storage/testing/scripted-storage';
-import { createProjectSession } from '../../../src/features/editor/screen/project-session';
-import { buildFixture } from '../../fixtures/performance/generate-contracts';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { Project } from '@/common/types/storage/project';
+import { createProject, createSchema, contractsFileOf, saveSchema } from '@/storage/projects';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { unwrap } from '@/storage/testing/results';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { createProjectSession } from '@/features/editor/screen/project-session';
+import { buildFixture } from '@tests/fixtures/performance/generate-contracts';
 import { settleAll } from './support';
 
 const NOW = () => new Date(2020, 0, 2, 12);

@@ -1,6 +1,6 @@
-import type { StorageAdapter } from '../../../../common/types/storage/adapter';
-import { joinPath } from '../../../adapter';
-import { orderedByKey } from '../../encode-sliced';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import { joinPath } from '@/storage/adapter';
+import { orderedByKey } from '@/storage/adapters/encode-sliced';
 import { makeDirAt, removeAt, removeEmptyDirAt, writeBytesTo, writeTextTo } from './changes';
 import { existsAt, fileIdAt, listAt, readBytesAt, readTextAt } from './reads';
 

@@ -1,7 +1,7 @@
 // @vitest-environment node
 // SSD-190: хранилище вокруг парсера. Файл с зарезервированным id отклоняется понятной ошибкой и остаётся байт в байт прежним.
 import { describe, expect, it } from 'vitest';
-import { MemoryStorage } from '../../src/storage/adapters/memory/memory-storage';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import {
   createProject,
   createSchema,
@@ -10,8 +10,8 @@ import {
   openProject,
   renameSchema,
   saveSchema,
-} from '../../src/storage/projects';
-import { unwrap } from '../../src/storage/testing/results';
+} from '@/storage/projects';
+import { unwrap } from '@/storage/testing/results';
 
 const ROOT = '/projects';
 const RESERVED = ['constructor', 'prototype', '__proto__'];

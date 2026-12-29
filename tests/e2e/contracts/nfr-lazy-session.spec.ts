@@ -4,7 +4,7 @@
 // Рядом с каждой проверкой «путей C нет» стоит контроль: тот же журнал за то же окно содержит запись файла схемы
 // (журнал вёл запись и сохранение было), иначе пустой отбор ничего не доказывает.
 import { expect, test, type Page } from '@playwright/test';
-import { edges, nodes, tid } from '../editor/support';
+import { edges, nodes, tid } from '@tests/e2e/editor/support';
 import { putPair, takeLog, type Placed } from './support/nfr';
 
 test.use({ locale: 'en-US' });

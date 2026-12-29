@@ -3,7 +3,7 @@
 // lie there is in `apart-table.test.ts`; here is what the person sees and what the project opened again shows.
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Tap } from '../../storage/stale-project/support';
+import type { Tap } from '@tests/storage/stale-project/support';
 import {
   X,
   XC,

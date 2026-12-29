@@ -1,21 +1,16 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EditorStore } from '../../../common/types/editor/store';
-import type { ContractsFile } from '../../../common/types/model/contracts/contracts-file';
-import { EditorProvider } from '../../../editor';
-import { initI18n } from '../../../i18n';
-import { blankSchema } from '../../../model/fixtures';
-import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
-import {
-  contractsFileOf,
-  createProject,
-  createSchema,
-  saveSchema,
-} from '../../../storage/projects';
-import { serializeContracts } from '../../../storage/serialization';
-import { unwrap } from '../../../storage/testing/results';
-import { AppContextProvider } from '../../app-context';
-import { fakeAppContext } from '../../app-context/test-support';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import { EditorProvider } from '@/editor';
+import { initI18n } from '@/i18n';
+import { blankSchema } from '@/model/fixtures';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { contractsFileOf, createProject, createSchema, saveSchema } from '@/storage/projects';
+import { serializeContracts } from '@/storage/serialization';
+import { unwrap } from '@/storage/testing/results';
+import { AppContextProvider } from '@/features/app-context';
+import { fakeAppContext } from '@/features/app-context/test-support';
 import { EditorScreen } from './editor-screen';
 
 // SSD-770: the wait of a reversal reaches the undo and redo buttons of both views.
@@ -24,9 +19,9 @@ const probe: { store: EditorStore | null; hold: ((next: boolean) => void) | null
   hold: null,
 };
 
-vi.mock('../../../canvas', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../../canvas')>();
-  const { useEditor } = await import('../../../editor');
+vi.mock('@/canvas', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/canvas')>();
+  const { useEditor } = await import('@/editor');
 
   function Canvas() {
     const select = useEditor((state) => state.select);
@@ -47,8 +42,8 @@ vi.mock('../../../canvas', async (importOriginal) => {
     }),
   };
 });
-vi.mock('../../../editor', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../../editor')>();
+vi.mock('@/editor', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/editor')>();
 
   return {
     ...original,

@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { chooseTheme, closeSettings, expectTheme, openSettings } from '@tests/e2e/projects/support';
 import {
   addSelectedNode,
   autosaveSwitch,
@@ -17,7 +18,6 @@ import {
   status,
   tid,
 } from './support';
-import { chooseTheme, closeSettings, expectTheme, openSettings } from '../projects/support';
 
 // UX-11 (SSD-351), проверка SSD-367. Ожидания — из спеки docs/ux-review/2026-12-12-ux-epic.md, «### UX-11»
 // (критерии 7–10) и решения владельца C-02 / «UX-11, сбой автозаписи» (§6). Тексты — en.json (`closing.leave*`).

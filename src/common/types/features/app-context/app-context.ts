@@ -1,8 +1,8 @@
-import type { SaveFailure } from '../../editor/persistence-writer';
-import type { StorageAdapter } from '../../storage/adapter';
-import type { Settings, SettingsWarning } from '../../storage/settings';
-import type { ValueOf } from '../../shared/value-of';
-import type { PLATFORM_KIND } from '../../../constants/features/platform-kind';
+import type { SaveFailure } from '@/common/types/editor/persistence-writer';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { Settings, SettingsWarning } from '@/common/types/storage/settings';
+import type { ValueOf } from '@/common/types/shared/value-of';
+import type { PLATFORM_KIND } from '@/common/constants/features/platform-kind';
 
 export type SaveSettingsResult = SaveSettingsSuccess | SaveSettingsFailure;
 

@@ -1,4 +1,4 @@
-import type { StorageAdapter } from '../../common/types/storage/adapter';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
 
 /**
  * One chain of writes per project folder, per adapter. Every write of a project goes through it, in the order the

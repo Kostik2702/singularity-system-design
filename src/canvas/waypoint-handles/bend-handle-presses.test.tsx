@@ -1,11 +1,11 @@
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import type { Point } from '../../common/types/canvas/point';
-import type { EditorStore } from '../../common/types/editor/store';
-import { createEditorStore } from '../../editor';
-import { initI18n } from '../../i18n';
-import { sampleSchema } from '../fixtures';
-import { mountSheet, stubSheetDom } from '../fixtures-dom';
+import type { Point } from '@/common/types/canvas/point';
+import type { EditorStore } from '@/common/types/editor/store';
+import { createEditorStore } from '@/editor';
+import { initI18n } from '@/i18n';
+import { sampleSchema } from '@/canvas/fixtures';
+import { mountSheet, stubSheetDom } from '@/canvas/fixtures-dom';
 
 beforeAll(() => {
   initI18n('en');

@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
-import type { FieldViewProps } from '../../../common/types/features/contracts/edit-fields';
-import { Notice } from '../../../ui/components/notice';
-import { useEditCommands, useEditSelect } from '../edit-context';
-import { getAt, isJsonText, str } from '../edit-support';
+import type { FieldViewProps } from '@/common/types/features/contracts/edit-fields';
+import { Notice } from '@/ui/components/notice';
+import { useEditCommands, useEditSelect } from '@/features/contracts/edit-context';
+import { getAt, isJsonText, str } from '@/features/contracts/edit-support';
 import { AreaField } from './area-field';
 
 const EXAMPLE_ROWS = 4;

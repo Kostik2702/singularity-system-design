@@ -1,12 +1,12 @@
-import type { PersistableState } from '../../common/types/editor/persistable-store';
+import type { PersistableState } from '@/common/types/editor/persistable-store';
 import type {
   RefusedSchemaWrite,
   SchemaWrite,
   SchemaWriteOptions,
   WriterContext,
-} from '../../common/types/editor/persistence-writer';
-import { SAVE_SIGN } from '../../common/constants/editor/save-sign';
-import { DOC_PART } from '../../common/constants/model/doc-part';
+} from '@/common/types/editor/persistence-writer';
+import { SAVE_SIGN } from '@/common/constants/editor/save-sign';
+import { DOC_PART } from '@/common/constants/model/doc-part';
 import { markContractsUnsaved } from './write-contracts';
 import { asError, isUnedited, says } from './writer-checks';
 

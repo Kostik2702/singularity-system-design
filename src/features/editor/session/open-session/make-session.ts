@@ -1,25 +1,25 @@
-import type { SessionContext } from '../../../../common/types/features/editor/session-context';
-import type { Session } from '../../../../common/types/features/editor/project-session';
-import type { AsideCopy } from '../../../../common/types/features/editor/session-contracts';
+import type { SessionContext } from '@/common/types/features/editor/session-context';
+import type { Session } from '@/common/types/features/editor/project-session';
+import type { AsideCopy } from '@/common/types/features/editor/session-contracts';
 import type {
   ContractsAsideNotice,
   ContractsStartedOverNotice,
   EditorNotice,
-} from '../../../../common/types/features/editor/screen-notices';
-import type { Persistence } from '../../../../common/types/editor/persistence';
-import type { EditorStore } from '../../../../common/types/editor/store';
-import type { SchemaFile } from '../../../../common/types/model/schema/schema';
-import type { ValueOf } from '../../../../common/types/shared/value-of';
-import { SCHEMA_COMMAND } from '../../../../common/constants/editor/schema-command';
-import { NOTICE_KIND } from '../../../../common/constants/features/notice-kind';
-import { CONTRACTS_ASIDE_CAUSE } from '../../../../common/constants/features/contracts-aside-cause';
-import { PERSISTENCE_STATUS } from '../../../../common/constants/editor/persistence-status';
-import { createEditorStore, createPersistence } from '../../../../editor';
-import { createLazySessionContracts } from '../../screen/lazy-session-contracts';
-import { barStands } from '../lost-schemas';
-import { trackReversal } from '../pending-reversal';
-import { writeSchema } from '../schema-write';
-import { setState } from '../session-context';
+} from '@/common/types/features/editor/screen-notices';
+import type { Persistence } from '@/common/types/editor/persistence';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { ValueOf } from '@/common/types/shared/value-of';
+import { SCHEMA_COMMAND } from '@/common/constants/editor/schema-command';
+import { NOTICE_KIND } from '@/common/constants/features/notice-kind';
+import { CONTRACTS_ASIDE_CAUSE } from '@/common/constants/features/contracts-aside-cause';
+import { PERSISTENCE_STATUS } from '@/common/constants/editor/persistence-status';
+import { createEditorStore, createPersistence } from '@/editor';
+import { createLazySessionContracts } from '@/features/editor/screen/lazy-session-contracts';
+import { barStands } from '@/features/editor/session/lost-schemas';
+import { trackReversal } from '@/features/editor/session/pending-reversal';
+import { writeSchema } from '@/features/editor/session/schema-write';
+import { setState } from '@/features/editor/session/session-context';
 
 /** The commands a key of the sheet sends although the sheet is inert: React Flow listens on the document. */
 const REMOVALS: ReadonlySet<string> = new Set([

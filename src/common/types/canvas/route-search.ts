@@ -1,4 +1,4 @@
-import type { Frontier } from '../../../canvas/edge-path-frontier';
+import type { Frontier } from '@/canvas/edge-path-frontier';
 import type { RouteSearchSpent } from './edge-path';
 import type { RouteGrid } from './route-grid';
 

@@ -1,17 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ContractsFile } from '../../../common/types/model/contracts/contracts-file';
-import type { Project } from '../../../common/types/storage/project';
-import { blankSchema } from '../../../model/fixtures';
-import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
-import { serializeContracts } from '../../../storage/serialization';
-import {
-  contractsFileOf,
-  createProject,
-  createSchema,
-  saveSchema,
-} from '../../../storage/projects';
-import { unwrap } from '../../../storage/testing/results';
-import { ScriptedStorage } from '../../../storage/testing/scripted-storage';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { Project } from '@/common/types/storage/project';
+import { blankSchema } from '@/model/fixtures';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { serializeContracts } from '@/storage/serialization';
+import { contractsFileOf, createProject, createSchema, saveSchema } from '@/storage/projects';
+import { unwrap } from '@/storage/testing/results';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createProjectSession } from './project-session';
 
 // `withContracts`: the loader of a command from the schema view (SSD-730, 3.5 "Загрузчик из вида схемы", 7.6).

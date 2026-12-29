@@ -1,9 +1,9 @@
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { EditorStore } from '../../common/types/editor/store';
-import type { Contract } from '../../common/types/model/contracts/contract';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { Contract } from '@/common/types/model/contracts/contract';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import { flushContractDrafts } from './draft-flush';
 import { edge, mount, newStore, node, rowButton } from './test-support';
 

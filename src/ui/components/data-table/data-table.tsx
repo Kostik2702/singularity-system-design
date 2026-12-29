@@ -1,5 +1,5 @@
-import type { DataTableProps } from '../../../common/types/ui/data-table';
-import { cx, focusRing } from '../styles';
+import type { DataTableProps } from '@/common/types/ui/data-table';
+import { cx, focusRing } from '@/ui/components/styles';
 import { DataTableRowView } from './data-table-row';
 
 /**

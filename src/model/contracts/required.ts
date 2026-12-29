@@ -1,11 +1,8 @@
-import type { ContractFormKey } from '../../common/types/model/contracts/contract';
-import type {
-  ContractPartKind,
-  ContractPathStep,
-} from '../../common/types/model/contracts/required';
-import { EDGE_TYPE } from '../../common/constants/model/edge-type';
-import type { ValueOf } from '../../common/types/shared/value-of';
-import { REQUIREMENT } from '../../common/constants/model/requirement';
+import type { ContractFormKey } from '@/common/types/model/contracts/contract';
+import type { ContractPartKind, ContractPathStep } from '@/common/types/model/contracts/required';
+import { EDGE_TYPE } from '@/common/constants/model/edge-type';
+import type { ValueOf } from '@/common/types/shared/value-of';
+import { REQUIREMENT } from '@/common/constants/model/requirement';
 import { CONTRACT_FORM_KEYS } from './keys';
 
 // The keys that a form (or one of its parts) cannot do without: a contract without one of them is read as

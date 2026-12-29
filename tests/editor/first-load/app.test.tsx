@@ -4,20 +4,20 @@ import { act, cleanup, configure, render, screen, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../../../src/app/App';
-import { stubSheetDom } from '../../../src/canvas/fixtures-dom';
-import type { EditorStore } from '../../../src/common/types/editor/store';
-import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
-import type { EditorProvider } from '../../../src/editor';
+import { App } from '@/app/App';
+import { stubSheetDom } from '@/canvas/fixtures-dom';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { EditorCommand } from '@/common/types/editor/editor-command';
+import type { EditorProvider } from '@/editor';
 import {
   DEFAULT_PROJECTS_ROOT,
   SETTINGS_DIR,
   SETTINGS_PATH,
   makePlatform,
-} from '../../../src/features/app-context/test-support';
-import { i18n } from '../../../src/i18n';
-import { DEFAULT_SETTINGS, saveSettings } from '../../../src/storage/settings';
-import { putProject } from '../reopen/support';
+} from '@/features/app-context/test-support';
+import { i18n } from '@/i18n';
+import { DEFAULT_SETTINGS, saveSettings } from '@/storage/settings';
+import { putProject } from '@tests/editor/reopen/support';
 import { LateDisk, X, Y, calm, folder } from './support';
 
 configure({ asyncUtilTimeout: 15_000 });
@@ -25,8 +25,8 @@ vi.setConfig({ testTimeout: 60_000 });
 
 const probe: { store: EditorStore | null } = { store: null };
 
-vi.mock('../../../src/editor', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../../src/editor')>();
+vi.mock('@/editor', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/editor')>();
 
   return {
     ...original,

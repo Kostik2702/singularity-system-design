@@ -1,9 +1,9 @@
-import type { ProjectFile } from '../model/schema/project-file';
-import type { SchemaFile } from '../model/schema/schema';
+import type { ProjectFile } from '@/common/types/model/schema/project-file';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { PROJECT_ERROR } from '@/common/constants/storage/project-error';
+import type { DOC_PART } from '@/common/constants/model/doc-part';
 import type { StorageErrorCode } from './errors';
 import type { FormatError } from './format-error';
-import type { PROJECT_ERROR } from '../../constants/storage/project-error';
-import type { DOC_PART } from '../../constants/model/doc-part';
 
 /**
  * | code               | situation                                                                   |

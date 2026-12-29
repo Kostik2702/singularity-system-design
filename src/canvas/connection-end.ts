@@ -1,5 +1,5 @@
-import type { HitTest } from '../common/types/canvas/connection-end';
-import type { Point } from '../common/types/canvas/point';
+import type { HitTest } from '@/common/types/canvas/connection-end';
+import type { Point } from '@/common/types/canvas/point';
 
 /**
  * Where the pointer was let go, in client coordinates. `event.target` cannot say: for a touch it is

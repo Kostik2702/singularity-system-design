@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ReactFlowProvider } from '@xyflow/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { initI18n } from '../../i18n';
-import { SHEET_LAST } from '../metrics';
+import { initI18n } from '@/i18n';
+import { SHEET_LAST } from '@/canvas/metrics';
 import { WaypointHandles } from './waypoint-handles';
 
 beforeAll(() => initI18n('en'));

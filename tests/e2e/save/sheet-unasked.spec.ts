@@ -5,7 +5,7 @@ import {
   fileText,
   openWorld,
   QUEUE_WORLD,
-} from '../contracts/support/world';
+} from '@tests/e2e/contracts/support/world';
 import { expectState, filesOf, saveButton, setAutosave, setDelay, status, tid } from './support';
 
 // SSD-798, К-9 и G-41: автосохранение выключено, открытую схему убрали из проекта снаружи, переименование вернуло её, и

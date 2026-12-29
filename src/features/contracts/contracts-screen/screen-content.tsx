@@ -2,13 +2,13 @@ import type { ReactNode } from 'react';
 import type {
   ContractsContentInput,
   ContractsScreenContext,
-} from '../../../common/types/features/contracts/contracts-screen';
-import type { ContractsPhaseKind } from '../../../common/types/features/contracts/slice';
-import { CONTRACTS_PHASE } from '../../../common/constants/editor/contracts-phase';
-import { CONTRACTS_LEVEL } from '../../../common/constants/features/contracts-level';
-import { CONTRACT_LIST_KIND } from '../../../common/constants/features/contract-list-kind';
-import { PickDialog } from '../pick-dialog';
-import { SidesHeader } from '../sides-header';
+} from '@/common/types/features/contracts/contracts-screen';
+import type { ContractsPhaseKind } from '@/common/types/features/contracts/slice';
+import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
+import { CONTRACTS_LEVEL } from '@/common/constants/features/contracts-level';
+import { CONTRACT_LIST_KIND } from '@/common/constants/features/contract-list-kind';
+import { PickDialog } from '@/features/contracts/pick-dialog';
+import { SidesHeader } from '@/features/contracts/sides-header';
 import { ActionRow } from './action-row';
 import { editBarOf } from './edit-bar';
 import { goBack, openIndexOf, stepBy } from './navigation';

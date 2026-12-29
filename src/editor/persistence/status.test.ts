@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PersistenceStatus } from '../../common/types/editor/persistence-status';
+import type { PersistenceStatus } from '@/common/types/editor/persistence-status';
 import { deriveStatus } from './status';
 
 describe('deriveStatus', () => {

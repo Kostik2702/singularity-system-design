@@ -1,4 +1,4 @@
-import type { FolderNameParts } from '../../common/types/features/projects/project-row';
+import type { FolderNameParts } from '@/common/types/features/projects/project-row';
 
 /**
  * Two names look the same to a person when they differ only in case or in edge spaces

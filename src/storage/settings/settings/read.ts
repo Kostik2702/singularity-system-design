@@ -1,16 +1,16 @@
-import type { StorageAdapter } from '../../../common/types/storage/adapter';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
 import type {
   Settings,
   SettingsLoadNote,
   SettingsWarning,
   SettingsReadState,
   LoadedSettings,
-} from '../../../common/types/storage/settings';
-import { STORAGE_ERROR } from '../../../common/constants/storage/storage-error';
-import { SETTINGS_READ_STATUS } from '../../../common/constants/storage/settings-read-status';
-import { SETTINGS_WARNING } from '../../../common/constants/storage/settings-warning';
-import { StorageError } from '../../errors';
-import { isKeyedObject } from '../../serialization/keyed-object';
+} from '@/common/types/storage/settings';
+import { STORAGE_ERROR } from '@/common/constants/storage/storage-error';
+import { SETTINGS_READ_STATUS } from '@/common/constants/storage/settings-read-status';
+import { SETTINGS_WARNING } from '@/common/constants/storage/settings-warning';
+import { StorageError } from '@/storage/errors';
+import { isKeyedObject } from '@/storage/serialization/keyed-object';
 import {
   DEFAULT_SETTINGS,
   SCALAR_KEYS,

@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { NOTICE_KIND } from '../../../../common/constants/features/notice-kind';
-import { DOC_PART } from '../../../../common/constants/model/doc-part';
-import type { Viewport } from '../../../../common/types/canvas/canvas-api';
+import { NOTICE_KIND } from '@/common/constants/features/notice-kind';
+import { DOC_PART } from '@/common/constants/model/doc-part';
+import type { Viewport } from '@/common/types/canvas/canvas-api';
 import type {
   EditorView,
   ViewSwitchInput,
   ViewSwitchState,
-} from '../../../../common/types/features/editor/session-view';
-import type { ContractSelection } from '../../../../common/types/model/contracts/selection';
-import { useReversalGate } from '../use-session-commands';
+} from '@/common/types/features/editor/session-view';
+import type { ContractSelection } from '@/common/types/model/contracts/selection';
+import { useReversalGate } from '@/features/editor/screen/use-session-commands';
 import { afterPaint, enterContracts, leaveContracts } from './view-turns';
 
 export function useViewSwitch({ model, session, onContracts }: ViewSwitchInput) {

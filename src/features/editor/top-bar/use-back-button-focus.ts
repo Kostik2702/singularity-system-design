@@ -1,5 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
-import { KEYBOARD_KEY } from '../../../common/constants/shared/keyboard-key';
+import { KEYBOARD_KEY } from '@/common/constants/shared/keyboard-key';
 
 const AUTOFOCUS_GRACE_MS = 400;
 

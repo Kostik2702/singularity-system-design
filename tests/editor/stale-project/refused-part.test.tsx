@@ -3,6 +3,8 @@
 // refuses. The texts are typed by hand from docs/contracts/ux.md («Ошибка сохранения контрактов») and the ticket.
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { text } from '@tests/storage/stale-project/support';
+import type { World } from '@tests/storage/stale-project/support';
 import {
   TITLE,
   X,
@@ -23,8 +25,6 @@ import {
   toContracts,
 } from './apart-room';
 import type { Lang, Options, Room } from './apart-room';
-import { text } from '../../storage/stale-project/support';
-import type { World } from '../../storage/stale-project/support';
 
 afterEach(shut);
 

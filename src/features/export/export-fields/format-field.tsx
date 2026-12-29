@@ -1,8 +1,8 @@
-import type { ExportFormatProps } from '../../../common/types/features/export/export-dialog';
-import type { ExportFormat } from '../../../common/types/features/export/export-files';
-import { EXPORT_FORMAT } from '../../../common/constants/features/export-format';
-import { useTranslation } from '../../../i18n';
-import { RadioCard } from '../../../ui/components/radio-card';
+import type { ExportFormatProps } from '@/common/types/features/export/export-dialog';
+import type { ExportFormat } from '@/common/types/features/export/export-files';
+import { EXPORT_FORMAT } from '@/common/constants/features/export-format';
+import { useTranslation } from '@/i18n';
+import { RadioCard } from '@/ui/components/radio-card';
 import { labelClass } from './label-class';
 
 const FORMATS: ExportFormat[] = [EXPORT_FORMAT.markdown, EXPORT_FORMAT.png, EXPORT_FORMAT.svg];

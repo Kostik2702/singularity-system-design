@@ -1,8 +1,8 @@
 import type { RefObject } from 'react';
-import type { EditorCommand } from '../../editor/editor-command';
-import type { EditorStore } from '../../editor/store';
-import type { CanvasApi } from '../../canvas/canvas-api';
-import type { NodeCornerAt } from '../../canvas/keep-clear';
+import type { EditorCommand } from '@/common/types/editor/editor-command';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { CanvasApi } from '@/common/types/canvas/canvas-api';
+import type { NodeCornerAt } from '@/common/types/canvas/keep-clear';
 import type { EditorSession } from './editor-session';
 import type { Session } from './project-session';
 

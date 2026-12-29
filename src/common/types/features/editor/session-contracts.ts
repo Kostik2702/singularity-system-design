@@ -1,12 +1,12 @@
-import type { ContractsStartOverResult } from '../contracts/contracts-screen';
-import type { ContractsPhase, EditorStore } from '../../editor/store';
-import type { ContractsFile } from '../../model/contracts/contracts-file';
-import type { StorageAdapter } from '../../storage/adapter';
-import type { AsideMarks, ContractsWriteFailure } from '../../storage/contracts';
-import type { ProjectError, ProjectResult } from '../../storage/project';
+import type { ContractsStartOverResult } from '@/common/types/features/contracts/contracts-screen';
+import type { ContractsPhase, EditorStore } from '@/common/types/editor/store';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { AsideMarks, ContractsWriteFailure } from '@/common/types/storage/contracts';
+import type { ProjectError, ProjectResult } from '@/common/types/storage/project';
+import type { ValueOf } from '@/common/types/shared/value-of';
+import type { CONTRACTS_ASIDE_CAUSE } from '@/common/constants/features/contracts-aside-cause';
 import type { ProjectWriteQueue } from './project-write-queue';
-import type { ValueOf } from '../../shared/value-of';
-import type { CONTRACTS_ASIDE_CAUSE } from '../../../constants/features/contracts-aside-cause';
 
 /** The contracts of the open schema as the session lends them to the screen: read only when asked for (NFR-23). */
 export interface SessionContracts {

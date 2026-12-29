@@ -1,6 +1,6 @@
-import type { ValueOf } from '../shared/value-of';
-import type { CONTRACT_VALUE_KIND } from '../../constants/editor/contract-value-kind';
-import type { ContractFormKey } from '../model/contracts/contract';
+import type { ValueOf } from '@/common/types/shared/value-of';
+import type { CONTRACT_VALUE_KIND } from '@/common/constants/editor/contract-value-kind';
+import type { ContractFormKey } from '@/common/types/model/contracts/contract';
 
 /**
  * What a key of a contract holds. The `KINDS` table of `editor/core` follows the Zod forms of `model/contracts/forms` without importing

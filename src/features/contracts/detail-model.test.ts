@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Contract } from '../../common/types/model/contracts/contract';
+import type { Contract } from '@/common/types/model/contracts/contract';
 import { detailSections } from './detail-model';
 
 const ws = (extra: Record<string, unknown>) =>

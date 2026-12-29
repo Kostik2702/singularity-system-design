@@ -1,6 +1,6 @@
 import { useReactFlow } from '@xyflow/react';
 import type { RefObject } from 'react';
-import type { NodeCornerAt } from '../common/types/canvas/keep-clear';
+import type { NodeCornerAt } from '@/common/types/canvas/keep-clear';
 import { placeClear } from './keep-clear';
 
 /**

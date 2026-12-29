@@ -1,8 +1,8 @@
 import * as RadixTooltip from '@radix-ui/react-tooltip';
 import { useEffect, type FocusEvent } from 'react';
-import type { TooltipProps } from '../../../common/types/ui/tooltip';
-import { DOM_EVENT } from '../../../common/constants/shared/dom-event';
-import { KEYBOARD_KEY } from '../../../common/constants/shared/keyboard-key';
+import type { TooltipProps } from '@/common/types/ui/tooltip';
+import { DOM_EVENT } from '@/common/constants/shared/dom-event';
+import { KEYBOARD_KEY } from '@/common/constants/shared/keyboard-key';
 
 /**
  * Focus opens a tooltip only when the keyboard walked there (Tab). A focus that something else put

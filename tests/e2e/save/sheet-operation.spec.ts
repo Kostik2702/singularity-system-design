@@ -2,7 +2,7 @@
 // SSD-958: имя, удаление и создание, подтверждённые с клавиатуры, пока на листе держат кнопку мыши. Сценарии S-1…S-8
 // тикета, номер в названии. X открыта, в ней Alpha и Beta; Y и Flow 3 пустые, Zulu создаётся. Настоящие мышь и клавиши.
 import { expect, test, type Page } from '@playwright/test';
-import { viewOf } from '../contracts/support/world';
+import { viewOf } from '@tests/e2e/contracts/support/world';
 import {
   centre,
   disk,

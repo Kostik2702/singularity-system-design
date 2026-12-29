@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deferred } from '../../../src/features/app-context/test-support';
+import { deferred } from '@/features/app-context/test-support';
 import {
   MANIFEST,
   ORDERS,

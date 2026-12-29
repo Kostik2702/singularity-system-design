@@ -1,11 +1,11 @@
-import type { Point } from '../common/types/canvas/point';
+import type { Point } from '@/common/types/canvas/point';
 import type {
   DrawnBentLine,
   LineMarks,
   LineSpot,
   NearestLegPoint,
-} from '../common/types/canvas/waypoint-edit';
-import { samePoints } from '../model';
+} from '@/common/types/canvas/waypoint-edit';
+import { samePoints } from '@/model';
 import { orthogonalPath, polylineLength } from './edge-path';
 import { isOnLeg } from './edge-path-legs';
 

@@ -1,7 +1,7 @@
 // SSD-901 (тестер): в виде контрактов прокручивается только он сам, страница стоит на месте. S-1 (кроме левой колонки
 // и правой панели: editor/page-still.spec.ts), S-2, S-3, S-4 и липкая строка из S-5. Ожидания из FR-1 и FR-2, не из кода.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { tid } from '../editor/support';
+import { tid } from '@tests/e2e/editor/support';
 import {
   areaToEnd,
   expectAreaScrolls,

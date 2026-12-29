@@ -1,7 +1,7 @@
 import type { Patch } from 'immer';
-import type { EditorCommand } from '../../common/types/editor/editor-command';
-import type { HistoryScope } from '../../common/types/editor/history';
-import { DOC_PART } from '../../common/constants/model/doc-part';
+import type { EditorCommand } from '@/common/types/editor/editor-command';
+import type { HistoryScope } from '@/common/types/editor/history';
+import { DOC_PART } from '@/common/constants/model/doc-part';
 import { isContractCommand, isLinkedCommand } from './commands';
 
 /** The edges whose records the patches of the contracts document touch: its paths are `['edges', edgeId, …]`. */

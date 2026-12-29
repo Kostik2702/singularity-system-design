@@ -1,10 +1,10 @@
 import { useId } from 'react';
-import type { PersistenceStatus } from '../../../common/types/editor/persistence-status';
-import type { StatusBarProps } from '../../../common/types/features/editor/status-bar';
-import { PERSISTENCE_STATUS } from '../../../common/constants/editor/persistence-status';
-import { useTranslation } from '../../../i18n';
-import { Icon } from '../../../ui/components/icon';
-import { Switch } from '../../../ui/components/switch';
+import type { PersistenceStatus } from '@/common/types/editor/persistence-status';
+import type { StatusBarProps } from '@/common/types/features/editor/status-bar';
+import { PERSISTENCE_STATUS } from '@/common/constants/editor/persistence-status';
+import { useTranslation } from '@/i18n';
+import { Icon } from '@/ui/components/icon';
+import { Switch } from '@/ui/components/switch';
 import { BarActions } from './bar-actions';
 import { BarCounts } from './bar-counts';
 

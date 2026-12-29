@@ -181,7 +181,7 @@ function reportUnclear(context, { node, value, maps: candidates }) {
 }
 
 function reportFound(context, { found }) {
-  const { sourceCode, filename } = context;
+  const { sourceCode, filename, cwd } = context;
   const missing = missingImports(sourceCode.ast, mergeNeeds(found));
 
   for (const one of found) {
@@ -199,7 +199,7 @@ function reportFound(context, { found }) {
         }
 
         // every import of the file comes with one fix: the others follow in the next pass
-        return [own, ...importFixes(fixer, { sourceCode, filename }, missing)];
+        return [own, ...importFixes(fixer, { sourceCode, filename, cwd }, missing)];
       },
     });
   }

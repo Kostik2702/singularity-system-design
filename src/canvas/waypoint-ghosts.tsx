@@ -1,11 +1,11 @@
 import { useEffect, useRef, type MouseEvent } from 'react';
-import type { Point } from '../common/types/canvas/point';
+import type { Point } from '@/common/types/canvas/point';
 import type {
   EdgeLabelBox,
   GhostLeg,
   WaypointGhostsProps,
-} from '../common/types/canvas/waypoint-ghosts';
-import { useTranslation } from '../i18n';
+} from '@/common/types/canvas/waypoint-ghosts';
+import { useTranslation } from '@/i18n';
 import { HANDLE_SIZE, SNAP_STEP, SPACING_STEP, snapToGrid } from './metrics';
 
 /**

@@ -1,19 +1,19 @@
 import { useCallback, useEffect, useRef, type ReactNode } from 'react';
-import type { LoadedEditorScreenProps } from '../../../../common/types/features/editor/editor-screen';
-import { NO_SESSION_KIND } from '../../../../common/constants/features/no-session-kind';
-import { NOTICE_KIND } from '../../../../common/constants/features/notice-kind';
-import { useTranslation } from '../../../../i18n';
-import { useAppContext } from '../../../app-context';
-import { TopBar } from '../../top-bar';
-import { AlertBar } from '../alert-bar';
-import { EditorLayout } from '../editor-layout';
-import { noticeText } from '../errors';
-import { LostSchemaBar, NoticeBar, ProjectBars } from '../frame-alerts';
-import { LeaveDialog } from '../leave-dialog';
-import { NoSession } from '../no-session';
-import { useSavedApart } from '../saved-apart-host';
-import { SessionView } from '../session-view';
-import { useEditorSession } from '../use-editor-session';
+import type { LoadedEditorScreenProps } from '@/common/types/features/editor/editor-screen';
+import { NO_SESSION_KIND } from '@/common/constants/features/no-session-kind';
+import { NOTICE_KIND } from '@/common/constants/features/notice-kind';
+import { useTranslation } from '@/i18n';
+import { useAppContext } from '@/features/app-context';
+import { TopBar } from '@/features/editor/top-bar';
+import { AlertBar } from '@/features/editor/screen/alert-bar';
+import { EditorLayout } from '@/features/editor/screen/editor-layout';
+import { noticeText } from '@/features/editor/screen/errors';
+import { LostSchemaBar, NoticeBar, ProjectBars } from '@/features/editor/screen/frame-alerts';
+import { LeaveDialog } from '@/features/editor/screen/leave-dialog';
+import { NoSession } from '@/features/editor/screen/no-session';
+import { useSavedApart } from '@/features/editor/screen/saved-apart-host';
+import { SessionView } from '@/features/editor/screen/session-view';
+import { useEditorSession } from '@/features/editor/screen/use-editor-session';
 
 /** What stands in place of a sheet: the project is busy, it has no schema yet, or none is open. */
 function noSessionKind(isLoading: boolean, schemaCount: number) {

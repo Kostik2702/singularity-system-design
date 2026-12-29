@@ -1,10 +1,10 @@
 import { useId } from 'react';
-import { useTranslation } from '../../../i18n';
-import { EDGE_TYPES, getEdgeType } from '../../../model/registry';
-import { Button } from '../../../ui/components/button';
-import { Icon } from '../../../ui/components/icon';
-import { Select } from '../../../ui/components/select';
-import type { EdgePanelProps } from '../../../common/types/features/editor/edge-panel';
+import { useTranslation } from '@/i18n';
+import { EDGE_TYPES, getEdgeType } from '@/model/registry';
+import { Button } from '@/ui/components/button';
+import { Icon } from '@/ui/components/icon';
+import { Select } from '@/ui/components/select';
+import type { EdgePanelProps } from '@/common/types/features/editor/edge-panel';
 import { ContractsSlot } from './contracts-slot';
 import { AreaField, TextField, TypeFields, typeOptions } from './fields';
 import { otherEdgeProperties } from './other-properties';

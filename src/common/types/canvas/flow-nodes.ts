@@ -1,6 +1,6 @@
 import type { Node } from '@xyflow/react';
-import type { FLOW_NODE_TYPE } from '../../../canvas/flow-nodes';
-import type { SchemaFile } from '../model/schema/schema';
+import type { FLOW_NODE_TYPE } from '@/canvas/flow-nodes';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
 import type { SchemaNodeData } from './node-look';
 import type { Point } from './point';
 

@@ -1,9 +1,9 @@
 import type { KeyboardEvent } from 'react';
-import type { ExportDestinationProps } from '../../../common/types/features/export/export-dialog';
-import { KEYBOARD_KEY } from '../../../common/constants/shared/keyboard-key';
-import { useTranslation } from '../../../i18n';
-import { Button } from '../../../ui/components/button';
-import { Notice } from '../../../ui/components/notice';
+import type { ExportDestinationProps } from '@/common/types/features/export/export-dialog';
+import { KEYBOARD_KEY } from '@/common/constants/shared/keyboard-key';
+import { useTranslation } from '@/i18n';
+import { Button } from '@/ui/components/button';
+import { Notice } from '@/ui/components/notice';
 import { labelClass } from './label-class';
 
 /** The folder, the button that picks another one and the warning of a foreign project. */

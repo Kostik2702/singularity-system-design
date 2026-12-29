@@ -5,12 +5,12 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, vi } from 'vitest';
-import type { StorageAdapter } from '../../../src/common/types/storage/adapter';
-import { StorageError } from '../../../src/storage/errors';
-import { createProjectSession } from '../../../src/features/editor/screen/project-session';
-import { NodeFsAdapter } from '../../storage/node-fs-adapter';
-import { X, Z, makeWorld, text } from '../../storage/stale-project/support';
-import type { Op } from '../../storage/stale-project/support';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import { StorageError } from '@/storage/errors';
+import { createProjectSession } from '@/features/editor/screen/project-session';
+import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
+import { X, Z, makeWorld, text } from '@tests/storage/stale-project/support';
+import type { Op } from '@tests/storage/stale-project/support';
 import { XC, until } from './stage';
 
 const roots: string[] = [];

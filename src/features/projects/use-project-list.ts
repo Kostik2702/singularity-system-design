@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import type {
   ProjectListState,
   ProjectListHandle,
-} from '../../common/types/features/projects/project-list';
-import { LOAD_STATUS } from '../../common/constants/features/load-status';
-import { listProjects } from '../../storage/projects';
-import { useAppContext } from '../app-context';
+} from '@/common/types/features/projects/project-list';
+import { LOAD_STATUS } from '@/common/constants/features/load-status';
+import { listProjects } from '@/storage/projects';
+import { useAppContext } from '@/features/app-context';
 
 /** The projects of the current folder; `reload()` reads the folder again. */
 export function useProjectList(): ProjectListHandle {

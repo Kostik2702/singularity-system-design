@@ -5,10 +5,10 @@
 // by JSON.parse so that '__proto__' is an OWN key, as in a file read from disk.
 // Duplicate ids on ONE edge are a separate matter (SSD-718) and are deliberately not covered here.
 import { describe, expect, it } from 'vitest';
-import { blankSchema } from '../../../src/model/fixtures';
-import { emptyContractsFile } from '../../../src/model/contracts';
-import { createContractsMarkdown } from '../../../src/export/contracts';
-import { RU_LABELS } from '../../../src/export/contracts/labels.fixture';
+import { blankSchema } from '@/model/fixtures';
+import { emptyContractsFile } from '@/model/contracts';
+import { createContractsMarkdown } from '@/export/contracts';
+import { RU_LABELS } from '@/export/contracts/labels.fixture';
 
 type Spec = {
   queues: { id: string; edgeId: string; contractIds: string[]; noEntry?: boolean }[];

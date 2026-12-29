@@ -2,8 +2,8 @@
 // ожидания из FR-2, FR-5, NFR-1 и решений G-2, G-6, G-8, G-11. Место курсора и отмену набранного (Ctrl+Z в поле)
 // ведёт сам браузер, в jsdom их нет. Остальное: tests/features/contracts-edit/ssd859-rename-focus.test.tsx.
 import { expect, test, type Page } from '@playwright/test';
-import { editor } from '../../fixtures/contracts/two-files';
-import { tid } from '../editor/support';
+import { editor } from '@tests/fixtures/contracts/two-files';
+import { tid } from '@tests/e2e/editor/support';
 import { clickEdge, enterContracts, fileText, openWorld, QUEUE_WORLD } from './support/world';
 
 test.use({ locale: 'en-US' });

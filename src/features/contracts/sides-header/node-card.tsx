@@ -1,6 +1,6 @@
-import type { NodeCardProps } from '../../../common/types/features/contracts/sides-header';
-import { getNodeType } from '../../../model/registry';
-import { TypeTile } from '../../../ui/components/type-tile';
+import type { NodeCardProps } from '@/common/types/features/contracts/sides-header';
+import { getNodeType } from '@/model/registry';
+import { TypeTile } from '@/ui/components/type-tile';
 
 export function NodeCard({ end, role, t }: NodeCardProps) {
   const def = getNodeType(end.type);

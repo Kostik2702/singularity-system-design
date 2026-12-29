@@ -1,9 +1,9 @@
 import type { Dispatch, SetStateAction } from 'react';
-import type { EditorState, EditorStore } from '../../editor/store';
-import type { EdgeContractRef } from '../../model/contracts/contract';
-import type { ContractsFile } from '../../model/contracts/contracts-file';
-import type { ContractPath } from '../../model/contracts/contract-path';
-import type { QueueMessageGroup } from '../../model/contracts/queue';
+import type { EditorState, EditorStore } from '@/common/types/editor/store';
+import type { EdgeContractRef } from '@/common/types/model/contracts/contract';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { ContractPath } from '@/common/types/model/contracts/contract-path';
+import type { QueueMessageGroup } from '@/common/types/model/contracts/queue';
 import type { AnnouncementAction } from './announcer';
 import type { ContractEditData, ContractEditCommands } from './edit-context';
 import type { ContractListRow } from './rows';

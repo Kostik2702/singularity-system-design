@@ -1,6 +1,6 @@
-import type { ContractValueKind } from '../../common/types/editor/contract-values';
-import type { ContractPath } from '../../common/types/model/contracts/contract-path';
-import { CONTRACT_VALUE_KIND } from '../../common/constants/editor/contract-value-kind';
+import type { ContractValueKind } from '@/common/types/editor/contract-values';
+import type { ContractPath } from '@/common/types/model/contracts/contract-path';
+import { CONTRACT_VALUE_KIND } from '@/common/constants/editor/contract-value-kind';
 
 /** The blocks of fields: a list of `{ id, name, type, required?, description? }`. */
 export const FIELD_BLOCKS = [

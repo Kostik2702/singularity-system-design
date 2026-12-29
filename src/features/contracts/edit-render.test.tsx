@@ -1,10 +1,10 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EditorStore } from '../../common/types/editor/store';
-import type { Contract } from '../../common/types/model/contracts/contract';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
-import type { ContractSelection } from '../../common/types/model/contracts/selection';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { Contract } from '@/common/types/model/contracts/contract';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { ContractSelection } from '@/common/types/model/contracts/selection';
 import { edge, http, mount, newStore, node, rowButton } from './test-support';
 
 /** Счётчики отрисовок тяжёлых частей формы: по ним видно, сколько формы нажатие перерисовывает (NFR-06). */
@@ -17,8 +17,8 @@ const renders = vi.hoisted(() => ({
 }));
 const built = vi.hoisted(() => ({ list: vi.fn() }));
 
-vi.mock('../../ui/components/select', async (original) => {
-  const real = await original<typeof import('../../ui/components/select')>();
+vi.mock('@/ui/components/select', async (original) => {
+  const real = await original<typeof import('@/ui/components/select')>();
   const Real = real.Select;
 
   return {
@@ -30,8 +30,8 @@ vi.mock('../../ui/components/select', async (original) => {
     },
   };
 });
-vi.mock('../../ui/components/switch', async (original) => {
-  const real = await original<typeof import('../../ui/components/switch')>();
+vi.mock('@/ui/components/switch', async (original) => {
+  const real = await original<typeof import('@/ui/components/switch')>();
   const Real = real.Switch;
 
   return {
@@ -43,8 +43,8 @@ vi.mock('../../ui/components/switch', async (original) => {
     },
   };
 });
-vi.mock('../../ui/components/input', async (original) => {
-  const real = await original<typeof import('../../ui/components/input')>();
+vi.mock('@/ui/components/input', async (original) => {
+  const real = await original<typeof import('@/ui/components/input')>();
   const Real = real.Input;
 
   return {
@@ -61,8 +61,8 @@ vi.mock('../../ui/components/input', async (original) => {
     },
   };
 });
-vi.mock('../../ui/components/icon-button', async (original) => {
-  const real = await original<typeof import('../../ui/components/icon-button')>();
+vi.mock('@/ui/components/icon-button', async (original) => {
+  const real = await original<typeof import('@/ui/components/icon-button')>();
   const Real = real.IconButton;
 
   return {

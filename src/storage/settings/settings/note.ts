@@ -1,5 +1,5 @@
-import type { StorageAdapter } from '../../../common/types/storage/adapter';
-import type { SettingsLoadNote } from '../../../common/types/storage/settings';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { SettingsLoadNote } from '@/common/types/storage/settings';
 
 const notes = new WeakMap<StorageAdapter, Map<string, SettingsLoadNote>>();
 

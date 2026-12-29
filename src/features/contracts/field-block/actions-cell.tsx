@@ -1,7 +1,7 @@
-import type { ActionsCellProps } from '../../../common/types/features/contracts/edit-fields';
-import { IconButton } from '../../../ui/components/icon-button';
-import { memoByValue, noEnterRepeat } from '../field-shared';
-import { MoveButtons, moveRow, removeRow } from '../part-cards';
+import type { ActionsCellProps } from '@/common/types/features/contracts/edit-fields';
+import { IconButton } from '@/ui/components/icon-button';
+import { memoByValue, noEnterRepeat } from '@/features/contracts/field-shared';
+import { MoveButtons, moveRow, removeRow } from '@/features/contracts/part-cards';
 
 export const ActionsCell = memoByValue(function ActionsCell({
   path,

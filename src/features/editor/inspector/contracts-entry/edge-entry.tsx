@@ -1,8 +1,8 @@
-import type { EdgeEntryProps } from '../../../../common/types/features/editor/contracts-entry';
-import { useTranslation } from '../../../../i18n';
-import { Button } from '../../../../ui/components/button';
-import { Icon } from '../../../../ui/components/icon';
-import { Tag } from '../../../../ui/components/tag';
+import type { EdgeEntryProps } from '@/common/types/features/editor/contracts-entry';
+import { useTranslation } from '@/i18n';
+import { Button } from '@/ui/components/button';
+import { Icon } from '@/ui/components/icon';
+import { Tag } from '@/ui/components/tag';
 
 export function EdgeEntry({ entry, blocked, onOpen }: EdgeEntryProps) {
   const { t } = useTranslation();

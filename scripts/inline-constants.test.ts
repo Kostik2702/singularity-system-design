@@ -3,9 +3,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, normalizePath, type Plugin, type Rolldown } from 'vite';
 import { describe, expect, it } from 'vitest';
-import { CONTRACT_COMMAND } from '../src/common/constants/editor/contract-command';
-import { LINKED_COMMAND } from '../src/common/constants/editor/linked-command';
-import { SCHEMA_COMMAND } from '../src/common/constants/editor/schema-command';
+import { CONTRACT_COMMAND } from '@/common/constants/editor/contract-command';
+import { LINKED_COMMAND } from '@/common/constants/editor/linked-command';
+import { SCHEMA_COMMAND } from '@/common/constants/editor/schema-command';
 import {
   inlineConstants,
   inlineConstantsPlugin,

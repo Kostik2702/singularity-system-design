@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { ContractFormKey } from '../../model/contracts/contract';
+import type { ContractFormKey } from '@/common/types/model/contracts/contract';
 import type { ContractEditCommands, ContractEditData } from './edit-context';
 import type { Translate } from './translate';
 

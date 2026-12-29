@@ -1,16 +1,30 @@
 import path from 'node:path';
 import { stringValue } from './literal-place.js';
-import { chooseMaps, isSameSet } from './maps.js';
+import { chooseMaps, isSameSet, projectPath } from './maps.js';
 import { isAsConst } from './syntax.js';
 
-function importPath(fromFile, toFile) {
+const SOURCE_FOLDER = 'src/';
+const ROOT_ALIAS = '@/';
+
+/** From another folder of src/ the path starts at the root, as `@/…`. */
+function importPath(fromFile, toFile, cwd) {
   const relative = path
     .relative(path.dirname(fromFile), toFile)
     .split(path.sep)
     .join('/')
     .replace(/\.ts$/, '');
 
-  return relative.startsWith('.') ? relative : `./${relative}`;
+  if (!relative.startsWith('..')) {
+    return `./${relative}`;
+  }
+
+  const inProject = projectPath(cwd, toFile).replace(/\.ts$/, '');
+
+  if (!inProject.startsWith(SOURCE_FOLDER)) {
+    return relative;
+  }
+
+  return `${ROOT_ALIAS}${inProject.slice(SOURCE_FOLDER.length)}`;
 }
 
 function importDeclarations(program) {
@@ -46,14 +60,18 @@ function isTypeImport({ declaration, specifier }) {
   return declaration.importKind === 'type' || specifier.importKind === 'type';
 }
 
-function importLine(filename, { name, file, isTypeOnly }) {
+function importLine({ filename, cwd }, { name, file, isTypeOnly }) {
   const keyword = isTypeOnly ? 'import type' : 'import';
 
-  return `${keyword} { ${name} } from '${importPath(filename, file)}';`;
+  return `${keyword} { ${name} } from '${importPath(filename, file, cwd)}';`;
 }
 
 function isFromCommon(filename, declaration) {
   const source = declaration.source.value;
+
+  if (isFromRoot(source)) {
+    return source.split('/').includes('common');
+  }
 
   if (!source.startsWith('.')) {
     return false;
@@ -62,8 +80,14 @@ function isFromCommon(filename, declaration) {
   return path.resolve(path.dirname(filename), source).split(path.sep).includes('common');
 }
 
+function isFromRoot(source) {
+  return source.startsWith(ROOT_ALIAS);
+}
+
 function isFromPackage(declaration) {
-  return !declaration.source.value.startsWith('.');
+  const source = declaration.source.value;
+
+  return !source.startsWith('.') && !isFromRoot(source);
 }
 
 /**
@@ -88,7 +112,7 @@ function insertImports(fixer, { sourceCode, filename }, text) {
 }
 
 export function importFixes(fixer, context, missing) {
-  const { sourceCode, filename } = context;
+  const { sourceCode } = context;
   const program = sourceCode.ast;
   const fixes = [];
   const lines = [];
@@ -97,7 +121,7 @@ export function importFixes(fixer, context, missing) {
     const found = findImport(program, one.name);
 
     if (found === null) {
-      lines.push(importLine(filename, one));
+      lines.push(importLine(context, one));
       continue;
     }
 

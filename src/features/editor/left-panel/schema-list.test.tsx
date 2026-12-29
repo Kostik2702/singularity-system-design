@@ -2,14 +2,14 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event';
 import { StrictMode, useState, useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ProjectSession } from '../../../common/types/features/editor/project-session';
-import type { ProjectSchemaEntry } from '../../../common/types/model/schema/project-file';
-import type { Project } from '../../../common/types/storage/project';
-import { initI18n } from '../../../i18n';
-import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
-import { createProject, createSchema } from '../../../storage/projects';
-import { ScriptedStorage } from '../../../storage/testing/scripted-storage';
-import { createProjectSession } from '../screen/project-session';
+import type { ProjectSession } from '@/common/types/features/editor/project-session';
+import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
+import type { Project } from '@/common/types/storage/project';
+import { initI18n } from '@/i18n';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { createProject, createSchema } from '@/storage/projects';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { createProjectSession } from '@/features/editor/screen/project-session';
 import { SchemaList } from './schema-list';
 
 beforeEach(() => {

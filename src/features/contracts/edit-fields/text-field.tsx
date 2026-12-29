@@ -1,7 +1,7 @@
-import type { TextFieldProps } from '../../../common/types/features/contracts/edit-fields';
-import { useEditCommands, useEditSelect } from '../edit-context';
-import { getAt, pathKey, str } from '../edit-support';
-import { warningsAt } from '../field-shared';
+import type { TextFieldProps } from '@/common/types/features/contracts/edit-fields';
+import { useEditCommands, useEditSelect } from '@/features/contracts/edit-context';
+import { getAt, pathKey, str } from '@/features/contracts/edit-support';
+import { warningsAt } from '@/features/contracts/field-shared';
 import { TextFieldView } from './text-field-view';
 
 /** Что стоит в поле: у числового только число, у остальных - строка значения. */

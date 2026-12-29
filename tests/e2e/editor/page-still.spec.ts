@@ -8,8 +8,8 @@ import {
   expectWhole,
   placeOf,
   wheelDown,
-} from '../contracts/support/page-still';
-import { AUTH_WORLD, openWorld } from '../contracts/support/world';
+} from '@tests/e2e/contracts/support/page-still';
+import { AUTH_WORLD, openWorld } from '@tests/e2e/contracts/support/world';
 import { SNAPSHOT_KEY, tid } from './support';
 
 test.use({ locale: 'en-US' });

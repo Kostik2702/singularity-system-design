@@ -1,10 +1,13 @@
 import type { ReactNode } from 'react';
-import type { ContractWarning } from '../../model/contracts/contract-form';
-import type { ContractPath, ContractPartAddress } from '../../model/contracts/contract-path';
-import type { RawRecord } from '../../shared/raw-record';
-import type { DataTableRow } from '../../ui/data-table';
-import type { InputProps } from '../../ui/input';
-import type { NewContractPart } from '../../editor/contract-commands';
+import type { ContractWarning } from '@/common/types/model/contracts/contract-form';
+import type {
+  ContractPath,
+  ContractPartAddress,
+} from '@/common/types/model/contracts/contract-path';
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import type { DataTableRow } from '@/common/types/ui/data-table';
+import type { InputProps } from '@/common/types/ui/input';
+import type { NewContractPart } from '@/common/types/editor/contract-commands';
 import type { ListPosition } from './contracts-screen';
 import type { ContractEditCommandsContext } from './edit-context';
 import type { Translate } from './translate';

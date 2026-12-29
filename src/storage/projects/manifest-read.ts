@@ -1,18 +1,18 @@
-import type { ProjectSchemaEntry, ProjectFile } from '../../common/types/model/schema/project-file';
-import type { StorageAdapter } from '../../common/types/storage/adapter';
-import type { SchemaOwner } from '../../common/types/storage/contracts-sweep';
-import type { ManifestRead, SameFileEntries } from '../../common/types/storage/manifest';
+import type { ProjectSchemaEntry, ProjectFile } from '@/common/types/model/schema/project-file';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { SchemaOwner } from '@/common/types/storage/contracts-sweep';
+import type { ManifestRead, SameFileEntries } from '@/common/types/storage/manifest';
 import type {
   ProjectError,
   ProjectOpenResult,
   ProjectResult,
   SharedSchemaFile,
-} from '../../common/types/storage/project';
-import type { ProjectPlace } from '../../common/types/storage/project-place';
-import { SCHEMA_OWNER } from '../../common/constants/storage/schema-owner';
-import { MODEL_ERROR } from '../../common/constants/model/model-error';
-import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
-import { parseProjectFile } from '../serialization';
+} from '@/common/types/storage/project';
+import type { ProjectPlace } from '@/common/types/storage/project-place';
+import { SCHEMA_OWNER } from '@/common/constants/storage/schema-owner';
+import { MODEL_ERROR } from '@/common/constants/model/model-error';
+import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
+import { parseProjectFile } from '@/storage/serialization';
 import { schemaFileOwner } from './contracts-sweep';
 import { attempt, fail, fromFormat, ok } from './result';
 import { MANIFEST_FILE, isSchemaPath } from './schema-path';

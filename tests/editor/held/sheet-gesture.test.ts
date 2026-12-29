@@ -1,9 +1,9 @@
 // SSD-952 (tester): a way out chosen with a button held on the sheet, through the session. X is open; Y and Beta are the
 // other schemas. Expectations come from FR-1…FR-5 and the scenarios S-3, S-5…S-8 of the ticket.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { StorageError } from '../../../src/storage/errors';
+import { StorageError } from '@/storage/errors';
+import { DIR } from '@tests/editor/reopen/support';
 import { A, X, calm, world, type World } from './support';
-import { DIR } from '../reopen/support';
 import { mouse, type Mouse } from './sheet-press';
 
 let m: Mouse;

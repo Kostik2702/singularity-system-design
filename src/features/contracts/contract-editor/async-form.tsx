@@ -1,8 +1,8 @@
-import type { ContractEditorSlots } from '../../../common/types/features/contracts/contract-editor';
-import { Notice } from '../../../ui/components/notice';
-import { useEditCommands, useEditSelect } from '../edit-context';
-import { ExampleField, FieldBlock } from '../edit-fields';
-import { QueueNotices } from '../queue-fields';
+import type { ContractEditorSlots } from '@/common/types/features/contracts/contract-editor';
+import { Notice } from '@/ui/components/notice';
+import { useEditCommands, useEditSelect } from '@/features/contracts/edit-context';
+import { ExampleField, FieldBlock } from '@/features/contracts/edit-fields';
+import { QueueNotices } from '@/features/contracts/queue-fields';
 import { AsyncAddress } from './async-address';
 import { CodeCards } from './code-cards';
 import { Section } from './form-section';

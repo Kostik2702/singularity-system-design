@@ -1,13 +1,10 @@
-import type {
-  MarkdownBlocks,
-  MarkdownPartsContext,
-} from '../../common/types/export/contracts-parts';
-import type { QueueSectionSource } from '../../common/types/export/contracts-render';
-import type { ContractRead } from '../../common/types/model/contracts/contract-read';
-import type { QueueMessageGroup, QueueRole } from '../../common/types/model/contracts/queue';
-import { EDGE_TYPE } from '../../common/constants/model/edge-type';
-import { QUEUE_ROLE } from '../../common/constants/model/queue-role';
-import { describeContract, readContract } from '../../model/contracts/forms';
+import type { MarkdownBlocks, MarkdownPartsContext } from '@/common/types/export/contracts-parts';
+import type { QueueSectionSource } from '@/common/types/export/contracts-render';
+import type { ContractRead } from '@/common/types/model/contracts/contract-read';
+import type { QueueMessageGroup, QueueRole } from '@/common/types/model/contracts/queue';
+import { EDGE_TYPE } from '@/common/constants/model/edge-type';
+import { QUEUE_ROLE } from '@/common/constants/model/queue-role';
+import { describeContract, readContract } from '@/model/contracts/forms';
 import { formParts, text } from './parts';
 import { append, mark, nameOf, queueMarks, rawCommonParts } from './render-common';
 import { codeSpan, inline } from './text';

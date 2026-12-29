@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import type { BlockedPanelProps } from '../../../common/types/features/contracts/blocked-panel';
-import { CONTRACTS_READ_FAILURE } from '../../../common/constants/editor/contracts-read-failure';
-import { Button } from '../../../ui/components/button';
-import { Notice } from '../../../ui/components/notice';
+import type { BlockedPanelProps } from '@/common/types/features/contracts/blocked-panel';
+import { CONTRACTS_READ_FAILURE } from '@/common/constants/editor/contracts-read-failure';
+import { Button } from '@/ui/components/button';
+import { Notice } from '@/ui/components/notice';
 import { BLOCK_ACTIONS } from './block-actions';
 import { blockTexts } from './block-texts';
 import { StartFailure } from './start-failure';

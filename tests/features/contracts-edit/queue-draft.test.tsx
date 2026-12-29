@@ -4,20 +4,13 @@ import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { EditorStore } from '../../../src/common/types/editor/store';
-import type { Contract } from '../../../src/common/types/model/contracts/contract';
-import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
-import { ContractsScreen } from '../../../src/features/contracts/contracts-screen';
-import { flushContractDrafts } from '../../../src/features/contracts/draft-flush';
-import {
-  edge,
-  frame,
-  mount,
-  newStore,
-  node,
-  rowButton,
-} from '../../../src/features/contracts/test-support';
-import { initI18n } from '../../../src/i18n';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { Contract } from '@/common/types/model/contracts/contract';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import { ContractsScreen } from '@/features/contracts/contracts-screen';
+import { flushContractDrafts } from '@/features/contracts/draft-flush';
+import { edge, frame, mount, newStore, node, rowButton } from '@/features/contracts/test-support';
+import { initI18n } from '@/i18n';
 
 afterEach(cleanup);
 

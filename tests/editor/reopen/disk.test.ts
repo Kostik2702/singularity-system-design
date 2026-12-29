@@ -6,8 +6,8 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { openProject } from '../../../src/storage/projects';
-import { NodeFsAdapter } from '../../storage/node-fs-adapter';
+import { openProject } from '@/storage/projects';
+import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
 import {
   TempDisk,
   arrive,

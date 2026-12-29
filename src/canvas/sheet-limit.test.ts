@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { abcSchema, blankSchema } from '@/model/fixtures';
 import { SHEET_LAST, SHEET_LIMIT, SNAP_STEP } from './metrics';
-import { abcSchema, blankSchema } from '../model/fixtures';
 import { clampPoint, countBeyondLimit, limitedMoves } from './sheet-limit';
 
 const move = (fx: number, fy: number, tx: number, ty: number) => ({

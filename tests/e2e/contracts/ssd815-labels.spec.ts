@@ -1,7 +1,7 @@
 // SSD-815 (тестер): подписи контрактов в настоящем браузере. Сценарии S-3, S-5, S-9, S-13; остальное -
 // tests/features/contracts-edit/ssd815-labels.test.tsx. Ожидания - из сценариев тикета.
 import { expect, test, type Page } from '@playwright/test';
-import { exportVia } from '../../fixtures/contracts/states';
+import { exportVia } from '@tests/fixtures/contracts/states';
 import {
   UNDO,
   blurField,
@@ -10,9 +10,9 @@ import {
   editor,
   rows,
   type Rec,
-} from '../../fixtures/contracts/two-files';
-import { tid } from '../editor/support';
-import { asText, writtenFiles } from '../export/support';
+} from '@tests/fixtures/contracts/two-files';
+import { tid } from '@tests/e2e/editor/support';
+import { asText, writtenFiles } from '@tests/e2e/export/support';
 import {
   QUEUE_WORLD,
   TYPES_WORLD,

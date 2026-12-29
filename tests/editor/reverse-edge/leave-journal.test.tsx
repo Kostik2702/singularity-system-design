@@ -4,7 +4,7 @@ import { cleanup } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { calm, contractsText, stand, type Stand } from './leave-wait';
 
-beforeAll(() => import('../../../src/features/editor/screen/session-contracts'));
+beforeAll(() => import('@/features/editor/screen/session-contracts'));
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
   cleanup();

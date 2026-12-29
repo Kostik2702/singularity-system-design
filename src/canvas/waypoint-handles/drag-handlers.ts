@@ -1,17 +1,17 @@
 import type { PointerEvent } from 'react';
-import { DOM_EVENT } from '../../common/constants/shared/dom-event';
-import { POINTER_TYPE } from '../../common/constants/shared/pointer-type';
-import type { Point } from '../../common/types/canvas/point';
+import { DOM_EVENT } from '@/common/constants/shared/dom-event';
+import { POINTER_TYPE } from '@/common/constants/shared/pointer-type';
+import type { Point } from '@/common/types/canvas/point';
 import type {
   BendDragContext,
   DragPointer,
   SheetWatch,
   WaypointDrag,
-} from '../../common/types/canvas/waypoint-handles';
-import { ID_PREFIX, newId, samePoints } from '../../model';
-import { holdBendDrag } from '../bend-drag';
-import { clampPoint } from '../sheet-limit';
-import { movedWaypoint, snapPoint } from '../waypoint-edit';
+} from '@/common/types/canvas/waypoint-handles';
+import { ID_PREFIX, newId, samePoints } from '@/model';
+import { holdBendDrag } from '@/canvas/bend-drag';
+import { clampPoint } from '@/canvas/sheet-limit';
+import { movedWaypoint, snapPoint } from '@/canvas/waypoint-edit';
 import { sendBends } from './bend-commands';
 import { watchSheet } from './watch-sheet';
 

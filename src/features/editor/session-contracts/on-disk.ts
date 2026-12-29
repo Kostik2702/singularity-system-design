@@ -1,16 +1,16 @@
 import type {
   ContractsWriteWatch,
   SessionContractsContext,
-} from '../../../common/types/features/editor/session-contracts-context';
+} from '@/common/types/features/editor/session-contracts-context';
 import type {
   ContractsBase,
   ContractsWriteResult,
   ContractsWriteValue,
-} from '../../../common/types/storage/contracts';
-import type { SeenWriteFailure } from '../../../common/types/features/editor/session-contracts';
-import type { Project, ProjectResult } from '../../../common/types/storage/project';
-import { CONTRACTS_OWNERSHIP } from '../../../common/constants/storage/contracts-ownership';
-import { contractsFileOf } from '../../../storage/projects';
+} from '@/common/types/storage/contracts';
+import type { SeenWriteFailure } from '@/common/types/features/editor/session-contracts';
+import type { Project, ProjectResult } from '@/common/types/storage/project';
+import { CONTRACTS_OWNERSHIP } from '@/common/constants/storage/contracts-ownership';
+import { contractsFileOf } from '@/storage/projects';
 
 export function fileOf(context: SessionContractsContext, project: Project): string {
   const entry = project.manifest.schemas.find((e) => e.id === context.schemaId);

@@ -1,10 +1,10 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ContractsBlock } from '../../common/types/editor/store';
-import type { Contract } from '../../common/types/model/contracts/contract';
-import type { ProjectError } from '../../common/types/storage/project';
-import { ProjectOpError } from '../app-context';
+import type { ContractsBlock } from '@/common/types/editor/store';
+import type { Contract } from '@/common/types/model/contracts/contract';
+import type { ProjectError } from '@/common/types/storage/project';
+import { ProjectOpError } from '@/features/app-context';
 import { http, mount, newStore, rowButton, webApi } from './test-support';
 
 afterEach(() => {

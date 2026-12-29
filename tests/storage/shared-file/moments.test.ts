@@ -4,8 +4,8 @@
 // what an earlier read said, and no sheet may be lost. The moments where that is not kept are typed by hand: the change
 // comes between the last look and the write itself, the window every write of project.json has (SSD-789, SSD-799).
 import { afterEach, describe, expect, it } from 'vitest';
-import { contractsOf, ok, text } from '../stale-project/support';
-import type { Op, Seed, Window, World } from '../stale-project/support';
+import { contractsOf, ok, text } from '@tests/storage/stale-project/support';
+import type { Op, Seed, Window, World } from '@tests/storage/stale-project/support';
 import {
   KINDS,
   PLACE,

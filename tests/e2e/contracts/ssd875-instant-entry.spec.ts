@@ -2,8 +2,8 @@
 // в настоящем браузере; ожидания из FR-1…FR-3. S-4 и счёт вызовов S-5 — юнит-уровень, в этом файле их нет. «В самом нажатии» = в первой же задаче после события click: сообщение
 // MessageChannel, отправленное перехватом click, обрабатывается раньше всего, что приложение отложило из обработчика.
 import { expect, test, type Page } from '@playwright/test';
-import { blockOf, box, editor, rows, saved } from '../../fixtures/contracts/two-files';
-import { tid } from '../editor/support';
+import { blockOf, box, editor, rows, saved } from '@tests/fixtures/contracts/two-files';
+import { tid } from '@tests/e2e/editor/support';
 import { startLog, takeLog } from './support/nfr';
 import {
   AUTH_WORLD,

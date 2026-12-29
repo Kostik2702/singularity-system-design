@@ -13,21 +13,21 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../../src/app/App';
-import { stubSheetDom } from '../../src/canvas/fixtures-dom';
-import type { ContractsBlock, EditorStore } from '../../src/common/types/editor/store';
-import type { Project } from '../../src/common/types/storage/project';
-import type { EditorProvider } from '../../src/editor';
+import { App } from '@/app/App';
+import { stubSheetDom } from '@/canvas/fixtures-dom';
+import type { ContractsBlock, EditorStore } from '@/common/types/editor/store';
+import type { Project } from '@/common/types/storage/project';
+import type { EditorProvider } from '@/editor';
 import {
   DEFAULT_PROJECTS_ROOT,
   SETTINGS_DIR,
   SETTINGS_PATH,
   makePlatform,
-} from '../../src/features/app-context/test-support';
-import { ContractsScreen } from '../../src/features/contracts/contracts-screen';
-import { frame, mount, newStore, webApi } from '../../src/features/contracts/test-support';
-import { DEFAULT_SETTINGS, saveSettings } from '../../src/storage/settings';
-import { contractsOf } from '../storage/stale-project/support';
+} from '@/features/app-context/test-support';
+import { ContractsScreen } from '@/features/contracts/contracts-screen';
+import { frame, mount, newStore, webApi } from '@/features/contracts/test-support';
+import { DEFAULT_SETTINGS, saveSettings } from '@/storage/settings';
+import { contractsOf } from '@tests/storage/stale-project/support';
 import { TempDisk, X, Y, calm, folder, putProject, text } from './reopen/support';
 
 configure({ asyncUtilTimeout: 15_000 });
@@ -35,8 +35,8 @@ vi.setConfig({ testTimeout: 60_000 });
 
 const probe: { store: EditorStore | null } = { store: null };
 
-vi.mock('../../src/editor', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../src/editor')>();
+vi.mock('@/editor', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/editor')>();
 
   return {
     ...original,

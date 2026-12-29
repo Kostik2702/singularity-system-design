@@ -1,7 +1,7 @@
 // A button pressed while a creation waits for the save under way: whether to ask about the unsaved changes is decided
 // after its release, when the click of that press has already done its work.
 import { afterEach, describe, expect, it } from 'vitest';
-import { StorageError } from '../../../src/storage/errors';
+import { StorageError } from '@/storage/errors';
 import { NEW, mouse, parkedIn, questions, until } from './create-edit';
 import { XC, edited } from './stage';
 import type { Stage } from './stage';

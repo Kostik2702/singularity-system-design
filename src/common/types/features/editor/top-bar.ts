@@ -1,4 +1,4 @@
-import type { TrailItem } from '../contracts/contracts-screen';
+import type { TrailItem } from '@/common/types/features/contracts/contracts-screen';
 
 /** What exists only with an open schema: its name and the buttons that act on it. */
 export interface TopBarSchemaProps {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ContractsFileSchema } from '../file';
+import { ContractsFileSchema } from '@/model/contracts/file';
 import {
   CONTRACT_FORM_KEYS,
   CONTRACT_FORM_WRITE_KEYS,
@@ -8,8 +8,8 @@ import {
   GRPC_CALLS,
   GRPC_STATUSES,
   HTTP_METHODS,
-} from '../keys';
-import { readContract } from '../read';
+} from '@/model/contracts/keys';
+import { readContract } from '@/model/contracts/read';
 import { ContractDocSchema } from './doc-schema';
 
 // A small deterministic generator (mulberry32): the same seed gives the same documents on every run.

@@ -3,8 +3,8 @@
 // refused. `written` must say what lies in the contracts file that project.json names. Files are put and read past the
 // application; the texts expected are made here, never taken from the code under test.
 import { describe, expect, it } from 'vitest';
-import { contractsFileOf } from '../../../src/storage/projects';
-import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
+import { contractsFileOf } from '@/storage/projects';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { Meddler, writtenBy } from './meddler';
 import { Tap, Window, X, Z, contractsOf, makeWorld, memoryWorld, schemaOf, text } from './support';
 import type { World } from './support';

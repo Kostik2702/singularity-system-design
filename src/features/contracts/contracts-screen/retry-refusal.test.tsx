@@ -1,8 +1,8 @@
 import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ProjectError } from '../../../common/types/storage/project';
-import { mount } from '../test-support';
+import type { ProjectError } from '@/common/types/storage/project';
+import { mount } from '@/features/contracts/test-support';
 import { blockedStore, confirmStartOver, readHost, tryAgain } from './blocked-support';
 
 afterEach(() => {

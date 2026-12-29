@@ -2,10 +2,10 @@
 // SSD-798, stage B (tester): the table of K-2, every row at the level of the writer, and the places the plan names the
 // most dangerous (its section 5). The saves are scripted; the store, the history and the persistence are the real ones.
 import { describe, expect, it } from 'vitest';
-import '../../../src/editor/core/contract-commands';
-import { createEditorStore } from '../../../src/editor';
-import { createPersistence } from '../../../src/editor/persistence';
-import { X, contractsOf, schemaOf } from '../../storage/stale-project/support';
+import '@/editor/core/contract-commands';
+import { createEditorStore } from '@/editor';
+import { createPersistence } from '@/editor/persistence';
+import { X, contractsOf, schemaOf } from '@tests/storage/stale-project/support';
 
 type Answer = { ok?: object; fail?: object; during?: () => void };
 const LOST = { schemaLost: true };

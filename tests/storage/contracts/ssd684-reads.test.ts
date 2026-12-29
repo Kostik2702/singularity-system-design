@@ -5,14 +5,9 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, it } from 'vitest';
-import { emptyContractsFile } from '../../../src/model';
-import {
-  createProject,
-  createSchema,
-  openProject,
-  saveContracts,
-} from '../../../src/storage/projects';
-import { NodeFsAdapter } from '../node-fs-adapter';
+import { emptyContractsFile } from '@/model';
+import { createProject, createSchema, openProject, saveContracts } from '@/storage/projects';
+import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
 
 class Counting extends NodeFsAdapter {
   reads: string[] = [];

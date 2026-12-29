@@ -1,6 +1,6 @@
-import type { DetailWarningsProps } from '../../../common/types/features/contracts/contract-detail';
-import { Notice } from '../../../ui/components/notice';
-import { rowWarningTexts } from '../detail-model';
+import type { DetailWarningsProps } from '@/common/types/features/contracts/contract-detail';
+import { Notice } from '@/ui/components/notice';
+import { rowWarningTexts } from '@/features/contracts/detail-model';
 
 /** Предупреждения строки; в правке они стоят под своими полями. */
 export function DetailWarnings({ row, editing, t }: DetailWarningsProps) {

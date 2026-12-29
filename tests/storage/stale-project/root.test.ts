@@ -4,10 +4,10 @@
 // and two windows in turn; S-2, S-4, S-11 and S-16 are in tests/editor/stale-project/root.test.ts. The files are put and
 // read past the application; the whole text of project.json that must come out is written here by hand (`file`).
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createTauriStorage } from '../../../src/storage/adapters/tauri';
-import { fake } from '../../../src/storage/adapters/tauri/fake-plugin-fs';
-import { createProject, listProjects } from '../../../src/storage/projects';
-import { createDiskBackend } from '../support';
+import { createTauriStorage } from '@/storage/adapters/tauri';
+import { fake } from '@/storage/adapters/tauri/fake-plugin-fs';
+import { createProject, listProjects } from '@/storage/projects';
+import { createDiskBackend } from '@tests/storage/support';
 import { T0, T9, Tap, X, Z, at, makeWorld, memoryWorld, ok, text } from './support';
 import type { RawEntry, Window, World } from './support';
 
@@ -19,7 +19,7 @@ vi.hoisted(() => {
 });
 vi.mock(
   '@tauri-apps/plugin-fs',
-  async () => (await import('../../../src/storage/adapters/tauri/fake-plugin-fs')).fsModule,
+  async () => (await import('@/storage/adapters/tauri/fake-plugin-fs')).fsModule,
 );
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
 

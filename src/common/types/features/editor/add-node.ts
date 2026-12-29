@@ -1,6 +1,6 @@
-import type { PlacedNode } from '../../canvas/palette-drop';
-import type { SheetRect } from '../../canvas/geometry';
-import type { Point } from '../../canvas/point';
+import type { PlacedNode } from '@/common/types/canvas/palette-drop';
+import type { SheetRect } from '@/common/types/canvas/geometry';
+import type { Point } from '@/common/types/canvas/point';
 
 /** The places of one axis of the grid of rows: `origin` is one of them, the rest are `step` apart. */
 export interface GridAxis {

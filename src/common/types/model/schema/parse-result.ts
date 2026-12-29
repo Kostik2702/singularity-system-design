@@ -1,6 +1,6 @@
-import type { ValueOf } from '../../shared/value-of';
-import type { MODEL_ERROR } from '../../../constants/model/model-error';
-import type { MODEL_WARNING } from '../../../constants/model/model-warning';
+import type { ValueOf } from '@/common/types/shared/value-of';
+import type { MODEL_ERROR } from '@/common/constants/model/model-error';
+import type { MODEL_WARNING } from '@/common/constants/model/model-warning';
 
 export type ModelIssueCode = ModelErrorCode | ModelWarningCode;
 

@@ -1,8 +1,8 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { UncheckedCommandError } from '../../../../common/types/storage/errors';
-import { STORAGE_ERROR } from '../../../../common/constants/storage/storage-error';
-import { TAURI_COMMAND } from '../../../../common/constants/storage/tauri-command';
-import { StorageError } from '../../../errors';
+import type { UncheckedCommandError } from '@/common/types/storage/errors';
+import { STORAGE_ERROR } from '@/common/constants/storage/storage-error';
+import { TAURI_COMMAND } from '@/common/constants/storage/tauri-command';
+import { StorageError } from '@/storage/errors';
 import { checkWriteTarget } from './probe';
 
 /**

@@ -1,7 +1,7 @@
 import * as RadixRadioGroup from '@radix-ui/react-radio-group';
 import { useId } from 'react';
-import type { RadioCardItemProps } from '../../../common/types/ui/radio-card';
-import { focusRing } from '../styles';
+import type { RadioCardItemProps } from '@/common/types/ui/radio-card';
+import { focusRing } from '@/ui/components/styles';
 
 // Высокая контрастность (Windows): выбор виден по рамке 2 px и точке. Отступ на 1 px меньше, чтобы
 // содержимое не сдвинулось; тень вместо рамки система убирает.

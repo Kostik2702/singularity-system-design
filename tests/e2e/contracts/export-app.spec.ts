@@ -6,9 +6,14 @@
 // tests/export/contracts/spec.test.ts; здесь — путь из окна экспорта обоих видов. Ожидания — из сценариев
 // requirements.md US-17 и эталона 0.1.0 tests/fixtures/export/chat.expected.md.txt (не менялся с 13c748f).
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { setType, tid } from '../editor/support';
-import { asText, fixture, seedProjects, writtenFiles, type Written } from '../export/support';
-import { fileText, http, openWorld, selectEdge } from './support/world';
+import { setType, tid } from '@tests/e2e/editor/support';
+import {
+  asText,
+  fixture,
+  seedProjects,
+  writtenFiles,
+  type Written,
+} from '@tests/e2e/export/support';
 import {
   addPayments,
   CORRUPT,
@@ -23,7 +28,7 @@ import {
   startLog,
   takeLog,
   writesTo,
-} from '../../fixtures/contracts/states';
+} from '@tests/fixtures/contracts/states';
 import {
   blurField,
   box,
@@ -32,7 +37,8 @@ import {
   sPathOf,
   TOKEN,
   tokenWorld,
-} from '../../fixtures/contracts/two-files';
+} from '@tests/fixtures/contracts/two-files';
+import { fileText, http, openWorld, selectEdge } from './support/world';
 
 const base = (p: string) => p.split('/').pop()!;
 const mdOf = async (page: Page): Promise<Written[]> => writtenFiles(page, '.md');

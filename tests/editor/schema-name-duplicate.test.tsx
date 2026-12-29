@@ -3,28 +3,28 @@
 import { act, cleanup, configure, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { App } from '../../src/app/App';
-import type { EditorStore } from '../../src/common/types/editor/store';
-import type { ProjectSchemaEntry } from '../../src/common/types/model/schema/project-file';
-import type { EditorCommand } from '../../src/common/types/editor/editor-command';
-import type { EditorProvider } from '../../src/editor';
+import { App } from '@/app/App';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
+import type { EditorCommand } from '@/common/types/editor/editor-command';
+import type { EditorProvider } from '@/editor';
 import {
   DEFAULT_PROJECTS_ROOT,
   SETTINGS_DIR,
   SETTINGS_PATH,
   makePlatform,
-} from '../../src/features/app-context/test-support';
-import { SchemaList } from '../../src/features/editor/left-panel/schema-list';
-import { initI18n } from '../../src/i18n';
-import { DEFAULT_SETTINGS, saveSettings } from '../../src/storage/settings';
+} from '@/features/app-context/test-support';
+import { SchemaList } from '@/features/editor/left-panel/schema-list';
+import { initI18n } from '@/i18n';
+import { DEFAULT_SETTINGS, saveSettings } from '@/storage/settings';
+import { stubSheetDom } from '@/canvas/fixtures-dom';
 import { TempDisk, calm, putProject } from './reopen/support';
 import { mouse } from './stale-project/create-edit';
-import { stubSheetDom } from '../../src/canvas/fixtures-dom';
 
 const probe: { store: EditorStore | null } = { store: null };
 
-vi.mock('../../src/editor', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../src/editor')>();
+vi.mock('@/editor', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/editor')>();
 
   return {
     ...original,

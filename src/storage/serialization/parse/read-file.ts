@@ -1,7 +1,7 @@
-import type { ModelErrorCode, ModelIssue } from '../../../common/types/model/schema/parse-result';
-import type { FormatError, FormatResult } from '../../../common/types/storage/format-error';
-import type { FileFormat, IsOwnNumber } from '../../../common/types/storage/parse';
-import { keepExactNumbers, markExactNumbers } from '../../../model';
+import type { ModelErrorCode, ModelIssue } from '@/common/types/model/schema/parse-result';
+import type { FormatError, FormatResult } from '@/common/types/storage/format-error';
+import type { FileFormat, IsOwnNumber } from '@/common/types/storage/parse';
+import { keepExactNumbers, markExactNumbers } from '@/model';
 import { readRaw } from './read-raw';
 
 function fromModelIssue(issue: ModelIssue<ModelErrorCode>): FormatError {

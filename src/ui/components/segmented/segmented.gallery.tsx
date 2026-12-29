@@ -1,5 +1,5 @@
-import type { GalleryDefinition } from '../../../common/types/ui/gallery';
-import type { SegmentedOption } from '../../../common/types/ui/segmented';
+import type { GalleryDefinition } from '@/common/types/ui/gallery';
+import type { SegmentedOption } from '@/common/types/ui/segmented';
 import { SegmentedControl } from './segmented';
 
 const options: SegmentedOption[] = [

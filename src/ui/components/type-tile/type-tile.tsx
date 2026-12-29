@@ -1,9 +1,5 @@
-import type {
-  TypeTileSize,
-  TypeTileProps,
-  TypeTileClasses,
-} from '../../../common/types/ui/type-tile';
-import { Icon } from '../icon';
+import type { TypeTileSize, TypeTileProps, TypeTileClasses } from '@/common/types/ui/type-tile';
+import { Icon } from '@/ui/components/icon';
 
 const sizeClass: Record<TypeTileSize, TypeTileClasses> = {
   xs: { box: 'size-control-xs', radius: 'rounded-sm' },

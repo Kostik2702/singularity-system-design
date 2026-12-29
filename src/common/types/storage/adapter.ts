@@ -1,5 +1,5 @@
-import type { ValueOf } from '../shared/value-of';
-import type { STORAGE_ENTRY_KIND } from '../../constants/storage/storage-entry-kind';
+import type { ValueOf } from '@/common/types/shared/value-of';
+import type { STORAGE_ENTRY_KIND } from '@/common/constants/storage/storage-entry-kind';
 
 export type StorageEntryKind = ValueOf<typeof STORAGE_ENTRY_KIND>;
 

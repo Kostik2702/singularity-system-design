@@ -4,7 +4,7 @@
 // другому, а рамка срезана. Ожидания: 2 px и просвет 1 px из FR-1 и S-4; места - от краёв самого элемента на странице,
 // поэтому шрифт системы на них не влияет.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { tid } from '../editor/support';
+import { tid } from '@tests/e2e/editor/support';
 import { clickEdge, enterContracts, http, openWorld, setTheme, type World } from './support/world';
 
 const SCALE = 4;

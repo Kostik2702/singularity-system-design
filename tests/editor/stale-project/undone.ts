@@ -1,7 +1,7 @@
 // SSD-931 (tester): what the scenarios of an undone edit share. Another program takes the record of X out, the person
 // edits a contract, an action that does not save X brings the record back, and the edit is undone.
 import { expect, vi } from 'vitest';
-import { D, X, Z, contractsOf, text } from '../../storage/stale-project/support';
+import { D, X, Z, contractsOf, text } from '@tests/storage/stale-project/support';
 import { MANIFEST, mine, takeOut } from './move';
 import { XC, edited } from './stage';
 import type { Stage } from './stage';

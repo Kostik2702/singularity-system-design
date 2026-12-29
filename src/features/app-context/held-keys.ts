@@ -1,6 +1,6 @@
 import { useLayoutEffect } from 'react';
-import { KEYBOARD_KEY } from '../../common/constants/shared/keyboard-key';
-import { DOM_EVENT } from '../../common/constants/shared/dom-event';
+import { KEYBOARD_KEY } from '@/common/constants/shared/keyboard-key';
+import { DOM_EVENT } from '@/common/constants/shared/dom-event';
 
 /**
  * Одно удержание Enter или пробела - одно действие (SSD-830, SSD-921): автоповтор действует только на элемент, который

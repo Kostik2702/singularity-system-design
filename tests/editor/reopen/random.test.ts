@@ -5,17 +5,12 @@
 // a final save is about to replace, no temporary file of a running write is deleted, a final save that succeeded is on
 // the disk by then and one that failed is told of.
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
-import type { Session } from '../../../src/common/types/features/editor/project-session';
-import type { Project, ProjectResult } from '../../../src/common/types/storage/project';
-import { createProjectSession } from '../../../src/features/editor/screen/project-session';
-import { StorageError } from '../../../src/storage/errors';
-import {
-  contractsFileOf,
-  loadContracts,
-  loadSchema,
-  openProject,
-} from '../../../src/storage/projects';
+import type { EditorCommand } from '@/common/types/editor/editor-command';
+import type { Session } from '@/common/types/features/editor/project-session';
+import type { Project, ProjectResult } from '@/common/types/storage/project';
+import { createProjectSession } from '@/features/editor/screen/project-session';
+import { StorageError } from '@/storage/errors';
+import { contractsFileOf, loadContracts, loadSchema, openProject } from '@/storage/projects';
 import { DIR, TempDisk, calm, folder, idsOf, ok, putProject } from './support';
 
 const RUNS = 400;
@@ -47,8 +42,8 @@ const met = {
 
 beforeAll(async () => {
   // the lazy parts are loaded beforehand, so a run takes the same course every time
-  await import('../../../src/features/editor/screen/session-contracts');
-  await import('../../../src/storage/projects/contracts');
+  await import('@/features/editor/screen/session-contracts');
+  await import('@/storage/projects/contracts');
 });
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);

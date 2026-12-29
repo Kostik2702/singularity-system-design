@@ -1,5 +1,5 @@
-import type { WithLayout } from '../common/types/model/layout';
-import type { EdgeLayout, Position } from '../common/types/model/schema/schema';
+import type { WithLayout } from '@/common/types/model/layout';
+import type { EdgeLayout, Position } from '@/common/types/model/schema/schema';
 
 // Layout maps are plain objects keyed by element id: an id like "constructor" or "toString" must not
 // resolve to a member inherited from Object.prototype, so every read goes through Object.hasOwn.

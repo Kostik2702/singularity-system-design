@@ -1,13 +1,10 @@
-import type {
-  ContractListRow,
-  ContractRowStep,
-} from '../../../common/types/features/contracts/rows';
-import type { SliceEdge } from '../../../common/types/features/contracts/slice';
-import type { Translate } from '../../../common/types/features/contracts/translate';
-import type { EdgeEndNames } from '../../../common/types/features/contracts/contract-detail';
-import { rowWarningTexts } from '../detail-model';
-import { rowMarks } from '../marks';
-import { rowSides, trimTags } from '../rows';
+import type { ContractListRow, ContractRowStep } from '@/common/types/features/contracts/rows';
+import type { SliceEdge } from '@/common/types/features/contracts/slice';
+import type { Translate } from '@/common/types/features/contracts/translate';
+import type { EdgeEndNames } from '@/common/types/features/contracts/contract-detail';
+import { rowWarningTexts } from '@/features/contracts/detail-model';
+import { rowMarks } from '@/features/contracts/marks';
+import { rowSides, trimTags } from '@/features/contracts/rows';
 
 export function rowTitle(row: ContractListRow, t: Translate): string {
   return row.description.title ?? t('untitled');

@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { HistoryScope } from '../../common/types/editor/history';
-import type { PersistableStore } from '../../common/types/editor/persistable-store';
-import type { EditorStore } from '../../common/types/editor/store';
-import type { ContractPath } from '../../common/types/model/contracts/contract-path';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
-import type { EditorCommand } from '../../common/types/editor/editor-command';
-import { abcSchema, blankSchema } from '../../model/fixtures';
-import { emptyContractsFile } from '../../model/contracts';
-import { ModelError } from '../../model/ops';
+import type { HistoryScope } from '@/common/types/editor/history';
+import type { PersistableStore } from '@/common/types/editor/persistable-store';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { ContractPath } from '@/common/types/model/contracts/contract-path';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { EditorCommand } from '@/common/types/editor/editor-command';
+import { abcSchema, blankSchema } from '@/model/fixtures';
+import { emptyContractsFile } from '@/model/contracts';
+import { ModelError } from '@/model/ops';
 import { HISTORY_LIMIT, MERGE_WINDOW_MS, createEditorStore, scopeIn, scopeOf } from './store';
 import {
   clock,

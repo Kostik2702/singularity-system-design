@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { UnsavedWork } from '../common/types/features/app-context/app-context';
+import type { UnsavedWork } from '@/common/types/features/app-context/app-context';
 import { CLOSE_WAIT_LIMIT_MS, createCloseGuard } from './close-guard';
 
 /**

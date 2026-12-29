@@ -3,7 +3,7 @@ import path from 'node:path';
 import { RuleTester } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { describe, it, vi } from 'vitest';
-import { CONTRACTS_PHASE } from '../src/common/constants/editor/contracts-phase';
+import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
 import rule from './no-literal-of-constant.js';
 
 RuleTester.describe = describe;

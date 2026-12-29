@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { EdgeLane } from '../common/types/canvas/edge-lanes';
-import type { Point } from '../common/types/canvas/point';
+import type { EdgeLane } from '@/common/types/canvas/edge-lanes';
+import type { Point } from '@/common/types/canvas/point';
 import { laneAssignments, laneMembers, lanePath, laneWatch, LANE_LABEL_PITCH } from './edge-lanes';
 import { EDGE_CORNER_RADIUS, NODE_HEIGHT, NODE_WIDTH, SNAP_STEP } from './metrics';
 import { handleAnchor, nearestSides } from './geometry';

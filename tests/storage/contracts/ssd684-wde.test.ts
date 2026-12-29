@@ -1,7 +1,7 @@
 // SSD-684, SSD-789: mergeDiskEntries — the entries and their order are those of the disk; of the entry the operation works
 // with only the named fields come from memory; removedId is not brought back; what the disk lost goes last.
 import { expect, it } from 'vitest';
-import { mergeDiskEntries } from '../../../src/storage/projects/manifest';
+import { mergeDiskEntries } from '@/storage/projects/manifest';
 
 const e = (id: string, file: string, name = id) => ({
   id,

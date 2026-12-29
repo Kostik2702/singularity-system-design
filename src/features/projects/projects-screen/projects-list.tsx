@@ -1,5 +1,5 @@
-import type { ProjectsListProps } from '../../../common/types/features/projects/projects-screen';
-import { ProjectRow } from '../project-row';
+import type { ProjectsListProps } from '@/common/types/features/projects/projects-screen';
+import { ProjectRow } from '@/features/projects/project-row';
 
 export function ProjectsList({ listings, repeated, onOpen }: ProjectsListProps) {
   return (

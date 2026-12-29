@@ -1,17 +1,17 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { ContractsBranchProps } from '../../../common/types/features/editor/contracts-branch';
-import type { ContractsFile } from '../../../common/types/model/contracts/contracts-file';
-import '../../../editor/core/contract-commands';
-import { createEditorStore, EditorProvider } from '../../../editor';
-import { initI18n } from '../../../i18n';
-import { blankSchema } from '../../../model/fixtures';
-import { AppContextProvider } from '../../app-context';
-import { fakeAppContext } from '../../app-context/test-support';
+import type { ContractsBranchProps } from '@/common/types/features/editor/contracts-branch';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import '@/editor/core/contract-commands';
+import { createEditorStore, EditorProvider } from '@/editor';
+import { initI18n } from '@/i18n';
+import { blankSchema } from '@/model/fixtures';
+import { AppContextProvider } from '@/features/app-context';
+import { fakeAppContext } from '@/features/app-context/test-support';
 import { ContractsBranch } from './contracts-branch';
 
 // The chunk of the contracts feature never resolves: the Suspense fallback stays on screen.
-vi.mock('../../contracts', () => new Promise(() => undefined));
+vi.mock('@/features/contracts', () => new Promise(() => undefined));
 vi.mock('./editor-layout', () => ({
   EditorLayout: ({ top, center }: { top: unknown; center: unknown }) => (
     <>
@@ -33,14 +33,14 @@ vi.mock('./shortcuts', () => ({
     probe.keys = keys;
   },
 }));
-vi.mock('../top-bar', () => ({
+vi.mock('@/features/editor/top-bar', () => ({
   TopBar: (props: (typeof probe)['bar']) => {
     probe.bar = props;
 
     return null;
   },
 }));
-vi.mock('../status-bar', () => ({ StatusBar: () => null }));
+vi.mock('@/features/editor/status-bar', () => ({ StatusBar: () => null }));
 
 beforeAll(() => initI18n('en'));
 afterEach(cleanup);
@@ -176,8 +176,8 @@ describe('the contracts view while a reversal waits for the contracts (SSD-753)'
 
   it('"Undo" of the announcement does nothing while the reversal waits, and works after', async () => {
     // the real feature, past the mock of this file, the way the app takes it
-    vi.doUnmock('../../contracts');
-    const { ContractsScreen } = await import('../../contracts');
+    vi.doUnmock('@/features/contracts');
+    const { ContractsScreen } = await import('@/features/contracts');
     const store = storeWithContract();
     let held = true;
 

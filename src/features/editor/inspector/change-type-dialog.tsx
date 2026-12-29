@@ -1,7 +1,7 @@
-import type { ChangeTypeDialogProps } from '../../../common/types/features/editor/change-type-dialog';
-import { useTranslation } from '../../../i18n';
-import { Button } from '../../../ui/components/button';
-import { Dialog } from '../../../ui/components/dialog';
+import type { ChangeTypeDialogProps } from '@/common/types/features/editor/change-type-dialog';
+import { useTranslation } from '@/i18n';
+import { Button } from '@/ui/components/button';
+import { Dialog } from '@/ui/components/dialog';
 import { describeTypeChange } from './type-change-text';
 
 export function ChangeTypeDialog(props: ChangeTypeDialogProps) {

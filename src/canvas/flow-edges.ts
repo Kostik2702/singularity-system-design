@@ -9,15 +9,15 @@ import type {
   SchemaEdgeData,
   SchemaFlowEdge,
   EdgeAttributes,
-} from '../common/types/canvas/flow-edges';
-import type { FacingSides } from '../common/types/canvas/geometry';
-import type { Point } from '../common/types/canvas/point';
-import type { SpokenNames } from '../common/types/canvas/spoken-names';
-import type { SchemaEdge, SchemaFile } from '../common/types/model/schema/schema';
-import { EDGE_LINE } from '../common/constants/model/edge-line';
-import { EDGE_ARROWS } from '../common/constants/model/edge-arrows';
-import { edgeWaypoints, samePoints } from '../model';
-import { getEdgeType } from '../model/registry';
+} from '@/common/types/canvas/flow-edges';
+import type { FacingSides } from '@/common/types/canvas/geometry';
+import type { Point } from '@/common/types/canvas/point';
+import type { SpokenNames } from '@/common/types/canvas/spoken-names';
+import type { SchemaEdge, SchemaFile } from '@/common/types/model/schema/schema';
+import { EDGE_LINE } from '@/common/constants/model/edge-line';
+import { EDGE_ARROWS } from '@/common/constants/model/edge-arrows';
+import { edgeWaypoints, samePoints } from '@/model';
+import { getEdgeType } from '@/model/registry';
 import { edgeColor, edgeLabel } from './edge-style';
 import { NO_DRAG, layoutPosition, nearestSides } from './geometry';
 import { EDGE_DASH, EDGE_STROKE, EDGE_STROKE_SELECTED } from './metrics';

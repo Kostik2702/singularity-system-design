@@ -1,20 +1,25 @@
 import { useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react';
-import type { AnnouncementAction } from '../../../common/types/features/contracts/announcer';
+import type { AnnouncementAction } from '@/common/types/features/contracts/announcer';
 import type {
   ContractSelectionPlaces,
   ContractsRetryOrigin,
   ContractsScreenContext,
   ContractsViewFocus,
-} from '../../../common/types/features/contracts/contracts-screen';
-import type { FocusTarget } from '../../../common/types/features/contracts/focus';
-import type { ContractsPhaseKind } from '../../../common/types/features/contracts/slice';
-import { CONTRACTS_PHASE } from '../../../common/constants/editor/contracts-phase';
-import { FOCUS_TARGET } from '../../../common/constants/features/focus-target';
-import { CONTRACTS_LEVEL } from '../../../common/constants/features/contracts-level';
-import { KEYBOARD_KEY } from '../../../common/constants/shared/keyboard-key';
-import { DOM_EVENT } from '../../../common/constants/shared/dom-event';
-import { backTarget, escapeBelongsElsewhere, findTarget, returnToList } from '../focus';
-import { useLostFocus } from '../status-line';
+} from '@/common/types/features/contracts/contracts-screen';
+import type { FocusTarget } from '@/common/types/features/contracts/focus';
+import type { ContractsPhaseKind } from '@/common/types/features/contracts/slice';
+import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
+import { FOCUS_TARGET } from '@/common/constants/features/focus-target';
+import { CONTRACTS_LEVEL } from '@/common/constants/features/contracts-level';
+import { KEYBOARD_KEY } from '@/common/constants/shared/keyboard-key';
+import { DOM_EVENT } from '@/common/constants/shared/dom-event';
+import {
+  backTarget,
+  escapeBelongsElsewhere,
+  findTarget,
+  returnToList,
+} from '@/features/contracts/focus';
+import { useLostFocus } from '@/features/contracts/status-line';
 
 /** Куда встаёт фокус, когда вид открылся. */
 function initialFocus(phase: ContractsPhaseKind): FocusTarget {

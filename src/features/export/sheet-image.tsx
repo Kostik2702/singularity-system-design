@@ -2,18 +2,18 @@ import { useState } from 'react';
 import type { ReactElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { Canvas, sheetBounds } from '../../canvas';
-import type { SheetRect } from '../../common/types/canvas/geometry';
-import type { SheetJob, SheetRenderer } from '../../common/types/features/export/export-files';
+import { Canvas, sheetBounds } from '@/canvas';
+import type { SheetRect } from '@/common/types/canvas/geometry';
+import type { SheetJob, SheetRenderer } from '@/common/types/features/export/export-files';
 import type {
   SheetPaneSize,
   SheetFrame,
   ExportSheetProps,
-} from '../../common/types/features/export/sheet-image';
-import { createEditorStore, EditorProvider } from '../../editor';
-import { exportElementToPng, exportElementToSvg } from '../../export/image';
-import { i18n, I18nextProvider } from '../../i18n';
-import { STAMP_INSET, STAMP_WIDTH, TitleBlock } from '../sheet-stamp';
+} from '@/common/types/features/export/sheet-image';
+import { createEditorStore, EditorProvider } from '@/editor';
+import { exportElementToPng, exportElementToSvg } from '@/export/image';
+import { i18n, I18nextProvider } from '@/i18n';
+import { STAMP_INSET, STAMP_WIDTH, TitleBlock } from '@/features/sheet-stamp';
 
 // Space around the nodes, in px of the picture (multiples of the 4 px design step).
 const MARGIN = 48;

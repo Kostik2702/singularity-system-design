@@ -1,4 +1,4 @@
-import type { LINKED_COMMAND } from '../../constants/editor/linked-command';
+import type { LINKED_COMMAND } from '@/common/constants/editor/linked-command';
 import type { ContractCommand } from './contract-commands';
 import type { MergePolicy } from './history';
 import type { SchemaCommand } from './schema-commands';

@@ -1,8 +1,8 @@
 import { beforeAll, expect, it } from 'vitest';
-import type { Project } from '../../common/types/storage/project';
-import { initI18n } from '../../i18n';
-import { MemoryStorage } from '../../storage/adapters/memory/memory-storage';
-import { contractsFileOf, createProject, createSchema } from '../../storage/projects';
+import type { Project } from '@/common/types/storage/project';
+import { initI18n } from '@/i18n';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { contractsFileOf, createProject, createSchema } from '@/storage/projects';
 import { ExportError, runExport } from './export-files';
 
 beforeAll(() => initI18n('en'));

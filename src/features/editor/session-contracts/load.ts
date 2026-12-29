@@ -1,16 +1,16 @@
-import type { ContractsLoadResult } from '../../../common/types/editor/store';
-import type { SessionContractsContext } from '../../../common/types/features/editor/session-contracts-context';
-import type { ContractsFile } from '../../../common/types/model/contracts/contracts-file';
-import type { ContractsLoad } from '../../../common/types/storage/contracts';
-import type { Project, ProjectResult } from '../../../common/types/storage/project';
-import { CONTRACTS_PHASE } from '../../../common/constants/editor/contracts-phase';
-import { CONTRACTS_OWNERSHIP } from '../../../common/constants/storage/contracts-ownership';
-import { PROJECT_ERROR } from '../../../common/constants/storage/project-error';
-import { CONTRACTS_LOAD_RESULT } from '../../../common/constants/editor/contracts-load-result';
-import { CONTRACTS_READ_FAILURE } from '../../../common/constants/editor/contracts-read-failure';
-import { contractCount, holdsOrphans } from '../../../model/contracts/light';
-import { loadContracts } from '../../../storage/projects';
-import { contractsBlockOf } from '../screen/errors';
+import type { ContractsLoadResult } from '@/common/types/editor/store';
+import type { SessionContractsContext } from '@/common/types/features/editor/session-contracts-context';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { ContractsLoad } from '@/common/types/storage/contracts';
+import type { Project, ProjectResult } from '@/common/types/storage/project';
+import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
+import { CONTRACTS_OWNERSHIP } from '@/common/constants/storage/contracts-ownership';
+import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
+import { CONTRACTS_LOAD_RESULT } from '@/common/constants/editor/contracts-load-result';
+import { CONTRACTS_READ_FAILURE } from '@/common/constants/editor/contracts-read-failure';
+import { contractCount, holdsOrphans } from '@/model/contracts/light';
+import { loadContracts } from '@/storage/projects';
+import { contractsBlockOf } from '@/features/editor/screen/errors';
 import { fileOf, noteFileText, oursAt, pathOf } from './on-disk';
 
 /** The `withText` of `loadContracts`: the answer `ours` carries the text of the file. */

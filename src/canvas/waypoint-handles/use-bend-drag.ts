@@ -1,14 +1,14 @@
 import { useReactFlow } from '@xyflow/react';
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import type { Point } from '../../common/types/canvas/point';
+import type { Point } from '@/common/types/canvas/point';
 import type {
   BendDragContext,
   SheetWatch,
   WaypointDrag,
   WaypointHandlesProps,
-} from '../../common/types/canvas/waypoint-handles';
-import { samePoints } from '../../model';
-import { holdBendDrag } from '../bend-drag';
+} from '@/common/types/canvas/waypoint-handles';
+import { samePoints } from '@/model';
+import { holdBendDrag } from '@/canvas/bend-drag';
 import { endDrag } from './drag-handlers';
 
 /** The drag of a bend of one edge: its state, what ends it from outside, and what its handlers read. */

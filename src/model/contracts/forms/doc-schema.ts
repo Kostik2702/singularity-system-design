@@ -1,5 +1,5 @@
 import * as z from 'zod/mini';
-import { CONTRACTS_FORMAT_VERSION } from '../file';
+import { CONTRACTS_FORMAT_VERSION } from '@/model/contracts/file';
 import { AsyncContractSchema } from './async';
 import { DataContractSchema } from './data';
 import { GenericContractSchema } from './generic';

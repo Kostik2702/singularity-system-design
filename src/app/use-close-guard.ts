@@ -1,9 +1,9 @@
 import { useEffect, useMemo } from 'react';
-import type { CloseGuard } from '../common/types/app/close-guard';
-import type { Platform } from '../common/types/app/platform';
-import type { SettingsStore } from '../common/types/app/settings-store';
-import type { UnsavedWorkRegistry } from '../common/types/app/unsaved-work-registry';
-import { DOM_EVENT } from '../common/constants/shared/dom-event';
+import type { CloseGuard } from '@/common/types/app/close-guard';
+import type { Platform } from '@/common/types/app/platform';
+import type { SettingsStore } from '@/common/types/app/settings-store';
+import type { UnsavedWorkRegistry } from '@/common/types/app/unsaved-work-registry';
+import { DOM_EVENT } from '@/common/constants/shared/dom-event';
 import { createCloseGuard } from './close-guard';
 
 /**

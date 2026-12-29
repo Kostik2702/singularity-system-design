@@ -1,9 +1,9 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { EditorSelection } from '../../../common/types/editor/editor-selection';
-import type { SchemaFile } from '../../../common/types/model/schema/schema';
-import { initI18n } from '../../../i18n';
+import type { EditorSelection } from '@/common/types/editor/editor-selection';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import { initI18n } from '@/i18n';
 import { Inspector } from './inspector';
 
 // Radix Select uses these, jsdom does not have them.

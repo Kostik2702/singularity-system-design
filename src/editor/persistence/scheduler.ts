@@ -3,7 +3,7 @@ import type {
   SaveScheduler,
   SaveSchedulerContext,
   ScheduledWriteEnd,
-} from '../../common/types/editor/scheduler';
+} from '@/common/types/editor/scheduler';
 
 export function createScheduler(options: SaveSchedulerOptions): SaveScheduler {
   const context = createSchedulerContext(options);

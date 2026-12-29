@@ -1,6 +1,6 @@
-import type { SheetRect } from '../common/types/canvas/geometry';
-import type { NodeCornerAt, NodePlacing } from '../common/types/canvas/keep-clear';
-import type { Point } from '../common/types/canvas/point';
+import type { SheetRect } from '@/common/types/canvas/geometry';
+import type { NodeCornerAt, NodePlacing } from '@/common/types/canvas/keep-clear';
+import type { Point } from '@/common/types/canvas/point';
 import { nodeCornerAt } from './geometry';
 import { NODE_WIDTH, SHEET_LAST, SNAP_STEP } from './metrics';
 import { nodeHeight } from './node-look';

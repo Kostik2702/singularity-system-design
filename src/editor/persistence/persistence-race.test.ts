@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EditorStore } from '../../common/types/editor/store';
-import type { SchemaFile } from '../../common/types/model/schema/schema';
-import { blankSchema } from '../../model/fixtures';
-import { createEditorStore } from '../core/store';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import { blankSchema } from '@/model/fixtures';
+import { createEditorStore } from '@/editor/core/store';
 import { createPersistence } from './persistence';
 
 /**

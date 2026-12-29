@@ -1,7 +1,7 @@
 import type { ChangeEvent } from 'react';
-import type { InspectorAreaFieldProps } from '../../../../common/types/features/editor/inspector-fields';
-import { Textarea } from '../../../../ui/components/textarea';
-import { useBlurOnOverlayOpen, useOverlayOpen } from '../use-overlay-open';
+import type { InspectorAreaFieldProps } from '@/common/types/features/editor/inspector-fields';
+import { Textarea } from '@/ui/components/textarea';
+import { useBlurOnOverlayOpen, useOverlayOpen } from '@/features/editor/inspector/use-overlay-open';
 import { useDraft } from './use-draft';
 
 export function AreaField({ label, value, onCommit, testId }: InspectorAreaFieldProps) {

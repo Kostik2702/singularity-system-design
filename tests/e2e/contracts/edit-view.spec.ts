@@ -1,7 +1,7 @@
 // SSD-478 CT-T5, группа «правка»: S-04.*, S-05.*, S-06…S-11 (формы), S-12 (очередь), S-21, S-22 (автосохранение включено по умолчанию:
 // результат читается из файла контрактов в хранилище, а не из внутренностей компонентов).
 import { expect, test, type Page } from '@playwright/test';
-import { tid } from '../editor/support';
+import { tid } from '@tests/e2e/editor/support';
 import {
   AUTH_WORLD,
   TYPES_WORLD,

@@ -1,5 +1,5 @@
+import type { Viewport } from '@/common/types/canvas/canvas-api';
 import type { SheetJob } from './export-files';
-import type { Viewport } from '../../canvas/canvas-api';
 
 export interface SheetPaneSize {
   width: number;

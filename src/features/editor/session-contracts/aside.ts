@@ -1,6 +1,6 @@
-import type { AsideCopy, MadeCopy } from '../../../common/types/features/editor/session-contracts';
-import type { SessionContractsContext } from '../../../common/types/features/editor/session-contracts-context';
-import { CONTRACTS_ASIDE_CAUSE } from '../../../common/constants/features/contracts-aside-cause';
+import type { AsideCopy, MadeCopy } from '@/common/types/features/editor/session-contracts';
+import type { SessionContractsContext } from '@/common/types/features/editor/session-contracts-context';
+import { CONTRACTS_ASIDE_CAUSE } from '@/common/constants/features/contracts-aside-cause';
 
 /** The copy of a call that failed before C was written: it waits for the call that passes. */
 export function keepForLater(context: SessionContractsContext, made: MadeCopy | undefined): void {

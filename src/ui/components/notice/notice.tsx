@@ -1,14 +1,14 @@
-import type { IconName } from '../../../common/types/ui/icon';
+import type { IconName } from '@/common/types/ui/icon';
 import type {
   NoticeTone,
   NoticeProps,
   NoticeBarClasses,
   NoticePanelClasses,
-} from '../../../common/types/ui/notice';
-import { IconButton } from '../icon-button';
-import { CONTROL_SIZE_PX } from '../icon-button/size';
-import { Icon } from '../icon';
-import { cx } from '../styles';
+} from '@/common/types/ui/notice';
+import { IconButton } from '@/ui/components/icon-button';
+import { CONTROL_SIZE_PX } from '@/ui/components/icon-button/size';
+import { Icon } from '@/ui/components/icon';
+import { cx } from '@/ui/components/styles';
 
 const DISMISS_PX = CONTROL_SIZE_PX.xs;
 

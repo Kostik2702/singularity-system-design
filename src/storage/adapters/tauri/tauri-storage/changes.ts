@@ -1,9 +1,9 @@
 import { mkdir as fsMkdir } from '@tauri-apps/plugin-fs';
-import type { KeyedTaskQueue } from '../../../../common/types/storage/encode-sliced';
-import { STORAGE_ERROR } from '../../../../common/constants/storage/storage-error';
-import { STORAGE_ENTRY_KIND } from '../../../../common/constants/storage/storage-entry-kind';
-import { StorageError } from '../../../errors';
-import { SLICED_ABOVE_CHARS, encodeTextSliced } from '../../encode-sliced';
+import type { KeyedTaskQueue } from '@/common/types/storage/encode-sliced';
+import { STORAGE_ERROR } from '@/common/constants/storage/storage-error';
+import { STORAGE_ENTRY_KIND } from '@/common/constants/storage/storage-entry-kind';
+import { StorageError } from '@/storage/errors';
+import { SLICED_ABOVE_CHARS, encodeTextSliced } from '@/storage/adapters/encode-sliced';
 import { atomicWrite, removeEmptyEntry, removeEntry } from './commands';
 import { kindOf, nearestAncestorKind, wrapIo } from './probe';
 import { afterChanges, queueChange } from './path-order';

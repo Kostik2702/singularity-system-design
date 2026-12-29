@@ -3,7 +3,7 @@ import type {
   ContractPartStep,
   IdentifiedPart,
   PartWithStep,
-} from '../../common/types/model/contracts/contract-path';
+} from '@/common/types/model/contracts/contract-path';
 
 /** The address of every part, by the ids of the list in its order. */
 export function partAddresses(ids: readonly string[]): ContractPartAddress[] {

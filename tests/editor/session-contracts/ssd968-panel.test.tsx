@@ -3,10 +3,10 @@
 // those of the requirement (`ssd968-texts.ts`).
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { ContractsBlock } from '../../../src/common/types/editor/store';
-import type { Translate } from '../../../src/common/types/features/contracts/translate';
-import { BlockedPanel } from '../../../src/features/contracts/blocked-panel';
-import { ensureContractsNamespace, i18n, initI18n, setLanguage } from '../../../src/i18n';
+import type { ContractsBlock } from '@/common/types/editor/store';
+import type { Translate } from '@/common/types/features/contracts/translate';
+import { BlockedPanel } from '@/features/contracts/blocked-panel';
+import { ensureContractsNamespace, i18n, initI18n, setLanguage } from '@/i18n';
 import { LANGS, say } from './ssd968-texts';
 
 beforeAll(async () => {

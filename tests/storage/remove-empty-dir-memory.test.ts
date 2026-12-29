@@ -1,8 +1,8 @@
 // removeEmptyDir on memory (SSD-412, from the acceptance of SSD-411): the emptiness is checked and the folder
 // removed in one step, so a file written into the folder is never lost; the root is not removable.
 import { describe, expect, it } from 'vitest';
-import { MemoryStorage } from '../../src/storage/adapters/memory/memory-storage';
-import { codeOf } from '../../src/storage/testing/results';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { codeOf } from '@/storage/testing/results';
 
 describe('memory: removeEmptyDir against a write into the folder', () => {
   it('the write first: removeEmptyDir is not_empty and the file stays', async () => {

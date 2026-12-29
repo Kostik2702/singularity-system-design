@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { expect, test, type Page } from '@playwright/test';
-import { editor } from '../../fixtures/contracts/two-files';
-import { clickEdge, enterContracts, fileText } from '../contracts/support/world';
+import { editor } from '@tests/fixtures/contracts/two-files';
+import { clickEdge, enterContracts, fileText } from '@tests/e2e/contracts/support/world';
 import { centre, dialogs, field, openName, pause, start, X, Y } from './gesture-support';
 import {
   alerts,

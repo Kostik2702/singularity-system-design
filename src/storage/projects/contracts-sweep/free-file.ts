@@ -1,9 +1,9 @@
-import type { FreeFileQuery, FreeSchemaFile } from '../../../common/types/storage/contracts-sweep';
-import type { ProjectResult } from '../../../common/types/storage/project';
-import type { ProjectPlace } from '../../../common/types/storage/project-place';
-import { SCHEMA_OWNER } from '../../../common/constants/storage/schema-owner';
-import { attempt, ok } from '../result';
-import { SCHEMAS_DIR } from '../schema-path';
+import type { FreeFileQuery, FreeSchemaFile } from '@/common/types/storage/contracts-sweep';
+import type { ProjectResult } from '@/common/types/storage/project';
+import type { ProjectPlace } from '@/common/types/storage/project-place';
+import { SCHEMA_OWNER } from '@/common/constants/storage/schema-owner';
+import { attempt, ok } from '@/storage/projects/result';
+import { SCHEMAS_DIR } from '@/storage/projects/schema-path';
 import { heldBySchema, stemsNotHeld } from './held-names';
 import { CONTRACTS_SUFFIX, SCHEMA_EXTENSION, contractsFileOf, pathKey, stemOf } from './names';
 import { contractsLeaveName, ownerOfCandidate } from './owners';

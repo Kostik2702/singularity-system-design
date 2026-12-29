@@ -3,15 +3,15 @@
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { sampleSchema } from '../../src/canvas/fixtures';
-import { mountSheet, stubSheetDom } from '../../src/canvas/fixtures-dom';
-import type { EditorStore } from '../../src/common/types/editor/store';
-import type { ContractsFile } from '../../src/common/types/model/contracts/contracts-file';
-import type { SchemaFile } from '../../src/common/types/model/schema/schema';
-import type { EditorCommand } from '../../src/common/types/editor/editor-command';
-import { createEditorStore } from '../../src/editor';
-import { mergePolicy } from '../../src/editor/core/commands';
-import { initI18n } from '../../src/i18n';
+import { sampleSchema } from '@/canvas/fixtures';
+import { mountSheet, stubSheetDom } from '@/canvas/fixtures-dom';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { EditorCommand } from '@/common/types/editor/editor-command';
+import { createEditorStore } from '@/editor';
+import { mergePolicy } from '@/editor/core/commands';
+import { initI18n } from '@/i18n';
 
 beforeAll(() => {
   initI18n('en');

@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
-import type { UnsavedWork } from '../common/types/features/app-context/app-context';
-import { deferred, drain } from '../features/app-context/test-support';
+import type { UnsavedWork } from '@/common/types/features/app-context/app-context';
+import { deferred, drain } from '@/features/app-context/test-support';
 import { createCloseGuard } from './close-guard';
 
 /** Work with nothing unsaved, whose writes end when `flush` says so. */

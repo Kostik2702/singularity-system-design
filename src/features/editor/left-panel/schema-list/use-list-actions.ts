@@ -1,10 +1,7 @@
-import type {
-  ListActions,
-  ListActionsOptions,
-} from '../../../../common/types/features/editor/list-actions';
-import type { HeldSchemaRow } from '../../../../common/types/features/editor/schema-list';
-import type { ProjectSchemaEntry } from '../../../../common/types/model/schema/project-file';
-import { somethingBegun } from '../../screen/project-session';
+import type { ListActions, ListActionsOptions } from '@/common/types/features/editor/list-actions';
+import type { HeldSchemaRow } from '@/common/types/features/editor/schema-list';
+import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
+import { somethingBegun } from '@/features/editor/screen/project-session';
 import { deleteSchema } from './delete-schema';
 
 export function useListActions(options: ListActionsOptions): ListActions {

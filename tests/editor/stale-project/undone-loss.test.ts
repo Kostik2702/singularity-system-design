@@ -3,7 +3,7 @@
 // undone meanwhile. The session over a storage with a journal; what is on the disk is read past the application, and the
 // expectations come from the scenarios of the ticket.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { namesake, part } from '../../storage/stale-project/support';
+import { namesake, part } from '@tests/storage/stale-project/support';
 import {
   LOSSES,
   X,

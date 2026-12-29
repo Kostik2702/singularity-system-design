@@ -1,20 +1,20 @@
-import type { ContractPath } from '../../common/types/model/contracts/contract-path';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import type { ContractPath } from '@/common/types/model/contracts/contract-path';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type {
   ContractsDraft,
   FoundPart,
   FoundPathWalk,
   MissingPathWalk,
   SetContractValueArgs,
-} from '../../common/types/model/contracts/operations';
-import type { SchemaGraph } from '../../common/types/model/contracts/selection';
+} from '@/common/types/model/contracts/operations';
+import type { SchemaGraph } from '@/common/types/model/contracts/selection';
 import type {
   ContractKeyPlace,
   ContractValueChange,
-} from '../../common/types/model/contracts/value-change';
-import type { RawRecord } from '../../common/types/shared/raw-record';
-import { isRawRecord } from '../raw-record';
-import { REQUIREMENT } from '../../common/constants/model/requirement';
+} from '@/common/types/model/contracts/value-change';
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import { isRawRecord } from '@/model/raw-record';
+import { REQUIREMENT } from '@/common/constants/model/requirement';
 import { affectedRoots, assertEdge, clone, findContract, plain, write } from './ops-lookup';
 import { assertRootPath, FORBIDDEN_KEYS, indexPath, invalidPath, walk } from './ops-path';
 import { requirementOf } from './required';

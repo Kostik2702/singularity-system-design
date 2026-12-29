@@ -1,7 +1,7 @@
-import { EDGE_END } from '../../../common/constants/model/edge-end';
-import { useEditCommands, useEditSelect } from '../edit-context';
-import { AreaField, TextField } from '../edit-fields';
-import { rolesOf } from '../roles';
+import { EDGE_END } from '@/common/constants/model/edge-end';
+import { useEditCommands, useEditSelect } from '@/features/contracts/edit-context';
+import { AreaField, TextField } from '@/features/contracts/edit-fields';
+import { rolesOf } from '@/features/contracts/roles';
 
 export function CommonFields() {
   const nodes = useEditSelect((data) => {

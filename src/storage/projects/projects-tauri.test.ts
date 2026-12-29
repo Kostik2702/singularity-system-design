@@ -1,15 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { StorageAdapter } from '../../common/types/storage/adapter';
-import type { Project } from '../../common/types/storage/project';
-import { isTempFileName } from '../adapters/temp-file-name';
-import { fake, fsModule, ipc } from '../adapters/tauri/fake-plugin-fs';
-import { createTauriStorage } from '../adapters/tauri';
-import { unwrap } from '../testing/results';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { Project } from '@/common/types/storage/project';
+import { isTempFileName } from '@/storage/adapters/temp-file-name';
+import { fake, fsModule, ipc } from '@/storage/adapters/tauri/fake-plugin-fs';
+import { createTauriStorage } from '@/storage/adapters/tauri';
+import { unwrap } from '@/storage/testing/results';
 import { createProject, createSchema, listProjects, openProject } from './index';
 
 vi.mock(
   '@tauri-apps/plugin-fs',
-  async () => (await import('../adapters/tauri/fake-plugin-fs')).fsModule,
+  async () => (await import('@/storage/adapters/tauri/fake-plugin-fs')).fsModule,
 );
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
 

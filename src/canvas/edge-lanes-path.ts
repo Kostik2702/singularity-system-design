@@ -1,6 +1,6 @@
-import type { EdgeLane, EdgeLanePath } from '../common/types/canvas/edge-lanes';
-import type { OrthogonalPath, PathAnchor } from '../common/types/canvas/edge-path';
-import type { Point } from '../common/types/canvas/point';
+import type { EdgeLane, EdgeLanePath } from '@/common/types/canvas/edge-lanes';
+import type { OrthogonalPath, PathAnchor } from '@/common/types/canvas/edge-path';
+import type { Point } from '@/common/types/canvas/point';
 import { middle, parallelPath } from './edge-path';
 import { NODE_HEIGHT, SNAP_STEP, SPACING_STEP } from './metrics';
 import { smoothStepCorners } from './xyflow-adapter';

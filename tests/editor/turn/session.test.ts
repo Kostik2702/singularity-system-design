@@ -2,7 +2,7 @@
 // goes last and the latest one counts (S-8), the question in the middle of the queue (S-9), what stays as it was (S-15).
 // The mouse, the keys and the window of the export: tests/e2e/save/turn.spec.ts.
 import { describe, expect, it } from 'vitest';
-import { somethingBegun } from '../../../src/features/editor/screen/project-session';
+import { somethingBegun } from '@/features/editor/screen/project-session';
 import { arrive, calm, DIR, four, type Four } from './support';
 
 const spoil = (w: Four, id: string) =>

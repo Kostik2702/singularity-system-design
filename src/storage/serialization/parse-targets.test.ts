@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 // The real constants are not changed; only this file sees the substituted values.
 const targets: Array<number | undefined> = [];
 
-vi.mock('../migrations', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../migrations')>();
+vi.mock('@/storage/migrations', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/storage/migrations')>();
 
   return {
     ...original,

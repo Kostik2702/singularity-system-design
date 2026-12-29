@@ -1,4 +1,4 @@
-import type { EditorRightColumnProps } from '../../../../common/types/features/editor/editor-layout';
+import type { EditorRightColumnProps } from '@/common/types/features/editor/editor-layout';
 
 export function RightColumn({ rightInert, children }: EditorRightColumnProps) {
   return (

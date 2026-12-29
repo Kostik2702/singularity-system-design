@@ -1,4 +1,4 @@
-import type { SchemaFile } from '../model/schema/schema';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
 import type { StorageAdapter, StorageEntry } from './adapter';
 import type { ClockOptions, Project } from './project';
 

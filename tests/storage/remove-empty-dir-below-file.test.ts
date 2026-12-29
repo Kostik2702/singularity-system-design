@@ -6,8 +6,8 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { MemoryStorage } from '../../src/storage/adapters/memory/memory-storage';
-import { codeOf } from '../../src/storage/testing/results';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { codeOf } from '@/storage/testing/results';
 import { NodeFsAdapter } from './node-fs-adapter';
 
 const roots: string[] = [];

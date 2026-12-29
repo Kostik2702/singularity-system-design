@@ -1,10 +1,10 @@
-import type { ContractFormKey } from '../../common/types/model/contracts/contract';
-import type { ContractPath } from '../../common/types/model/contracts/contract-path';
-import type { ContractFormRules } from '../../common/types/editor/contract-values';
-import { CONTRACT_VALUE_KIND } from '../../common/constants/editor/contract-value-kind';
-import { MODEL_OP_ERROR } from '../../common/constants/model/model-op-error';
-import { ModelError } from '../../model/ops';
-import { CONTRACT_FORM_WRITE_KEYS } from '../../model/contracts/light';
+import type { ContractFormKey } from '@/common/types/model/contracts/contract';
+import type { ContractPath } from '@/common/types/model/contracts/contract-path';
+import type { ContractFormRules } from '@/common/types/editor/contract-values';
+import { CONTRACT_VALUE_KIND } from '@/common/constants/editor/contract-value-kind';
+import { MODEL_OP_ERROR } from '@/common/constants/model/model-op-error';
+import { ModelError } from '@/model/ops';
+import { CONTRACT_FORM_WRITE_KEYS } from '@/model/contracts/light';
 import { contentAt, fits } from './contract-value-forms';
 import { assertJson, isPlainObject } from './contract-value-json';
 import { valueKindOf } from './contract-value-kinds';

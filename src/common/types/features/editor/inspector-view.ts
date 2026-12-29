@@ -1,6 +1,6 @@
-import type { EditorSelection } from '../../editor/editor-selection';
-import type { ContractEntry, ChainContractEntry } from '../../model/contracts/selection';
-import type { SchemaFile } from '../../model/schema/schema';
+import type { EditorSelection } from '@/common/types/editor/editor-selection';
+import type { ContractEntry, ChainContractEntry } from '@/common/types/model/contracts/selection';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
 
 /**
  * The part of the schema the inspector reads: nodes and edges, and of the layout only whether the

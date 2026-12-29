@@ -1,14 +1,14 @@
-import { LINKED_COMMAND } from '../../../../common/constants/editor/linked-command';
-import { CONTRACTS_PHASE } from '../../../../common/constants/editor/contracts-phase';
-import { CONTRACTS_READ_FAILURE } from '../../../../common/constants/editor/contracts-read-failure';
-import { MODEL_OP_ERROR } from '../../../../common/constants/model/model-op-error';
-import { NOTICE_KIND } from '../../../../common/constants/features/notice-kind';
-import type { ContractsPhase, EditorState } from '../../../../common/types/editor/store';
-import type { ReversalEnd } from '../../../../common/types/features/editor/project-session';
-import type { EditorNotice } from '../../../../common/types/features/editor/screen-notices';
-import type { ReverseEdgeContext } from '../../../../common/types/features/editor/session-commands';
-import { duplicateOfEdge } from '../../../../canvas';
-import { ModelError } from '../../../../model/ops';
+import { LINKED_COMMAND } from '@/common/constants/editor/linked-command';
+import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
+import { CONTRACTS_READ_FAILURE } from '@/common/constants/editor/contracts-read-failure';
+import { MODEL_OP_ERROR } from '@/common/constants/model/model-op-error';
+import { NOTICE_KIND } from '@/common/constants/features/notice-kind';
+import type { ContractsPhase, EditorState } from '@/common/types/editor/store';
+import type { ReversalEnd } from '@/common/types/features/editor/project-session';
+import type { EditorNotice } from '@/common/types/features/editor/screen-notices';
+import type { ReverseEdgeContext } from '@/common/types/features/editor/session-commands';
+import { duplicateOfEdge } from '@/canvas';
+import { ModelError } from '@/model/ops';
 
 /** Why the reversal of the edge `id` did not happen, as a notice; null when it did. A refusal changes nothing. */
 function reversalRefusal(

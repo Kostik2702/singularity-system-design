@@ -4,11 +4,11 @@ import {
   makePlatform,
   SETTINGS_DIR,
   SETTINGS_PATH,
-} from '../features/app-context/test-support';
-import { MemoryStorage } from '../storage/adapters/memory/memory-storage';
-import { StorageError } from '../storage/errors';
-import { DEFAULT_SETTINGS, saveSettings } from '../storage/settings';
-import { ScriptedStorage } from '../storage/testing/scripted-storage';
+} from '@/features/app-context/test-support';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { StorageError } from '@/storage/errors';
+import { DEFAULT_SETTINGS, saveSettings } from '@/storage/settings';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { boot } from './boot';
 
 /** The storage fails `mkdir` for the listed folders, as a disk that refuses to create them would. */

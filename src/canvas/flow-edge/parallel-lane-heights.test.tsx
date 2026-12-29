@@ -1,11 +1,11 @@
 import { act, cleanup, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import type { EditorStore } from '../../common/types/editor/store';
-import type { SchemaEdge } from '../../common/types/model/schema/schema';
-import { createEditorStore } from '../../editor';
-import { initI18n } from '../../i18n';
-import { blankSchema } from '../../model/fixtures';
-import { mountSheet, SHEET_HEIGHT, stubSheetDom } from '../fixtures-dom';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { SchemaEdge } from '@/common/types/model/schema/schema';
+import { createEditorStore } from '@/editor';
+import { initI18n } from '@/i18n';
+import { blankSchema } from '@/model/fixtures';
+import { mountSheet, SHEET_HEIGHT, stubSheetDom } from '@/canvas/fixtures-dom';
 
 type Ends = Pick<SchemaEdge, 'type' | 'from' | 'to'>;
 

@@ -4,8 +4,8 @@ import type {
   AnnouncementAction,
   AnnouncementContent,
   Announcer,
-} from '../../common/types/features/contracts/announcer';
-import { useTranslation } from '../../i18n';
+} from '@/common/types/features/contracts/announcer';
+import { useTranslation } from '@/i18n';
 
 /** Срок объявления с действием: как у «Контракт удалён» (ux.md §2.5, решение SSD-532). */
 export const ANNOUNCE_ACTION_MS = 6000;

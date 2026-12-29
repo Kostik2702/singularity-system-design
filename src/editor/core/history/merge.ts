@@ -5,8 +5,8 @@ import type {
   HistoryState,
   MergePolicy,
   StampedHistoryChange,
-} from '../../../common/types/editor/history';
-import { DOC_PART } from '../../../common/constants/model/doc-part';
+} from '@/common/types/editor/history';
+import { DOC_PART } from '@/common/constants/model/doc-part';
 import { PARTS } from './stamps';
 
 /** The step the change joins, or null when it starts a step of its own. */

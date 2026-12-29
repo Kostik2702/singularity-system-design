@@ -1,8 +1,8 @@
 import * as RadixSelect from '@radix-ui/react-select';
 import { useId } from 'react';
-import type { SelectProps } from '../../../common/types/ui/select';
-import { Icon } from '../icon';
-import { cx, labelledRowClass } from '../styles';
+import type { SelectProps } from '@/common/types/ui/select';
+import { Icon } from '@/ui/components/icon';
+import { cx, labelledRowClass } from '@/ui/components/styles';
 
 /**
  * Остальные атрибуты (id, disabled, aria-*, data-*, ref, className) попадают на кнопку-триггер.

@@ -2,7 +2,15 @@
 // SSD-877 (tester), scenarios S-1, S-6 to S-10 and S-17 to S-19: Y took the file of X, and no free name could be looked
 // for. One save puts X with its contracts under the name of its id; the files of others stay byte for byte.
 import { describe, expect, it } from 'vitest';
-import { X, Z, namesake, part, schemaOf, text, without } from '../../storage/stale-project/support';
+import {
+  X,
+  Z,
+  namesake,
+  part,
+  schemaOf,
+  text,
+  without,
+} from '@tests/storage/stale-project/support';
 import { edited, until } from './stage';
 import type { Stage } from './stage';
 import { MANIFEST, OF_Z, allWrites, docOf } from './move';

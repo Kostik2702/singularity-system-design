@@ -3,12 +3,12 @@ import type {
   ContractsBlock,
   ContractsCorruptReason,
   CorruptContractsBlock,
-} from '../../../common/types/editor/store';
-import type { BlockedTexts } from '../../../common/types/features/contracts/blocked-panel';
-import type { Translate } from '../../../common/types/features/contracts/translate';
-import { CONTRACTS_CORRUPT_REASON } from '../../../common/constants/editor/contracts-corrupt-reason';
-import { CONTRACTS_READ_FAILURE } from '../../../common/constants/editor/contracts-read-failure';
-import { DOC_PART } from '../../../common/constants/model/doc-part';
+} from '@/common/types/editor/store';
+import type { BlockedTexts } from '@/common/types/features/contracts/blocked-panel';
+import type { Translate } from '@/common/types/features/contracts/translate';
+import { CONTRACTS_CORRUPT_REASON } from '@/common/constants/editor/contracts-corrupt-reason';
+import { CONTRACTS_READ_FAILURE } from '@/common/constants/editor/contracts-read-failure';
+import { DOC_PART } from '@/common/constants/model/doc-part';
 import { PATH_SENTINEL } from './with-path';
 
 /** Переведённая причина повреждения; без причины - undefined. Корень файла - текст без скобок. */

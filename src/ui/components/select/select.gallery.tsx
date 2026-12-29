@@ -1,5 +1,5 @@
-import type { GalleryDefinition } from '../../../common/types/ui/gallery';
-import type { SelectOption } from '../../../common/types/ui/select';
+import type { GalleryDefinition } from '@/common/types/ui/gallery';
+import type { SelectOption } from '@/common/types/ui/select';
 import { Select } from './select';
 
 const options: SelectOption[] = [

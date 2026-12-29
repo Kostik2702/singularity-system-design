@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
-import type { EdgeLabelHeights } from '../../common/types/canvas/edge-label-sizes';
-import type { LabelSize } from '../../common/types/canvas/flow-edge';
+import type { EdgeLabelHeights } from '@/common/types/canvas/edge-label-sizes';
+import type { LabelSize } from '@/common/types/canvas/flow-edge';
 
 /** The size of the box of an edge's name, to keep the ghosts of bends from standing under it. */
 export function useLabelSize(heights: EdgeLabelHeights, id: string) {

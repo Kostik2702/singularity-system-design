@@ -1,7 +1,7 @@
-import type { StorageAdapter, StorageEntry } from '../../common/types/storage/adapter';
-import { STORAGE_OP } from '../../common/constants/storage/storage-op';
-import { STORAGE_ERROR } from '../../common/constants/storage/storage-error';
-import { StorageError } from '../errors';
+import type { StorageAdapter, StorageEntry } from '@/common/types/storage/adapter';
+import { STORAGE_OP } from '@/common/constants/storage/storage-op';
+import { STORAGE_ERROR } from '@/common/constants/storage/storage-error';
+import { StorageError } from '@/storage/errors';
 
 export type StorageOp =
   | typeof STORAGE_OP.readText

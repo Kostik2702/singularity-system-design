@@ -1,6 +1,6 @@
-import type { DocPart } from '../../../common/types/editor/doc-part';
-import type { HistoryState, PartPatches, PartStamps } from '../../../common/types/editor/history';
-import { DOC_PART } from '../../../common/constants/model/doc-part';
+import type { DocPart } from '@/common/types/editor/doc-part';
+import type { HistoryState, PartPatches, PartStamps } from '@/common/types/editor/history';
+import { DOC_PART } from '@/common/constants/model/doc-part';
 
 export const PARTS: readonly DocPart[] = [DOC_PART.schema, DOC_PART.contracts];
 

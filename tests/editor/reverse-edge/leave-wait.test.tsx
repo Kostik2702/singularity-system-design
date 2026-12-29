@@ -2,7 +2,7 @@
 // contracts takes place after the reversal, by the rules of an ordinary edit; a refused reversal keeps the user here.
 import { cleanup } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { somethingBegun } from '../../../src/features/editor/screen/project-session';
+import { somethingBegun } from '@/features/editor/screen/project-session';
 import {
   ALL_WAYS,
   DIRECT,
@@ -21,7 +21,7 @@ import {
 
 vi.setConfig({ testTimeout: 30_000 });
 // the code of the contracts is loaded before the clock is faked
-beforeAll(() => import('../../../src/features/editor/screen/session-contracts'));
+beforeAll(() => import('@/features/editor/screen/session-contracts'));
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
   cleanup();

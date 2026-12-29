@@ -1,15 +1,12 @@
 // What the sections of the edges and of the queues share: names, marks and the parts of any contract.
-import type { ContractsMarkdownLabels } from '../../common/types/export/contracts-labels';
-import type {
-  MarkdownBlocks,
-  MarkdownPartsContext,
-} from '../../common/types/export/contracts-parts';
-import type { ContractCommonParts } from '../../common/types/export/contracts-render';
-import type { EdgeEndKey } from '../../common/types/model/contracts/contract';
-import type { ContractRead } from '../../common/types/model/contracts/contract-read';
-import type { ContractDescription } from '../../common/types/model/contracts/description';
-import { EDGE_END } from '../../common/constants/model/edge-end';
-import { isRawRecord } from '../../model';
+import type { ContractsMarkdownLabels } from '@/common/types/export/contracts-labels';
+import type { MarkdownBlocks, MarkdownPartsContext } from '@/common/types/export/contracts-parts';
+import type { ContractCommonParts } from '@/common/types/export/contracts-render';
+import type { EdgeEndKey } from '@/common/types/model/contracts/contract';
+import type { ContractRead } from '@/common/types/model/contracts/contract-read';
+import type { ContractDescription } from '@/common/types/model/contracts/description';
+import { EDGE_END } from '@/common/constants/model/edge-end';
+import { isRawRecord } from '@/model';
 import { text } from './parts';
 import { inline } from './text';
 

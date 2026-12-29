@@ -3,8 +3,7 @@
 // ровно такими, как их положили (ожидания заданы здесь руками, не из кода), и после перезапуска все контракты видны.
 // Свидетель подсадки лида LEAD-last-edge-dropped (контракты последней связи теряются при записи, ≥ 2 связей).
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { tid } from '../editor/support';
-import { enterContracts, fileText, http, openWorld, selectEdge, type World } from './support/world';
+import { tid } from '@tests/e2e/editor/support';
 import {
   box,
   editor,
@@ -13,7 +12,8 @@ import {
   TOKEN,
   type CFile,
   type Rec,
-} from '../../fixtures/contracts/two-files';
+} from '@tests/fixtures/contracts/two-files';
+import { enterContracts, fileText, http, openWorld, selectEdge, type World } from './support/world';
 
 test.use({ locale: 'en-US' });
 

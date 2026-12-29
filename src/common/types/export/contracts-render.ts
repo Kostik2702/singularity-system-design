@@ -1,7 +1,7 @@
-import type { Contract } from '../model/contracts/contract';
-import type { ContractsFile } from '../model/contracts/contracts-file';
-import type { QueueMessageGroup, QueueCopy } from '../model/contracts/queue';
-import type { SchemaEdge, SchemaFile } from '../model/schema/schema';
+import type { Contract } from '@/common/types/model/contracts/contract';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { QueueMessageGroup, QueueCopy } from '@/common/types/model/contracts/queue';
+import type { SchemaEdge, SchemaFile } from '@/common/types/model/schema/schema';
 import type { ContractsMarkdownLabels } from './contracts-labels';
 import type { MarkdownBlocks, MarkdownPartsContext } from './contracts-parts';
 

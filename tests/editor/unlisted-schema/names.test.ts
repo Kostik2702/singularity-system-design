@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { deferred } from '../../../src/features/app-context/test-support';
-import { shop } from '../../storage/foreign-file/support';
-import type { World } from '../../storage/stale-project/support';
+import { deferred } from '@/features/app-context/test-support';
+import { shop } from '@tests/storage/foreign-file/support';
+import type { World } from '@tests/storage/stale-project/support';
 import {
   MANIFEST,
   ORDERS,

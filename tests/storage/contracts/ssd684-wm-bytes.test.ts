@@ -10,8 +10,8 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, it } from 'vitest';
-import { writeManifest } from '../../../src/storage/projects/manifest';
-import { NodeFsAdapter } from '../node-fs-adapter';
+import { writeManifest } from '@/storage/projects/manifest';
+import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
 
 const e = (id: string, file: string, name = id) => ({ id, file, name });
 const T = '2026-01-01T00:00:00.000Z';

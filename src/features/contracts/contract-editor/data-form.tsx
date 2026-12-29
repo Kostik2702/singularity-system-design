@@ -1,6 +1,6 @@
-import type { ContractEditorSlots } from '../../../common/types/features/contracts/contract-editor';
-import { DATA_OPERATIONS } from '../../../model';
-import { useEditCommands } from '../edit-context';
+import type { ContractEditorSlots } from '@/common/types/features/contracts/contract-editor';
+import { DATA_OPERATIONS } from '@/model';
+import { useEditCommands } from '@/features/contracts/edit-context';
 import {
   AreaField,
   ExampleField,
@@ -8,7 +8,7 @@ import {
   SegField,
   TextField,
   rawOptions,
-} from '../edit-fields';
+} from '@/features/contracts/edit-fields';
 import { CodeCards } from './code-cards';
 import { Section } from './form-section';
 

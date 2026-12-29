@@ -4,25 +4,25 @@
 import { act, cleanup, configure, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { App } from '../../../src/app/App';
-import { stubSheetDom } from '../../../src/canvas/fixtures-dom';
-import type { Platform } from '../../../src/common/types/app/platform';
-import { AppContextProvider } from '../../../src/features/app-context';
+import { App } from '@/app/App';
+import { stubSheetDom } from '@/canvas/fixtures-dom';
+import type { Platform } from '@/common/types/app/platform';
+import { AppContextProvider } from '@/features/app-context';
 import {
   SETTINGS_DIR,
   SETTINGS_PATH,
   fakeAppContext,
   makePlatform,
-} from '../../../src/features/app-context/test-support';
-import { ExportDialog } from '../../../src/features/export';
-import { initI18n, setLanguage } from '../../../src/i18n';
-import { loadSchema } from '../../../src/storage/projects';
-import { DEFAULT_SETTINGS, saveSettings } from '../../../src/storage/settings';
-import { Tap, ok } from '../../storage/stale-project/support';
-import type { World } from '../../storage/stale-project/support';
-import { A, B, D, broken, contracts, shop, whole } from '../../storage/foreign-file/support';
-import { say } from '../../storage/foreign-file/texts';
-import type { Lang } from '../../storage/foreign-file/texts';
+} from '@/features/app-context/test-support';
+import { ExportDialog } from '@/features/export';
+import { initI18n, setLanguage } from '@/i18n';
+import { loadSchema } from '@/storage/projects';
+import { DEFAULT_SETTINGS, saveSettings } from '@/storage/settings';
+import { Tap, ok } from '@tests/storage/stale-project/support';
+import type { World } from '@tests/storage/stale-project/support';
+import { A, B, D, broken, contracts, shop, whole } from '@tests/storage/foreign-file/support';
+import { say } from '@tests/storage/foreign-file/texts';
+import type { Lang } from '@tests/storage/foreign-file/texts';
 
 configure({ asyncUtilTimeout: 15_000 });
 vi.setConfig({ testTimeout: 60_000 });

@@ -1,4 +1,4 @@
-import type { ProjectSchemaEntry } from '../../model/schema/project-file';
+import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
 
 export interface DeleteSchemaDialogProps {
   /** Список, в котором вопрос называет место схемы: «N из M». */

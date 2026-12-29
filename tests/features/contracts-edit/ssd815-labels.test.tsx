@@ -4,28 +4,22 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { EditorStore } from '../../../src/common/types/editor/store';
-import type { Contract } from '../../../src/common/types/model/contracts/contract';
-import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
-import type { ContractSelection } from '../../../src/common/types/model/contracts/selection';
-import type { SchemaEdge } from '../../../src/common/types/model/schema/schema';
-import { createContractsMarkdown } from '../../../src/export/contracts';
-import { ContractsScreen } from '../../../src/features/contracts/contracts-screen';
-import { flushContractDrafts } from '../../../src/features/contracts/draft-flush';
-import {
-  edge,
-  frame,
-  newStore,
-  node,
-  rowButton,
-} from '../../../src/features/contracts/test-support';
-import { edgesLabel } from '../../../src/features/editor/screen/edges-label';
-import { contractsMarkdownLabels } from '../../../src/features/export/contracts-labels';
-import { ensureContractsNamespace, initI18n } from '../../../src/i18n';
-import en from '../../../src/i18n/locales/contracts/en.json';
-import ru from '../../../src/i18n/locales/contracts/ru.json';
-import uk from '../../../src/i18n/locales/contracts/uk.json';
-import { usageCount } from '../../../src/model/contracts';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { Contract } from '@/common/types/model/contracts/contract';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { ContractSelection } from '@/common/types/model/contracts/selection';
+import type { SchemaEdge } from '@/common/types/model/schema/schema';
+import { createContractsMarkdown } from '@/export/contracts';
+import { ContractsScreen } from '@/features/contracts/contracts-screen';
+import { flushContractDrafts } from '@/features/contracts/draft-flush';
+import { edge, frame, newStore, node, rowButton } from '@/features/contracts/test-support';
+import { edgesLabel } from '@/features/editor/screen/edges-label';
+import { contractsMarkdownLabels } from '@/features/export/contracts-labels';
+import { ensureContractsNamespace, initI18n } from '@/i18n';
+import en from '@/i18n/locales/contracts/en.json';
+import ru from '@/i18n/locales/contracts/ru.json';
+import uk from '@/i18n/locales/contracts/uk.json';
+import { usageCount } from '@/model/contracts';
 
 type Raw = Record<string, unknown>;
 type Lang = 'en' | 'ru' | 'uk';

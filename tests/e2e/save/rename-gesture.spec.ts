@@ -3,7 +3,7 @@
 // вопрос о несохранённом, зажатый Enter. Настоящие мышь и клавиши. Ожидания - из FR-2, FR-7, FR-8, FR-11, FR-15, FR-16
 // тикета и правила зажатой клавиши SSD-921. Создание с жестами целиком - create-gesture.spec.ts.
 import { expect, test, type Page } from '@playwright/test';
-import { edges, nodes } from '../editor/support';
+import { edges, nodes } from '@tests/e2e/editor/support';
 import {
   autosaveSwitch,
   expectState,

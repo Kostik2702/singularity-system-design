@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { StorageAdapter } from '../../common/types/storage/adapter';
-import { MemoryStorage } from '../adapters/memory/memory-storage';
-import { StorageError } from '../errors';
-import { ScriptedStorage } from '../testing/scripted-storage';
-import { unwrap } from '../testing/results';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { StorageError } from '@/storage/errors';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { unwrap } from '@/storage/testing/results';
 import { createProject, createSchema, listProjects, openProject } from './index';
 
 const ROOT = '/projects';

@@ -8,8 +8,8 @@ import {
   openEmptySheet,
   replaceEmptySheet,
   tid,
-} from '../editor/support';
-import { chooseTheme, closeSettings, openSettings, themeAttr } from '../projects/support';
+} from '@tests/e2e/editor/support';
+import { chooseTheme, closeSettings, openSettings, themeAttr } from '@tests/e2e/projects/support';
 import { PERSIST_URL, expectState, failNextWrite, recordDialogs, setAutosave } from './support';
 
 // SSD-186: the bar of the removed `layout` entries in a real browser: languages, themes, its place among the other

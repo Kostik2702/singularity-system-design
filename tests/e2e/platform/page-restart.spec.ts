@@ -9,9 +9,9 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join, normalize } from 'node:path';
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
-import { schemaText, type World } from '../contracts/support/world';
-import { dropNode, nodeByName, nodes, openEmptySheet, tid } from '../editor/support';
-import { addSelectedNode, alerts, expectState, setAutosave } from '../save/support';
+import { schemaText, type World } from '@tests/e2e/contracts/support/world';
+import { dropNode, nodeByName, nodes, openEmptySheet, tid } from '@tests/e2e/editor/support';
+import { addSelectedNode, alerts, expectState, setAutosave } from '@tests/e2e/save/support';
 import {
   APP_URL,
   buildPage,

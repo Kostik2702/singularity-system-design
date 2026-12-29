@@ -1,9 +1,9 @@
 // SSD-820 (тестер): в файле у двух сообщений очереди один id - цепочка и «Открыть на связи …» в настоящем браузере.
 // Остальные сценарии - tests/features/contracts-edit/ssd820-repeat-rows.test.tsx.
 import { expect, test, type Page } from '@playwright/test';
-import { startLog, takeLog, touches, writesTo } from '../../fixtures/contracts/states';
-import { rows } from '../../fixtures/contracts/two-files';
-import { tid } from '../editor/support';
+import { startLog, takeLog, touches, writesTo } from '@tests/fixtures/contracts/states';
+import { rows } from '@tests/fixtures/contracts/two-files';
+import { tid } from '@tests/e2e/editor/support';
 import { QUEUE_WORLD, clickEdge, openWorld } from './support/world';
 
 test.use({ locale: 'ru-RU' });

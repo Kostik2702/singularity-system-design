@@ -3,8 +3,7 @@
 // перезаписан правкой листа (критерий 5). Ключ `constructor` — обычная сирота (С-10): ничего не видно, уходит с первой записью C.
 // Ожидания — из таблицы 3.2.6 architecture.md и словаря contracts (en), не из кода.
 import { expect, test, type Page } from '@playwright/test';
-import { tid } from '../editor/support';
-import { fileText, http, openWorld, type World } from './support/world';
+import { tid } from '@tests/e2e/editor/support';
 import {
   enterAuth,
   moveAndSaveSchema,
@@ -12,7 +11,7 @@ import {
   startLog,
   takeLog,
   writesTo,
-} from '../../fixtures/contracts/states';
+} from '@tests/fixtures/contracts/states';
 import {
   blurField,
   diskC,
@@ -22,7 +21,8 @@ import {
   sPathOf,
   TOKEN,
   tokenWorld,
-} from '../../fixtures/contracts/two-files';
+} from '@tests/fixtures/contracts/two-files';
+import { fileText, http, openWorld, type World } from './support/world';
 
 test.use({ locale: 'en-US' });
 

@@ -1,12 +1,12 @@
-import type { ProjectSchemaEntry } from '../../../common/types/model/schema/project-file';
-import type { StorageAdapter } from '../../../common/types/storage/adapter';
+import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
 import type {
   DeletedSchema,
   FileOwnerKeys,
   FileUnderDeletedName,
-} from '../../../common/types/storage/contracts-sweep';
-import type { ProjectInStorage } from '../../../common/types/storage/project-place';
-import { attempt } from '../result';
+} from '@/common/types/storage/contracts-sweep';
+import type { ProjectInStorage } from '@/common/types/storage/project-place';
+import { attempt } from '@/storage/projects/result';
 import { heldBySchema } from './held-names';
 import { contractsFileOf } from './names';
 import { namesOwner, ownerKeysIn } from './owners';

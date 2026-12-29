@@ -2,8 +2,8 @@
 // SSD-924, FR-9 и G-33: левая колонка и шапка живут дольше схемы, поэтому после каждого пути к открытой схеме каждое их
 // действие обязано попасть в неё, а не в прежнюю. После действия сравнивают тексты всех файлов схем: изменился один.
 import { expect, test, type Page } from '@playwright/test';
-import { nodes } from '../editor/support';
-import { clickEdge } from '../contracts/support/world';
+import { nodes } from '@tests/e2e/editor/support';
+import { clickEdge } from '@tests/e2e/contracts/support/world';
 import {
   dialogs,
   disk,

@@ -2,13 +2,13 @@
 // (so a write queue of its own, as two processes have) over the same files. The files are put, read and compared past
 // the application; the expectations of the suites come from the ticket, never from the code under test.
 import { expect } from 'vitest';
-import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
-import type { SchemaFile } from '../../../src/common/types/model/schema/schema';
-import type { StorageAdapter, StorageEntry } from '../../../src/common/types/storage/adapter';
-import type { ContractsBase } from '../../../src/common/types/storage/contracts';
-import type { Project } from '../../../src/common/types/storage/project';
-import { StorageError } from '../../../src/storage/errors';
-import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { StorageAdapter, StorageEntry } from '@/common/types/storage/adapter';
+import type { ContractsBase } from '@/common/types/storage/contracts';
+import type { Project } from '@/common/types/storage/project';
+import { StorageError } from '@/storage/errors';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import {
   contractsFileOf,
   createSchema,
@@ -20,7 +20,7 @@ import {
   saveContracts,
   saveSchema,
   setAsideContracts,
-} from '../../../src/storage/projects';
+} from '@/storage/projects';
 
 export const T0 = '2026-01-01T00:00:00.000Z';
 export const T9 = '2026-12-25T10:00:00.000Z';

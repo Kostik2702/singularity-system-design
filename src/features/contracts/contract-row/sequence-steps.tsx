@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
-import type { ContractListRow } from '../../../common/types/features/contracts/rows';
-import type { Translate } from '../../../common/types/features/contracts/translate';
-import type { SequenceStep } from '../../../common/types/ui/sequence';
+import type { ContractListRow } from '@/common/types/features/contracts/rows';
+import type { Translate } from '@/common/types/features/contracts/translate';
+import type { SequenceStep } from '@/common/types/ui/sequence';
 import { OutcomeTags } from './outcome-tags';
 import { stepLabel } from './row-texts';
 

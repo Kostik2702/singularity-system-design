@@ -1,13 +1,13 @@
-import type { SessionContext } from '../../../../common/types/features/editor/session-context';
-import type { OperationOptions } from '../../../../common/types/features/editor/project-session';
+import type { SessionContext } from '@/common/types/features/editor/session-context';
+import type { OperationOptions } from '@/common/types/features/editor/project-session';
 import type {
   DepartureStep,
   SessionDeparture,
-} from '../../../../common/types/features/editor/session-departure';
-import { headToSchema, stopAwaiting } from '../awaited-schema';
-import { supersede } from '../operations';
-import { refusedSince } from '../pending-reversal';
-import { pointer } from '../pointer';
+} from '@/common/types/features/editor/session-departure';
+import { headToSchema, stopAwaiting } from '@/features/editor/session/awaited-schema';
+import { supersede } from '@/features/editor/session/operations';
+import { refusedSince } from '@/features/editor/session/pending-reversal';
+import { pointer } from '@/features/editor/session/pointer';
 import { askBeforeLeaving } from './question';
 import { leaveQuietly } from './quiet';
 import { isWorkAtStake } from './steps';

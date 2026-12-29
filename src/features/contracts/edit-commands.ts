@@ -1,12 +1,12 @@
 import type { RefObject } from 'react';
-import { CONTRACT_COMMAND } from '../../common/constants/editor/contract-command';
-import type { ContractCommand } from '../../common/types/editor/contract-commands';
+import { CONTRACT_COMMAND } from '@/common/constants/editor/contract-command';
+import type { ContractCommand } from '@/common/types/editor/contract-commands';
 import type {
   EditActionsContext,
   MessageFix,
-} from '../../common/types/features/contracts/edit-actions';
-import type { ContractEditCommands } from '../../common/types/features/contracts/edit-context';
-import type { EdgeContractRef } from '../../common/types/model/contracts/contract';
+} from '@/common/types/features/contracts/edit-actions';
+import type { ContractEditCommands } from '@/common/types/features/contracts/edit-context';
+import type { EdgeContractRef } from '@/common/types/model/contracts/contract';
 import {
   announceJoined,
   announceMerged,

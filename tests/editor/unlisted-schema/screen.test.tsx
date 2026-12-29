@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { stubSheetDom } from '../../../src/canvas/fixtures-dom';
+import { stubSheetDom } from '@/canvas/fixtures-dom';
 import {
   alerts,
   askDelete,
@@ -11,7 +11,7 @@ import {
   shut,
   state,
   toContracts,
-} from '../stale-project/gone-room';
+} from '@tests/editor/stale-project/gone-room';
 import { ORDERS, PAYMENTS, STOCK, STOCK_CONTRACTS, dropEntry, putPaymentsOverOrders } from './room';
 
 beforeAll(() => stubSheetDom());

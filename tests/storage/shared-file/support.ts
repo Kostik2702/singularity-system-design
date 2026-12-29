@@ -2,10 +2,10 @@
 // them: X and Y point at `schemas/x.json`, "the shared file". Files are put and read past the application, the bytes
 // compared as latin-1; the expectations of the suites are those of the ticket, never taken from the code under test.
 import { expect } from 'vitest';
-import type { Kind } from '../other-branch/support';
-import { shop } from '../other-branch/support';
-import { contractsOf, schemaOf, text } from '../stale-project/support';
-import type { Seed, Window, World } from '../stale-project/support';
+import type { Kind } from '@tests/storage/other-branch/support';
+import { shop } from '@tests/storage/other-branch/support';
+import { contractsOf, schemaOf, text } from '@tests/storage/stale-project/support';
+import type { Seed, Window, World } from '@tests/storage/stale-project/support';
 
 export {
   KINDS,
@@ -15,8 +15,8 @@ export {
   copyNames,
   latin,
   putBytes,
-} from '../other-branch/support';
-export type { Kind } from '../other-branch/support';
+} from '@tests/storage/other-branch/support';
+export type { Kind } from '@tests/storage/other-branch/support';
 
 export const SHARED = 'schemas/x.json';
 export const PLACE = 'schemas/x.contracts.json';

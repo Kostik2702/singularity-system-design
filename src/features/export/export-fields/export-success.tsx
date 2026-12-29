@@ -1,6 +1,6 @@
-import type { ExportSuccessProps } from '../../../common/types/features/export/export-dialog';
-import { useTranslation } from '../../../i18n';
-import { Icon } from '../../../ui/components/icon';
+import type { ExportSuccessProps } from '@/common/types/features/export/export-dialog';
+import { useTranslation } from '@/i18n';
+import { Icon } from '@/ui/components/icon';
 
 export function ExportSuccess({ files, folder }: ExportSuccessProps) {
   const { t } = useTranslation();

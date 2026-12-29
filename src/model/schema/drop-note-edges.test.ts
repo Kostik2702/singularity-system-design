@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { SchemaFile } from '../../common/types/model/schema/schema';
-import { blankSchema } from '../fixtures';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import { blankSchema } from '@/model/fixtures';
 import { dropNoteEdges } from './drop-note-edges';
 
 /** Nodes a, b (take edges), n (a note), u (a type the registry does not know). */

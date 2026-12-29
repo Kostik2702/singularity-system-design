@@ -3,17 +3,17 @@
 // у путей связи в момент съёмки (лист после неё снимается).
 import { cleanup } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { orthogonalPath } from '../../src/canvas/edge-path';
-import { sampleSchema } from '../../src/canvas/fixtures';
-import { stubSheetDom } from '../../src/canvas/fixtures-dom';
-import { EDGE_CORNER_RADIUS } from '../../src/canvas/metrics';
-import type { SchemaFile } from '../../src/common/types/model/schema/schema';
-import { initI18n } from '../../src/i18n';
-import { domSheetRenderer } from '../../src/features/export/sheet-image';
+import { orthogonalPath } from '@/canvas/edge-path';
+import { sampleSchema } from '@/canvas/fixtures';
+import { stubSheetDom } from '@/canvas/fixtures-dom';
+import { EDGE_CORNER_RADIUS } from '@/canvas/metrics';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import { initI18n } from '@/i18n';
+import { domSheetRenderer } from '@/features/export/sheet-image';
 
 const drawn: string[][] = [];
 
-vi.mock('../../src/export/image', () => {
+vi.mock('@/export/image', () => {
   const read = (sheet: HTMLElement) =>
     drawn.push(
       [...sheet.querySelectorAll('[data-testid=canvas-edge] path')]

@@ -1,8 +1,8 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { ContractsBlock, ContractsCorruptReason } from '../../common/types/editor/store';
-import type { Translate } from '../../common/types/features/contracts/translate';
-import { ensureContractsNamespace, i18n, initI18n, setLanguage } from '../../i18n';
+import type { ContractsBlock, ContractsCorruptReason } from '@/common/types/editor/store';
+import type { Translate } from '@/common/types/features/contracts/translate';
+import { ensureContractsNamespace, i18n, initI18n, setLanguage } from '@/i18n';
 import { BlockedPanel } from './blocked-panel';
 
 const RAW = 'Unexpected token } in JSON at position 41';

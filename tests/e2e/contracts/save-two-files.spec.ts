@@ -3,8 +3,7 @@
 // tests/manual/contracts-platforms.md; S-16.7 — compat-*.spec.ts; журнал ручки (S-16.8, S-16.9, S-16.16) —
 // save-log.spec.ts. Ожидания — из сценариев requirements.md US-16, значения контрактов — two-files.ts.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { tid } from '../editor/support';
-import { enterContracts, fileText, openWorld, selectEdge } from './support/world';
+import { tid } from '@tests/e2e/editor/support';
 import {
   box,
   diskC,
@@ -14,7 +13,8 @@ import {
   saved,
   tokenWorld,
   type CFile,
-} from '../../fixtures/contracts/two-files';
+} from '@tests/fixtures/contracts/two-files';
+import { enterContracts, fileText, openWorld, selectEdge } from './support/world';
 
 test.use({ locale: 'en-US' });
 

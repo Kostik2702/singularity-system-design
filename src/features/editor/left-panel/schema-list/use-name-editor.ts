@@ -2,8 +2,8 @@ import { useId, useRef, useState } from 'react';
 import type {
   NameEditorContext,
   NameEditorState,
-} from '../../../../common/types/features/editor/name-editor';
-import type { SchemaNameEditorProps } from '../../../../common/types/features/editor/schema-list';
+} from '@/common/types/features/editor/name-editor';
+import type { SchemaNameEditorProps } from '@/common/types/features/editor/schema-list';
 import { isNameTaken } from './schema-names';
 import { useNameFocus } from './use-name-focus';
 

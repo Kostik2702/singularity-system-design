@@ -1,4 +1,4 @@
-import type { DetailSectionViewProps } from '../../../common/types/features/contracts/contract-detail';
+import type { DetailSectionViewProps } from '@/common/types/features/contracts/contract-detail';
 import { ItemView } from './item-view';
 
 export function SectionView({ section, t, names, ends }: DetailSectionViewProps) {

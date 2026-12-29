@@ -1,14 +1,14 @@
 import type {
   ContractsScreenContext,
   TrailItem,
-} from '../../../common/types/features/contracts/contracts-screen';
-import type { ContractsSlice, SliceEdge } from '../../../common/types/features/contracts/slice';
-import type { Translate } from '../../../common/types/features/contracts/translate';
-import { CONTRACTS_LEVEL } from '../../../common/constants/features/contracts-level';
-import { CONTRACT_LIST_KIND } from '../../../common/constants/features/contract-list-kind';
-import { edgeArrow, getEdgeType } from '../../../model/registry';
-import { rowTitle } from '../contract-row';
-import { participantOf } from '../rows';
+} from '@/common/types/features/contracts/contracts-screen';
+import type { ContractsSlice, SliceEdge } from '@/common/types/features/contracts/slice';
+import type { Translate } from '@/common/types/features/contracts/translate';
+import { CONTRACTS_LEVEL } from '@/common/constants/features/contracts-level';
+import { CONTRACT_LIST_KIND } from '@/common/constants/features/contract-list-kind';
+import { edgeArrow, getEdgeType } from '@/model/registry';
+import { rowTitle } from '@/features/contracts/contract-row';
+import { participantOf } from '@/features/contracts/rows';
 import { backToList } from './navigation';
 
 function edgeLabel(edge: SliceEdge): string {

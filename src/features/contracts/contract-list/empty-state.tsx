@@ -1,5 +1,5 @@
-import type { ContractListEmptyProps } from '../../../common/types/features/contracts/contract-list';
-import { Icon } from '../../../ui/components/icon';
+import type { ContractListEmptyProps } from '@/common/types/features/contracts/contract-list';
+import { Icon } from '@/ui/components/icon';
 
 export function Empty({ title, text, focusOnTitle = true, children }: ContractListEmptyProps) {
   return (

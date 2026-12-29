@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { MemoryStorage } from '../adapters/memory/memory-storage';
-import { unwrap } from '../testing/results';
-import { ScriptedStorage } from '../testing/scripted-storage';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { unwrap } from '@/storage/testing/results';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import {
   createProject,
   createSchema,

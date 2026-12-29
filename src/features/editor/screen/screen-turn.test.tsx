@@ -1,20 +1,20 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { useEditor } from '../../../editor';
-import { initI18n } from '../../../i18n';
-import { blankSchema } from '../../../model/fixtures';
-import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
-import { createProject, createSchema, saveSchema } from '../../../storage/projects';
-import { ScriptedStorage } from '../../../storage/testing/scripted-storage';
-import { AppContextProvider } from '../../app-context';
-import { fakeAppContext } from '../../app-context/test-support';
+import { useEditor } from '@/editor';
+import { initI18n } from '@/i18n';
+import { blankSchema } from '@/model/fixtures';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { createProject, createSchema, saveSchema } from '@/storage/projects';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { AppContextProvider } from '@/features/app-context';
+import { fakeAppContext } from '@/features/app-context/test-support';
 import { EditorScreen } from './editor-screen';
 
 // SSD-949: "Export" pressed after "to the projects" keeps the user in the project.
 
-vi.mock('../../../canvas', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../../canvas')>();
+vi.mock('@/canvas', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/canvas')>();
 
   function Canvas() {
     const select = useEditor((state) => state.select);

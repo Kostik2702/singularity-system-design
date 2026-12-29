@@ -1,5 +1,5 @@
-import type { ReleaseWait } from '../../../common/types/features/editor/release-wait';
-import { DOM_EVENT } from '../../../common/constants/shared/dom-event';
+import type { ReleaseWait } from '@/common/types/features/editor/release-wait';
+import { DOM_EVENT } from '@/common/constants/shared/dom-event';
 
 /** How long a write waits for a pressed pointer to be released; a release that never comes must not hold the screen. */
 const POINTER_WAIT_MS = 1000;

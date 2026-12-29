@@ -6,7 +6,7 @@ import type {
   ContractEditDataStore,
   ContractEditContext,
   ContractEditSliceCache,
-} from '../../common/types/features/contracts/edit-context';
+} from '@/common/types/features/contracts/edit-context';
 import { sameValue } from './same-value';
 
 export function createEditDataSource(initial: ContractEditData): ContractEditDataSource {

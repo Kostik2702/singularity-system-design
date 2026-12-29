@@ -1,8 +1,8 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { ProjectOpError } from '../features/app-context';
-import { i18n, initI18n } from '../i18n';
+import { ProjectOpError } from '@/features/app-context';
+import { i18n, initI18n } from '@/i18n';
 import { LeftoverDialog } from './leftover-dialog';
 
 beforeAll(() => initI18n('en'));

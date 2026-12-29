@@ -4,22 +4,22 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import type { SchemaEdge } from '../../../src/common/types/model/schema/schema';
+import type { SchemaEdge } from '@/common/types/model/schema/schema';
 import {
   CONTRACTS_FILE_KEYS,
   contractCount,
   contractsOf,
   ContractsFileSchema,
   parseContractsFile,
-} from '../../../src/model/contracts';
+} from '@/model/contracts';
 import {
   ContractDocSchema,
   describeContract,
   readContract,
   readEdgeContracts,
-} from '../../../src/model/contracts/forms';
-import { EDGE_KEYS } from '../../../src/model/schema/format';
-import { parseSchemaFile } from '../../../src/model/schema/parse';
+} from '@/model/contracts/forms';
+import { EDGE_KEYS } from '@/model/schema/format';
+import { parseSchemaFile } from '@/model/schema/parse';
 
 const FIX = join(__dirname, '..', '..', 'fixtures', 'format', 'good', 'chat-full.schema.json');
 const fixtureText = readFileSync(FIX, 'utf8');
@@ -727,10 +727,10 @@ describe('E1: import graph', () => {
       const text = readFileSync(f, 'utf8');
 
       for (const m of text.matchAll(
-        /^\s*(import|export)\s+(?!type\b)[^;]*?from\s+'(\.[^']+)'|^\s*import\s+'(\.[^']+)'/gm,
+        /^\s*(import|export)\s+(?!type\b)[^;]*?from\s+'((?:\.|@\/)[^']+)'|^\s*import\s+'((?:\.|@\/)[^']+)'/gm,
       )) {
         const spec = m[2] ?? m[3]!;
-        const base = resolve(dirname(f), spec);
+        const base = spec.startsWith('@/') ? join(SRC, spec.slice(2)) : resolve(dirname(f), spec);
         const cand = [`${base}.ts`, `${base}.tsx`, join(base, 'index.ts')].find((p) => {
           try {
             readFileSync(p);

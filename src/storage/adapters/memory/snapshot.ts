@@ -5,10 +5,10 @@ import type {
   SnapshotNode,
   SnapshotTarget,
   StoredNode,
-} from '../../../common/types/storage/memory-storage';
-import { STORAGE_ERROR } from '../../../common/constants/storage/storage-error';
-import { STORAGE_ENTRY_KIND } from '../../../common/constants/storage/storage-entry-kind';
-import { StorageError } from '../../errors';
+} from '@/common/types/storage/memory-storage';
+import { STORAGE_ERROR } from '@/common/constants/storage/storage-error';
+import { STORAGE_ENTRY_KIND } from '@/common/constants/storage/storage-entry-kind';
+import { StorageError } from '@/storage/errors';
 
 const SNAPSHOT_VERSION = 1;
 

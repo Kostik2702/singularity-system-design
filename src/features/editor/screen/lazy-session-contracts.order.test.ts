@@ -1,18 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { ContractsFile } from '../../../common/types/model/contracts/contracts-file';
-import type { SchemaFile } from '../../../common/types/model/schema/schema';
-import type { Project } from '../../../common/types/storage/project';
-import { blankSchema } from '../../../model/fixtures';
-import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
-import { serializeContracts } from '../../../storage/serialization';
-import {
-  contractsFileOf,
-  createProject,
-  createSchema,
-  saveSchema,
-} from '../../../storage/projects';
-import { unwrap } from '../../../storage/testing/results';
-import { ScriptedStorage } from '../../../storage/testing/scripted-storage';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { Project } from '@/common/types/storage/project';
+import { blankSchema } from '@/model/fixtures';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { serializeContracts } from '@/storage/serialization';
+import { contractsFileOf, createProject, createSchema, saveSchema } from '@/storage/projects';
+import { unwrap } from '@/storage/testing/results';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createProjectSession } from './project-session';
 
 // The order in which operations that start in ONE task reach the queue of the project is part of its contract:

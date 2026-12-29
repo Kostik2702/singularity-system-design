@@ -1,7 +1,7 @@
+import type { SIDE } from '@/common/constants/canvas/side';
 import type { LineEnds } from './edge-path';
 import type { SheetRect } from './geometry';
 import type { Point } from './point';
-import type { SIDE } from '../../constants/canvas/side';
 
 /** What the lines of a route grid on one axis are made from. */
 export interface RouteAxisSource {

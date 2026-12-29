@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MemoryStorage } from '../adapters/memory/memory-storage';
-import { unwrap } from '../testing/results';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { unwrap } from '@/storage/testing/results';
 
 // NFR-07: `./contracts` (reading and writing the contracts file) is not part of the first load. The factory runs
 // when the module is evaluated for the first time, so the counter says whether anything imported it.
@@ -123,7 +123,7 @@ describe('the loaded code is called at once', () => {
       return vi.importActual<typeof import('./contracts')>('./contracts');
     });
     const { createProject, createSchema, loadContracts } = await import('./index');
-    const fresh = await import('../adapters/memory/memory-storage');
+    const fresh = await import('@/storage/adapters/memory/memory-storage');
     const storage = new fresh.MemoryStorage();
     const created = unwrap(await createProject(storage, ROOT, 'Chat', at));
     const made = unwrap(await createSchema(storage, created, 'A', at));

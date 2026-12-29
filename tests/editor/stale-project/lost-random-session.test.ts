@@ -4,7 +4,7 @@
 // or in the repeat too, or a write fails. After a refusal it may also act between two saves. A foreign file is never lost
 // and the file of the live Z never changes; "saved" means that the disk has what the screen shows.
 import { expect, it } from 'vitest';
-import { X, Z, contractsOf, text } from '../../storage/stale-project/support';
+import { X, Z, contractsOf, text } from '@tests/storage/stale-project/support';
 import { XC, edited } from './stage';
 import type { Stage } from './stage';
 

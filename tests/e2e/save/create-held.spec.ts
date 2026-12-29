@@ -3,7 +3,7 @@
 // не пропадает, Z ждёт в списке. Настоящие мышь и клавиши; ожидания - из сценариев S-1…S-13 тикета, номер в названии.
 // S-9 (закрытие окна) - create-held-window.spec.ts, очередь по событиям - tests/editor/held.
 import { expect, test, type Page } from '@playwright/test';
-import { nodes } from '../editor/support';
+import { nodes } from '@tests/e2e/editor/support';
 import {
   expectState,
   failNextWrite,

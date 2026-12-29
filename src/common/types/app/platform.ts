@@ -1,7 +1,7 @@
-import type { StorageAdapter } from '../storage/adapter';
-import type { StorageLogEntry } from '../storage/memory-storage';
-import type { ValueOf } from '../shared/value-of';
-import type { PLATFORM_KIND } from '../../constants/features/platform-kind';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { StorageLogEntry } from '@/common/types/storage/memory-storage';
+import type { ValueOf } from '@/common/types/shared/value-of';
+import type { PLATFORM_KIND } from '@/common/constants/features/platform-kind';
 
 /** The part of a window close request the app answers: `preventDefault()` keeps the window open. */
 export interface CloseRequest {

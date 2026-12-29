@@ -5,6 +5,13 @@
 import { promises as fs } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
+  asText,
+  openSeeded,
+  runExport,
+  seedProjects,
+  writtenFiles,
+} from '@tests/e2e/export/support';
+import {
   blank,
   connect,
   edges,
@@ -14,7 +21,6 @@ import {
   replaceEmptySheet,
   tid,
 } from './support';
-import { asText, openSeeded, runExport, seedProjects, writtenFiles } from '../export/support';
 
 test.use({ locale: 'en-US' });
 type Pt = { x: number; y: number };

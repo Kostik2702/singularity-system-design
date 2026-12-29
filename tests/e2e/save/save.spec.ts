@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { blank, connect, dropNode, nodes, selectNode, setType } from '@tests/e2e/editor/support';
 import {
   addSelectedNode,
   alerts,
@@ -18,7 +19,6 @@ import {
   status,
   tid,
 } from './support';
-import { blank, connect, dropNode, nodes, selectNode, setType } from '../editor/support';
 
 test.use({ locale: 'en-US' });
 

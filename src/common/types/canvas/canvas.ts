@@ -1,5 +1,5 @@
 import type { RefObject } from 'react';
-import type { ModelError } from '../../../model/ops';
+import type { ModelError } from '@/model/ops';
 import type { Viewport } from './canvas-api';
 
 export interface CanvasProps {

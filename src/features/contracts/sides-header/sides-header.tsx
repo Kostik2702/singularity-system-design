@@ -1,9 +1,9 @@
-import type { EdgeEndInfo } from '../../../common/types/features/contracts/slice';
-import type { SidesHeaderProps } from '../../../common/types/features/contracts/sides-header';
-import { NODE_TYPE } from '../../../common/constants/model/node-type';
-import { getEdgeType } from '../../../model/registry';
-import { rolesOf } from '../roles';
-import { participantOf } from '../rows';
+import type { EdgeEndInfo } from '@/common/types/features/contracts/slice';
+import type { SidesHeaderProps } from '@/common/types/features/contracts/sides-header';
+import { NODE_TYPE } from '@/common/constants/model/node-type';
+import { getEdgeType } from '@/model/registry';
+import { rolesOf } from '@/features/contracts/roles';
+import { participantOf } from '@/features/contracts/rows';
 import { Link } from './link';
 import { NodeCard } from './node-card';
 

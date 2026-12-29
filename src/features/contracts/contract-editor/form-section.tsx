@@ -1,4 +1,4 @@
-import type { ContractEditorSectionProps } from '../../../common/types/features/contracts/contract-editor';
+import type { ContractEditorSectionProps } from '@/common/types/features/contracts/contract-editor';
 
 export function Section({ title, children }: ContractEditorSectionProps) {
   return (

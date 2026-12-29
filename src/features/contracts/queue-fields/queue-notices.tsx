@@ -1,5 +1,5 @@
-import { Notice } from '../../../ui/components/notice';
-import { useEdit } from '../edit-context';
+import { Notice } from '@/ui/components/notice';
+import { useEdit } from '@/features/contracts/edit-context';
 
 /** Общее сообщение (FR-70) и «описание подставлено» (FR-71): уведомления над полями. */
 export function QueueNotices() {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
-import type { SchemaGraph } from '../../common/types/model/contracts/selection';
-import type { SchemaEdge, SchemaNode } from '../../common/types/model/schema/schema';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { SchemaGraph } from '@/common/types/model/contracts/selection';
+import type { SchemaEdge, SchemaNode } from '@/common/types/model/schema/schema';
 import { emptyContractsFile } from './file';
 import {
   compareCodePoints,

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fileText } from '../contracts/support/world';
+import { fileText } from '@tests/e2e/contracts/support/world';
 import { alerts, createSchema, FIRST_SCHEMA, schemaItem, startPersistent, tid } from './support';
 
 // SSD-835, S-19: строка пропавшей схемы уходит из списка вместе с фокусом клавиатуры, и он переходит на соседнюю.

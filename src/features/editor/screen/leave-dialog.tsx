@@ -1,11 +1,11 @@
 import type { TFunction } from 'i18next';
-import type { LeaveDialogProps } from '../../../common/types/features/editor/leave-dialog';
-import type { LeaveQuestion } from '../../../common/types/features/editor/project-session';
-import { LEAVE_ANSWER } from '../../../common/constants/features/leave-answer';
-import { useTranslation } from '../../../i18n';
-import { Button } from '../../../ui/components/button';
-import { Dialog } from '../../../ui/components/dialog';
-import { errorReason } from '../../app-context';
+import type { LeaveDialogProps } from '@/common/types/features/editor/leave-dialog';
+import type { LeaveQuestion } from '@/common/types/features/editor/project-session';
+import { LEAVE_ANSWER } from '@/common/constants/features/leave-answer';
+import { useTranslation } from '@/i18n';
+import { Button } from '@/ui/components/button';
+import { Dialog } from '@/ui/components/dialog';
+import { errorReason } from '@/features/app-context';
 import { LeaveDiscardButton } from './leave-discard-button';
 
 function failureText(t: TFunction, question: LeaveQuestion): string {

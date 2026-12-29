@@ -1,9 +1,9 @@
-import type { SchemaRowProps } from '../../../../common/types/features/editor/schema-row';
-import { useTranslation } from '../../../../i18n';
-import { Icon } from '../../../../ui/components/icon';
-import { IconButton } from '../../../../ui/components/icon-button';
-import { ListItem } from '../../../../ui/components/list-item';
-import { cx } from '../../../../ui/components/styles';
+import type { SchemaRowProps } from '@/common/types/features/editor/schema-row';
+import { useTranslation } from '@/i18n';
+import { Icon } from '@/ui/components/icon';
+import { IconButton } from '@/ui/components/icon-button';
+import { ListItem } from '@/ui/components/list-item';
+import { cx } from '@/ui/components/styles';
 
 export const ACTION_SIZE_PX = 24;
 

@@ -2,7 +2,7 @@
 // SSD-798, stage A (tester), from SSD-855: S-31, S-33 and the first two rows of S-34 of the ticket, AC-26, and what the
 // session holds for its own after a refusal (G-39, K-4). Another program acts right after a write of the contracts of X.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { X, Z, contractsOf, schemaOf, text } from '../../storage/stale-project/support';
+import { X, Z, contractsOf, schemaOf, text } from '@tests/storage/stale-project/support';
 import { XC, edited, until } from './stage';
 import type { Stage } from './stage';
 

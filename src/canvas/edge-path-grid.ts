@@ -1,14 +1,14 @@
-import type { SheetRect } from '../common/types/canvas/geometry';
-import type { Point } from '../common/types/canvas/point';
+import type { SheetRect } from '@/common/types/canvas/geometry';
+import type { Point } from '@/common/types/canvas/point';
 import type {
   RouteAxisSource,
   RouteGrid,
   RouteGridAxis,
   RouteGridInput,
   RouteGridLines,
-} from '../common/types/canvas/route-grid';
-import type { RouteAttempt } from '../common/types/canvas/route-search';
-import { SIDE } from '../common/constants/canvas/side';
+} from '@/common/types/canvas/route-grid';
+import type { RouteAttempt } from '@/common/types/canvas/route-search';
+import { SIDE } from '@/common/constants/canvas/side';
 import { crosses } from './edge-path-boxes';
 import { DX, DY, HEADING_COUNT, OUT } from './edge-path-legs';
 import { HANDLE_SIZE, SNAP_STEP } from './metrics';

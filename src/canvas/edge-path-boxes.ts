@@ -1,7 +1,7 @@
-import type { PathAnchor } from '../common/types/canvas/edge-path';
-import type { SheetRect } from '../common/types/canvas/geometry';
-import type { Point } from '../common/types/canvas/point';
-import { SIDE } from '../common/constants/canvas/side';
+import type { PathAnchor } from '@/common/types/canvas/edge-path';
+import type { SheetRect } from '@/common/types/canvas/geometry';
+import type { Point } from '@/common/types/canvas/point';
+import { SIDE } from '@/common/constants/canvas/side';
 import { HANDLE_SIZE, NODE_HEIGHT, NODE_WIDTH } from './metrics';
 
 /**

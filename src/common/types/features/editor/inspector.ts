@@ -1,6 +1,6 @@
-import type { EditorSelection } from '../../editor/editor-selection';
-import type { ContractSelection } from '../../model/contracts/selection';
-import type { NodePatch, EdgePatch } from '../../model/operation-args';
+import type { EditorSelection } from '@/common/types/editor/editor-selection';
+import type { ContractSelection } from '@/common/types/model/contracts/selection';
+import type { NodePatch, EdgePatch } from '@/common/types/model/operation-args';
 import type { ContractsEntryBlocked } from './contracts-entry';
 import type { InspectorSchema, InspectorEntry } from './inspector-view';
 

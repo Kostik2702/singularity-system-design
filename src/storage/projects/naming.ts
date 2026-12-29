@@ -1,4 +1,4 @@
-import type { StorageEntry } from '../../common/types/storage/adapter';
+import type { StorageEntry } from '@/common/types/storage/adapter';
 
 export const NAME_LIMIT_CHARS = 60;
 

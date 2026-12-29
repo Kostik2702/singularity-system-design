@@ -1,15 +1,15 @@
-import type { EdgeEndKey, MessageDirection } from '../../common/types/model/contracts/contract';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
-import type { QueueRole, QueueMember } from '../../common/types/model/contracts/queue';
-import type { SchemaGraph } from '../../common/types/model/contracts/selection';
-import type { SchemaEdge } from '../../common/types/model/schema/schema';
-import type { RawRecord } from '../../common/types/shared/raw-record';
-import { isRawRecord } from '../raw-record';
-import { NODE_TYPE } from '../../common/constants/model/node-type';
-import { EDGE_END } from '../../common/constants/model/edge-end';
-import { MESSAGE_DIRECTION } from '../../common/constants/model/message-direction';
-import { QUEUE_ROLE } from '../../common/constants/model/queue-role';
-import { EDGE_TYPE } from '../../common/constants/model/edge-type';
+import type { EdgeEndKey, MessageDirection } from '@/common/types/model/contracts/contract';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { QueueRole, QueueMember } from '@/common/types/model/contracts/queue';
+import type { SchemaGraph } from '@/common/types/model/contracts/selection';
+import type { SchemaEdge } from '@/common/types/model/schema/schema';
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import { isRawRecord } from '@/model/raw-record';
+import { NODE_TYPE } from '@/common/constants/model/node-type';
+import { EDGE_END } from '@/common/constants/model/edge-end';
+import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
+import { QUEUE_ROLE } from '@/common/constants/model/queue-role';
+import { EDGE_TYPE } from '@/common/constants/model/edge-type';
 import { contractsOf } from './file';
 
 // What one message of a queue is: the queue end of its edge, its role, its shared content; queue.ts groups them.

@@ -4,10 +4,10 @@
 // but the name (or the `fileId`) keeps the file. SSD-804: a deletion leaves the contracts of every other schema, so its
 // twin names the deleted schema itself, whose contracts go unless the name keeps them; the open leaves every file.
 import { expect } from 'vitest';
-import type { StorageAdapter } from '../../../src/common/types/storage/adapter';
-import type { Project } from '../../../src/common/types/storage/project';
-import { StorageError } from '../../../src/storage/errors';
-import { deleteSchema, openProject } from '../../../src/storage/projects';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { Project } from '@/common/types/storage/project';
+import { StorageError } from '@/storage/errors';
+import { deleteSchema, openProject } from '@/storage/projects';
 
 /** A real contracts file of the schema `sch_gone`, which no test puts into a project. */
 export const GONE_CONTRACTS =

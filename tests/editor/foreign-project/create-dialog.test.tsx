@@ -2,13 +2,13 @@
 // the text it always had: the words about edits and "Save" have no place there.
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { initI18n } from '../../../src/i18n';
-import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
-import { AppContextProvider } from '../../../src/features/app-context';
-import { fakeAppContext } from '../../../src/features/app-context/test-support';
-import { CreateProjectDialog } from '../../../src/features/projects/create-project-dialog';
-import { Tap } from '../../storage/stale-project/support';
-import { lay, theirTree, treeOf } from '../../storage/foreign-project/support';
+import { initI18n } from '@/i18n';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { AppContextProvider } from '@/features/app-context';
+import { fakeAppContext } from '@/features/app-context/test-support';
+import { CreateProjectDialog } from '@/features/projects/create-project-dialog';
+import { Tap } from '@tests/storage/stale-project/support';
+import { lay, theirTree, treeOf } from '@tests/storage/foreign-project/support';
 
 beforeEach(() => {
   window.history.replaceState({}, '', '/');

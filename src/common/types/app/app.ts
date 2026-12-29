@@ -1,7 +1,7 @@
+import type { LOAD_STATUS } from '@/common/constants/features/load-status';
+import type { APP_SCREEN } from '@/common/constants/app/app-screen';
 import type { BootResult } from './boot';
 import type { PlatformLoader } from './platform';
-import type { LOAD_STATUS } from '../../constants/features/load-status';
-import type { APP_SCREEN } from '../../constants/app/app-screen';
 
 export type BootState = BootLoading | BootFailed | BootReady;
 

@@ -4,9 +4,8 @@
 // Файлы, которые должны пережить перезагрузку страницы, кладутся прямо в снимок хранилища (putFile в снимок не попадает).
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { tid } from '../editor/support';
-import { asText, writtenFiles } from '../export/support';
-import { enterContracts, fileText, http, openWorld, selectEdge, type World } from './support/world';
+import { tid } from '@tests/e2e/editor/support';
+import { asText, writtenFiles } from '@tests/e2e/export/support';
 import {
   exportVia,
   moveAndSaveSchema,
@@ -17,7 +16,7 @@ import {
   takeLog,
   touches,
   writesTo,
-} from '../../fixtures/contracts/states';
+} from '@tests/fixtures/contracts/states';
 import {
   blurField,
   copiesOf,
@@ -32,7 +31,8 @@ import {
   TOKEN,
   tokenWorld,
   UNDO,
-} from '../../fixtures/contracts/two-files';
+} from '@tests/fixtures/contracts/two-files';
+import { enterContracts, fileText, http, openWorld, selectEdge, type World } from './support/world';
 
 test.use({ locale: 'en-US' });
 

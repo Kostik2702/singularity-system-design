@@ -1,11 +1,11 @@
 import type { NodeChange } from '@xyflow/react';
-import { SCHEMA_COMMAND } from '../common/constants/editor/schema-command';
-import type { CommandDeps } from '../common/types/canvas/command-deps';
-import type { NodeChangeDeps, PositionReports } from '../common/types/canvas/node-moves';
-import type { Point } from '../common/types/canvas/point';
-import type { SchemaFile } from '../common/types/model/schema/schema';
-import type { NodeMove } from '../common/types/model/operation-args';
-import { createCommandRunner } from '../editor';
+import { SCHEMA_COMMAND } from '@/common/constants/editor/schema-command';
+import type { CommandDeps } from '@/common/types/canvas/command-deps';
+import type { NodeChangeDeps, PositionReports } from '@/common/types/canvas/node-moves';
+import type { Point } from '@/common/types/canvas/point';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { NodeMove } from '@/common/types/model/operation-args';
+import { createCommandRunner } from '@/editor';
 import { layoutPosition } from './geometry';
 import { applySelectionChanges } from './selection-changes';
 import { limitedMoves } from './sheet-limit';

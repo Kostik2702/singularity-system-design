@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { initI18n } from '../../../i18n';
+import { initI18n } from '@/i18n';
 import { SchemaList } from './schema-list';
 
 const SCHEMAS = ['a', 'b'].map((id) => ({

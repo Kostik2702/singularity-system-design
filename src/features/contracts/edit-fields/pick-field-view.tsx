@@ -1,6 +1,11 @@
-import type { PickFieldViewProps } from '../../../common/types/features/contracts/edit-fields';
-import { Select } from '../../../ui/components/select';
-import { WarningNotices, focusMarkOf, memoByValue, noEnterRepeat } from '../field-shared';
+import type { PickFieldViewProps } from '@/common/types/features/contracts/edit-fields';
+import { Select } from '@/ui/components/select';
+import {
+  WarningNotices,
+  focusMarkOf,
+  memoByValue,
+  noEnterRepeat,
+} from '@/features/contracts/field-shared';
 
 export const PickFieldView = memoByValue(function PickFieldView({
   path,

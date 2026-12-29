@@ -4,8 +4,7 @@
 // Case A: «Start over» on a damaged C with a failed stamp — the list is empty (not «Could not start over»), the disk
 // holds the empty C and the copy, and a reload opens what is on the disk. Oracles: SSD-579 criteria, the snapshot.
 import { expect, test, type Page } from '@playwright/test';
-import { tid } from '../editor/support';
-import { enterContracts, openWorld, selectEdge } from './support/world';
+import { tid } from '@tests/e2e/editor/support';
 import {
   diskC,
   diskText,
@@ -13,7 +12,8 @@ import {
   saved,
   sPathOf,
   tokenWorld,
-} from '../../fixtures/contracts/two-files';
+} from '@tests/fixtures/contracts/two-files';
+import { enterContracts, openWorld, selectEdge } from './support/world';
 
 test.use({ locale: 'en-US' });
 

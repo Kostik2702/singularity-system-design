@@ -1,19 +1,19 @@
 import type { ReactNode } from 'react';
-import type { ContractsBlock } from '../../../common/types/editor/store';
-import type { ContractListEditing } from '../../../common/types/features/contracts/contract-list';
+import type { ContractsBlock } from '@/common/types/editor/store';
+import type { ContractListEditing } from '@/common/types/features/contracts/contract-list';
 import type {
   ContractsBodyInput,
   ContractsScreenContext,
   ContractsScreenProps,
-} from '../../../common/types/features/contracts/contracts-screen';
-import type { ContractListModel } from '../../../common/types/features/contracts/rows';
-import type { SliceEdge } from '../../../common/types/features/contracts/slice';
-import { CONTRACTS_PHASE } from '../../../common/constants/editor/contracts-phase';
-import { CONTRACTS_READ_FAILURE } from '../../../common/constants/editor/contracts-read-failure';
-import { CONTRACT_LIST_KIND } from '../../../common/constants/features/contract-list-kind';
-import { BlockedPanel } from '../blocked-panel';
-import { ContractList } from '../contract-list';
-import { LoadingPlaceholder } from '../loading-placeholder';
+} from '@/common/types/features/contracts/contracts-screen';
+import type { ContractListModel } from '@/common/types/features/contracts/rows';
+import type { SliceEdge } from '@/common/types/features/contracts/slice';
+import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
+import { CONTRACTS_READ_FAILURE } from '@/common/constants/editor/contracts-read-failure';
+import { CONTRACT_LIST_KIND } from '@/common/constants/features/contract-list-kind';
+import { BlockedPanel } from '@/features/contracts/blocked-panel';
+import { ContractList } from '@/features/contracts/contract-list';
+import { LoadingPlaceholder } from '@/features/contracts/loading-placeholder';
 import { detailViewOf } from './detail-view';
 import { openRow } from './navigation';
 import { addNew, removeRow, rowActionsOf } from './row-actions';

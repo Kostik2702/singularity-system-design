@@ -11,7 +11,7 @@ import {
   selectEdgeVia,
   setType,
   tid,
-} from '../editor/support';
+} from '@tests/e2e/editor/support';
 
 // SSD-568 return (tester): a SECOND leave of the page after the first one was answered "stay", group 1.
 // Oracle (SSD-552 criterion 4, owner decision): every beforeunload sees the draft typed in «Message name»

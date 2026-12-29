@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import type { GalleryExampleBodyProps } from '../../common/types/ui/gallery';
-import { Button } from '../components/button';
+import type { GalleryExampleBodyProps } from '@/common/types/ui/gallery';
+import { Button } from '@/ui/components/button';
 
 /**
  * Пример с overlay (модальный Radix: прячет страницу от ассистивных технологий и блокирует

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MemoryStorage } from '../adapters/memory/memory-storage';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createProject, createSchema, loadSchema, renameSchema } from './projects';
 
 /** A schema with one node; `nodes` and `edges` are ids of `layout` entries added to it, as raw JSON keys. */

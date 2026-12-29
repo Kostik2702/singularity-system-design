@@ -4,7 +4,7 @@
 // schema is not opened over what is begun or confirmed; the latest way out goes last. SSD-949, FR-4: one chosen before a
 // failure does not go, one chosen after it does.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { StorageError } from '../../../src/storage/errors';
+import { StorageError } from '@/storage/errors';
 import { A, calm, world } from './support';
 import { mouse } from './sheet-press';
 

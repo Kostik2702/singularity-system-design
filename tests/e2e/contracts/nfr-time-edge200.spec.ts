@@ -6,6 +6,8 @@
 // ни одной задачи > 100 мс за 50 нажатий;
 // прокрутка списка сверху вниз колесом за ≈ 2 с — 0 задач > 50 мс. Калибровка ×4; пороги растягиваются на stretch.
 import { expect, test, type CDPSession, type Locator, type Page } from '@playwright/test';
+import { blockOf, editor, rows, saved } from '@tests/fixtures/contracts/two-files';
+import { tid } from '@tests/e2e/editor/support';
 import {
   busyMs,
   calibrateClean,
@@ -18,8 +20,6 @@ import {
   verdict,
   type Machine,
 } from './support/nfr';
-import { blockOf, editor, rows, saved } from '../../fixtures/contracts/two-files';
-import { tid } from '../editor/support';
 
 test.use({ locale: 'en-US', actionTimeout: 30_000, navigationTimeout: 30_000 });
 

@@ -2,19 +2,19 @@
 // Ожидания взяты из сценариев тикета, не из кода.
 import { produce } from 'immer';
 import { describe, expect, it } from 'vitest';
-import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
-import type { SchemaGraph } from '../../../src/common/types/model/contracts/selection';
-import type { SchemaFile } from '../../../src/common/types/model/schema/schema';
-import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
-import { createEditorStore } from '../../../src/editor/core/store';
-import { blankSchema } from '../../../src/model/fixtures';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { SchemaGraph } from '@/common/types/model/contracts/selection';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { EditorCommand } from '@/common/types/editor/editor-command';
+import { createEditorStore } from '@/editor/core/store';
+import { blankSchema } from '@/model/fixtures';
 import {
   duplicateContract,
   emptyContractsFile,
   queueMessages,
   removeContract,
-} from '../../../src/model/contracts';
-import { serializeContracts, serializeSchema } from '../../../src/storage/serialization';
+} from '@/model/contracts';
+import { serializeContracts, serializeSchema } from '@/storage/serialization';
 
 type Raw = Record<string, unknown>;
 const N = (id: string, type: string) => ({ id, type, name: id });

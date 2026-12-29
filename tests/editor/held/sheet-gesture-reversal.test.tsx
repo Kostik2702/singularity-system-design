@@ -10,13 +10,13 @@ import {
   holdWrite,
   stand,
   type Stand,
-} from '../reverse-edge/leave-wait';
+} from '@tests/editor/reverse-edge/leave-wait';
 import { mouse, type Mouse } from './sheet-press';
 
 let m: Mouse;
 
 // the code of the contracts is loaded before a reversal asks for it
-beforeAll(() => import('../../../src/features/editor/screen/session-contracts'));
+beforeAll(() => import('@/features/editor/screen/session-contracts'));
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   m = mouse();

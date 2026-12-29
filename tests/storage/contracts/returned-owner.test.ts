@@ -5,20 +5,15 @@
 // the scenario asks for them. `project.json` and the files are changed past the scripted layer, as another program does.
 // Every expectation comes from the scenarios and is typed by hand, never from the code under test.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
-import type { StorageAdapter } from '../../../src/common/types/storage/adapter';
-import type { Project } from '../../../src/common/types/storage/project';
-import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
-import { createTauriStorage } from '../../../src/storage/adapters/tauri';
-import { fake } from '../../../src/storage/adapters/tauri/fake-plugin-fs';
-import {
-  createProject,
-  loadContracts,
-  openProject,
-  saveContracts,
-} from '../../../src/storage/projects';
-import { ScriptedStorage } from '../../../src/storage/testing/scripted-storage';
-import { createDiskBackend } from '../support';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { Project } from '@/common/types/storage/project';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { createTauriStorage } from '@/storage/adapters/tauri';
+import { fake } from '@/storage/adapters/tauri/fake-plugin-fs';
+import { createProject, loadContracts, openProject, saveContracts } from '@/storage/projects';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { createDiskBackend } from '@tests/storage/support';
 
 // the fake plugin puts the Tauri commands on window, which the node environment does not have
 vi.hoisted(() => {
@@ -28,7 +23,7 @@ vi.hoisted(() => {
 });
 vi.mock(
   '@tauri-apps/plugin-fs',
-  async () => (await import('../../../src/storage/adapters/tauri/fake-plugin-fs')).fsModule,
+  async () => (await import('@/storage/adapters/tauri/fake-plugin-fs')).fsModule,
 );
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
 

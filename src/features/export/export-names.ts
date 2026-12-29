@@ -4,11 +4,11 @@ import type {
   ExportItem,
   ExportRequest,
   TakenNames,
-} from '../../common/types/features/export/export-files';
-import type { ProjectSchemaEntry } from '../../common/types/model/schema/project-file';
-import { EXPORT_FORMAT } from '../../common/constants/features/export-format';
-import { schemaFileStem } from '../../export/markdown';
-import { pathKey } from '../../storage/projects';
+} from '@/common/types/features/export/export-files';
+import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
+import { EXPORT_FORMAT } from '@/common/constants/features/export-format';
+import { schemaFileStem } from '@/export/markdown';
+import { pathKey } from '@/storage/projects';
 
 const EXTENSION: Record<ExportFormat, string> = { markdown: 'md', png: 'png', svg: 'svg' };
 

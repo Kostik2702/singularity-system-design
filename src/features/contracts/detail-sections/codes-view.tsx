@@ -1,8 +1,8 @@
-import type { DetailCodesViewProps } from '../../../common/types/features/contracts/contract-detail';
-import { partKeys } from '../../../model/contracts';
-import { DataTable } from '../../../ui/components/data-table';
-import { Tag } from '../../../ui/components/tag';
-import { requireAt } from '../require-at';
+import type { DetailCodesViewProps } from '@/common/types/features/contracts/contract-detail';
+import { partKeys } from '@/model/contracts';
+import { DataTable } from '@/ui/components/data-table';
+import { Tag } from '@/ui/components/tag';
+import { requireAt } from '@/features/contracts/require-at';
 
 export function CodesView({ item, t }: DetailCodesViewProps) {
   const keys = partKeys(item.rows.map((row) => row.key));

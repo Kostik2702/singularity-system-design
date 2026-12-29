@@ -1,5 +1,5 @@
-import type { IconName, IconProps } from '../../../common/types/ui/icon';
-import { cx } from '../styles';
+import type { IconName, IconProps } from '@/common/types/ui/icon';
+import { cx } from '@/ui/components/styles';
 
 /** Сетка 16x16, линия 1.5, round-концы; каждый значок - список контуров. */
 const paths = {

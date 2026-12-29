@@ -1,5 +1,5 @@
-import type { FieldDef } from '../../model/registry';
-import type { SchemaNode } from '../../model/schema/schema';
+import type { FieldDef } from '@/common/types/model/registry';
+import type { SchemaNode } from '@/common/types/model/schema/schema';
 
 export interface InspectorTextFieldProps {
   label: string;

@@ -1,5 +1,5 @@
-import type { SessionColumnProps } from '../../../../common/types/features/editor/session-view';
-import { LeftColumn } from '../left-column';
+import type { SessionColumnProps } from '@/common/types/features/editor/session-view';
+import { LeftColumn } from '@/features/editor/screen/left-column';
 
 /** The left column of the session: it outlives a change of the schema. */
 export function SessionColumn(props: SessionColumnProps) {

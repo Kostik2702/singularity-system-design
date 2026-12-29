@@ -2,8 +2,8 @@
 // SSD-944 (tester), S-3, S-4 and S-9 through the session: X is open and is renamed, its entry is gone, and another program
 // gives x.json away between two readings of it. What the person sees: the refusal, the bar, and what «Сохранить схему» does.
 import { describe, expect, it } from 'vitest';
-import { barStands } from '../../../src/features/editor/screen/project-session';
-import { contractsOf, part, schemaOf, text } from '../../storage/stale-project/support';
+import { barStands } from '@/features/editor/screen/project-session';
+import { contractsOf, part, schemaOf, text } from '@tests/storage/stale-project/support';
 import { D, X, XC, Z, afterRead, room, undo, whole } from './loss';
 import type { Stage } from './loss';
 import { allWrites } from './move';

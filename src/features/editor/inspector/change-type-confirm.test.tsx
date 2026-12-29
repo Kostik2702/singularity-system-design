@@ -2,12 +2,12 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useSyncExternalStore } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EditorStore } from '../../../common/types/editor/store';
-import type { SchemaFile } from '../../../common/types/model/schema/schema';
-import { createEditorStore } from '../../../editor';
-import { initI18n } from '../../../i18n';
-import { blankSchema } from '../../../model/fixtures';
-import { shortcutFor } from '../screen/shortcuts';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import { createEditorStore } from '@/editor';
+import { initI18n } from '@/i18n';
+import { blankSchema } from '@/model/fixtures';
+import { shortcutFor } from '@/features/editor/screen/shortcuts';
 import { Inspector } from './inspector';
 
 // Radix Select вызывает эти API, jsdom их не знает.

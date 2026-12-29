@@ -1,8 +1,5 @@
 import { createContext, createElement } from 'react';
-import type {
-  WaypointCommandSender,
-  SheetContextProps,
-} from '../common/types/canvas/sheet-context';
+import type { WaypointCommandSender, SheetContextProps } from '@/common/types/canvas/sheet-context';
 
 /**
  * False draws the connection points out of sight (the picture of the sheet). They keep their place

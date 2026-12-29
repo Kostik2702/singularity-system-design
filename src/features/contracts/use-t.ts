@@ -1,5 +1,5 @@
-import type { Translate } from '../../common/types/features/contracts/translate';
-import { useTranslation, CONTRACTS_NS } from '../../i18n';
+import type { Translate } from '@/common/types/features/contracts/translate';
+import { useTranslation, CONTRACTS_NS } from '@/i18n';
 
 /**
  * Перевод пространства `contracts`. Ключи таблиц (разделы формы, роли) строятся из данных, поэтому тип

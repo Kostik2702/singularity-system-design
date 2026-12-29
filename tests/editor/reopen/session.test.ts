@@ -1,8 +1,8 @@
 // @vitest-environment node
 // SSD-805 (tester): the screen has closed, the project is opened in the same task (scenarios S-1…S-3, S-6…S-8, S-11…S-13).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createProjectSession } from '../../../src/features/editor/screen/project-session';
-import { loadSchema, openProject } from '../../../src/storage/projects';
+import { createProjectSession } from '@/features/editor/screen/project-session';
+import { loadSchema, openProject } from '@/storage/projects';
 import {
   DIR,
   TempDisk,

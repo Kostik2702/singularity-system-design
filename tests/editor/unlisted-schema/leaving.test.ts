@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { deferred } from '../../../src/features/app-context/test-support';
-import { shop } from '../../storage/foreign-file/support';
+import { deferred } from '@/features/app-context/test-support';
+import { shop } from '@tests/storage/foreign-file/support';
 import {
   MANIFEST,
   ORDERS,

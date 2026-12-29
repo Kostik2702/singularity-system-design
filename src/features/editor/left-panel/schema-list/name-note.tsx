@@ -1,5 +1,5 @@
-import type { NameNoteProps } from '../../../../common/types/features/editor/name-editor';
-import { useTranslation } from '../../../../i18n';
+import type { NameNoteProps } from '@/common/types/features/editor/name-editor';
+import { useTranslation } from '@/i18n';
 
 export function NameNote({ isInvalid, isDuplicate, errorId, duplicateId }: NameNoteProps) {
   const { t } = useTranslation();

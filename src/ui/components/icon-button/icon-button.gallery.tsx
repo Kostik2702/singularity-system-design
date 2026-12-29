@@ -1,4 +1,4 @@
-import type { GalleryDefinition } from '../../../common/types/ui/gallery';
+import type { GalleryDefinition } from '@/common/types/ui/gallery';
 import { IconButton } from './icon-button';
 import { CONTROL_SIZE_PX } from './size';
 

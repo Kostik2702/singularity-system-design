@@ -1,6 +1,10 @@
 import { useLayoutEffect, useMemo, useState } from 'react';
-import type { EditorHostProps } from '../../../common/types/features/contracts/contract-editor';
-import { EditCommandsContext, EditDataContext, createEditDataSource } from '../edit-context';
+import type { EditorHostProps } from '@/common/types/features/contracts/contract-editor';
+import {
+  EditCommandsContext,
+  EditDataContext,
+  createEditDataSource,
+} from '@/features/contracts/edit-context';
 import { ContractEditor } from './contract-editor';
 
 /**

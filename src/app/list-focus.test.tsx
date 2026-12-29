@@ -1,10 +1,10 @@
 // SSD-907: the windows of the app above the list being read hold its focus back.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
-import { DEFAULT_PROJECTS_ROOT, makePlatform } from '../features/app-context/test-support';
-import { MemoryStorage } from '../storage/adapters/memory/memory-storage';
-import { createProject } from '../storage/projects';
-import { ScriptedStorage } from '../storage/testing/scripted-storage';
+import { DEFAULT_PROJECTS_ROOT, makePlatform } from '@/features/app-context/test-support';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { createProject } from '@/storage/projects';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { App } from './App';
 
 afterEach(cleanup);

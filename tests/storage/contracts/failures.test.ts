@@ -3,12 +3,12 @@
 // code under test. Every scenario runs on the in-memory storage and on the real disk.
 import { promises as fs } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
-import type { SchemaFile } from '../../../src/common/types/model/schema/schema';
-import type { ContractsBase } from '../../../src/common/types/storage/contracts';
-import type { Project } from '../../../src/common/types/storage/project';
-import { dropOrphans } from '../../../src/model/contracts';
-import { isTempFileName } from '../../../src/storage/adapters/temp-file-name';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { ContractsBase } from '@/common/types/storage/contracts';
+import type { Project } from '@/common/types/storage/project';
+import { dropOrphans } from '@/model/contracts';
+import { isTempFileName } from '@/storage/adapters/temp-file-name';
 import {
   createProject,
   createSchema,
@@ -19,10 +19,10 @@ import {
   saveContracts,
   saveSchema,
   setAsideContracts,
-} from '../../../src/storage/projects';
-import { parseContractsFile } from '../../../src/storage/serialization';
-import { ScriptedStorage } from '../../../src/storage/testing/scripted-storage';
-import { createBackend, type Backend } from '../support';
+} from '@/storage/projects';
+import { parseContractsFile } from '@/storage/serialization';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { createBackend, type Backend } from '@tests/storage/support';
 import { expectNameKeepsAtOpen } from './held-by-name';
 
 const T0 = '2026-01-01T00:00:00.000Z';

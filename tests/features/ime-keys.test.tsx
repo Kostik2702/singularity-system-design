@@ -6,13 +6,13 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { AppContextProvider } from '../../src/features/app-context';
-import { fakeAppContext } from '../../src/features/app-context/test-support';
-import { SchemaList } from '../../src/features/editor/left-panel/schema-list';
-import { ProjectsScreen } from '../../src/features/projects';
-import { initI18n } from '../../src/i18n';
-import { MemoryStorage } from '../../src/storage/adapters/memory/memory-storage';
-import { ScriptedStorage } from '../../src/storage/testing/scripted-storage';
+import { AppContextProvider } from '@/features/app-context';
+import { fakeAppContext } from '@/features/app-context/test-support';
+import { SchemaList } from '@/features/editor/left-panel/schema-list';
+import { ProjectsScreen } from '@/features/projects';
+import { initI18n } from '@/i18n';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 
 const ROOT = '/projects';
 

@@ -1,5 +1,5 @@
-import type { EditorSelection } from '../editor/editor-selection';
-import type { SchemaFile } from '../model/schema/schema';
+import type { EditorSelection } from '@/common/types/editor/editor-selection';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
 import type { CommandDeps } from './command-deps';
 import type { NodeCornerAt } from './keep-clear';
 import type { Point } from './point';

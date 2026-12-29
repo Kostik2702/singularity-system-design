@@ -1,6 +1,6 @@
 import type { Edge } from '@xyflow/react';
-import type { FLOW_EDGE_TYPE, LOOP_EDGE_TYPE } from '../../../canvas/flow-edges';
-import type { SchemaFile } from '../model/schema/schema';
+import type { FLOW_EDGE_TYPE, LOOP_EDGE_TYPE } from '@/canvas/flow-edges';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
 import type { FacingSides } from './geometry';
 import type { Point } from './point';
 import type { SpokenNames } from './spoken-names';

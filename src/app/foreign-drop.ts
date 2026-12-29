@@ -1,8 +1,8 @@
 // The app window hands drag and drop to the page (`dragDropEnabled: false`), and a page opens what is dropped on it:
 // a file or a link takes the place of the app, and unsaved work is gone (SSD-845). So every drop is cancelled but
 // two: text into a field that takes typing, and a palette node on the sheet.
-import { TEXT_FIELD_STATE } from '../common/constants/app/text-field-state';
-import { DOM_EVENT } from '../common/constants/shared/dom-event';
+import { TEXT_FIELD_STATE } from '@/common/constants/app/text-field-state';
+import { DOM_EVENT } from '@/common/constants/shared/dom-event';
 import { textFieldAt } from './system-menu';
 
 /** Plain text going into an editable field. Only the types of a drag can be read while it is carried. */

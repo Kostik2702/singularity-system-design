@@ -1,8 +1,8 @@
 import * as RadixSwitch from '@radix-ui/react-switch';
 import type { KeyboardEvent } from 'react';
-import type { SwitchSize, SwitchProps } from '../../../common/types/ui/switch';
-import { KEYBOARD_KEY } from '../../../common/constants/shared/keyboard-key';
-import { cx, focusRing } from '../styles';
+import type { SwitchSize, SwitchProps } from '@/common/types/ui/switch';
+import { KEYBOARD_KEY } from '@/common/constants/shared/keyboard-key';
+import { cx, focusRing } from '@/ui/components/styles';
 
 const trackSize: Record<SwitchSize, string> = { md: 'h-5 w-9', sm: 'h-4 w-7.5' };
 // 16 + 2 * 4 = 24 px: the invisible hit area of sm (WCAG 2.5.8); width is not extended.

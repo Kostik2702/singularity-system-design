@@ -1,6 +1,6 @@
-import { INSPECTOR_MODE } from '../../../common/constants/features/inspector-mode';
-import type { InspectorProps } from '../../../common/types/features/editor/inspector';
-import { useTranslation } from '../../../i18n';
+import { INSPECTOR_MODE } from '@/common/constants/features/inspector-mode';
+import type { InspectorProps } from '@/common/types/features/editor/inspector';
+import { useTranslation } from '@/i18n';
 import { EdgePanel } from './edge-panel';
 import { InspectorAside } from './inspector-aside';
 import { MultipleSelection } from './multiple-selection';

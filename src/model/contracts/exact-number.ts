@@ -1,6 +1,6 @@
-import type { MarkSearchEntry } from '../../common/types/model/contracts/exact-number';
-import type { RawRecord } from '../../common/types/shared/raw-record';
-import { formatPath } from '../schema/parse';
+import type { MarkSearchEntry } from '@/common/types/model/contracts/exact-number';
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import { formatPath } from '@/model/schema/parse';
 
 // A number of a project file that the app would write differently (`12345678901234567890`, `1e400`, `-0`) is read
 // as a mark: a plain object with its text, so that immer, history and structuredClone keep it. The NUL in the key can

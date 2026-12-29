@@ -4,9 +4,9 @@
 // "to the projects" is off once something is begun (FR-10); no change of a schema or of its contracts is gone without
 // "Don't save" or the deletion of the schema; the sign "a schema is on its way" goes with what called it off (SSD-959). RUNS=2000 for a long one.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import * as controller from '../../../src/features/editor/screen/project-session';
-import { StorageError } from '../../../src/storage/errors';
-import { contractsFileOf } from '../../../src/storage/projects';
+import * as controller from '@/features/editor/screen/project-session';
+import { StorageError } from '@/storage/errors';
+import { contractsFileOf } from '@/storage/projects';
 import { calm, four } from './support';
 
 const RUNS = Number(process.env.RUNS ?? 600);

@@ -1,9 +1,9 @@
 import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { UnsavedWork } from '../common/types/features/app-context/app-context';
-import { ProjectOpError } from '../features/app-context';
-import { initI18n, setLanguage } from '../i18n';
+import type { UnsavedWork } from '@/common/types/features/app-context/app-context';
+import { ProjectOpError } from '@/features/app-context';
+import { initI18n, setLanguage } from '@/i18n';
 import { createCloseGuard } from './close-guard';
 import { CloseGuardDialog } from './close-guard-dialog';
 

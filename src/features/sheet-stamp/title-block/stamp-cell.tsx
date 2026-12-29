@@ -1,4 +1,4 @@
-import type { StampCellProps } from '../../../common/types/features/sheet-stamp/title-block';
+import type { StampCellProps } from '@/common/types/features/sheet-stamp/title-block';
 
 export function StampCell({ label, value, testId, className }: StampCellProps) {
   return (

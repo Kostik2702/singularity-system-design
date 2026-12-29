@@ -1,5 +1,5 @@
-import type { OtherPropertiesProps } from '../../../../common/types/features/editor/panel-parts';
-import { useTranslation } from '../../../../i18n';
+import type { OtherPropertiesProps } from '@/common/types/features/editor/panel-parts';
+import { useTranslation } from '@/i18n';
 
 export function OtherProperties({ items }: OtherPropertiesProps) {
   const { t } = useTranslation();

@@ -1,15 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import {
-  dropNode,
-  edges,
-  nodes,
-  numberIn,
-  openEmptySheet,
-  replaceEmptySheet,
-  tid,
-} from './support';
-import {
   busyMs,
   calibrate,
   median,
@@ -20,7 +11,16 @@ import {
   stopLongTasks,
   sum,
   type Machine,
-} from '../../fixtures/performance/measure';
+} from '@tests/fixtures/performance/measure';
+import {
+  dropNode,
+  edges,
+  nodes,
+  numberIn,
+  openEmptySheet,
+  replaceEmptySheet,
+  tid,
+} from './support';
 
 test.use({ locale: 'en-US' });
 

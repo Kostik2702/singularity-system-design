@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { blank, nodes, tid } from '@tests/e2e/editor/support';
 import {
   addSelectedNode,
   alerts,
@@ -13,7 +14,6 @@ import {
   schemaItem,
   startPersistent,
 } from './support';
-import { blank, nodes, tid } from '../editor/support';
 
 test.use({ locale: 'en-US' });
 

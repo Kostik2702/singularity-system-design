@@ -3,10 +3,10 @@
 // Scenarios S-1 ... S-4, S-6, S-8, S-12 ... S-17, S-19, S-23, S-25, S-29, S-30, S-32, S-33, S-43 of the ticket; X, Y, Z,
 // "window 1", "window 2" and "namesake" are its words.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createTauriStorage } from '../../../src/storage/adapters/tauri';
-import { fake } from '../../../src/storage/adapters/tauri/fake-plugin-fs';
-import { openProject } from '../../../src/storage/projects';
-import { createDiskBackend } from '../support';
+import { createTauriStorage } from '@/storage/adapters/tauri';
+import { fake } from '@/storage/adapters/tauri/fake-plugin-fs';
+import { openProject } from '@/storage/projects';
+import { createDiskBackend } from '@tests/storage/support';
 import {
   A,
   B,
@@ -35,7 +35,7 @@ vi.hoisted(() => {
 });
 vi.mock(
   '@tauri-apps/plugin-fs',
-  async () => (await import('../../../src/storage/adapters/tauri/fake-plugin-fs')).fsModule,
+  async () => (await import('@/storage/adapters/tauri/fake-plugin-fs')).fsModule,
 );
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
 

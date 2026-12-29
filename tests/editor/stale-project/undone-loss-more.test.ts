@@ -3,7 +3,7 @@
 // other program does next. Asked every time: what lies on the disk, whether there is a copy, what the window says and
 // whether the ways out ask.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { part, schemaOf, contractsOf, text } from '../../storage/stale-project/support';
+import { part, schemaOf, contractsOf, text } from '@tests/storage/stale-project/support';
 import {
   D,
   LOSSES,

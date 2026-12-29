@@ -1,9 +1,9 @@
 import { useReactFlow, useReactFlowStoreApi } from '@xyflow/react';
 import { useState, type RefObject } from 'react';
-import type { Viewport } from '../../common/types/canvas/canvas-api';
-import { useEditor } from '../../editor';
-import { useTranslation } from '../../i18n';
-import type { ModelError } from '../../model/ops';
+import type { Viewport } from '@/common/types/canvas/canvas-api';
+import { useEditor } from '@/editor';
+import { useTranslation } from '@/i18n';
+import type { ModelError } from '@/model/ops';
 import { useBeforeDelete } from './use-before-delete';
 import { useChangeHandlers } from './use-change-handlers';
 import { useDropHandlers } from './use-drop-handlers';

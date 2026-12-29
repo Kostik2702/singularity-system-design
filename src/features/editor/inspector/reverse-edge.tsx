@@ -1,6 +1,6 @@
-import type { ReverseEdgeProps } from '../../../common/types/features/editor/edge-panel';
-import { useTranslation } from '../../../i18n';
-import { Button } from '../../../ui/components/button';
+import type { ReverseEdgeProps } from '@/common/types/features/editor/edge-panel';
+import { useTranslation } from '@/i18n';
+import { Button } from '@/ui/components/button';
 
 export function ReverseEdge({ edge, hintId, onReverseEdge, reversePending }: ReverseEdgeProps) {
   const { t } = useTranslation();

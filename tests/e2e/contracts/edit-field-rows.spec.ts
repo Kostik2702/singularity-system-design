@@ -2,7 +2,7 @@
 // in the shown contract only, and a row's type, required and description show on screen and in the contracts file.
 // Results are read from the contracts file in storage (autosave) and from the DOM by roles and names.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { tid } from '../editor/support';
+import { tid } from '@tests/e2e/editor/support';
 import {
   AUTH_WORLD,
   enterContracts,

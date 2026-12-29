@@ -7,10 +7,10 @@ import type {
   UnsavedFailure,
   UsualQuestion,
   PatientWait,
-} from '../common/types/app/close-guard';
-import type { UnsavedWork } from '../common/types/features/app-context/app-context';
-import { CLOSE_QUESTION } from '../common/constants/app/close-question';
-import { CLOSE_ANSWER } from '../common/constants/app/close-answer';
+} from '@/common/types/app/close-guard';
+import type { UnsavedWork } from '@/common/types/features/app-context/app-context';
+import { CLOSE_QUESTION } from '@/common/constants/app/close-question';
+import { CLOSE_ANSWER } from '@/common/constants/app/close-answer';
 
 /** How long the window waits for the writes before it asks whether to close anyway, ms. */
 export const CLOSE_WAIT_LIMIT_MS = 5000;

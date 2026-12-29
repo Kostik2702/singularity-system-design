@@ -4,7 +4,7 @@
 // элемент (`Highlight` полупрозрачный и внутри листа иной). Что под буквами заливка, а не подложка цвета окна, видно
 // только по точкам снимка: вычисленный стиль подложку не показывает.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { openEmptySheet, place, selectNode, tid } from '../editor/support';
+import { openEmptySheet, place, selectNode, tid } from '@tests/e2e/editor/support';
 import { THEMES, item, openGallery, tabTo, type Theme } from './support';
 
 const SCALE = 2;

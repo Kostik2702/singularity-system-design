@@ -3,12 +3,12 @@
 // (tests/fixtures/performance/measure.ts). Пара S+C подкладывается тестовой ручкой `window.__SSD_TEST__.putFile`
 // в хранилище в памяти БЕЗ `?storage=session` (снимок C больше квоты не пишется, лента SSD-480, SSD-504).
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
-import type { StorageLogEntry } from '../../../../src/common/types/storage/memory-storage';
+import type { StorageLogEntry } from '@/common/types/storage/memory-storage';
 import {
   buildFixture,
   type FixtureName,
   type Pair,
-} from '../../../fixtures/performance/generate-contracts';
+} from '@tests/fixtures/performance/generate-contracts';
 import {
   busyMs,
   calibrate,
@@ -20,12 +20,12 @@ import {
   startLongTasks,
   stopLongTasks,
   type Machine,
-} from '../../../fixtures/performance/measure';
-import { edges, nodes, tid } from '../../editor/support';
+} from '@tests/fixtures/performance/measure';
+import { edges, nodes, tid } from '@tests/e2e/editor/support';
 
-export * from '../../../fixtures/performance/measure';
-export { buildFixture, FIXTURES, HOT_EDGE } from '../../../fixtures/performance/generate-contracts';
-export type { FixtureName, Pair } from '../../../fixtures/performance/generate-contracts';
+export * from '@tests/fixtures/performance/measure';
+export { buildFixture, FIXTURES, HOT_EDGE } from '@tests/fixtures/performance/generate-contracts';
+export type { FixtureName, Pair } from '@tests/fixtures/performance/generate-contracts';
 
 /** Прогревочных замеров перед серией и замеров в серии (§5.3: прогрев плюс медиана пяти). */
 export const WARMUP = 1;

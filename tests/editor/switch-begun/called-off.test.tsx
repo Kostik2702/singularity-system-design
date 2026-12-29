@@ -3,11 +3,11 @@
 // through whatever the queue still does, and what is chosen in it is kept. Session: called-off.test.ts here.
 import { cleanup } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { initI18n } from '../../../src/i18n';
+import { initI18n } from '@/i18n';
 import { at, screenWorld } from './support';
 
-vi.mock('../../../src/canvas', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../../src/canvas')>();
+vi.mock('@/canvas', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/canvas')>();
 
   return { ...original, Canvas: () => <div data-testid="canvas" /> };
 });
@@ -16,7 +16,7 @@ const real = globalThis.setImmediate;
 
 beforeAll(async () => {
   await initI18n('en');
-  await import('../../../src/features/export');
+  await import('@/features/export');
 });
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {

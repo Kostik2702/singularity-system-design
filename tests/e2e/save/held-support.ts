@@ -2,7 +2,7 @@
 // SSD-905: общий мир create-held.spec.ts и create-held-window.spec.ts. Диск держат сами проверки: операция хранилища
 // стоит, пока её не отпустят, поэтому «до конца создания» не зависит от скорости машины.
 import { expect, type Page } from '@playwright/test';
-import { nodes } from '../editor/support';
+import { nodes } from '@tests/e2e/editor/support';
 import { expectState, reloadToProjects, schemaItem, setDelay, tid } from './support';
 import { dialogs, field, openName, start } from './gesture-support';
 

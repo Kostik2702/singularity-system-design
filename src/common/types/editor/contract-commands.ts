@@ -1,9 +1,9 @@
-import type { CONTRACT_COMMAND } from '../../constants/editor/contract-command';
-import type { Contract } from '../model/contracts/contract';
-import type { ContractPath } from '../model/contracts/contract-path';
-import type { ContractsFile } from '../model/contracts/contracts-file';
-import type { QueueRole } from '../model/contracts/queue';
-import type { SchemaGraph } from '../model/contracts/selection';
+import type { CONTRACT_COMMAND } from '@/common/constants/editor/contract-command';
+import type { Contract } from '@/common/types/model/contracts/contract';
+import type { ContractPath } from '@/common/types/model/contracts/contract-path';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { QueueRole } from '@/common/types/model/contracts/queue';
+import type { SchemaGraph } from '@/common/types/model/contracts/selection';
 
 /**
  * One command per operation of the contracts model; the fields repeat the operation's arguments after

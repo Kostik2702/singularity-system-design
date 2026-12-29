@@ -1,6 +1,6 @@
-import type { UncheckedContract } from '../../../common/types/model/contracts/contract-read';
-import type { ProjectFile } from '../../../common/types/model/schema/project-file';
-import type { SchemaFile } from '../../../common/types/model/schema/schema';
+import type { UncheckedContract } from '@/common/types/model/contracts/contract-read';
+import type { ProjectFile } from '@/common/types/model/schema/project-file';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
 import {
   EDGE_END_KEYS,
   EDGE_KEYS,
@@ -11,7 +11,7 @@ import {
   PROJECT_FILE_KEYS,
   SCHEMA_FILE_KEYS,
   unmarkExactNumbers,
-} from '../../../model';
+} from '@/model';
 import { arrayOf, keyedBy, record } from './emit';
 
 const position = record(POSITION_KEYS);

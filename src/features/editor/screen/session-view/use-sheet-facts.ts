@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react';
-import type { Session } from '../../../../common/types/features/editor/project-session';
-import type { SheetFacts } from '../../../../common/types/features/editor/session-view';
-import type { Project } from '../../../../common/types/storage/project';
-import { useEditor } from '../../../../editor';
+import type { Session } from '@/common/types/features/editor/project-session';
+import type { SheetFacts } from '@/common/types/features/editor/session-view';
+import type { Project } from '@/common/types/storage/project';
+import { useEditor } from '@/editor';
 
 /** Only what the screen itself shows: the schema and the selection are read where they are used. */
 export function useSheetFacts(session: Session, project: Project): SheetFacts {

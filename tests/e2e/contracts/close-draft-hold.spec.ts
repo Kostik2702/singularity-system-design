@@ -3,8 +3,8 @@
 // не из кода. Путь окна Tauri (вопрос охранника) — tests/features/contracts-close/close-hold.test.tsx: в веб-сборке
 // охранник слушает только beforeunload (src/app/use-close-guard.ts), своего вопроса о закрытии там нет.
 import { expect, test, type Page } from '@playwright/test';
-import { nodeByName, selectNode, setName, tid } from '../editor/support';
-import { setAutosave } from '../save/support';
+import { nodeByName, selectNode, setName, tid } from '@tests/e2e/editor/support';
+import { setAutosave } from '@tests/e2e/save/support';
 import { QUEUE_WORLD, clickEdge, enterContracts, fileText, openWorld } from './support/world';
 
 test.use({ locale: 'en-US' });

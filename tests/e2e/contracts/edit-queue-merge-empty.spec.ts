@@ -3,7 +3,7 @@
 // очищенное до "" поле после ухода (или Ctrl+S) пусто в модели (шаг отмены есть и возвращает текст) и на диске.
 // Q1 (решение лида: «Undo» верхней панели недоступна, пока черновик не внесён) — наблюдение для Имени/Канала.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { tid } from '../editor/support';
+import { tid } from '@tests/e2e/editor/support';
 import {
   QUEUE_WORLD,
   clickEdge,

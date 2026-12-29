@@ -1,15 +1,15 @@
-import type { EdgeContractRef } from '../../common/types/model/contracts/contract';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import type { EdgeContractRef } from '@/common/types/model/contracts/contract';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type {
   ContractsDraft,
   AddContractArgs,
   DuplicateContractArgs,
   MoveContractArgs,
-} from '../../common/types/model/contracts/operations';
-import type { SchemaGraph } from '../../common/types/model/contracts/selection';
-import { isRawRecord } from '../raw-record';
-import { MODEL_OP_ERROR } from '../../common/constants/model/model-op-error';
-import { ModelError } from '../ops/errors';
+} from '@/common/types/model/contracts/operations';
+import type { SchemaGraph } from '@/common/types/model/contracts/selection';
+import { isRawRecord } from '@/model/raw-record';
+import { MODEL_OP_ERROR } from '@/common/constants/model/model-op-error';
+import { ModelError } from '@/model/ops/errors';
 import {
   assertEdge,
   assertIndex,

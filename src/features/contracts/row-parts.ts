@@ -3,20 +3,17 @@ import type {
   ContractRowStep,
   EdgeContractRecord,
   TrimmedTags,
-} from '../../common/types/features/contracts/rows';
-import type { SliceEdge } from '../../common/types/features/contracts/slice';
-import type { ContractFormKey } from '../../common/types/model/contracts/contract';
-import type {
-  ContractFlow,
-  ContractFlowTag,
-} from '../../common/types/model/contracts/contract-form';
-import type { ContractRead } from '../../common/types/model/contracts/contract-read';
-import type { EdgeEndNames } from '../../common/types/features/contracts/contract-detail';
-import type { ValueOf } from '../../common/types/shared/value-of';
-import { MESSAGE_DIRECTION } from '../../common/constants/model/message-direction';
-import { EDGE_TYPE } from '../../common/constants/model/edge-type';
-import { FLOW_STEP_KEY } from '../../common/constants/features/flow-step-key';
-import { describeContract } from '../../model/contracts/forms';
+} from '@/common/types/features/contracts/rows';
+import type { SliceEdge } from '@/common/types/features/contracts/slice';
+import type { ContractFormKey } from '@/common/types/model/contracts/contract';
+import type { ContractFlow, ContractFlowTag } from '@/common/types/model/contracts/contract-form';
+import type { ContractRead } from '@/common/types/model/contracts/contract-read';
+import type { EdgeEndNames } from '@/common/types/features/contracts/contract-detail';
+import type { ValueOf } from '@/common/types/shared/value-of';
+import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
+import { EDGE_TYPE } from '@/common/constants/model/edge-type';
+import { FLOW_STEP_KEY } from '@/common/constants/features/flow-step-key';
+import { describeContract } from '@/model/contracts/forms';
 import { duplicatesOf, hasOwnId, isDuplicateIdRead } from './records';
 
 /** ux.md §2.1: больше 6 меток в одной стрелке - первые 6 и «+N». */

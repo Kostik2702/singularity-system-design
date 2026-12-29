@@ -3,7 +3,7 @@
 // Слушатель `seen` - контроль: без заявленных признаков у страницы проверка ничего не доказывает.
 // Остальное: tests/features/ime-keys.test.tsx.
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
-import { openEmptySheet } from '../editor/support';
+import { openEmptySheet } from '@tests/e2e/editor/support';
 import { backToProjects, blank, gotoProjects, PERSIST_URL, rows, tid } from './support';
 
 test.use({ locale: 'en-US' });

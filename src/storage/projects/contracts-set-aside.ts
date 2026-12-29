@@ -1,22 +1,22 @@
-import type { StorageAdapter } from '../../common/types/storage/adapter';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
 import type {
   ContractsWriteFailure,
   DiskFile,
   MoveTrail,
   SetAsideOptions,
   SetAsideResult,
-} from '../../common/types/storage/contracts';
+} from '@/common/types/storage/contracts';
 import type {
   ContractsRun,
   ContractsStartOver,
   CopyBeforeWrite,
   StartOverRun,
-} from '../../common/types/storage/contracts-write';
-import type { MovedFileRefusal } from '../../common/types/storage/manifest';
-import type { Project, ProjectError } from '../../common/types/storage/project';
-import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
-import { emptyContractsFile, holdsOrphans } from '../../model';
-import { parseContractsFile, serializeContracts } from '../serialization';
+} from '@/common/types/storage/contracts-write';
+import type { MovedFileRefusal } from '@/common/types/storage/manifest';
+import type { Project, ProjectError } from '@/common/types/storage/project';
+import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
+import { emptyContractsFile, holdsOrphans } from '@/model';
+import { parseContractsFile, serializeContracts } from '@/storage/serialization';
 import { holdsBytes, otherFile, writeAside } from './contracts-aside';
 import { placeOf, placeWithDiskEntries } from './contracts-place';
 import { newerVersion, readFileIfPresent } from './contracts-read';

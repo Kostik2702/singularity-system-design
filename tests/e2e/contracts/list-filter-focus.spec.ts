@@ -1,7 +1,7 @@
 // SSD-800: фокус списка контрактов под фильтром и удержание клавиши в настоящем браузере. Сценарии S-2, S-6 (строка 1),
 // S-8, S-10 тикета; остальные - tests/editor/contracts/list-filter-focus.test.tsx. Ожидания - из правил FR-1…FR-5.
 import { expect, test, type Page } from '@playwright/test';
-import { tid } from '../editor/support';
+import { tid } from '@tests/e2e/editor/support';
 import { AUTH_WORLD, enterContracts, http, openWorld, selectEdge } from './support/world';
 
 const filter = (page: Page) => page.getByRole('searchbox', { name: 'Filter' });

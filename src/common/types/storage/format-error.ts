@@ -1,5 +1,5 @@
-import type { ModelErrorCode, ModelIssue } from '../model/schema/parse-result';
-import type { FORMAT_ERROR } from '../../constants/storage/format-error';
+import type { ModelErrorCode, ModelIssue } from '@/common/types/model/schema/parse-result';
+import type { FORMAT_ERROR } from '@/common/constants/storage/format-error';
 
 export type FormatErrorCode =
   | ModelErrorCode

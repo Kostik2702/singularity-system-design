@@ -2,8 +2,7 @@
 // пишет только S и не читает C; S-16.9 — правка текста контракта пишет только C; добавление и удаление контракта —
 // S, затем C (FR-96, S-20.9 функционально); S-16.16 / С-04 — сбой записи одного из двух файлов (FR-100).
 import { expect, test, type Page } from '@playwright/test';
-import { nodeByName } from '../editor/support';
-import { enterContracts, fileText, openWorld, selectEdge } from './support/world';
+import { nodeByName } from '@tests/e2e/editor/support';
 import {
   PROFILE,
   TOKEN,
@@ -18,7 +17,8 @@ import {
   saved,
   sPathOf,
   tokenWorld,
-} from '../../fixtures/contracts/two-files';
+} from '@tests/fixtures/contracts/two-files';
+import { enterContracts, fileText, openWorld, selectEdge } from './support/world';
 
 test.use({ locale: 'en-US' });
 

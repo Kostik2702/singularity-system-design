@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Project } from '../../../common/types/storage/project';
-import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
-import { createProject, createSchema } from '../../../storage/projects';
-import { ScriptedStorage } from '../../../storage/testing/scripted-storage';
-import { createProjectSession } from '../screen/project-session';
+import type { Project } from '@/common/types/storage/project';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { createProject, createSchema } from '@/storage/projects';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { createProjectSession } from '@/features/editor/screen/project-session';
 import { SchemaList } from './schema-list';
 
 // SSD-949: what the list begins calls off "to the projects"; the end of a deletion leaves the focus where it went.

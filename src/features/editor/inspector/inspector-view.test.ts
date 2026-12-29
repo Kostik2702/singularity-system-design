@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { SchemaFile } from '../../../common/types/model/schema/schema';
-import type { EditorSelection } from '../../../common/types/editor/editor-selection';
-import { createEditorStore } from '../../../editor';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { EditorSelection } from '@/common/types/editor/editor-selection';
+import { createEditorStore } from '@/editor';
 import { createInspectorSnapshot, inspectorView } from './inspector-view';
 
 const schema: SchemaFile = {

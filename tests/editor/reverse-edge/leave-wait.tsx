@@ -3,25 +3,17 @@
 import { act, render } from '@testing-library/react';
 import { useLayoutEffect, useSyncExternalStore } from 'react';
 import { expect, vi } from 'vitest';
-import { createCloseGuard } from '../../../src/app/close-guard';
-import type { ProjectSession } from '../../../src/common/types/features/editor/project-session';
-import type { SchemaEdge } from '../../../src/common/types/model/schema/schema';
-import { EditorProvider } from '../../../src/editor';
-import { createProjectSession } from '../../../src/features/editor/screen/project-session';
-import {
-  useReversalGate,
-  useSessionCommands,
-} from '../../../src/features/editor/screen/use-session-commands';
-import { blankSchema } from '../../../src/model/fixtures';
-import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
-import {
-  contractsFileOf,
-  createProject,
-  createSchema,
-  saveSchema,
-} from '../../../src/storage/projects';
-import { unwrap } from '../../../src/storage/testing/results';
-import { ScriptedStorage } from '../../../src/storage/testing/scripted-storage';
+import { createCloseGuard } from '@/app/close-guard';
+import type { ProjectSession } from '@/common/types/features/editor/project-session';
+import type { SchemaEdge } from '@/common/types/model/schema/schema';
+import { EditorProvider } from '@/editor';
+import { createProjectSession } from '@/features/editor/screen/project-session';
+import { useReversalGate, useSessionCommands } from '@/features/editor/screen/use-session-commands';
+import { blankSchema } from '@/model/fixtures';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { contractsFileOf, createProject, createSchema, saveSchema } from '@/storage/projects';
+import { unwrap } from '@/storage/testing/results';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 
 const NOW = () => new Date(2020, 0, 2, 12);
 const realImmediate = setImmediate;

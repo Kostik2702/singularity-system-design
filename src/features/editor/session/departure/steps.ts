@@ -1,12 +1,16 @@
-import type { SessionContext } from '../../../../common/types/features/editor/session-context';
-import type { Session } from '../../../../common/types/features/editor/project-session';
-import type { DepartureStep } from '../../../../common/types/features/editor/session-departure';
-import { headToSchema, isStillHeading, stopAwaiting } from '../awaited-schema';
-import { halfSaved } from '../leave-question';
-import { watchEdits } from '../operations';
-import { sayIfUntold } from '../pending-reversal';
-import { isHeldOnSheet, pointerReleased } from '../pointer';
-import { setState } from '../session-context';
+import type { SessionContext } from '@/common/types/features/editor/session-context';
+import type { Session } from '@/common/types/features/editor/project-session';
+import type { DepartureStep } from '@/common/types/features/editor/session-departure';
+import {
+  headToSchema,
+  isStillHeading,
+  stopAwaiting,
+} from '@/features/editor/session/awaited-schema';
+import { halfSaved } from '@/features/editor/session/leave-question';
+import { watchEdits } from '@/features/editor/session/operations';
+import { sayIfUntold } from '@/features/editor/session/pending-reversal';
+import { isHeldOnSheet, pointerReleased } from '@/features/editor/session/pointer';
+import { setState } from '@/features/editor/session/session-context';
 
 export function isWorkAtStake(context: SessionContext, current: Session | null): boolean {
   return (

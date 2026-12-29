@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
-import type { ProjectFile } from '../../common/types/model/schema/project-file';
-import type { SchemaFile } from '../../common/types/model/schema/schema';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { ProjectFile } from '@/common/types/model/schema/project-file';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
 import {
   parseProjectFile,
   parseSchemaFile,

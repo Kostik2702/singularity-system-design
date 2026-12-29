@@ -1,14 +1,14 @@
 // SSD-478 CT-T5: S-01.6 — вид листа после возврата из контрактов совпадает с прежним до 1 px (x, y, масштаб),
 // выделение — связь выборки, и между показом листа и финальным видом нет промежуточного кадра с вписыванием (fitView).
 import { expect, test, type Page } from '@playwright/test';
-import { canvasOf, tid } from '../editor/support';
+import { canvasOf, tid } from '@tests/e2e/editor/support';
 import {
   AUTH_WORLD,
   enterContracts,
   openWorld,
   selectEdge,
   viewOf,
-} from '../contracts/support/world';
+} from '@tests/e2e/contracts/support/world';
 
 test.use({ locale: 'en-US' });
 

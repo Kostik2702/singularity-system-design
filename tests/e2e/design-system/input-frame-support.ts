@@ -8,8 +8,8 @@ import {
   selectEdge,
   setTheme,
   type World,
-} from '../contracts/support/world';
-import { tid } from '../editor/support';
+} from '@tests/e2e/contracts/support/world';
+import { tid } from '@tests/e2e/editor/support';
 import { openGallery, type Theme } from './support';
 
 export type Rgb = [number, number, number];

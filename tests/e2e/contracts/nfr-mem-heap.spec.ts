@@ -9,7 +9,7 @@
 // Текст файла контрактов — внешняя строка (TextDecoder), в `JSHeapUsedSize` она не входит. Её в NFR-22б и S-01.13
 // видит второй счётчик, `textBytes`, с тем же порогом (SSD-795).
 import { expect, test, type Browser, type CDPSession, type Page } from '@playwright/test';
-import { nodes, tid } from '../editor/support';
+import { nodes, tid } from '@tests/e2e/editor/support';
 import {
   buildFixture,
   domCounters,

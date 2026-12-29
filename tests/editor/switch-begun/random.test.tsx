@@ -4,11 +4,11 @@
 // that is open (FR-2), a type lands on the sheet that was open at the press (FR-9), the chosen schema opens (FR-10).
 import { cleanup } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { initI18n } from '../../../src/i18n';
+import { initI18n } from '@/i18n';
 import { at, dice, press, screenWorld } from './support';
 
-vi.mock('../../../src/canvas', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../../src/canvas')>();
+vi.mock('@/canvas', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/canvas')>();
 
   return { ...original, Canvas: () => <div data-testid="canvas" /> };
 });
@@ -17,7 +17,7 @@ const real = globalThis.setImmediate;
 
 beforeAll(async () => {
   await initI18n('en');
-  await import('../../../src/features/export');
+  await import('@/features/export');
 });
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {

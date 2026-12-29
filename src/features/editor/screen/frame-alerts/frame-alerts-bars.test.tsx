@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { initI18n } from '../../../../i18n';
+import { initI18n } from '@/i18n';
 import { LostSchemaBar, ProjectBars, WarningBar } from './index';
 
 beforeAll(() => initI18n('en'));

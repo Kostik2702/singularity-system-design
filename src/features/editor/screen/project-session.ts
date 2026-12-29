@@ -1,14 +1,14 @@
 import type {
   ProjectSession,
   ProjectSessionOptions,
-} from '../../../common/types/features/editor/project-session';
-import { holdFirst } from '../session/first-schema-hold';
-import { addLater, takeLater, takesLater } from '../session/later-nodes';
-import { answerLeave } from '../session/leave-question';
-import { hush, learn, saveLost, takeReturned } from '../session/lost-schemas';
-import { openFirst } from '../session/open-session';
-import { holdOpen } from '../session/operations';
-import { countBegun, watchPointer } from '../session/pointer';
+} from '@/common/types/features/editor/project-session';
+import { holdFirst } from '@/features/editor/session/first-schema-hold';
+import { addLater, takeLater, takesLater } from '@/features/editor/session/later-nodes';
+import { answerLeave } from '@/features/editor/session/leave-question';
+import { hush, learn, saveLost, takeReturned } from '@/features/editor/session/lost-schemas';
+import { openFirst } from '@/features/editor/session/open-session';
+import { holdOpen } from '@/features/editor/session/operations';
+import { countBegun, watchPointer } from '@/features/editor/session/pointer';
 import {
   create,
   dispose,
@@ -16,12 +16,21 @@ import {
   removeInTurn,
   renameInTurn,
   select,
-} from '../session/schema-actions';
-import { addListener, createSessionContext, setState } from '../session/session-context';
-import { createUnsavedWork } from '../session/unsaved-work';
+} from '@/features/editor/session/schema-actions';
+import {
+  addListener,
+  createSessionContext,
+  setState,
+} from '@/features/editor/session/session-context';
+import { createUnsavedWork } from '@/features/editor/session/unsaved-work';
 
-export { barStands } from '../session/lost-schemas';
-export { pointerIdle, pointerPressed, somethingBegun, whenReleased } from '../session/pointer';
+export { barStands } from '@/features/editor/session/lost-schemas';
+export {
+  pointerIdle,
+  pointerPressed,
+  somethingBegun,
+  whenReleased,
+} from '@/features/editor/session/pointer';
 
 /**
  * Holds the project and the open schema, without React. Every change of the project goes through one queue

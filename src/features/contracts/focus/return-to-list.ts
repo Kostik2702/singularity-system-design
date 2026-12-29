@@ -5,9 +5,9 @@ import type {
   HeldListRow,
   ReturnedRows,
   ReturnScroll,
-} from '../../../common/types/features/contracts/focus';
-import { FOCUS_TARGET } from '../../../common/constants/features/focus-target';
-import { DOM_EVENT } from '../../../common/constants/shared/dom-event';
+} from '@/common/types/features/contracts/focus';
+import { FOCUS_TARGET } from '@/common/constants/features/focus-target';
+import { DOM_EVENT } from '@/common/constants/shared/dom-event';
 import { boxOf, rowsOf, visibleArea } from './list-places';
 import { findTarget } from './targets';
 

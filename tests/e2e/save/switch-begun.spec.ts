@@ -2,7 +2,7 @@
 // SSD-924 (с SSD-945): начатое в левой колонке, «Экспорт», фокус и прокрутка при смене схемы. Сценарии S-1…S-5 и
 // S-11…S-14 тикета, номер в названии. Настоящие мышь и клавиши; диск держит сама проверка (held-support.ts).
 import { expect, test, type Page } from '@playwright/test';
-import { nodes } from '../editor/support';
+import { nodes } from '@tests/e2e/editor/support';
 import {
   centre,
   column,

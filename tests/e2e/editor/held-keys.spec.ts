@@ -3,7 +3,7 @@
 // каждая строка Examples; S-5 (окно «Схема сохранена отдельно») - в tests/e2e/save/saved-apart.spec.ts. Ожидания - из
 // FR-1…FR-6. Повтор настоящий: `keyboard.down` без `up` приходит с `repeat: true` тому, кто в фокусе.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { blockOf, editor } from '../../fixtures/contracts/two-files';
+import { blockOf, editor } from '@tests/fixtures/contracts/two-files';
 import {
   AUTH_WORLD,
   enterContracts,
@@ -11,8 +11,8 @@ import {
   http,
   openWorld,
   selectEdge,
-} from '../contracts/support/world';
-import { createSchema, FIRST_SCHEMA, schemaItem, setAutosave } from '../save/support';
+} from '@tests/e2e/contracts/support/world';
+import { createSchema, FIRST_SCHEMA, schemaItem, setAutosave } from '@tests/e2e/save/support';
 import { blank, nodes, openEmptySheet, tid } from './support';
 
 test.use({ locale: 'en-US' });

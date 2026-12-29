@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { PersistenceStatus } from '../../editor/persistence-status';
+import type { PersistenceStatus } from '@/common/types/editor/persistence-status';
 
 /** The sheet: the counts of the diagram and its zoom. */
 export interface SheetBar {

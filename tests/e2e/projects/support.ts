@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page } from '@playwright/test';
-import { blank, connect, nodeByName, nodes, edges, place, tid } from '../editor/support';
+import { blank, connect, nodeByName, nodes, edges, place, tid } from '@tests/e2e/editor/support';
 
 export { blank, connect, nodeByName, nodes, edges, place, tid };
 

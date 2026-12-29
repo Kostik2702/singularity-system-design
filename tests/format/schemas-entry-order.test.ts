@@ -4,7 +4,7 @@
 // кодовым единицам UTF-16. Это байты уже записанных файлов; порядок не выводится из
 // PROJECT_SCHEMA_ENTRY_KEYS (там updatedAt четвёртый) — такая замена должна краснеть здесь.
 import { describe, expect, it } from 'vitest';
-import { serializeProject } from '../../src/storage/serialization';
+import { serializeProject } from '@/storage/serialization';
 
 const wrap = (entry: object) =>
   serializeProject({

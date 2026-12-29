@@ -5,7 +5,7 @@ import {
   fileText,
   openWorld,
   QUEUE_WORLD,
-} from '../contracts/support/world';
+} from '@tests/e2e/contracts/support/world';
 import { alerts, expectState, filesOf, PROJECT, reopen, setAutosave, tid } from './support';
 
 // SSD-931, S-1, S-6 и S-10 глазами человека: другая программа убрала запись схемы и стёрла её контракты, человек правит

@@ -1,7 +1,7 @@
-import type { SidesLinkProps } from '../../../common/types/features/contracts/sides-header';
-import { EDGE_LINE } from '../../../common/constants/model/edge-line';
-import { EDGE_ARROWS } from '../../../common/constants/model/edge-arrows';
-import { getEdgeType } from '../../../model/registry';
+import type { SidesLinkProps } from '@/common/types/features/contracts/sides-header';
+import { EDGE_LINE } from '@/common/constants/model/edge-line';
+import { EDGE_ARROWS } from '@/common/constants/model/edge-arrows';
+import { getEdgeType } from '@/model/registry';
 
 // forced-colors paints the transparent borders too, so the arrowheads are clipped back to triangles
 function lineClass(isDashed: boolean, hasBothHeads: boolean): string {

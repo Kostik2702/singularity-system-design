@@ -1,9 +1,9 @@
+import type { ReactNode } from 'react';
+import type { SharedSchemaFile } from '@/common/types/storage/project';
+import type { EditorStore } from '@/common/types/editor/store';
 import type { OpeningRemoval, EditorNotice } from './screen-notices';
 import type { Session } from './project-session';
 import type { EditorSession } from './editor-session';
-import type { SharedSchemaFile } from '../../storage/project';
-import type { EditorStore } from '../../editor/store';
-import type { ReactNode } from 'react';
 
 export interface WarningBarProps {
   children: ReactNode;

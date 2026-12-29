@@ -1,6 +1,6 @@
 import { Position } from '@xyflow/react';
 import { describe, expect, it } from 'vitest';
-import type { Point } from '../common/types/canvas/point';
+import type { Point } from '@/common/types/canvas/point';
 import { orthogonalPath } from './edge-path';
 import { handleAnchor } from './geometry';
 

@@ -1,8 +1,8 @@
 import { useRef } from 'react';
-import type { NoticeBarProps } from '../../../../common/types/features/editor/frame-alerts';
-import { useTranslation } from '../../../../i18n';
-import { Notice } from '../../../../ui/components/notice';
-import { noticeText } from '../errors';
+import type { NoticeBarProps } from '@/common/types/features/editor/frame-alerts';
+import { useTranslation } from '@/i18n';
+import { Notice } from '@/ui/components/notice';
+import { noticeText } from '@/features/editor/screen/errors';
 import { useShowNewBar } from './show-bar';
 
 /**

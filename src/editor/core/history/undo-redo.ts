@@ -3,7 +3,7 @@ import type {
   HistoryScope,
   HistoryState,
   PartPatches,
-} from '../../../common/types/editor/history';
+} from '@/common/types/editor/history';
 import { addIfReversal } from './record';
 import { setCurrentStamps } from './stamps';
 

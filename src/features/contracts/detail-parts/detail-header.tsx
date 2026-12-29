@@ -1,5 +1,5 @@
-import type { DetailHeaderProps } from '../../../common/types/features/contracts/contract-detail';
-import { Marks, marksOf } from '../marks';
+import type { DetailHeaderProps } from '@/common/types/features/contracts/contract-detail';
+import { Marks, marksOf } from '@/features/contracts/marks';
 import { isFilled } from './is-filled';
 
 export function DetailHeader({ row, edge, title, contract, editing, t }: DetailHeaderProps) {

@@ -3,17 +3,17 @@ import type {
   ContractsReadFailure,
   ContractsReadTarget,
   ExportProject,
-} from '../../common/types/features/export/export-files';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
-import type { SchemaFile } from '../../common/types/model/schema/schema';
-import type { ProjectError, ProjectResult } from '../../common/types/storage/project';
-import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
-import { CONTRACTS_READ_FAILURE } from '../../common/constants/editor/contracts-read-failure';
-import { CONTRACTS_OWNERSHIP } from '../../common/constants/storage/contracts-ownership';
-import { EXPORT_STAGE } from '../../common/constants/features/export-stage';
-import { ensureContractsNamespace } from '../../i18n';
-import { contractCount } from '../../model/contracts/light';
-import { contractsFileOf, loadContracts } from '../../storage/projects';
+} from '@/common/types/features/export/export-files';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { ProjectError, ProjectResult } from '@/common/types/storage/project';
+import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
+import { CONTRACTS_READ_FAILURE } from '@/common/constants/editor/contracts-read-failure';
+import { CONTRACTS_OWNERSHIP } from '@/common/constants/storage/contracts-ownership';
+import { EXPORT_STAGE } from '@/common/constants/features/export-stage';
+import { ensureContractsNamespace } from '@/i18n';
+import { contractCount } from '@/model/contracts/light';
+import { contractsFileOf, loadContracts } from '@/storage/projects';
 import { ExportError } from './export-error';
 
 /** The codes that have words of their own in the export error; every other one is a failed read. */

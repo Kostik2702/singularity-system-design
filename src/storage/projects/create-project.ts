@@ -1,7 +1,7 @@
-import type { StorageAdapter } from '../../common/types/storage/adapter';
-import type { ClockOptions, Project, ProjectResult } from '../../common/types/storage/project';
-import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
-import { ID_PREFIX, PROJECT_FORMAT_VERSION, newId } from '../../model';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { ClockOptions, Project, ProjectResult } from '@/common/types/storage/project';
+import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
+import { ID_PREFIX, PROJECT_FORMAT_VERSION, newId } from '@/model';
 import { timestamp, writeManifest } from './manifest';
 import { cleanName, lowerNames, slugify, uniqueName } from './naming';
 import { attempt, fail, invalidName } from './result';

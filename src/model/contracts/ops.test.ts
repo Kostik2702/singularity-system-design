@@ -1,11 +1,11 @@
 import { applyPatches, enablePatches, produceWithPatches, type Draft } from 'immer';
 import { describe, expect, it } from 'vitest';
-import type { Contract } from '../../common/types/model/contracts/contract';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
-import type { SchemaGraph } from '../../common/types/model/contracts/selection';
-import type { ModelOpErrorCode } from '../../common/types/model/operation-error';
-import type { SchemaEdge, SchemaNode } from '../../common/types/model/schema/schema';
-import { ModelError } from '../ops/errors';
+import type { Contract } from '@/common/types/model/contracts/contract';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { SchemaGraph } from '@/common/types/model/contracts/selection';
+import type { ModelOpErrorCode } from '@/common/types/model/operation-error';
+import type { SchemaEdge, SchemaNode } from '@/common/types/model/schema/schema';
+import { ModelError } from '@/model/ops/errors';
 import { emptyContractsFile } from './file';
 import {
   addContract,

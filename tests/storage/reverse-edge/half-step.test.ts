@@ -4,9 +4,9 @@
 // and the mirror case (SSD-743) at the leave question.
 import { promises as fs } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { AUTOSAVE_DELAY_MS } from '../../../src/editor/persistence/persistence';
-import { openProject } from '../../../src/storage/projects';
-import { createCloseGuard } from '../../../src/app/close-guard';
+import { AUTOSAVE_DELAY_MS } from '@/editor/persistence/persistence';
+import { openProject } from '@/storage/projects';
+import { createCloseGuard } from '@/app/close-guard';
 import {
   bytes,
   direction,

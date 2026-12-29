@@ -3,8 +3,8 @@
 // одно на лист и «Контракты». Сценарии S-5, S-6, S-8, S-9, S-10, S-13, S-16, S-18 тикета, номер в названии. Настоящие
 // мышь и клавиши; диск держит сама проверка (held-support.ts). Уровень сессии: tests/editor/turn.
 import { expect, test, type Page } from '@playwright/test';
-import { clickEdge } from '../contracts/support/world';
-import { nodes } from '../editor/support';
+import { clickEdge } from '@tests/e2e/contracts/support/world';
+import { nodes } from '@tests/e2e/editor/support';
 import {
   answer,
   centre,

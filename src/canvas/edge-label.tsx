@@ -1,6 +1,6 @@
 import { EdgeLabelRenderer } from '@xyflow/react';
 import { useContext, useLayoutEffect, useRef } from 'react';
-import type { EdgeLabelProps } from '../common/types/canvas/edge-label';
+import type { EdgeLabelProps } from '@/common/types/canvas/edge-label';
 import { EDGE_LABEL_MAX_WIDTH, EDGE_LABEL_PADDING, EDGE_LABEL_RADIUS } from './metrics';
 import { LabelLayerContext } from './sheet-context';
 

@@ -5,8 +5,7 @@
 // «Файл не изменён» доказывается журналом ручки (ни одной записи по пути C) и байтами C в снимке хранилища.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { tid } from '../editor/support';
-import { enterContracts, fileText, openWorld, selectEdge, type World } from './support/world';
+import { tid } from '@tests/e2e/editor/support';
 import {
   diskC,
   diskText,
@@ -19,7 +18,8 @@ import {
   tokenWorld,
   TOKEN,
   blurField,
-} from '../../fixtures/contracts/two-files';
+} from '@tests/fixtures/contracts/two-files';
+import { enterContracts, fileText, openWorld, selectEdge, type World } from './support/world';
 
 test.use({ locale: 'en-US' });
 

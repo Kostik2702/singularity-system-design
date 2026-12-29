@@ -2,12 +2,12 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { initI18n } from '../../../i18n';
-import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
-import { createProject } from '../../../storage/projects';
-import { Dialog } from '../../../ui/components/dialog';
-import { Select } from '../../../ui/components/select';
-import { createProjectSession } from '../screen/project-session';
+import { initI18n } from '@/i18n';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { createProject } from '@/storage/projects';
+import { Dialog } from '@/ui/components/dialog';
+import { Select } from '@/ui/components/select';
+import { createProjectSession } from '@/features/editor/screen/project-session';
 import { SchemaList } from './schema-list';
 
 const SCHEMAS = [

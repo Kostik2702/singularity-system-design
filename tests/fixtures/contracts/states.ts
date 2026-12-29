@@ -2,13 +2,13 @@
 // Повторяют приёмы faults-states.spec.ts (журнал ручки, вторая схема в project.json); ожидания — в самих тестах.
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
-import { tid } from '../../e2e/editor/support';
+import { tid } from '@tests/e2e/editor/support';
 import {
   enterContracts,
   fileText,
   selectEdge,
   type World,
-} from '../../e2e/contracts/support/world';
+} from '@tests/e2e/contracts/support/world';
 import { diskText, dragNode, saved, sPathOf, tokenWorld } from './two-files';
 
 export type Entry = { op: string; path: string };

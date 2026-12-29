@@ -1,7 +1,7 @@
 // SSD-892 (tester): S-1 and S-7 in a real browser; place of the warning in the empty chain (mockup, question 14 A).
 import { expect, test, type Page } from '@playwright/test';
-import { box, editor, saved } from '../../fixtures/contracts/two-files';
-import { tid } from '../editor/support';
+import { box, editor, saved } from '@tests/fixtures/contracts/two-files';
+import { tid } from '@tests/e2e/editor/support';
 import { clickEdge, openWorld, setTheme, type World } from './support/world';
 
 test.use({ locale: 'en-US', viewport: { width: 1280, height: 800 } });

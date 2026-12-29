@@ -12,7 +12,7 @@ import {
   tid,
   writtenFiles,
   type SeedProject,
-} from '../export/support';
+} from '@tests/e2e/export/support';
 import { nodeByName, nodes, selectNode } from './support';
 
 test.use({ locale: 'ru-RU' });

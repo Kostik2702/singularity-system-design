@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
-import type { SchemaFile } from '../../common/types/model/schema/schema';
-import type { StorageAdapter } from '../../common/types/storage/adapter';
-import type { Project, ProjectResult } from '../../common/types/storage/project';
-import { MemoryStorage } from '../adapters/memory/memory-storage';
-import { serializeContracts, serializeSchema } from '../serialization';
-import { unwrap } from '../testing/results';
-import { ScriptedStorage, type StorageOp } from '../testing/scripted-storage';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { Project, ProjectResult } from '@/common/types/storage/project';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { serializeContracts, serializeSchema } from '@/storage/serialization';
+import { unwrap } from '@/storage/testing/results';
+import { ScriptedStorage, type StorageOp } from '@/storage/testing/scripted-storage';
 import { saveContracts, setAsideContracts } from './contracts';
 import { createProject, createSchema, deleteSchema, renameSchema, saveSchema } from './projects';
 

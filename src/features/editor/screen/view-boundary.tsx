@@ -2,7 +2,7 @@ import { Component } from 'react';
 import type {
   ViewBoundaryProps,
   ViewBoundaryState,
-} from '../../../common/types/features/editor/view-boundary';
+} from '@/common/types/features/editor/view-boundary';
 
 /**
  * Around the contracts view (Р-07): a chunk that does not load or a view that fails to draw must not take

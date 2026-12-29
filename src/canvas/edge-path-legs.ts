@@ -1,5 +1,5 @@
-import type { OrthogonalPath, PathAnchor } from '../common/types/canvas/edge-path';
-import type { Point } from '../common/types/canvas/point';
+import type { OrthogonalPath, PathAnchor } from '@/common/types/canvas/edge-path';
+import type { Point } from '@/common/types/canvas/point';
 
 /** East, south, west, north: the number of a direction is the index into `DX` and `DY`; +2 is the opposite. */
 export const DX = [1, 0, -1, 0] as const;

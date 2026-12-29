@@ -7,14 +7,9 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Project } from '../../../src/common/types/storage/project';
-import {
-  createProject,
-  createSchema,
-  loadContracts,
-  openProject,
-} from '../../../src/storage/projects';
-import { createBackend, type Backend } from '../support';
+import type { Project } from '@/common/types/storage/project';
+import { createProject, createSchema, loadContracts, openProject } from '@/storage/projects';
+import { createBackend, type Backend } from '@tests/storage/support';
 import { foldsNames, mustFold } from './fs-folds';
 
 const T0 = '2026-01-01T00:00:00.000Z';

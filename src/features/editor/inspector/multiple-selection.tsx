@@ -1,6 +1,6 @@
-import type { MultipleSelectionProps } from '../../../common/types/features/editor/multiple-selection';
-import { useTranslation } from '../../../i18n';
-import { Button } from '../../../ui/components/button';
+import type { MultipleSelectionProps } from '@/common/types/features/editor/multiple-selection';
+import { useTranslation } from '@/i18n';
+import { Button } from '@/ui/components/button';
 import { ContractsSlot } from './contracts-slot';
 
 export function MultipleSelection({

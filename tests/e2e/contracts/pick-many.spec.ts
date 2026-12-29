@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { tid } from '../editor/support';
+import { tid } from '@tests/e2e/editor/support';
 import { clickEdge, enterContracts, fileText, openWorld, QUEUE_WORLD } from './support/world';
 
 // SSD-906: окно «Добавить сообщение» при длинном списке - прокручивается только список (сценарии S-1, S-2, S-4..S-6).

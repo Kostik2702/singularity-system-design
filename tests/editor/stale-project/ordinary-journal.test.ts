@@ -2,7 +2,7 @@
 // SSD-798, S-22 and NFR-1 (tester): nothing is changed from outside, and every action of the screen makes the calls it
 // made before the ticket. The lists were taken by this very file on 4abd8e7, before the first edit of the ticket.
 import { describe, expect, it } from 'vitest';
-import { X, Z } from '../../storage/stale-project/support';
+import { X, Z } from '@tests/storage/stale-project/support';
 import { edited, until } from './stage';
 import type { Stage } from './stage';
 

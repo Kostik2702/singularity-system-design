@@ -1,7 +1,7 @@
 // SSD-672 (перенос проверки SSD-671 для SSD-659): живой путь - Up/Down строки с id через соседа без id; экран,
 // файл C после сохранения, Undo (экран и файл после повторного сохранения).
 import { expect, test, type Page } from '@playwright/test';
-import { tid } from '../editor/support';
+import { tid } from '@tests/e2e/editor/support';
 import { AUTH_WORLD, enterContracts, fileText, http, openWorld, selectEdge } from './support/world';
 
 test.use({ locale: 'en-US' });

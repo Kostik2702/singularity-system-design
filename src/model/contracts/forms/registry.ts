@@ -1,8 +1,8 @@
-import type { Contract, ContractFormKey } from '../../../common/types/model/contracts/contract';
+import type { Contract, ContractFormKey } from '@/common/types/model/contracts/contract';
 import type {
   ContractFormDef,
   ContractFormTable,
-} from '../../../common/types/model/contracts/contract-form';
+} from '@/common/types/model/contracts/contract-form';
 import { asyncForm } from './async';
 import { dataForm } from './data';
 import { genericForm } from './generic';

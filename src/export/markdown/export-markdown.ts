@@ -1,9 +1,9 @@
-import type { MarkdownLabels, ContractsExport } from '../../common/types/export/export-markdown';
-import type { ProjectFile, ProjectSchemaEntry } from '../../common/types/model/schema/project-file';
-import type { SchemaEdge, SchemaFile, SchemaNode } from '../../common/types/model/schema/schema';
-import type { FieldDef } from '../../common/types/model/registry';
-import { unmarkExactNumbers } from '../../model/contracts/light';
-import { edgeArrow, getEdgeType, getNodeType } from '../../model/registry';
+import type { MarkdownLabels, ContractsExport } from '@/common/types/export/export-markdown';
+import type { ProjectFile, ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
+import type { SchemaEdge, SchemaFile, SchemaNode } from '@/common/types/model/schema/schema';
+import type { FieldDef } from '@/common/types/model/registry';
+import { unmarkExactNumbers } from '@/model/contracts/light';
+import { edgeArrow, getEdgeType, getNodeType } from '@/model/registry';
 
 const SPECIAL = /[\\`*_[\]<|]/g;
 const TERMINAL = /[.!?…]$/;

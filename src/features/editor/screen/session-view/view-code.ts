@@ -8,9 +8,9 @@ let isViewCodeLoaded = false;
 /** The code of the view: the editor's own part of it and the feature; both are one import away once loaded. */
 function loadContractsView() {
   return Promise.all([
-    import('../contracts-branch'),
-    import('../../../contracts'),
-    import('../session-contracts'),
+    import('@/features/editor/screen/contracts-branch'),
+    import('@/features/contracts'),
+    import('@/features/editor/screen/session-contracts'),
   ]);
 }
 

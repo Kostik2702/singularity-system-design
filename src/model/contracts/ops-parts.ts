@@ -1,8 +1,8 @@
 import type {
   ContractPartAddress,
   ContractPath,
-} from '../../common/types/model/contracts/contract-path';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+} from '@/common/types/model/contracts/contract-path';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type {
   AddContractPartArgs,
   AddedContractPart,
@@ -13,9 +13,9 @@ import type {
   PartListTarget,
   PartListTargets,
   RemoveContractPartArgs,
-} from '../../common/types/model/contracts/operations';
-import type { SchemaGraph } from '../../common/types/model/contracts/selection';
-import type { RawRecord } from '../../common/types/shared/raw-record';
+} from '@/common/types/model/contracts/operations';
+import type { SchemaGraph } from '@/common/types/model/contracts/selection';
+import type { RawRecord } from '@/common/types/shared/raw-record';
 import {
   affectedRoots,
   assertEdge,

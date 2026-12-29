@@ -1,7 +1,7 @@
 // SSD-944 (tester): what the scenarios of a loss that a write finds share. X, Z and D are in the project, X is open, its
 // contracts read «loaded» and were saved by this window. Another program acts between two calls of the storage.
 import { expect } from 'vitest';
-import { D, X, Z, schemaOf, text } from '../../storage/stale-project/support';
+import { D, X, Z, schemaOf, text } from '@tests/storage/stale-project/support';
 import { MANIFEST, mine, pairAt, statuses, takeOut } from './move';
 import { XC, edited } from './stage';
 import type { Stage } from './stage';

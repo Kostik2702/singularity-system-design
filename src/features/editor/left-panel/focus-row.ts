@@ -1,4 +1,4 @@
-import type { ProjectSchemaEntry } from '../../../common/types/model/schema/project-file';
+import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
 
 /** Id схем рядом с `id` в порядке близости: следующие, затем предыдущие. */
 export function neighbours(rows: readonly ProjectSchemaEntry[], id: string): string[] {

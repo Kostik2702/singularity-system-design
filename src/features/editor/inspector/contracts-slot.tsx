@@ -1,4 +1,4 @@
-import type { ContractsSlotProps } from '../../../common/types/features/editor/contracts-entry';
+import type { ContractsSlotProps } from '@/common/types/features/editor/contracts-entry';
 import { ContractsEntry } from './contracts-entry';
 
 export function ContractsSlot({ entry, blocked, onOpen }: ContractsSlotProps) {

@@ -3,9 +3,9 @@
 // (commit 13c748f, which keeps `contractCount` as an unknown edge key, after the known ones) is read and written
 // by the current serializer byte for byte. The fixtures were produced by the 13c748f code itself, not by hand.
 import { describe, expect, it } from 'vitest';
-import { contractCount } from '../../../src/model/contracts';
-import { EDGE_KEYS } from '../../../src/model/schema/format';
-import { parseSchemaFile, serializeSchema } from '../../../src/storage/serialization';
+import { contractCount } from '@/model/contracts';
+import { EDGE_KEYS } from '@/model/schema/format';
+import { parseSchemaFile, serializeSchema } from '@/storage/serialization';
 import { FIX, ajvSchema, readText } from './support';
 
 const GOLDEN = ['chat-full-index.0.1.0.schema.json', 'unicode-and-values-index.0.1.0.schema.json'];

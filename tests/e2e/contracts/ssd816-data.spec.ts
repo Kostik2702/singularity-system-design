@@ -7,8 +7,8 @@ import {
   saved,
   type CFile,
   type Rec,
-} from '../../fixtures/contracts/two-files';
-import { tid } from '../editor/support';
+} from '@tests/fixtures/contracts/two-files';
+import { tid } from '@tests/e2e/editor/support';
 import { QUEUE_WORLD, clickEdge, enterContracts, openWorld, selectEdge } from './support/world';
 import { EDGE, bodyOf, descriptionAt, editFirst, fieldRow, openEdit } from './support/ssd816';
 

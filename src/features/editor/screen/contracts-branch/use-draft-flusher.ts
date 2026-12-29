@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
-import { DRAFT_FLUSH_REQUEST } from '../../../../common/constants/features/draft-flush-request';
-import type { EditorSession } from '../../../../common/types/features/editor/editor-session';
+import { DRAFT_FLUSH_REQUEST } from '@/common/constants/features/draft-flush-request';
+import type { EditorSession } from '@/common/types/features/editor/editor-session';
 
 // The window is going away while a name or channel of a queue message is half typed (FR-98): the guard of the
 // window puts the draft into the document first. The feature is taken by `import()`, see
@@ -11,7 +11,7 @@ export function useDraftFlusher(unsavedWork: EditorSession['unsavedWork']) {
     let release: (() => void) | null = null;
 
     // A chunk that failed to load leaves no flusher: there is no draft in a feature that never started.
-    void import('../../../contracts')
+    void import('@/features/contracts')
       .then((module) => {
         release = () => module.flushContractDrafts(DRAFT_FLUSH_REQUEST.release);
 

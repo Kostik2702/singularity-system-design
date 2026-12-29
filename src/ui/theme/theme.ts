@@ -1,6 +1,6 @@
-import type { ResolvedTheme, ThemeMode } from '../../common/types/ui/theme';
-import { THEME_MODE } from '../../common/constants/shared/theme-mode';
-import { DOM_EVENT } from '../../common/constants/shared/dom-event';
+import type { ResolvedTheme, ThemeMode } from '@/common/types/ui/theme';
+import { THEME_MODE } from '@/common/constants/shared/theme-mode';
+import { DOM_EVENT } from '@/common/constants/shared/dom-event';
 
 export const THEME_ATTRIBUTE = 'data-theme';
 

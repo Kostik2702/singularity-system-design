@@ -1,14 +1,11 @@
-import type {
-  TopBarSchemaAbsent,
-  TopBarSchemaProps,
-} from '../../../common/types/features/editor/top-bar';
-import { SHORTCUT_ACTION } from '../../../common/constants/features/shortcut-action';
-import { useTranslation } from '../../../i18n';
-import { Button } from '../../../ui/components/button';
-import { Icon } from '../../../ui/components/icon';
-import { IconButton } from '../../../ui/components/icon-button';
-import { Tooltip } from '../../../ui/components/tooltip';
-import { ariaKeyShortcuts, withShortcut } from '../screen/shortcut-label';
+import type { TopBarSchemaAbsent, TopBarSchemaProps } from '@/common/types/features/editor/top-bar';
+import { SHORTCUT_ACTION } from '@/common/constants/features/shortcut-action';
+import { useTranslation } from '@/i18n';
+import { Button } from '@/ui/components/button';
+import { Icon } from '@/ui/components/icon';
+import { IconButton } from '@/ui/components/icon-button';
+import { Tooltip } from '@/ui/components/tooltip';
+import { ariaKeyShortcuts, withShortcut } from '@/features/editor/screen/shortcut-label';
 import { historyButton } from './history-button';
 
 export function SchemaActions(props: TopBarSchemaProps | TopBarSchemaAbsent) {

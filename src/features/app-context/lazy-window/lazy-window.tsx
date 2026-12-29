@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { LAZY_PHASE } from '../../../common/constants/features/lazy-phase';
-import { useTranslation } from '../../../i18n';
+import { LAZY_PHASE } from '@/common/constants/features/lazy-phase';
+import { useTranslation } from '@/i18n';
 import type {
   LazyWindowAnswer,
   LazyWindowPhase,
   LazyWindowProps,
   WindowCodeRead,
-} from '../../../common/types/features/app-context/lazy-window';
-import { KEYBOARD_KEY } from '../../../common/constants/shared/keyboard-key';
-import { DOM_EVENT } from '../../../common/constants/shared/dom-event';
+} from '@/common/types/features/app-context/lazy-window';
+import { KEYBOARD_KEY } from '@/common/constants/shared/keyboard-key';
+import { DOM_EVENT } from '@/common/constants/shared/dom-event';
 import { FailedWindow } from './failed-window';
 import { PendingLayer } from './pending-layer';
 

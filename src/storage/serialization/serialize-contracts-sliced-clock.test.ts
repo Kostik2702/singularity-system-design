@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import { serializeContractsSliced } from './index';
 
 afterEach(() => vi.restoreAllMocks());

@@ -1,8 +1,8 @@
-import type { SessionContext } from '../../../../common/types/features/editor/session-context';
-import type { QuietDeparture } from '../../../../common/types/features/editor/session-departure';
-import { attempt, stays } from '../operations';
-import { refusedSince } from '../pending-reversal';
-import { laterPressesReleased } from '../pointer';
+import type { SessionContext } from '@/common/types/features/editor/session-context';
+import type { QuietDeparture } from '@/common/types/features/editor/session-departure';
+import { attempt, stays } from '@/features/editor/session/operations';
+import { refusedSince } from '@/features/editor/session/pending-reversal';
+import { laterPressesReleased } from '@/features/editor/session/pointer';
 import { askBeforeLeaving } from './question';
 import {
   waitForGesture,

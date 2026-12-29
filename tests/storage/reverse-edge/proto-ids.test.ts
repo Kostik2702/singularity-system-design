@@ -6,11 +6,11 @@
 // C: X[0].direction 'backward'; the pair agrees when both or neither flipped (С-27).
 import { promises as fs } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
-import type { SchemaFile } from '../../../src/common/types/model/schema/schema';
-import { openProject } from '../../../src/storage/projects';
-import { createProjectSession } from '../../../src/features/editor/screen/project-session';
-import { NodeFsAdapter } from '../node-fs-adapter';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import { openProject } from '@/storage/projects';
+import { createProjectSession } from '@/features/editor/screen/project-session';
+import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
 import { bytes, flags, half, ok, settle, until, world, type World } from './support';
 
 const PLAIN = ['toString', 'valueOf', 'hasOwnProperty', '__defineGetter__'];

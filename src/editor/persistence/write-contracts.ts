@@ -1,8 +1,8 @@
-import type { PersistableState } from '../../common/types/editor/persistable-store';
-import type { ContractsWrite, WriterContext } from '../../common/types/editor/persistence-writer';
-import { CONTRACTS_PHASE } from '../../common/constants/editor/contracts-phase';
-import { SAVE_SIGN } from '../../common/constants/editor/save-sign';
-import { DOC_PART } from '../../common/constants/model/doc-part';
+import type { PersistableState } from '@/common/types/editor/persistable-store';
+import type { ContractsWrite, WriterContext } from '@/common/types/editor/persistence-writer';
+import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
+import { SAVE_SIGN } from '@/common/constants/editor/save-sign';
+import { DOC_PART } from '@/common/constants/model/doc-part';
 import { asError, isContractsUnsaved, isUnedited, says } from './writer-checks';
 
 /** `saveContracts` is told `keep` without `untouched`. */

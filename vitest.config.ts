@@ -1,7 +1,9 @@
 import { configDefaults, defineConfig } from 'vitest/config';
+import { PATH_ALIASES } from './path-aliases.ts';
 
 // Scope is chosen by the scripts: `npm test` -> --dir src, `npm run test:integration` -> --dir tests.
 export default defineConfig({
+  resolve: { alias: PATH_ALIASES },
   test: {
     environment: 'jsdom',
     include: ['**/*.test.{ts,tsx}'],

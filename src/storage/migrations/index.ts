@@ -1,10 +1,6 @@
-import type { MigrationTable, RawFile, MigrateResult } from '../../common/types/storage/migrations';
-import { MIGRATION_ERROR } from '../../common/constants/storage/migration-error';
-import {
-  CONTRACTS_FORMAT_VERSION,
-  PROJECT_FORMAT_VERSION,
-  SCHEMA_FORMAT_VERSION,
-} from '../../model';
+import type { MigrationTable, RawFile, MigrateResult } from '@/common/types/storage/migrations';
+import { MIGRATION_ERROR } from '@/common/constants/storage/migration-error';
+import { CONTRACTS_FORMAT_VERSION, PROJECT_FORMAT_VERSION, SCHEMA_FORMAT_VERSION } from '@/model';
 
 // The versions are declared in the model (it accepts exactly these); the readers take their targets from here.
 export { CONTRACTS_FORMAT_VERSION, PROJECT_FORMAT_VERSION, SCHEMA_FORMAT_VERSION };

@@ -1,5 +1,5 @@
-import type { KeyedTaskQueue } from '../../../../common/types/storage/encode-sliced';
-import { pathKey } from '../../encode-sliced';
+import type { KeyedTaskQueue } from '@/common/types/storage/encode-sliced';
+import { pathKey } from '@/storage/adapters/encode-sliced';
 
 // Every change of one path goes one after another in the order of the calls, though a long text takes longer to
 // encode; a read of the path waits for the changes called before it. The key is the normalised path, as in memory.

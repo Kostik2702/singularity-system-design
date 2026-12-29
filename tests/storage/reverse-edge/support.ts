@@ -8,22 +8,22 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, vi } from 'vitest';
-import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
-import type { SchemaFile } from '../../../src/common/types/model/schema/schema';
-import type { StorageAdapter } from '../../../src/common/types/storage/adapter';
-import type { Project } from '../../../src/common/types/storage/project';
-import { contractsDoc, contractsSchema } from '../../../src/editor/core/test-support';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { Project } from '@/common/types/storage/project';
+import { contractsDoc, contractsSchema } from '@/editor/core/test-support';
 import {
   createProject,
   createSchema,
   openProject,
   saveContracts,
   saveSchema,
-} from '../../../src/storage/projects';
-import { StorageError } from '../../../src/storage/errors';
-import { createCloseGuard } from '../../../src/app/close-guard';
-import { createProjectSession } from '../../../src/features/editor/screen/project-session';
-import { NodeFsAdapter } from '../node-fs-adapter';
+} from '@/storage/projects';
+import { StorageError } from '@/storage/errors';
+import { createCloseGuard } from '@/app/close-guard';
+import { createProjectSession } from '@/features/editor/screen/project-session';
+import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
 
 export const T0 = '2026-01-01T00:00:00.000Z';
 export const at = (iso: string) => ({ now: () => new Date(iso) });

@@ -1,11 +1,11 @@
 import { useCallback } from 'react';
-import { SCHEMA_COMMAND } from '../../../../common/constants/editor/schema-command';
-import { NOTICE_KIND } from '../../../../common/constants/features/notice-kind';
-import type { EditorSelection } from '../../../../common/types/editor/editor-selection';
-import type { InspectorCommandsInput } from '../../../../common/types/features/editor/session-commands';
-import type { EdgePatch, NodePatch } from '../../../../common/types/model/operation-args';
-import { duplicateOfEdge } from '../../../../canvas';
-import { deleteSelection } from '../../../../editor';
+import { SCHEMA_COMMAND } from '@/common/constants/editor/schema-command';
+import { NOTICE_KIND } from '@/common/constants/features/notice-kind';
+import type { EditorSelection } from '@/common/types/editor/editor-selection';
+import type { InspectorCommandsInput } from '@/common/types/features/editor/session-commands';
+import type { EdgePatch, NodePatch } from '@/common/types/model/operation-args';
+import { duplicateOfEdge } from '@/canvas';
+import { deleteSelection } from '@/editor';
 
 /** What the inspector does to the open sheet; each handler keeps its identity between draws. */
 export function useInspectorCommands({ store, send, report }: InspectorCommandsInput) {

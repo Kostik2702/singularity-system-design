@@ -1,13 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DocPart } from '../../common/types/editor/doc-part';
-import type {
-  PersistableState,
-  PersistableStore,
-} from '../../common/types/editor/persistable-store';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
-import type { SchemaFile } from '../../common/types/model/schema/schema';
-import { emptyContractsFile } from '../../model/contracts';
-import { blankSchema } from '../../model/fixtures';
+import type { DocPart } from '@/common/types/editor/doc-part';
+import type { PersistableState, PersistableStore } from '@/common/types/editor/persistable-store';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import { emptyContractsFile } from '@/model/contracts';
+import { blankSchema } from '@/model/fixtures';
 import { AUTOSAVE_DELAY_MS, createPersistence } from './persistence';
 import { createWriter } from './writer';
 

@@ -1,5 +1,5 @@
+import type { SchemaEdge, SchemaNode } from '@/common/types/model/schema/schema';
 import type { InspectorProps } from './inspector';
-import type { SchemaEdge, SchemaNode } from '../../model/schema/schema';
 
 /** A change of the type of a node that would remove its edges. */
 export interface TypeChange extends Pick<InspectorProps, 'schema'> {

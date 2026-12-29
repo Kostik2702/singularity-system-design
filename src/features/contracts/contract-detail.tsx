@@ -1,5 +1,5 @@
-import type { ContractDetailProps } from '../../common/types/features/contracts/contract-detail';
-import type { EdgeEndInfo } from '../../common/types/features/contracts/slice';
+import type { ContractDetailProps } from '@/common/types/features/contracts/contract-detail';
+import type { EdgeEndInfo } from '@/common/types/features/contracts/slice';
 import { copyLabels } from './copy-labels';
 import { rowTitle } from './contract-row';
 import { DetailScheme } from './detail-flow';

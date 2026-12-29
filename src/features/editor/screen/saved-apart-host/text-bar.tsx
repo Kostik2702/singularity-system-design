@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import type { SavedApartTextBarProps } from '../../../../common/types/features/editor/saved-apart';
-import { useTranslation } from '../../../../i18n';
-import { useAppContext } from '../../../app-context';
-import { WarningBar } from '../frame-alerts';
+import type { SavedApartTextBarProps } from '@/common/types/features/editor/saved-apart';
+import { useTranslation } from '@/i18n';
+import { useAppContext } from '@/features/app-context';
+import { WarningBar } from '@/features/editor/screen/frame-alerts';
 import { lacksContracts } from './lacks-contracts';
 
 /** The code of the window did not come: its text stands as a bar. */

@@ -6,23 +6,18 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import type { SchemaFile } from '../../../src/common/types/model/schema/schema';
-import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import {
   createProject,
   createSchema,
   loadContracts,
   loadSchema,
   openProject,
-} from '../../../src/storage/projects';
-import { serializeContracts } from '../../../src/storage/serialization/serialize';
-import {
-  chainMessages,
-  contractsOf,
-  formOfEdgeType,
-  syncContractCounts,
-} from '../../../src/model/contracts';
-import { readEdgeContracts } from '../../../src/model/contracts/forms';
+} from '@/storage/projects';
+import { serializeContracts } from '@/storage/serialization/serialize';
+import { chainMessages, contractsOf, formOfEdgeType, syncContractCounts } from '@/model/contracts';
+import { readEdgeContracts } from '@/model/contracts/forms';
 import {
   buildFixture,
   DEFAULT_OUT_DIR,

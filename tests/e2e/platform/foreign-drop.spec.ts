@@ -7,10 +7,15 @@
 // does, so for a text the cancelled event is read. The real window is checked by a person (tests/manual/desktop.md, block L).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { AUTH_WORLD, enterContracts, openWorld, selectEdge } from '../contracts/support/world';
-import { canvasOf, dropNode, nodeByName, nodes, openEmptySheet } from '../editor/support';
-import { place, selectNode, tid } from '../editor/support';
-import { alerts, expectState, saveButton, setAutosave } from '../save/support';
+import {
+  AUTH_WORLD,
+  enterContracts,
+  openWorld,
+  selectEdge,
+} from '@tests/e2e/contracts/support/world';
+import { canvasOf, dropNode, nodeByName, nodes, openEmptySheet } from '@tests/e2e/editor/support';
+import { place, selectNode, tid } from '@tests/e2e/editor/support';
+import { alerts, expectState, saveButton, setAutosave } from '@tests/e2e/save/support';
 import {
   APP_URL,
   buildPage,

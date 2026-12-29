@@ -1,9 +1,9 @@
-import type { AddNodeArgs, NodePatch, NodeMove } from '../../../common/types/model/operation-args';
-import type { SchemaFile } from '../../../common/types/model/schema/schema';
-import { MODEL_OP_ERROR } from '../../../common/constants/model/model-op-error';
-import { nodePosition } from '../../layout';
-import { getNodeType } from '../../registry';
-import { ModelError } from '../errors';
+import type { AddNodeArgs, NodePatch, NodeMove } from '@/common/types/model/operation-args';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import { MODEL_OP_ERROR } from '@/common/constants/model/model-op-error';
+import { nodePosition } from '@/model/layout';
+import { getNodeType } from '@/model/registry';
+import { ModelError } from '@/model/ops/errors';
 import {
   assertFinitePosition,
   assertIdFree,

@@ -11,24 +11,19 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EditorStore } from '../../../src/common/types/editor/store';
-import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
-import { EditorProvider, useEditor } from '../../../src/editor';
-import { initI18n } from '../../../src/i18n';
-import { blankSchema } from '../../../src/model/fixtures';
-import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
-import { serializeContracts } from '../../../src/storage/serialization';
-import {
-  contractsFileOf,
-  createProject,
-  createSchema,
-  saveSchema,
-} from '../../../src/storage/projects';
-import { unwrap } from '../../../src/storage/testing/results';
-import { ScriptedStorage } from '../../../src/storage/testing/scripted-storage';
-import { AppContextProvider } from '../../../src/features/app-context';
-import { fakeAppContext } from '../../../src/features/app-context/test-support';
-import { EditorScreen } from '../../../src/features/editor/screen/editor-screen';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import { EditorProvider, useEditor } from '@/editor';
+import { initI18n } from '@/i18n';
+import { blankSchema } from '@/model/fixtures';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { serializeContracts } from '@/storage/serialization';
+import { contractsFileOf, createProject, createSchema, saveSchema } from '@/storage/projects';
+import { unwrap } from '@/storage/testing/results';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { AppContextProvider } from '@/features/app-context';
+import { fakeAppContext } from '@/features/app-context/test-support';
+import { EditorScreen } from '@/features/editor/screen/editor-screen';
 
 // far above any real load of a lazy chunk, and under the limit of a test: an event that never comes still says so
 const WAIT_LIMIT_MS = 15_000;
@@ -38,8 +33,8 @@ vi.setConfig({ testTimeout: 60_000 });
 
 const probe: { store: EditorStore | null } = { store: null };
 
-vi.mock('../../../src/canvas', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../../src/canvas')>();
+vi.mock('@/canvas', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/canvas')>();
 
   function Canvas() {
     const select = useEditor((state) => state.select);
@@ -66,8 +61,8 @@ vi.mock('../../../src/canvas', async (importOriginal) => {
     }),
   };
 });
-vi.mock('../../../src/editor', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../../src/editor')>();
+vi.mock('@/editor', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/editor')>();
 
   return {
     ...original,
@@ -86,11 +81,9 @@ const loader: { override: With | null; last: Promise<unknown> | null } = {
   last: null,
 };
 
-vi.mock('../../../src/features/editor/screen/lazy-session-contracts', async (importOriginal) => {
+vi.mock('@/features/editor/screen/lazy-session-contracts', async (importOriginal) => {
   const original =
-    await importOriginal<
-      typeof import('../../../src/features/editor/screen/lazy-session-contracts')
-    >();
+    await importOriginal<typeof import('@/features/editor/screen/lazy-session-contracts')>();
 
   return {
     ...original,

@@ -2,8 +2,7 @@
 // после отмены удаления связи и узла ОБА файла на «диске» хранилища побайтно равны состоянию до удаления (после
 // сохранения). S-15.4 — в export-*.spec.ts, S-15.10 — в compat-*.spec.ts.
 import { expect, test, type Page } from '@playwright/test';
-import { nodeByName, selectNode, setName, setType, tid } from '../editor/support';
-import { enterContracts, fileText, http, openWorld, selectEdge, type World } from './support/world';
+import { nodeByName, selectNode, setName, setType, tid } from '@tests/e2e/editor/support';
 import {
   PROFILE,
   TOKEN,
@@ -17,7 +16,8 @@ import {
   sPathOf,
   tokenWorld,
   type Rec,
-} from '../../fixtures/contracts/two-files';
+} from '@tests/fixtures/contracts/two-files';
+import { enterContracts, fileText, http, openWorld, selectEdge, type World } from './support/world';
 
 test.use({ locale: 'en-US' });
 

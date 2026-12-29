@@ -1,5 +1,5 @@
-import type { FieldTableProps } from '../../../common/types/features/contracts/edit-fields';
-import { DataTable } from '../../../ui/components/data-table';
+import type { FieldTableProps } from '@/common/types/features/contracts/edit-fields';
+import { DataTable } from '@/ui/components/data-table';
 
 export function FieldTable({ label, rows, t }: FieldTableProps) {
   if (rows.length === 0) {

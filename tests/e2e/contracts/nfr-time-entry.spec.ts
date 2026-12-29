@@ -4,6 +4,8 @@
 // Вход с чтением и без чтения — отдельные серии; какая из них идёт, подтверждает журнал ручки хранилища (чтение C есть /
 // чтения C нет) в каждом замере. Вход в цепочку — тоже двумя сериями: удержанный документ и чтение файла.
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
+import { box, editor, rows, saved } from '@tests/fixtures/contracts/two-files';
+import { edges, nodes, tid } from '@tests/e2e/editor/support';
 import {
   busyMs,
   calibrateClean,
@@ -17,8 +19,6 @@ import {
   type Machine,
   type Placed,
 } from './support/nfr';
-import { box, editor, rows, saved } from '../../fixtures/contracts/two-files';
-import { edges, nodes, tid } from '../editor/support';
 
 /** Цель перехода: селекторы с числом элементов (null — хотя бы один) и селекторы, которых быть не должно. */
 type Target = { all: [string, number | null][]; none?: string[] };

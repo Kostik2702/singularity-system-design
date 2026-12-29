@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { StorageError } from '../../errors';
-import { codeOf } from '../../testing/results';
-import { describeStorageContract } from '../contract';
-import { SLICED_ABOVE_CHARS } from '../encode-sliced';
+import { StorageError } from '@/storage/errors';
+import { codeOf } from '@/storage/testing/results';
+import { describeStorageContract } from '@/storage/adapters/contract';
+import { SLICED_ABOVE_CHARS } from '@/storage/adapters/encode-sliced';
 import { fake, fsModule, ipc } from './fake-plugin-fs';
 import { createTauriStorage } from './tauri-storage';
 

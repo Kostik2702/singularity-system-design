@@ -1,17 +1,17 @@
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
-import type { StorageAdapter } from '../../common/types/storage/adapter';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
 import type {
   ContractsBase,
   ContractsSaveResult,
   ContractsWriteOptions,
   MoveTrail,
   UnrecordedWritePlace,
-} from '../../common/types/storage/contracts';
-import type { ContractsSaveRun, ContractsSaving } from '../../common/types/storage/contracts-write';
-import type { MovedFileRefusal } from '../../common/types/storage/manifest';
-import type { Project } from '../../common/types/storage/project';
-import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
-import { CONTRACTS_OWNERSHIP } from '../../common/constants/storage/contracts-ownership';
+} from '@/common/types/storage/contracts';
+import type { ContractsSaveRun, ContractsSaving } from '@/common/types/storage/contracts-write';
+import type { MovedFileRefusal } from '@/common/types/storage/manifest';
+import type { Project } from '@/common/types/storage/project';
+import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
+import { CONTRACTS_OWNERSHIP } from '@/common/constants/storage/contracts-ownership';
 import { placeOf, placeWithDiskEntries } from './contracts-place';
 import { writeDoc, writeOverLying } from './contracts-save-steps';
 import { stillHolds } from './contracts-sweep';

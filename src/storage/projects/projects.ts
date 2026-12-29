@@ -1,12 +1,12 @@
-import type { StorageAdapter } from '../../common/types/storage/adapter';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
 import type {
   Project,
   ProjectListing,
   ProjectOpenResult,
   ProjectResult,
-} from '../../common/types/storage/project';
-import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
-import { STORAGE_ENTRY_KIND } from '../../common/constants/storage/storage-entry-kind';
+} from '@/common/types/storage/project';
+import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
+import { STORAGE_ENTRY_KIND } from '@/common/constants/storage/storage-entry-kind';
 import { removeLeftoverTempFiles } from './leftovers';
 import { manifestPath, readProject } from './manifest';
 import { attempt, ok } from './result';

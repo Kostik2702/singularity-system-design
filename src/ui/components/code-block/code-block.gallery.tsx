@@ -1,4 +1,4 @@
-import type { GalleryDefinition } from '../../../common/types/ui/gallery';
+import type { GalleryDefinition } from '@/common/types/ui/gallery';
 import { CodeBlock } from './code-block';
 
 const short = '{\n  "id": "ord_42",\n  "status": "created"\n}';

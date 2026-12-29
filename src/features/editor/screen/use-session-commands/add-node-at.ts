@@ -1,11 +1,11 @@
-import { SCHEMA_COMMAND } from '../../../../common/constants/editor/schema-command';
-import type { SheetRect } from '../../../../common/types/canvas/geometry';
-import type { Point } from '../../../../common/types/canvas/point';
+import { SCHEMA_COMMAND } from '@/common/constants/editor/schema-command';
+import type { SheetRect } from '@/common/types/canvas/geometry';
+import type { Point } from '@/common/types/canvas/point';
 import type {
   AddNodeContext,
   SessionCommandsInput,
-} from '../../../../common/types/features/editor/session-commands';
-import { addNodeCommand } from '../add-node';
+} from '@/common/types/features/editor/session-commands';
+import { addNodeCommand } from '@/features/editor/screen/add-node';
 
 function middleOf(rect: DOMRect | undefined): Point {
   return {

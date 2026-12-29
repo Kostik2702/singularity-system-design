@@ -2,7 +2,7 @@
 // Ожидания — из критериев тикета и ux.md 2.5, тексты ключей заданы руками.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { tid } from '../editor/support';
+import { tid } from '@tests/e2e/editor/support';
 import { QUEUE_WORLD, clickEdge, enterContracts, openWorld } from './support/world';
 
 const LANG = {

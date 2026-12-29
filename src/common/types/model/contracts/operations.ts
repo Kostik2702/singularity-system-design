@@ -1,5 +1,5 @@
 import type { Draft } from 'immer';
-import type { RawRecord } from '../../shared/raw-record';
+import type { RawRecord } from '@/common/types/shared/raw-record';
 import type { Contract, EdgeContractRef } from './contract';
 import type { ContractPartAddress, ContractPath } from './contract-path';
 import type { ContractsFile } from './contracts-file';

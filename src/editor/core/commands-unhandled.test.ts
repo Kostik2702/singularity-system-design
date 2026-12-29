@@ -1,9 +1,9 @@
 import { produce } from 'immer';
 import { describe, expect, it } from 'vitest';
-import type { ContractCommand } from '../../common/types/editor/contract-commands';
-import type { SchemaCommand } from '../../common/types/editor/schema-commands';
-import { emptyContractsFile } from '../../model/contracts';
-import { blankSchema } from '../../model/fixtures';
+import type { ContractCommand } from '@/common/types/editor/contract-commands';
+import type { SchemaCommand } from '@/common/types/editor/schema-commands';
+import { emptyContractsFile } from '@/model/contracts';
+import { blankSchema } from '@/model/fixtures';
 import './contract-commands';
 import { applyCommand, applyContractCommand } from './commands';
 

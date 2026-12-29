@@ -1,4 +1,6 @@
-import type { ContractsFile } from '../model/contracts/contracts-file';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { CONTRACTS_OWNERSHIP } from '@/common/constants/storage/contracts-ownership';
+import type { SCHEMA_OWNER } from '@/common/constants/storage/schema-owner';
 import type {
   ProjectError,
   ClockOptions,
@@ -7,8 +9,6 @@ import type {
   KeptFile,
   ProjectResult,
 } from './project';
-import type { CONTRACTS_OWNERSHIP } from '../../constants/storage/contracts-ownership';
-import type { SCHEMA_OWNER } from '../../constants/storage/schema-owner';
 
 /**
  * What lay on disk when the contracts were loaded (or after "Start over"); decides whether the first write needs a

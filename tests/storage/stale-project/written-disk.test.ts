@@ -5,8 +5,8 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
-import { contractsFileOf } from '../../../src/storage/projects';
-import { NodeFsAdapter } from '../node-fs-adapter';
+import { contractsFileOf } from '@/storage/projects';
+import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
 import { X, Z, contractsOf, makeWorld, text } from './support';
 
 const roots: string[] = [];

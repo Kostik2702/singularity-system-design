@@ -1,8 +1,8 @@
 /// <reference lib="dom" />
 // SSD-878: общий мир и жесты create-gesture.spec.ts и rename-gesture.spec.ts. X открыта, Y вторая в списке, Z создаётся.
 import { expect, type Page } from '@playwright/test';
-import { blank, nodes, type NodeType } from '../editor/support';
-import { http, openWorld, viewOf } from '../contracts/support/world';
+import { blank, nodes, type NodeType } from '@tests/e2e/editor/support';
+import { http, openWorld, viewOf } from '@tests/e2e/contracts/support/world';
 import { expectState, nodeByName, reloadAndReopen, setAutosave, tid } from './support';
 
 export const X = 'Diagram 1';

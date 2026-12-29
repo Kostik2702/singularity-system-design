@@ -1,4 +1,4 @@
-import type { CONTRACTS_FORMAT_VERSION } from '../../../../model/contracts/file';
+import type { CONTRACTS_FORMAT_VERSION } from '@/model/contracts/file';
 
 export interface ContractsFile {
   formatVersion: typeof CONTRACTS_FORMAT_VERSION;

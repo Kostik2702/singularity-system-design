@@ -1,8 +1,8 @@
 // SSD-790 (tester): in the browser, S-1 (rows 1 and 4, at the entry into the project) and S-4 (row 3): what the person
 // reads when the file of a diagram holds another one, and after that diagram is deleted. Texts: the approved ones.
 import { expect, test, type Page } from '@playwright/test';
-import { LANGS, say } from '../../storage/foreign-file/texts';
-import type { Lang } from '../../storage/foreign-file/texts';
+import { LANGS, say } from '@tests/storage/foreign-file/texts';
+import type { Lang } from '@tests/storage/foreign-file/texts';
 import { rows, tid } from './support';
 
 const SNAPSHOT_KEY = 'ssd.web-storage.v1';

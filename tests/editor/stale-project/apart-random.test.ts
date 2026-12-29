@@ -5,13 +5,10 @@
 // many windows «saved separately» each schema gets. The window is played by the test: it takes the oldest of
 // `returned` when nothing is in the way, as the screen does. A save with nothing edited changes no sheet that lies there.
 import { expect, it } from 'vitest';
-import {
-  barStands,
-  createProjectSession,
-} from '../../../src/features/editor/screen/project-session';
-import { StorageError } from '../../../src/storage/errors';
-import { memoryWorld } from '../../storage/stale-project/support';
-import type { RawEntry, Seed } from '../../storage/stale-project/support';
+import { barStands, createProjectSession } from '@/features/editor/screen/project-session';
+import { StorageError } from '@/storage/errors';
+import { memoryWorld } from '@tests/storage/stale-project/support';
+import type { RawEntry, Seed } from '@tests/storage/stale-project/support';
 
 function mulberry32(seed: number): () => number {
   let a = seed;

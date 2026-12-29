@@ -1,12 +1,12 @@
 import { getSmoothStepPath } from '@xyflow/react';
 import { useMemo, useState } from 'react';
-import type { EdgeLineShape, ShapedEdge } from '../../common/types/canvas/flow-edge';
-import type { PathAnchor } from '../../common/types/canvas/edge-path';
-import { parseHeights } from '../edge-label-sizes';
-import { lanePath } from '../edge-lanes';
-import { orthogonalPath, plainPath } from '../edge-path';
-import { EDGE_CORNER_RADIUS } from '../metrics';
-import { smoothStepCorners } from '../xyflow-adapter';
+import type { EdgeLineShape, ShapedEdge } from '@/common/types/canvas/flow-edge';
+import type { PathAnchor } from '@/common/types/canvas/edge-path';
+import { parseHeights } from '@/canvas/edge-label-sizes';
+import { lanePath } from '@/canvas/edge-lanes';
+import { orthogonalPath, plainPath } from '@/canvas/edge-path';
+import { EDGE_CORNER_RADIUS } from '@/canvas/metrics';
+import { smoothStepCorners } from '@/canvas/xyflow-adapter';
 
 /**
  * The line of an edge: `line` is its SVG path, where its name goes and the corners of the polyline;

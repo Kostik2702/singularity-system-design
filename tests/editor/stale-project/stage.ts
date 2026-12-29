@@ -1,9 +1,9 @@
 // SSD-798, stage A (tester): the screen of a project over a folder that another program changes. The schema X is open,
 // its contracts are loaded, and its edge `e_1` has one contract whose responsibility a reversal turns round.
 import { expect, vi } from 'vitest';
-import type { StorageAdapter } from '../../../src/common/types/storage/adapter';
-import { contractsFileOf } from '../../../src/storage/projects';
-import { createProjectSession } from '../../../src/features/editor/screen/project-session';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import { contractsFileOf } from '@/storage/projects';
+import { createProjectSession } from '@/features/editor/screen/project-session';
 import {
   X,
   Z,
@@ -11,8 +11,8 @@ import {
   memoryWorld,
   schemaOf,
   text,
-} from '../../storage/stale-project/support';
-import type { Seed, World } from '../../storage/stale-project/support';
+} from '@tests/storage/stale-project/support';
+import type { Seed, World } from '@tests/storage/stale-project/support';
 
 export const XC = contractsFileOf(X.file);
 export const until = (check: () => void | Promise<void>) =>

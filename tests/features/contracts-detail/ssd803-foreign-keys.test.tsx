@@ -11,29 +11,24 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../../../src/app/App';
-import { useEditor } from '../../../src/editor';
+import { App } from '@/app/App';
+import { useEditor } from '@/editor';
 import {
   DEFAULT_PROJECTS_ROOT,
   makePlatform,
   SETTINGS_PATH,
-} from '../../../src/features/app-context/test-support';
-import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
-import {
-  contractsFileOf,
-  createProject,
-  createSchema,
-  saveSchema,
-} from '../../../src/storage/projects';
-import { DEFAULT_SETTINGS, saveSettings } from '../../../src/storage/settings';
-import { unwrap } from '../../../src/storage/testing/results';
+} from '@/features/app-context/test-support';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { contractsFileOf, createProject, createSchema, saveSchema } from '@/storage/projects';
+import { DEFAULT_SETTINGS, saveSettings } from '@/storage/settings';
+import { unwrap } from '@/storage/testing/results';
 
 // SSD-936: окна «Экспорт» и «Настройки» читают свой код при первом открытии; на медленной машине это дольше 1 с.
 configure({ asyncUtilTimeout: 15_000 });
 vi.setConfig({ testTimeout: 60_000 });
 
-vi.mock('../../../src/canvas', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../../src/canvas')>();
+vi.mock('@/canvas', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/canvas')>();
 
   function Canvas() {
     const select = useEditor((state) => state.select);

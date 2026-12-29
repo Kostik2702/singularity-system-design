@@ -1,7 +1,7 @@
-import type { LANGUAGES } from '../../../i18n/languages';
+import type { LANGUAGES } from '@/i18n/languages';
 // Только типы: сами строки пространства contracts грузит namespaces.ts отдельным чанком.
-import type contractsEn from '../../../i18n/locales/contracts/en.json';
-import type en from '../../../i18n/locales/en.json';
+import type contractsEn from '@/i18n/locales/contracts/en.json';
+import type en from '@/i18n/locales/en.json';
 
 export type Language = (typeof LANGUAGES)[number];
 

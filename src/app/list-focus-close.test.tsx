@@ -1,15 +1,15 @@
 // The question of the closing window above the list being read holds its focus back.
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import type { CloseRequest } from '../common/types/app/platform';
+import type { CloseRequest } from '@/common/types/app/platform';
 import {
   DEFAULT_PROJECTS_ROOT,
   SETTINGS_DIR,
   makePlatform,
-} from '../features/app-context/test-support';
-import { MemoryStorage } from '../storage/adapters/memory/memory-storage';
-import { createProject } from '../storage/projects';
-import { ScriptedStorage } from '../storage/testing/scripted-storage';
+} from '@/features/app-context/test-support';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { createProject } from '@/storage/projects';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { App } from './App';
 
 afterEach(() => {

@@ -1,14 +1,14 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { initI18n } from '../../../i18n';
-import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
-import { createProject, createSchema } from '../../../storage/projects';
-import { DEFAULT_SETTINGS } from '../../../storage/settings';
-import { unwrap } from '../../../storage/testing/results';
-import { useEditor } from '../../../editor';
-import { AppContextProvider } from '../../app-context';
-import { fakeAppContext } from '../../app-context/test-support';
+import { initI18n } from '@/i18n';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { createProject, createSchema } from '@/storage/projects';
+import { DEFAULT_SETTINGS } from '@/storage/settings';
+import { unwrap } from '@/storage/testing/results';
+import { useEditor } from '@/editor';
+import { AppContextProvider } from '@/features/app-context';
+import { fakeAppContext } from '@/features/app-context/test-support';
 import { EditorScreen } from './editor-screen';
 
 // the code of the window does not come
@@ -16,8 +16,8 @@ vi.mock('./saved-apart', () => {
   throw new Error('chunk');
 });
 
-vi.mock('../../../canvas', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../../canvas')>();
+vi.mock('@/canvas', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/canvas')>();
 
   function Canvas() {
     const dispatch = useEditor((state) => state.dispatch);

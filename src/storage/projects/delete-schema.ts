@@ -1,9 +1,5 @@
-import type { StorageAdapter } from '../../common/types/storage/adapter';
-import type {
-  DeleteSchemaOptions,
-  Project,
-  ProjectResult,
-} from '../../common/types/storage/project';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { DeleteSchemaOptions, Project, ProjectResult } from '@/common/types/storage/project';
 import { nameToRestore, namedByOwnId, ownerTitle, removeFilesOfDeleted } from './contracts-sweep';
 import { timestamp, touched, writeChangedManifest } from './manifest';
 import { locate } from './schema-path';

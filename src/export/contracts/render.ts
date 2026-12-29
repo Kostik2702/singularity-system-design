@@ -1,9 +1,9 @@
-import type { ContractsMarkdownLabels } from '../../common/types/export/contracts-labels';
-import type { MarkdownBlocks } from '../../common/types/export/contracts-parts';
+import type { ContractsMarkdownLabels } from '@/common/types/export/contracts-labels';
+import type { MarkdownBlocks } from '@/common/types/export/contracts-parts';
 import type {
   ContractsMarkdownRenderer,
   SectionSchema,
-} from '../../common/types/export/contracts-render';
+} from '@/common/types/export/contracts-render';
 import { edgeSection } from './edge-section';
 import { indexQueues } from './queue-index';
 import { queueSection } from './queue-section';

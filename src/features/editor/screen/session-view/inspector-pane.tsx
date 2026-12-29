@@ -1,10 +1,10 @@
 import { memo, useSyncExternalStore } from 'react';
-import { CONTRACTS_PHASE } from '../../../../common/constants/editor/contracts-phase';
-import { CONTRACTS_READ_FAILURE } from '../../../../common/constants/editor/contracts-read-failure';
-import type { EditorState } from '../../../../common/types/editor/store';
-import type { ContractsEntryBlocked } from '../../../../common/types/features/editor/contracts-entry';
-import type { InspectorPaneProps } from '../../../../common/types/features/editor/session-view';
-import { Inspector, useInspectorView } from '../../inspector';
+import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
+import { CONTRACTS_READ_FAILURE } from '@/common/constants/editor/contracts-read-failure';
+import type { EditorState } from '@/common/types/editor/store';
+import type { ContractsEntryBlocked } from '@/common/types/features/editor/contracts-entry';
+import type { InspectorPaneProps } from '@/common/types/features/editor/session-view';
+import { Inspector, useInspectorView } from '@/features/editor/inspector';
 
 /** ux.md 2.5: "!" in `danger`, in `warning` for a file of a newer version; the number is back once the phase is not `blocked`. */
 function blockedOf(state: EditorState): ContractsEntryBlocked {

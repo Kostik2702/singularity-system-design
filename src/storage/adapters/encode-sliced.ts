@@ -1,5 +1,5 @@
-import type { EncodeSlicedOptions, KeyedTaskQueue } from '../../common/types/storage/encode-sliced';
-import { yieldToEventLoop } from '../serialization/serialize';
+import type { EncodeSlicedOptions, KeyedTaskQueue } from '@/common/types/storage/encode-sliced';
+import { yieldToEventLoop } from '@/storage/serialization/serialize';
 
 /**
  * A text up to this many characters is encoded in one call: about 4 ms on Chromium, a few times that on WebKit,

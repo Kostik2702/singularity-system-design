@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { focusRow, isFocusFree, screenOf } from '../focus-row';
+import { focusRow, isFocusFree, screenOf } from '@/features/editor/left-panel/focus-row';
 
 const ROW_SELECTOR = '[data-schema-id]';
 

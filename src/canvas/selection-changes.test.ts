@@ -1,7 +1,7 @@
 import type { EdgeChange, NodeChange } from '@xyflow/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { Point } from '../common/types/canvas/point';
-import type { EditorSelection } from '../common/types/editor/editor-selection';
+import type { Point } from '@/common/types/canvas/point';
+import type { EditorSelection } from '@/common/types/editor/editor-selection';
 import { applySelectionChanges, handleEdgeChanges } from './selection-changes';
 
 const select = (id: string, selected: boolean): NodeChange => ({ id, type: 'select', selected });

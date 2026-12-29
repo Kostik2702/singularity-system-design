@@ -1,6 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react';
-import type { EditorSelection } from '../../../common/types/editor/editor-selection';
-import type { EditorStore } from '../../../common/types/editor/store';
+import type { EditorSelection } from '@/common/types/editor/editor-selection';
+import type { EditorStore } from '@/common/types/editor/store';
 import type {
   InspectorChainEntry,
   InspectorChainNames,
@@ -8,15 +8,15 @@ import type {
   InspectorSchema,
   InspectorView,
   LastInspectorSnapshot,
-} from '../../../common/types/features/editor/inspector-view';
+} from '@/common/types/features/editor/inspector-view';
 import type {
   ChainContractSelection,
   EdgeContractEntry,
   HintContractEntry,
-} from '../../../common/types/model/contracts/selection';
-import type { SchemaFile, SchemaNode } from '../../../common/types/model/schema/schema';
-import { CONTRACT_ENTRY_KIND } from '../../../common/constants/model/contract-entry-kind';
-import { contractEntry } from '../../../model';
+} from '@/common/types/model/contracts/selection';
+import type { SchemaFile, SchemaNode } from '@/common/types/model/schema/schema';
+import { CONTRACT_ENTRY_KIND } from '@/common/constants/model/contract-entry-kind';
+import { contractEntry } from '@/model';
 import { linksOf, otherEndOf } from './edge-ends';
 
 const NO_ENTRY: InspectorEntry = { kind: CONTRACT_ENTRY_KIND.none };

@@ -1,5 +1,5 @@
-import type { ValueOf } from '../shared/value-of';
-import type { STORAGE_ERROR } from '../../constants/storage/storage-error';
+import type { ValueOf } from '@/common/types/shared/value-of';
+import type { STORAGE_ERROR } from '@/common/constants/storage/storage-error';
 
 /**
  * Situation -> code, binding for every StorageAdapter implementation

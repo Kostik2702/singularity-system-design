@@ -1,6 +1,6 @@
-import type { SheetBottomProps } from '../../../../common/types/features/editor/session-view';
-import { StatusBar } from '../../status-bar';
-import { ExportHost } from '../export-host';
+import type { SheetBottomProps } from '@/common/types/features/editor/session-view';
+import { StatusBar } from '@/features/editor/status-bar';
+import { ExportHost } from '@/features/editor/screen/export-host';
 
 export function SheetBottom(props: SheetBottomProps) {
   const { isActive, model, session, isAutosaveOn, onToggleAutosave } = props;

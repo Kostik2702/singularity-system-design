@@ -1,8 +1,8 @@
 import { Position } from '@xyflow/react';
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { SpokenNames } from '../common/types/canvas/spoken-names';
-import type { SchemaFile } from '../common/types/model/schema/schema';
-import { i18n, initI18n } from '../i18n';
+import type { SpokenNames } from '@/common/types/canvas/spoken-names';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import { i18n, initI18n } from '@/i18n';
 import { sampleSchema } from './fixtures';
 import { EDGE_RAISE, edgeColor, edgeLabel, labelLayer } from './edge-style';
 import { createFlowEdges, FLOW_EDGE_TYPE, LOOP_EDGE_TYPE, toFlowEdges } from './flow-edges';

@@ -1,13 +1,9 @@
 import type {
   LostSchemaSets,
   SessionContext,
-} from '../../../common/types/features/editor/session-context';
-import type { ProjectSessionState } from '../../../common/types/features/editor/project-session';
-import type {
-  ProjectFailure,
-  ProjectResult,
-  ProjectSuccess,
-} from '../../../common/types/storage/project';
+} from '@/common/types/features/editor/session-context';
+import type { ProjectSessionState } from '@/common/types/features/editor/project-session';
+import type { ProjectFailure, ProjectResult, ProjectSuccess } from '@/common/types/storage/project';
 import { setState } from './session-context';
 
 /** Takes in what an answer of the storage says of lost schemas; `hasWritten`: `wrote` of the queue's `onAnswer`. */

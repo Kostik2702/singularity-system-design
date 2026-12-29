@@ -1,4 +1,4 @@
-import type { ModelOpErrorCode } from '../../common/types/model/operation-error';
+import type { ModelOpErrorCode } from '@/common/types/model/operation-error';
 
 /** Thrown by an operation before it writes anything to the draft. */
 export class ModelError extends Error {

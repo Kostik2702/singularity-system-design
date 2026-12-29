@@ -2,8 +2,8 @@
 // SSD-804 (tester): S-1 ... S-4, S-10, S-14, S-21, S-24: what the opening of a project leaves of the contracts files of
 // another branch, on the memory storage and on a real disk.
 import { afterEach, describe, expect, it } from 'vitest';
-import { openProject } from '../../../src/storage/projects';
-import { Tap, contractsOf, ok, text } from '../stale-project/support';
+import { openProject } from '@/storage/projects';
+import { Tap, contractsOf, ok, text } from '@tests/storage/stale-project/support';
 import {
   F,
   FILE_F,

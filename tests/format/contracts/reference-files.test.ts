@@ -3,7 +3,7 @@
 // Ajv over schema/contracts.schema.json (test-plan §3); bad files fail both, except what JSON Schema cannot say.
 import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ContractsFileSchema, parseContractsFile } from '../../../src/model/contracts';
+import { ContractsFileSchema, parseContractsFile } from '@/model/contracts';
 import { FIX, ajvContracts, readText } from './support';
 
 const GOOD = ['all-forms.contracts.json', 'empty.contracts.json'];

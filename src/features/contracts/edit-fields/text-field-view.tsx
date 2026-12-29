@@ -1,8 +1,8 @@
 import type { ChangeEvent } from 'react';
-import type { TextFieldViewProps } from '../../../common/types/features/contracts/edit-fields';
-import { Input } from '../../../ui/components/input';
-import { useFieldText } from '../draft-input';
-import { WarningNotices, focusMarkOf, memoByValue } from '../field-shared';
+import type { TextFieldViewProps } from '@/common/types/features/contracts/edit-fields';
+import { Input } from '@/ui/components/input';
+import { useFieldText } from '@/features/contracts/draft-input';
+import { WarningNotices, focusMarkOf, memoByValue } from '@/features/contracts/field-shared';
 
 export const TextFieldView = memoByValue(function TextFieldView({
   path,

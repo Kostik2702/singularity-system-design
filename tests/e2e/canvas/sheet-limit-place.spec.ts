@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 // SSD-198, S-8: место нового узла у границы листа со всех сторон, в углах, в трёх масштабах и много раз подряд.
 import { expect, test, type Page } from '@playwright/test';
-import { canvasOf, nodes, tid } from '../editor/support';
+import { canvasOf, nodes, tid } from '@tests/e2e/editor/support';
 import { openSheet, panTo, save, type Pt } from './sheet-limit-support';
 
 test.use({ locale: 'en-US' });

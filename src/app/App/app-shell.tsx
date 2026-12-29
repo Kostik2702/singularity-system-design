@@ -1,19 +1,19 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import type { AppScreen, AppShellProps } from '../../common/types/app/app';
-import type { AppContextValue } from '../../common/types/features/app-context/app-context';
-import { APP_SCREEN } from '../../common/constants/app/app-screen';
-import { AppContextProvider } from '../../features/app-context';
-import { EditorScreen } from '../../features/editor';
-import { ProjectsScreen } from '../../features/projects';
-import { CloseGuardDialog } from '../close-guard-dialog';
-import { LeftoverDialog } from '../leftover-dialog';
-import { forgetOpenProject, rememberOpenProject } from '../page-restart';
-import { PageRestartDialog } from '../page-restart-dialog';
-import { ScreenBoundary } from '../screen-boundary';
-import { SettingsHost } from '../settings-host';
-import { useCloseGuard } from '../use-close-guard';
-import { useSettingsStore } from '../use-settings-store';
-import { useUnsavedWorkRegistry } from '../use-unsaved-work-registry';
+import type { AppScreen, AppShellProps } from '@/common/types/app/app';
+import type { AppContextValue } from '@/common/types/features/app-context/app-context';
+import { APP_SCREEN } from '@/common/constants/app/app-screen';
+import { AppContextProvider } from '@/features/app-context';
+import { EditorScreen } from '@/features/editor';
+import { ProjectsScreen } from '@/features/projects';
+import { CloseGuardDialog } from '@/app/close-guard-dialog';
+import { LeftoverDialog } from '@/app/leftover-dialog';
+import { forgetOpenProject, rememberOpenProject } from '@/app/page-restart';
+import { PageRestartDialog } from '@/app/page-restart-dialog';
+import { ScreenBoundary } from '@/app/screen-boundary';
+import { SettingsHost } from '@/app/settings-host';
+import { useCloseGuard } from '@/app/use-close-guard';
+import { useSettingsStore } from '@/app/use-settings-store';
+import { useUnsavedWorkRegistry } from '@/app/use-unsaved-work-registry';
 
 export function AppShell({ result, leftOpen }: AppShellProps) {
   const { platform } = result;

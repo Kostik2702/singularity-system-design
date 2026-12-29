@@ -3,8 +3,8 @@
 // folder inside it, nor write there. S-1...S-6 of the ticket and the doubts of the lead (L1...L6). The built application
 // with a fake Tauri; the texts are those of FR-4, typed by hand.
 import { expect, test, type Page } from '@playwright/test';
-import { clickEdge, enterContracts } from '../contracts/support/world';
-import { diskFiles, expectFakeComplete } from '../platform/support';
+import { clickEdge, enterContracts } from '@tests/e2e/contracts/support/world';
+import { diskFiles, expectFakeComplete } from '@tests/e2e/platform/support';
 import {
   holdNextRead,
   installProbe,
@@ -12,7 +12,7 @@ import {
   probe,
   releaseRead,
   answerPicker,
-} from '../save/foreign-picker';
+} from '@tests/e2e/save/foreign-picker';
 import {
   buildOnce,
   DIR,
@@ -25,8 +25,8 @@ import {
   swap,
   type Files,
   type Lang,
-} from '../save/foreign-support';
-import { tid } from '../save/support';
+} from '@tests/e2e/save/foreign-support';
+import { tid } from '@tests/e2e/save/support';
 
 const WARNING: Record<Lang, string> = {
   ru: 'В папке проекта теперь другой проект. Выберите другую папку для экспорта.',

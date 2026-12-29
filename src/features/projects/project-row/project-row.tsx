@@ -1,11 +1,11 @@
-import type { ProjectRowProps } from '../../../common/types/features/projects/project-row';
-import { PROJECT_ERROR_PHASE } from '../../../common/constants/features/project-error-phase';
-import { DATE_STYLE } from '../../../common/constants/i18n/date-style';
-import { focusRing } from '../../../ui/components/styles';
-import { Icon } from '../../../ui/components/icon';
-import { formatDate, useTranslation } from '../../../i18n';
-import { projectErrorText } from '../../app-context';
-import { folderName, nameKey } from '../same-names';
+import type { ProjectRowProps } from '@/common/types/features/projects/project-row';
+import { PROJECT_ERROR_PHASE } from '@/common/constants/features/project-error-phase';
+import { DATE_STYLE } from '@/common/constants/i18n/date-style';
+import { focusRing } from '@/ui/components/styles';
+import { Icon } from '@/ui/components/icon';
+import { formatDate, useTranslation } from '@/i18n';
+import { projectErrorText } from '@/features/app-context';
+import { folderName, nameKey } from '@/features/projects/same-names';
 import { ProjectName } from './project-name';
 
 const rowClass = `flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 text-left text-body disabled:cursor-not-allowed ${focusRing}`;

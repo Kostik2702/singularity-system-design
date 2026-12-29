@@ -1,9 +1,9 @@
-import type { SessionContext } from '../../../../common/types/features/editor/session-context';
-import { isStillHeading, passedOver, stopAwaiting } from '../awaited-schema';
-import { depart } from '../departure';
-import { open, waitForSave } from '../open-session';
-import { somethingBegun } from '../pointer';
-import { isCountedOpen } from '../session-context';
+import type { SessionContext } from '@/common/types/features/editor/session-context';
+import { isStillHeading, passedOver, stopAwaiting } from '@/features/editor/session/awaited-schema';
+import { depart } from '@/features/editor/session/departure';
+import { open, waitForSave } from '@/features/editor/session/open-session';
+import { somethingBegun } from '@/features/editor/session/pointer';
+import { isCountedOpen } from '@/features/editor/session/session-context';
 
 export function select(context: SessionContext, id: string): void {
   const { awaited, operations } = context;

@@ -4,7 +4,6 @@
 // when the write passes. Case B: a C appeared after the read, Ctrl+S fails, Ctrl+S again passes. Case A: «Start over»
 // on a damaged C fails, «Start over» again passes. Oracles: the criteria and the web storage snapshot.
 import { expect, test, type Page } from '@playwright/test';
-import { enterContracts, openWorld, selectEdge } from './support/world';
 import {
   diskC,
   diskText,
@@ -12,7 +11,8 @@ import {
   saved,
   sPathOf,
   tokenWorld,
-} from '../../fixtures/contracts/two-files';
+} from '@tests/fixtures/contracts/two-files';
+import { enterContracts, openWorld, selectEdge } from './support/world';
 
 test.use({ locale: 'en-US' });
 

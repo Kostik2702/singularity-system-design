@@ -1,18 +1,18 @@
 import type { StoreApi } from 'zustand/vanilla';
-import type { ModelError } from '../../../model/ops';
 import type { ReactNode } from 'react';
-import type { ContractsFile } from '../model/contracts/contracts-file';
-import type { SchemaFile } from '../model/schema/schema';
+import type { ModelError } from '@/model/ops';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { CONTRACTS_CORRUPT_REASON } from '@/common/constants/editor/contracts-corrupt-reason';
+import type { CONTRACTS_READ_FAILURE } from '@/common/constants/editor/contracts-read-failure';
+import type { DOC_PART } from '@/common/constants/model/doc-part';
+import type { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
+import type { CONTRACTS_LOAD_RESULT } from '@/common/constants/editor/contracts-load-result';
 import type { DocPart } from './doc-part';
 import type { EditorCommand, DispatchOptions } from './editor-command';
 import type { EditorSelection } from './editor-selection';
 import type { HistoryScope } from './history';
 import type { ReadyContractsPhase } from './ready-contracts-phase';
-import type { CONTRACTS_CORRUPT_REASON } from '../../constants/editor/contracts-corrupt-reason';
-import type { CONTRACTS_READ_FAILURE } from '../../constants/editor/contracts-read-failure';
-import type { DOC_PART } from '../../constants/model/doc-part';
-import type { CONTRACTS_PHASE } from '../../constants/editor/contracts-phase';
-import type { CONTRACTS_LOAD_RESULT } from '../../constants/editor/contracts-load-result';
 
 export type DispatchResult = DispatchAccepted | DispatchRefused;
 

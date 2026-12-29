@@ -1,5 +1,5 @@
-import type { ContractRead } from '../../common/types/model/contracts/contract-read';
-import type { ContractDescription } from '../../common/types/model/contracts/description';
+import type { ContractRead } from '@/common/types/model/contracts/contract-read';
+import type { ContractDescription } from '@/common/types/model/contracts/description';
 import { formOfEdgeType } from './common';
 import { formDefOf } from './forms/registry';
 

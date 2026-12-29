@@ -1,9 +1,9 @@
 import { useId } from 'react';
-import type { ExportDialogProps } from '../../common/types/features/export/export-dialog';
-import { useTranslation } from '../../i18n';
-import { Button } from '../../ui/components/button';
-import { Dialog } from '../../ui/components/dialog';
-import { useAppContext } from '../app-context';
+import type { ExportDialogProps } from '@/common/types/features/export/export-dialog';
+import { useTranslation } from '@/i18n';
+import { Button } from '@/ui/components/button';
+import { Dialog } from '@/ui/components/dialog';
+import { useAppContext } from '@/features/app-context';
 import { DestinationField, ExportOutcome, FormatField, ScopeField } from './export-fields';
 import { useExportActions } from './use-export-actions';
 import { useExportFolder } from './use-export-folder';

@@ -4,8 +4,8 @@
 // Ожидания - из сценариев S-1…S-32 тикета, номер сценария стоит в названии. Остальное (отказ чужого проекта, потерянный
 // конец перетаскивания, журнал обращений к хранилищу) - tests/editor/stale-project/create-gesture.test.tsx.
 import { expect, test, type Page } from '@playwright/test';
-import { edges, expectNodesApart, nodes, type NodeType } from '../editor/support';
-import { clickEdge, viewOf } from '../contracts/support/world';
+import { edges, expectNodesApart, nodes, type NodeType } from '@tests/e2e/editor/support';
+import { clickEdge, viewOf } from '@tests/e2e/contracts/support/world';
 import {
   expectState,
   failNextWrite,

@@ -1,5 +1,5 @@
 import { toJSONSchema, type ZodMiniType } from 'zod/mini';
-import { ContractDocSchema } from '../contracts/forms/doc-schema';
+import { ContractDocSchema } from '@/model/contracts/forms/doc-schema';
 import { ProjectFileSchema, SchemaFileSchema } from './format';
 
 /** File name in `schema/` -> exact file content. Single source for the generator script and its freshness test. */

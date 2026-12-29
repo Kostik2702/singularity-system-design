@@ -1,4 +1,7 @@
-import type { ContractSelection, EdgeContractEntry } from '../../model/contracts/selection';
+import type {
+  ContractSelection,
+  EdgeContractEntry,
+} from '@/common/types/model/contracts/selection';
 import type { InspectorChainEntry, InspectorEntry } from './inspector-view';
 
 /** Why the entry shows "!" instead of the number: the file of the contracts could not be used in this session. */

@@ -1,9 +1,9 @@
 // SSD-593: проверка SSD-580 (причина повреждения в панели блокировки по коду) и SSD-576 (стрелка «↔», FR-85).
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { tid } from '../editor/support';
+import { tid } from '@tests/e2e/editor/support';
+import { TOKEN, rows, tokenWorld } from '@tests/fixtures/contracts/two-files';
 import { enterContracts, openWorld, selectEdge, type World } from './support/world';
-import { TOKEN, rows, tokenWorld } from '../../fixtures/contracts/two-files';
 
 // openWorld разбирает rawC как JSON (помощник тестов), поэтому повреждённый текст кладём сами после открытия
 const counted = (raw: string): World & { raw: string } => ({

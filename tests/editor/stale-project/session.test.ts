@@ -5,11 +5,11 @@
 // tickets. The files are read past the application.
 import { describe, expect, it, vi } from 'vitest';
 import { createInstance } from 'i18next';
-import ru from '../../../src/i18n/locales/ru.json';
-import { errorReason } from '../../../src/features/app-context';
-import { createCloseGuard } from '../../../src/app/close-guard';
-import { contractsFileOf } from '../../../src/storage/projects';
-import { createProjectSession } from '../../../src/features/editor/screen/project-session';
+import ru from '@/i18n/locales/ru.json';
+import { errorReason } from '@/features/app-context';
+import { createCloseGuard } from '@/app/close-guard';
+import { contractsFileOf } from '@/storage/projects';
+import { createProjectSession } from '@/features/editor/screen/project-session';
 import {
   A,
   B,
@@ -25,8 +25,8 @@ import {
   part,
   schemaOf,
   text,
-} from '../../storage/stale-project/support';
-import type { Seed, World } from '../../storage/stale-project/support';
+} from '@tests/storage/stale-project/support';
+import type { Seed, World } from '@tests/storage/stale-project/support';
 
 const until = (check: () => void | Promise<void>) =>
   vi.waitFor(check, { timeout: 5000, interval: 10 });

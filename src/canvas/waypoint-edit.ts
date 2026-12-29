@@ -1,7 +1,7 @@
-import type { BentLine, LineEnds, PathAnchor } from '../common/types/canvas/edge-path';
-import type { Point } from '../common/types/canvas/point';
-import type { DrawnBentLine, NearestLegPoint } from '../common/types/canvas/waypoint-edit';
-import { samePoints } from '../model';
+import type { BentLine, LineEnds, PathAnchor } from '@/common/types/canvas/edge-path';
+import type { Point } from '@/common/types/canvas/point';
+import type { DrawnBentLine, NearestLegPoint } from '@/common/types/canvas/waypoint-edit';
+import { samePoints } from '@/model';
 import { orthogonalPath, polylineLength } from './edge-path';
 import { clampPoint, limitedMoves } from './sheet-limit';
 import { SNAP_STEP, WAYPOINT_LARGE_STEP, snapToGrid } from './metrics';

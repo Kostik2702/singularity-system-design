@@ -1,7 +1,7 @@
 // SSD-466 CT-T1 (architecture 7.7): the test handle of the web build — putFile, the operation log, failNextWrite(suffix).
 // The storage is observed through the sessionStorage snapshot (`?storage=session`), as in the projects specs.
 import { expect, test, type Page } from '@playwright/test';
-import { tid } from '../projects/support';
+import { tid } from '@tests/e2e/projects/support';
 
 const KEY = 'ssd.web-storage.v1';
 const SETTINGS = JSON.stringify({

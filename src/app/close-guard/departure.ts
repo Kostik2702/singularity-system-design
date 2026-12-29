@@ -4,9 +4,9 @@ import type {
   CloseGuardState,
   Departure,
   UnsavedFailure,
-} from '../../common/types/app/close-guard';
-import type { UnsavedWork } from '../../common/types/features/app-context/app-context';
-import { CLOSE_ANSWER } from '../../common/constants/app/close-answer';
+} from '@/common/types/app/close-guard';
+import type { UnsavedWork } from '@/common/types/features/app-context/app-context';
+import { CLOSE_ANSWER } from '@/common/constants/app/close-answer';
 import {
   busyState,
   failureOf,
@@ -14,7 +14,7 @@ import {
   openUsualQuestion,
   patiently,
   setState,
-} from '../close-question';
+} from '@/app/close-question';
 
 /**
  * The window will close: no edit may reach the document after this point, or the document and the

@@ -1,6 +1,6 @@
 import { act, cleanup, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { setLanguage } from '../../i18n';
+import { setLanguage } from '@/i18n';
 import { http, mount, newStore, webApi } from './test-support';
 
 afterEach(async () => {

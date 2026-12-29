@@ -1,10 +1,10 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { SchemaFile } from '../../../common/types/model/schema/schema';
-import type { Project } from '../../../common/types/storage/project';
-import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
-import { serializeSchema } from '../../../storage/serialization';
-import { createProject, createSchema, loadSchema, saveSchema } from '../../../storage/projects';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { Project } from '@/common/types/storage/project';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { serializeSchema } from '@/storage/serialization';
+import { createProject, createSchema, loadSchema, saveSchema } from '@/storage/projects';
 import { useEditorSession } from './use-editor-session';
 
 afterEach(cleanup);

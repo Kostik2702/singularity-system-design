@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { initI18n } from '../../../i18n';
+import { initI18n } from '@/i18n';
 import { ProjectOpError } from './errors';
 import { LeaveDialog } from './leave-dialog';
 

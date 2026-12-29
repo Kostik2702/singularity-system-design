@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FocusTarget } from '../../../common/types/features/contracts/focus';
+import type { FocusTarget } from '@/common/types/features/contracts/focus';
 import { returnToList } from './return-to-list';
 
 const VIEW_HEIGHT_PX = 600;

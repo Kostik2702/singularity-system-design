@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { EditorStore } from '../../common/types/editor/store';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
-import type { SchemaFile } from '../../common/types/model/schema/schema';
-import type { EditorCommand } from '../../common/types/editor/editor-command';
-import { contractCount } from '../../model/contracts';
-import { serializeContracts, serializeSchema } from '../../storage/serialization';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { EditorCommand } from '@/common/types/editor/editor-command';
+import { contractCount } from '@/model/contracts';
+import { serializeContracts, serializeSchema } from '@/storage/serialization';
 import { MERGE_WINDOW_MS, createEditorStore } from './store';
 import {
   clock,

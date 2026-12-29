@@ -1,6 +1,6 @@
-import type { StorageAdapter } from '../../common/types/storage/adapter';
-import { STORAGE_ENTRY_KIND } from '../../common/constants/storage/storage-entry-kind';
-import { isTempFileName } from '../adapters/temp-file-name';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import { STORAGE_ENTRY_KIND } from '@/common/constants/storage/storage-entry-kind';
+import { isTempFileName } from '@/storage/adapters/temp-file-name';
 
 /**
  * Deletes the temporary files an interrupted write left in `dir` (only names of our own template, only files).

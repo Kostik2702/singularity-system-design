@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { darkTokens, lightTokens } from '../ui/tokens/read-tokens';
+import { darkTokens, lightTokens } from '@/ui/tokens/read-tokens';
 import {
   DOT_GAP,
   DOTS_MIN_ZOOM,

@@ -1,5 +1,5 @@
-import type { SaveSettingsResult } from '../features/app-context/app-context';
-import type { Settings } from '../storage/settings';
+import type { SaveSettingsResult } from '@/common/types/features/app-context/app-context';
+import type { Settings } from '@/common/types/storage/settings';
 
 export interface SettingsStore {
   settings: Settings;

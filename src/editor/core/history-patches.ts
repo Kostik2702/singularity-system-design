@@ -1,5 +1,5 @@
 import type { Patch } from 'immer';
-import type { HistoryPatch, NodeCoordinate } from '../../common/types/editor/history-patches';
+import type { HistoryPatch, NodeCoordinate } from '@/common/types/editor/history-patches';
 
 /** `['layout', 'nodes', id, axis]` */
 const COORDINATE_PATH_LENGTH = 4;

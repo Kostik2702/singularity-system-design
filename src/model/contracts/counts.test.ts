@@ -1,8 +1,8 @@
 import { enablePatches, produce, produceWithPatches } from 'immer';
 import { describe, expect, it, vi } from 'vitest';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
-import type { SchemaFile } from '../../common/types/model/schema/schema';
-import { abcSchema } from '../fixtures';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import { abcSchema } from '@/model/fixtures';
 import { syncContractCounts } from './counts';
 import { emptyContractsFile } from './file';
 

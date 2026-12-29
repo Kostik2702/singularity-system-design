@@ -1,7 +1,7 @@
-import type { SessionContext } from '../../../../common/types/features/editor/session-context';
-import { trackProjectWrite } from '../../../../storage/projects';
-import { depart } from '../departure';
-import { countBegun } from '../pointer';
+import type { SessionContext } from '@/common/types/features/editor/session-context';
+import { trackProjectWrite } from '@/storage/projects';
+import { depart } from '@/features/editor/session/departure';
+import { countBegun } from '@/features/editor/session/pointer';
 
 /** `at`: the count of what was begun when "to the projects" was pressed. */
 export function leaveAt(context: SessionContext, at: number): void {

@@ -4,9 +4,9 @@
 // Проверки — по наблюдаемому: текст и роли DOM, байты файлов в хранилище (тестовая ручка 7.7), текст экспорта.
 // Окно приложения (закрытие с несохранённым, перезапуск процесса) — tests/manual/contracts-acceptance.md.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { tid } from '../editor/support';
-import { asText, writtenFiles } from '../export/support';
-import { exportVia, setAutosave } from '../../fixtures/contracts/states';
+import { tid } from '@tests/e2e/editor/support';
+import { asText, writtenFiles } from '@tests/e2e/export/support';
+import { exportVia, setAutosave } from '@tests/fixtures/contracts/states';
 import { clickEdge, enterContracts, fileText, openWorld, type World } from './support/world';
 
 test.use({ locale: 'ru-RU' });

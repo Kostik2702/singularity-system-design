@@ -2,15 +2,15 @@ import type {
   ContractsPartWrite,
   SeenWriteFailure,
   SessionContractsParts,
-} from '../../../common/types/features/editor/session-contracts';
-import type { SessionContractsContext } from '../../../common/types/features/editor/session-contracts-context';
-import type { ContractsFile } from '../../../common/types/model/contracts/contracts-file';
-import type { ContractsBase, ContractsWriteFailure } from '../../../common/types/storage/contracts';
-import type { ProjectError } from '../../../common/types/storage/project';
-import { CONTRACTS_OWNERSHIP } from '../../../common/constants/storage/contracts-ownership';
-import { PROJECT_ERROR } from '../../../common/constants/storage/project-error';
-import { CONTRACTS_FILE_KEYS } from '../../../model/contracts/light';
-import { saveContracts } from '../../../storage/projects';
+} from '@/common/types/features/editor/session-contracts';
+import type { SessionContractsContext } from '@/common/types/features/editor/session-contracts-context';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { ContractsBase, ContractsWriteFailure } from '@/common/types/storage/contracts';
+import type { ProjectError } from '@/common/types/storage/project';
+import { CONTRACTS_OWNERSHIP } from '@/common/constants/storage/contracts-ownership';
+import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
+import { CONTRACTS_FILE_KEYS } from '@/model/contracts/light';
+import { saveContracts } from '@/storage/projects';
 import { keepForLater, tellAside } from './aside';
 import { oursAt, queueContractsWrite, watchOptionsOf } from './on-disk';
 import { ContractsWriteError } from './write-error';

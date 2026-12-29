@@ -1,9 +1,9 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { Button } from '../button';
-import { Select } from '../select';
 import { useState } from 'react';
+import { Button } from '@/ui/components/button';
+import { Select } from '@/ui/components/select';
 import { Dialog, DialogClose } from './dialog';
 
 afterEach(cleanup);

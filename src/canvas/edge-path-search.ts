@@ -1,5 +1,5 @@
-import type { RouteGrid } from '../common/types/canvas/route-grid';
-import type { GridSearch, RouteRun } from '../common/types/canvas/route-search';
+import type { RouteGrid } from '@/common/types/canvas/route-grid';
+import type { GridSearch, RouteRun } from '@/common/types/canvas/route-search';
 import { Frontier } from './edge-path-frontier';
 import { apart } from './edge-path-grid';
 import { DX, DY, HEADING_COUNT } from './edge-path-legs';

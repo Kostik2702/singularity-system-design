@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import type { EditorSession } from '../../../common/types/features/editor/editor-session';
-import type { ProjectSessionOptions } from '../../../common/types/features/editor/project-session';
+import type { EditorSession } from '@/common/types/features/editor/editor-session';
+import type { ProjectSessionOptions } from '@/common/types/features/editor/project-session';
 import { createProjectSession } from './project-session';
 
 /**

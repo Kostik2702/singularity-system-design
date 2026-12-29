@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { SchemaEdge } from '../common/types/model/schema/schema';
-import { initI18n } from '../i18n';
-import { getEdgeType } from '../model/registry';
+import type { SchemaEdge } from '@/common/types/model/schema/schema';
+import { initI18n } from '@/i18n';
+import { getEdgeType } from '@/model/registry';
 import { edgeLabel, ownName } from './edge-style';
 
 beforeAll(() => {

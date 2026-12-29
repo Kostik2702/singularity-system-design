@@ -1,8 +1,8 @@
-import type { NodeLook, SchemaNodeData } from '../common/types/canvas/node-look';
-import type { SchemaNode } from '../common/types/model/schema/schema';
-import { NODE_LOOK } from '../common/constants/canvas/node-look';
-import { NODE_TYPE } from '../common/constants/model/node-type';
-import { getNodeType, isNodeTypeKey } from '../model/registry';
+import type { NodeLook, SchemaNodeData } from '@/common/types/canvas/node-look';
+import type { SchemaNode } from '@/common/types/model/schema/schema';
+import { NODE_LOOK } from '@/common/constants/canvas/node-look';
+import { NODE_TYPE } from '@/common/constants/model/node-type';
+import { getNodeType, isNodeTypeKey } from '@/model/registry';
 import { NODE_HEIGHT, NOTE_HEIGHT } from './metrics';
 
 function lookOf(typeKey: string): NodeLook {

@@ -2,10 +2,10 @@
 // SSD-796 (tester): what a project with several entries of one schema file opens as, and when it does not. Scenarios
 // S-1 ... S-6 and the storage part of S-9 of the ticket.
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ProjectOpenResult, ProjectListing } from '../../../src/common/types/storage/project';
-import { listProjects, openProject } from '../../../src/storage/projects';
-import { Tap, contractsOf, ok, schemaOf, text } from '../stale-project/support';
-import type { Seed, World } from '../stale-project/support';
+import type { ProjectOpenResult, ProjectListing } from '@/common/types/storage/project';
+import { listProjects, openProject } from '@/storage/projects';
+import { Tap, contractsOf, ok, schemaOf, text } from '@tests/storage/stale-project/support';
+import type { Seed, World } from '@tests/storage/stale-project/support';
 import {
   KINDS,
   PLACE,

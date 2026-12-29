@@ -1,6 +1,6 @@
 import { ReactFlowProvider, useReactFlow, useViewportStore } from '@xyflow/react';
 import { createContext, useContext, useMemo } from 'react';
-import type { CanvasApi, CanvasProviderProps } from '../common/types/canvas/canvas-api';
+import type { CanvasApi, CanvasProviderProps } from '@/common/types/canvas/canvas-api';
 import { FIT_VIEW_MAX_ZOOM, ZOOM_MAX, ZOOM_MIN } from './metrics';
 
 // d3 clamps to the extent exactly; the margin is for a zoom that went through arithmetic

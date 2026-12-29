@@ -1,11 +1,11 @@
 import { renderHook } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { keepClear, NODE_WIDTH, nodeHeight, placedNodes } from '../../../canvas';
-import type { SheetRect } from '../../../common/types/canvas/geometry';
-import type { Session } from '../../../common/types/features/editor/project-session';
-import type { SchemaFile } from '../../../common/types/model/schema/schema';
-import { createEditorStore, EditorProvider } from '../../../editor';
+import { keepClear, NODE_WIDTH, nodeHeight, placedNodes } from '@/canvas';
+import type { SheetRect } from '@/common/types/canvas/geometry';
+import type { Session } from '@/common/types/features/editor/project-session';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import { createEditorStore, EditorProvider } from '@/editor';
 import { addNodeCommand } from './add-node';
 import { useSessionCommands } from './use-session-commands';
 

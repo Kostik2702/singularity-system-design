@@ -2,8 +2,8 @@
 // SSD-952: уход со схемы, выбранный с клавиатуры, пока на листе держат кнопку мыши. Сценарии S-1…S-8 тикета, номер в
 // названии. X открыта, в ней Alpha и Beta; Y и Flow 3 пустые. Настоящие мышь и клавиши, `dev`-сборка со StrictMode.
 import { expect, test, type Page } from '@playwright/test';
-import { selectEdge, viewOf } from '../contracts/support/world';
-import { edges } from '../editor/support';
+import { selectEdge, viewOf } from '@tests/e2e/contracts/support/world';
+import { edges } from '@tests/e2e/editor/support';
 import {
   answer,
   centre,

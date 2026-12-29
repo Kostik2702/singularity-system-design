@@ -5,13 +5,13 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { EDGE_KEYS } from '../../../src/model';
+import { EDGE_KEYS } from '@/model';
 import {
   parseContractsFile,
   parseSchemaFile,
   serializeContracts,
   serializeSchema,
-} from '../../../src/storage/serialization';
+} from '@/storage/serialization';
 
 async function jsonFiles(dir: string): Promise<string[]> {
   const out: string[] = [];

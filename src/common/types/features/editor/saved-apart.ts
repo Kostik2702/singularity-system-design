@@ -1,7 +1,7 @@
 import type { Dispatch, ReactNode, RefObject, SetStateAction } from 'react';
+import type { Project } from '@/common/types/storage/project';
+import type { AppContextValue } from '@/common/types/features/app-context/app-context';
 import type { EditorSession } from './editor-session';
-import type { Project } from '../../storage/project';
-import type { AppContextValue } from '../app-context/app-context';
 
 export interface SavedApartSchema {
   id: string;

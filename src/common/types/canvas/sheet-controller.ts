@@ -1,8 +1,8 @@
 import type { ReactFlowInstance } from '@xyflow/react';
 import type { RefObject } from 'react';
-import type { EditorSelection } from '../editor/editor-selection';
-import type { EditorState } from '../editor/store';
-import type { SchemaFile } from '../model/schema/schema';
+import type { EditorSelection } from '@/common/types/editor/editor-selection';
+import type { EditorState } from '@/common/types/editor/store';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
 import type { CommandDeps } from './command-deps';
 import type { ConnectDeps } from './connect';
 import type { NodeChangeDeps } from './node-moves';

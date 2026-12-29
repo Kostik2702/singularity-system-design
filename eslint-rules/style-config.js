@@ -2,6 +2,7 @@
 import path from 'node:path';
 import awaitInCondition from './await-in-condition.js';
 import commentRules from './comment-rules.js';
+import importRules, { PARENT_PATH } from './import-rules.js';
 import innerAssign from './inner-assign.js';
 import maxTernaryLines from './max-ternary-lines.js';
 import namedArgument from './named-argument.js';
@@ -13,6 +14,7 @@ import testSizeRules from './test-size-rules.js';
 export const STYLE_RULES = {
   ...selectorRules,
   ...commentRules,
+  ...importRules,
   ...testSizeRules,
   'named-argument': namedArgument,
   'no-await-in-condition': awaitInCondition,
@@ -146,6 +148,12 @@ const EVERY_FILE = {
     'no-negated-condition': 'error',
     'local/no-reduce': 'error',
     'local/no-error-assign': 'error',
+    'no-restricted-imports': [
+      'error',
+      { patterns: [{ regex: PARENT_PATH, message: 'Start the path at the root: `@/…`.' }] },
+    ],
+    'local/no-parent-module': 'error',
+    'local/import-groups': 'error',
   },
 };
 

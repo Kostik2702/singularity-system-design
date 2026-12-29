@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
-import { MemoryStorage } from '../adapters/memory/memory-storage';
-import { unwrap } from '../testing/results';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { unwrap } from '@/storage/testing/results';
 import { saveContracts } from './contracts';
 import { createProject, createSchema } from './projects';
 

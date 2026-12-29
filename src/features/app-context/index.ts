@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { AppContextValue } from '../../common/types/features/app-context/app-context';
+import type { AppContextValue } from '@/common/types/features/app-context/app-context';
 
 export const AppContext = createContext<AppContextValue | null>(null);
 

@@ -3,7 +3,7 @@
 // Ожидания: 21 px = отступ области 20 и рамка листа 1 (G-6); 24 px из AC-5; высоты строк без переноса текста
 // (заданная высота поля и line-height) и число узлов - замер на 2ecd9a4.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { tid } from '../editor/support';
+import { tid } from '@tests/e2e/editor/support';
 import { AUTH_WORLD, enterContracts, http, openWorld, selectEdge } from './support/world';
 
 test.use({ locale: 'en-US', viewport: { width: 1280, height: 800 } });

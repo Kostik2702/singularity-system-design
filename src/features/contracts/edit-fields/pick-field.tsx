@@ -1,7 +1,7 @@
-import type { PickFieldProps } from '../../../common/types/features/contracts/edit-fields';
-import { useEditCommands, useEditSelect } from '../edit-context';
-import { getAt, pathKey, str } from '../edit-support';
-import { warningsAt } from '../field-shared';
+import type { PickFieldProps } from '@/common/types/features/contracts/edit-fields';
+import { useEditCommands, useEditSelect } from '@/features/contracts/edit-context';
+import { getAt, pathKey, str } from '@/features/contracts/edit-support';
+import { warningsAt } from '@/features/contracts/field-shared';
 import { PickFieldView } from './pick-field-view';
 
 export function PickField({ path, label, options, hideLabel }: PickFieldProps) {

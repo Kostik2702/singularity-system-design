@@ -4,8 +4,8 @@
 // а как имена незнакомых полей записи раскладки связи constructor и прочие проходят круг байт в байт.
 import { produce } from 'immer';
 import { describe, expect, it } from 'vitest';
-import { setEdgeWaypoints } from '../../src/model/ops';
-import { parseSchemaFile, serializeSchema } from '../../src/storage/serialization';
+import { setEdgeWaypoints } from '@/model/ops';
+import { parseSchemaFile, serializeSchema } from '@/storage/serialization';
 
 const HAND = `{
   "formatVersion": 1,

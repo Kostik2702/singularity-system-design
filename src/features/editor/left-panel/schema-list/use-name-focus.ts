@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { isOverlayOpen } from '../../../../canvas';
-import { DOM_EVENT } from '../../../../common/constants/shared/dom-event';
+import { isOverlayOpen } from '@/canvas';
+import { DOM_EVENT } from '@/common/constants/shared/dom-event';
 import type {
   NameFieldFocus,
   NameFieldSelection,
-} from '../../../../common/types/features/editor/name-editor';
-import { isFocusFree } from '../focus-row';
+} from '@/common/types/features/editor/name-editor';
+import { isFocusFree } from '@/features/editor/left-panel/focus-row';
 
 export function useNameFocus(isPending: boolean): NameFieldFocus {
   const ref = useRef<HTMLInputElement>(null);

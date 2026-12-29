@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
-import type { SequenceLane, SequenceProps } from '../../../common/types/ui/sequence';
-import { cx } from '../styles';
+import type { SequenceLane, SequenceProps } from '@/common/types/ui/sequence';
+import { cx } from '@/ui/components/styles';
 
 const GRID_CLASS = 'grid [grid-template-columns:var(--cols)]';
 

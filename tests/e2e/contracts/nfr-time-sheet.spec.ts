@@ -8,6 +8,8 @@
 // PERF500 в нём девять знаков, здесь пять-шесть); окно замера без хвоста автосохранения: после каждого замера ждём
 // «Saved» (автосохранение меряет NFR-21).
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
+import { box, editor, rows, saveStatus, saved } from '@tests/fixtures/contracts/two-files';
+import { edges, nodes, tid } from '@tests/e2e/editor/support';
 import {
   SAMPLES,
   WARMUP,
@@ -25,8 +27,6 @@ import {
   takeLog,
   type FixtureName,
 } from './support/nfr';
-import { box, editor, rows, saveStatus, saved } from '../../fixtures/contracts/two-files';
-import { edges, nodes, tid } from '../editor/support';
 
 test.use({ locale: 'en-US', actionTimeout: 30_000, navigationTimeout: 30_000 });
 

@@ -1,6 +1,6 @@
-import type { DeleteDeps } from '../common/types/canvas/delete';
-import type { DeleteTarget } from '../common/types/editor/editor-selection';
-import { createCommandRunner, deleteSelection } from '../editor';
+import type { DeleteDeps } from '@/common/types/canvas/delete';
+import type { DeleteTarget } from '@/common/types/editor/editor-selection';
+import { createCommandRunner, deleteSelection } from '@/editor';
 
 /**
  * Delete / Backspace. React Flow also lists the edges of the nodes it is about to remove; which

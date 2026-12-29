@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import type { HeldRows, HeldRowsOptions } from '../../../../common/types/features/editor/held-rows';
-import type { HeldSchemaRow } from '../../../../common/types/features/editor/schema-list';
-import type { ProjectSchemaEntry } from '../../../../common/types/model/schema/project-file';
-import { neighbours } from '../focus-row';
+import type { HeldRows, HeldRowsOptions } from '@/common/types/features/editor/held-rows';
+import type { HeldSchemaRow } from '@/common/types/features/editor/schema-list';
+import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
+import { neighbours } from '@/features/editor/left-panel/focus-row';
 import { passFocusOn } from './row-focus';
 
 export function useHeldRows({ schemas, onRename }: HeldRowsOptions): HeldRows {

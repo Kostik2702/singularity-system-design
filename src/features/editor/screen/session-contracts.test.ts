@@ -1,21 +1,21 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ContractsCorruptReason } from '../../../common/types/editor/store';
-import type { ContractsFile } from '../../../common/types/model/contracts/contracts-file';
-import type { SchemaFile } from '../../../common/types/model/schema/schema';
-import type { Project } from '../../../common/types/storage/project';
-import { blankSchema } from '../../../model/fixtures';
-import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
-import { StorageError } from '../../../storage/errors';
-import { serializeContracts } from '../../../storage/serialization';
+import type { ContractsCorruptReason } from '@/common/types/editor/store';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { Project } from '@/common/types/storage/project';
+import { blankSchema } from '@/model/fixtures';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { StorageError } from '@/storage/errors';
+import { serializeContracts } from '@/storage/serialization';
 import {
   contractsFileOf,
   createProject,
   createSchema,
   loadContracts,
   saveSchema,
-} from '../../../storage/projects';
-import { unwrap } from '../../../storage/testing/results';
-import { ScriptedStorage } from '../../../storage/testing/scripted-storage';
+} from '@/storage/projects';
+import { unwrap } from '@/storage/testing/results';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { ProjectOpError } from './errors';
 import { createProjectSession } from './project-session';
 

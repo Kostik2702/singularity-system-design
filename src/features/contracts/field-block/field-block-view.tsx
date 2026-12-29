@@ -2,13 +2,13 @@ import { useMemo, useRef } from 'react';
 import type {
   FieldBlockViewProps,
   FieldRowCache,
-} from '../../../common/types/features/contracts/edit-fields';
-import type { ContractPath } from '../../../common/types/model/contracts/contract-path';
-import { FIELD_TYPES, ID_PREFIX, newId } from '../../../model';
-import { Button } from '../../../ui/components/button';
-import { Icon } from '../../../ui/components/icon';
-import { pathKey } from '../edit-support';
-import { memoByValue, noEnterRepeat } from '../field-shared';
+} from '@/common/types/features/contracts/edit-fields';
+import type { ContractPath } from '@/common/types/model/contracts/contract-path';
+import { FIELD_TYPES, ID_PREFIX, newId } from '@/model';
+import { Button } from '@/ui/components/button';
+import { Icon } from '@/ui/components/icon';
+import { pathKey } from '@/features/contracts/edit-support';
+import { memoByValue, noEnterRepeat } from '@/features/contracts/field-shared';
 import { fieldRows } from './field-rows';
 import { FieldTable } from './field-table';
 import { useNewFieldFocus } from './use-new-field-focus';

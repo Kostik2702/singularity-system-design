@@ -1,14 +1,14 @@
-import type { StorageAdapter } from '../../common/types/storage/adapter';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
 import type {
   AsideMarks,
   AsideSource,
   AsideTarget,
   ContractsWriteOptions,
   ContractsWritePlace,
-} from '../../common/types/storage/contracts';
-import type { ClockOptions, ProjectResult } from '../../common/types/storage/project';
-import type { ProjectInStorage } from '../../common/types/storage/project-place';
-import { SCHEMA_OWNER } from '../../common/constants/storage/schema-owner';
+} from '@/common/types/storage/contracts';
+import type { ClockOptions, ProjectResult } from '@/common/types/storage/project';
+import type { ProjectInStorage } from '@/common/types/storage/project-place';
+import { SCHEMA_OWNER } from '@/common/constants/storage/schema-owner';
 import {
   SCHEMA_EXTENSION,
   asideName,

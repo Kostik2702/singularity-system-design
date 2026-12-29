@@ -3,11 +3,11 @@
 import { runInNewContext } from 'node:vm';
 import { produce } from 'immer';
 import { describe, expect, it } from 'vitest';
-import type { ContractsBlock } from '../../../src/common/types/editor/store';
-import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
-import type { SchemaFile } from '../../../src/common/types/model/schema/schema';
-import type { ContractCommand } from '../../../src/common/types/editor/contract-commands';
-import type { SchemaCommand } from '../../../src/common/types/editor/schema-commands';
+import type { ContractsBlock } from '@/common/types/editor/store';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { ContractCommand } from '@/common/types/editor/contract-commands';
+import type { SchemaCommand } from '@/common/types/editor/schema-commands';
 import {
   addContract,
   attachQueueMessage,
@@ -16,10 +16,10 @@ import {
   moveContract,
   removeContract,
   setContractValue,
-} from '../../../src/model/contracts';
-import { ModelError } from '../../../src/model/ops';
-import { applyCommand } from '../../../src/editor/core/commands';
-import { MERGE_WINDOW_MS, createEditorStore } from '../../../src/editor/core/store';
+} from '@/model/contracts';
+import { ModelError } from '@/model/ops';
+import { applyCommand } from '@/editor/core/commands';
+import { MERGE_WINDOW_MS, createEditorStore } from '@/editor/core/store';
 import { canon, doc as initialDoc, http, schema as initialSchema } from './support';
 
 function rng(seed: number) {

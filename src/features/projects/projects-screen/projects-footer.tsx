@@ -1,8 +1,8 @@
-import { LOAD_STATUS } from '../../../common/constants/features/load-status';
-import type { ProjectsFooterProps } from '../../../common/types/features/projects/projects-screen';
-import { useTranslation } from '../../../i18n';
-import { Button } from '../../../ui/components/button';
-import { alertClass } from '../styles';
+import { LOAD_STATUS } from '@/common/constants/features/load-status';
+import type { ProjectsFooterProps } from '@/common/types/features/projects/projects-screen';
+import { useTranslation } from '@/i18n';
+import { Button } from '@/ui/components/button';
+import { alertClass } from '@/features/projects/styles';
 
 /** The projects folder under the list, and the way to change it. */
 export function ProjectsFooter({

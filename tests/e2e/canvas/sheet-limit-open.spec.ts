@@ -2,7 +2,7 @@
 // SSD-198, S-10: старый файл с узлами и изломом за границей листа открывается как есть, и автосохранение
 // его не переписывает.
 import { expect, test, type Page } from '@playwright/test';
-import { tid } from '../editor/support';
+import { tid } from '@tests/e2e/editor/support';
 import {
   expectNode,
   expectUntouched,

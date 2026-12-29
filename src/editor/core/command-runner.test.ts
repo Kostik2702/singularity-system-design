@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { DispatchResult } from '../../common/types/editor/store';
-import type { EditorCommand } from '../../common/types/editor/editor-command';
-import { ModelError } from '../../model/ops';
-import { sampleSchema } from '../../model/fixtures';
+import type { DispatchResult } from '@/common/types/editor/store';
+import type { EditorCommand } from '@/common/types/editor/editor-command';
+import { ModelError } from '@/model/ops';
+import { sampleSchema } from '@/model/fixtures';
 import { createCommandRunner } from './command-runner';
 import { createEditorStore } from './store';
 

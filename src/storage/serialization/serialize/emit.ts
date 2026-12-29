@@ -1,5 +1,5 @@
-import type { EmittedMembers, JsonEmitter } from '../../../common/types/storage/serialize';
-import { isKeyedObject } from '../keyed-object';
+import type { EmittedMembers, JsonEmitter } from '@/common/types/storage/serialize';
+import { isKeyedObject } from '@/storage/serialization/keyed-object';
 
 // Own emitter instead of JSON.stringify over a rebuilt object: a JS object lists integer-like
 // keys ("9", "10") first in ascending order, so layout entries could not follow the `nodes` array.

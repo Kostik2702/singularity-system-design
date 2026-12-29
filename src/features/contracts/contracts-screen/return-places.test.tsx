@@ -1,10 +1,10 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Contract } from '../../../common/types/model/contracts/contract';
-import type { ContractSelection } from '../../../common/types/model/contracts/selection';
-import { initI18n } from '../../../i18n';
-import { edge, frame, mount, newStore, node, rowButton } from '../test-support';
+import type { Contract } from '@/common/types/model/contracts/contract';
+import type { ContractSelection } from '@/common/types/model/contracts/selection';
+import { initI18n } from '@/i18n';
+import { edge, frame, mount, newStore, node, rowButton } from '@/features/contracts/test-support';
 import { ContractsScreen } from './contracts-screen';
 
 const VIEW_HEIGHT_PX = 600;

@@ -1,10 +1,10 @@
 import { Fragment, memo } from 'react';
-import type { ContractMarkText, MarksProps } from '../../common/types/features/contracts/marks';
-import type { ContractListRow } from '../../common/types/features/contracts/rows';
-import type { SliceEdge } from '../../common/types/features/contracts/slice';
-import type { Translate } from '../../common/types/features/contracts/translate';
-import { getEdgeType } from '../../model/registry';
-import { Icon } from '../../ui/components/icon';
+import type { ContractMarkText, MarksProps } from '@/common/types/features/contracts/marks';
+import type { ContractListRow } from '@/common/types/features/contracts/rows';
+import type { SliceEdge } from '@/common/types/features/contracts/slice';
+import type { Translate } from '@/common/types/features/contracts/translate';
+import { getEdgeType } from '@/model/registry';
+import { Icon } from '@/ui/components/icon';
 import { sameValue } from './same-value';
 
 /** A warning mark: what is heard is what is seen. */

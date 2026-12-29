@@ -1,8 +1,8 @@
-import type { RawRecord } from '../../shared/raw-record';
-import type { SchemaEdge } from '../schema/schema';
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import type { SchemaEdge } from '@/common/types/model/schema/schema';
+import type { ValueOf } from '@/common/types/shared/value-of';
+import type { QUEUE_ROLE } from '@/common/constants/model/queue-role';
 import type { EdgeContractRef, EdgeEndKey } from './contract';
-import type { ValueOf } from '../../shared/value-of';
-import type { QUEUE_ROLE } from '../../../constants/model/queue-role';
 
 export type QueueRole = ValueOf<typeof QUEUE_ROLE>;
 

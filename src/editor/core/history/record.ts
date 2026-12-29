@@ -5,8 +5,8 @@ import type {
   PartPatches,
   PartStamps,
   StampedHistoryChange,
-} from '../../../common/types/editor/history';
-import { DOC_PART } from '../../../common/constants/model/doc-part';
+} from '@/common/types/editor/history';
+import { DOC_PART } from '@/common/constants/model/doc-part';
 import { continueStep, copyPatches, findMergeTarget } from './merge';
 import { PARTS, setCurrentStamps, stampParts } from './stamps';
 

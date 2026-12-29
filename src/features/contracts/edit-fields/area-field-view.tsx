@@ -1,8 +1,8 @@
-import type { AreaFieldViewProps } from '../../../common/types/features/contracts/edit-fields';
-import type { TextareaProps } from '../../../common/types/ui/textarea';
-import { Textarea } from '../../../ui/components/textarea';
-import { useFieldText } from '../draft-input';
-import { WarningNotices, focusMarkOf, memoByValue } from '../field-shared';
+import type { AreaFieldViewProps } from '@/common/types/features/contracts/edit-fields';
+import type { TextareaProps } from '@/common/types/ui/textarea';
+import { Textarea } from '@/ui/components/textarea';
+import { useFieldText } from '@/features/contracts/draft-input';
+import { WarningNotices, focusMarkOf, memoByValue } from '@/features/contracts/field-shared';
 
 export const AreaFieldView = memoByValue(function AreaFieldView({
   path,

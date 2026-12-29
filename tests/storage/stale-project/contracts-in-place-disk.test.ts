@@ -5,8 +5,8 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { loadContracts, openProject } from '../../../src/storage/projects';
-import { NodeFsAdapter } from '../node-fs-adapter';
+import { loadContracts, openProject } from '@/storage/projects';
+import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
 import { Tap, X, Z, contractsOf, makeWorld, ok, text } from './support';
 import type { World } from './support';
 

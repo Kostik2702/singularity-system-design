@@ -3,7 +3,7 @@ import type {
   EdgeLane,
   SubscribeToChanges,
   EdgesSource,
-} from '../common/types/canvas/edge-lanes';
+} from '@/common/types/canvas/edge-lanes';
 
 export { LANE_LABEL_PITCH, lanePath, laneShift, offsetPolyline } from './edge-lanes-path';
 

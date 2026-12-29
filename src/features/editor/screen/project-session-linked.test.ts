@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { ProjectSession } from '../../../common/types/features/editor/project-session';
-import type { Project } from '../../../common/types/storage/project';
-import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
-import { createProject, createSchema } from '../../../storage/projects';
-import { ScriptedStorage } from '../../../storage/testing/scripted-storage';
+import type { ProjectSession } from '@/common/types/features/editor/project-session';
+import type { Project } from '@/common/types/storage/project';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { createProject, createSchema } from '@/storage/projects';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createProjectSession } from './project-session';
 
 const NOW = () => new Date(2020, 0, 2, 12);

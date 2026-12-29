@@ -4,7 +4,6 @@
 // писал имя в модель. Модель проверяется по узлу на листе и после сохранения с перезагрузкой.
 // Принятое владельцем следствие варианта V1: откат в поле «застревает», если сверху стека чужой шаг.
 import { expect, test, type Page } from '@playwright/test';
-import { blank, connect, dropNode, edgeLabel, selectEdgeVia } from './support';
 import {
   addSelectedNode,
   expectState,
@@ -15,7 +14,8 @@ import {
   selectNode,
   startPersistent,
   tid,
-} from '../save/support';
+} from '@tests/e2e/save/support';
+import { blank, connect, dropNode, edgeLabel, selectEdgeVia } from './support';
 
 test.use({ locale: 'en-US' });
 test.beforeEach(({ page }) => {

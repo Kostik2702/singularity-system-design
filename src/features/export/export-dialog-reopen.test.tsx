@@ -1,12 +1,12 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { sampleSchema } from '../../canvas/fixtures';
-import { initI18n } from '../../i18n';
-import { MemoryStorage } from '../../storage/adapters/memory/memory-storage';
-import { createProject } from '../../storage/projects';
-import { AppContextProvider } from '../app-context';
-import { fakeAppContext, fakeUpdateSettings } from '../app-context/test-support';
+import { sampleSchema } from '@/canvas/fixtures';
+import { initI18n } from '@/i18n';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { createProject } from '@/storage/projects';
+import { AppContextProvider } from '@/features/app-context';
+import { fakeAppContext, fakeUpdateSettings } from '@/features/app-context/test-support';
 import { ExportDialog } from './index';
 
 beforeAll(() => initI18n('en'));

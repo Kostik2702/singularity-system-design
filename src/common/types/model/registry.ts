@@ -1,13 +1,13 @@
-import type { FIELD_KIND } from '../../constants/model/field-kind';
-import type { ValueOf } from '../shared/value-of';
-import type { EDGE_LINE } from '../../constants/model/edge-line';
-import type { EDGE_ARROWS } from '../../constants/model/edge-arrows';
+import type { FIELD_KIND } from '@/common/constants/model/field-kind';
+import type { ValueOf } from '@/common/types/shared/value-of';
+import type { EDGE_LINE } from '@/common/constants/model/edge-line';
+import type { EDGE_ARROWS } from '@/common/constants/model/edge-arrows';
 import type {
   NODE_TYPE_KEYS,
   EDGE_TYPE_KEYS,
   ICON_NAMES,
   COLOR_TOKEN_NAMES,
-} from '../../../model/registry/types';
+} from '@/model/registry/types';
 
 export type NodeTypeKey = (typeof NODE_TYPE_KEYS)[number];
 

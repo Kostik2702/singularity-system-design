@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import type { EditorSession } from '../../../../common/types/features/editor/editor-session';
-import type { SavedApartViews } from '../../../../common/types/features/editor/saved-apart';
+import type { EditorSession } from '@/common/types/features/editor/editor-session';
+import type { SavedApartViews } from '@/common/types/features/editor/saved-apart';
 import { lacksContracts } from './lacks-contracts';
 import { LostBar } from './lost-bar';
 import { TextBar } from './text-bar';
@@ -16,7 +16,7 @@ const SAVED_APART_CODE = {
  */
 export function useSavedApart(model: EditorSession): SavedApartViews {
   const [code, setCode] = useState<
-    typeof import('../saved-apart') | typeof SAVED_APART_CODE.failed | null
+    typeof import('@/features/editor/screen/saved-apart') | typeof SAVED_APART_CODE.failed | null
   >(null);
   const isLost = model.session !== null && model.removed.has(model.session.schemaId);
   const lostSession = isLost ? model.session : null;
@@ -25,7 +25,9 @@ export function useSavedApart(model: EditorSession): SavedApartViews {
 
   useEffect(() => {
     if (isCodeNeeded && code === null) {
-      void import('../saved-apart').then(setCode, () => setCode(SAVED_APART_CODE.failed));
+      void import('@/features/editor/screen/saved-apart').then(setCode, () =>
+        setCode(SAVED_APART_CODE.failed),
+      );
     }
   }, [isCodeNeeded, code]);
 

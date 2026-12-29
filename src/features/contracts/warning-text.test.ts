@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Translate } from '../../common/types/features/contracts/translate';
-import type { ContractWarning } from '../../common/types/model/contracts/contract-form';
+import type { Translate } from '@/common/types/features/contracts/translate';
+import type { ContractWarning } from '@/common/types/model/contracts/contract-form';
 import { warningText } from './detail-model';
 
 const t = ((key: string) => key) as unknown as Translate;

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import type { DetailItemViewProps } from '../../../common/types/features/contracts/contract-detail';
-import { DETAIL_ITEM_KIND } from '../../../common/constants/features/detail-item-kind';
+import type { DetailItemViewProps } from '@/common/types/features/contracts/contract-detail';
+import { DETAIL_ITEM_KIND } from '@/common/constants/features/detail-item-kind';
 import { CodesView } from './codes-view';
 import { ExampleView } from './example-view';
 import { FieldsTable } from './fields-table';

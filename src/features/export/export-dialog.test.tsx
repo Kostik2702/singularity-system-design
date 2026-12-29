@@ -2,24 +2,24 @@ import type { ComponentProps } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { sampleSchema } from '../../canvas/fixtures';
-import type { AppContextValue } from '../../common/types/features/app-context/app-context';
-import type { SheetJob, SheetRenderer } from '../../common/types/features/export/export-files';
-import type { SchemaFile } from '../../common/types/model/schema/schema';
-import type { Project } from '../../common/types/storage/project';
-import type { Settings } from '../../common/types/storage/settings';
-import { initI18n } from '../../i18n';
-import { MemoryStorage } from '../../storage/adapters/memory/memory-storage';
-import { loadSettings, saveSettings } from '../../storage/settings';
-import { createProject, createSchema, saveSchema } from '../../storage/projects';
-import { AppContextProvider } from '../app-context';
-import { fakeAppContext, fakeUpdateSettings } from '../app-context/test-support';
+import { sampleSchema } from '@/canvas/fixtures';
+import type { AppContextValue } from '@/common/types/features/app-context/app-context';
+import type { SheetJob, SheetRenderer } from '@/common/types/features/export/export-files';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { Project } from '@/common/types/storage/project';
+import type { Settings } from '@/common/types/storage/settings';
+import { initI18n } from '@/i18n';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { loadSettings, saveSettings } from '@/storage/settings';
+import { createProject, createSchema, saveSchema } from '@/storage/projects';
+import { AppContextProvider } from '@/features/app-context';
+import { fakeAppContext, fakeUpdateSettings } from '@/features/app-context/test-support';
 import { ExportDialog } from './index';
 
 const nsFailure = vi.hoisted(() => ({ on: false }));
 
-vi.mock('../../i18n', async (original) => {
-  const actual = await original<typeof import('../../i18n')>();
+vi.mock('@/i18n', async (original) => {
+  const actual = await original<typeof import('@/i18n')>();
 
   return {
     ...actual,

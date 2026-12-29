@@ -2,9 +2,9 @@
 // SSD-835, FR-10, FR-14, NFR-1 (tester): the list of the session against project.json as it lies. SSD-796 and a loss at
 // once, a chance walk of two programs over one folder, and the calls to the storage while nothing is lost.
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
-import '../../../src/editor/core/contract-commands';
-import { createProjectSession } from '../../../src/features/editor/screen/project-session';
-import { runExport } from '../../../src/features/export/export-files';
+import '@/editor/core/contract-commands';
+import { createProjectSession } from '@/features/editor/screen/project-session';
+import { runExport } from '@/features/export/export-files';
 import {
   KINDS,
   V,
@@ -18,10 +18,10 @@ import {
   occupy,
   take,
   world,
-} from '../../storage/stale-project/gone';
-import type { Kind } from '../../storage/stale-project/gone';
-import { schemaOf, text } from '../../storage/stale-project/support';
-import type { Seed, World } from '../../storage/stale-project/support';
+} from '@tests/storage/stale-project/gone';
+import type { Kind } from '@tests/storage/stale-project/gone';
+import { schemaOf, text } from '@tests/storage/stale-project/support';
+import type { Seed, World } from '@tests/storage/stale-project/support';
 import { until } from './stage';
 
 afterEach(cleanup);

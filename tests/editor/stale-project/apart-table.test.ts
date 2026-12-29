@@ -5,9 +5,9 @@
 // there - what lies stays to the byte and only what lacks is written; it does not - X is written from the window, and
 // other contracts beside it go into a copy that is told. The storage is asked a finite number of times in every row.
 import { describe, expect, it } from 'vitest';
-import { barStands } from '../../../src/features/editor/screen/project-session';
-import { contractsFileOf, loadContracts, loadSchema } from '../../../src/storage/projects';
-import { X, Z, contractsOf, ok, text } from '../../storage/stale-project/support';
+import { barStands } from '@/features/editor/screen/project-session';
+import { contractsFileOf, loadContracts, loadSchema } from '@/storage/projects';
+import { X, Z, contractsOf, ok, text } from '@tests/storage/stale-project/support';
 import { XC, stage } from './stage';
 import type { Stage } from './stage';
 

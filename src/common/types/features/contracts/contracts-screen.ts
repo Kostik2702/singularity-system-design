@@ -1,7 +1,10 @@
 import type { Dispatch, ReactNode, RefObject, SetStateAction } from 'react';
-import type { ContractsBlock, EditorStore } from '../../editor/store';
-import type { ContractSelection } from '../../model/contracts/selection';
-import type { ProjectError } from '../../storage/project';
+import type { ContractsBlock, EditorStore } from '@/common/types/editor/store';
+import type { ContractSelection } from '@/common/types/model/contracts/selection';
+import type { ProjectError } from '@/common/types/storage/project';
+import type { ValueOf } from '@/common/types/shared/value-of';
+import type { CONTRACTS_LEVEL } from '@/common/constants/features/contracts-level';
+import type { HISTORY_STEP } from '@/common/constants/editor/history-step';
 import type { AnnouncementAction, Announcer, HistoryStepNotice } from './announcer';
 import type { ContractEditActions } from './edit-actions';
 import type { ContractListPlaces, FocusTarget } from './focus';
@@ -13,9 +16,6 @@ import type {
 } from './rows';
 import type { ContractsPhaseKind, ContractsSlice, SliceQueue } from './slice';
 import type { Translate } from './translate';
-import type { ValueOf } from '../../shared/value-of';
-import type { CONTRACTS_LEVEL } from '../../../constants/features/contracts-level';
-import type { HISTORY_STEP } from '../../../constants/editor/history-step';
 
 export type ContractsLevel = ValueOf<typeof CONTRACTS_LEVEL>;
 

@@ -1,5 +1,5 @@
-import { NODE_TYPE } from '../../common/constants/model/node-type';
-import { EDGE_TYPE } from '../../common/constants/model/edge-type';
+import { NODE_TYPE } from '@/common/constants/model/node-type';
+import { EDGE_TYPE } from '@/common/constants/model/edge-type';
 
 export const NODE_TYPE_KEYS = [
   NODE_TYPE.client,

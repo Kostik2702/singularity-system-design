@@ -1,5 +1,5 @@
-import type { AppView } from '../common/types/app/select-view';
-import { APP_VIEW } from '../common/constants/app/app-view';
+import type { AppView } from '@/common/types/app/select-view';
+import { APP_VIEW } from '@/common/constants/app/app-view';
 
 /** Picks the root view from a URL query string such as `?gallery`. */
 export function selectView(search: string): AppView {

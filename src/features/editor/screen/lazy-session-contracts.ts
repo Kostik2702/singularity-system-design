@@ -1,14 +1,14 @@
-import type { ContractsPhase } from '../../../common/types/editor/store';
-import type { LazySessionContractsContext } from '../../../common/types/features/editor/lazy-session-contracts-context';
+import type { ContractsPhase } from '@/common/types/editor/store';
+import type { LazySessionContractsContext } from '@/common/types/features/editor/lazy-session-contracts-context';
 import type {
   SessionContracts,
   SessionContractsOptions,
   SessionContractsParts,
-} from '../../../common/types/features/editor/session-contracts';
-import type { ContractsFile } from '../../../common/types/model/contracts/contracts-file';
-import type { ProjectResult } from '../../../common/types/storage/project';
-import { PROJECT_ERROR } from '../../../common/constants/storage/project-error';
-import { contractsFileOf } from '../../../storage/projects';
+} from '@/common/types/features/editor/session-contracts';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { ProjectResult } from '@/common/types/storage/project';
+import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
+import { contractsFileOf } from '@/storage/projects';
 
 /**
  * `createSessionContracts` behind `import()` (NFR-07): the code of the contracts part of a session (and the

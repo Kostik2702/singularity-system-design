@@ -1,4 +1,8 @@
-import type { ContractErrorEntry, EdgeEndKey, WsMessage } from '../model/contracts/contract';
+import type {
+  ContractErrorEntry,
+  EdgeEndKey,
+  WsMessage,
+} from '@/common/types/model/contracts/contract';
 import type { ContractsMarkdownLabels } from './contracts-labels';
 
 export type MarkdownBlocks = string[][];

@@ -1,9 +1,9 @@
 import type { FocusEvent, KeyboardEvent, RefObject } from 'react';
-import { isOverlayOpen } from '../../../../canvas';
-import { KEYBOARD_KEY } from '../../../../common/constants/shared/keyboard-key';
-import type { NameEditorContext } from '../../../../common/types/features/editor/name-editor';
-import { isComposingKey } from '../../../../ui/components/input';
-import { pointerPressed, whenReleased } from '../../screen/project-session';
+import { isOverlayOpen } from '@/canvas';
+import { KEYBOARD_KEY } from '@/common/constants/shared/keyboard-key';
+import type { NameEditorContext } from '@/common/types/features/editor/name-editor';
+import { isComposingKey } from '@/ui/components/input';
+import { pointerPressed, whenReleased } from '@/features/editor/screen/project-session';
 
 export function handleNameKeyDown(
   editor: NameEditorContext,

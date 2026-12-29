@@ -1,5 +1,5 @@
-import type { StorageAdapter } from '../../storage/adapter';
-import type { Project, ProjectResult } from '../../storage/project';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { Project, ProjectResult } from '@/common/types/storage/project';
 
 export interface ProjectWriteQueueOptions {
   storage: StorageAdapter;

@@ -1,5 +1,5 @@
+import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
 import type { HeldSchemaRow, SchemaListProps } from './schema-list';
-import type { ProjectSchemaEntry } from '../../model/schema/project-file';
 
 /** The rows that the open name field and the delete question hold. */
 export interface HeldRows {

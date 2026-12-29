@@ -1,12 +1,12 @@
 import { produce } from 'immer';
-import type { EditorSelection } from '../../common/types/editor/editor-selection';
-import type { History } from '../../common/types/editor/history';
-import type { ChangedDocuments } from '../../common/types/editor/store';
-import type { EditorStoreContext } from '../../common/types/editor/store-context';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
-import type { SchemaFile } from '../../common/types/model/schema/schema';
-import { DOC_PART } from '../../common/constants/model/doc-part';
-import { syncContractCounts } from '../../model/contracts/light';
+import type { EditorSelection } from '@/common/types/editor/editor-selection';
+import type { History } from '@/common/types/editor/history';
+import type { ChangedDocuments } from '@/common/types/editor/store';
+import type { EditorStoreContext } from '@/common/types/editor/store-context';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import { DOC_PART } from '@/common/constants/model/doc-part';
+import { syncContractCounts } from '@/model/contracts/light';
 
 /** Writes the documents that changed and everything derived from the history position in one `set`. */
 export function publish(context: EditorStoreContext, next: ChangedDocuments): void {

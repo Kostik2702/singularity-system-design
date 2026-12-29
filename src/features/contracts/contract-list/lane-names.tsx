@@ -1,4 +1,4 @@
-import type { LaneNamesProps } from '../../../common/types/features/contracts/contract-list';
+import type { LaneNamesProps } from '@/common/types/features/contracts/contract-list';
 
 export function LaneNames({ lanes }: LaneNamesProps) {
   return (

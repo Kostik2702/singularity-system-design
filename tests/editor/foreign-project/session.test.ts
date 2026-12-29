@@ -3,8 +3,8 @@
 // folder holds another project, and when the own one is brought back. S-15, S-17 and S-21 are in
 // tests/e2e/save/foreign-project.spec.ts, S-18 in create-dialog.test.tsx.
 import { afterEach, describe, expect, it } from 'vitest';
-import { listProjects } from '../../../src/storage/projects';
-import { Tap, X, Z, ok } from '../../storage/stale-project/support';
+import { listProjects } from '@/storage/projects';
+import { Tap, X, Z, ok } from '@tests/storage/stale-project/support';
 import {
   KINDS,
   MANIFEST,
@@ -12,7 +12,7 @@ import {
   XC,
   cleanup,
   treeOf,
-} from '../../storage/foreign-project/support';
+} from '@tests/storage/foreign-project/support';
 import { FORWARD, REVERSED, room, until } from './room';
 
 afterEach(cleanup);

@@ -3,27 +3,20 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event';
 import { useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Contract } from '../../../src/common/types/model/contracts/contract';
-import { AppContextProvider } from '../../../src/features/app-context';
-import { fakeAppContext } from '../../../src/features/app-context/test-support';
-import {
-  edge,
-  mount,
-  newStore,
-  node,
-  rowButton,
-  webApi,
-} from '../../../src/features/contracts/test-support';
-import { EditorScreen } from '../../../src/features/editor/screen/editor-screen';
-import { initI18n } from '../../../src/i18n';
-import { blankSchema } from '../../../src/model/fixtures';
-import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
-import { createProject, createSchema, saveSchema } from '../../../src/storage/projects';
-import { unwrap } from '../../../src/storage/testing/results';
+import type { Contract } from '@/common/types/model/contracts/contract';
+import { AppContextProvider } from '@/features/app-context';
+import { fakeAppContext } from '@/features/app-context/test-support';
+import { edge, mount, newStore, node, rowButton, webApi } from '@/features/contracts/test-support';
+import { EditorScreen } from '@/features/editor/screen/editor-screen';
+import { initI18n } from '@/i18n';
+import { blankSchema } from '@/model/fixtures';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { createProject, createSchema, saveSchema } from '@/storage/projects';
+import { unwrap } from '@/storage/testing/results';
 
-vi.mock('../../../src/canvas', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../../src/canvas')>();
-  const { useEditor } = await import('../../../src/editor');
+vi.mock('@/canvas', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/canvas')>();
+  const { useEditor } = await import('@/editor');
 
   function Canvas() {
     const select = useEditor((state) => state.select);

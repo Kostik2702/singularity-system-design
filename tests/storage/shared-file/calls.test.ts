@@ -1,9 +1,9 @@
 // @vitest-environment node
 // SSD-796 (tester): S-26, how many times the storage is asked. The numbers and the order are those of NFR-1 and NFR-2.
 import { describe, expect, it } from 'vitest';
-import { listProjects, openProject } from '../../../src/storage/projects';
-import { Tap, ok } from '../stale-project/support';
-import type { Seed, Window, World } from '../stale-project/support';
+import { listProjects, openProject } from '@/storage/projects';
+import { Tap, ok } from '@tests/storage/stale-project/support';
+import type { Seed, Window, World } from '@tests/storage/stale-project/support';
 import { SHARED, X, Y, Z, broken, seed, sheet } from './support';
 
 const [A, B] = [seed('sch_a', 'A', 'schemas/a.json'), seed('sch_b', 'B', 'schemas/a.json')];

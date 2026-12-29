@@ -1,5 +1,5 @@
-import type { ModelError } from '../../../model/ops';
-import type { EditorState } from '../editor/store';
+import type { ModelError } from '@/model/ops';
+import type { EditorState } from '@/common/types/editor/store';
 
 /**
  * What every gesture handler takes to send a command; they get their collaborators as arguments, so

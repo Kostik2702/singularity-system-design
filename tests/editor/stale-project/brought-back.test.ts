@@ -3,7 +3,7 @@
 // and its loaded contracts go beside it at once, by a write of their own (FR-25, G-41, K-8, K-9): S-39 of the ticket,
 // what happens when that write is refused, and what the writer of the session does meanwhile.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { X, Z, contractsOf, text } from '../../storage/stale-project/support';
+import { X, Z, contractsOf, text } from '@tests/storage/stale-project/support';
 import { XC, edited, stage, until } from './stage';
 import type { Stage } from './stage';
 import {
@@ -53,7 +53,7 @@ describe.each([false, true])('S-39 the entry of X is brought back, autosave %s',
     expect(writesOf(s, XC)).toBe(1);
     expect(writesOf(s, X.file)).toBe(name === 'renames X' ? 1 : 0);
     const { st, project } = await s.w.open();
-    const { loadContracts } = await import('../../../src/storage/projects');
+    const { loadContracts } = await import('@/storage/projects');
 
     expect(await loadContracts(st, project, X.id)).toMatchObject({ ok: true, value: { doc } });
   });

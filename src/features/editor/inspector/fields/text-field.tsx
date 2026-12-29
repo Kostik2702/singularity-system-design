@@ -1,7 +1,7 @@
 import type { ChangeEvent } from 'react';
-import type { InspectorTextFieldProps } from '../../../../common/types/features/editor/inspector-fields';
-import { Input } from '../../../../ui/components/input';
-import { useBlurOnOverlayOpen, useOverlayOpen } from '../use-overlay-open';
+import type { InspectorTextFieldProps } from '@/common/types/features/editor/inspector-fields';
+import { Input } from '@/ui/components/input';
+import { useBlurOnOverlayOpen, useOverlayOpen } from '@/features/editor/inspector/use-overlay-open';
 import { useDraft } from './use-draft';
 
 export function TextField({

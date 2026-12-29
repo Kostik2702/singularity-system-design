@@ -5,23 +5,23 @@
 // на хранилище в памяти и на диске; запись схемы удерживает и роняет по команде теста (SchemaWriteGate), таймеры
 // автосохранения фальшивые. Ожидания написаны руками: какие состояния ушли на диск и в каком порядке.
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Persistence } from '../../src/common/types/editor/persistence';
-import type { EditorStore } from '../../src/common/types/editor/store';
-import type { SchemaFile } from '../../src/common/types/model/schema/schema';
-import type { Project } from '../../src/common/types/storage/project';
-import { createEditorStore, MERGE_WINDOW_MS } from '../../src/editor/core/store';
-import { AUTOSAVE_DELAY_MS, createPersistence } from '../../src/editor/persistence';
-import { ProjectOpError } from '../../src/features/editor/screen/errors';
-import { serializeSchema } from '../../src/storage/serialization';
+import type { Persistence } from '@/common/types/editor/persistence';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { Project } from '@/common/types/storage/project';
+import { createEditorStore, MERGE_WINDOW_MS } from '@/editor/core/store';
+import { AUTOSAVE_DELAY_MS, createPersistence } from '@/editor/persistence';
+import { ProjectOpError } from '@/features/editor/screen/errors';
+import { serializeSchema } from '@/storage/serialization';
 import {
   createProject,
   createSchema,
   loadSchema,
   openProject,
   saveSchema,
-} from '../../src/storage/projects';
-import { unwrap } from '../../src/storage/testing/results';
-import { mustParseSchema, readFixture } from '../format/support';
+} from '@/storage/projects';
+import { unwrap } from '@/storage/testing/results';
+import { mustParseSchema, readFixture } from '@tests/format/support';
 import { CLOCK_1, createBackend, leftoverTempDirs, SchemaWriteGate, type Backend } from './support';
 
 type Point = { x: number; y: number };

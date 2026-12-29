@@ -1,9 +1,9 @@
-import type { QueueRole } from '../../../common/types/model/contracts/queue';
-import { MESSAGE_DIRECTION } from '../../../common/constants/model/message-direction';
-import { QUEUE_ROLE } from '../../../common/constants/model/queue-role';
-import { directionFor, queueRole } from '../../../model/contracts';
-import { SegmentedControl } from '../../../ui/components/segmented';
-import { useEdit } from '../edit-context';
+import type { QueueRole } from '@/common/types/model/contracts/queue';
+import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
+import { QUEUE_ROLE } from '@/common/constants/model/queue-role';
+import { directionFor, queueRole } from '@/model/contracts';
+import { SegmentedControl } from '@/ui/components/segmented';
+import { useEdit } from '@/features/contracts/edit-context';
 
 /** Роль участника на этой связи: «публикует» / «читает»; это направление сообщения, только этой связи (FR-68). */
 export function RoleField() {

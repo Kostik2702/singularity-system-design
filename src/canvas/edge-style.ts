@@ -1,5 +1,5 @@
-import type { SchemaEdge, SchemaFile } from '../common/types/model/schema/schema';
-import { getEdgeType } from '../model/registry';
+import type { SchemaEdge, SchemaFile } from '@/common/types/model/schema/schema';
+import { getEdgeType } from '@/model/registry';
 
 /** The colour of an edge's line, and of the frame of its name: accent while it is selected. */
 export function edgeColor(selected: boolean): string {

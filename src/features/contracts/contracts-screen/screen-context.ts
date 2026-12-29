@@ -1,11 +1,11 @@
 import type {
   ContractsScreenContext,
   ContractsScreenContextInput,
-} from '../../../common/types/features/contracts/contracts-screen';
-import type { ContractListModel } from '../../../common/types/features/contracts/rows';
-import { CONTRACTS_PHASE } from '../../../common/constants/editor/contracts-phase';
-import { CONTRACT_LIST_KIND } from '../../../common/constants/features/contract-list-kind';
-import { filterModel } from '../rows';
+} from '@/common/types/features/contracts/contracts-screen';
+import type { ContractListModel } from '@/common/types/features/contracts/rows';
+import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
+import { CONTRACT_LIST_KIND } from '@/common/constants/features/contract-list-kind';
+import { filterModel } from '@/features/contracts/rows';
 
 /** Список под набранным фильтром; один и для отрисовки, и для выбора строки после удаления. */
 export function applyFilter(

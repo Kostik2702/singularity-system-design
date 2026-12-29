@@ -1,16 +1,16 @@
 import { useState } from 'react';
-import type { ContractsBlock } from '../../../common/types/editor/store';
+import type { ContractsBlock } from '@/common/types/editor/store';
 import type {
   ContractsRetryContext,
   ContractsRetryOrigin,
   ContractsRetryState,
-} from '../../../common/types/features/contracts/contracts-screen';
-import type { ContractsPhaseKind } from '../../../common/types/features/contracts/slice';
-import type { ProjectError } from '../../../common/types/storage/project';
-import { CONTRACTS_PHASE } from '../../../common/constants/editor/contracts-phase';
-import { FOCUS_TARGET } from '../../../common/constants/features/focus-target';
-import { PROJECT_ERROR } from '../../../common/constants/storage/project-error';
-import { ProjectOpError } from '../../app-context';
+} from '@/common/types/features/contracts/contracts-screen';
+import type { ContractsPhaseKind } from '@/common/types/features/contracts/slice';
+import type { ProjectError } from '@/common/types/storage/project';
+import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
+import { FOCUS_TARGET } from '@/common/constants/features/focus-target';
+import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
+import { ProjectOpError } from '@/features/app-context';
 
 /** Refusals of "Start over" that are shown in their own words. */
 const TOLD_REFUSALS: readonly string[] = [

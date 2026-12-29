@@ -2,11 +2,11 @@
 // the contracts, asks after 5 seconds, and tells of a refusal before it closes.
 import { cleanup } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ProjectOpError } from '../../../src/features/app-context';
+import { ProjectOpError } from '@/features/app-context';
 import { DIRECT, REVERSED, calm, holdWrite, pass, stand, type Stand } from './leave-wait';
 
 vi.setConfig({ testTimeout: 30_000 });
-beforeAll(() => import('../../../src/features/editor/screen/session-contracts'));
+beforeAll(() => import('@/features/editor/screen/session-contracts'));
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
   cleanup();

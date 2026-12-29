@@ -2,24 +2,18 @@ import { useState } from 'react';
 import type {
   SettingsDialogProps,
   SettingsError,
-} from '../../../common/types/features/settings/settings-dialog';
-import type { Settings, SettingsTheme } from '../../../common/types/storage/settings';
-import { THEME_MODE } from '../../../common/constants/shared/theme-mode';
-import { Dialog, DialogClose } from '../../../ui/components/dialog';
-import { Button } from '../../../ui/components/button';
-import { Select } from '../../../ui/components/select';
-import { SegmentedControl } from '../../../ui/components/segmented';
-import { labelledRowClass } from '../../../ui/components/styles';
-import { Switch } from '../../../ui/components/switch';
-import {
-  LANGUAGES,
-  LANGUAGE_NAMES,
-  detectLanguage,
-  isLanguage,
-  useTranslation,
-} from '../../../i18n';
-import { useAppContext } from '../../app-context';
-import { useChangeProjectsFolder } from '../../app-context/use-change-projects-folder';
+} from '@/common/types/features/settings/settings-dialog';
+import type { Settings, SettingsTheme } from '@/common/types/storage/settings';
+import { THEME_MODE } from '@/common/constants/shared/theme-mode';
+import { Dialog, DialogClose } from '@/ui/components/dialog';
+import { Button } from '@/ui/components/button';
+import { Select } from '@/ui/components/select';
+import { SegmentedControl } from '@/ui/components/segmented';
+import { labelledRowClass } from '@/ui/components/styles';
+import { Switch } from '@/ui/components/switch';
+import { LANGUAGES, LANGUAGE_NAMES, detectLanguage, isLanguage, useTranslation } from '@/i18n';
+import { useAppContext } from '@/features/app-context';
+import { useChangeProjectsFolder } from '@/features/app-context/use-change-projects-folder';
 import { ProjectsFolderRow } from './projects-folder-row';
 
 const THEMES: SettingsTheme[] = [THEME_MODE.dark, THEME_MODE.light, THEME_MODE.system];

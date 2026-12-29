@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
-import { emptyContractsFile } from '../../model/contracts';
-import { contractsDoc, http, readyStore } from '../core/test-support';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import { emptyContractsFile } from '@/model/contracts';
+import { contractsDoc, http, readyStore } from '@/editor/core/test-support';
 import { AUTOSAVE_DELAY_MS, createPersistence } from './persistence';
 import { createWriter } from './writer';
 

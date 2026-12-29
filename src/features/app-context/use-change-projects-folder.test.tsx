@@ -4,10 +4,10 @@ import { describe, expect, it, vi } from 'vitest';
 import type {
   AppContextValue,
   SaveSettingsResult,
-} from '../../common/types/features/app-context/app-context';
-import type { Settings } from '../../common/types/storage/settings';
-import { MemoryStorage } from '../../storage/adapters/memory/memory-storage';
-import { DEFAULT_SETTINGS } from '../../storage/settings';
+} from '@/common/types/features/app-context/app-context';
+import type { Settings } from '@/common/types/storage/settings';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { DEFAULT_SETTINGS } from '@/storage/settings';
 import { AppContextProvider } from './index';
 import { useChangeProjectsFolder } from './use-change-projects-folder';
 

@@ -3,13 +3,13 @@
 // those of the requirement (`ssd968-texts.ts`), the expectations are typed by hand.
 import type { TFunction } from 'i18next';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createEditorStore } from '../../../src/editor/core/store';
-import { createProjectWriteQueue } from '../../../src/features/editor/screen/project-write-queue';
-import { createSessionContracts } from '../../../src/features/editor/screen/session-contracts';
-import { i18n, initI18n, setLanguage } from '../../../src/i18n';
-import { blankSchema } from '../../../src/model/fixtures';
-import { noticeText } from '../../../src/features/editor/screen/errors';
-import { serializeContracts, serializeSchema } from '../../../src/storage/serialization';
+import { createEditorStore } from '@/editor/core/store';
+import { createProjectWriteQueue } from '@/features/editor/screen/project-write-queue';
+import { createSessionContracts } from '@/features/editor/screen/session-contracts';
+import { i18n, initI18n, setLanguage } from '@/i18n';
+import { blankSchema } from '@/model/fixtures';
+import { noticeText } from '@/features/editor/screen/errors';
+import { serializeContracts, serializeSchema } from '@/storage/serialization';
 import { LANGS, say, type Lang } from './ssd968-texts';
 import { addContract, docOf, http, settleAll, world, type World } from './support';
 

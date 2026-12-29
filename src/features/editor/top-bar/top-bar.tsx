@@ -1,15 +1,12 @@
 import type { TFunction } from 'i18next';
 import { Fragment, type ReactNode } from 'react';
-import type { TrailItem } from '../../../common/types/features/contracts/contracts-screen';
-import type {
-  ScreenHeadingNames,
-  TopBarProps,
-} from '../../../common/types/features/editor/top-bar';
-import { useTranslation } from '../../../i18n';
-import { Button } from '../../../ui/components/button';
-import { Icon } from '../../../ui/components/icon';
-import { IconButton } from '../../../ui/components/icon-button';
-import { Tooltip } from '../../../ui/components/tooltip';
+import type { TrailItem } from '@/common/types/features/contracts/contracts-screen';
+import type { ScreenHeadingNames, TopBarProps } from '@/common/types/features/editor/top-bar';
+import { useTranslation } from '@/i18n';
+import { Button } from '@/ui/components/button';
+import { Icon } from '@/ui/components/icon';
+import { IconButton } from '@/ui/components/icon-button';
+import { Tooltip } from '@/ui/components/tooltip';
 import { SchemaActions } from './schema-actions';
 import { TrailCrumb } from './trail-crumb';
 import { useBackButtonFocus } from './use-back-button-focus';

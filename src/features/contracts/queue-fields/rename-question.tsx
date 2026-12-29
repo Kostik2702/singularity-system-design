@@ -1,6 +1,6 @@
-import type { RenameQuestionProps } from '../../../common/types/features/contracts/queue-fields';
-import { Button } from '../../../ui/components/button';
-import { Notice } from '../../../ui/components/notice';
+import type { RenameQuestionProps } from '@/common/types/features/contracts/queue-fields';
+import { Button } from '@/ui/components/button';
+import { Notice } from '@/ui/components/notice';
 import { applyDraft, handleQuestionKeyDown, revertDraftAndSelect } from './use-commit-field';
 
 /** Вопрос «Переименовать сообщение на N связях?» под полем. */

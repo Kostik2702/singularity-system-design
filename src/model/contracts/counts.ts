@@ -1,6 +1,6 @@
 import { current, isDraft } from 'immer';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
-import type { SchemaEdge, SchemaFile } from '../../common/types/model/schema/schema';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { SchemaEdge, SchemaFile } from '@/common/types/model/schema/schema';
 import { contractsOf } from './file';
 
 /**

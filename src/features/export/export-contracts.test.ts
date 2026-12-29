@@ -1,20 +1,20 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import type { ExportScope, SheetRenderer } from '../../common/types/features/export/export-files';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
-import type { ProjectFile } from '../../common/types/model/schema/project-file';
-import type { SchemaEdge, SchemaFile } from '../../common/types/model/schema/schema';
-import type { Project, ProjectError, ProjectResult } from '../../common/types/storage/project';
-import { exportSchemaMarkdown } from '../../export/markdown';
-import { initI18n } from '../../i18n';
-import { emptyContractsFile } from '../../model/contracts';
-import { MemoryStorage } from '../../storage/adapters/memory/memory-storage';
+import type { ExportScope, SheetRenderer } from '@/common/types/features/export/export-files';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { ProjectFile } from '@/common/types/model/schema/project-file';
+import type { SchemaEdge, SchemaFile } from '@/common/types/model/schema/schema';
+import type { Project, ProjectError, ProjectResult } from '@/common/types/storage/project';
+import { exportSchemaMarkdown } from '@/export/markdown';
+import { initI18n } from '@/i18n';
+import { emptyContractsFile } from '@/model/contracts';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import {
   contractsFileOf,
   createProject,
   createSchema,
   saveSchema,
   trackProjectWrite,
-} from '../../storage/projects';
+} from '@/storage/projects';
 import { ExportError, runExport } from './export-files';
 
 const LABELS = { nodes: 'Nodes', edges: 'Edges', notes: 'Notes', schemas: 'Schemas', fields: {} };

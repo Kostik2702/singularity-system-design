@@ -2,8 +2,8 @@
 // SSD-466 CT-T1 (the S4 note from the SSD-487 check): the full order of the 16 gRPC statuses and the sort of
 // `errors` in a gRPC contract. Expected order is written by hand from the gRPC status code table (codes 1..16).
 import { describe, expect, it } from 'vitest';
-import { GRPC_STATUSES } from '../../../src/model/contracts';
-import { describeContract, readContract } from '../../../src/model/contracts/forms';
+import { GRPC_STATUSES } from '@/model/contracts';
+import { describeContract, readContract } from '@/model/contracts/forms';
 
 const BY_NUMERIC_CODE = [
   'CANCELLED', // 1

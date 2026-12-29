@@ -1,6 +1,6 @@
-import type { TitleBlockProps } from '../../../common/types/features/sheet-stamp/title-block';
-import { DATE_STYLE } from '../../../common/constants/i18n/date-style';
-import { formatDate, useTranslation } from '../../../i18n';
+import type { TitleBlockProps } from '@/common/types/features/sheet-stamp/title-block';
+import { DATE_STYLE } from '@/common/constants/i18n/date-style';
+import { formatDate, useTranslation } from '@/i18n';
 import { StampCell } from './stamp-cell';
 
 /** Width of the stamp in px: the `w-80` of `TitleBlock`. */

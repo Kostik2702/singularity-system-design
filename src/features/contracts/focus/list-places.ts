@@ -1,7 +1,7 @@
 import type {
   ContractListPlace,
   ContractListPlaces,
-} from '../../../common/types/features/contracts/focus';
+} from '@/common/types/features/contracts/focus';
 
 const EDGE_SLACK_PX = 0.5;
 

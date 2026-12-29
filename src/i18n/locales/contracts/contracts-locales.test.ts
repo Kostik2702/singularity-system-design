@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { RU_LABELS } from '@/export/contracts/labels.fixture';
 import en from './en.json';
 import ru from './ru.json';
 import uk from './uk.json';
-import { RU_LABELS } from '../../../export/contracts/labels.fixture';
 
 const PLURAL = /_(zero|one|two|few|many|other)$/;
 // Формы числительных те же, что в locales.test.ts: en - one/other, ru и uk - one/few/many.

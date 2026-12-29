@@ -1,9 +1,9 @@
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { StorageAdapter } from '../../src/common/types/storage/adapter';
-import { MemoryStorage } from '../../src/storage/adapters/memory/memory-storage';
-import { ScriptedStorage, type HeldCall } from '../../src/storage/testing/scripted-storage';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { ScriptedStorage, type HeldCall } from '@/storage/testing/scripted-storage';
 import { NodeFsAdapter } from './node-fs-adapter';
 
 /** Хранилище для сценария: адаптер, корень и средства прочитать результат независимо от продукта. */

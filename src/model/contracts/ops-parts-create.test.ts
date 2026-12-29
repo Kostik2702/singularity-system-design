@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SchemaGraph } from '../../common/types/model/contracts/selection';
+import type { SchemaGraph } from '@/common/types/model/contracts/selection';
 import { emptyContractsFile } from './file';
 import { addContract, addContractPart } from './ops';
 

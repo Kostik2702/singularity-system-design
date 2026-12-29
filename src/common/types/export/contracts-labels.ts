@@ -1,4 +1,4 @@
-import type { ContractFormKey } from '../model/contracts/contract';
+import type { ContractFormKey } from '@/common/types/model/contracts/contract';
 
 /**
  * Ready-made strings in the interface language (FR-109). The renderer adds no natural-language words of

@@ -1,11 +1,11 @@
 import { applyPatches } from 'immer';
-import type { ChangePatches, PartPatches } from '../../common/types/editor/history';
-import type { ChangedDocuments, ContractsPhase } from '../../common/types/editor/store';
-import type { EditorStoreContext } from '../../common/types/editor/store-context';
-import type { ReadyContractsPhase } from '../../common/types/editor/ready-contracts-phase';
-import { CONTRACTS_PHASE } from '../../common/constants/editor/contracts-phase';
-import type { HISTORY_STEP } from '../../common/constants/editor/history-step';
-import type { ValueOf } from '../../common/types/shared/value-of';
+import type { ChangePatches, PartPatches } from '@/common/types/editor/history';
+import type { ChangedDocuments, ContractsPhase } from '@/common/types/editor/store';
+import type { EditorStoreContext } from '@/common/types/editor/store-context';
+import type { ReadyContractsPhase } from '@/common/types/editor/ready-contracts-phase';
+import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
+import type { HISTORY_STEP } from '@/common/constants/editor/history-step';
+import type { ValueOf } from '@/common/types/shared/value-of';
 import { unpackPatches } from './history-patches';
 import { publish, reconciledReturned } from './store-state';
 

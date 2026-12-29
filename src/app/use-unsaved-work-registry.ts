@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
-import type { UnsavedWorkRegistry, LeftoverWork } from '../common/types/app/unsaved-work-registry';
-import type { UnsavedWork } from '../common/types/features/app-context/app-context';
+import type { UnsavedWorkRegistry, LeftoverWork } from '@/common/types/app/unsaved-work-registry';
+import type { UnsavedWork } from '@/common/types/features/app-context/app-context';
 
 export function useUnsavedWorkRegistry(): UnsavedWorkRegistry {
   const unsavedWork = useRef<UnsavedWork | null>(null);

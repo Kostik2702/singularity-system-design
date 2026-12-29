@@ -3,8 +3,8 @@ import type {
   DataTableColumn,
   DataTableRow,
   DataTableRowViewProps,
-} from '../../../common/types/ui/data-table';
-import { cx } from '../styles';
+} from '@/common/types/ui/data-table';
+import { cx } from '@/ui/components/styles';
 
 /** Базовый отступ ячейки 10px (px-2.5); уровень вложенности добавляет по 16px (4 шага сетки). */
 const BASE_STEPS = 2.5;

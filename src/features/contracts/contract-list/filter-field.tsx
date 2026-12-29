@@ -1,5 +1,5 @@
-import type { FilterFieldProps } from '../../../common/types/features/contracts/contract-list';
-import { Input } from '../../../ui/components/input';
+import type { FilterFieldProps } from '@/common/types/features/contracts/contract-list';
+import { Input } from '@/ui/components/input';
 
 /** The filter of the list; nothing while there is nothing to filter. */
 export function FilterField({ edit, t }: FilterFieldProps) {

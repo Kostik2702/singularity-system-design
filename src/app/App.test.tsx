@@ -2,16 +2,16 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import userEvent from '@testing-library/user-event';
 import { useEffect } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CloseRequestHandler, Platform, PlatformLoader } from '../common/types/app/platform';
-import type { CanvasProps } from '../common/types/canvas/canvas';
-import type { AppContextValue } from '../common/types/features/app-context/app-context';
-import type { Settings } from '../common/types/storage/settings';
-import { useAppContext } from '../features/app-context';
-import { drainInAct, makePlatform, SETTINGS_PATH } from '../features/app-context/test-support';
-import { i18n } from '../i18n';
-import { MemoryStorage } from '../storage/adapters/memory/memory-storage';
-import { createProject, createSchema, loadSchema, openProject } from '../storage/projects';
-import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '../storage/settings';
+import type { CloseRequestHandler, Platform, PlatformLoader } from '@/common/types/app/platform';
+import type { CanvasProps } from '@/common/types/canvas/canvas';
+import type { AppContextValue } from '@/common/types/features/app-context/app-context';
+import type { Settings } from '@/common/types/storage/settings';
+import { useAppContext } from '@/features/app-context';
+import { drainInAct, makePlatform, SETTINGS_PATH } from '@/features/app-context/test-support';
+import { i18n } from '@/i18n';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { createProject, createSchema, loadSchema, openProject } from '@/storage/projects';
+import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '@/storage/settings';
 import { App } from './App';
 
 const loader =
@@ -33,8 +33,8 @@ function Capture() {
 
 // Renders the app with a context probe next to the screens; the probe lives inside the provider
 // because it is the placeholder ProjectsScreen's neighbour: we reach the value through a screen.
-vi.mock('../features/projects', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../features/projects')>();
+vi.mock('@/features/projects', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/features/projects')>();
 
   return {
     ...original,
@@ -50,8 +50,8 @@ vi.mock('../features/projects', async (importOriginal) => {
 // The sheet of the open schema fails on demand: the error screen of the app is what the retry tests need.
 const sheet = { crash: false };
 
-vi.mock('../canvas', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../canvas')>();
+vi.mock('@/canvas', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/canvas')>();
 
   return {
     ...original,

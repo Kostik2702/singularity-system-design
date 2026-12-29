@@ -1,8 +1,8 @@
 import { act, cleanup } from '@testing-library/react';
 import type { ReactFlowProps } from '@xyflow/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { EditorStore } from '../common/types/editor/store';
-import { initI18n } from '../i18n';
+import type { EditorStore } from '@/common/types/editor/store';
+import { initI18n } from '@/i18n';
 import { mountSheet } from './fixtures-dom';
 
 // The handlers of the sheet read the schema through a ref, so that they keep their identity while

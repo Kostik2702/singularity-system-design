@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { EditorStore } from '../../common/types/editor/store';
-import type { ContractsSlice } from '../../common/types/features/contracts/slice';
-import type { Contract } from '../../common/types/model/contracts/contract';
-import { emptyContractsFile } from '../../model';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { ContractsSlice } from '@/common/types/features/contracts/slice';
+import type { Contract } from '@/common/types/model/contracts/contract';
+import { emptyContractsFile } from '@/model';
 import { createContractsSliceSnapshot } from './slice';
 import { edge, newStore, node } from './test-support';
 

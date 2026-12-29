@@ -1,7 +1,7 @@
-import { useBeyondLimit } from '../../../../canvas';
-import type { EditorStore } from '../../../../common/types/editor/store';
-import type { OpeningBarsProps } from '../../../../common/types/features/editor/frame-alerts';
-import { useTranslation } from '../../../../i18n';
+import { useBeyondLimit } from '@/canvas';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { OpeningBarsProps } from '@/common/types/features/editor/frame-alerts';
+import { useTranslation } from '@/i18n';
 import { StoreBar } from './store-bar';
 
 const closedLimitBars = new WeakSet<EditorStore>();

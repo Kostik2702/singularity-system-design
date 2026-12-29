@@ -3,12 +3,12 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EditorSession } from '../../../../common/types/features/editor/editor-session';
-import type { ProjectSchemaEntry } from '../../../../common/types/model/schema/project-file';
-import { initI18n } from '../../../../i18n';
-import { MemoryStorage } from '../../../../storage/adapters/memory/memory-storage';
-import { AppContextProvider } from '../../../app-context';
-import { fakeAppContext } from '../../../app-context/test-support';
+import type { EditorSession } from '@/common/types/features/editor/editor-session';
+import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
+import { initI18n } from '@/i18n';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { AppContextProvider } from '@/features/app-context';
+import { fakeAppContext } from '@/features/app-context/test-support';
 import { SavedApartWindow } from './saved-apart-window';
 
 const storage = new MemoryStorage();

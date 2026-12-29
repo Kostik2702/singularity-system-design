@@ -1,11 +1,11 @@
 import { useRef } from 'react';
-import { useCanvasApi, useClearPlacement } from '../../../../canvas';
-import type { SchemaBranchProps } from '../../../../common/types/features/editor/session-view';
-import { useTranslation } from '../../../../i18n';
-import { useAppContext } from '../../../app-context';
-import { EditorLayout } from '../editor-layout';
-import { FrameAlerts } from '../frame-alerts';
-import { useSessionCommands } from '../use-session-commands';
+import { useCanvasApi, useClearPlacement } from '@/canvas';
+import type { SchemaBranchProps } from '@/common/types/features/editor/session-view';
+import { useTranslation } from '@/i18n';
+import { useAppContext } from '@/features/app-context';
+import { EditorLayout } from '@/features/editor/screen/editor-layout';
+import { FrameAlerts } from '@/features/editor/screen/frame-alerts';
+import { useSessionCommands } from '@/features/editor/screen/use-session-commands';
 import { InspectorPane } from './inspector-pane';
 import { SheetBottom } from './sheet-bottom';
 import { SheetCenter } from './sheet-center';

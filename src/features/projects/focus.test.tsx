@@ -2,10 +2,10 @@
 // With "broken last" ordering a broken row is first only when every project is broken.
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { initI18n } from '../../i18n';
-import { MemoryStorage } from '../../storage/adapters/memory/memory-storage';
-import { AppContextProvider } from '../app-context';
-import { fakeAppContext } from '../app-context/test-support';
+import { initI18n } from '@/i18n';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { AppContextProvider } from '@/features/app-context';
+import { fakeAppContext } from '@/features/app-context/test-support';
 import { ProjectsScreen } from './index';
 
 const ROOT = '/projects';

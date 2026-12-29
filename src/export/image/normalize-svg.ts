@@ -5,7 +5,7 @@
 //  2. custom properties copied from the computed style come in a run-dependent order.
 // This module rewrites only those two things; everything else in the document is left as is.
 
-import type { AttributeGroups, MarkupGroups } from '../../common/types/export/normalize-svg';
+import type { AttributeGroups, MarkupGroups } from '@/common/types/export/normalize-svg';
 
 const GENERATED_CLASS_PREFIX = 'pseudo-';
 

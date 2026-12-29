@@ -1,9 +1,9 @@
 // SSD-790 (tester): the project of the scenarios, «Магазин» with «Заказы» (a), «Оплата» (b) and «Склад» (d), each with
 // contracts, and what gets put in place of `schemas/a.json` past the application.
-import type { StorageAdapter } from '../../../src/common/types/storage/adapter';
-import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
-import { contractsOf, makeWorld, schemaOf, text } from '../stale-project/support';
-import type { Seed, World } from '../stale-project/support';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { contractsOf, makeWorld, schemaOf, text } from '@tests/storage/stale-project/support';
+import type { Seed, World } from '@tests/storage/stale-project/support';
 
 export const A: Seed = { id: 'sch_a', name: 'Заказы', file: 'schemas/a.json' };
 export const B: Seed = { id: 'sch_b', name: 'Оплата', file: 'schemas/b.json' };

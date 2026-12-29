@@ -1,16 +1,16 @@
 import { useSyncExternalStore } from 'react';
-import { CONTRACTS_LEVEL } from '../../../../common/constants/features/contracts-level';
-import type { ContractsBranchFrameProps } from '../../../../common/types/features/editor/contracts-branch';
-import { useEditor } from '../../../../editor';
-import { useTranslation } from '../../../../i18n';
-import { selectionEdges } from '../../../../model/contracts';
-import { useAppContext } from '../../../app-context';
-import { StatusBar } from '../../status-bar';
-import { TopBar } from '../../top-bar';
-import { EditorLayout } from '../editor-layout';
-import { ExportHost } from '../export-host';
-import { FrameAlerts } from '../frame-alerts';
-import { useEditorShortcuts } from '../shortcuts';
+import { CONTRACTS_LEVEL } from '@/common/constants/features/contracts-level';
+import type { ContractsBranchFrameProps } from '@/common/types/features/editor/contracts-branch';
+import { useEditor } from '@/editor';
+import { useTranslation } from '@/i18n';
+import { selectionEdges } from '@/model/contracts';
+import { useAppContext } from '@/features/app-context';
+import { StatusBar } from '@/features/editor/status-bar';
+import { TopBar } from '@/features/editor/top-bar';
+import { EditorLayout } from '@/features/editor/screen/editor-layout';
+import { ExportHost } from '@/features/editor/screen/export-host';
+import { FrameAlerts } from '@/features/editor/screen/frame-alerts';
+import { useEditorShortcuts } from '@/features/editor/screen/shortcuts';
 import { useContractsHistory } from './use-contracts-history';
 import { useSummary } from './use-summary';
 

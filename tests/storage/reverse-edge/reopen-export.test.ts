@@ -9,14 +9,14 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import type { SheetRenderer } from '../../../src/common/types/features/export/export-files';
-import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
-import type { SchemaFile } from '../../../src/common/types/model/schema/schema';
-import { initI18n } from '../../../src/i18n';
-import { openProject } from '../../../src/storage/projects';
-import { createProjectSession } from '../../../src/features/editor/screen/project-session';
-import { runExport } from '../../../src/features/export/export-files';
-import { NodeFsAdapter } from '../node-fs-adapter';
+import type { SheetRenderer } from '@/common/types/features/export/export-files';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import { initI18n } from '@/i18n';
+import { openProject } from '@/storage/projects';
+import { createProjectSession } from '@/features/editor/screen/project-session';
+import { runExport } from '@/features/export/export-files';
+import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
 import { ok, reverse, settle, until, world, type World } from './support';
 
 beforeAll(() => initI18n('en'));

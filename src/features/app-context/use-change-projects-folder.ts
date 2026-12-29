@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { ChangeProjectsFolder } from '../../common/types/features/app-context/change-projects-folder';
+import type { ChangeProjectsFolder } from '@/common/types/features/app-context/change-projects-folder';
 import { useAppContext } from './index';
 
 export function useChangeProjectsFolder(): ChangeProjectsFolder {

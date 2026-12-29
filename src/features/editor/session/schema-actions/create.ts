@@ -1,19 +1,24 @@
-import type { SessionContext } from '../../../../common/types/features/editor/session-context';
-import type { SchemaOperationResult } from '../../../../common/types/features/editor/project-session';
-import type { SchemaFile } from '../../../../common/types/model/schema/schema';
-import { NOTICE_KIND } from '../../../../common/constants/features/notice-kind';
-import { createSchema } from '../../../../storage/projects';
-import { depart } from '../departure';
-import { hand } from '../later-nodes';
-import { bringContracts, install, makeSession, waitForSave } from '../open-session';
-import { failOperation, outcome, stays } from '../operations';
+import type { SessionContext } from '@/common/types/features/editor/session-context';
+import type { SchemaOperationResult } from '@/common/types/features/editor/project-session';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import { NOTICE_KIND } from '@/common/constants/features/notice-kind';
+import { createSchema } from '@/storage/projects';
+import { depart } from '@/features/editor/session/departure';
+import { hand } from '@/features/editor/session/later-nodes';
+import {
+  bringContracts,
+  install,
+  makeSession,
+  waitForSave,
+} from '@/features/editor/session/open-session';
+import { failOperation, outcome, stays } from '@/features/editor/session/operations';
 import {
   isHeldOnSheet,
   laterPressesReleased,
   pointer,
   pointerReleased,
   pressedSince,
-} from '../pointer';
+} from '@/features/editor/session/pointer';
 
 export async function create(
   context: SessionContext,

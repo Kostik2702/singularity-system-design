@@ -4,28 +4,28 @@ import { act, cleanup, configure, fireEvent, render, screen, within } from '@tes
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { App } from '../../../src/app/App';
-import { stubSheetDom } from '../../../src/canvas/fixtures-dom';
-import type { CloseRequestHandler, Platform } from '../../../src/common/types/app/platform';
-import type { EditorStore } from '../../../src/common/types/editor/store';
-import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
-import type { EditorProvider } from '../../../src/editor';
+import { App } from '@/app/App';
+import { stubSheetDom } from '@/canvas/fixtures-dom';
+import type { CloseRequestHandler, Platform } from '@/common/types/app/platform';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { EditorCommand } from '@/common/types/editor/editor-command';
+import type { EditorProvider } from '@/editor';
 import {
   DEFAULT_PROJECTS_ROOT,
   SETTINGS_DIR,
   SETTINGS_PATH,
   makePlatform,
-} from '../../../src/features/app-context/test-support';
-import { i18n } from '../../../src/i18n';
-import { createSchema, openProject } from '../../../src/storage/projects';
-import { DEFAULT_SETTINGS, saveSettings } from '../../../src/storage/settings';
-import { putProject } from '../reopen/support';
+} from '@/features/app-context/test-support';
+import { i18n } from '@/i18n';
+import { createSchema, openProject } from '@/storage/projects';
+import { DEFAULT_SETTINGS, saveSettings } from '@/storage/settings';
+import { putProject } from '@tests/editor/reopen/support';
 import { LateDisk, calm, folder, ok } from './support';
 
 const probe: { store: EditorStore | null } = { store: null };
 
-vi.mock('../../../src/editor', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../../src/editor')>();
+vi.mock('@/editor', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/editor')>();
 
   return {
     ...original,

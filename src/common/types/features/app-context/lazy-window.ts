@@ -1,6 +1,6 @@
-import type { LAZY_PHASE } from '../../../constants/features/lazy-phase';
-import type { ValueOf } from '../../shared/value-of';
 import type { ReactNode, Ref, RefObject } from 'react';
+import type { LAZY_PHASE } from '@/common/constants/features/lazy-phase';
+import type { ValueOf } from '@/common/types/shared/value-of';
 
 export interface LazyWindowProps<M> {
   open: boolean;

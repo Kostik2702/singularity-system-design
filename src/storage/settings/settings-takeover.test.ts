@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Settings } from '../../common/types/storage/settings';
-import { MemoryStorage } from '../adapters/memory/memory-storage';
-import { ScriptedStorage } from '../testing/scripted-storage';
+import type { Settings } from '@/common/types/storage/settings';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { loadSettings, saveSettings } from './index';
 
 const PATH = '/cfg/settings.json';

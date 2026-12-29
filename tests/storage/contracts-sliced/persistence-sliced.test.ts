@@ -1,17 +1,14 @@
 // SSD-517 tester (T517-P), moved by SSD-473 (CT-T3) per the lead's note SSD-517 F2.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { DocPart } from '../../../src/common/types/editor/doc-part';
-import type {
-  PersistableState,
-  PersistableStore,
-} from '../../../src/common/types/editor/persistable-store';
-import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
-import { emptyContractsFile } from '../../../src/model/contracts';
-import { blankSchema } from '../../../src/model/fixtures';
-import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
-import { createProject, createSchema, saveContracts } from '../../../src/storage/projects';
-import { serializeContracts } from '../../../src/storage/serialization';
-import { createPersistence } from '../../../src/editor/persistence/persistence';
+import type { DocPart } from '@/common/types/editor/doc-part';
+import type { PersistableState, PersistableStore } from '@/common/types/editor/persistable-store';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import { emptyContractsFile } from '@/model/contracts';
+import { blankSchema } from '@/model/fixtures';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { createProject, createSchema, saveContracts } from '@/storage/projects';
+import { serializeContracts } from '@/storage/serialization';
+import { createPersistence } from '@/editor/persistence/persistence';
 
 // SSD-517 criterion 3, own scenarios: an edit while the sliced write waits between slices is never marked saved.
 // Oracle: the revision rule of CT-13 (К-08) — "saved" only for the revision the write started with.

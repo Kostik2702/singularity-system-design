@@ -2,7 +2,7 @@
 // SSD-198, S-11, S-12 и G-16: PNG схемы, где всё в пределах ±8000, не ужимается и не обрезан. Плотность
 // меряется по самим пикселям: узел шириной 184 и расстояние между узлами, а не размер файла.
 import { expect, test, type Page } from '@playwright/test';
-import { sheetText, type Sheet } from '../canvas/sheet-limit-support';
+import { sheetText, type Sheet } from '@tests/e2e/canvas/sheet-limit-support';
 import {
   openExportDialog,
   openSeeded,

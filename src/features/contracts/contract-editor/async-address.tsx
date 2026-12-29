@@ -1,7 +1,7 @@
-import type { AsyncAddressProps } from '../../../common/types/features/contracts/contract-editor';
-import { useEditCommands } from '../edit-context';
-import { TextField } from '../edit-fields';
-import { CommitField, RoleField } from '../queue-fields';
+import type { AsyncAddressProps } from '@/common/types/features/contracts/contract-editor';
+import { useEditCommands } from '@/features/contracts/edit-context';
+import { TextField } from '@/features/contracts/edit-fields';
+import { CommitField, RoleField } from '@/features/contracts/queue-fields';
 import { Direction } from './direction-field';
 
 /** A queue message keeps the typed channel and name in a draft; on a link without a queue they are plain fields. */

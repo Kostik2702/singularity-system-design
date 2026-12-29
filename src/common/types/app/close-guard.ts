@@ -1,8 +1,8 @@
-import type { UnsavedWork } from '../features/app-context/app-context';
+import type { UnsavedWork } from '@/common/types/features/app-context/app-context';
+import type { ValueOf } from '@/common/types/shared/value-of';
+import type { CLOSE_ANSWER } from '@/common/constants/app/close-answer';
+import type { CLOSE_QUESTION } from '@/common/constants/app/close-question';
 import type { CloseRequest } from './platform';
-import type { ValueOf } from '../shared/value-of';
-import type { CLOSE_ANSWER } from '../../constants/app/close-answer';
-import type { CLOSE_QUESTION } from '../../constants/app/close-question';
 
 /** `wait` answers the question "the wait is long, close anyway?"; there `discard` means "close anyway". */
 export type CloseAnswer = ValueOf<typeof CLOSE_ANSWER>;

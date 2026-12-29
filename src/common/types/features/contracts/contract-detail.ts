@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { Contract } from '../../model/contracts/contract';
+import type { Contract } from '@/common/types/model/contracts/contract';
 import type {
   DetailCodesItem,
   DetailExampleItem,

@@ -1,10 +1,10 @@
 import type {
   DetailOutcomeViewProps,
   EdgeEndNames,
-} from '../../../common/types/features/contracts/contract-detail';
-import type { MessageDirection } from '../../../common/types/model/contracts/contract';
-import { MESSAGE_DIRECTION } from '../../../common/constants/model/message-direction';
-import { Tag } from '../../../ui/components/tag';
+} from '@/common/types/features/contracts/contract-detail';
+import type { MessageDirection } from '@/common/types/model/contracts/contract';
+import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
+import { Tag } from '@/ui/components/tag';
 
 /** Стороны сообщения по направлению относительно стрелки связи. */
 function directionText(direction: MessageDirection, ends: EdgeEndNames): string {

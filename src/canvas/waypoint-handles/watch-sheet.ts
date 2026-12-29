@@ -1,10 +1,10 @@
-import { DOM_EVENT } from '../../common/constants/shared/dom-event';
-import { POINTER_TYPE } from '../../common/constants/shared/pointer-type';
+import { DOM_EVENT } from '@/common/constants/shared/dom-event';
+import { POINTER_TYPE } from '@/common/constants/shared/pointer-type';
 import type {
   SheetPress,
   SheetWatch,
   SheetWatchState,
-} from '../../common/types/canvas/waypoint-handles';
+} from '@/common/types/canvas/waypoint-handles';
 
 /**
  * What a drag asks of the sheet, from the press on a handle until no button but the left one is down,

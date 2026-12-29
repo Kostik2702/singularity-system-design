@@ -1,18 +1,18 @@
-import { SCHEMA_COMMAND } from '../common/constants/editor/schema-command';
-import type { NodeCornerAt } from '../common/types/canvas/keep-clear';
+import { SCHEMA_COMMAND } from '@/common/constants/editor/schema-command';
+import type { NodeCornerAt } from '@/common/types/canvas/keep-clear';
 import type {
   DragEventLike,
   PlacedNode,
   DropDeps,
   CornerSearch,
   RingWalk,
-} from '../common/types/canvas/palette-drop';
-import type { Point } from '../common/types/canvas/point';
-import type { SchemaFile } from '../common/types/model/schema/schema';
-import type { EditorCommand } from '../common/types/editor/editor-command';
-import { createCommandRunner } from '../editor';
-import { nodePosition } from '../model';
-import { getNodeType, isNodeTypeKey } from '../model/registry';
+} from '@/common/types/canvas/palette-drop';
+import type { Point } from '@/common/types/canvas/point';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { EditorCommand } from '@/common/types/editor/editor-command';
+import { createCommandRunner } from '@/editor';
+import { nodePosition } from '@/model';
+import { getNodeType, isNodeTypeKey } from '@/model/registry';
 import { nodeCornerAt } from './geometry';
 import { NODE_WIDTH, SHEET_LAST, SNAP_STEP } from './metrics';
 import { nodeHeight } from './node-look';

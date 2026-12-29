@@ -1,7 +1,7 @@
 import { useNodesInitialized, useViewportStore } from '@xyflow/react';
 import { useEffect, useRef } from 'react';
-import type { SettledSignalProps } from '../../common/types/canvas/canvas';
-import { useLatest } from '../sheet-controller';
+import type { SettledSignalProps } from '@/common/types/canvas/canvas';
+import { useLatest } from '@/canvas/sheet-controller';
 
 // How long the view must hold still before the sheet counts as placed.
 const SETTLED_QUIET_MS = 64;

@@ -6,13 +6,13 @@ import type {
   CloseGuardDialogProps,
   CloseGuardState,
   CloseQuestion,
-} from '../common/types/app/close-guard';
-import { CLOSE_QUESTION } from '../common/constants/app/close-question';
-import { CLOSE_ANSWER } from '../common/constants/app/close-answer';
-import { errorReason } from '../features/app-context';
-import { useTranslation } from '../i18n';
-import { Button } from '../ui/components/button';
-import { Dialog } from '../ui/components/dialog';
+} from '@/common/types/app/close-guard';
+import { CLOSE_QUESTION } from '@/common/constants/app/close-question';
+import { CLOSE_ANSWER } from '@/common/constants/app/close-answer';
+import { errorReason } from '@/features/app-context';
+import { useTranslation } from '@/i18n';
+import { Button } from '@/ui/components/button';
+import { Dialog } from '@/ui/components/dialog';
 
 /** The text of the window, by the question that is open. */
 function closingDescription(t: TFunction, kind: CloseQuestion | undefined): string {

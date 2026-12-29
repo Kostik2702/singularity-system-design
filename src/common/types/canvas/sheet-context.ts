@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { EditorCommand, DispatchOptions } from '../editor/editor-command';
+import type { EditorCommand, DispatchOptions } from '@/common/types/editor/editor-command';
 
 /**
  * How the handles send a command: the sheet dispatches it and reports a rejection. `gesture` is of one

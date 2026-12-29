@@ -1,9 +1,9 @@
-import type { ContractEditContext } from '../../../common/types/features/contracts/edit-context';
-import type { TextFieldProps } from '../../../common/types/features/contracts/edit-fields';
-import { Input } from '../../../ui/components/input';
-import { Notice } from '../../../ui/components/notice';
-import { pathKey, str } from '../edit-support';
-import { focusMarkOf } from '../field-shared';
+import type { ContractEditContext } from '@/common/types/features/contracts/edit-context';
+import type { TextFieldProps } from '@/common/types/features/contracts/edit-fields';
+import { Input } from '@/ui/components/input';
+import { Notice } from '@/ui/components/notice';
+import { pathKey, str } from '@/features/contracts/edit-support';
+import { focusMarkOf } from '@/features/contracts/field-shared';
 import { FieldWarnings } from './field-warnings';
 import { RenameQuestion } from './rename-question';
 import { handleFieldBlur, handleFieldKeyDown, useCommitField } from './use-commit-field';

@@ -1,8 +1,8 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Contract } from '../../common/types/model/contracts/contract';
-import { markExactNumbers } from '../../model/contracts/light';
+import type { Contract } from '@/common/types/model/contracts/contract';
+import { markExactNumbers } from '@/model/contracts/light';
 import { edge, http, mount, newStore, node, rowButton } from './test-support';
 
 afterEach(cleanup);

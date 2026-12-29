@@ -1,14 +1,14 @@
 import { enablePatches } from 'immer';
 import { createStore } from 'zustand/vanilla';
-import type { DocPart } from '../../common/types/editor/doc-part';
-import type { EditorSelection } from '../../common/types/editor/editor-selection';
-import type { LinkedWrite } from '../../common/types/editor/history';
-import type { EditorStoreOptions, EditorStore, EditorState } from '../../common/types/editor/store';
-import type { EditorStoreContext } from '../../common/types/editor/store-context';
-import type { SchemaFile } from '../../common/types/model/schema/schema';
-import { CONTRACTS_PHASE } from '../../common/constants/editor/contracts-phase';
-import { HISTORY_STEP } from '../../common/constants/editor/history-step';
-import { DOC_PART } from '../../common/constants/model/doc-part';
+import type { DocPart } from '@/common/types/editor/doc-part';
+import type { EditorSelection } from '@/common/types/editor/editor-selection';
+import type { LinkedWrite } from '@/common/types/editor/history';
+import type { EditorStoreOptions, EditorStore, EditorState } from '@/common/types/editor/store';
+import type { EditorStoreContext } from '@/common/types/editor/store-context';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
+import { HISTORY_STEP } from '@/common/constants/editor/history-step';
+import { DOC_PART } from '@/common/constants/model/doc-part';
 import { createHistory } from './history';
 import { applyHistoryStep } from './store-history-step';
 import {

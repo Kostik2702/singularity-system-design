@@ -1,5 +1,5 @@
-import type { GalleryDefinition } from '../../../common/types/ui/gallery';
-import { Button } from '../button';
+import type { GalleryDefinition } from '@/common/types/ui/gallery';
+import { Button } from '@/ui/components/button';
 import { Tooltip } from './tooltip';
 
 // Подсказка рисуется на месте и сверху от кнопки: отступ резервирует для неё место.

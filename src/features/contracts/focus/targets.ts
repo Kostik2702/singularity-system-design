@@ -1,7 +1,7 @@
-import type { EdgeContractRef } from '../../../common/types/model/contracts/contract';
-import type { FocusTarget } from '../../../common/types/features/contracts/focus';
-import type { ContractListRow } from '../../../common/types/features/contracts/rows';
-import { FOCUS_TARGET } from '../../../common/constants/features/focus-target';
+import type { EdgeContractRef } from '@/common/types/model/contracts/contract';
+import type { FocusTarget } from '@/common/types/features/contracts/focus';
+import type { ContractListRow } from '@/common/types/features/contracts/rows';
+import { FOCUS_TARGET } from '@/common/constants/features/focus-target';
 import { rowsOf } from './list-places';
 
 const FILTER_FIELD = '[data-focus="filter"]';

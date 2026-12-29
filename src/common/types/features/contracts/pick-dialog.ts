@@ -1,5 +1,5 @@
-import type { EdgeContractRef } from '../../model/contracts/contract';
-import type { QueueMessageGroup } from '../../model/contracts/queue';
+import type { EdgeContractRef } from '@/common/types/model/contracts/contract';
+import type { QueueMessageGroup } from '@/common/types/model/contracts/queue';
 import type { Translate } from './translate';
 
 export interface PickDialogProps {

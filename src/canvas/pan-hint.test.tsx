@@ -2,7 +2,7 @@ import { act, cleanup, render, renderHook, screen } from '@testing-library/react
 import type { ReactFlowProps } from '@xyflow/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { initI18n } from '../i18n';
+import { initI18n } from '@/i18n';
 import { mountSheet } from './fixtures-dom';
 import { DOTS_MIN_ZOOM, ZOOM_MAX, ZOOM_MIN } from './metrics';
 import { PAN_HINT_MS, PanHint, usePanHint } from './pan-hint';

@@ -1,8 +1,8 @@
-import type { StorageAdapter } from '../../common/types/storage/adapter';
-import type { DiskFile } from '../../common/types/storage/contracts';
-import type { ProjectError, ProjectResult } from '../../common/types/storage/project';
-import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
-import { parseContractsFile } from '../serialization';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { DiskFile } from '@/common/types/storage/contracts';
+import type { ProjectError, ProjectResult } from '@/common/types/storage/project';
+import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
+import { parseContractsFile } from '@/storage/serialization';
 import { attempt, fromFormat, ok } from './result';
 
 /**

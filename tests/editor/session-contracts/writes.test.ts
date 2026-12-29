@@ -1,6 +1,6 @@
 // SSD-476 CT-T4: NFR-23, К-08, T9.1 (phase kept while contractsSettled() is false), С-04/С-05 end to end, US-16.
 import { describe, expect, it } from 'vitest';
-import type { PersistenceStatus } from '../../../src/common/types/editor/persistence-status';
+import type { PersistenceStatus } from '@/common/types/editor/persistence-status';
 import { docOf, editTitle, http, moveNode, parse, settleAll, world } from './support';
 
 const isContractsFile = (p: string) => p.endsWith('.contracts.json');

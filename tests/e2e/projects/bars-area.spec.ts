@@ -5,7 +5,7 @@
 // and S-4…S-10 of the ticket; S-3 (the same pixels as before) needs the tree before the change and is no test.
 // SSD-954 (tester), the last block: a word wider than a bar wraps in every yellow bar. Its S-4 (pixels) is no test.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { clickEdge, enterContracts } from '../contracts/support/world';
+import { clickEdge, enterContracts } from '@tests/e2e/contracts/support/world';
 import {
   APP_URL,
   buildPage,
@@ -16,7 +16,7 @@ import {
   putOnDisk,
   releaseWrites,
   serveBuilt,
-} from '../platform/support';
+} from '@tests/e2e/platform/support';
 import { tid } from './support';
 
 const DIR = '/home/user/Documents/singularity-system-design/shop';

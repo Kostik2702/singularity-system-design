@@ -1,10 +1,10 @@
 // SSD-361 acceptance (tester): listProjects order and "listing writes nothing". Expectations are written by hand
 // from UX-08 (docs/ux-review/2026-12-12-ux-epic.md, criteria 1-2), never taken from the code under test.
 import { describe, expect, it } from 'vitest';
-import type { SchemaFile } from '../../common/types/model/schema/schema';
-import type { StorageAdapter } from '../../common/types/storage/adapter';
-import { MemoryStorage } from '../adapters/memory/memory-storage';
-import { unwrap } from '../testing/results';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { unwrap } from '@/storage/testing/results';
 import { createProject, createSchema, listProjects, saveSchema } from './index';
 
 const ROOT = '/projects';

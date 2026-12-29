@@ -1,17 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { KeptFile, ProjectError } from '../../common/types/storage/project';
-import { projectErrorText } from './project-error-text';
-import { i18n, initI18n, setLanguage } from '../../i18n';
-import { MemoryStorage } from '../../storage/adapters/memory/memory-storage';
-import { unwrap } from '../../storage/testing/results';
-import { ScriptedStorage } from '../../storage/testing/scripted-storage';
+import type { KeptFile, ProjectError } from '@/common/types/storage/project';
+import { i18n, initI18n, setLanguage } from '@/i18n';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { unwrap } from '@/storage/testing/results';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import {
   createProject,
   createSchema,
   deleteSchema,
   loadSchema,
   renameSchema,
-} from '../../storage/projects';
+} from '@/storage/projects';
+import { projectErrorText } from './project-error-text';
 
 async function stage() {
   const storage = new ScriptedStorage(new MemoryStorage());

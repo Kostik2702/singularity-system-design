@@ -13,44 +13,33 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../../../src/app/App';
-import type { Contract } from '../../../src/common/types/model/contracts/contract';
-import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
-import type { SchemaEdge, SchemaNode } from '../../../src/common/types/model/schema/schema';
-import { useEditor } from '../../../src/editor';
-import { createContractsMarkdown } from '../../../src/export/contracts';
-import { exportSchemaMarkdown } from '../../../src/export/markdown';
+import { App } from '@/app/App';
+import type { Contract } from '@/common/types/model/contracts/contract';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { SchemaEdge, SchemaNode } from '@/common/types/model/schema/schema';
+import { useEditor } from '@/editor';
+import { createContractsMarkdown } from '@/export/contracts';
+import { exportSchemaMarkdown } from '@/export/markdown';
 import {
   DEFAULT_PROJECTS_ROOT,
   makePlatform,
   SETTINGS_PATH,
-} from '../../../src/features/app-context/test-support';
-import {
-  edge,
-  mount,
-  newStore,
-  node,
-  rowButton,
-} from '../../../src/features/contracts/test-support';
-import { contractsMarkdownLabels } from '../../../src/features/export/contracts-labels';
-import { ensureContractsNamespace, initI18n } from '../../../src/i18n';
-import { blankSchema } from '../../../src/model/fixtures';
-import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
-import {
-  contractsFileOf,
-  createProject,
-  createSchema,
-  saveSchema,
-} from '../../../src/storage/projects';
-import { DEFAULT_SETTINGS, saveSettings } from '../../../src/storage/settings';
-import { unwrap } from '../../../src/storage/testing/results';
+} from '@/features/app-context/test-support';
+import { edge, mount, newStore, node, rowButton } from '@/features/contracts/test-support';
+import { contractsMarkdownLabels } from '@/features/export/contracts-labels';
+import { ensureContractsNamespace, initI18n } from '@/i18n';
+import { blankSchema } from '@/model/fixtures';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { contractsFileOf, createProject, createSchema, saveSchema } from '@/storage/projects';
+import { DEFAULT_SETTINGS, saveSettings } from '@/storage/settings';
+import { unwrap } from '@/storage/testing/results';
 
 // SSD-936: окна «Экспорт» и «Настройки» читают свой код при первом открытии; на медленной машине это дольше 1 с.
 configure({ asyncUtilTimeout: 15_000 });
 vi.setConfig({ testTimeout: 60_000 });
 
-vi.mock('../../../src/canvas', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../../src/canvas')>();
+vi.mock('@/canvas', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/canvas')>();
 
   function Canvas() {
     const select = useEditor((state) => state.select);

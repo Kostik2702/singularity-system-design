@@ -1,8 +1,8 @@
 import type { RefObject } from 'react';
+import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
 import type { HeldRows } from './held-rows';
 import type { NewSchema } from './new-schema';
 import type { HeldSchemaRow, SchemaListProps } from './schema-list';
-import type { ProjectSchemaEntry } from '../../model/schema/project-file';
 
 export interface ListActionsOptions extends Pick<SchemaListProps, 'onDelete'> {
   readonly held: HeldRows;

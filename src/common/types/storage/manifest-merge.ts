@@ -1,6 +1,6 @@
-import type { MANIFEST_ENTRY_STATE } from '../../constants/storage/manifest-entry-state';
-import type { ProjectFile, ProjectSchemaEntry } from '../model/schema/project-file';
-import type { ValueOf } from '../shared/value-of';
+import type { MANIFEST_ENTRY_STATE } from '@/common/constants/storage/manifest-entry-state';
+import type { ProjectFile, ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
+import type { ValueOf } from '@/common/types/shared/value-of';
 import type { StorageAdapter } from './adapter';
 
 export type MissingEntryState = ValueOf<typeof MANIFEST_ENTRY_STATE>;

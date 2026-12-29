@@ -1,6 +1,6 @@
-import type { ErrorPanelProps } from '../../common/types/app/screen-boundary';
-import { Button } from '../../ui/components/button';
-import { useTranslation } from '../../i18n';
+import type { ErrorPanelProps } from '@/common/types/app/screen-boundary';
+import { Button } from '@/ui/components/button';
+import { useTranslation } from '@/i18n';
 
 /** With `onBack` a screen failed (the app runs, go back); without it the app itself did not start. */
 export function ErrorPanel({ onRetry, onBack }: ErrorPanelProps) {

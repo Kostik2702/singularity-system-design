@@ -1,5 +1,5 @@
-import type { MoveButtonsProps } from '../../../common/types/features/contracts/edit-fields';
-import { IconButton } from '../../../ui/components/icon-button';
+import type { MoveButtonsProps } from '@/common/types/features/contracts/edit-fields';
+import { IconButton } from '@/ui/components/icon-button';
 
 /**
  * Кнопки порядка части: вверх, вниз (FR-40, Should). На краю не `disabled`, а `aria-disabled`: часть, дошедшая до

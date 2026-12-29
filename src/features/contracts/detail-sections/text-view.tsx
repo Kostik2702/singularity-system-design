@@ -1,5 +1,5 @@
-import type { DetailTextViewProps } from '../../../common/types/features/contracts/contract-detail';
-import { Tag } from '../../../ui/components/tag';
+import type { DetailTextViewProps } from '@/common/types/features/contracts/contract-detail';
+import { Tag } from '@/ui/components/tag';
 
 export function TextView({ item, t }: DetailTextViewProps) {
   return (

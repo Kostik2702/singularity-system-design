@@ -1,5 +1,5 @@
-import type { SavedApartWindowProps } from '../../../../common/types/features/editor/saved-apart';
-import { DeleteSchemaDialog } from '../../left-panel';
+import type { SavedApartWindowProps } from '@/common/types/features/editor/saved-apart';
+import { DeleteSchemaDialog } from '@/features/editor/left-panel';
 import { afterTwoTicks } from './after-two-ticks';
 import { SavedApartDialog } from './saved-apart-dialog';
 import { useDeleteAnswer } from './use-delete-answer';

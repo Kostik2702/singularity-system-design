@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SchemaFile } from '../common/types/model/schema/schema';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
 import { edgeLayout, edgeWaypoints, nodePosition, samePoints } from './layout';
 
 function schemaWith(layout: Record<string, unknown>): Pick<SchemaFile, 'layout'> {

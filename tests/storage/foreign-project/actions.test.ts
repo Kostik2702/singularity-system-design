@@ -4,9 +4,19 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { T9, X, Z, contractsOf, markOf, ok, schemaOf, text, at } from '../stale-project/support';
-import type { Seed, Window } from '../stale-project/support';
-import { saveContracts } from '../../../src/storage/projects';
+import {
+  T9,
+  X,
+  Z,
+  contractsOf,
+  markOf,
+  ok,
+  schemaOf,
+  text,
+  at,
+} from '@tests/storage/stale-project/support';
+import type { Seed, Window } from '@tests/storage/stale-project/support';
+import { saveContracts } from '@/storage/projects';
 import {
   ACTS,
   KINDS,

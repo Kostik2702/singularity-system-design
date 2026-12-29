@@ -1,9 +1,9 @@
 import { memo, type FunctionComponent, type KeyboardEvent } from 'react';
-import type { WarningNoticesProps } from '../../common/types/features/contracts/edit-fields';
-import type { ContractWarning } from '../../common/types/model/contracts/contract-form';
-import type { ContractPath } from '../../common/types/model/contracts/contract-path';
-import { KEYBOARD_KEY } from '../../common/constants/shared/keyboard-key';
-import { Notice } from '../../ui/components/notice';
+import type { WarningNoticesProps } from '@/common/types/features/contracts/edit-fields';
+import type { ContractWarning } from '@/common/types/model/contracts/contract-form';
+import type { ContractPath } from '@/common/types/model/contracts/contract-path';
+import { KEYBOARD_KEY } from '@/common/constants/shared/keyboard-key';
+import { Notice } from '@/ui/components/notice';
 import { warningText } from './detail-model';
 import { pathKey } from './edit-support';
 import { sameValue } from './same-value';

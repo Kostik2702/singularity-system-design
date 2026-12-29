@@ -1,8 +1,8 @@
 import { exists as fsExists, stat } from '@tauri-apps/plugin-fs';
-import type { StorageEntryKind } from '../../../../common/types/storage/adapter';
-import { STORAGE_ERROR } from '../../../../common/constants/storage/storage-error';
-import { STORAGE_ENTRY_KIND } from '../../../../common/constants/storage/storage-entry-kind';
-import { StorageError } from '../../../errors';
+import type { StorageEntryKind } from '@/common/types/storage/adapter';
+import { STORAGE_ERROR } from '@/common/constants/storage/storage-error';
+import { STORAGE_ENTRY_KIND } from '@/common/constants/storage/storage-entry-kind';
+import { StorageError } from '@/storage/errors';
 
 const DRIVE_ROOT = /^[A-Za-z]:$/;
 

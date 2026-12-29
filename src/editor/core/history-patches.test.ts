@@ -1,7 +1,7 @@
 import { applyPatches, enablePatches, produceWithPatches, type Patch } from 'immer';
 import { describe, expect, it } from 'vitest';
-import type { SchemaFile } from '../../common/types/model/schema/schema';
-import { bigSchema as bigNodes } from '../../model/fixtures';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import { bigSchema as bigNodes } from '@/model/fixtures';
 import { applyCommand } from './commands';
 import { packPatches, unpackPatches } from './history-patches';
 

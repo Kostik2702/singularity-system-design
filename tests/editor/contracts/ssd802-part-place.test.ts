@@ -1,14 +1,14 @@
 // SSD-802 (тестер, T-full): команды стора с местом части. Сценарии S-5, S-6, S-21 и соседство с SSD-791: место в пути
 // проходит проверку значения и пути так же, как id. Ожидания - из FR-6, FR-14 и правил SSD-791, посчитаны руками.
 import { describe, expect, it } from 'vitest';
-import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
-import type { EditorStore } from '../../../src/common/types/editor/store';
-import type { Contract } from '../../../src/common/types/model/contracts/contract';
-import type { ContractPath } from '../../../src/common/types/model/contracts/contract-path';
-import { msg, readyDoc, readyStore, written } from '../../../src/editor/core/test-support';
-import { emptyContractsFile, partAddresses, partStep } from '../../../src/model/contracts';
-import { readContract } from '../../../src/model/contracts/forms';
-import { ModelError } from '../../../src/model/ops';
+import type { EditorCommand } from '@/common/types/editor/editor-command';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { Contract } from '@/common/types/model/contracts/contract';
+import type { ContractPath } from '@/common/types/model/contracts/contract-path';
+import { msg, readyDoc, readyStore, written } from '@/editor/core/test-support';
+import { emptyContractsFile, partAddresses, partStep } from '@/model/contracts';
+import { readContract } from '@/model/contracts/forms';
+import { ModelError } from '@/model/ops';
 
 type Raw = Record<string, unknown>;
 const row = (id: string, mark: string): Raw => ({ id, name: mark, type: 'string', mark });

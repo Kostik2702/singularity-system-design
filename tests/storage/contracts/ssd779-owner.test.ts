@@ -5,20 +5,20 @@
 // layer; the expectations come from the scenarios, never from the code under test.
 import { promises as fs } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { StorageAdapter } from '../../../src/common/types/storage/adapter';
-import type { Project } from '../../../src/common/types/storage/project';
-import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
-import { createTauriStorage } from '../../../src/storage/adapters/tauri';
-import { fake } from '../../../src/storage/adapters/tauri/fake-plugin-fs';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { Project } from '@/common/types/storage/project';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { createTauriStorage } from '@/storage/adapters/tauri';
+import { fake } from '@/storage/adapters/tauri/fake-plugin-fs';
 import {
   createProject,
   createSchema,
   deleteSchema,
   openProject,
   saveContracts,
-} from '../../../src/storage/projects';
-import { ScriptedStorage } from '../../../src/storage/testing/scripted-storage';
-import { createDiskBackend } from '../support';
+} from '@/storage/projects';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { createDiskBackend } from '@tests/storage/support';
 
 // the fake plugin puts the Tauri commands on window, which the node environment does not have
 vi.hoisted(() => {
@@ -28,7 +28,7 @@ vi.hoisted(() => {
 });
 vi.mock(
   '@tauri-apps/plugin-fs',
-  async () => (await import('../../../src/storage/adapters/tauri/fake-plugin-fs')).fsModule,
+  async () => (await import('@/storage/adapters/tauri/fake-plugin-fs')).fsModule,
 );
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
 

@@ -1,5 +1,5 @@
-import type { GalleryDefinition } from '../../../common/types/ui/gallery';
-import { Button } from '../button';
+import type { GalleryDefinition } from '@/common/types/ui/gallery';
+import { Button } from '@/ui/components/button';
 import { Dialog } from './dialog';
 
 const props = {

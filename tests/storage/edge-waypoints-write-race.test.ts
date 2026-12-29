@@ -2,12 +2,12 @@
 // SSD-175: автосохранение изломов связи сверх базового набора — смена жеста, отмена во время записи, отказ записи
 // project.json, отклонённая команда, отказ повторной записи, чтение проекта во время записи.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createEditorStore, MERGE_WINDOW_MS } from '../../src/editor/core/store';
-import { AUTOSAVE_DELAY_MS, createPersistence } from '../../src/editor/persistence';
-import { serializeSchema } from '../../src/storage/serialization';
-import { createProject, createSchema, loadSchema, saveSchema } from '../../src/storage/projects';
-import { unwrap } from '../../src/storage/testing/results';
-import { mustParseSchema, readFixture } from '../format/support';
+import { createEditorStore, MERGE_WINDOW_MS } from '@/editor/core/store';
+import { AUTOSAVE_DELAY_MS, createPersistence } from '@/editor/persistence';
+import { serializeSchema } from '@/storage/serialization';
+import { createProject, createSchema, loadSchema, saveSchema } from '@/storage/projects';
+import { unwrap } from '@/storage/testing/results';
+import { mustParseSchema, readFixture } from '@tests/format/support';
 import { CLOCK_1, createBackend, SchemaWriteGate, type Backend } from './support';
 
 type Pt = { x: number; y: number };

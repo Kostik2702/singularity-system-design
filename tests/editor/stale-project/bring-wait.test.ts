@@ -5,8 +5,8 @@
 // X is saved, and the write of its contracts stands or is refused. Scenarios S-1…S-8 and S-11; the hand is S-9 in
 // tests/e2e/save/bring-wait.spec.ts, the pointer in the header is bring-wait-pointer.test.ts.
 import { describe, expect, it } from 'vitest';
-import { barStands } from '../../../src/features/editor/screen/project-session';
-import { StorageError } from '../../../src/storage/errors';
+import { barStands } from '@/features/editor/screen/project-session';
+import { StorageError } from '@/storage/errors';
 import { D, X, XC, Z as Y, comesBack, lose, room } from './loss';
 import type { Stage } from './loss';
 import { MANIFEST, cancelQuestion, docOf, guardOf } from './move';

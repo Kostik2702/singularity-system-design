@@ -1,6 +1,6 @@
 // SSD-476 CT-T4: rows of architecture table 3.2.6 at the session level; expected values typed from the table by hand.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { serializeContracts } from '../../../src/storage/serialization';
+import { serializeContracts } from '@/storage/serialization';
 import { addContract, docOf, editTitle, http, moveNode, parse, settleAll, world } from './support';
 
 afterEach(() => vi.restoreAllMocks());

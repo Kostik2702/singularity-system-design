@@ -1,6 +1,6 @@
-import type { JsonPlace, JsonWalk } from '../../common/types/editor/json-walk';
-import { MODEL_OP_ERROR } from '../../common/constants/model/model-op-error';
-import { ModelError } from '../../model/ops';
+import type { JsonPlace, JsonWalk } from '@/common/types/editor/json-walk';
+import { MODEL_OP_ERROR } from '@/common/constants/model/model-op-error';
+import { ModelError } from '@/model/ops';
 
 /** The deepest nesting a command takes: the copy of the model and the writer of the file are recursive. */
 const MAX_DEPTH = 200;

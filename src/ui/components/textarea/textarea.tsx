@@ -1,6 +1,6 @@
 import { useId, type ReactElement } from 'react';
-import type { TextareaProps } from '../../../common/types/ui/textarea';
-import { cx, fieldClass } from '../styles';
+import type { TextareaProps } from '@/common/types/ui/textarea';
+import { cx, fieldClass } from '@/ui/components/styles';
 
 /**
  * Высоту задаёт невидимая копия текста (`::after` обёртки), поле лежит поверх неё: без `field-sizing`, которого нет в

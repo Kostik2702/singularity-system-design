@@ -1,4 +1,4 @@
-import type { DRAFT_FLUSH_REQUEST } from '../../../constants/features/draft-flush-request';
+import type { DRAFT_FLUSH_REQUEST } from '@/common/constants/features/draft-flush-request';
 
 /** `hold` / `release` - окно спрашивает о закрытии: пока вопрос открыт, черновик группы больше 1 остаётся в поле. */
 export type DraftFlushRequest =

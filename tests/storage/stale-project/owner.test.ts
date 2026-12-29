@@ -3,9 +3,9 @@
 // S-46, S-49, S-56 of the ticket on every storage, the start over of a file the user was not told about (G-51), and what
 // a deletion removes when project.json has lost the entry (FR-20). "Whole" is byte for byte, read past the application.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createTauriStorage } from '../../../src/storage/adapters/tauri';
-import { fake } from '../../../src/storage/adapters/tauri/fake-plugin-fs';
-import { createDiskBackend } from '../support';
+import { createTauriStorage } from '@/storage/adapters/tauri';
+import { fake } from '@/storage/adapters/tauri/fake-plugin-fs';
+import { createDiskBackend } from '@tests/storage/support';
 import {
   A,
   B,
@@ -32,7 +32,7 @@ vi.hoisted(() => {
 });
 vi.mock(
   '@tauri-apps/plugin-fs',
-  async () => (await import('../../../src/storage/adapters/tauri/fake-plugin-fs')).fsModule,
+  async () => (await import('@/storage/adapters/tauri/fake-plugin-fs')).fsModule,
 );
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
 
@@ -575,7 +575,7 @@ describe.each(KINDS)('[%s]', (kind) => {
   it('FR-14 (1) a document of another schema is refused before any reading', async () => {
     const w = await world(kind);
     const one = await w.open();
-    const { saveContracts } = await import('../../../src/storage/projects');
+    const { saveContracts } = await import('@/storage/projects');
     const r = await saveContracts(one.st, one.project, X.id, contractsOf(Z.id), one.ours(X.id));
 
     expect(r).toMatchObject({ ok: false, error: { code: 'schema_mismatch' }, ...NOTHING });

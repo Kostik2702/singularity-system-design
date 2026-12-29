@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
-import { isOverlayOpen } from '../../../canvas';
-import type { ShortcutAction, ZoomAction } from '../../../common/types/features/editor/shortcuts';
-import { SHORTCUT_ACTION } from '../../../common/constants/features/shortcut-action';
-import { DOM_EVENT } from '../../../common/constants/shared/dom-event';
+import { isOverlayOpen } from '@/canvas';
+import type { ShortcutAction, ZoomAction } from '@/common/types/features/editor/shortcuts';
+import { SHORTCUT_ACTION } from '@/common/constants/features/shortcut-action';
+import { DOM_EVENT } from '@/common/constants/shared/dom-event';
 
 /** A field where the system owns the keys: its own undo and redo, text selection. */
 function isEditable(target: EventTarget | null): boolean {

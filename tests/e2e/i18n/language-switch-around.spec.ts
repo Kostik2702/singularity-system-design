@@ -1,10 +1,15 @@
 // SSD-900 (тестер): что рядом со сменой языка: уход из вида и другая схема во время ожидания, возврат к прежнему языку,
 // «Отменить» в объявлении, набор в поле, повторный отказ, выгрузка. Ожидания - из FR-1…FR-5 и G-5, G-9, G-11, G-14.
 import { expect, test, type Page } from '@playwright/test';
-import { exportVia } from '../../fixtures/contracts/states';
-import { AUTH_WORLD, enterContracts, openWorld, selectEdge } from '../contracts/support/world';
-import { tid } from '../editor/support';
-import { asText, writtenFiles } from '../export/support';
+import { exportVia } from '@tests/fixtures/contracts/states';
+import {
+  AUTH_WORLD,
+  enterContracts,
+  openWorld,
+  selectEdge,
+} from '@tests/e2e/contracts/support/world';
+import { tid } from '@tests/e2e/editor/support';
+import { asText, writtenFiles } from '@tests/e2e/export/support';
 import {
   backButton,
   closeSettings,

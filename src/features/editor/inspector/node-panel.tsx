@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import type { NodePanelProps } from '../../../common/types/features/editor/node-panel';
-import { useTranslation } from '../../../i18n';
-import { NODE_TYPES, getNodeType } from '../../../model/registry';
-import { Select } from '../../../ui/components/select';
+import type { NodePanelProps } from '@/common/types/features/editor/node-panel';
+import { useTranslation } from '@/i18n';
+import { NODE_TYPES, getNodeType } from '@/model/registry';
+import { Select } from '@/ui/components/select';
 import { ChangeTypeDialog } from './change-type-dialog';
 import { linksOf } from './edge-ends';
 import { AreaField, TextField, TypeFields, typeOptions } from './fields';

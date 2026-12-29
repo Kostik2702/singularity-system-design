@@ -1,12 +1,12 @@
 // The session of a project over a storage in memory. "Past the window" is a write straight to the folder,
 // which the session learns of only from its own next write.
 import { expect, vi } from 'vitest';
-import type { EditorNotice } from '../../../src/common/types/features/editor/screen-notices';
-import type { ProjectSession } from '../../../src/common/types/features/editor/project-session';
-import { createProjectSession } from '../../../src/features/editor/screen/project-session';
-import { StorageError } from '../../../src/storage/errors';
-import { A as ORDERS, B as PAYMENTS, D as STOCK, shop } from '../../storage/foreign-file/support';
-import type { Seed, Tap, World } from '../../storage/stale-project/support';
+import type { EditorNotice } from '@/common/types/features/editor/screen-notices';
+import type { ProjectSession } from '@/common/types/features/editor/project-session';
+import { createProjectSession } from '@/features/editor/screen/project-session';
+import { StorageError } from '@/storage/errors';
+import { A as ORDERS, B as PAYMENTS, D as STOCK, shop } from '@tests/storage/foreign-file/support';
+import type { Seed, Tap, World } from '@tests/storage/stale-project/support';
 
 export { ORDERS, PAYMENTS, STOCK };
 

@@ -1,8 +1,8 @@
 import type {
   ProjectWriteQueueOptions,
   ProjectWriteQueue,
-} from '../../../common/types/features/editor/project-write-queue';
-import { trackProjectWrite } from '../../../storage/projects';
+} from '@/common/types/features/editor/project-write-queue';
+import { trackProjectWrite } from '@/storage/projects';
 
 export function createProjectWriteQueue(options: ProjectWriteQueueOptions): ProjectWriteQueue {
   const { storage, onProject, onAnswer } = options;

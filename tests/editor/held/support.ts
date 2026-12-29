@@ -1,11 +1,21 @@
 // SSD-905 (tester): the session of a project whose disk stops at any call the test names. X is open, A and B are the
 // other schemas, Z is being created. Expectations come from FR-1…FR-10 and G-1…G-34 of the ticket.
 import { expect, vi } from 'vitest';
-import { createCloseGuard } from '../../../src/app/close-guard';
-import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
-import { createProjectSession } from '../../../src/features/editor/screen/project-session';
-import { createSchema, openProject } from '../../../src/storage/projects';
-import { DIR, TempDisk, X, Y, arrive, calm, folder, ok, putProject } from '../reopen/support';
+import { createCloseGuard } from '@/app/close-guard';
+import type { EditorCommand } from '@/common/types/editor/editor-command';
+import { createProjectSession } from '@/features/editor/screen/project-session';
+import { createSchema, openProject } from '@/storage/projects';
+import {
+  DIR,
+  TempDisk,
+  X,
+  Y,
+  arrive,
+  calm,
+  folder,
+  ok,
+  putProject,
+} from '@tests/editor/reopen/support';
 
 export { X, Y as A, arrive, calm };
 

@@ -1,4 +1,4 @@
-import type { ProjectSchemaEntry } from '../../model/schema/project-file';
+import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
 import type { EditorNotice } from './screen-notices';
 
 /** One confirmed removal of a schema, as the list showed the project when it began. */

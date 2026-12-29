@@ -1,21 +1,16 @@
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { UnsavedWork } from '../../../common/types/features/app-context/app-context';
-import { useEditor } from '../../../editor';
-import { initI18n } from '../../../i18n';
-import { blankSchema } from '../../../model/fixtures';
-import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
-import { serializeContracts } from '../../../storage/serialization';
-import {
-  contractsFileOf,
-  createProject,
-  createSchema,
-  saveSchema,
-} from '../../../storage/projects';
-import { unwrap } from '../../../storage/testing/results';
-import { AppContextProvider } from '../../app-context';
-import { fakeAppContext } from '../../app-context/test-support';
+import type { UnsavedWork } from '@/common/types/features/app-context/app-context';
+import { useEditor } from '@/editor';
+import { initI18n } from '@/i18n';
+import { blankSchema } from '@/model/fixtures';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { serializeContracts } from '@/storage/serialization';
+import { contractsFileOf, createProject, createSchema, saveSchema } from '@/storage/projects';
+import { unwrap } from '@/storage/testing/results';
+import { AppContextProvider } from '@/features/app-context';
+import { fakeAppContext } from '@/features/app-context/test-support';
 import { EditorScreen } from './editor-screen';
 
 // FR-98 at the close of the window (SSD-552): a name or channel of a queue message that is typed and not left.
@@ -23,8 +18,8 @@ import { EditorScreen } from './editor-screen';
 // asks the same, in the same order: the guard's `beforeunload` listener stands on the window before the
 // contracts view mounts, as in the app.
 
-vi.mock('../../../canvas', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../../canvas')>();
+vi.mock('@/canvas', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/canvas')>();
 
   function Canvas() {
     const select = useEditor((state) => state.select);

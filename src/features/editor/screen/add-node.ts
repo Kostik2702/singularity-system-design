@@ -9,16 +9,16 @@ import {
   placedNodes,
   SHEET_LAST,
   SNAP_STEP,
-} from '../../../canvas';
-import type { SheetRect } from '../../../common/types/canvas/geometry';
-import type { GridAxis, RowSearch } from '../../../common/types/features/editor/add-node';
-import type { PlacedNode } from '../../../common/types/canvas/palette-drop';
-import type { NodeCornerAt } from '../../../common/types/canvas/keep-clear';
-import type { Point } from '../../../common/types/canvas/point';
-import type { EditorCommand } from '../../../common/types/editor/editor-command';
-import type { SchemaFile } from '../../../common/types/model/schema/schema';
-import { ID_PREFIX, newId } from '../../../model';
-import { isNodeTypeKey } from '../../../model/registry';
+} from '@/canvas';
+import type { SheetRect } from '@/common/types/canvas/geometry';
+import type { GridAxis, RowSearch } from '@/common/types/features/editor/add-node';
+import type { PlacedNode } from '@/common/types/canvas/palette-drop';
+import type { NodeCornerAt } from '@/common/types/canvas/keep-clear';
+import type { Point } from '@/common/types/canvas/point';
+import type { EditorCommand } from '@/common/types/editor/editor-command';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import { ID_PREFIX, newId } from '@/model';
+import { isNodeTypeKey } from '@/model/registry';
 
 /** How many cells of the rows after the start are looked at before the diagonal. */
 const ROW_TRIES = 32;

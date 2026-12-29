@@ -1,10 +1,10 @@
-import type { ProjectSchemaEntry, ProjectFile } from '../../common/types/model/schema/project-file';
-import type { StorageAdapter } from '../../common/types/storage/adapter';
-import type { MissingEntryState } from '../../common/types/storage/manifest-merge';
-import type { ProjectError, ProjectResult } from '../../common/types/storage/project';
-import type { ProjectPlace } from '../../common/types/storage/project-place';
-import { MANIFEST_ENTRY_STATE } from '../../common/constants/storage/manifest-entry-state';
-import { SCHEMA_OWNER } from '../../common/constants/storage/schema-owner';
+import type { ProjectSchemaEntry, ProjectFile } from '@/common/types/model/schema/project-file';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { MissingEntryState } from '@/common/types/storage/manifest-merge';
+import type { ProjectError, ProjectResult } from '@/common/types/storage/project';
+import type { ProjectPlace } from '@/common/types/storage/project-place';
+import { MANIFEST_ENTRY_STATE } from '@/common/constants/storage/manifest-entry-state';
+import { SCHEMA_OWNER } from '@/common/constants/storage/schema-owner';
 import { heldBySchema, namedByOwnId, schemaFileOwner } from './contracts-sweep';
 import { fail } from './result';
 import { isSchemaPath } from './schema-path';

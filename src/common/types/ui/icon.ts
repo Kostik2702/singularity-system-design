@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react';
-import type { paths } from '../../../ui/components/icon/icon';
+import type { paths } from '@/ui/components/icon/icon';
 
 export type IconName = keyof typeof paths;
 

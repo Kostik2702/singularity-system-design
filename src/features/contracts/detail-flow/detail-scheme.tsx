@@ -1,13 +1,13 @@
 import type {
   DetailArrows,
   DetailSchemeProps,
-} from '../../../common/types/features/contracts/contract-detail';
-import type { ContractRead } from '../../../common/types/model/contracts/contract-read';
-import type { SequenceLane } from '../../../common/types/ui/sequence';
-import { unmarkExactNumbers } from '../../../model/contracts';
-import { CodeBlock } from '../../../ui/components/code-block';
-import { Sequence } from '../../../ui/components/sequence';
-import { stepCaptions } from '../detail-model';
+} from '@/common/types/features/contracts/contract-detail';
+import type { ContractRead } from '@/common/types/model/contracts/contract-read';
+import type { SequenceLane } from '@/common/types/ui/sequence';
+import { unmarkExactNumbers } from '@/model/contracts';
+import { CodeBlock } from '@/ui/components/code-block';
+import { Sequence } from '@/ui/components/sequence';
+import { stepCaptions } from '@/features/contracts/detail-model';
 import { Lane } from './lane';
 import { sequenceStep } from './sequence-step';
 

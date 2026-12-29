@@ -1,24 +1,24 @@
 import { produceWithPatches, type Patch } from 'immer';
-import type { ContractCommand } from '../../common/types/editor/contract-commands';
+import type { ContractCommand } from '@/common/types/editor/contract-commands';
 import type {
   DispatchOptions,
   EditorCommand,
   LinkedCommand,
-} from '../../common/types/editor/editor-command';
-import type { ChangePatches, PartPatches } from '../../common/types/editor/history';
-import type { SchemaCommand } from '../../common/types/editor/schema-commands';
+} from '@/common/types/editor/editor-command';
+import type { ChangePatches, PartPatches } from '@/common/types/editor/history';
+import type { SchemaCommand } from '@/common/types/editor/schema-commands';
 import type {
   ChangedDocuments,
   DispatchRefused,
   DispatchResult,
-} from '../../common/types/editor/store';
-import type { EditorStoreContext } from '../../common/types/editor/store-context';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
-import type { SchemaFile } from '../../common/types/model/schema/schema';
-import { CONTRACTS_PHASE } from '../../common/constants/editor/contracts-phase';
-import { MODEL_OP_ERROR } from '../../common/constants/model/model-op-error';
-import { syncContractCounts } from '../../model/contracts/light';
-import { ModelError } from '../../model/ops';
+} from '@/common/types/editor/store';
+import type { EditorStoreContext } from '@/common/types/editor/store-context';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
+import { MODEL_OP_ERROR } from '@/common/constants/model/model-op-error';
+import { syncContractCounts } from '@/model/contracts/light';
+import { ModelError } from '@/model/ops';
 import {
   applyCommand,
   applyContractCommand,

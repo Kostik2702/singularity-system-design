@@ -1,4 +1,4 @@
-import type { SchemaFile } from '../../model/schema/schema';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
 import type { Session } from './project-session';
 
 /** One opening of a schema of the project. */

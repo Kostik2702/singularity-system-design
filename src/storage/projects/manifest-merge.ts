@@ -1,13 +1,13 @@
-import type { ProjectSchemaEntry, ProjectFile } from '../../common/types/model/schema/project-file';
-import type { ManifestChange, ManifestMerge } from '../../common/types/storage/manifest';
+import type { ProjectSchemaEntry, ProjectFile } from '@/common/types/model/schema/project-file';
+import type { ManifestChange, ManifestMerge } from '@/common/types/storage/manifest';
 import type {
   EntryMerge,
   MergedCopies,
   MissingEntryState,
-} from '../../common/types/storage/manifest-merge';
-import type { ProjectResult } from '../../common/types/storage/project';
-import type { ProjectPlace } from '../../common/types/storage/project-place';
-import { MANIFEST_ENTRY_STATE } from '../../common/constants/storage/manifest-entry-state';
+} from '@/common/types/storage/manifest-merge';
+import type { ProjectResult } from '@/common/types/storage/project';
+import type { ProjectPlace } from '@/common/types/storage/project-place';
+import { MANIFEST_ENTRY_STATE } from '@/common/constants/storage/manifest-entry-state';
 import { contractsFileOf, fileByOwnId, heldBySchema, nextFreeFile } from './contracts-sweep';
 import { missingEntry } from './manifest-lost';
 import { ok } from './result';

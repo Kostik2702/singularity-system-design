@@ -1,6 +1,6 @@
-import type { StorageAdapter } from '../../storage/adapter';
-import type { ProjectSchemaEntry } from '../../model/schema/project-file';
-import type { NOTICE_KIND } from '../../../constants/features/notice-kind';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
+import type { NOTICE_KIND } from '@/common/constants/features/notice-kind';
 import type { EditorNotice } from './screen-notices';
 import type { ProjectWriteQueue } from './project-write-queue';
 import type {

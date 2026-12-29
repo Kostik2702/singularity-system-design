@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Translate } from '../../common/types/features/contracts/translate';
-import type { QueueMessageGroup } from '../../common/types/model/contracts/queue';
+import type { Translate } from '@/common/types/features/contracts/translate';
+import type { QueueMessageGroup } from '@/common/types/model/contracts/queue';
 import { PickDialog } from './pick-dialog';
 
 afterEach(cleanup);

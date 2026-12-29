@@ -2,10 +2,10 @@
 // src/storage/adapter.ts и таблице кодов src/storage/errors.ts, а не по адаптеру Tauri.
 import { randomBytes } from 'node:crypto';
 import { promises as fs } from 'node:fs';
-import type { StorageAdapter, StorageEntry } from '../../src/common/types/storage/adapter';
-import type { StorageErrorCode } from '../../src/common/types/storage/errors';
-import { StorageError } from '../../src/storage/errors';
-import { joinPath } from '../../src/storage/adapter';
+import type { StorageAdapter, StorageEntry } from '@/common/types/storage/adapter';
+import type { StorageErrorCode } from '@/common/types/storage/errors';
+import { StorageError } from '@/storage/errors';
+import { joinPath } from '@/storage/adapter';
 
 const byName = (a: string, b: string) => {
   if (a < b) {

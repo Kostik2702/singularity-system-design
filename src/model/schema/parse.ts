@@ -6,14 +6,14 @@ import type {
   ModelWarningCode,
   ReservedKeyIssue,
   PendingKeyWalk,
-} from '../../common/types/model/schema/parse-result';
-import type { LayoutSection } from '../../common/types/model/schema/layout-section';
-import type { ProjectFile } from '../../common/types/model/schema/project-file';
-import type { SchemaFile } from '../../common/types/model/schema/schema';
-import { MODEL_ERROR } from '../../common/constants/model/model-error';
-import { EDGE_END } from '../../common/constants/model/edge-end';
-import { MODEL_WARNING } from '../../common/constants/model/model-warning';
-import { isReservedId } from '../ids';
+} from '@/common/types/model/schema/parse-result';
+import type { LayoutSection } from '@/common/types/model/schema/layout-section';
+import type { ProjectFile } from '@/common/types/model/schema/project-file';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import { MODEL_ERROR } from '@/common/constants/model/model-error';
+import { EDGE_END } from '@/common/constants/model/edge-end';
+import { MODEL_WARNING } from '@/common/constants/model/model-warning';
+import { isReservedId } from '@/model/ids';
 import { ProjectFileSchema, SchemaFileSchema } from './format';
 
 // A "__proto__" layout key with no element is dropped by z.record unreported; see RESERVED_IDS.

@@ -1,4 +1,4 @@
-import type { JsonScan } from '../../../common/types/storage/parse';
+import type { JsonScan } from '@/common/types/storage/parse';
 
 const BLANK_CHARS = ' \t\n\r';
 const CLOSER_BY_OPENER: ReadonlyMap<string, string> = new Map([

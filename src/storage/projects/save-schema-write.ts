@@ -1,7 +1,7 @@
-import type { ManifestOwnEntry } from '../../common/types/storage/manifest';
-import type { Project, ProjectResult } from '../../common/types/storage/project';
-import type { FreeSchemaFile } from '../../common/types/storage/contracts-sweep';
-import type { RetakenTarget, SaveTarget, SchemaSave } from '../../common/types/storage/save-schema';
+import type { ManifestOwnEntry } from '@/common/types/storage/manifest';
+import type { Project, ProjectResult } from '@/common/types/storage/project';
+import type { FreeSchemaFile } from '@/common/types/storage/contracts-sweep';
+import type { RetakenTarget, SaveTarget, SchemaSave } from '@/common/types/storage/save-schema';
 import { freeFileFor, removeIfOwnedBy } from './contracts-sweep';
 import { timestamp, touched, writeChangedManifest } from './manifest';
 import { ok } from './result';

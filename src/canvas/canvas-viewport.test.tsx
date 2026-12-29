@@ -1,13 +1,13 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import type { ReactFlowProps } from '@xyflow/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { CanvasApi, Viewport } from '../common/types/canvas/canvas-api';
-import { createEditorStore, EditorProvider } from '../editor';
-import { initI18n } from '../i18n';
+import type { CanvasApi, Viewport } from '@/common/types/canvas/canvas-api';
+import { createEditorStore, EditorProvider } from '@/editor';
+import { initI18n } from '@/i18n';
+import { blankSchema } from '@/model/fixtures';
 import { Canvas } from './canvas';
 import { CanvasProvider, useCanvasApi } from './canvas-api';
 import { laneAssignments, laneCacheSize } from './edge-lanes';
-import { blankSchema } from '../model/fixtures';
 import { sampleSchema } from './fixtures';
 import { stubSheetDom } from './fixtures-dom';
 

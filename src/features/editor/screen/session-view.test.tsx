@@ -1,21 +1,21 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { EditorSession } from '../../../common/types/features/editor/editor-session';
-import type { LeftColumnProps } from '../../../common/types/features/editor/left-column';
-import type { Session } from '../../../common/types/features/editor/project-session';
-import type { StatusBarProps } from '../../../common/types/features/editor/status-bar';
-import type { TopBarProps } from '../../../common/types/features/editor/top-bar';
-import type { ExportDialogProps } from '../../../common/types/features/export/export-dialog';
-import type { SchemaFile } from '../../../common/types/model/schema/schema';
-import type { Project } from '../../../common/types/storage/project';
-import type { EditorCommand } from '../../../common/types/editor/editor-command';
-import type { EditorSelection } from '../../../common/types/editor/editor-selection';
-import { createEditorStore } from '../../../editor';
-import { AppContextProvider } from '../../app-context';
-import { fakeAppContext } from '../../app-context/test-support';
-import { initI18n } from '../../../i18n';
-import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
-import { createProject, createSchema } from '../../../storage/projects';
+import type { EditorSession } from '@/common/types/features/editor/editor-session';
+import type { LeftColumnProps } from '@/common/types/features/editor/left-column';
+import type { Session } from '@/common/types/features/editor/project-session';
+import type { StatusBarProps } from '@/common/types/features/editor/status-bar';
+import type { TopBarProps } from '@/common/types/features/editor/top-bar';
+import type { ExportDialogProps } from '@/common/types/features/export/export-dialog';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { Project } from '@/common/types/storage/project';
+import type { EditorCommand } from '@/common/types/editor/editor-command';
+import type { EditorSelection } from '@/common/types/editor/editor-selection';
+import { createEditorStore } from '@/editor';
+import { AppContextProvider } from '@/features/app-context';
+import { fakeAppContext } from '@/features/app-context/test-support';
+import { initI18n } from '@/i18n';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { createProject, createSchema } from '@/storage/projects';
 import { SessionView } from './session-view';
 
 // What each part of the screen was last given, and how often it was drawn.
@@ -33,13 +33,13 @@ const seen = {
   },
 };
 
-vi.mock('../../../canvas', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../../canvas')>();
+vi.mock('@/canvas', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/canvas')>();
 
   return { ...original, Canvas: () => <div data-testid="canvas" /> };
 });
-vi.mock('../top-bar', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../top-bar')>();
+vi.mock('@/features/editor/top-bar', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/features/editor/top-bar')>();
 
   return {
     ...original,
@@ -64,8 +64,8 @@ vi.mock('./left-column', async (importOriginal) => {
     },
   };
 });
-vi.mock('../status-bar', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../status-bar')>();
+vi.mock('@/features/editor/status-bar', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/features/editor/status-bar')>();
 
   return {
     ...original,
@@ -77,8 +77,8 @@ vi.mock('../status-bar', async (importOriginal) => {
     },
   };
 });
-vi.mock('../inspector', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../inspector')>();
+vi.mock('@/features/editor/inspector', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/features/editor/inspector')>();
 
   return {
     ...original,
@@ -89,7 +89,7 @@ vi.mock('../inspector', async (importOriginal) => {
     },
   };
 });
-vi.mock('../../export', () => ({
+vi.mock('@/features/export', () => ({
   ExportDialog: (props: ExportDialogProps) => {
     seen.exportDialog++;
     seen.props.exportDialog = props;

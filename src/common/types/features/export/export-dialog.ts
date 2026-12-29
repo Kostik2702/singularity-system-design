@@ -1,10 +1,10 @@
 import type { Ref, RefObject } from 'react';
-import type { MarkdownLabels } from '../../export/export-markdown';
-import type { ContractsFile } from '../../model/contracts/contracts-file';
-import type { SchemaFile } from '../../model/schema/schema';
-import type { Project, ProjectResult } from '../../storage/project';
-import type { StorageAdapter } from '../../storage/adapter';
-import type { AppContextValue } from '../app-context/app-context';
+import type { MarkdownLabels } from '@/common/types/export/export-markdown';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { Project, ProjectResult } from '@/common/types/storage/project';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { AppContextValue } from '@/common/types/features/app-context/app-context';
 import type { ExportFormat, ExportScope, SheetRenderer } from './export-files';
 
 export interface ExportDialogProps {

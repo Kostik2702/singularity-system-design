@@ -1,4 +1,4 @@
-import type { ProjectSchemaEntry } from '../../../common/types/model/schema/project-file';
+import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
 
 export const SCHEMA_EXTENSION = '.json';
 export const CONTRACTS_SUFFIX = '.contracts.json';

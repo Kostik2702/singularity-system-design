@@ -3,11 +3,11 @@ import path from 'node:path';
 import { RuleTester } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { describe, it, vi } from 'vitest';
-import { LINKED_COMMAND } from '../src/common/constants/editor/linked-command';
-import { CONTRACTS_PHASE } from '../src/common/constants/editor/contracts-phase';
-import { HISTORY_STEP } from '../src/common/constants/editor/history-step';
-import { LOAD_STATUS } from '../src/common/constants/features/load-status';
-import { DOM_EVENT } from '../src/common/constants/shared/dom-event';
+import { LINKED_COMMAND } from '@/common/constants/editor/linked-command';
+import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
+import { HISTORY_STEP } from '@/common/constants/editor/history-step';
+import { LOAD_STATUS } from '@/common/constants/features/load-status';
+import { DOM_EVENT } from '@/common/constants/shared/dom-event';
 import rule from './no-literal-of-constant.js';
 
 RuleTester.describe = describe;
@@ -351,6 +351,23 @@ node.addEventListener('keydown', () => sibling());`),
 import { sibling } from './sibling';
 declare const node: { addEventListener(type: string, on: () => void): void };
 node.addEventListener(DOM_EVENT.keydown, () => sibling());`,
+      errors: [USE],
+    },
+    // from another folder the new import starts at the root and stands with those from common/
+    {
+      ...inFile(
+        `import { LOAD_STATUS } from '@/common/constants/features/load-status';
+import { sibling } from './sibling';
+declare const node: { addEventListener(type: string, on: () => void): void };
+node.addEventListener('keydown', () => sibling(LOAD_STATUS));`,
+        {},
+        'src/app/App.tsx',
+      ),
+      output: `import { LOAD_STATUS } from '@/common/constants/features/load-status';
+import { DOM_EVENT } from '@/common/constants/shared/dom-event';
+import { sibling } from './sibling';
+declare const node: { addEventListener(type: string, on: () => void): void };
+node.addEventListener(DOM_EVENT.keydown, () => sibling(LOAD_STATUS));`,
       errors: [USE],
     },
     // a word named by hand

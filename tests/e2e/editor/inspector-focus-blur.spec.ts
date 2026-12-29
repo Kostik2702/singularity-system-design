@@ -1,8 +1,14 @@
 // SSD-431 (проверка): поле инспектора, оставшееся в фокусе при открытии окна, теряет фокус; ввод в модели
 // один раз (один шаг истории); после закрытия окна ввод работает; Ctrl/Cmd+Z под окном не меняет модель.
 import { expect, test, type Page } from '@playwright/test';
+import {
+  addSelectedNode,
+  nodeByName,
+  recordDialogs,
+  startPersistent,
+  tid,
+} from '@tests/e2e/save/support';
 import { blank } from './support';
-import { addSelectedNode, nodeByName, recordDialogs, startPersistent, tid } from '../save/support';
 
 test.use({ locale: 'en-US' });
 test.beforeEach(({ page }) => {

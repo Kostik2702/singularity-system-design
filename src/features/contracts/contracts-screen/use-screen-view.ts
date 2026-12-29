@@ -6,16 +6,16 @@ import type {
   ContractsScreenView,
   ContractsScreenViewInput,
   ContractsShown,
-} from '../../../common/types/features/contracts/contracts-screen';
+} from '@/common/types/features/contracts/contracts-screen';
 import type {
   ContractDetailModel,
   ContractListModel,
-} from '../../../common/types/features/contracts/rows';
-import type { ContractsPhaseKind } from '../../../common/types/features/contracts/slice';
-import { CONTRACTS_PHASE } from '../../../common/constants/editor/contracts-phase';
-import { CONTRACTS_LEVEL } from '../../../common/constants/features/contracts-level';
-import { buildDetailModel, buildListModel } from '../rows';
-import { selectionKey } from '../slice';
+} from '@/common/types/features/contracts/rows';
+import type { ContractsPhaseKind } from '@/common/types/features/contracts/slice';
+import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
+import { CONTRACTS_LEVEL } from '@/common/constants/features/contracts-level';
+import { buildDetailModel, buildListModel } from '@/features/contracts/rows';
+import { selectionKey } from '@/features/contracts/slice';
 
 export function listNav(selectedKey: string): ContractsNav {
   return { key: selectedKey, level: CONTRACTS_LEVEL.list, rowKey: null, editing: false };

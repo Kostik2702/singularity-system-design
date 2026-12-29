@@ -1,4 +1,4 @@
-import type { Project, ProjectError } from '../../storage/project';
+import type { Project, ProjectError } from '@/common/types/storage/project';
 
 export interface CreateProjectDialogProps {
   /** Names of the projects that were read; a name equal to one of them (`nameKey`) gets a warning. */

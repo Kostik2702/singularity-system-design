@@ -1,8 +1,8 @@
-import type { ContractFormKey } from '../../common/types/model/contracts/contract';
-import { EDGE_TYPE } from '../../common/constants/model/edge-type';
-import { HTTP_METHOD } from '../../common/constants/model/http-method';
-import { GRPC_CALL } from '../../common/constants/model/grpc-call';
-import { DATA_OPERATION } from '../../common/constants/model/data-operation';
+import type { ContractFormKey } from '@/common/types/model/contracts/contract';
+import { EDGE_TYPE } from '@/common/constants/model/edge-type';
+import { HTTP_METHOD } from '@/common/constants/model/http-method';
+import { GRPC_CALL } from '@/common/constants/model/grpc-call';
+import { DATA_OPERATION } from '@/common/constants/model/data-operation';
 
 export const CONTRACT_FORM_KEYS: readonly ContractFormKey[] = [
   EDGE_TYPE.http,

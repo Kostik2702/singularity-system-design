@@ -1,14 +1,14 @@
-import { CONTRACT_COMMAND } from '../../common/constants/editor/contract-command';
-import type { EditActionsContext } from '../../common/types/features/contracts/edit-actions';
-import type { SliceEdge } from '../../common/types/features/contracts/slice';
-import type { EdgeContractRef } from '../../common/types/model/contracts/contract';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
-import type { QueueMessageGroup } from '../../common/types/model/contracts/queue';
-import { MESSAGE_DIRECTION } from '../../common/constants/model/message-direction';
-import { CONTRACTS_PHASE } from '../../common/constants/editor/contracts-phase';
-import { ID_PREFIX, formOfEdgeType, newId } from '../../model';
-import { contractsOf, queueMessages, queueRole } from '../../model/contracts';
-import { CONTRACT_FORMS, readEdgeContracts } from '../../model/contracts/forms';
+import { CONTRACT_COMMAND } from '@/common/constants/editor/contract-command';
+import type { EditActionsContext } from '@/common/types/features/contracts/edit-actions';
+import type { SliceEdge } from '@/common/types/features/contracts/slice';
+import type { EdgeContractRef } from '@/common/types/model/contracts/contract';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { QueueMessageGroup } from '@/common/types/model/contracts/queue';
+import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
+import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
+import { ID_PREFIX, formOfEdgeType, newId } from '@/model';
+import { contractsOf, queueMessages, queueRole } from '@/model/contracts';
+import { CONTRACT_FORMS, readEdgeContracts } from '@/model/contracts/forms';
 import { isDuplicateIdRead } from './rows';
 import { dispatchOrAnnounce, runCounting, undoAction } from './run-command';
 

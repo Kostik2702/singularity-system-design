@@ -4,8 +4,8 @@
 // снимка, место и размер наконечника - из его размеров на странице, поэтому шрифт системы на них не влияет.
 // Режим эмулирует Chromium. `screenshot({ fullPage: true })` эмуляцию сбрасывает, поэтому снимается только область.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { item, openGallery } from '../design-system/support';
-import { tid } from '../editor/support';
+import { item, openGallery } from '@tests/e2e/design-system/support';
+import { tid } from '@tests/e2e/editor/support';
 import { clickEdge, enterContracts, http, openWorld, setTheme, type World } from './support/world';
 
 const SCALE = 4;

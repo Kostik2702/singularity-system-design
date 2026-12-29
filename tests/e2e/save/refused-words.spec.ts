@@ -4,7 +4,7 @@
 // в нём окно закрывают. Все строки сценариев - tests/editor/stale-project/refused-words.test.tsx. Тексты набраны руками
 // из тикета (G-1) и docs/contracts/ux.md.
 import { expect, test, type Page } from '@playwright/test';
-import { clickEdge, enterContracts } from '../contracts/support/world';
+import { clickEdge, enterContracts } from '@tests/e2e/contracts/support/world';
 import {
   APP_URL,
   buildPage,
@@ -14,7 +14,7 @@ import {
   putOnDisk,
   requestClose,
   serveBuilt,
-} from '../platform/support';
+} from '@tests/e2e/platform/support';
 import { alerts, expectState, saveButton, schemaItem, tid } from './support';
 
 const ROOT = '/home/user/Documents/singularity-system-design';

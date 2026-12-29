@@ -27,9 +27,9 @@ async function freshModules() {
   vi.resetModules();
   // registered again for every fresh page: a factory that already ran is not run a second time
   // otherwise, and the load counters would depend on which test came before
-  vi.doMock('../storage/adapters/tauri', async () => {
+  vi.doMock('@/storage/adapters/tauri', async () => {
     probe.tauriModuleLoaded += 1;
-    const { MemoryStorage } = await import('../storage/adapters/memory/memory-storage');
+    const { MemoryStorage } = await import('@/storage/adapters/memory/memory-storage');
 
     return { createTauriStorage: () => new MemoryStorage() };
   });
@@ -47,7 +47,7 @@ async function freshModules() {
     };
   });
   const [{ MemoryStorage }, { loadPlatform, pickDirectory }] = await Promise.all([
-    import('../storage/adapters/memory/memory-storage'),
+    import('@/storage/adapters/memory/memory-storage'),
     import('./platform'),
   ]);
 

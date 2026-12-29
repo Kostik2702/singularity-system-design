@@ -2,16 +2,16 @@ import type {
   SchemaChangeKind,
   SessionContext,
   SupersedeOptions,
-} from '../../../common/types/features/editor/session-context';
+} from '@/common/types/features/editor/session-context';
 import type {
   AttemptOptions,
   OperationPress,
   OperationRun,
-} from '../../../common/types/features/editor/session-operation';
-import type { SchemaOperationResult } from '../../../common/types/features/editor/project-session';
-import type { ProjectError } from '../../../common/types/storage/project';
-import { NOTICE_KIND } from '../../../common/constants/features/notice-kind';
-import { ProjectOpError } from '../screen/errors';
+} from '@/common/types/features/editor/session-operation';
+import type { SchemaOperationResult } from '@/common/types/features/editor/project-session';
+import type { ProjectError } from '@/common/types/storage/project';
+import { NOTICE_KIND } from '@/common/constants/features/notice-kind';
+import { ProjectOpError } from '@/features/editor/screen/errors';
 import { arrive, callOff } from './awaited-schema';
 import { hand } from './later-nodes';
 import { isHeldOnSheet, pointer, pointerReleased } from './pointer';

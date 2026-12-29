@@ -1,19 +1,19 @@
-import type { SchemaFile } from '../../common/types/model/schema/schema';
-import type { StorageAdapter } from '../../common/types/storage/adapter';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
 import type {
   NewSchemaFile,
   SchemaCreation,
   SchemasOnDisk,
-} from '../../common/types/storage/create-schema';
+} from '@/common/types/storage/create-schema';
 import type {
   ClockOptions,
   CreatedSchema,
   Project,
   ProjectResult,
   ProjectSuccess,
-} from '../../common/types/storage/project';
-import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
-import { ID_PREFIX, emptySchema, newId } from '../../model';
+} from '@/common/types/storage/project';
+import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
+import { ID_PREFIX, emptySchema, newId } from '@/model';
 import { freeSchemaStem, removeIfOwnedBy, SCHEMA_EXTENSION } from './contracts-sweep';
 import {
   manifestPath,

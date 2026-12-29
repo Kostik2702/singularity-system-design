@@ -3,12 +3,12 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it } from 'vitest';
-import { readContract } from '../../../src/model/contracts/forms';
-import { createProjectSession } from '../../../src/features/editor/screen/project-session';
-import { mount } from '../../../src/features/contracts/test-support';
-import { openProject } from '../../../src/storage/projects';
-import { unwrap } from '../../../src/storage/testing/results';
-import { docOf, settleAll, world, type World } from '../session-contracts/support';
+import { readContract } from '@/model/contracts/forms';
+import { createProjectSession } from '@/features/editor/screen/project-session';
+import { mount } from '@/features/contracts/test-support';
+import { openProject } from '@/storage/projects';
+import { unwrap } from '@/storage/testing/results';
+import { docOf, settleAll, world, type World } from '@tests/editor/session-contracts/support';
 
 type Raw = Record<string, unknown>;
 type Open = ReturnType<World['open']>;

@@ -1,7 +1,7 @@
 import { act, cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
-import { http, mount, newStore, webApi } from '../test-support';
+import { http, mount, newStore, webApi } from '@/features/contracts/test-support';
 
 afterEach(cleanup);
 

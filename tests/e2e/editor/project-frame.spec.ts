@@ -9,7 +9,7 @@ import {
   row,
   settingsDialog,
   tid,
-} from '../projects/support';
+} from '@tests/e2e/projects/support';
 
 // UX-07 (SSD-347), проверка SSD-376: каркас экрана проекта. Ожидания — из критериев 1–7 спеки
 // docs/ux-review/2026-12-12-ux-epic.md, раздел UX-07; тексты — локаль en (язык по умолчанию стенда).

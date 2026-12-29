@@ -1,9 +1,9 @@
-import type { UnreadContractRecord } from '../../common/types/features/contracts/rows';
-import type { SliceEdge } from '../../common/types/features/contracts/slice';
-import type { ContractRead } from '../../common/types/model/contracts/contract-read';
-import { CONTRACT_READ_ERROR } from '../../common/constants/model/contract-read-error';
-import { duplicateMessageIds, emptyContractsFile } from '../../model/contracts';
-import { readEdgeContracts } from '../../model/contracts/forms';
+import type { UnreadContractRecord } from '@/common/types/features/contracts/rows';
+import type { SliceEdge } from '@/common/types/features/contracts/slice';
+import type { ContractRead } from '@/common/types/model/contracts/contract-read';
+import { CONTRACT_READ_ERROR } from '@/common/constants/model/contract-read-error';
+import { duplicateMessageIds, emptyContractsFile } from '@/model/contracts';
+import { readEdgeContracts } from '@/model/contracts/forms';
 
 const readCache = new WeakMap<readonly unknown[], readonly ContractRead[]>();
 

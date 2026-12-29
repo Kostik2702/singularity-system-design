@@ -1,8 +1,8 @@
 import { act, cleanup, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { EditorStore } from '../common/types/editor/store';
-import { createEditorStore } from '../editor';
-import { initI18n } from '../i18n';
+import type { EditorStore } from '@/common/types/editor/store';
+import { createEditorStore } from '@/editor';
+import { initI18n } from '@/i18n';
 import { bigSchema } from './fixtures';
 import { mountSheet, stubSheetDom } from './fixtures-dom';
 
@@ -11,8 +11,8 @@ import { mountSheet, stubSheetDom } from './fixtures-dom';
 // `EdgeLabel` per edge.
 const drawn = { nodes: 0, lines: 0, edges: 0 };
 
-vi.mock('../ui/components/icon/icon', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../ui/components/icon/icon')>();
+vi.mock('@/ui/components/icon/icon', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/ui/components/icon/icon')>();
 
   return {
     ...original,

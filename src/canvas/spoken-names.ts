@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
-import type { SpokenNames } from '../common/types/canvas/spoken-names';
-import type { SchemaEdge } from '../common/types/model/schema/schema';
-import { i18n } from '../i18n';
+import type { SpokenNames } from '@/common/types/canvas/spoken-names';
+import type { SchemaEdge } from '@/common/types/model/schema/schema';
+import { i18n } from '@/i18n';
 import { ownName } from './edge-style';
 
 /** The spoken names in the language of `t`. */

@@ -1,4 +1,4 @@
-import type { HistoryButtonState } from '../../../common/types/features/editor/top-bar';
+import type { HistoryButtonState } from '@/common/types/features/editor/top-bar';
 
 /**
  * What the undo or the redo button gets from the state of the history. Off for any reason (no step, a hint of

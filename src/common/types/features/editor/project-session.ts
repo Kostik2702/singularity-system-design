@@ -1,15 +1,15 @@
-import type { Point } from '../../canvas/point';
-import type { Persistence } from '../../editor/persistence';
-import type { EditorStore } from '../../editor/store';
-import type { StorageAdapter } from '../../storage/adapter';
-import type { ProjectError, Project } from '../../storage/project';
-import type { UnsavedWork } from '../app-context/app-context';
+import type { Point } from '@/common/types/canvas/point';
+import type { Persistence } from '@/common/types/editor/persistence';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { ProjectError, Project } from '@/common/types/storage/project';
+import type { UnsavedWork } from '@/common/types/features/app-context/app-context';
+import type { DRAFT_FLUSH_REQUEST } from '@/common/constants/features/draft-flush-request';
+import type { ValueOf } from '@/common/types/shared/value-of';
+import type { LEAVE_ANSWER } from '@/common/constants/features/leave-answer';
+import type { NOTICE_KIND } from '@/common/constants/features/notice-kind';
 import type { OpeningRemoval, EditorNotice } from './screen-notices';
 import type { SessionContracts } from './session-contracts';
-import type { DRAFT_FLUSH_REQUEST } from '../../../constants/features/draft-flush-request';
-import type { ValueOf } from '../../shared/value-of';
-import type { LEAVE_ANSWER } from '../../../constants/features/leave-answer';
-import type { NOTICE_KIND } from '../../../constants/features/notice-kind';
 
 /** One open schema: its own editor state (and so its own history) and its own saving. */
 export interface Session {

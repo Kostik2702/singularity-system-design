@@ -2,8 +2,8 @@
 // выбор языка в «Настройках». Ожидаемые строки читаются из файлов переводов на диске, а не из загрузчика.
 import { readFileSync } from 'node:fs';
 import { expect, type Locator, type Page } from '@playwright/test';
-import { EDGE_LABEL, NODE_LABEL, tid } from '../editor/support';
-import { langBox, settingsDialog } from '../projects/support';
+import { EDGE_LABEL, NODE_LABEL, tid } from '@tests/e2e/editor/support';
+import { langBox, settingsDialog } from '@tests/e2e/projects/support';
 
 export type Lang = 'en' | 'ru' | 'uk';
 const LANGS: Lang[] = ['en', 'ru', 'uk'];

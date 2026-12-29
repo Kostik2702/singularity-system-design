@@ -1,13 +1,13 @@
-import type { ValueOf } from '../shared/value-of';
-import type { StorageAdapter } from './adapter';
-import type { SETTINGS_WARNING } from '../../constants/storage/settings-warning';
-import type { SETTINGS_READ_STATUS } from '../../constants/storage/settings-read-status';
+import type { ValueOf } from '@/common/types/shared/value-of';
+import type { SETTINGS_WARNING } from '@/common/constants/storage/settings-warning';
+import type { SETTINGS_READ_STATUS } from '@/common/constants/storage/settings-read-status';
 import type {
   LANGUAGE_VALUES,
   THEME_VALUES,
   SETTINGS_FORMAT_VERSION,
   KNOWN_KEYS,
-} from '../../../storage/settings/settings';
+} from '@/storage/settings/settings';
+import type { StorageAdapter } from './adapter';
 
 export type SettingsLanguage = (typeof LANGUAGE_VALUES)[number];
 

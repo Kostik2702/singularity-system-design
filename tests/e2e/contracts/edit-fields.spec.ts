@@ -1,9 +1,9 @@
 // SSD-478 CT-T5 (второй заход), группа «правка, поля и формы»: S-04.3, S-04.5, S-04.8, S-05.*, S-06…S-11 (глубже одного поля).
 // Результат читается из файла контрактов в хранилище (автосохранение) и из DOM по ролям и именам.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { tid } from '../editor/support';
-import { asText, writtenFiles } from '../export/support';
-import { exportVia } from '../../fixtures/contracts/states';
+import { tid } from '@tests/e2e/editor/support';
+import { asText, writtenFiles } from '@tests/e2e/export/support';
+import { exportVia } from '@tests/fixtures/contracts/states';
 import {
   AUTH_WORLD,
   TYPES_WORLD,

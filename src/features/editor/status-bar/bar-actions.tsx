@@ -1,7 +1,7 @@
-import type { StatusBarContent } from '../../../common/types/features/editor/status-bar';
-import { useTranslation } from '../../../i18n';
-import { Button } from '../../../ui/components/button';
-import { IconButton } from '../../../ui/components/icon-button';
+import type { StatusBarContent } from '@/common/types/features/editor/status-bar';
+import { useTranslation } from '@/i18n';
+import { Button } from '@/ui/components/button';
+import { IconButton } from '@/ui/components/icon-button';
 
 const ZOOM_BUTTON_SIZE_PX = 24;
 

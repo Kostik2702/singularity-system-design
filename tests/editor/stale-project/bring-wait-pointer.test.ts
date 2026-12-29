@@ -2,7 +2,7 @@
 // Whatever comes first, Y opens once nothing is written and nothing is pressed; the wait itself writes nothing. A creation
 // does the same: the new schema does not take the place of the button that is down (G-27 of SSD-924).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { StorageError } from '../../../src/storage/errors';
+import { StorageError } from '@/storage/errors';
 import { XC, X, Z as Y, lose, room } from './loss';
 import type { Stage } from './loss';
 import { park } from './move';

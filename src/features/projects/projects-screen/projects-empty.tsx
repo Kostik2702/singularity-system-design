@@ -1,6 +1,6 @@
-import type { ProjectsEmptyProps } from '../../../common/types/features/projects/projects-screen';
-import { useTranslation } from '../../../i18n';
-import { CreateProjectButton } from '../create-project-dialog';
+import type { ProjectsEmptyProps } from '@/common/types/features/projects/projects-screen';
+import { useTranslation } from '@/i18n';
+import { CreateProjectButton } from '@/features/projects/create-project-dialog';
 
 export function ProjectsEmpty({ openedBy, onOpen }: ProjectsEmptyProps) {
   const { t } = useTranslation();

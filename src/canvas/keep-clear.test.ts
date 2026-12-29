@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { SheetRect } from '../common/types/canvas/geometry';
-import type { Point } from '../common/types/canvas/point';
+import type { SheetRect } from '@/common/types/canvas/geometry';
+import type { Point } from '@/common/types/canvas/point';
 import { nodeCornerAt } from './geometry';
 import { keepClear, placeClear } from './keep-clear';
 import { NODE_HEIGHT, NODE_WIDTH, NOTE_HEIGHT, SNAP_STEP } from './metrics';

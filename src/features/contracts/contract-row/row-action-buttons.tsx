@@ -1,5 +1,5 @@
-import type { RowActionButtonsProps } from '../../../common/types/features/contracts/contract-row';
-import { IconButton } from '../../../ui/components/icon-button';
+import type { RowActionButtonsProps } from '@/common/types/features/contracts/contract-row';
+import { IconButton } from '@/ui/components/icon-button';
 
 const ACTION_BUTTON_SIZE_PX = 24;
 

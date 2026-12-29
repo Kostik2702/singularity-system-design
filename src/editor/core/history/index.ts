@@ -1,5 +1,5 @@
-import type { History, HistoryOptions, HistoryState } from '../../../common/types/editor/history';
-import { DOC_PART } from '../../../common/constants/model/doc-part';
+import type { History, HistoryOptions, HistoryState } from '@/common/types/editor/history';
+import { DOC_PART } from '@/common/constants/model/doc-part';
 import { recordChange } from './record';
 import {
   countSteps,

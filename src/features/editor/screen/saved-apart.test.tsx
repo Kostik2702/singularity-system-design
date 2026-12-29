@@ -1,21 +1,21 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { EditorSession } from '../../../common/types/features/editor/editor-session';
-import { useEditor } from '../../../editor';
-import { initI18n } from '../../../i18n';
-import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
-import { createProject, createSchema } from '../../../storage/projects';
-import { DEFAULT_SETTINGS } from '../../../storage/settings';
-import { unwrap } from '../../../storage/testing/results';
-import { AppContextProvider } from '../../app-context';
-import { fakeAppContext } from '../../app-context/test-support';
+import type { EditorSession } from '@/common/types/features/editor/editor-session';
+import { useEditor } from '@/editor';
+import { initI18n } from '@/i18n';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { createProject, createSchema } from '@/storage/projects';
+import { DEFAULT_SETTINGS } from '@/storage/settings';
+import { unwrap } from '@/storage/testing/results';
+import { AppContextProvider } from '@/features/app-context';
+import { fakeAppContext } from '@/features/app-context/test-support';
 import { EditorScreen } from './editor-screen';
 import { SavedApartWindow } from './saved-apart';
 
 // jsdom has no layout engine for React Flow; the stub has one button that edits the sheet
-vi.mock('../../../canvas', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../../canvas')>();
+vi.mock('@/canvas', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/canvas')>();
 
   function Canvas() {
     const dispatch = useEditor((state) => state.dispatch);

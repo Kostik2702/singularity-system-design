@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
-import { DOC_PART } from '../../../../common/constants/model/doc-part';
-import type { ContractsPaneProps } from '../../../../common/types/features/editor/session-view';
-import { ViewBoundary } from '../view-boundary';
+import { DOC_PART } from '@/common/constants/model/doc-part';
+import type { ContractsPaneProps } from '@/common/types/features/editor/session-view';
+import { ViewBoundary } from '@/features/editor/screen/view-boundary';
 import { ContractsBranch } from './lazy-contracts-branch';
 
 export function ContractsPane(props: ContractsPaneProps) {

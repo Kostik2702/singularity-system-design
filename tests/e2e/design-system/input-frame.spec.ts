@@ -3,7 +3,7 @@
 // линий - значения токенов до правки (OLD), размеры и места - запись на ea23468, числа выключателя - из S-5.
 // SSD-911: «Обяз.» в правке ниже на 8 px (середина первой строки). SSD-923: описание поля с SSD-816 - textarea.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { tid } from '../editor/support';
+import { tid } from '@tests/e2e/editor/support';
 import {
   CONTROLS,
   OLD,

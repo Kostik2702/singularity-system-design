@@ -1,14 +1,11 @@
-import type { DetailArrows } from '../../../common/types/features/contracts/contract-detail';
-import type {
-  StepCaption,
-  StepCaptions,
-} from '../../../common/types/features/contracts/detail-model';
-import type { ContractRowStep } from '../../../common/types/features/contracts/rows';
-import type { Translate } from '../../../common/types/features/contracts/translate';
-import type { SequenceStep } from '../../../common/types/ui/sequence';
-import { FLOW_STEP_KEY } from '../../../common/constants/features/flow-step-key';
-import { OutcomeTags, stepLabel } from '../contract-row';
-import { requireAt } from '../require-at';
+import type { DetailArrows } from '@/common/types/features/contracts/contract-detail';
+import type { StepCaption, StepCaptions } from '@/common/types/features/contracts/detail-model';
+import type { ContractRowStep } from '@/common/types/features/contracts/rows';
+import type { Translate } from '@/common/types/features/contracts/translate';
+import type { SequenceStep } from '@/common/types/ui/sequence';
+import { FLOW_STEP_KEY } from '@/common/constants/features/flow-step-key';
+import { OutcomeTags, stepLabel } from '@/features/contracts/contract-row';
+import { requireAt } from '@/features/contracts/require-at';
 
 export function sequenceStep(
   { lanes, captions, t }: DetailArrows,

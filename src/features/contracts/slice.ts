@@ -1,5 +1,5 @@
 import { useMemo, useSyncExternalStore } from 'react';
-import type { ContractsBlock, ContractsPhase, EditorStore } from '../../common/types/editor/store';
+import type { ContractsBlock, ContractsPhase, EditorStore } from '@/common/types/editor/store';
 import type {
   EdgeEndInfo,
   ContractsSlice,
@@ -7,18 +7,14 @@ import type {
   SliceQueue,
   ContractsPhaseKind,
   ContractsSliceCache,
-} from '../../common/types/features/contracts/slice';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
-import type {
-  QueueCopy,
-  QueueKey,
-  QueueMessageGroup,
-} from '../../common/types/model/contracts/queue';
-import type { ContractSelection, SchemaGraph } from '../../common/types/model/contracts/selection';
-import { EDGE_END } from '../../common/constants/model/edge-end';
-import { CONTRACTS_PHASE } from '../../common/constants/editor/contracts-phase';
-import { CONTRACT_ENTRY_KIND } from '../../common/constants/model/contract-entry-kind';
-import { contractsOf, queueEndOf, queueMessages } from '../../model/contracts';
+} from '@/common/types/features/contracts/slice';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { QueueCopy, QueueKey, QueueMessageGroup } from '@/common/types/model/contracts/queue';
+import type { ContractSelection, SchemaGraph } from '@/common/types/model/contracts/selection';
+import { EDGE_END } from '@/common/constants/model/edge-end';
+import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
+import { CONTRACT_ENTRY_KIND } from '@/common/constants/model/contract-entry-kind';
+import { contractsOf, queueEndOf, queueMessages } from '@/model/contracts';
 
 export const selectionKey = (selection: ContractSelection): string => JSON.stringify(selection);
 

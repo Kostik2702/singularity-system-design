@@ -3,9 +3,12 @@ import type {
   MessageDirection,
   ContractFormKey,
   ContractErrorEntry,
-} from '../../model/contracts/contract';
-import type { ContractFlowTone, ContractOfForm } from '../../model/contracts/contract-form';
-import type { DETAIL_ITEM_KIND } from '../../../constants/features/detail-item-kind';
+} from '@/common/types/model/contracts/contract';
+import type {
+  ContractFlowTone,
+  ContractOfForm,
+} from '@/common/types/model/contracts/contract-form';
+import type { DETAIL_ITEM_KIND } from '@/common/constants/features/detail-item-kind';
 
 /** Часть детали как данные: порядок и состав разделов формы; без `switch` по форме - таблица `BUILDERS`. */
 export type DetailItem =

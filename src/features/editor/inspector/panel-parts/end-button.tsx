@@ -1,7 +1,7 @@
-import type { EdgeEndButtonProps } from '../../../../common/types/features/editor/panel-parts';
-import { getNodeType } from '../../../../model/registry';
-import { Icon } from '../../../../ui/components/icon';
-import { ListItem } from '../../../../ui/components/list-item';
+import type { EdgeEndButtonProps } from '@/common/types/features/editor/panel-parts';
+import { getNodeType } from '@/model/registry';
+import { Icon } from '@/ui/components/icon';
+import { ListItem } from '@/ui/components/list-item';
 
 export function EndButton({ label, testId, schema, nodeId, onSelect }: EdgeEndButtonProps) {
   const node = schema.nodes.find((candidate) => candidate.id === nodeId);

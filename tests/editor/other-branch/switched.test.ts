@@ -2,7 +2,7 @@
 // SSD-804 (tester), S-20: the branch is changed under the open window. F with unsaved edits of the schema and of its
 // contracts moves to a free name; the contracts of others on its way stay whole, at their place or in a copy.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createProjectSession } from '../../../src/features/editor/screen/project-session';
+import { createProjectSession } from '@/features/editor/screen/project-session';
 import {
   F,
   FILE_F,
@@ -17,8 +17,8 @@ import {
   putBytes,
   shop,
   theirs,
-} from '../../storage/other-branch/support';
-import { schemaOf, text } from '../../storage/stale-project/support';
+} from '@tests/storage/other-branch/support';
+import { schemaOf, text } from '@tests/storage/stale-project/support';
 
 afterEach(cleanup);
 const until = (check: () => void | Promise<void>) =>

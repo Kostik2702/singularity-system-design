@@ -5,7 +5,7 @@ import {
   recordDialogs,
   reloadAndReopen,
   setAutosave,
-} from '../save/support';
+} from '@tests/e2e/save/support';
 import {
   blank,
   connect,

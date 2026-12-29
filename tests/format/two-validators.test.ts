@@ -3,7 +3,7 @@
 // обе проверки» (docs/test-plan.md §5; §3 п.3). Два способа независимы: разбор приложения
 // (src/storage/serialization) и Ajv по schema/*.schema.json.
 import { describe, expect, it } from 'vitest';
-import { serializeProject, serializeSchema } from '../../src/storage/serialization';
+import { serializeProject, serializeSchema } from '@/storage/serialization';
 import {
   BAD_APP_ONLY,
   BAD_BOTH,

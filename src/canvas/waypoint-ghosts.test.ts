@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { EdgeLabelBox } from '../common/types/canvas/waypoint-ghosts';
+import type { EdgeLabelBox } from '@/common/types/canvas/waypoint-ghosts';
 import { HANDLE_SIZE, SNAP_STEP } from './metrics';
 import { ghostPositions } from './waypoint-ghosts';
 

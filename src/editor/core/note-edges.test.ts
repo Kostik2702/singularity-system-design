@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { EditorStore } from '../../common/types/editor/store';
-import type { SchemaFile } from '../../common/types/model/schema/schema';
-import type { EditorCommand } from '../../common/types/editor/editor-command';
-import { blankSchema } from '../../model/fixtures';
-import { serializeSchema } from '../../storage/serialization';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { EditorCommand } from '@/common/types/editor/editor-command';
+import { blankSchema } from '@/model/fixtures';
+import { serializeSchema } from '@/storage/serialization';
 import { MERGE_WINDOW_MS, createEditorStore } from './store';
 
 /** `s` has an edge in, one out and a loop; `t` keeps its own edge. */

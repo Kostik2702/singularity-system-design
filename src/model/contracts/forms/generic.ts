@@ -1,9 +1,9 @@
 import * as z from 'zod/mini';
-import type { GenericContract } from '../../../common/types/model/contracts/contract';
-import type { ContractFormDef } from '../../../common/types/model/contracts/contract-form';
-import { EDGE_TYPE } from '../../../common/constants/model/edge-type';
-import { MESSAGE_DIRECTION } from '../../../common/constants/model/message-direction';
-import { CONTRACT_FLOW_TONE } from '../../../common/constants/model/contract-flow-tone';
+import type { GenericContract } from '@/common/types/model/contracts/contract';
+import type { ContractFormDef } from '@/common/types/model/contracts/contract-form';
+import { EDGE_TYPE } from '@/common/constants/model/edge-type';
+import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
+import { CONTRACT_FLOW_TONE } from '@/common/constants/model/contract-flow-tone';
 import { CodeItemSchema, commonShape, OptionalText, OptionalFields } from './parts';
 import {
   blocksWarnings,

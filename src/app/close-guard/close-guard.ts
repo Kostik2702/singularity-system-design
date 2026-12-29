@@ -2,11 +2,11 @@ import type {
   CloseGuardContext,
   CloseGuardOptions,
   CloseGuard,
-} from '../../common/types/app/close-guard';
-import type { CloseRequest } from '../../common/types/app/platform';
-import type { UnsavedWork } from '../../common/types/features/app-context/app-context';
-import { CLOSE_QUESTION } from '../../common/constants/app/close-question';
-import { CLOSE_ANSWER } from '../../common/constants/app/close-answer';
+} from '@/common/types/app/close-guard';
+import type { CloseRequest } from '@/common/types/app/platform';
+import type { UnsavedWork } from '@/common/types/features/app-context/app-context';
+import { CLOSE_QUESTION } from '@/common/constants/app/close-question';
+import { CLOSE_ANSWER } from '@/common/constants/app/close-answer';
 import {
   CLOSED,
   ask,
@@ -15,10 +15,10 @@ import {
   questionState,
   setState,
   takeAnswer,
-} from '../close-question';
+} from '@/app/close-question';
 import { askAboutUnsaved, freezeForClose } from './departure';
 
-export { CLOSE_WAIT_LIMIT_MS } from '../close-question';
+export { CLOSE_WAIT_LIMIT_MS } from '@/app/close-question';
 
 /** The decision logic of closing the window; no React, no Tauri. */
 export function createCloseGuard(options: CloseGuardOptions): CloseGuard {

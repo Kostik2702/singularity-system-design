@@ -7,7 +7,7 @@ import {
   parseSchemaFile,
   serializeProject,
   serializeSchema,
-} from '../../src/storage/serialization';
+} from '@/storage/serialization';
 import {
   at,
   GOOD_PROJECTS,

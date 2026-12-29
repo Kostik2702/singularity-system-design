@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { SchemaFile } from '../../common/types/model/schema/schema';
-import type { StorageAdapter } from '../../common/types/storage/adapter';
-import type { Project } from '../../common/types/storage/project';
-import { emptySchema } from '../../model';
-import { MemoryStorage } from '../adapters/memory/memory-storage';
-import { StorageError } from '../errors';
-import { ScriptedStorage } from '../testing/scripted-storage';
-import { unwrap } from '../testing/results';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { Project } from '@/common/types/storage/project';
+import { emptySchema } from '@/model';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { StorageError } from '@/storage/errors';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { unwrap } from '@/storage/testing/results';
 import {
   createProject,
   createSchema,

@@ -8,9 +8,21 @@ import {
   fileText,
   openWorld,
   QUEUE_WORLD,
-} from '../contracts/support/world';
-import { APP_URL, buildPage, fakeTauri, requestClose, serveBuilt } from '../platform/support';
-import { createSchema, expectState, FIRST_SCHEMA, schemaItem, setAutosave } from '../save/support';
+} from '@tests/e2e/contracts/support/world';
+import {
+  APP_URL,
+  buildPage,
+  fakeTauri,
+  requestClose,
+  serveBuilt,
+} from '@tests/e2e/platform/support';
+import {
+  createSchema,
+  expectState,
+  FIRST_SCHEMA,
+  schemaItem,
+  setAutosave,
+} from '@tests/e2e/save/support';
 import {
   chooseLanguage,
   closeSettings,

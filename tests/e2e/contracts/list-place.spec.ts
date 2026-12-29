@@ -3,7 +3,7 @@
 // Место строки - верх её прямоугольника от верха области прокрутки: число прокрутки не годится, высота невиденных
 // строк приблизительная (G-1). Подсказки и образец (S-6…S-8): tests/features/contracts-read и contracts-edit.
 import { expect, test, type Page } from '@playwright/test';
-import { tid } from '../editor/support';
+import { tid } from '@tests/e2e/editor/support';
 import {
   AUTH_WORLD,
   clickEdge,

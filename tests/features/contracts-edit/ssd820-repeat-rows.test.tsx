@@ -7,25 +7,19 @@ import userEvent from '@testing-library/user-event';
 import { produce } from 'immer';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EditorStore } from '../../../src/common/types/editor/store';
-import type { ContractListModel } from '../../../src/common/types/features/contracts/rows';
-import type { ContractsSlice } from '../../../src/common/types/features/contracts/slice';
-import type { Contract } from '../../../src/common/types/model/contracts/contract';
-import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
-import type { ContractSelection } from '../../../src/common/types/model/contracts/selection';
-import { ContractsScreen } from '../../../src/features/contracts/contracts-screen';
-import { flushContractDrafts } from '../../../src/features/contracts/draft-flush';
-import { buildDetailModel, buildListModel } from '../../../src/features/contracts/rows';
-import { createContractsSliceSnapshot } from '../../../src/features/contracts/slice';
-import {
-  edge,
-  frame,
-  newStore,
-  node,
-  rowButton,
-} from '../../../src/features/contracts/test-support';
-import { initI18n } from '../../../src/i18n';
-import { duplicateContract, moveContract, removeContract } from '../../../src/model/contracts';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { ContractListModel } from '@/common/types/features/contracts/rows';
+import type { ContractsSlice } from '@/common/types/features/contracts/slice';
+import type { Contract } from '@/common/types/model/contracts/contract';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { ContractSelection } from '@/common/types/model/contracts/selection';
+import { ContractsScreen } from '@/features/contracts/contracts-screen';
+import { flushContractDrafts } from '@/features/contracts/draft-flush';
+import { buildDetailModel, buildListModel } from '@/features/contracts/rows';
+import { createContractsSliceSnapshot } from '@/features/contracts/slice';
+import { edge, frame, newStore, node, rowButton } from '@/features/contracts/test-support';
+import { initI18n } from '@/i18n';
+import { duplicateContract, moveContract, removeContract } from '@/model/contracts';
 
 type Raw = Record<string, unknown>;
 type Lists = Record<string, unknown[]>;

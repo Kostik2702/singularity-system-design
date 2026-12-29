@@ -2,9 +2,9 @@ import type {
   FirstHairpin,
   HairpinMoveCandidate,
   LineSurroundings,
-} from '../common/types/canvas/edge-path';
-import type { SheetRect } from '../common/types/canvas/geometry';
-import type { Point } from '../common/types/canvas/point';
+} from '@/common/types/canvas/edge-path';
+import type { SheetRect } from '@/common/types/canvas/geometry';
+import type { Point } from '@/common/types/canvas/point';
 import { crosses } from './edge-path-boxes';
 import { isOnLeg, polylineLength, runsOverItself } from './edge-path-legs';
 import { SNAP_STEP } from './metrics';

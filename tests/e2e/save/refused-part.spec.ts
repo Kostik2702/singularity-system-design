@@ -5,7 +5,7 @@ import {
   fileText,
   openWorld,
   QUEUE_WORLD,
-} from '../contracts/support/world';
+} from '@tests/e2e/contracts/support/world';
 import { alerts, expectState, filesOf, saveButton, setAutosave, tid } from './support';
 
 // SSD-938, S-1 (первая строка), S-4 (вторая) и S-7 (первая) глазами человека: красная полоса говорит о той записи,

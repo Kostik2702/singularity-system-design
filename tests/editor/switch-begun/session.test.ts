@@ -2,7 +2,7 @@
 // it since SSD-949, and how long the sign "on its way" stands when the way goes through a question. The mouse and the keys:
 // tests/e2e/save/switch-begun.spec.ts.
 import { describe, expect, it } from 'vitest';
-import { A, arrive, calm, world } from '../held/support';
+import { A, arrive, calm, world } from '@tests/editor/held/support';
 
 describe('S-17: asked while the chosen schema is being read, done after it (SSD-949)', () => {
   it.each([

@@ -4,29 +4,24 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Platform } from '../../../src/common/types/app/platform';
-import { useEditor } from '../../../src/editor';
-import { AppContextProvider } from '../../../src/features/app-context';
-import { fakeAppContext } from '../../../src/features/app-context/test-support';
-import { EditorScreen } from '../../../src/features/editor/screen';
-import { initI18n } from '../../../src/i18n';
-import { blankSchema } from '../../../src/model/fixtures';
-import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
-import {
-  contractsFileOf,
-  createProject,
-  createSchema,
-  saveSchema,
-} from '../../../src/storage/projects';
-import { serializeContracts } from '../../../src/storage/serialization';
-import { DEFAULT_SETTINGS } from '../../../src/storage/settings';
-import { ScriptedStorage } from '../../../src/storage/testing/scripted-storage';
-import { unwrap } from '../../../src/storage/testing/results';
-import { CloseGuardDialog } from '../../../src/app/close-guard-dialog';
-import { loadPlatform } from '../../../src/app/platform';
-import { useCloseGuard } from '../../../src/app/use-close-guard';
-import { useSettingsStore } from '../../../src/app/use-settings-store';
-import { useUnsavedWorkRegistry } from '../../../src/app/use-unsaved-work-registry';
+import type { Platform } from '@/common/types/app/platform';
+import { useEditor } from '@/editor';
+import { AppContextProvider } from '@/features/app-context';
+import { fakeAppContext } from '@/features/app-context/test-support';
+import { EditorScreen } from '@/features/editor/screen';
+import { initI18n } from '@/i18n';
+import { blankSchema } from '@/model/fixtures';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { contractsFileOf, createProject, createSchema, saveSchema } from '@/storage/projects';
+import { serializeContracts } from '@/storage/serialization';
+import { DEFAULT_SETTINGS } from '@/storage/settings';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { unwrap } from '@/storage/testing/results';
+import { CloseGuardDialog } from '@/app/close-guard-dialog';
+import { loadPlatform } from '@/app/platform';
+import { useCloseGuard } from '@/app/use-close-guard';
+import { useSettingsStore } from '@/app/use-settings-store';
+import { useUnsavedWorkRegistry } from '@/app/use-unsaved-work-registry';
 
 // SSD-568 (tester): the REAL close path of the Tauri window — platform, registry, guard, dialog, editor screen with
 // the contracts view. Only the Tauri window is replaced (handler, then destroy() unless prevented).
@@ -58,14 +53,13 @@ vi.mock('@tauri-apps/api/path', () => ({
   appConfigDir: async () => '/config/app',
   documentDir: async () => '/docs',
 }));
-vi.mock('../../../src/storage/adapters/tauri', async () => {
-  const { MemoryStorage: Memory } =
-    await import('../../../src/storage/adapters/memory/memory-storage');
+vi.mock('@/storage/adapters/tauri', async () => {
+  const { MemoryStorage: Memory } = await import('@/storage/adapters/memory/memory-storage');
 
   return { createTauriStorage: () => new Memory() };
 });
-vi.mock('../../../src/canvas', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../../src/canvas')>();
+vi.mock('@/canvas', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/canvas')>();
 
   function Canvas() {
     const select = useEditor((state) => state.select);

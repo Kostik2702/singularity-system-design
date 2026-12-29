@@ -4,8 +4,8 @@
 // after it. By FR-8 of SSD-789 an entry whose file is there and is its own is not lost: the next write of project.json
 // puts it back. "Saved" after an edit of X made anew means that X is in the project.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { barStands } from '../../../src/features/editor/screen/project-session';
-import { D, X, Z } from '../../storage/stale-project/support';
+import { barStands } from '@/features/editor/screen/project-session';
+import { D, X, Z } from '@tests/storage/stale-project/support';
 import { MANIFEST, allWrites, discardBy, docOf, takeOut } from './move';
 import { edited, until } from './stage';
 import type { Stage } from './stage';

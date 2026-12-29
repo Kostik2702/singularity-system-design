@@ -4,9 +4,9 @@
 // в обычном (не inline) режиме. Он только собирает их вместе, логики продукта здесь нет.
 import { createElement as h } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Button } from '../../../src/ui/components/button';
-import { Dialog, DialogClose } from '../../../src/ui/components/dialog';
-import { Tooltip } from '../../../src/ui/components/tooltip';
+import { Button } from '@/ui/components/button';
+import { Dialog, DialogClose } from '@/ui/components/dialog';
+import { Tooltip } from '@/ui/components/tooltip';
 
 export function mountLive(container) {
   createRoot(container).render(

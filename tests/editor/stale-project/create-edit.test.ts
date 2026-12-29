@@ -1,7 +1,7 @@
 // SSD-876 (tester), through the session: an edit of the open schema X while Z is being created. S-4…S-8, S-11…S-13
 // and S-15 of the ticket.
 import { afterEach, describe, expect, it } from 'vitest';
-import { A, contractsOf, text } from '../../storage/stale-project/support';
+import { A, contractsOf, text } from '@tests/storage/stale-project/support';
 import { XC, edited } from './stage';
 import { docOf, jsonAt, takeOut } from './move';
 import {

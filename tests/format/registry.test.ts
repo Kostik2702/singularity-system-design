@@ -10,7 +10,7 @@ import {
   getNodeType,
   isEdgeTypeKey,
   isNodeTypeKey,
-} from '../../src/model/registry';
+} from '@/model/registry';
 import { at, mustParseSchema, readFixture } from './support';
 
 // §7: «Узлы: Client, Service, Database, Cache, Queue, Gateway, External, Note.»

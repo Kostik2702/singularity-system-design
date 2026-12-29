@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import { emptyContractsFile } from './file';
 import { dropOrphans, holdsOrphans } from './orphans';
 

@@ -1,5 +1,5 @@
-import type { SchemaFile } from '../../model/schema/schema';
-import type { Project, SaveSchemaOptions } from '../../storage/project';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { Project, SaveSchemaOptions } from '@/common/types/storage/project';
 
 /** One write of the sheet on its way through the queue. */
 export interface PendingSchemaWrite {

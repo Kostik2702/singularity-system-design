@@ -1,11 +1,11 @@
 import { useReactFlow } from '@xyflow/react';
 import type { MouseEvent } from 'react';
-import { SCHEMA_COMMAND } from '../../common/constants/editor/schema-command';
-import type { PathAnchor } from '../../common/types/canvas/edge-path';
-import type { BendableEdge } from '../../common/types/canvas/flow-edge';
-import type { Point } from '../../common/types/canvas/point';
-import type { WaypointCommandSender } from '../../common/types/canvas/sheet-context';
-import { insertedWaypoints } from '../waypoint-edit';
+import { SCHEMA_COMMAND } from '@/common/constants/editor/schema-command';
+import type { PathAnchor } from '@/common/types/canvas/edge-path';
+import type { BendableEdge } from '@/common/types/canvas/flow-edge';
+import type { Point } from '@/common/types/canvas/point';
+import type { WaypointCommandSender } from '@/common/types/canvas/sheet-context';
+import { insertedWaypoints } from '@/canvas/waypoint-edit';
 
 /** Adds a bend to an edge at a point of the sheet or where a mouse event fell; nothing without `send`. */
 export function useBendAdding(edge: BendableEdge, send: WaypointCommandSender | null) {

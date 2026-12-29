@@ -2,12 +2,8 @@
 // SSD-190: парсер. Оракул — решение владельца, перечисленное здесь руками, а не прочитанное из кода: id constructor, prototype
 // и __proto__ зарезервированы (reserved_id), любое другое имя из Object.prototype и двойники регистра/Unicode — обычные id.
 import { describe, expect, it } from 'vitest';
-import {
-  parseProjectFile,
-  parseSchemaFile,
-  serializeSchema,
-} from '../../src/storage/serialization';
-import { parseSchemaFile as modelParseSchema } from '../../src/model';
+import { parseProjectFile, parseSchemaFile, serializeSchema } from '@/storage/serialization';
+import { parseSchemaFile as modelParseSchema } from '@/model';
 import { at, sub, type Doc } from './support';
 
 // Пути держателей незнакомых полей: узел, связь, конец связи, layout, записи раскладки, излом.

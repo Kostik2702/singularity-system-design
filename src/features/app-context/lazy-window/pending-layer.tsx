@@ -1,6 +1,6 @@
 import type { MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
-import type { PendingLayerProps } from '../../../common/types/features/app-context/lazy-window';
+import type { PendingLayerProps } from '@/common/types/features/app-context/lazy-window';
 
 /** The clear layer that closes the page to the mouse while the code of a window comes. */
 export function PendingLayer({ ref, label }: PendingLayerProps) {

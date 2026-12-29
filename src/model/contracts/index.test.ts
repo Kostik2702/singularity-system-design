@@ -7,7 +7,7 @@ import * as light from './light';
 const ROOT = 'src/model';
 
 /**
- * Files reachable from `entry` by relative imports and re-exports; `runtimeOnly` leaves out the type-only
+ * Files reachable from `entry` by imports and re-exports of the project (`./`, `@/`); `runtimeOnly` leaves out the type-only
  * ones (`import type`, `export type`), which the build erases and which put nothing into a bundle.
  */
 function reachable(entry: string, runtimeOnly = false): Set<string> {
@@ -25,8 +25,11 @@ function reachable(entry: string, runtimeOnly = false): Set<string> {
     const text = readFileSync(file, 'utf8');
     const source = runtimeOnly ? text.replace(/^(?:import|export)\s+type\s[^;]*;/gm, '') : text;
 
-    for (const m of source.matchAll(/(?:from|import)\s*['"](\.[^'"]*)['"]/g)) {
-      const base = normalize(join(dirname(file), m[1]!));
+    for (const m of source.matchAll(/(?:from|import)\s*['"]((?:\.|@\/)[^'"]*)['"]/g)) {
+      const spec = m[1]!;
+      const base = spec.startsWith('@/')
+        ? join('src', spec.slice(2))
+        : normalize(join(dirname(file), spec));
       const target = [`${base}.ts`, join(base, 'index.ts')].find((p) => existsSync(p));
 
       if (target === undefined) {

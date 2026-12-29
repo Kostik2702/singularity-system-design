@@ -1,6 +1,6 @@
 import * as RadixRadioGroup from '@radix-ui/react-radio-group';
-import type { SegmentedControlProps } from '../../../common/types/ui/segmented';
-import { cx, focusRing } from '../styles';
+import type { SegmentedControlProps } from '@/common/types/ui/segmented';
+import { cx, focusRing } from '@/ui/components/styles';
 
 // Высокая контрастность (Windows) убирает фон, которым показан выбор. Без `forced-color-adjust: none`
 // система кладёт под буквы подложку цвета окна, и на заливке их не видно. `!` сильнее правил наведения.

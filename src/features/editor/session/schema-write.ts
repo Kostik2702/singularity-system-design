@@ -1,8 +1,8 @@
-import type { SessionContext } from '../../../common/types/features/editor/session-context';
-import type { PendingSchemaWrite } from '../../../common/types/features/editor/pending-schema-write';
-import type { SchemaFile } from '../../../common/types/model/schema/schema';
-import type { Project, ProjectResult } from '../../../common/types/storage/project';
-import { saveSchema } from '../../../storage/projects';
+import type { SessionContext } from '@/common/types/features/editor/session-context';
+import type { PendingSchemaWrite } from '@/common/types/features/editor/pending-schema-write';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { Project, ProjectResult } from '@/common/types/storage/project';
+import { saveSchema } from '@/storage/projects';
 import { settleLost } from './lost-schemas';
 import { SchemaWriteError } from './schema-write-error';
 import { setState } from './session-context';

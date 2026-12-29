@@ -1,4 +1,4 @@
-import type { Position as ModelPosition } from '../model/schema/schema';
+import type { Position as ModelPosition } from '@/common/types/model/schema/schema';
 
 /**
  * A point of the sheet: the model's `Position` (React Flow's `Position`, the side of a node, is another

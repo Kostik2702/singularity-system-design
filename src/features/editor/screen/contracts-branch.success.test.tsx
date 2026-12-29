@@ -1,16 +1,16 @@
 import { cleanup, render } from '@testing-library/react';
 import { Component, type ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { ContractsBranchProps } from '../../../common/types/features/editor/contracts-branch';
-import { createEditorStore, EditorProvider } from '../../../editor';
-import { initI18n } from '../../../i18n';
-import { blankSchema } from '../../../model/fixtures';
-import { AppContextProvider } from '../../app-context';
-import { fakeAppContext } from '../../app-context/test-support';
+import type { ContractsBranchProps } from '@/common/types/features/editor/contracts-branch';
+import { createEditorStore, EditorProvider } from '@/editor';
+import { initI18n } from '@/i18n';
+import { blankSchema } from '@/model/fixtures';
+import { AppContextProvider } from '@/features/app-context';
+import { fakeAppContext } from '@/features/app-context/test-support';
 import { ContractsBranch } from './contracts-branch';
 
 // The chunk of the contracts feature loads: the view registers the flusher of the drafts.
-vi.mock('../../contracts', () => ({
+vi.mock('@/features/contracts', () => ({
   ContractsScreen: () => null,
   flushContractDrafts: vi.fn(),
 }));

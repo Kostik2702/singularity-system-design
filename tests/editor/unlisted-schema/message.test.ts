@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { deferred, drain } from '../../../src/features/app-context/test-support';
-import { shop } from '../../storage/foreign-file/support';
+import { deferred, drain } from '@/features/app-context/test-support';
+import { shop } from '@tests/storage/foreign-file/support';
 import {
   ORDERS,
   PAYMENTS,

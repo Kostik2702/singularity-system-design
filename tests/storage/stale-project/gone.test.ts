@@ -3,7 +3,7 @@
 // of the project, in memory and in a real folder. S-14, S-17, S-20, S-21 and S-23 at the level of the storage; the
 // screens of the same scenarios are in tests/editor/stale-project/gone-*.test.tsx.
 import { afterEach, describe, expect, it } from 'vitest';
-import { ACTS, scene, cleanup as cleanupScene } from '../foreign-project/support';
+import { ACTS, scene, cleanup as cleanupScene } from '@tests/storage/foreign-project/support';
 import {
   KINDS,
   MANIFEST,

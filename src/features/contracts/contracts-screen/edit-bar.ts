@@ -1,8 +1,8 @@
 import type {
   ContractEditBar,
   ContractsScreenContext,
-} from '../../../common/types/features/contracts/contracts-screen';
-import { hasOwnId } from '../rows';
+} from '@/common/types/features/contracts/contracts-screen';
+import { hasOwnId } from '@/features/contracts/rows';
 import { toggleEditing } from './navigation';
 import { addNew, duplicateRow, removeOpen } from './row-actions';
 

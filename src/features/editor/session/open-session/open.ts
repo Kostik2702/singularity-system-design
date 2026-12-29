@@ -1,21 +1,21 @@
-import type { SessionContext } from '../../../../common/types/features/editor/session-context';
+import type { SessionContext } from '@/common/types/features/editor/session-context';
 import type {
   CleanedSchema,
   FirstTurn,
   SchemaOpening,
-} from '../../../../common/types/features/editor/schema-opening';
-import type { SchemaFile } from '../../../../common/types/model/schema/schema';
+} from '@/common/types/features/editor/schema-opening';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
 import type {
   OrphanLayoutNote,
   ProjectError,
   ProjectSuccess,
-} from '../../../../common/types/storage/project';
-import { NOTICE_KIND } from '../../../../common/constants/features/notice-kind';
-import { dropNoteEdges } from '../../../../model';
-import { loadSchema } from '../../../../storage/projects';
-import { learnRefusal } from '../lost-schemas';
-import { isHeldOnHeader, pointerReleased } from '../pointer';
-import { setState } from '../session-context';
+} from '@/common/types/storage/project';
+import { NOTICE_KIND } from '@/common/constants/features/notice-kind';
+import { dropNoteEdges } from '@/model';
+import { loadSchema } from '@/storage/projects';
+import { learnRefusal } from '@/features/editor/session/lost-schemas';
+import { isHeldOnHeader, pointerReleased } from '@/features/editor/session/pointer';
+import { setState } from '@/features/editor/session/session-context';
 import { makeSession } from './make-session';
 import { install } from './replace';
 

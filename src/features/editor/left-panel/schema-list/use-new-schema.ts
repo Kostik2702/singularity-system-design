@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
-import { isOverlayOpen } from '../../../../canvas';
+import { isOverlayOpen } from '@/canvas';
 import type {
   NewSchema,
   NewSchemaContext,
   NewSchemaOptions,
-} from '../../../../common/types/features/editor/new-schema';
-import { somethingBegun } from '../../screen/project-session';
+} from '@/common/types/features/editor/new-schema';
+import { somethingBegun } from '@/features/editor/screen/project-session';
 import { useSchemaHolds } from './use-schema-holds';
 
 export function useNewSchema(options: NewSchemaOptions): NewSchema {

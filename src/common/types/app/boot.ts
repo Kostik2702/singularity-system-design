@@ -1,4 +1,4 @@
-import type { Settings, SettingsWarning } from '../storage/settings';
+import type { Settings, SettingsWarning } from '@/common/types/storage/settings';
 import type { Platform } from './platform';
 
 export interface BootResult {

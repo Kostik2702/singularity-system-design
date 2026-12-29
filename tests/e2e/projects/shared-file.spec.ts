@@ -3,7 +3,7 @@
 // fake Tauri: S-1, S-9, S-11, S-21, S-24, S-25 of the ticket and what the ticket leaves to a look in Chromium, three and
 // more files in the smallest window. The texts are those the owner approved on 25.12 (SSD-836, T-1), typed by hand.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { clickEdge, enterContracts } from '../contracts/support/world';
+import { clickEdge, enterContracts } from '@tests/e2e/contracts/support/world';
 import {
   APP_URL,
   buildPage,
@@ -11,7 +11,7 @@ import {
   expectFakeComplete,
   fakeTauri,
   serveBuilt,
-} from '../platform/support';
+} from '@tests/e2e/platform/support';
 import { LANGS, THEMES, axeScan, describeViolations, tid } from './support';
 import type { Lang, Theme } from './support';
 

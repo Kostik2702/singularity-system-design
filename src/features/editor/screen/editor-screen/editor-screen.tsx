@@ -1,18 +1,15 @@
 import { useEffect, useState } from 'react';
-import type {
-  EditorScreenProps,
-  ProjectRead,
-} from '../../../../common/types/features/editor/editor-screen';
-import { LOAD_STATUS } from '../../../../common/constants/features/load-status';
-import { PROJECT_ERROR_PHASE } from '../../../../common/constants/features/project-error-phase';
-import { useTranslation } from '../../../../i18n';
-import { openProject } from '../../../../storage/projects';
-import { projectErrorText, useAppContext, useHeldKeyGuard } from '../../../app-context';
-import { TopBar } from '../../top-bar';
-import { AlertBar } from '../alert-bar';
-import { EditorLayout } from '../editor-layout';
-import { SharedFilesProvider } from '../frame-alerts';
-import { NoSession } from '../no-session';
+import type { EditorScreenProps, ProjectRead } from '@/common/types/features/editor/editor-screen';
+import { LOAD_STATUS } from '@/common/constants/features/load-status';
+import { PROJECT_ERROR_PHASE } from '@/common/constants/features/project-error-phase';
+import { useTranslation } from '@/i18n';
+import { openProject } from '@/storage/projects';
+import { projectErrorText, useAppContext, useHeldKeyGuard } from '@/features/app-context';
+import { TopBar } from '@/features/editor/top-bar';
+import { AlertBar } from '@/features/editor/screen/alert-bar';
+import { EditorLayout } from '@/features/editor/screen/editor-layout';
+import { SharedFilesProvider } from '@/features/editor/screen/frame-alerts';
+import { NoSession } from '@/features/editor/screen/no-session';
 import { LoadedEditorScreen } from './loaded-editor-screen';
 
 /** Opens the project from the disk on every mount: the schema list changes inside this screen. */

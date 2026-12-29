@@ -3,15 +3,15 @@ import type { ChangeEvent, KeyboardEvent } from 'react';
 import type {
   CreateProjectDialogProps,
   NameFieldNotes,
-} from '../../../common/types/features/projects/create-project-dialog';
-import type { ProjectError } from '../../../common/types/storage/project';
-import { KEYBOARD_KEY } from '../../../common/constants/shared/keyboard-key';
-import { Dialog } from '../../../ui/components/dialog';
-import { Input, isComposingKey } from '../../../ui/components/input';
-import { useTranslation } from '../../../i18n';
-import { createProject } from '../../../storage/projects';
-import { useAppContext } from '../../app-context';
-import { nameKey } from '../same-names';
+} from '@/common/types/features/projects/create-project-dialog';
+import type { ProjectError } from '@/common/types/storage/project';
+import { KEYBOARD_KEY } from '@/common/constants/shared/keyboard-key';
+import { Dialog } from '@/ui/components/dialog';
+import { Input, isComposingKey } from '@/ui/components/input';
+import { useTranslation } from '@/i18n';
+import { createProject } from '@/storage/projects';
+import { useAppContext } from '@/features/app-context';
+import { nameKey } from '@/features/projects/same-names';
 import { CreateProjectActions } from './create-project-actions';
 import { CreateProjectButton } from './create-project-button';
 import { CreateProjectMessages } from './create-project-messages';

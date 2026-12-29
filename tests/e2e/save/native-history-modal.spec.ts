@@ -1,9 +1,9 @@
 // SSD-374 (проверка SSD-402): под модальным окном Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z и Ctrl+Y не запускают
 // нативный undo/redo браузера, который откатывал поле инспектора за окном и писал это в модель.
 import { expect, test, type Page } from '@playwright/test';
-import { openExportDialog } from '../export/support';
-import { blank } from '../editor/support';
-import { closeSettings, openSettings } from '../projects/support';
+import { openExportDialog } from '@tests/e2e/export/support';
+import { blank } from '@tests/e2e/editor/support';
+import { closeSettings, openSettings } from '@tests/e2e/projects/support';
 import {
   addSelectedNode,
   expectState,

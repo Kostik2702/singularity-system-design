@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import type { DraftInputProps, TextDraft } from '../../common/types/features/contracts/edit-fields';
-import { Input } from '../../ui/components/input';
+import type { DraftInputProps, TextDraft } from '@/common/types/features/contracts/edit-fields';
+import { Input } from '@/ui/components/input';
 import { registerDraftFlusher } from './draft-flush';
 
 function flushTextDraft(ref: RefObject<TextDraft>): void {

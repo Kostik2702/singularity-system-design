@@ -2,7 +2,7 @@
 // name until its first save, then the new one everywhere: the header, the stamp, the exports, the list of projects.
 // The sheet, the selection and the history go on as if nothing had happened. Expectations come from the ticket.
 import { expect, test, type Page } from '@playwright/test';
-import { nodeByName, selectEdgeVia } from '../editor/support';
+import { nodeByName, selectEdgeVia } from '@tests/e2e/editor/support';
 import {
   asText,
   openSeeded,
@@ -12,7 +12,7 @@ import {
   seedProjects,
   tid,
   writtenFiles,
-} from '../export/support';
+} from '@tests/e2e/export/support';
 
 test.use({ locale: 'ru-RU' });
 

@@ -1,5 +1,5 @@
-import type { ListConflictsProps } from '../../../common/types/features/contracts/contract-list';
-import { CONTRACT_LIST_KIND } from '../../../common/constants/features/contract-list-kind';
+import type { ListConflictsProps } from '@/common/types/features/contracts/contract-list';
+import { CONTRACT_LIST_KIND } from '@/common/constants/features/contract-list-kind';
 import { ChainConflicts } from './chain-conflicts';
 
 /** The warning under the list of a chain whose two connections describe a message differently. */

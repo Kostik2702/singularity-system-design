@@ -1,6 +1,6 @@
 import { cleanup, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { SheetLinksInput } from '../../../../common/types/features/editor/session-view';
+import type { SheetLinksInput } from '@/common/types/features/editor/session-view';
 import { useSheetLinks } from './use-sheet-links';
 
 afterEach(cleanup);

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { readyStore } from '../core/test-support';
+import { readyStore } from '@/editor/core/test-support';
 import { createPersistence } from './persistence';
 import { createWriter } from './writer';
 

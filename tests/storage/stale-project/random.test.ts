@@ -4,8 +4,8 @@
 // checked after every single action, on the files, without the application. A failure is cut down to the shortest run.
 // SSD-860: the root of project.json is always the one the other program left last, with the date of the action.
 import { describe, expect, it } from 'vitest';
-import type { ContractsBase } from '../../../src/common/types/storage/contracts';
-import { contractsFileOf, openProject } from '../../../src/storage/projects';
+import type { ContractsBase } from '@/common/types/storage/contracts';
+import { contractsFileOf, openProject } from '@/storage/projects';
 import { T0, T9, Tap, memoryWorld, contractsOf, markOf, ok, schemaOf, text } from './support';
 import type { RawEntry, Window, World } from './support';
 

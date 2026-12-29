@@ -3,10 +3,10 @@
 // компоненте, tests/editor/reverse-edge/history-held.test.tsx. Ожидания — из тикета; тексты — локаль en.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { chooseTheme, closeSettings, expectTheme, openSettings } from '@tests/e2e/projects/support';
+import { expectState, setAutosave, setDelay } from '@tests/e2e/save/support';
+import { AUTH_WORLD, openWorld, selectEdge, type World } from '@tests/e2e/contracts/support/world';
 import { nodeByName, selectNode, setName, tid } from './support';
-import { chooseTheme, closeSettings, expectTheme, openSettings } from '../projects/support';
-import { expectState, setAutosave, setDelay } from '../save/support';
-import { AUTH_WORLD, openWorld, selectEdge, type World } from '../contracts/support/world';
 
 test.use({ locale: 'en-US' });
 

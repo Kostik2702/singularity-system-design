@@ -1,4 +1,4 @@
-import type { StorageErrorCode, StorageErrorDetails } from '../common/types/storage/errors';
+import type { StorageErrorCode, StorageErrorDetails } from '@/common/types/storage/errors';
 
 export class StorageError extends Error {
   readonly code: StorageErrorCode;

@@ -1,7 +1,7 @@
 import { Suspense, useCallback, type ReactNode } from 'react';
-import { CONTRACTS_LEVEL } from '../../../../common/constants/features/contracts-level';
-import type { ContractsFrameParts } from '../../../../common/types/features/contracts/contracts-screen';
-import type { ContractsBranchProps } from '../../../../common/types/features/editor/contracts-branch';
+import { CONTRACTS_LEVEL } from '@/common/constants/features/contracts-level';
+import type { ContractsFrameParts } from '@/common/types/features/contracts/contracts-screen';
+import type { ContractsBranchProps } from '@/common/types/features/editor/contracts-branch';
 import { ContractsFrame } from './contracts-frame';
 import { ContractsScreen } from './lazy-screen';
 import { useDraftFlusher } from './use-draft-flusher';

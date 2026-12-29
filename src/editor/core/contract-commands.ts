@@ -1,6 +1,6 @@
-import { CONTRACT_COMMAND } from '../../common/constants/editor/contract-command';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
-import type { SchemaGraph } from '../../common/types/model/contracts/selection';
+import { CONTRACT_COMMAND } from '@/common/constants/editor/contract-command';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { SchemaGraph } from '@/common/types/model/contracts/selection';
 import type {
   AddContractCommand,
   AddContractPartCommand,
@@ -13,7 +13,7 @@ import type {
   JoinQueueMessageCommand,
   SetContractValueCommand,
   UncheckedContractHead,
-} from '../../common/types/editor/contract-commands';
+} from '@/common/types/editor/contract-commands';
 import {
   addContract,
   addContractPart,
@@ -27,7 +27,7 @@ import {
   REQUIRED_CONTRACT_KEYS,
   reverseEdgeContracts,
   setContractValue,
-} from '../../model/contracts';
+} from '@/model/contracts';
 import { registerContractCommands, registerContractReversal, throwUnhandled } from './commands';
 import {
   assertContract,

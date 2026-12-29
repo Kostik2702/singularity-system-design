@@ -1,6 +1,6 @@
 // SSD-478 CT-T5 (второй заход), группа «чтение, дополнение»: S-02.3, S-02.7, S-03.2, S-03.8, S-19.2, S-19.3.
 import { expect, test, type Page } from '@playwright/test';
-import { tid } from '../editor/support';
+import { tid } from '@tests/e2e/editor/support';
 import {
   AUTH_WORLD,
   TYPES_WORLD,

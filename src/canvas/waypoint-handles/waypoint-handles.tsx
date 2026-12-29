@@ -1,7 +1,7 @@
 import type { MouseEvent } from 'react';
-import type { WaypointHandlesProps } from '../../common/types/canvas/waypoint-handles';
-import { useTranslation } from '../../i18n';
-import { HANDLE_SIZE } from '../metrics';
+import type { WaypointHandlesProps } from '@/common/types/canvas/waypoint-handles';
+import { useTranslation } from '@/i18n';
+import { HANDLE_SIZE } from '@/canvas/metrics';
 import {
   handleLostCapture,
   handlePointerDown,

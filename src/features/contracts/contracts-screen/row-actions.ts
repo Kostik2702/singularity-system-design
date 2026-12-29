@@ -1,20 +1,20 @@
-import type { ContractRowActions } from '../../../common/types/features/contracts/contract-row';
+import type { ContractRowActions } from '@/common/types/features/contracts/contract-row';
 import type {
   ContractRowInGroup,
   ContractsScreenContext,
-} from '../../../common/types/features/contracts/contracts-screen';
+} from '@/common/types/features/contracts/contracts-screen';
 import type {
   ContractListModel,
   ContractListRow,
   UnreadContractRecord,
-} from '../../../common/types/features/contracts/rows';
-import type { ContractRowPlaceFocusTarget } from '../../../common/types/features/contracts/focus';
-import type { SliceEdge } from '../../../common/types/features/contracts/slice';
-import type { EdgeContractRef } from '../../../common/types/model/contracts/contract';
-import { FOCUS_TARGET } from '../../../common/constants/features/focus-target';
-import { CONTRACTS_LEVEL } from '../../../common/constants/features/contracts-level';
-import { placeAmong } from '../focus';
-import { buildListModel, isAddressable } from '../rows';
+} from '@/common/types/features/contracts/rows';
+import type { ContractRowPlaceFocusTarget } from '@/common/types/features/contracts/focus';
+import type { SliceEdge } from '@/common/types/features/contracts/slice';
+import type { EdgeContractRef } from '@/common/types/model/contracts/contract';
+import { FOCUS_TARGET } from '@/common/constants/features/focus-target';
+import { CONTRACTS_LEVEL } from '@/common/constants/features/contracts-level';
+import { placeAmong } from '@/features/contracts/focus';
+import { buildListModel, isAddressable } from '@/features/contracts/rows';
 import { openContract } from './navigation';
 import { applyFilter } from './screen-context';
 import { listNav } from './use-screen-view';

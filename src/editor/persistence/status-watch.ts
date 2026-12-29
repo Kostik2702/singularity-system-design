@@ -1,4 +1,4 @@
-import type { SaveStatusContext } from '../../common/types/editor/persistence-context';
+import type { SaveStatusContext } from '@/common/types/editor/persistence-context';
 import { deriveStatus } from './status';
 
 /** Waits until no write runs and no call of `save` / `flush` / `close` may start one more. */

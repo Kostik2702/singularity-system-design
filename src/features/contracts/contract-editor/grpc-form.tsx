@@ -1,6 +1,6 @@
-import type { ContractEditorSlots } from '../../../common/types/features/contracts/contract-editor';
-import { GRPC_CALLS, GRPC_STATUSES } from '../../../model';
-import { useEditCommands } from '../edit-context';
+import type { ContractEditorSlots } from '@/common/types/features/contracts/contract-editor';
+import { GRPC_CALLS, GRPC_STATUSES } from '@/model';
+import { useEditCommands } from '@/features/contracts/edit-context';
 import {
   ExampleField,
   FieldBlock,
@@ -9,7 +9,7 @@ import {
   TextField,
   newPartId,
   rawOptions,
-} from '../edit-fields';
+} from '@/features/contracts/edit-fields';
 import { Section } from './form-section';
 
 export function GrpcForm({ common }: ContractEditorSlots) {

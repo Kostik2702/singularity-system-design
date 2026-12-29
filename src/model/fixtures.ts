@@ -1,6 +1,6 @@
-import type { SchemaFile } from '../common/types/model/schema/schema';
-import { NODE_TYPE } from '../common/constants/model/node-type';
-import { EDGE_TYPE } from '../common/constants/model/edge-type';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import { NODE_TYPE } from '@/common/constants/model/node-type';
+import { EDGE_TYPE } from '@/common/constants/model/edge-type';
 
 /** An empty valid schema; `overrides` replace whole fields, so a test names only what it cares about. */
 export function blankSchema(overrides: Partial<SchemaFile> = {}): SchemaFile {

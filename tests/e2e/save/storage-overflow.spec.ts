@@ -2,7 +2,7 @@
 // rejected like a failed disk write: status `error` and the alert, never "saved"; memory and the old snapshot
 // stay as before, so a reload gives the last state that was really saved.
 import { expect, test, type Page } from '@playwright/test';
-import { SNAPSHOT_KEY, nodeByName } from '../editor/support';
+import { SNAPSHOT_KEY, nodeByName } from '@tests/e2e/editor/support';
 import {
   addSelectedNode,
   alerts,

@@ -3,7 +3,7 @@
 // прежние файлы, а манифест не ссылается на несуществующие файлы. Отказ вызывает ScriptedStorage
 // (src/storage/testing) через failWriteAt из tests/storage/support.ts (k-я запись операции падает с кодом io). Память и диск.
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
-import type { Project } from '../../src/common/types/storage/project';
+import type { Project } from '@/common/types/storage/project';
 import {
   createProject,
   createSchema,
@@ -13,9 +13,9 @@ import {
   openProject,
   renameSchema,
   saveSchema,
-} from '../../src/storage/projects';
-import { unwrap } from '../../src/storage/testing/results';
-import { ScriptedStorage } from '../../src/storage/testing/scripted-storage';
+} from '@/storage/projects';
+import { unwrap } from '@/storage/testing/results';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import {
   BACKENDS,
   CLOCK_1,

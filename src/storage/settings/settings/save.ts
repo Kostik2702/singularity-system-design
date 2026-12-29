@@ -1,10 +1,6 @@
-import type { StorageAdapter } from '../../../common/types/storage/adapter';
-import type {
-  Settings,
-  SettingsLoadNote,
-  SettingsLocation,
-} from '../../../common/types/storage/settings';
-import { SETTINGS_READ_STATUS } from '../../../common/constants/storage/settings-read-status';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { Settings, SettingsLoadNote, SettingsLocation } from '@/common/types/storage/settings';
+import { SETTINGS_READ_STATUS } from '@/common/constants/storage/settings-read-status';
 import { DEFAULT_SETTINGS, KNOWN_KEYS, VALUE_KEYS, isKnownKey } from './keys';
 import { noteFor } from './note';
 import { readState } from './read';

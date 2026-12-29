@@ -1,6 +1,6 @@
 import i18next from 'i18next';
-import type { Language, TranslationModule } from '../common/types/i18n/languages';
-import { LANGUAGE } from '../common/constants/shared/language';
+import type { Language, TranslationModule } from '@/common/types/i18n/languages';
+import { LANGUAGE } from '@/common/constants/shared/language';
 import { isLanguage } from './languages';
 
 /** Пространство строк вида контрактов: не входит в начальный бандл, каждый язык - отдельный чанк. */

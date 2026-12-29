@@ -1,7 +1,7 @@
 // SSD-900: смена языка одним шагом и с файлом контрактов. Сценарии S-1, S-2, S-4, S-5, S-7, S-8 тикета; S-3 и S-6 -
 // src/i18n/namespaces-switch.test.ts. Ожидания - из FR-1…FR-5; строки - из файлов переводов на диске.
 import { expect, test, type Page } from '@playwright/test';
-import { placeOf } from '../contracts/support/page-still';
+import { placeOf } from '@tests/e2e/contracts/support/page-still';
 import {
   AUTH_WORLD,
   enterContracts,
@@ -9,9 +9,9 @@ import {
   openWorld,
   selectEdge,
   type World,
-} from '../contracts/support/world';
-import { SNAPSHOT_KEY, tid } from '../editor/support';
-import { langBox } from '../projects/support';
+} from '@tests/e2e/contracts/support/world';
+import { SNAPSHOT_KEY, tid } from '@tests/e2e/editor/support';
+import { langBox } from '@tests/e2e/projects/support';
 import {
   backButton,
   closeSettings,

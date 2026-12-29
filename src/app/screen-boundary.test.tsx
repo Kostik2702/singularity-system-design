@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { initI18n, setLanguage } from '../i18n';
+import { initI18n, setLanguage } from '@/i18n';
 import { ErrorPanel, ScreenBoundary } from './screen-boundary';
 
 let broken = true;

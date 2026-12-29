@@ -3,10 +3,10 @@
  * the sheet's only: the model and the files take any place, and what stands beyond the limit stays
  * there until it is moved.
  */
-import type { Point } from '../common/types/canvas/point';
-import type { MovedObject } from '../common/types/canvas/sheet-limit';
-import type { SchemaFile } from '../common/types/model/schema/schema';
-import { edgeWaypoints } from '../model';
+import type { Point } from '@/common/types/canvas/point';
+import type { MovedObject } from '@/common/types/canvas/sheet-limit';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import { edgeWaypoints } from '@/model';
 import { layoutPosition } from './geometry';
 import { SHEET_LAST, SHEET_LIMIT } from './metrics';
 

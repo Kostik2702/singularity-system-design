@@ -2,7 +2,12 @@
 // Занятость держит медленное хранилище. Перед клавишей и после неё проверено, что область листа `inert`:
 // нажатие, попавшее мимо занятости, роняет тест, а не проходит молча.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { enterContracts, openWorld, selectEdge, type World } from '../contracts/support/world';
+import {
+  enterContracts,
+  openWorld,
+  selectEdge,
+  type World,
+} from '@tests/e2e/contracts/support/world';
 import {
   alerts,
   createSchema,
@@ -11,7 +16,7 @@ import {
   schemaItem,
   setAutosave,
   setDelay,
-} from '../save/support';
+} from '@tests/e2e/save/support';
 import { canvasOf, edges, nodeByName, nodes, tid } from './support';
 
 test.use({ locale: 'en-US' });

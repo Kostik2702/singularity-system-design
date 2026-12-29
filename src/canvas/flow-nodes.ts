@@ -3,10 +3,10 @@ import type {
   FlowNodeCacheEntry,
   FlowNodeView,
   SchemaFlowNode,
-} from '../common/types/canvas/flow-nodes';
-import type { Point } from '../common/types/canvas/point';
-import type { SpokenNames } from '../common/types/canvas/spoken-names';
-import type { SchemaFile, SchemaNode } from '../common/types/model/schema/schema';
+} from '@/common/types/canvas/flow-nodes';
+import type { Point } from '@/common/types/canvas/point';
+import type { SpokenNames } from '@/common/types/canvas/spoken-names';
+import type { SchemaFile, SchemaNode } from '@/common/types/model/schema/schema';
 import { NODE_HANDLES, NO_DRAG, layoutPosition } from './geometry';
 import { NODE_WIDTH } from './metrics';
 import { nodeData, nodeHeight, takesEdges } from './node-look';

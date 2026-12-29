@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { SchemaFlowEdge } from '../common/types/canvas/flow-edges';
-import type { SchemaFlowNode } from '../common/types/canvas/flow-nodes';
-import type { Point } from '../common/types/canvas/point';
-import type { EditorStore } from '../common/types/editor/store';
-import { createEditorStore } from '../editor';
+import type { SchemaFlowEdge } from '@/common/types/canvas/flow-edges';
+import type { SchemaFlowNode } from '@/common/types/canvas/flow-nodes';
+import type { Point } from '@/common/types/canvas/point';
+import type { EditorStore } from '@/common/types/editor/store';
+import { createEditorStore } from '@/editor';
 import { bigSchema } from './fixtures';
 import { EDGE_RAISE, labelLayer } from './edge-style';
 import { createFlowEdges } from './flow-edges';

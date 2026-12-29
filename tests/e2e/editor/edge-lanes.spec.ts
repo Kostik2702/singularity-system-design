@@ -1,7 +1,7 @@
 // SSD-355: связи одной пары узлов (разных типов и встречные) идут параллельными полосами на шаг
 // сетки (12 px), их подписи не перекрываются; одиночная связь рисуется как до SSD-355 байт в байт.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { asText, runExport, writtenFiles } from '../export/support';
+import { asText, runExport, writtenFiles } from '@tests/e2e/export/support';
 import {
   blank,
   connect,

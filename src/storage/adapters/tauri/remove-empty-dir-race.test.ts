@@ -1,7 +1,7 @@
 // The window between the checks of the adapter and the `remove_entry` command (SSD-412, from the acceptance of
 // SSD-411): the command is what decides, so what the adapter saw a moment ago must not cost a file.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { codeOf } from '../../testing/results';
+import { codeOf } from '@/storage/testing/results';
 import { fake, fsModule, ipc } from './fake-plugin-fs';
 import { createTauriStorage } from './tauri-storage';
 

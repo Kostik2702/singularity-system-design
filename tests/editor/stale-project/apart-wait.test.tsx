@@ -33,7 +33,7 @@ afterEach(shut);
 /** The code of the window «Экспорт» comes when `come` says so; without that, at once. */
 const code = vi.hoisted(() => ({ come: Promise.resolve() }));
 
-vi.mock('../../../src/features/export', async (importOriginal) => {
+vi.mock('@/features/export', async (importOriginal) => {
   await code.come;
 
   return importOriginal();

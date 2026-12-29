@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { StorageAdapter } from '../../common/types/storage/adapter';
-import type { Settings } from '../../common/types/storage/settings';
-import { MemoryStorage } from '../adapters/memory/memory-storage';
-import { StorageError } from '../errors';
-import { ScriptedStorage } from '../testing/scripted-storage';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { Settings } from '@/common/types/storage/settings';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { StorageError } from '@/storage/errors';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from './index';
 
 const PATH = '/cfg/settings.json';

@@ -2,8 +2,8 @@ import { promises as fsp } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createEditorStore } from '../core/store';
-import { contractsSchema, readyStore } from '../core/test-support';
+import { createEditorStore } from '@/editor/core/store';
+import { contractsSchema, readyStore } from '@/editor/core/test-support';
 import { AUTOSAVE_DELAY_MS, createPersistence } from './persistence';
 import { createWriter } from './writer';
 

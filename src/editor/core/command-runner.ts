@@ -1,6 +1,6 @@
-import type { CommandRunner } from '../../common/types/editor/command-runner';
-import type { EditorState } from '../../common/types/editor/store';
-import type { ModelError } from '../../model/ops';
+import type { CommandRunner } from '@/common/types/editor/command-runner';
+import type { EditorState } from '@/common/types/editor/store';
+import type { ModelError } from '@/model/ops';
 
 /**
  * "Send the command and report a refusal" in one place. Without `options` the editor is called with

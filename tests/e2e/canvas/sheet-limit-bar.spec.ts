@@ -2,9 +2,9 @@
 // SSD-910 (tester): жёлтая полоса над листом с числом узлов и изломов за границей ±8000. S-1..S-4 тикета,
 // правки, меняющие число, крестик и соседние полосы. Тексты и числа посчитаны от руки.
 import { expect, test, type Page } from '@playwright/test';
-import { connect, tid } from '../editor/support';
-import { enterContracts } from '../contracts/support/world';
-import { openSeeded, seedProjects } from '../export/support';
+import { connect, tid } from '@tests/e2e/editor/support';
+import { enterContracts } from '@tests/e2e/contracts/support/world';
+import { openSeeded, seedProjects } from '@tests/e2e/export/support';
 import {
   bendEls,
   expectBends,

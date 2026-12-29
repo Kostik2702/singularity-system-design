@@ -1,4 +1,4 @@
-import type { ContractsModule } from '../../common/types/storage/contracts-lazy';
+import type { ContractsModule } from '@/common/types/storage/contracts-lazy';
 import type {
   loadContracts as load,
   saveContracts as save,

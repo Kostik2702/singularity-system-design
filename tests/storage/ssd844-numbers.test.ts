@@ -4,12 +4,12 @@
 // compared as text: `JSON.parse` loses these numbers itself. The expected texts are built here, by an indenter of the
 // test, the order of keys of the format and the rule of a dangerous number in exact decimal arithmetic (BigInt).
 import { describe, expect, it } from 'vitest';
-import type { Contract } from '../../src/common/types/model/contracts/contract';
-import type { Project } from '../../src/common/types/storage/project';
-import { exportSchemaMarkdown } from '../../src/export/markdown';
-import { otherNodeProperties } from '../../src/features/editor/inspector/other-properties';
-import { createProjectSession } from '../../src/features/editor/screen/project-session';
-import { MemoryStorage } from '../../src/storage/adapters/memory/memory-storage';
+import type { Contract } from '@/common/types/model/contracts/contract';
+import type { Project } from '@/common/types/storage/project';
+import { exportSchemaMarkdown } from '@/export/markdown';
+import { otherNodeProperties } from '@/features/editor/inspector/other-properties';
+import { createProjectSession } from '@/features/editor/screen/project-session';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import {
   contractsFileOf,
   createProject,
@@ -20,14 +20,14 @@ import {
   saveContracts,
   saveSchema,
   setAsideContracts,
-} from '../../src/storage/projects';
+} from '@/storage/projects';
 import {
   parseProjectFile,
   parseSchemaFile,
   serializeProject,
   serializeSchema,
-} from '../../src/storage/serialization';
-import { unwrap } from '../../src/storage/testing/results';
+} from '@/storage/serialization';
+import { unwrap } from '@/storage/testing/results';
 
 type Json = Record<string, unknown>;
 

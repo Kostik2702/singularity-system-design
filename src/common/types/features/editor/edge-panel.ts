@@ -1,6 +1,6 @@
+import type { SchemaEdge } from '@/common/types/model/schema/schema';
 import type { InspectorProps } from './inspector';
 import type { ContractsEntryBlocked } from './contracts-entry';
-import type { SchemaEdge } from '../../model/schema/schema';
 
 export interface EdgePanelProps extends Pick<
   InspectorProps,

@@ -3,7 +3,7 @@
 // middle of its repeat. Every pair is run; what must hold is judged on the files, without the application. SSD-829: the
 // file at the new path is of another schema or of a newer format.
 import { describe, expect, it } from 'vitest';
-import { contractsFileOf } from '../../../src/storage/projects';
+import { contractsFileOf } from '@/storage/projects';
 import { Q, X, Z, contractsOf, markOf, memoryWorld, schemaOf, text } from './support';
 import type { RawEntry, Window, World } from './support';
 

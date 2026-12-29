@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
-import type { TokenMap } from '../../common/types/ui/read-tokens';
+import type { TokenMap } from '@/common/types/ui/read-tokens';
 
 /** Vitest подменяет *.css пустой строкой (в т.ч. ?raw), поэтому читаем файлы с диска. */
 export const readUiFile = (relative: string): string =>

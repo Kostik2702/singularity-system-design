@@ -3,8 +3,8 @@
 // S-19, S-21 and the export. The page is the built application with a fake Tauri (../platform/support.ts), so the folder
 // is taken away whole and the window can be closed. The texts are those the owner approved on 27.12, typed by hand.
 import { expect, test, type Page } from '@playwright/test';
-import { clickEdge, enterContracts } from '../contracts/support/world';
-import { diskFiles, expectFakeComplete, requestClose } from '../platform/support';
+import { clickEdge, enterContracts } from '@tests/e2e/contracts/support/world';
+import { diskFiles, expectFakeComplete, requestClose } from '@tests/e2e/platform/support';
 import {
   buildOnce,
   DIR,

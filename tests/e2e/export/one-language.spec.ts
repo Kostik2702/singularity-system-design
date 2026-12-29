@@ -5,7 +5,14 @@
 // Подписи сверяются со всеми строками файлов переводов на диске. Кейсы X20-X26: tests/export/TEST-CASES.md.
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { gate, mainText, contractsText, expectLang, settle, type Lang } from '../i18n/support';
+import {
+  gate,
+  mainText,
+  contractsText,
+  expectLang,
+  settle,
+  type Lang,
+} from '@tests/e2e/i18n/support';
 import {
   openSeeded,
   parseXml,

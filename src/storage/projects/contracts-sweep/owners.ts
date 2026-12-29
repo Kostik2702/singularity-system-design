@@ -1,16 +1,12 @@
-import type { ProjectSchemaEntry } from '../../../common/types/model/schema/project-file';
-import type { StorageAdapter } from '../../../common/types/storage/adapter';
-import type {
-  FileOwnerKeys,
-  OwnerMark,
-  SchemaOwner,
-} from '../../../common/types/storage/contracts-sweep';
-import type { ProjectResult } from '../../../common/types/storage/project';
-import type { ProjectPlace } from '../../../common/types/storage/project-place';
-import { PROJECT_ERROR } from '../../../common/constants/storage/project-error';
-import { SCHEMA_OWNER } from '../../../common/constants/storage/schema-owner';
-import { SCHEMA_FORMAT_VERSION } from '../../../model';
-import { attempt, fail, ok } from '../result';
+import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { FileOwnerKeys, OwnerMark, SchemaOwner } from '@/common/types/storage/contracts-sweep';
+import type { ProjectResult } from '@/common/types/storage/project';
+import type { ProjectPlace } from '@/common/types/storage/project-place';
+import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
+import { SCHEMA_OWNER } from '@/common/constants/storage/schema-owner';
+import { SCHEMA_FORMAT_VERSION } from '@/model';
+import { attempt, fail, ok } from '@/storage/projects/result';
 
 /**
  * Whose a file is, by the keys of the top level of its JSON, whatever else it holds (a newer `formatVersion`,

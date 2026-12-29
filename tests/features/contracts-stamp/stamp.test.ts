@@ -7,13 +7,13 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import nodePath from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
-import type { SchemaFile } from '../../../src/common/types/model/schema/schema';
-import type { StorageAdapter } from '../../../src/common/types/storage/adapter';
-import type { Project } from '../../../src/common/types/storage/project';
-import { blankSchema } from '../../../src/model/fixtures';
-import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
-import { StorageError } from '../../../src/storage/errors';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { Project } from '@/common/types/storage/project';
+import { blankSchema } from '@/model/fixtures';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { StorageError } from '@/storage/errors';
 import {
   contractsFileOf,
   createProject,
@@ -21,14 +21,14 @@ import {
   saveContracts,
   saveSchema,
   setAsideContracts,
-} from '../../../src/storage/projects';
-import { serializeContracts } from '../../../src/storage/serialization';
-import { unwrap } from '../../../src/storage/testing/results';
-import { ScriptedStorage } from '../../../src/storage/testing/scripted-storage';
-import { createProjectSession } from '../../../src/features/editor/screen/project-session';
-import { ProjectOpError } from '../../../src/features/editor/screen/errors';
-import { NodeFsAdapter } from '../../storage/node-fs-adapter';
-import { docOf, http, settleAll } from '../../editor/session-contracts/support';
+} from '@/storage/projects';
+import { serializeContracts } from '@/storage/serialization';
+import { unwrap } from '@/storage/testing/results';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { createProjectSession } from '@/features/editor/screen/project-session';
+import { ProjectOpError } from '@/features/editor/screen/errors';
+import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
+import { docOf, http, settleAll } from '@tests/editor/session-contracts/support';
 
 const NOW = () => new Date(2020, 0, 2, 12);
 const BAK = /\.contracts\.\d{8}T\d{6}Z\.bak\.json$/;

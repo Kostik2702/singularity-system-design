@@ -8,8 +8,8 @@ import {
   selectNode,
   dropNode,
   tid,
-} from '../editor/support';
-import { clickEdge, fileText, openWorld, QUEUE_WORLD } from '../contracts/support/world';
+} from '@tests/e2e/editor/support';
+import { clickEdge, fileText, openWorld, QUEUE_WORLD } from '@tests/e2e/contracts/support/world';
 
 export { nodeByName, openEmptySheet, place, setName, selectNode, dropNode, tid };
 

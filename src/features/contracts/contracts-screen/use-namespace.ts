@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { LANGUAGE } from '../../../common/constants/shared/language';
-import { CONTRACTS_NS, ensureContractsNamespace, i18n } from '../../../i18n';
+import { LANGUAGE } from '@/common/constants/shared/language';
+import { CONTRACTS_NS, ensureContractsNamespace, i18n } from '@/i18n';
 
 /** True once the strings of the view are there, its own or the English ones. */
 export function useNamespace(): boolean {

@@ -1,7 +1,13 @@
 /// <reference lib="dom" />
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import {
+  failNextWrite,
+  PERSIST_URL,
+  recordDialogs,
+  setAutosave,
+  setDelay,
+} from '@tests/e2e/save/support';
 import { canvasOf, dropNode, nodes, openEmptySheet, tid } from './support';
-import { failNextWrite, PERSIST_URL, recordDialogs, setAutosave, setDelay } from '../save/support';
 
 // UX-09 (SSD-349), проверка SSD-379: поле имени схемы. Ожидания — из критериев 1–7, 10, 11 спеки
 // docs/ux-review/2026-12-12-ux-epic.md, раздел UX-09, тексты — из ru.json (ключи, названные спекой), а не из кода.

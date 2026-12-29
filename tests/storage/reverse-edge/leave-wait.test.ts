@@ -5,8 +5,8 @@
 // tests/e2e/save/leave-wait.spec.ts, S-25 in ./journal.test.ts.
 import { promises as fs } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { SchemaFile } from '../../../src/common/types/model/schema/schema';
-import { ProjectOpError } from '../../../src/features/app-context/project-error-text';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import { ProjectOpError } from '@/features/app-context/project-error-text';
 import {
   bytes,
   calm,

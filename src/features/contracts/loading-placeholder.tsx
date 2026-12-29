@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import type { LoadingPlaceholderProps } from '../../common/types/features/contracts/loading-placeholder';
-import { Icon } from '../../ui/components/icon';
+import type { LoadingPlaceholderProps } from '@/common/types/features/contracts/loading-placeholder';
+import { Icon } from '@/ui/components/icon';
 
 /** ux.md §2.5: плейсхолдер появляется, только если чтение дольше 150 мс; быстрое чтение не мигает. */
 export const PLACEHOLDER_DELAY_MS = 150;

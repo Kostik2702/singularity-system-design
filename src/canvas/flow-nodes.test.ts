@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { i18n, initI18n } from '../i18n';
+import { i18n, initI18n } from '@/i18n';
+import { NODE_TYPE_KEYS } from '@/model/registry';
 import { sampleSchema } from './fixtures';
-import { NODE_TYPE_KEYS } from '../model/registry';
 import { FLOW_NODE_TYPE, createFlowNodes, toFlowNodes } from './flow-nodes';
 import { layoutPosition } from './geometry';
 import { nodeData, nodeHeight, takesEdges } from './node-look';

@@ -1,14 +1,14 @@
 // Registry contract of dropNoteEdges (from the SSD-272 acceptance): decision table, single count, takesEdges from the registry. Expectations by hand.
 import { describe, expect, it, vi } from 'vitest';
-import type { SchemaFile } from '../../common/types/model/schema/schema';
-import { blankSchema } from '../fixtures';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import { blankSchema } from '@/model/fixtures';
 
 // The registry decides; the test flips it so that "note" takes edges and "service" does not.
 // A comparison with the literal 'note' would keep the service edges and drop the note ones.
 const flipped = vi.hoisted(() => ({ on: false }));
 
-vi.mock('../registry', async (importOriginal) => {
-  const orig = await importOriginal<typeof import('../registry')>();
+vi.mock('@/model/registry', async (importOriginal) => {
+  const orig = await importOriginal<typeof import('@/model/registry')>();
 
   return {
     ...orig,

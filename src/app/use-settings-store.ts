@@ -1,11 +1,11 @@
 import { useCallback, useRef, useState } from 'react';
-import type { Platform } from '../common/types/app/platform';
-import type { SettingsStore } from '../common/types/app/settings-store';
-import type { SaveSettingsResult } from '../common/types/features/app-context/app-context';
-import type { Settings } from '../common/types/storage/settings';
-import { detectLanguage, setLanguage } from '../i18n';
-import { saveSettings } from '../storage/settings';
-import { applyTheme } from '../ui/theme';
+import type { Platform } from '@/common/types/app/platform';
+import type { SettingsStore } from '@/common/types/app/settings-store';
+import type { SaveSettingsResult } from '@/common/types/features/app-context/app-context';
+import type { Settings } from '@/common/types/storage/settings';
+import { detectLanguage, setLanguage } from '@/i18n';
+import { saveSettings } from '@/storage/settings';
+import { applyTheme } from '@/ui/theme';
 
 export function useSettingsStore(platform: Platform, initial: Settings): SettingsStore {
   const [settings, setSettings] = useState<Settings>(initial);

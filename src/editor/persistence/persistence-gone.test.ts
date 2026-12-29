@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import '../core/contract-commands';
-import { emptySchema } from '../../model';
-import { createEditorStore } from '../core/store';
+import '@/editor/core/contract-commands';
+import { emptySchema } from '@/model';
+import { createEditorStore } from '@/editor/core/store';
 import { createPersistence } from './persistence';
 
 beforeEach(() => vi.useFakeTimers());

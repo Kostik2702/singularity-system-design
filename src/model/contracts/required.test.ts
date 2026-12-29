@@ -1,10 +1,11 @@
 import { produce } from 'immer';
 import { describe, expect, it } from 'vitest';
 import * as z from 'zod/mini';
-import type { ContractFormKey } from '../../common/types/model/contracts/contract';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
-import type { ContractPartKind } from '../../common/types/model/contracts/required';
-import type { SchemaGraph } from '../../common/types/model/contracts/selection';
+import type { ContractFormKey } from '@/common/types/model/contracts/contract';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { ContractPartKind } from '@/common/types/model/contracts/required';
+import type { SchemaGraph } from '@/common/types/model/contracts/selection';
+import { ModelError } from '@/model/ops/errors';
 import { emptyContractsFile } from './file';
 import { describeContract } from './describe';
 import { CONTRACT_FORMS, readContract } from './forms';
@@ -15,7 +16,6 @@ import { GrpcContractSchema } from './forms/grpc';
 import { HttpContractSchema } from './forms/http';
 import { WebSocketContractSchema } from './forms/websocket';
 import { CONTRACT_FORM_KEYS } from './keys';
-import { ModelError } from '../ops/errors';
 import { setContractValue } from './ops';
 import {
   isRequiredKey,

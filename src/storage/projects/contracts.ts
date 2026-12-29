@@ -1,9 +1,9 @@
-import type { StorageAdapter } from '../../common/types/storage/adapter';
-import type { ContractsLoad, OwnContractsLoad } from '../../common/types/storage/contracts';
-import type { Project, ProjectResult } from '../../common/types/storage/project';
-import { CONTRACTS_OWNERSHIP } from '../../common/constants/storage/contracts-ownership';
-import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
-import { parseContractsFile } from '../serialization';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { ContractsLoad, OwnContractsLoad } from '@/common/types/storage/contracts';
+import type { Project, ProjectResult } from '@/common/types/storage/project';
+import { CONTRACTS_OWNERSHIP } from '@/common/constants/storage/contracts-ownership';
+import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
+import { parseContractsFile } from '@/storage/serialization';
 import { placeOf } from './contracts-place';
 import { contractsFileOf, isReservedContractsName } from './contracts-sweep';
 import { attempt, fail, fromFormat, ok } from './result';

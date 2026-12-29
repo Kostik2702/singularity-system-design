@@ -1,5 +1,5 @@
-import type { ValueOf } from '../../shared/value-of';
-import type { SHORTCUT_ACTION } from '../../../constants/features/shortcut-action';
+import type { ValueOf } from '@/common/types/shared/value-of';
+import type { SHORTCUT_ACTION } from '@/common/constants/features/shortcut-action';
 
 export type ShortcutAction = ValueOf<typeof SHORTCUT_ACTION>;
 

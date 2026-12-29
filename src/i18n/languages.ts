@@ -1,5 +1,5 @@
-import type { Language } from '../common/types/i18n/languages';
-import { LANGUAGE } from '../common/constants/shared/language';
+import type { Language } from '@/common/types/i18n/languages';
+import { LANGUAGE } from '@/common/constants/shared/language';
 
 export const LANGUAGES = [LANGUAGE.en, LANGUAGE.ru, LANGUAGE.uk] as const;
 

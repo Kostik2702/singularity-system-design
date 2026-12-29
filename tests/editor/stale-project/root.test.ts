@@ -4,8 +4,8 @@
 // a file moved in the middle of a save and a project.json that is gone, all through the session. Expectations come from
 // the ticket; the files are read past the application. The storage level is in tests/storage/stale-project/root.test.ts.
 import { describe, expect, it, vi } from 'vitest';
-import { listProjects } from '../../../src/storage/projects';
-import { createProjectSession } from '../../../src/features/editor/screen/project-session';
+import { listProjects } from '@/storage/projects';
+import { createProjectSession } from '@/features/editor/screen/project-session';
 import {
   T0,
   Tap,
@@ -15,8 +15,8 @@ import {
   ok,
   schemaOf,
   text,
-} from '../../storage/stale-project/support';
-import type { RawEntry, World } from '../../storage/stale-project/support';
+} from '@tests/storage/stale-project/support';
+import type { RawEntry, World } from '@tests/storage/stale-project/support';
 
 const until = (check: () => void | Promise<void>) =>
   vi.waitFor(check, { timeout: 5000, interval: 10 });

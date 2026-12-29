@@ -1,8 +1,8 @@
 import { Fragment, memo } from 'react';
-import type { OutcomeTagsProps } from '../../../common/types/features/contracts/contract-row';
-import { Tag } from '../../../ui/components/tag';
-import { sameValue } from '../same-value';
-import { trimTags } from '../rows';
+import type { OutcomeTagsProps } from '@/common/types/features/contracts/contract-row';
+import { Tag } from '@/ui/components/tag';
+import { sameValue } from '@/features/contracts/same-value';
+import { trimTags } from '@/features/contracts/rows';
 
 /** Метки исходов одной стрелки: первые 6 и «+N» (ux.md §2.1); полный список - в доступном имени. */
 export const OutcomeTags = memo(function OutcomeTags({ step, all, t }: OutcomeTagsProps) {

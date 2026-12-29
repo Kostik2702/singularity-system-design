@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ProjectSession } from '../../../common/types/features/editor/project-session';
-import type { Project } from '../../../common/types/storage/project';
-import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
-import { createProject, createSchema, loadSchema, openProject } from '../../../storage/projects';
-import { ScriptedStorage } from '../../../storage/testing/scripted-storage';
+import type { ProjectSession } from '@/common/types/features/editor/project-session';
+import type { Project } from '@/common/types/storage/project';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { createProject, createSchema, loadSchema, openProject } from '@/storage/projects';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { ProjectOpError } from './errors';
 import { createProjectSession, somethingBegun } from './project-session';
 

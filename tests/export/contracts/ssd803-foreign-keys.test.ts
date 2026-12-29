@@ -3,23 +3,18 @@
 // the Markdown export. Expected rows are written by hand from FR-1…FR-6 and scenarios S-2…S-8, S-12…S-14; "as without
 // the key" is the export of the same contract with the key removed from the input.
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { MarkdownLabels } from '../../../src/common/types/export/export-markdown';
-import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
-import type { SchemaFile } from '../../../src/common/types/model/schema/schema';
-import { createContractsMarkdown } from '../../../src/export/contracts';
-import { RU_LABELS } from '../../../src/export/contracts/labels.fixture';
-import { exportSchemaMarkdown } from '../../../src/export/markdown';
-import { runExport } from '../../../src/features/export/export-files';
-import { initI18n } from '../../../src/i18n';
-import { blankSchema } from '../../../src/model/fixtures';
-import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
-import {
-  contractsFileOf,
-  createProject,
-  createSchema,
-  saveSchema,
-} from '../../../src/storage/projects';
-import { unwrap } from '../../../src/storage/testing/results';
+import type { MarkdownLabels } from '@/common/types/export/export-markdown';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import { createContractsMarkdown } from '@/export/contracts';
+import { RU_LABELS } from '@/export/contracts/labels.fixture';
+import { exportSchemaMarkdown } from '@/export/markdown';
+import { runExport } from '@/features/export/export-files';
+import { initI18n } from '@/i18n';
+import { blankSchema } from '@/model/fixtures';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { contractsFileOf, createProject, createSchema, saveSchema } from '@/storage/projects';
+import { unwrap } from '@/storage/testing/results';
 
 type Raw = Record<string, unknown>;
 

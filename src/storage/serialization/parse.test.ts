@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { FormatError } from '../../common/types/storage/format-error';
-import type { MigrationTable } from '../../common/types/storage/migrations';
+import type { FormatError } from '@/common/types/storage/format-error';
+import type { MigrationTable } from '@/common/types/storage/migrations';
 import { parseProjectFile, parseSchemaFile, serializeSchema } from './index';
 
 const schemaJson = (overrides: Record<string, unknown> = {}, drop: string[] = []): string => {

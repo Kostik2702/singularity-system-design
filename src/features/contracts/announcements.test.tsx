@@ -1,7 +1,7 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { HistoryStepNotice } from '../../common/types/features/contracts/announcer';
-import { initI18n } from '../../i18n';
+import type { HistoryStepNotice } from '@/common/types/features/contracts/announcer';
+import { initI18n } from '@/i18n';
 import { useStepsHeard } from './status-line';
 import { useAnnouncer } from './use-announcer';
 

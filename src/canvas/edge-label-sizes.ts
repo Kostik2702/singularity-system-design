@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { EdgeLabelHeights } from '../common/types/canvas/edge-label-sizes';
+import type { EdgeLabelHeights } from '@/common/types/canvas/edge-label-sizes';
 
 function createLabelHeights(): EdgeLabelHeights {
   const heights = new Map<string, number>();

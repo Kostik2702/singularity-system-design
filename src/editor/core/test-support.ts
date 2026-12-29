@@ -1,16 +1,16 @@
-import type { EditorStore } from '../../common/types/editor/store';
-import type { Contract } from '../../common/types/model/contracts/contract';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
-import type { SchemaEdge, SchemaFile, SchemaNode } from '../../common/types/model/schema/schema';
-import { EDGE_TYPE } from '../../common/constants/model/edge-type';
-import { HTTP_METHOD } from '../../common/constants/model/http-method';
-import { NODE_TYPE } from '../../common/constants/model/node-type';
-import { MESSAGE_DIRECTION } from '../../common/constants/model/message-direction';
-import { CONTRACTS_LOAD_RESULT } from '../../common/constants/editor/contracts-load-result';
-import { CONTRACTS_PHASE } from '../../common/constants/editor/contracts-phase';
-import { blankSchema } from '../../model/fixtures';
-import { emptyContractsFile } from '../../model/contracts';
-import { serializeContracts, serializeSchema } from '../../storage/serialization';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { Contract } from '@/common/types/model/contracts/contract';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { SchemaEdge, SchemaFile, SchemaNode } from '@/common/types/model/schema/schema';
+import { EDGE_TYPE } from '@/common/constants/model/edge-type';
+import { HTTP_METHOD } from '@/common/constants/model/http-method';
+import { NODE_TYPE } from '@/common/constants/model/node-type';
+import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
+import { CONTRACTS_LOAD_RESULT } from '@/common/constants/editor/contracts-load-result';
+import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
+import { blankSchema } from '@/model/fixtures';
+import { emptyContractsFile } from '@/model/contracts';
+import { serializeContracts, serializeSchema } from '@/storage/serialization';
 import { createEditorStore } from './store';
 
 /** A clock the test drives by hand. */

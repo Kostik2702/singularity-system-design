@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
-import type { Point } from '../../common/types/canvas/point';
-import { NO_DRAG } from '../geometry';
+import type { Point } from '@/common/types/canvas/point';
+import { NO_DRAG } from '@/canvas/geometry';
 
 /** The positions of the nodes being dragged: `dragged` as of the last render, `draggedRef` as of now. */
 export function useHeldDrag() {

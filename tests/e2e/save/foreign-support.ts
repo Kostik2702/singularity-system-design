@@ -2,7 +2,7 @@
 // SSD-799, SSD-904: the open project `chat` and the other project that takes its folder, on the built application with
 // a fake Tauri (../platform/support.ts). Shared by ./foreign-project.spec.ts and ../export/foreign-folder.spec.ts.
 import { expect, type Page } from '@playwright/test';
-import { APP_URL, buildPage, diskFiles, fakeTauri, serveBuilt } from '../platform/support';
+import { APP_URL, buildPage, diskFiles, fakeTauri, serveBuilt } from '@tests/e2e/platform/support';
 import { expectState, schemaItem, tid } from './support';
 
 export const ROOT = '/home/user/Documents/singularity-system-design';

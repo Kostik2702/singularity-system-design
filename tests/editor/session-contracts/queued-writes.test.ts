@@ -1,9 +1,9 @@
 // Two writes of the contracts asked for in one tick: what the second takes at the call, and what only in its turn.
 import { describe, expect, it, vi } from 'vitest';
-import { createEditorStore } from '../../../src/editor/core/store';
-import { createProjectWriteQueue } from '../../../src/features/editor/screen/project-write-queue';
-import { createSessionContracts } from '../../../src/features/editor/screen/session-contracts';
-import { serializeContracts } from '../../../src/storage/serialization';
+import { createEditorStore } from '@/editor/core/store';
+import { createProjectWriteQueue } from '@/features/editor/screen/project-write-queue';
+import { createSessionContracts } from '@/features/editor/screen/session-contracts';
+import { serializeContracts } from '@/storage/serialization';
 import { docOf, http, world, type World, type WorldOptions } from './support';
 
 const COPY = /\.contracts\.\d{8}T\d{6}Z(-\d+)?\.bak\.json$/;

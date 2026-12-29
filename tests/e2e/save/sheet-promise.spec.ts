@@ -4,7 +4,7 @@
 // отпустят. «Можно» - последний `dragover` над листом кончился с `copy`, «нельзя» - с `none`.
 import { writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { nodes } from '../editor/support';
+import { nodes } from '@tests/e2e/editor/support';
 import {
   carry,
   centre,

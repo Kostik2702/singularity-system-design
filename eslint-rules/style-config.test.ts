@@ -106,6 +106,13 @@ const PROBES: Probe[] = [
     CODE,
     [`${TYPED}Promise.resolve(value);`, `${TYPED}void Promise.resolve(value);`],
   ],
+  ['no-restricted-imports', CODE, ["import a from '../a';", "import a from '@/a';"]],
+  ['local/no-parent-module', TEST, ["vi.mock('../a');", "vi.mock('@/a');"]],
+  [
+    'local/import-groups',
+    CODE,
+    ["import a from './a';\nimport b from '@/b';", "import b from '@/b';\nimport a from './a';"],
+  ],
 ];
 
 async function reportsOf(rule: string, file: string, code: string) {

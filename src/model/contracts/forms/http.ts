@@ -3,20 +3,20 @@ import type {
   HttpContract,
   HttpResponse,
   CodedHttpResponse,
-} from '../../../common/types/model/contracts/contract';
-import type { PartWithStep } from '../../../common/types/model/contracts/contract-path';
+} from '@/common/types/model/contracts/contract';
+import type { PartWithStep } from '@/common/types/model/contracts/contract-path';
 import type {
   ContractFormDef,
   ContractWarning,
   ContractFlowTag,
   ContractFlowTone,
-} from '../../../common/types/model/contracts/contract-form';
-import { EDGE_TYPE } from '../../../common/constants/model/edge-type';
-import { CONTRACT_FLOW_TONE } from '../../../common/constants/model/contract-flow-tone';
-import { HTTP_METHOD } from '../../../common/constants/model/http-method';
-import { MESSAGE_DIRECTION } from '../../../common/constants/model/message-direction';
-import { CONTRACT_WARNING } from '../../../common/constants/model/contract-warning';
-import { partsWithSteps } from '../part-step';
+} from '@/common/types/model/contracts/contract-form';
+import { EDGE_TYPE } from '@/common/constants/model/edge-type';
+import { CONTRACT_FLOW_TONE } from '@/common/constants/model/contract-flow-tone';
+import { HTTP_METHOD } from '@/common/constants/model/http-method';
+import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
+import { CONTRACT_WARNING } from '@/common/constants/model/contract-warning';
+import { partsWithSteps } from '@/model/contracts/part-step';
 import { commonShape, HttpResponseSchema, OptionalText, OptionalFields } from './parts';
 import {
   blocksWarnings,

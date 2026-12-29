@@ -1,9 +1,9 @@
-import type { AddEdgeArgs, EdgePatch } from '../../../common/types/model/operation-args';
-import type { SchemaFile, Position } from '../../../common/types/model/schema/schema';
-import { MODEL_OP_ERROR } from '../../../common/constants/model/model-op-error';
-import { edgeLayout } from '../../layout';
-import { getNodeType } from '../../registry';
-import { ModelError } from '../errors';
+import type { AddEdgeArgs, EdgePatch } from '@/common/types/model/operation-args';
+import type { SchemaFile, Position } from '@/common/types/model/schema/schema';
+import { MODEL_OP_ERROR } from '@/common/constants/model/model-op-error';
+import { edgeLayout } from '@/model/layout';
+import { getNodeType } from '@/model/registry';
+import { ModelError } from '@/model/ops/errors';
 import {
   assertFinitePosition,
   assertIdFree,

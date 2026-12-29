@@ -2,12 +2,12 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SaveSettingsResult } from '../../common/types/features/app-context/app-context';
-import type { Settings } from '../../common/types/storage/settings';
-import { initI18n } from '../../i18n';
-import { DEFAULT_SETTINGS } from '../../storage/settings';
-import { AppContextProvider } from '../app-context';
-import { fakeAppContext, fakeUpdateSettings } from '../app-context/test-support';
+import type { SaveSettingsResult } from '@/common/types/features/app-context/app-context';
+import type { Settings } from '@/common/types/storage/settings';
+import { initI18n } from '@/i18n';
+import { DEFAULT_SETTINGS } from '@/storage/settings';
+import { AppContextProvider } from '@/features/app-context';
+import { fakeAppContext, fakeUpdateSettings } from '@/features/app-context/test-support';
 import { SettingsDialog } from './index';
 
 const ROOT = '/projects';

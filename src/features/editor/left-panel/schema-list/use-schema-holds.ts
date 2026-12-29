@@ -1,8 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type {
-  NextSchemaAsk,
-  SchemaHoldsOptions,
-} from '../../../../common/types/features/editor/new-schema';
+import type { NextSchemaAsk, SchemaHoldsOptions } from '@/common/types/features/editor/new-schema';
 
 export function useSchemaHolds({
   isCreating,

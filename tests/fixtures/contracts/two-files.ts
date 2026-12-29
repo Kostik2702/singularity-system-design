@@ -2,8 +2,8 @@
 // общий мир CT-T5 — tests/e2e/contracts/support/world.ts). Ожидания — из сценариев requirements.md US-14…US-17,
 // а не из кода: значения контрактов заданы здесь руками.
 import { expect, type Locator, type Page } from '@playwright/test';
-import { tid } from '../../e2e/editor/support';
-import { fileText, http, type World } from '../../e2e/contracts/support/world';
+import { tid } from '@tests/e2e/editor/support';
+import { fileText, http, type World } from '@tests/e2e/contracts/support/world';
 
 export type Rec = Record<string, unknown> & { id: string };
 export type CFile = { formatVersion?: number; schemaId?: string; edges: Record<string, Rec[]> };

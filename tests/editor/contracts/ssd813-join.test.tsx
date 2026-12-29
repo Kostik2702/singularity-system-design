@@ -4,21 +4,21 @@
 import { act, cleanup, fireEvent, renderHook, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EditorStore } from '../../../src/common/types/editor/store';
-import type { Translate } from '../../../src/common/types/features/contracts/translate';
-import type { Contract } from '../../../src/common/types/model/contracts/contract';
-import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
-import type { SchemaEdge } from '../../../src/common/types/model/schema/schema';
-import type { ContractCommand } from '../../../src/common/types/editor/contract-commands';
-import { createEditorStore } from '../../../src/editor';
-import { createContractsSliceSnapshot } from '../../../src/features/contracts/slice';
-import { edge, mount, node, rowButton } from '../../../src/features/contracts/test-support';
-import { useEditActions } from '../../../src/features/contracts/use-edit-actions';
-import { emptyContractsFile } from '../../../src/model';
-import { queueMessages } from '../../../src/model/contracts';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { Translate } from '@/common/types/features/contracts/translate';
+import type { Contract } from '@/common/types/model/contracts/contract';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { SchemaEdge } from '@/common/types/model/schema/schema';
+import type { ContractCommand } from '@/common/types/editor/contract-commands';
+import { createEditorStore } from '@/editor';
+import { createContractsSliceSnapshot } from '@/features/contracts/slice';
+import { edge, mount, node, rowButton } from '@/features/contracts/test-support';
+import { useEditActions } from '@/features/contracts/use-edit-actions';
+import { emptyContractsFile } from '@/model';
+import { queueMessages } from '@/model/contracts';
 
-vi.mock('../../../src/model/contracts', async (original) => {
-  const real = await original<typeof import('../../../src/model/contracts')>();
+vi.mock('@/model/contracts', async (original) => {
+  const real = await original<typeof import('@/model/contracts')>();
 
   return { ...real, queueMessages: vi.fn(real.queueMessages) };
 });

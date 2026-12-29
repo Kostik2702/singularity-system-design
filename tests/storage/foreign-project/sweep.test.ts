@@ -4,9 +4,9 @@
 // the other project, it changes nothing there. What was already under way when the folder went is typed in by hand
 // (`UNDER_WAY`): the accepted limits of Р-31, and nothing else may appear among them.
 import { afterEach, describe, expect, it } from 'vitest';
-import type { StorageAdapter } from '../../../src/common/types/storage/adapter';
-import { createProject, openProject } from '../../../src/storage/projects';
-import { Tap, X, at, contractsOf, text } from '../stale-project/support';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import { createProject, openProject } from '@/storage/projects';
+import { Tap, X, at, contractsOf, text } from '@tests/storage/stale-project/support';
 import {
   ACTS,
   KINDS,

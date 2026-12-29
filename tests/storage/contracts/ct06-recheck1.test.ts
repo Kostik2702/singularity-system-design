@@ -4,9 +4,9 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { StorageAdapter } from '../../../src/common/types/storage/adapter';
-import type { Project } from '../../../src/common/types/storage/project';
-import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { Project } from '@/common/types/storage/project';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import {
   createProject,
   createSchema,
@@ -14,9 +14,9 @@ import {
   loadContracts,
   openProject,
   saveContracts,
-} from '../../../src/storage/projects';
-import { ScriptedStorage } from '../../../src/storage/testing/scripted-storage';
-import { createBackend, type Backend } from '../support';
+} from '@/storage/projects';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { createBackend, type Backend } from '@tests/storage/support';
 import { foldsNames, mustFold } from './fs-folds';
 import { expectNameKeepsAtDelete, expectNameKeepsAtOpen } from './held-by-name';
 

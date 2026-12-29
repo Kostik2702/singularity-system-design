@@ -11,10 +11,10 @@ import {
   fakeTauri,
   putOnDisk,
   serveBuilt,
-} from '../platform/support';
-import { expectState, schemaItem, tid } from '../save/support';
+} from '@tests/e2e/platform/support';
+import { expectState, schemaItem, tid } from '@tests/e2e/save/support';
+import { LANGS, say, type Lang } from '@tests/editor/session-contracts/ssd968-texts';
 import { enterContracts, selectEdge } from './support/world';
-import { LANGS, say, type Lang } from '../../editor/session-contracts/ssd968-texts';
 
 const DIR = '/home/user/Documents/singularity-system-design/a-rather-long-folder-name-of-the-shop';
 const SETTINGS_FILE = '/home/user/.config/com.singularity.systemdesign/settings.json';

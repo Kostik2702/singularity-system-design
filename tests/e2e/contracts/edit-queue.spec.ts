@@ -1,7 +1,7 @@
 // SSD-478 CT-T5 (второй заход), группа «правка, очередь»: S-12.1…S-12.10, S-13.8, S-21.2.
 // Н-2 B: имя и канал фиксируются при уходе с поля; при группе больше одной копии — вопрос «Rename the message on N connections?».
 import { expect, test, type Page } from '@playwright/test';
-import { tid } from '../editor/support';
+import { tid } from '@tests/e2e/editor/support';
 import {
   QUEUE_WORLD,
   clickEdge,

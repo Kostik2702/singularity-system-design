@@ -1,11 +1,11 @@
 import { render } from '@testing-library/react';
 import { vi } from 'vitest';
-import type { PathAnchor } from '../common/types/canvas/edge-path';
-import type { EditorStore } from '../common/types/editor/store';
-import { createEditorStore, EditorProvider } from '../editor';
+import type { ComponentProps, ReactNode } from 'react';
+import type { PathAnchor } from '@/common/types/canvas/edge-path';
+import type { EditorStore } from '@/common/types/editor/store';
+import { createEditorStore, EditorProvider } from '@/editor';
 import { Canvas } from './canvas';
 import { sampleSchema } from './fixtures';
-import type { ComponentProps, ReactNode } from 'react';
 
 /** The size of the sheet in jsdom, which has no layout engine to measure one. */
 export const SHEET_WIDTH = 1000;

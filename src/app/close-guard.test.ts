@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { UnsavedWork } from '../common/types/features/app-context/app-context';
-import { deferred, drain } from '../features/app-context/test-support';
+import type { UnsavedWork } from '@/common/types/features/app-context/app-context';
+import { deferred, drain } from '@/features/app-context/test-support';
 import { CLOSE_WAIT_LIMIT_MS, createCloseGuard } from './close-guard';
 
 /**

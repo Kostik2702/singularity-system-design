@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { EditorSession } from '../../../common/types/features/editor/editor-session';
-import type { Session } from '../../../common/types/features/editor/project-session';
+import type { EditorSession } from '@/common/types/features/editor/editor-session';
+import type { Session } from '@/common/types/features/editor/project-session';
 
 // A part of the code of the contracts view that failed is not "loaded", two presses in a row are one entry (SSD-875).
 // A fresh module of the screen in every test.
@@ -17,8 +17,8 @@ const load = vi.hoisted(() => (part: string, module: object) => {
   return module;
 });
 
-vi.mock('../../../canvas', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../../canvas')>();
+vi.mock('@/canvas', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/canvas')>();
 
   return { ...original, Canvas: () => <div data-testid="canvas" className="react-flow" /> };
 });
@@ -40,13 +40,13 @@ async function setup() {
       ),
     }),
   );
-  vi.doMock('../../contracts', () => load('../../contracts', {}));
+  vi.doMock('@/features/contracts', () => load('@/features/contracts', {}));
   vi.doMock('./session-contracts', () => load('./session-contracts', {}));
-  const { createEditorStore } = await import('../../../editor');
-  const { initI18n } = await import('../../../i18n');
-  const { blankSchema } = await import('../../../model/fixtures');
-  const { AppContextProvider } = await import('../../app-context');
-  const { fakeAppContext } = await import('../../app-context/test-support');
+  const { createEditorStore } = await import('@/editor');
+  const { initI18n } = await import('@/i18n');
+  const { blankSchema } = await import('@/model/fixtures');
+  const { AppContextProvider } = await import('@/features/app-context');
+  const { fakeAppContext } = await import('@/features/app-context/test-support');
   const { SessionView } = await import('./session-view');
 
   await initI18n('en');
@@ -106,25 +106,28 @@ const enter = () => fireEvent.click(screen.getByTestId('contracts-entry'));
 const view = () => screen.queryByTestId('contracts-view');
 
 describe('SessionView: a failed part of the code is not "loaded" (SSD-875, S-4)', () => {
-  it.each(['./contracts-branch', './session-contracts', '../../contracts'])('%s', async (part) => {
-    fail.part = part;
-    fail.times = 1;
-    const { contracts, report } = await setup();
+  it.each(['./contracts-branch', './session-contracts', '@/features/contracts'])(
+    '%s',
+    async (part) => {
+      fail.part = part;
+      fail.times = 1;
+      const { contracts, report } = await setup();
 
-    enter();
-    await waitFor(() => expect(report).toHaveBeenCalledWith({ kind: 'viewFailed' }));
-    expect(contracts.leave).toHaveBeenCalledTimes(1);
-    expect(view()).toBeNull();
-    expect(screen.getByTestId('canvas').closest('[hidden]')).toBeNull();
-    expect(fail.times).toBe(0);
+      enter();
+      await waitFor(() => expect(report).toHaveBeenCalledWith({ kind: 'viewFailed' }));
+      expect(contracts.leave).toHaveBeenCalledTimes(1);
+      expect(view()).toBeNull();
+      expect(screen.getByTestId('canvas').closest('[hidden]')).toBeNull();
+      expect(fail.times).toBe(0);
 
-    enter();
-    expect(view()).toBeNull(); // still waits for the code
-    // the view waits for the code: the sheet is still shown (a lazy branch alone shows nothing either way)
-    expect(screen.getByTestId('canvas').closest('[hidden]')).toBeNull();
-    await waitFor(() => expect(view()).not.toBeNull());
-    expect(report).toHaveBeenCalledTimes(1);
-  });
+      enter();
+      expect(view()).toBeNull(); // still waits for the code
+      // the view waits for the code: the sheet is still shown (a lazy branch alone shows nothing either way)
+      expect(screen.getByTestId('canvas').closest('[hidden]')).toBeNull();
+      await waitFor(() => expect(view()).not.toBeNull());
+      expect(report).toHaveBeenCalledTimes(1);
+    },
+  );
 });
 
 describe('SessionView: two presses in a row are one entry (SSD-875, S-5)', () => {

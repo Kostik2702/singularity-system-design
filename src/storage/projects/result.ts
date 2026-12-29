@@ -1,16 +1,16 @@
-import type { StorageAdapter } from '../../common/types/storage/adapter';
-import type { FormatResult, FormatFailure } from '../../common/types/storage/format-error';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { FormatResult, FormatFailure } from '@/common/types/storage/format-error';
 import type {
   ProjectError,
   ProjectResult,
   FileReadResult,
   ProjectFailure,
-} from '../../common/types/storage/project';
-import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
-import { STORAGE_ERROR } from '../../common/constants/storage/storage-error';
-import { FORMAT_ERROR } from '../../common/constants/storage/format-error';
-import { MODEL_WARNING } from '../../common/constants/model/model-warning';
-import { StorageError } from '../errors';
+} from '@/common/types/storage/project';
+import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
+import { STORAGE_ERROR } from '@/common/constants/storage/storage-error';
+import { FORMAT_ERROR } from '@/common/constants/storage/format-error';
+import { MODEL_WARNING } from '@/common/constants/model/model-warning';
+import { StorageError } from '@/storage/errors';
 
 export const ok = <T>(value: T): ProjectResult<T> => ({ ok: true, value });
 export const fail = (error: ProjectError): ProjectFailure => ({

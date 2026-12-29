@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { emptyContractsFile } from '../../model/contracts';
-import { blankSchema } from '../../model/fixtures';
+import { emptyContractsFile } from '@/model/contracts';
+import { blankSchema } from '@/model/fixtures';
 import { RU_LABELS } from './labels.fixture';
 import { createContractsMarkdown } from './render';
 

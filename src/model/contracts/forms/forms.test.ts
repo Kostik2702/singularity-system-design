@@ -8,12 +8,12 @@ import type {
   GrpcContract,
   HttpContract,
   WebSocketContract,
-} from '../../../common/types/model/contracts/contract';
+} from '@/common/types/model/contracts/contract';
 import type {
   ContractFormDef,
   ContractCreateContext,
-} from '../../../common/types/model/contracts/contract-form';
-import { CONTRACT_FORM_KEYS } from '../keys';
+} from '@/common/types/model/contracts/contract-form';
+import { CONTRACT_FORM_KEYS } from '@/model/contracts/keys';
 import { CONTRACT_FORMS, formDefOf } from './registry';
 
 const field = (id: string, name: string, extra: Partial<ContractField> = {}): ContractField => ({

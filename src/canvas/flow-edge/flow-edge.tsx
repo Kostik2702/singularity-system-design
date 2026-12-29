@@ -1,11 +1,11 @@
 import { BaseEdge, type EdgeProps } from '@xyflow/react';
 import { useContext } from 'react';
-import type { SchemaFlowEdge } from '../../common/types/canvas/flow-edges';
-import type { LabelSize } from '../../common/types/canvas/flow-edge';
-import type { EdgeLabelBox } from '../../common/types/canvas/waypoint-ghosts';
-import { EdgeLabel } from '../edge-label';
-import { edgeColor } from '../edge-style';
-import { HandlesContext, WaypointCommandContext } from '../sheet-context';
+import type { SchemaFlowEdge } from '@/common/types/canvas/flow-edges';
+import type { LabelSize } from '@/common/types/canvas/flow-edge';
+import type { EdgeLabelBox } from '@/common/types/canvas/waypoint-ghosts';
+import { EdgeLabel } from '@/canvas/edge-label';
+import { edgeColor } from '@/canvas/edge-style';
+import { HandlesContext, WaypointCommandContext } from '@/canvas/sheet-context';
 import { EdgeBends } from './edge-bends';
 import { useBendAdding } from './use-bend-adding';
 import { useEdgePath } from './use-edge-path';

@@ -1,8 +1,8 @@
-import type { ContractsFile } from '../model/contracts/contracts-file';
-import type { SchemaFile } from '../model/schema/schema';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { SAVE_SIGN } from '@/common/constants/editor/save-sign';
 import type { DocPart } from './doc-part';
 import type { PersistableState, PersistableStore } from './persistable-store';
-import type { SAVE_SIGN } from '../../constants/editor/save-sign';
 
 export interface WriterOptions {
   store: PersistableStore;

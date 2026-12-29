@@ -7,19 +7,19 @@ import type {
   RefObject,
   SetStateAction,
 } from 'react';
-import type { Inspector } from '../../../../features/editor/inspector';
-import type { CanvasApi, Viewport } from '../../canvas/canvas-api';
-import type { Point } from '../../canvas/point';
-import type { EditorStore } from '../../editor/store';
-import type { PersistenceStatus } from '../../editor/persistence-status';
-import type { ModelError } from '../../../../model/ops';
-import type { ContractSelection } from '../../model/contracts/selection';
+import type { Inspector } from '@/features/editor/inspector';
+import type { CanvasApi, Viewport } from '@/common/types/canvas/canvas-api';
+import type { Point } from '@/common/types/canvas/point';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { PersistenceStatus } from '@/common/types/editor/persistence-status';
+import type { ModelError } from '@/model/ops';
+import type { ContractSelection } from '@/common/types/model/contracts/selection';
+import type { DOC_PART } from '@/common/constants/model/doc-part';
+import type { HISTORY_STEP } from '@/common/constants/editor/history-step';
+import type { ValueOf } from '@/common/types/shared/value-of';
 import type { EditorSession } from './editor-session';
 import type { Session } from './project-session';
 import type { ReversalGate } from './session-commands';
-import type { DOC_PART } from '../../../constants/model/doc-part';
-import type { HISTORY_STEP } from '../../../constants/editor/history-step';
-import type { ValueOf } from '../../shared/value-of';
 
 export interface SessionViewProps {
   model: EditorSession;

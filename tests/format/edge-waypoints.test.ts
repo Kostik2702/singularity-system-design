@@ -5,8 +5,8 @@
 // по возрастанию кодовых единиц UTF-16 (не кодовых точек).
 import { produce } from 'immer';
 import { describe, expect, it } from 'vitest';
-import { addEdge, addNode, setEdgeWaypoints } from '../../src/model/ops';
-import { parseSchemaFile, serializeSchema } from '../../src/storage/serialization';
+import { addEdge, addNode, setEdgeWaypoints } from '@/model/ops';
+import { parseSchemaFile, serializeSchema } from '@/storage/serialization';
 import {
   appErrors,
   at,

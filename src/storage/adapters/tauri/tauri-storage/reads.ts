@@ -1,10 +1,10 @@
 import { exists as fsExists, readDir, readFile, readTextFile, stat } from '@tauri-apps/plugin-fs';
-import type { StorageEntry, StorageEntryKind } from '../../../../common/types/storage/adapter';
-import type { KeyedTaskQueue } from '../../../../common/types/storage/encode-sliced';
-import { STORAGE_ERROR } from '../../../../common/constants/storage/storage-error';
-import { STORAGE_ENTRY_KIND } from '../../../../common/constants/storage/storage-entry-kind';
-import { compareCodeUnits } from '../../../adapter';
-import { StorageError } from '../../../errors';
+import type { StorageEntry, StorageEntryKind } from '@/common/types/storage/adapter';
+import type { KeyedTaskQueue } from '@/common/types/storage/encode-sliced';
+import { STORAGE_ERROR } from '@/common/constants/storage/storage-error';
+import { STORAGE_ENTRY_KIND } from '@/common/constants/storage/storage-entry-kind';
+import { compareCodeUnits } from '@/storage/adapter';
+import { StorageError } from '@/storage/errors';
 import { afterChanges } from './path-order';
 import { kindOf, wrapIo } from './probe';
 

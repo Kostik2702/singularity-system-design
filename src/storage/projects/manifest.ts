@@ -1,21 +1,21 @@
-import type { ProjectSchemaEntry, ProjectFile } from '../../common/types/model/schema/project-file';
-import type { StorageAdapter } from '../../common/types/storage/adapter';
+import type { ProjectSchemaEntry, ProjectFile } from '@/common/types/model/schema/project-file';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
 import type {
   ManifestChange,
   ManifestMerge,
   RepeatSteps,
   RepeatedRun,
-} from '../../common/types/storage/manifest';
+} from '@/common/types/storage/manifest';
 import type {
   ClockOptions,
   Project,
   ProjectResult,
   ProjectSuccess,
-} from '../../common/types/storage/project';
-import type { OwnerMark } from '../../common/types/storage/contracts-sweep';
-import type { ProjectPlace } from '../../common/types/storage/project-place';
-import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
-import { serializeProject } from '../serialization';
+} from '@/common/types/storage/project';
+import type { OwnerMark } from '@/common/types/storage/contracts-sweep';
+import type { ProjectPlace } from '@/common/types/storage/project-place';
+import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
+import { serializeProject } from '@/storage/serialization';
 import { contractsFileOf, pathKey, removeIfOwnedBy } from './contracts-sweep';
 import { withLost } from './manifest-lost';
 import { merge } from './manifest-merge';

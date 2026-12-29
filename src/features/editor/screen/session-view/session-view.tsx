@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
-import type { MaybeSessionViewProps } from '../../../../common/types/features/editor/session-view';
-import { EditorProvider } from '../../../../editor';
-import { EditorFrame } from '../editor-layout';
+import type { MaybeSessionViewProps } from '@/common/types/features/editor/session-view';
+import { EditorProvider } from '@/editor';
+import { EditorFrame } from '@/features/editor/screen/editor-layout';
 import { SessionColumn } from './session-column';
 import { useExportWish } from './use-export-wish';
 import { useKeptFocus } from './use-kept-focus';

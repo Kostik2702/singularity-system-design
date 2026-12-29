@@ -1,6 +1,6 @@
-import type { SchemaFile } from '../../common/types/model/schema/schema';
-import type { StorageAdapter } from '../../common/types/storage/adapter';
-import type { MovedFileRefusal } from '../../common/types/storage/manifest';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { MovedFileRefusal } from '@/common/types/storage/manifest';
 import type {
   Project,
   ProjectError,
@@ -8,15 +8,10 @@ import type {
   ProjectSuccess,
   SaveSchemaOptions,
   WriteSigns,
-} from '../../common/types/storage/project';
-import type {
-  AimedRun,
-  DiskAnswer,
-  SaveRun,
-  SchemaSave,
-} from '../../common/types/storage/save-schema';
-import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
-import { SCHEMA_OWNER } from '../../common/constants/storage/schema-owner';
+} from '@/common/types/storage/project';
+import type { AimedRun, DiskAnswer, SaveRun, SchemaSave } from '@/common/types/storage/save-schema';
+import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
+import { SCHEMA_OWNER } from '@/common/constants/storage/schema-owner';
 import { ownerOfCandidate } from './contracts-sweep';
 import { readManifestOnDisk } from './manifest';
 import { fail, ok } from './result';

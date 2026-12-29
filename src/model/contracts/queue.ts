@@ -1,13 +1,13 @@
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type {
   QueueBucket,
   QueueMember,
   QueueCopy,
   QueueMessageGroup,
-} from '../../common/types/model/contracts/queue';
-import type { SchemaGraph } from '../../common/types/model/contracts/selection';
-import { isRawRecord } from '../raw-record';
-import { EDGE_TYPE } from '../../common/constants/model/edge-type';
+} from '@/common/types/model/contracts/queue';
+import type { SchemaGraph } from '@/common/types/model/contracts/selection';
+import { isRawRecord } from '@/model/raw-record';
+import { EDGE_TYPE } from '@/common/constants/model/edge-type';
 import { contractsOf } from './file';
 import {
   canonical,

@@ -1,16 +1,16 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { sampleSchema } from '../canvas/fixtures';
-import { stubSheetDom } from '../canvas/fixtures-dom';
-import type { UnsavedWork } from '../common/types/features/app-context/app-context';
-import { AppContextProvider } from '../features/app-context';
-import { fakeAppContext } from '../features/app-context/test-support';
-import { EditorScreen } from '../features/editor/screen';
-import { initI18n } from '../i18n';
-import { MemoryStorage } from '../storage/adapters/memory/memory-storage';
-import { createProject, createSchema, saveSchema } from '../storage/projects';
-import { DEFAULT_SETTINGS } from '../storage/settings';
+import { sampleSchema } from '@/canvas/fixtures';
+import { stubSheetDom } from '@/canvas/fixtures-dom';
+import type { UnsavedWork } from '@/common/types/features/app-context/app-context';
+import { AppContextProvider } from '@/features/app-context';
+import { fakeAppContext } from '@/features/app-context/test-support';
+import { EditorScreen } from '@/features/editor/screen';
+import { initI18n } from '@/i18n';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { createProject, createSchema, saveSchema } from '@/storage/projects';
+import { DEFAULT_SETTINGS } from '@/storage/settings';
 import { createCloseGuard } from './close-guard';
 import { CloseGuardDialog } from './close-guard-dialog';
 

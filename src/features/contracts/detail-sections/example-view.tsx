@@ -1,6 +1,6 @@
-import type { DetailExampleViewProps } from '../../../common/types/features/contracts/contract-detail';
-import { CodeBlock } from '../../../ui/components/code-block';
-import { Icon } from '../../../ui/components/icon';
+import type { DetailExampleViewProps } from '@/common/types/features/contracts/contract-detail';
+import { CodeBlock } from '@/ui/components/code-block';
+import { Icon } from '@/ui/components/icon';
 
 function isJson(text: string): boolean {
   try {

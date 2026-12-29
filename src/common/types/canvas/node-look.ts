@@ -1,6 +1,6 @@
-import type { NodeIconName, ColorTokenName } from '../model/registry';
-import type { ValueOf } from '../shared/value-of';
-import type { NODE_LOOK } from '../../constants/canvas/node-look';
+import type { NodeIconName, ColorTokenName } from '@/common/types/model/registry';
+import type { ValueOf } from '@/common/types/shared/value-of';
+import type { NODE_LOOK } from '@/common/constants/canvas/node-look';
 
 /**
  * How the node is drawn. `unknown` is a type key the registry does not know: it is drawn with the

@@ -1,10 +1,10 @@
 import { act, screen, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
-import type { ContractsBlock, EditorStore } from '../../../common/types/editor/store';
-import { CONTRACTS_LOAD_RESULT } from '../../../common/constants/editor/contracts-load-result';
-import { CONTRACTS_READ_FAILURE } from '../../../common/constants/editor/contracts-read-failure';
-import { emptyContractsFile } from '../../../model';
-import { http, newStore, webApi } from '../test-support';
+import type { ContractsBlock, EditorStore } from '@/common/types/editor/store';
+import { CONTRACTS_LOAD_RESULT } from '@/common/constants/editor/contracts-load-result';
+import { CONTRACTS_READ_FAILURE } from '@/common/constants/editor/contracts-read-failure';
+import { emptyContractsFile } from '@/model';
+import { http, newStore, webApi } from '@/features/contracts/test-support';
 
 /** A new object each time: the screen tells a new refusal from the one it has seen by identity. */
 export function corruptBlock(): ContractsBlock {

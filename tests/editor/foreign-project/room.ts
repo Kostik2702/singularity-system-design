@@ -1,12 +1,12 @@
 // SSD-799 (tester): the screen of a project whose folder is swapped for that of another project, in memory or on a real
 // disk. X is open, its edge has one contract, whose responsibility a reversal turns round.
 import { expect, vi } from 'vitest';
-import { createCloseGuard } from '../../../src/app/close-guard';
-import { createProjectSession } from '../../../src/features/editor/screen/project-session';
-import { X, Z, contractsOf, schemaOf, text } from '../../storage/stale-project/support';
-import type { Seed } from '../../storage/stale-project/support';
-import { XC, scene } from '../../storage/foreign-project/support';
-import type { Kind } from '../../storage/foreign-project/support';
+import { createCloseGuard } from '@/app/close-guard';
+import { createProjectSession } from '@/features/editor/screen/project-session';
+import { X, Z, contractsOf, schemaOf, text } from '@tests/storage/stale-project/support';
+import type { Seed } from '@tests/storage/stale-project/support';
+import { XC, scene } from '@tests/storage/foreign-project/support';
+import type { Kind } from '@tests/storage/foreign-project/support';
 
 export const until = (check: () => void | Promise<void>) =>
   vi.waitFor(check, { timeout: 6000, interval: 10 });

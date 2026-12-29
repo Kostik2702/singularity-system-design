@@ -1,7 +1,7 @@
 import type { KeyboardEvent, MouseEvent } from 'react';
-import { KEYBOARD_KEY } from '../../common/constants/shared/keyboard-key';
-import type { BendDragContext } from '../../common/types/canvas/waypoint-handles';
-import { movedWaypoint, nudgedWaypoint } from '../waypoint-edit';
+import { KEYBOARD_KEY } from '@/common/constants/shared/keyboard-key';
+import type { BendDragContext } from '@/common/types/canvas/waypoint-handles';
+import { movedWaypoint, nudgedWaypoint } from '@/canvas/waypoint-edit';
 import { removeBend, sendBends } from './bend-commands';
 
 export function handleKeyDown(

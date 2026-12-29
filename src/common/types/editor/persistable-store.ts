@@ -1,7 +1,7 @@
-import type { SchemaFile } from '../model/schema/schema';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
 import type { DocPart } from './doc-part';
 import type { ReadyContractsPhase } from './ready-contracts-phase';
-import type { CONTRACTS_PHASE } from '../../constants/editor/contracts-phase';
 
 /** What persistence reads from the store state. The core store provides it structurally. */
 export interface PersistableState {

@@ -1,7 +1,4 @@
-import type {
-  SessionHost,
-  SessionViewProps,
-} from '../../../../common/types/features/editor/session-view';
+import type { SessionHost, SessionViewProps } from '@/common/types/features/editor/session-view';
 import { ContractsPane } from './contracts-pane';
 import { SheetPane } from './sheet-pane';
 import { useViewSwitch } from './use-view-switch';

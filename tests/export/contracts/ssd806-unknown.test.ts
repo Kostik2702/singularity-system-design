@@ -3,19 +3,14 @@
 // responsibility. The text goes the way of the user: the contracts file, `runExport` of the whole project, the written
 // spec. Expected blocks are copied by hand from scenarios S-1…S-12 of the ticket, not from the renderer.
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { MarkdownLabels } from '../../../src/common/types/export/export-markdown';
-import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
-import type { SchemaFile } from '../../../src/common/types/model/schema/schema';
-import { runExport } from '../../../src/features/export/export-files';
-import { initI18n } from '../../../src/i18n';
-import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
-import {
-  contractsFileOf,
-  createProject,
-  createSchema,
-  saveSchema,
-} from '../../../src/storage/projects';
-import { unwrap } from '../../../src/storage/testing/results';
+import type { MarkdownLabels } from '@/common/types/export/export-markdown';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import { runExport } from '@/features/export/export-files';
+import { initI18n } from '@/i18n';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { contractsFileOf, createProject, createSchema, saveSchema } from '@/storage/projects';
+import { unwrap } from '@/storage/testing/results';
 
 type Raw = Record<string, unknown>;
 type Edges = Record<string, unknown[]>;

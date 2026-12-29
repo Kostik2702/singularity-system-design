@@ -3,7 +3,7 @@
 // contracts file is typed out against the rule of FR-4: a `schemaId` that can be read and names another schema keeps
 // the file; what else decides is as it was before the ticket.
 import { afterEach, describe, expect, it } from 'vitest';
-import { contractsOf, ok, schemaOf, text } from '../stale-project/support';
+import { contractsOf, ok, schemaOf, text } from '@tests/storage/stale-project/support';
 import {
   F,
   FILE_F,

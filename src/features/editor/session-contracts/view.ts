@@ -1,6 +1,6 @@
-import type { ContractsPhase } from '../../../common/types/editor/store';
-import type { SessionContractsContext } from '../../../common/types/features/editor/session-contracts-context';
-import { CONTRACTS_PHASE } from '../../../common/constants/editor/contracts-phase';
+import type { ContractsPhase } from '@/common/types/editor/store';
+import type { SessionContractsContext } from '@/common/types/features/editor/session-contracts-context';
+import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
 import { joinOrBeginLoad } from './load';
 
 export function enterView(context: SessionContractsContext): Promise<void> {

@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import type { BootState, AppProps } from '../../common/types/app/app';
-import { LOAD_STATUS } from '../../common/constants/features/load-status';
-import { boot } from '../boot';
-import { takeOpenProject } from '../page-restart';
-import { loadPlatform } from '../platform';
-import { ErrorPanel } from '../screen-boundary';
+import type { BootState, AppProps } from '@/common/types/app/app';
+import { LOAD_STATUS } from '@/common/constants/features/load-status';
+import { boot } from '@/app/boot';
+import { takeOpenProject } from '@/app/page-restart';
+import { loadPlatform } from '@/app/platform';
+import { ErrorPanel } from '@/app/screen-boundary';
 import { AppShell } from './app-shell';
 import { Loading } from './loading';
 

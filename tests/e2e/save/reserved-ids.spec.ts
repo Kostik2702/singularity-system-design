@@ -6,7 +6,7 @@ import {
   replaceEmptySheet,
   SNAPSHOT_KEY,
   tid,
-} from '../editor/support';
+} from '@tests/e2e/editor/support';
 import { alerts, expectState, FIRST_SCHEMA, PERSIST_URL, recordDialogs } from './support';
 
 test.use({ locale: 'en-US' });

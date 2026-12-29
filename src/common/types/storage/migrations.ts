@@ -1,5 +1,5 @@
-import type { ValueOf } from '../shared/value-of';
-import type { MIGRATION_ERROR } from '../../constants/storage/migration-error';
+import type { ValueOf } from '@/common/types/shared/value-of';
+import type { MIGRATION_ERROR } from '@/common/constants/storage/migration-error';
 
 export type RawFile = Record<string, unknown>;
 

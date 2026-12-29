@@ -4,9 +4,9 @@
 // by hand and nothing else may appear among them: the operation has read the place already (Р-20 for a write, Р-18 for a
 // deletion), or it does not read it at all, the contracts being its own (G-5).
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ContractsBase } from '../../../src/common/types/storage/contracts';
-import { contractsOf, ok, schemaOf, text } from '../stale-project/support';
-import type { Op, Window, World } from '../stale-project/support';
+import type { ContractsBase } from '@/common/types/storage/contracts';
+import { contractsOf, ok, schemaOf, text } from '@tests/storage/stale-project/support';
+import type { Op, Window, World } from '@tests/storage/stale-project/support';
 import {
   F,
   FILE_F,

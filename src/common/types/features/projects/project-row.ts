@@ -1,4 +1,4 @@
-import type { ProjectListing, Project } from '../../storage/project';
+import type { ProjectListing, Project } from '@/common/types/storage/project';
 
 export interface ProjectRowProps {
   listing: ProjectListing;

@@ -3,7 +3,7 @@
 // временной папке диска. Ожидания написаны руками по docs/concept-and-poc-plan.md §6 и контракту
 // src/common/types/storage/project.ts; содержимое файлов читается напрямую и разбирается JSON.parse.
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
-import type { Project, ProjectListing } from '../../src/common/types/storage/project';
+import type { Project, ProjectListing } from '@/common/types/storage/project';
 import {
   createProject,
   createSchema,
@@ -13,8 +13,8 @@ import {
   openProject,
   renameSchema,
   saveSchema,
-} from '../../src/storage/projects';
-import { unwrap } from '../../src/storage/testing/results';
+} from '@/storage/projects';
+import { unwrap } from '@/storage/testing/results';
 import {
   BACKENDS,
   CLOCK_1,

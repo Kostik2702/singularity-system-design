@@ -5,21 +5,21 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { StorageAdapter } from '../../src/common/types/storage/adapter';
-import type { Project } from '../../src/common/types/storage/project';
-import { SLICED_ABOVE_CHARS } from '../../src/storage/adapters/encode-sliced';
-import { MemoryStorage } from '../../src/storage/adapters/memory/memory-storage';
-import { createTauriStorage } from '../../src/storage/adapters/tauri';
-import { fake } from '../../src/storage/adapters/tauri/fake-plugin-fs';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { Project } from '@/common/types/storage/project';
+import { SLICED_ABOVE_CHARS } from '@/storage/adapters/encode-sliced';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { createTauriStorage } from '@/storage/adapters/tauri';
+import { fake } from '@/storage/adapters/tauri/fake-plugin-fs';
 import {
   createProject,
   createSchema,
   loadSchema,
   openProject,
   renameSchema,
-} from '../../src/storage/projects';
-import { codeOf, unwrap } from '../../src/storage/testing/results';
-import { ScriptedStorage } from '../../src/storage/testing/scripted-storage';
+} from '@/storage/projects';
+import { codeOf, unwrap } from '@/storage/testing/results';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { NodeFsAdapter } from './node-fs-adapter';
 import { CLOCK_1, CLOCK_2, createDiskBackend, json, type Backend } from './support';
 
@@ -31,7 +31,7 @@ vi.hoisted(() => {
 });
 vi.mock(
   '@tauri-apps/plugin-fs',
-  async () => (await import('../../src/storage/adapters/tauri/fake-plugin-fs')).fsModule,
+  async () => (await import('@/storage/adapters/tauri/fake-plugin-fs')).fsModule,
 );
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
 

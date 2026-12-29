@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { ChangePatches, MergePolicy } from '../../common/types/editor/history';
-import type { HistoryPatch } from '../../common/types/editor/history-patches';
-import type { EditorCommand } from '../../common/types/editor/editor-command';
+import type { ChangePatches, MergePolicy } from '@/common/types/editor/history';
+import type { HistoryPatch } from '@/common/types/editor/history-patches';
+import type { EditorCommand } from '@/common/types/editor/editor-command';
+import { abcSchema } from '@/model/fixtures';
 import { mergePolicy } from './commands';
 import { createHistory } from './history';
 import { createEditorStore } from './store';
-import { abcSchema } from '../../model/fixtures';
 
 const WINDOW = 1000;
 

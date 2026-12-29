@@ -1,15 +1,15 @@
 import type {
   SessionContractsOptions,
   SessionContractsParts,
-} from '../../../common/types/features/editor/session-contracts';
-import type { SessionContractsContext } from '../../../common/types/features/editor/session-contracts-context';
-import { CONTRACTS_OWNERSHIP } from '../../../common/constants/storage/contracts-ownership';
+} from '@/common/types/features/editor/session-contracts';
+import type { SessionContractsContext } from '@/common/types/features/editor/session-contracts-context';
+import { CONTRACTS_OWNERSHIP } from '@/common/constants/storage/contracts-ownership';
 // First, so the contract commands of the store are registered before the document of this chunk can be `ready`.
-import '../../../editor/core/contract-commands';
-import { readForExport } from '../session-contracts/load';
-import { startContractsOver } from '../session-contracts/start-over';
-import { enterView, leaveView, runWithContracts } from '../session-contracts/view';
-import { writeContractsPart } from '../session-contracts/write';
+import '@/editor/core/contract-commands';
+import { readForExport } from '@/features/editor/session-contracts/load';
+import { startContractsOver } from '@/features/editor/session-contracts/start-over';
+import { enterView, leaveView, runWithContracts } from '@/features/editor/session-contracts/view';
+import { writeContractsPart } from '@/features/editor/session-contracts/write';
 
 export function createSessionContracts(options: SessionContractsOptions): SessionContractsParts {
   const { storage, queue, store, schemaId, contractsSettled, isCurrent, onAside } = options;

@@ -1,6 +1,6 @@
-import type { FieldViewProps } from '../../../common/types/features/contracts/edit-fields';
-import { useEditCommands } from '../edit-context';
-import { PartCards, TextField, newPartId } from '../edit-fields';
+import type { FieldViewProps } from '@/common/types/features/contracts/edit-fields';
+import { useEditCommands } from '@/features/contracts/edit-context';
+import { PartCards, TextField, newPartId } from '@/features/contracts/edit-fields';
 
 export function CodeCards({ path }: Pick<FieldViewProps, 'path'>) {
   const { t } = useEditCommands();

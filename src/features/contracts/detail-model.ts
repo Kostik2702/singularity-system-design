@@ -7,32 +7,29 @@ import type {
   DetailBuilders,
   FieldNameParts,
   StepCaptionBuilders,
-} from '../../common/types/features/contracts/detail-model';
-import type { ContractListRow } from '../../common/types/features/contracts/rows';
-import type { Translate } from '../../common/types/features/contracts/translate';
+} from '@/common/types/features/contracts/detail-model';
+import type { ContractListRow } from '@/common/types/features/contracts/rows';
+import type { Translate } from '@/common/types/features/contracts/translate';
 import type {
   Contract,
   ContractField,
   WsMessage,
   WsReply,
   MessageDirection,
-} from '../../common/types/model/contracts/contract';
-import type {
-  ContractWarning,
-  ContractOfForm,
-} from '../../common/types/model/contracts/contract-form';
-import { DETAIL_ITEM_KIND } from '../../common/constants/features/detail-item-kind';
-import { EDGE_TYPE } from '../../common/constants/model/edge-type';
-import { CONTRACT_FLOW_TONE } from '../../common/constants/model/contract-flow-tone';
-import { MESSAGE_DIRECTION } from '../../common/constants/model/message-direction';
-import { CONTRACT_WARNING } from '../../common/constants/model/contract-warning';
+} from '@/common/types/model/contracts/contract';
+import type { ContractWarning, ContractOfForm } from '@/common/types/model/contracts/contract-form';
+import { DETAIL_ITEM_KIND } from '@/common/constants/features/detail-item-kind';
+import { EDGE_TYPE } from '@/common/constants/model/edge-type';
+import { CONTRACT_FLOW_TONE } from '@/common/constants/model/contract-flow-tone';
+import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
+import { CONTRACT_WARNING } from '@/common/constants/model/contract-warning';
 import {
   byStatus,
   isErrorResponse,
   isFilledError,
   isFilledResponse,
   toneOf,
-} from '../../model/contracts/forms';
+} from '@/model/contracts/forms';
 
 const filled = (text: string | undefined): text is string =>
   text !== undefined && text.trim() !== '';

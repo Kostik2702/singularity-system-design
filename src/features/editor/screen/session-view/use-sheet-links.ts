@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
-import type { SheetLinksInput } from '../../../../common/types/features/editor/session-view';
-import type { ContractSelection } from '../../../../common/types/model/contracts/selection';
+import type { SheetLinksInput } from '@/common/types/features/editor/session-view';
+import type { ContractSelection } from '@/common/types/model/contracts/selection';
 
 /**
  * What ties the sheet to what stands outside it: the palette of the column, the types chosen while it was away,

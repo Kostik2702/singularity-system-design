@@ -1,8 +1,8 @@
 import * as z from 'zod/mini';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
-import type { ParseResult } from '../../common/types/model/schema/parse-result';
-import type { SchemaEdge } from '../../common/types/model/schema/schema';
-import { reservedKeyIssues, structuralErrors } from '../schema/parse';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { ParseResult } from '@/common/types/model/schema/parse-result';
+import type { SchemaEdge } from '@/common/types/model/schema/schema';
+import { reservedKeyIssues, structuralErrors } from '@/model/schema/parse';
 import { ContractEnvelopeSchema } from './envelope';
 
 /** Format version of the contracts file. Moves independently of the schema and project versions. */

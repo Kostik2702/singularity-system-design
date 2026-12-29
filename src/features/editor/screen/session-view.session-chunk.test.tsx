@@ -1,12 +1,12 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { EditorSession } from '../../../common/types/features/editor/editor-session';
-import type { Session } from '../../../common/types/features/editor/project-session';
-import { createEditorStore } from '../../../editor';
-import { initI18n } from '../../../i18n';
-import { blankSchema } from '../../../model/fixtures';
-import { AppContextProvider } from '../../app-context';
-import { fakeAppContext } from '../../app-context/test-support';
+import type { EditorSession } from '@/common/types/features/editor/editor-session';
+import type { Session } from '@/common/types/features/editor/project-session';
+import { createEditorStore } from '@/editor';
+import { initI18n } from '@/i18n';
+import { blankSchema } from '@/model/fixtures';
+import { AppContextProvider } from '@/features/app-context';
+import { fakeAppContext } from '@/features/app-context/test-support';
 import { SessionView } from './session-view';
 
 // The view itself comes, the chunk of the SESSION part of the contracts (`./session-contracts`) does not
@@ -25,9 +25,9 @@ vi.mock('./session-contracts', () => {
 vi.mock('./contracts-branch', () => ({
   ContractsBranch: () => <h1 data-testid="contracts-view">Contracts view</h1>,
 }));
-vi.mock('../../contracts', () => ({}));
-vi.mock('../../../canvas', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../../canvas')>();
+vi.mock('@/features/contracts', () => ({}));
+vi.mock('@/canvas', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/canvas')>();
 
   return { ...original, Canvas: () => <div data-testid="canvas" className="react-flow" /> };
 });

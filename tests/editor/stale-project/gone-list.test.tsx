@@ -2,8 +2,8 @@
 // it, and that a row in use does not go from under the hands. S-19 needs a browser: tests/e2e/save/schemas-gone-list.spec.ts.
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { stubSheetDom } from '../../../src/canvas/fixtures-dom';
-import { deferred } from '../../../src/features/app-context/test-support';
+import { stubSheetDom } from '@/canvas/fixtures-dom';
+import { deferred } from '@/features/app-context/test-support';
 import {
   MANIFEST,
   Q,
@@ -15,9 +15,9 @@ import {
   idsOnDisk,
   occupy,
   take,
-} from '../../storage/stale-project/gone';
-import { schemaOf, text } from '../../storage/stale-project/support';
-import type { Seed } from '../../storage/stale-project/support';
+} from '@tests/storage/stale-project/gone';
+import { schemaOf, text } from '@tests/storage/stale-project/support';
+import type { Seed } from '@tests/storage/stale-project/support';
 import {
   REMOVED,
   active,

@@ -2,9 +2,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { initI18n } from '../../i18n';
-import { Button } from '../../ui/components/button';
-import { Dialog } from '../../ui/components/dialog';
+import { initI18n } from '@/i18n';
+import { Button } from '@/ui/components/button';
+import { Dialog } from '@/ui/components/dialog';
 import { LazyWindow } from './lazy-window';
 
 beforeAll(() => initI18n('en'));

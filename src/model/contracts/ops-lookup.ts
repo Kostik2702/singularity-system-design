@@ -1,19 +1,19 @@
 import { current, isDraft, type Draft } from 'immer';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type {
   ContractsDraft,
   FoundPart,
   ParentLink,
-} from '../../common/types/model/contracts/operations';
-import type { ContractWriteTarget } from '../../common/types/model/contracts/write-target';
-import type { QueueCopy } from '../../common/types/model/contracts/queue';
-import type { SchemaGraph } from '../../common/types/model/contracts/selection';
-import type { SchemaEdge } from '../../common/types/model/schema/schema';
-import type { RawRecord } from '../../common/types/shared/raw-record';
-import { MODEL_OP_ERROR } from '../../common/constants/model/model-op-error';
-import { isReservedId } from '../ids';
-import { isRawRecord } from '../raw-record';
-import { ModelError } from '../ops/errors';
+} from '@/common/types/model/contracts/operations';
+import type { ContractWriteTarget } from '@/common/types/model/contracts/write-target';
+import type { QueueCopy } from '@/common/types/model/contracts/queue';
+import type { SchemaGraph } from '@/common/types/model/contracts/selection';
+import type { SchemaEdge } from '@/common/types/model/schema/schema';
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import { MODEL_OP_ERROR } from '@/common/constants/model/model-op-error';
+import { isReservedId } from '@/model/ids';
+import { isRawRecord } from '@/model/raw-record';
+import { ModelError } from '@/model/ops/errors';
 import { isPlaceIn } from './ops-path';
 import { isOwnKey, queueGroupOf } from './queue';
 

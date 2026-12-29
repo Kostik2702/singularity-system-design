@@ -3,7 +3,7 @@
 // Критерии: docs/ux-review/2026-12-12-ux-epic.md, «### UX-13», п. 1–5, 7, 9.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { chooseTheme, closeSettings, expectTheme, openSettings } from '../projects/support';
+import { chooseTheme, closeSettings, expectTheme, openSettings } from '@tests/e2e/projects/support';
 import { blank, connect, dropNode, edges, nodes, openEmptySheet, tid } from './support';
 
 test.use({ locale: 'ru-RU' });

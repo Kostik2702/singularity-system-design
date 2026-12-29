@@ -1,7 +1,7 @@
 // SSD-478 CT-T5, группа «чтение»: S-02.*, S-03.* (список и деталь), S-13.2, S-13.4…S-13.6 (цепочка), S-18.* (темы, axe), S-19.* (клавиатура).
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { tid } from '../editor/support';
+import { tid } from '@tests/e2e/editor/support';
 import {
   AUTH_WORLD,
   QUEUE_WORLD,

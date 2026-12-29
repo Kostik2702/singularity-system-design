@@ -1,4 +1,4 @@
-import type { UnsavedWork } from '../features/app-context/app-context';
+import type { UnsavedWork } from '@/common/types/features/app-context/app-context';
 
 export interface UnsavedWorkRegistry {
   /** A screen registers its unsaved work; `null` when the screen has gone. */

@@ -8,7 +8,7 @@ import {
   startLog,
   takeLog,
   writesTo,
-} from '../../fixtures/contracts/states';
+} from '@tests/fixtures/contracts/states';
 import {
   blockOf,
   blurField,
@@ -18,8 +18,8 @@ import {
   rows,
   saved,
   UNDO,
-} from '../../fixtures/contracts/two-files';
-import { tid } from '../editor/support';
+} from '@tests/fixtures/contracts/two-files';
+import { tid } from '@tests/e2e/editor/support';
 import { AUTH_WORLD, enterContracts, fileText, http, openWorld, selectEdge } from './support/world';
 
 test.use({ locale: 'en-US' });

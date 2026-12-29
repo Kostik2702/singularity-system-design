@@ -1,5 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react';
-import type { EditorStore } from '../common/types/editor/store';
+import type { EditorStore } from '@/common/types/editor/store';
 import { bendDragged, subscribeBendDrag } from './bend-drag';
 import { countBeyondLimit } from './sheet-limit';
 

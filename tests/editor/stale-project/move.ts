@@ -1,11 +1,19 @@
 // SSD-798, stage B (tester): what the scenarios of the move share: the places of X on the disk, the pair read from both
 // files wherever they lie, the statuses a save went through and the ways out of the screen.
 import { expect, vi } from 'vitest';
-import { createCloseGuard } from '../../../src/app/close-guard';
-import type { StorageAdapter } from '../../../src/common/types/storage/adapter';
-import { contractsFileOf } from '../../../src/storage/projects';
-import type { World } from '../../storage/stale-project/support';
-import { OF_Y, X, Z, contractsOf, namesake, part, text } from '../../storage/stale-project/support';
+import { createCloseGuard } from '@/app/close-guard';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import { contractsFileOf } from '@/storage/projects';
+import type { World } from '@tests/storage/stale-project/support';
+import {
+  OF_Y,
+  X,
+  Z,
+  contractsOf,
+  namesake,
+  part,
+  text,
+} from '@tests/storage/stale-project/support';
 import { XC, until } from './stage';
 import type { Stage } from './stage';
 
@@ -79,7 +87,7 @@ export const docOf = (s: Stage) => {
 /** The project opened anew by another session: X opens, its contracts are read. */
 export async function reopened(s: Stage) {
   const { st, project } = await s.w.open();
-  const { loadContracts, loadSchema } = await import('../../../src/storage/projects');
+  const { loadContracts, loadSchema } = await import('@/storage/projects');
   const schema = await loadSchema(st, project, X.id);
   const contracts = await loadContracts(st, project, X.id);
 

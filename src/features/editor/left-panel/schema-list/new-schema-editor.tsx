@@ -1,5 +1,5 @@
-import type { NewSchemaEditorProps } from '../../../../common/types/features/editor/new-schema';
-import { useTranslation } from '../../../../i18n';
+import type { NewSchemaEditorProps } from '@/common/types/features/editor/new-schema';
+import { useTranslation } from '@/i18n';
 import { NameEditor } from './name-editor';
 import { suggestedName } from './schema-names';
 

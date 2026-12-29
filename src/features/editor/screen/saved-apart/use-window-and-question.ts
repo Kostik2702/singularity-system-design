@@ -3,8 +3,8 @@ import type {
   AskedSavedApartSchema,
   SavedApartSchema,
   SavedApartWindowProps,
-} from '../../../../common/types/features/editor/saved-apart';
-import { useAppContext } from '../../../app-context';
+} from '@/common/types/features/editor/saved-apart';
+import { useAppContext } from '@/features/app-context';
 import { watchForWay } from './watch-for-way';
 
 /** What the window and its delete question are about now. */

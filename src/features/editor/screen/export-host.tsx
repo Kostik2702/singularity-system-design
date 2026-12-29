@@ -1,10 +1,10 @@
 import { useMemo, useSyncExternalStore } from 'react';
-import { useTranslation } from '../../../i18n';
-import { LazyWindow } from '../../app-context';
-import type { ExportHostProps } from '../../../common/types/features/editor/export-host';
+import { useTranslation } from '@/i18n';
+import { LazyWindow } from '@/features/app-context';
+import type { ExportHostProps } from '@/common/types/features/editor/export-host';
 
 const NEVER_CHANGES = () => () => {};
-const loadWindow = () => import('../../export');
+const loadWindow = () => import('@/features/export');
 
 /**
  * The export dialog takes the schema to write out. It is subscribed to the schema only while it is

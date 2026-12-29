@@ -1,7 +1,7 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createEditorStore } from '../editor';
-import { blankSchema } from '../model/fixtures';
+import { createEditorStore } from '@/editor';
+import { blankSchema } from '@/model/fixtures';
 import { holdBendDrag } from './bend-drag';
 import { useBeyondLimit } from './use-beyond-limit';
 

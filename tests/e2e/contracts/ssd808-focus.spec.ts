@@ -3,8 +3,8 @@
 // Остальное - tests/editor/contracts/ssd808-focus.test.tsx. Ожидания - из правил FR-1…FR-6 и NFR-2.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { blockOf, editor, REDO, rows, saved, UNDO } from '../../fixtures/contracts/two-files';
-import { tid } from '../editor/support';
+import { blockOf, editor, REDO, rows, saved, UNDO } from '@tests/fixtures/contracts/two-files';
+import { tid } from '@tests/e2e/editor/support';
 import {
   AUTH_WORLD,
   clickEdge,

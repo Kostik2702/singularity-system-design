@@ -1,11 +1,11 @@
 import { useCallback, useMemo } from 'react';
-import type { CommandDeps } from '../../common/types/canvas/command-deps';
-import type { SheetStore } from '../../common/types/canvas/sheet-controller';
-import type { WaypointCommandSender } from '../../common/types/canvas/sheet-context';
-import type { EditorSelection } from '../../common/types/editor/editor-selection';
-import { createCommandRunner } from '../../editor';
-import { ID_PREFIX, newId } from '../../model';
-import type { ModelError } from '../../model/ops';
+import type { CommandDeps } from '@/common/types/canvas/command-deps';
+import type { SheetStore } from '@/common/types/canvas/sheet-controller';
+import type { WaypointCommandSender } from '@/common/types/canvas/sheet-context';
+import type { EditorSelection } from '@/common/types/editor/editor-selection';
+import { createCommandRunner } from '@/editor';
+import { ID_PREFIX, newId } from '@/model';
+import type { ModelError } from '@/model/ops';
 import { useLatest } from './use-latest';
 
 /** What the handlers of the sheet's gestures are given; each keeps its identity while the schema changes. */

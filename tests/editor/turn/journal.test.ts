@@ -2,8 +2,8 @@
 // click on a row is one action. OUT=<file> writes the journal, so that two builds may be compared line by line.
 import { appendFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { StorageError } from '@/storage/errors';
 import { calm, four } from './support';
-import { StorageError } from '../../../src/storage/errors';
 
 const RUNS = Number(process.env.RUNS ?? 40);
 

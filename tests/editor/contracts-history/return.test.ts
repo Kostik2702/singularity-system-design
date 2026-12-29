@@ -3,14 +3,14 @@
 // Expectations come from return1.md, 3.5/7.4, the Zod forms (second implementation) and contracts.schema.json.
 import { produce } from 'immer';
 import { describe, expect, it } from 'vitest';
-import type { EditorStore } from '../../../src/common/types/editor/store';
-import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
-import type { SchemaFile } from '../../../src/common/types/model/schema/schema';
-import type { ContractCommand } from '../../../src/common/types/editor/contract-commands';
-import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
-import { setContractValue } from '../../../src/model/contracts';
-import { readContract } from '../../../src/model/contracts/read';
-import { createEditorStore } from '../../../src/editor/core/store';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { ContractCommand } from '@/common/types/editor/contract-commands';
+import type { EditorCommand } from '@/common/types/editor/editor-command';
+import { setContractValue } from '@/model/contracts';
+import { readContract } from '@/model/contracts/read';
+import { createEditorStore } from '@/editor/core/store';
 import { DEFAULT_COUNTS, doc, field, http, schema } from './support';
 
 type Step = string | number | { id: string };

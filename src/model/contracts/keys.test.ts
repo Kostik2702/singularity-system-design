@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { ContractFormKey } from '../../common/types/model/contracts/contract';
-import { EDGE_TYPE_KEYS } from '../registry';
+import type { ContractFormKey } from '@/common/types/model/contracts/contract';
+import { EDGE_TYPE_KEYS } from '@/model/registry';
 import { formOfEdgeType } from './common';
 import {
   CONTRACT_COMMON_KEYS,

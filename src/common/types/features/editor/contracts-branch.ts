@@ -1,10 +1,10 @@
-import type { ContractsFrameParts } from '../contracts/contracts-screen';
-import type { ContractSelection } from '../../model/contracts/selection';
+import type { ContractsFrameParts } from '@/common/types/features/contracts/contracts-screen';
+import type { ContractSelection } from '@/common/types/model/contracts/selection';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { ValueOf } from '@/common/types/shared/value-of';
+import type { HISTORY_STEP } from '@/common/constants/editor/history-step';
 import type { EditorSession } from './editor-session';
 import type { Session } from './project-session';
-import type { EditorStore } from '../../editor/store';
-import type { ValueOf } from '../../shared/value-of';
-import type { HISTORY_STEP } from '../../../constants/editor/history-step';
 
 export interface ContractsBranchProps {
   model: EditorSession;

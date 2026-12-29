@@ -4,7 +4,7 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ContractSelection } from '../../common/types/model/contracts/selection';
+import type { ContractSelection } from '@/common/types/model/contracts/selection';
 import { edge, focusRow, http, mount, newStore, node, webApi } from './test-support';
 
 const HOLD = '{Enter>6/}';

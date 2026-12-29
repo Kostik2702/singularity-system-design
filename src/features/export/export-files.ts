@@ -1,4 +1,4 @@
-import type { ContractsMarkdownRenderer } from '../../common/types/export/contracts-render';
+import type { ContractsMarkdownRenderer } from '@/common/types/export/contracts-render';
 import type {
   ContractsReadTarget,
   ExportRequest,
@@ -6,22 +6,22 @@ import type {
   SheetJob,
   ExportTextFile,
   ExportPictureFile,
-} from '../../common/types/features/export/export-files';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
-import type { ProjectSchemaEntry } from '../../common/types/model/schema/project-file';
-import type { SchemaFile } from '../../common/types/model/schema/schema';
-import type { StorageAdapter } from '../../common/types/storage/adapter';
-import { EXPORT_SCOPE } from '../../common/constants/features/export-scope';
-import { EXPORT_STAGE } from '../../common/constants/features/export-stage';
-import { EXPORT_FORMAT } from '../../common/constants/features/export-format';
+} from '@/common/types/features/export/export-files';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import { EXPORT_SCOPE } from '@/common/constants/features/export-scope';
+import { EXPORT_STAGE } from '@/common/constants/features/export-stage';
+import { EXPORT_FORMAT } from '@/common/constants/features/export-format';
 import {
   exportProjectIndexMarkdown,
   exportSchemaMarkdown,
   schemaFileStem,
-} from '../../export/markdown';
-import { ensureContractsNamespace } from '../../i18n';
-import { contractsFileOf, loadSchema } from '../../storage/projects';
-import { ProjectOpError } from '../app-context';
+} from '@/export/markdown';
+import { ensureContractsNamespace } from '@/i18n';
+import { contractsFileOf, loadSchema } from '@/storage/projects';
+import { ProjectOpError } from '@/features/app-context';
 import { contractsOrFail, readContractsOf } from './export-contracts-read';
 import { ExportError } from './export-error';
 import { INDEX_NAME, entryOf, exportNames } from './export-names';
@@ -245,7 +245,7 @@ function createLazyRenderer(
 
       try {
         loaded = await Promise.all([
-          import('../../export/contracts'),
+          import('@/export/contracts'),
           import('./contracts-labels'),
           ensureContractsNamespace(language),
         ]);

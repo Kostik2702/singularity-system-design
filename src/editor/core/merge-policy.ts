@@ -1,17 +1,17 @@
-import { CONTRACT_COMMAND } from '../../common/constants/editor/contract-command';
-import { LINKED_COMMAND } from '../../common/constants/editor/linked-command';
-import { SCHEMA_COMMAND } from '../../common/constants/editor/schema-command';
+import { CONTRACT_COMMAND } from '@/common/constants/editor/contract-command';
+import { LINKED_COMMAND } from '@/common/constants/editor/linked-command';
+import { SCHEMA_COMMAND } from '@/common/constants/editor/schema-command';
 import type {
   DispatchOptions,
   EditorCommand,
   EditorCommandByType,
   MergePolicyTable,
-} from '../../common/types/editor/editor-command';
-import type { MergePolicy } from '../../common/types/editor/history';
+} from '@/common/types/editor/editor-command';
+import type { MergePolicy } from '@/common/types/editor/history';
 import type {
   MoveNodesCommand,
   SetEdgeWaypointsCommand,
-} from '../../common/types/editor/schema-commands';
+} from '@/common/types/editor/schema-commands';
 
 // What each command type merges by: a command that is not listed does not compile.
 const MERGE_BY_TYPE: MergePolicyTable = {

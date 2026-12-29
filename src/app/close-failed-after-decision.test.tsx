@@ -1,17 +1,17 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { sampleSchema } from '../canvas/fixtures';
-import { stubSheetDom } from '../canvas/fixtures-dom';
-import type { Platform } from '../common/types/app/platform';
-import { AppContextProvider } from '../features/app-context';
-import { drainInAct, fakeAppContext } from '../features/app-context/test-support';
-import { EditorScreen } from '../features/editor/screen';
-import { initI18n } from '../i18n';
-import { MemoryStorage } from '../storage/adapters/memory/memory-storage';
-import { createProject, createSchema, saveSchema } from '../storage/projects';
-import { DEFAULT_SETTINGS } from '../storage/settings';
-import { ScriptedStorage } from '../storage/testing/scripted-storage';
+import { sampleSchema } from '@/canvas/fixtures';
+import { stubSheetDom } from '@/canvas/fixtures-dom';
+import type { Platform } from '@/common/types/app/platform';
+import { AppContextProvider } from '@/features/app-context';
+import { drainInAct, fakeAppContext } from '@/features/app-context/test-support';
+import { EditorScreen } from '@/features/editor/screen';
+import { initI18n } from '@/i18n';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { createProject, createSchema, saveSchema } from '@/storage/projects';
+import { DEFAULT_SETTINGS } from '@/storage/settings';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { CloseGuardDialog } from './close-guard-dialog';
 import { loadPlatform } from './platform';
 import { useCloseGuard } from './use-close-guard';
@@ -51,8 +51,8 @@ vi.mock('@tauri-apps/api/path', () => ({
   appConfigDir: async () => '/config/app',
   documentDir: async () => '/docs',
 }));
-vi.mock('../storage/adapters/tauri', async () => {
-  const { MemoryStorage: Memory } = await import('../storage/adapters/memory/memory-storage');
+vi.mock('@/storage/adapters/tauri', async () => {
+  const { MemoryStorage: Memory } = await import('@/storage/adapters/memory/memory-storage');
 
   return { createTauriStorage: () => new Memory() };
 });

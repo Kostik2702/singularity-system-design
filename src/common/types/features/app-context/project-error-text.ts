@@ -1,8 +1,8 @@
 import type { TFunction } from 'i18next';
-import type { FormatError } from '../../storage/format-error';
-import type { ProjectError } from '../../storage/project';
-import type { ValueOf } from '../../shared/value-of';
-import type { PROJECT_ERROR_PHASE } from '../../../constants/features/project-error-phase';
+import type { FormatError } from '@/common/types/storage/format-error';
+import type { ProjectError } from '@/common/types/storage/project';
+import type { ValueOf } from '@/common/types/shared/value-of';
+import type { PROJECT_ERROR_PHASE } from '@/common/constants/features/project-error-phase';
 
 /**
  * Where the failure happened; it picks the wording of the generic failure.

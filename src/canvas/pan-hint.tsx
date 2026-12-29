@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ViewportMoveEvent } from '../common/types/canvas/pan-hint';
-import { useTranslation } from '../i18n';
+import type { ViewportMoveEvent } from '@/common/types/canvas/pan-hint';
+import { useTranslation } from '@/i18n';
 
 /** How long the hint stays over the sheet. */
 export const PAN_HINT_MS = 4000;

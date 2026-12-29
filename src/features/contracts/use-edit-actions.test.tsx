@@ -1,13 +1,13 @@
 import { renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { Contract } from '../../common/types/model/contracts/contract';
-import { queueMessages } from '../../model/contracts';
+import type { Contract } from '@/common/types/model/contracts/contract';
+import { queueMessages } from '@/model/contracts';
 import { createContractsSliceSnapshot } from './slice';
 import { edge, newStore, node } from './test-support';
 import { useEditActions } from './use-edit-actions';
 
-vi.mock('../../model/contracts', async (original) => {
-  const real = await original<typeof import('../../model/contracts')>();
+vi.mock('@/model/contracts', async (original) => {
+  const real = await original<typeof import('@/model/contracts')>();
 
   return { ...real, queueMessages: vi.fn(real.queueMessages) };
 });

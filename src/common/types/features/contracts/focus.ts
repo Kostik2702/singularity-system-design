@@ -1,4 +1,4 @@
-import type { FOCUS_TARGET } from '../../../constants/features/focus-target';
+import type { FOCUS_TARGET } from '@/common/constants/features/focus-target';
 
 /** Куда положить фокус вида контрактов (FR-119): запрос выполняется один раз, по тому, что есть на экране. */
 export type FocusTarget = (

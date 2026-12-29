@@ -2,9 +2,8 @@
 // edit of the neighbour, duplicate, undo, reversal, export, «Start over». Scenarios S-1, S-2, S-7, S-10, S-11, S-13.
 // The file is compared as text (`JSON.parse` loses these numbers); the expected texts are built here from the scenarios.
 import { expect, test, type Page } from '@playwright/test';
-import { asText, writtenFiles } from '../export/support';
-import { tid } from '../editor/support';
-import { enterContracts, fileText, openWorld, selectEdge } from './support/world';
+import { asText, writtenFiles } from '@tests/e2e/export/support';
+import { tid } from '@tests/e2e/editor/support';
 import {
   enterAuth,
   exportVia,
@@ -14,7 +13,7 @@ import {
   reopenChat,
   schemaIdOf,
   setAutosave,
-} from '../../fixtures/contracts/states';
+} from '@tests/fixtures/contracts/states';
 import {
   blurField,
   box,
@@ -24,7 +23,8 @@ import {
   saved,
   sPathOf,
   UNDO,
-} from '../../fixtures/contracts/two-files';
+} from '@tests/fixtures/contracts/two-files';
+import { enterContracts, fileText, openWorld, selectEdge } from './support/world';
 
 test.use({ locale: 'en-US' });
 

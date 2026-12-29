@@ -1,16 +1,13 @@
-import type { SessionContext } from '../../../../common/types/features/editor/session-context';
-import type { SchemaOperationResult } from '../../../../common/types/features/editor/project-session';
-import type {
-  NeighbourSearch,
-  SchemaRemoval,
-} from '../../../../common/types/features/editor/schema-removal';
-import type { DeleteSchemaOptions, Project } from '../../../../common/types/storage/project';
-import { NOTICE_KIND } from '../../../../common/constants/features/notice-kind';
-import { deleteSchema } from '../../../../storage/projects';
-import { headFor, isAlreadyDeleted } from '../awaited-schema';
-import { bringContracts, install, open } from '../open-session';
-import { attempt, failOperation, inTurn, outcome } from '../operations';
-import { isCountedOpen, setState } from '../session-context';
+import type { SessionContext } from '@/common/types/features/editor/session-context';
+import type { SchemaOperationResult } from '@/common/types/features/editor/project-session';
+import type { NeighbourSearch, SchemaRemoval } from '@/common/types/features/editor/schema-removal';
+import type { DeleteSchemaOptions, Project } from '@/common/types/storage/project';
+import { NOTICE_KIND } from '@/common/constants/features/notice-kind';
+import { deleteSchema } from '@/storage/projects';
+import { headFor, isAlreadyDeleted } from '@/features/editor/session/awaited-schema';
+import { bringContracts, install, open } from '@/features/editor/session/open-session';
+import { attempt, failOperation, inTurn, outcome } from '@/features/editor/session/operations';
+import { isCountedOpen, setState } from '@/features/editor/session/session-context';
 
 export function removeInTurn(context: SessionContext, id: string): Promise<SchemaOperationResult> {
   const { awaited } = context;

@@ -1,16 +1,16 @@
 import * as z from 'zod/mini';
-import type { GrpcContract } from '../../../common/types/model/contracts/contract';
+import type { GrpcContract } from '@/common/types/model/contracts/contract';
 import type {
   ContractFormDef,
   ContractWarning,
-} from '../../../common/types/model/contracts/contract-form';
-import { EDGE_TYPE } from '../../../common/constants/model/edge-type';
-import { GRPC_CALL } from '../../../common/constants/model/grpc-call';
-import { MESSAGE_DIRECTION } from '../../../common/constants/model/message-direction';
-import { CONTRACT_FLOW_TONE } from '../../../common/constants/model/contract-flow-tone';
-import { CONTRACT_WARNING } from '../../../common/constants/model/contract-warning';
-import { GRPC_STATUSES } from '../keys';
-import { partsWithSteps } from '../part-step';
+} from '@/common/types/model/contracts/contract-form';
+import { EDGE_TYPE } from '@/common/constants/model/edge-type';
+import { GRPC_CALL } from '@/common/constants/model/grpc-call';
+import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
+import { CONTRACT_FLOW_TONE } from '@/common/constants/model/contract-flow-tone';
+import { CONTRACT_WARNING } from '@/common/constants/model/contract-warning';
+import { GRPC_STATUSES } from '@/model/contracts/keys';
+import { partsWithSteps } from '@/model/contracts/part-step';
 import { commonShape, GrpcErrorSchema, GrpcPartSchema, OptionalFields } from './parts';
 import { blocksWarnings, mergeArrows, missingOf, nonBlank, repeatedValues, tag } from './shared';
 

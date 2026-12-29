@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { WebSocketContract } from '../../../common/types/model/contracts/contract';
+import type { WebSocketContract } from '@/common/types/model/contracts/contract';
 import { CONTRACT_FORMS } from './registry';
 
 const form = CONTRACT_FORMS.websocket;

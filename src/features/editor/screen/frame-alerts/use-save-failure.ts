@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from 'react';
 import type { TFunction } from 'i18next';
-import type { Persistence } from '../../../../common/types/editor/persistence';
-import type { SaveFailure } from '../../../../common/types/editor/persistence-writer';
-import { errorReason } from '../../../app-context';
-import { saveErrorText } from '../errors';
+import type { Persistence } from '@/common/types/editor/persistence';
+import type { SaveFailure } from '@/common/types/editor/persistence-writer';
+import { errorReason } from '@/features/app-context';
+import { saveErrorText } from '@/features/editor/screen/errors';
 
 function saveTextOf(t: TFunction, failure: SaveFailure | null, saveError: Error | null): string {
   const shownError = failure?.error ?? saveError;

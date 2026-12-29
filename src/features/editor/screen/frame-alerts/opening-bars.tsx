@@ -1,10 +1,7 @@
-import { NOTICE_KIND } from '../../../../common/constants/features/notice-kind';
-import type {
-  OpeningBar,
-  OpeningBarsProps,
-} from '../../../../common/types/features/editor/frame-alerts';
-import { useTranslation } from '../../../../i18n';
-import { noticeText } from '../errors';
+import { NOTICE_KIND } from '@/common/constants/features/notice-kind';
+import type { OpeningBar, OpeningBarsProps } from '@/common/types/features/editor/frame-alerts';
+import { useTranslation } from '@/i18n';
+import { noticeText } from '@/features/editor/screen/errors';
 import { StoreBar } from './store-bar';
 
 /** What the opening of a schema left out, top to bottom: the loss of content above that of places (SSD-186). */

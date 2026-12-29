@@ -4,21 +4,21 @@ import type {
   EdgeContractRecord,
   ContractListModel,
   ContractDetailModel,
-} from '../../common/types/features/contracts/rows';
+} from '@/common/types/features/contracts/rows';
 import type {
   ContractsSlice,
   EdgeEndInfo,
   SliceEdge,
-} from '../../common/types/features/contracts/slice';
-import type { ContractRead } from '../../common/types/model/contracts/contract-read';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
-import type { QueueRole } from '../../common/types/model/contracts/queue';
-import { EDGE_TYPE } from '../../common/constants/model/edge-type';
-import { QUEUE_ROLE } from '../../common/constants/model/queue-role';
-import { QUEUE_GROUP } from '../../common/constants/features/queue-group';
-import { NODE_TYPE } from '../../common/constants/model/node-type';
-import { CONTRACT_LIST_KIND } from '../../common/constants/features/contract-list-kind';
-import { chainMessages, emptyContractsFile, queueRole } from '../../model/contracts';
+} from '@/common/types/features/contracts/slice';
+import type { ContractRead } from '@/common/types/model/contracts/contract-read';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { QueueRole } from '@/common/types/model/contracts/queue';
+import { EDGE_TYPE } from '@/common/constants/model/edge-type';
+import { QUEUE_ROLE } from '@/common/constants/model/queue-role';
+import { QUEUE_GROUP } from '@/common/constants/features/queue-group';
+import { NODE_TYPE } from '@/common/constants/model/node-type';
+import { CONTRACT_LIST_KIND } from '@/common/constants/features/contract-list-kind';
+import { chainMessages, emptyContractsFile, queueRole } from '@/model/contracts';
 import { chainRow } from './chain-rows';
 import { contractIdOf, hasOwnId, isDuplicateIdRead, readEdge, rowKeyOf } from './records';
 import { edgeRow } from './row-parts';

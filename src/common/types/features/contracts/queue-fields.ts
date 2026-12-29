@@ -1,7 +1,7 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react';
-import type { COMMIT_REFOCUS } from '../../../constants/features/commit-refocus';
-import type { ContractPath } from '../../model/contracts/contract-path';
-import type { ValueOf } from '../../shared/value-of';
+import type { COMMIT_REFOCUS } from '@/common/constants/features/commit-refocus';
+import type { ContractPath } from '@/common/types/model/contracts/contract-path';
+import type { ValueOf } from '@/common/types/shared/value-of';
 import type { ContractEditCommands, ContractEditContext } from './edit-context';
 
 /** Что сделать с полем, вернув в него фокус после ответа на вопрос: выделить значение или встать в конец. */

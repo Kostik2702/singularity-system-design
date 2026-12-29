@@ -3,22 +3,22 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 afterEach(() => {
   vi.restoreAllMocks();
-  vi.doUnmock('../i18n/locales/ru.json');
+  vi.doUnmock('@/i18n/locales/ru.json');
 });
 
 describe('boot: файл перевода не загрузился', () => {
   it('завершается на английском, настройка остаётся', async () => {
     vi.resetModules();
-    vi.doMock('../i18n/locales/ru.json', () => {
+    vi.doMock('@/i18n/locales/ru.json', () => {
       throw new Error('404');
     });
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { boot } = await import('./boot');
-    const { i18n } = await import('../i18n');
-    const { MemoryStorage } = await import('../storage/adapters/memory/memory-storage');
-    const { DEFAULT_SETTINGS, saveSettings } = await import('../storage/settings');
+    const { i18n } = await import('@/i18n');
+    const { MemoryStorage } = await import('@/storage/adapters/memory/memory-storage');
+    const { DEFAULT_SETTINGS, saveSettings } = await import('@/storage/settings');
     const { makePlatform, SETTINGS_DIR, SETTINGS_PATH } =
-      await import('../features/app-context/test-support');
+      await import('@/features/app-context/test-support');
     const storage = new MemoryStorage();
 
     await storage.mkdir(SETTINGS_DIR);

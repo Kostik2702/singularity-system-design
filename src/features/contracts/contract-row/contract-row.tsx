@@ -1,9 +1,9 @@
 import { useId } from 'react';
-import type { ContractRowProps } from '../../../common/types/features/contracts/contract-row';
-import { Sequence } from '../../../ui/components/sequence';
-import { ListItem } from '../../../ui/components/list-item';
-import { Marks, rowMarks } from '../marks';
-import { rowSides } from '../rows';
+import type { ContractRowProps } from '@/common/types/features/contracts/contract-row';
+import { Sequence } from '@/ui/components/sequence';
+import { ListItem } from '@/ui/components/list-item';
+import { Marks, rowMarks } from '@/features/contracts/marks';
+import { rowSides } from '@/features/contracts/rows';
 import { RowActionButtons } from './row-action-buttons';
 import { rowAccessibleName, rowTitle, sidesText } from './row-texts';
 import { sequenceSteps } from './sequence-steps';

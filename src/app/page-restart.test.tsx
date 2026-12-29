@@ -4,15 +4,15 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { makePlatform } from '../features/app-context/test-support';
-import { MemoryStorage } from '../storage/adapters/memory/memory-storage';
-import { createProject } from '../storage/projects';
+import { makePlatform } from '@/features/app-context/test-support';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { createProject } from '@/storage/projects';
 import { App } from './App';
 
 const broken = vi.hoisted(() => ({ editor: false }));
 
-vi.mock('../features/editor', async (original) => {
-  const real = await original<typeof import('../features/editor')>();
+vi.mock('@/features/editor', async (original) => {
+  const real = await original<typeof import('@/features/editor')>();
 
   return {
     ...real,

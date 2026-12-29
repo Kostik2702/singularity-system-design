@@ -1,23 +1,23 @@
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type {
   ContractsBase,
   ContractsSaveResult,
   DiskFile,
   UnrecordedWritePlace,
   UnsureContractsBase,
-} from '../../common/types/storage/contracts';
+} from '@/common/types/storage/contracts';
 import type {
   ContractsSaveRun,
   ContractsSaving,
   CopyBeforeWrite,
   LyingComparison,
   LyingVerdict,
-} from '../../common/types/storage/contracts-write';
-import type { Project } from '../../common/types/storage/project';
-import { CONTRACTS_OWNERSHIP } from '../../common/constants/storage/contracts-ownership';
-import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
-import { holdsOrphans } from '../../model';
-import { parseContractsFile, serializeContractsSliced } from '../serialization';
+} from '@/common/types/storage/contracts-write';
+import type { Project } from '@/common/types/storage/project';
+import { CONTRACTS_OWNERSHIP } from '@/common/constants/storage/contracts-ownership';
+import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
+import { holdsOrphans } from '@/model';
+import { parseContractsFile, serializeContractsSliced } from '@/storage/serialization';
 import { otherFile, writeAside } from './contracts-aside';
 import { newerVersion, readFileIfPresent } from './contracts-read';
 import { isOtherSchema, notWritten, stampSchema } from './contracts-write';

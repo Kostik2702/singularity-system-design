@@ -7,7 +7,7 @@ import type {
   EdgeEndSchema,
   EdgeSchema,
   SchemaFileSchema,
-} from '../../../../model/schema/format';
+} from '@/model/schema/format';
 
 export type Position = z.output<typeof PositionSchema>;
 

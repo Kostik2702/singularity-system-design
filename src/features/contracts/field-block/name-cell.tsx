@@ -1,6 +1,6 @@
-import type { NameCellProps } from '../../../common/types/features/contracts/edit-fields';
-import { DraftInput } from '../draft-input';
-import { WarningNotices, memoByValue } from '../field-shared';
+import type { NameCellProps } from '@/common/types/features/contracts/edit-fields';
+import { DraftInput } from '@/features/contracts/draft-input';
+import { WarningNotices, memoByValue } from '@/features/contracts/field-shared';
 import { cellPath } from './cell-path';
 
 export const NameCell = memoByValue(function NameCell({

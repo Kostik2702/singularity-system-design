@@ -5,8 +5,7 @@
 // leaves C byte for byte as it was and writes no copy. Oracles are hand-written byte arrays read from the snapshot
 // past the app.
 import { expect, test, type Page } from '@playwright/test';
-import { tid } from '../editor/support';
-import { enterContracts, openWorld, selectEdge, type World } from './support/world';
+import { tid } from '@tests/e2e/editor/support';
 import {
   diskText,
   rows,
@@ -14,7 +13,8 @@ import {
   saved,
   tokenWorld,
   type CFile,
-} from '../../fixtures/contracts/two-files';
+} from '@tests/fixtures/contracts/two-files';
+import { enterContracts, openWorld, selectEdge, type World } from './support/world';
 
 test.use({ locale: 'en-US' });
 

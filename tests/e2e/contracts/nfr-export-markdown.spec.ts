@@ -11,7 +11,7 @@ import { existsSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Browser, type CDPSession, type Page } from '@playwright/test';
-import { nodes, openEmptySheet, replaceEmptySheet, tid } from '../editor/support';
+import { nodes, openEmptySheet, replaceEmptySheet, tid } from '@tests/e2e/editor/support';
 import {
   calibrateClean,
   measure,

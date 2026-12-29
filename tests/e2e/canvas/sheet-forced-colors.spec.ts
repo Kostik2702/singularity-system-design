@@ -4,10 +4,16 @@
 // того же контейнера (`Highlight` полупрозрачный и внутри листа иной), а не число. Цвет сверяется дважды: вычисленный
 // и по точкам снимка. Режим эмулирует Chromium; вид вне режима до пикселя сверен с базой один раз при проверке тикета.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { item, openGallery, tabTo } from '../design-system/support';
-import { canvasOf, tid } from '../editor/support';
-import { inspectPng, openSeeded, runExport, seedProjects, writtenFiles } from '../export/support';
-import { chooseTheme, closeSettings, expectTheme, openSettings } from '../projects/support';
+import { item, openGallery, tabTo } from '@tests/e2e/design-system/support';
+import { canvasOf, tid } from '@tests/e2e/editor/support';
+import {
+  inspectPng,
+  openSeeded,
+  runExport,
+  seedProjects,
+  writtenFiles,
+} from '@tests/e2e/export/support';
+import { chooseTheme, closeSettings, expectTheme, openSettings } from '@tests/e2e/projects/support';
 import { nodeEl, toScreen, type Pt } from './sheet-limit-support';
 
 const SCALE = 2;

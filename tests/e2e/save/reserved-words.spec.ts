@@ -3,9 +3,9 @@
 // refusal keeps its former text. Scenarios S-1 to S-8 of the ticket. The texts are typed by hand from the wording the
 // owner approved (G-1), the former ones from the dictionary of 337899e: the rows of S-6 and S-8 pass there too.
 import { expect, test, type Page } from '@playwright/test';
-import { enterContracts } from '../contracts/support/world';
-import { openExportDialog, seedProjects, tid } from '../export/support';
-import { edges, nodes } from '../editor/support';
+import { enterContracts } from '@tests/e2e/contracts/support/world';
+import { openExportDialog, seedProjects, tid } from '@tests/e2e/export/support';
+import { edges, nodes } from '@tests/e2e/editor/support';
 import { alerts, schemaItem } from './support';
 
 type Lang = 'ru' | 'en' | 'uk';

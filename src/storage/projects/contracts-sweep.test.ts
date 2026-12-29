@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { ProjectSchemaEntry } from '../../common/types/model/schema/project-file';
-import type { StorageAdapter, StorageEntry } from '../../common/types/storage/adapter';
-import { MemoryStorage } from '../adapters/memory/memory-storage';
-import { serializeProject } from '../serialization';
-import { unwrap } from '../testing/results';
-import { ScriptedStorage } from '../testing/scripted-storage';
+import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
+import type { StorageAdapter, StorageEntry } from '@/common/types/storage/adapter';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { serializeProject } from '@/storage/serialization';
+import { unwrap } from '@/storage/testing/results';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createProject, deleteSchema } from './projects';
 
 // What the file system says about a file wins over the string key (SSD-513): a file the system takes for the file of a

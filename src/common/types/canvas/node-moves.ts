@@ -1,4 +1,4 @@
-import type { SchemaFile } from '../model/schema/schema';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
 import type { CommandDeps } from './command-deps';
 import type { Point } from './point';
 import type { SelectionDeps } from './selection-changes';

@@ -1,4 +1,4 @@
-import type { StatusLineProps } from '../../../common/types/features/contracts/status-line';
+import type { StatusLineProps } from '@/common/types/features/contracts/status-line';
 import { ActionButton } from './action-button';
 
 /** Объявление в строке состояния; `quiet` - только диктору (SSD-808, G-6). */

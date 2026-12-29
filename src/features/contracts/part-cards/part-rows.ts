@@ -1,14 +1,14 @@
-import type { ContractEditCommandsContext } from '../../../common/types/features/contracts/edit-context';
-import type { ContractPath } from '../../../common/types/model/contracts/contract-path';
+import type { ContractEditCommandsContext } from '@/common/types/features/contracts/edit-context';
+import type { ContractPath } from '@/common/types/model/contracts/contract-path';
 import type {
   ContractPartLocation,
   RemovedPartLocation,
-} from '../../../common/types/features/contracts/edit-fields';
-import { partAddresses, partKeys } from '../../../model/contracts';
-import { settleDrafts } from '../draft-input';
-import { partsAt } from '../edit-support';
-import { removeAndFocus } from '../focus';
-import { requireAt } from '../require-at';
+} from '@/common/types/features/contracts/edit-fields';
+import { partAddresses, partKeys } from '@/model/contracts';
+import { settleDrafts } from '@/features/contracts/draft-input';
+import { partsAt } from '@/features/contracts/edit-support';
+import { removeAndFocus } from '@/features/contracts/focus';
+import { requireAt } from '@/features/contracts/require-at';
 
 /**
  * Части списка по пути с адресом (`at`, part-step.ts) и ключом строки; повторы id считаются одним проходом по списку.

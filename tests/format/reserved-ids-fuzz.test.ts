@@ -3,9 +3,9 @@
 // независимой модели на Map: id не должен ломать отмену и повтор, портить встроенные объекты или проскакивать мимо резерва.
 // Зёрна фиксированы (линейный конгруэнтный генератор), прогон детерминирован.
 import { describe, expect, it } from 'vitest';
-import type { SchemaFile } from '../../src/common/types/model/schema/schema';
-import type { EditorCommand } from '../../src/common/types/editor/editor-command';
-import { createEditorStore, MERGE_WINDOW_MS } from '../../src/editor/core/store';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { EditorCommand } from '@/common/types/editor/editor-command';
+import { createEditorStore, MERGE_WINDOW_MS } from '@/editor/core/store';
 
 const RESERVED = new Set(['__proto__', 'constructor', 'prototype']);
 const IDS = [

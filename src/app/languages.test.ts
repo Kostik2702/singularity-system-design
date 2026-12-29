@@ -1,9 +1,9 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import type { Language as UiLanguage } from '../common/types/i18n/languages';
-import type { SettingsLanguage as StoredLanguage } from '../common/types/storage/settings';
-import { LANGUAGES } from '../i18n';
-import { MemoryStorage } from '../storage/adapters/memory/memory-storage';
-import { loadSettings } from '../storage/settings';
+import type { Language as UiLanguage } from '@/common/types/i18n/languages';
+import type { SettingsLanguage as StoredLanguage } from '@/common/types/storage/settings';
+import { LANGUAGES } from '@/i18n';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { loadSettings } from '@/storage/settings';
 
 // The layers i18n and storage cannot import each other, so each keeps its own language list;
 // src/app is the first place that sees both.

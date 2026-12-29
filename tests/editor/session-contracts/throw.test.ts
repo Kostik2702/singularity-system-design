@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
 // a loadContracts that throws (a rejected write the read waited for): the phase must not stay in loading
-vi.mock('../../../src/storage/projects', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../../../src/storage/projects')>();
+vi.mock('@/storage/projects', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/storage/projects')>();
   let thrown = false;
 
   return {
@@ -19,13 +19,13 @@ vi.mock('../../../src/storage/projects', async (importOriginal) => {
   };
 });
 
-import { createEditorStore } from '../../../src/editor';
-import { blankSchema } from '../../../src/model/fixtures';
-import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
-import { createProject, createSchema } from '../../../src/storage/projects';
-import { unwrap } from '../../../src/storage/testing/results';
-import { createProjectWriteQueue } from '../../../src/features/editor/screen/project-write-queue';
-import { createSessionContracts } from '../../../src/features/editor/screen/session-contracts';
+import { createEditorStore } from '@/editor';
+import { blankSchema } from '@/model/fixtures';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { createProject, createSchema } from '@/storage/projects';
+import { unwrap } from '@/storage/testing/results';
+import { createProjectWriteQueue } from '@/features/editor/screen/project-write-queue';
+import { createSessionContracts } from '@/features/editor/screen/session-contracts';
 
 describe('С-17: a throwing read (TH1, moved from SSD-524)', () => {
   it('С-17 TH1: a throwing loadContracts ends blocked io with the C path; retry then loads', async () => {

@@ -1,8 +1,8 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { GalleryDefinition } from '../../common/types/ui/gallery';
-import { THEME_ATTRIBUTE } from '../theme';
+import type { GalleryDefinition } from '@/common/types/ui/gallery';
+import { THEME_ATTRIBUTE } from '@/ui/theme';
 import Gallery from './index';
 
 // Radix Select (пример с открытым списком) и Tooltip требуют этих API в jsdom.

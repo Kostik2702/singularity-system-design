@@ -1,6 +1,6 @@
-import type { PathAnchor } from '../common/types/canvas/edge-path';
-import type { Point } from '../common/types/canvas/point';
-import { SIDE } from '../common/constants/canvas/side';
+import type { PathAnchor } from '@/common/types/canvas/edge-path';
+import type { Point } from '@/common/types/canvas/point';
+import { SIDE } from '@/common/constants/canvas/side';
 import { simplify } from './edge-path-legs';
 
 /**

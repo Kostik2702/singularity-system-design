@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import '../../../editor/core/contract-commands';
-import { contractsDoc, contractsSchema } from '../../../editor/core/test-support';
-import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
-import { createProject, createSchema, saveSchema } from '../../../storage/projects';
-import { serializeContracts } from '../../../storage/serialization';
-import { unwrap } from '../../../storage/testing/results';
-import { ScriptedStorage } from '../../../storage/testing/scripted-storage';
+import '@/editor/core/contract-commands';
+import { contractsDoc, contractsSchema } from '@/editor/core/test-support';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { createProject, createSchema, saveSchema } from '@/storage/projects';
+import { serializeContracts } from '@/storage/serialization';
+import { unwrap } from '@/storage/testing/results';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createProjectSession } from './project-session';
 
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));

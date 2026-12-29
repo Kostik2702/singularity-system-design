@@ -1,6 +1,6 @@
 // What the session has already done about a deleted schema while it still sees to the contracts of the open one.
 import { describe, expect, it } from 'vitest';
-import { deferred } from '../../../src/features/app-context/test-support';
+import { deferred } from '@/features/app-context/test-support';
 import {
   MANIFEST,
   ORDERS,

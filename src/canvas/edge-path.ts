@@ -4,8 +4,8 @@ import type {
   PathAnchor,
   OrthogonalPath,
   RouteSearchSpent,
-} from '../common/types/canvas/edge-path';
-import type { Point } from '../common/types/canvas/point';
+} from '@/common/types/canvas/edge-path';
+import type { Point } from '@/common/types/canvas/point';
 import { goesThroughNode } from './edge-path-boxes';
 import { directRoute } from './edge-path-direct';
 import {

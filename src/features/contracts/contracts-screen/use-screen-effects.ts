@@ -1,19 +1,19 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import type { ContractsBlock } from '../../../common/types/editor/store';
-import type { Announcer } from '../../../common/types/features/contracts/announcer';
+import type { ContractsBlock } from '@/common/types/editor/store';
+import type { Announcer } from '@/common/types/features/contracts/announcer';
 import type {
   BlockedAgainInput,
   ContractsScreenContext,
   ContractsScreenEffectsInput,
   ContractsScreenView,
-} from '../../../common/types/features/contracts/contracts-screen';
-import type { ContractsPhaseKind } from '../../../common/types/features/contracts/slice';
-import type { Translate } from '../../../common/types/features/contracts/translate';
-import { CONTRACTS_PHASE } from '../../../common/constants/editor/contracts-phase';
-import { FOCUS_TARGET } from '../../../common/constants/features/focus-target';
-import { CONTRACT_LIST_KIND } from '../../../common/constants/features/contract-list-kind';
-import { rowTitle } from '../contract-row';
-import { useStandingAction, useStepsHeard } from '../status-line';
+} from '@/common/types/features/contracts/contracts-screen';
+import type { ContractsPhaseKind } from '@/common/types/features/contracts/slice';
+import type { Translate } from '@/common/types/features/contracts/translate';
+import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
+import { FOCUS_TARGET } from '@/common/constants/features/focus-target';
+import { CONTRACT_LIST_KIND } from '@/common/constants/features/contract-list-kind';
+import { rowTitle } from '@/features/contracts/contract-row';
+import { useStandingAction, useStepsHeard } from '@/features/contracts/status-line';
 import { goBack } from './navigation';
 import { isBlockedAnew } from './use-retry';
 import { focusTarget, useEscapeBack, usePhaseFocus, useRequestedFocus } from './use-view-focus';

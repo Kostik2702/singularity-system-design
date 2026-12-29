@@ -10,7 +10,7 @@ import {
   selectEdgeVia,
   setType,
   tid,
-} from '../editor/support';
+} from '@tests/e2e/editor/support';
 import { enterContracts } from './support/world';
 
 test.use({ locale: 'en-US' });

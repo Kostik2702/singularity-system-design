@@ -3,8 +3,8 @@
 // Сценарии S-1, S-2, S-9, S-10 тикета и вторая кнопка мыши (S-16) настоящей мышью; остальные - на уровне сессии,
 // tests/editor/stale-project/create-edit*.test.ts. Ожидания - из требований FR-1…FR-5: P1 = P0 + (96, 96).
 import { expect, test, type Page } from '@playwright/test';
-import { blank, canvasOf, nodes, replaceEmptySheet } from '../editor/support';
-import { fileText, viewOf } from '../contracts/support/world';
+import { blank, canvasOf, nodes, replaceEmptySheet } from '@tests/e2e/editor/support';
+import { fileText, viewOf } from '@tests/e2e/contracts/support/world';
 import {
   expectState,
   failNextWrite,

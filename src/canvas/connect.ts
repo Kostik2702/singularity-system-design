@@ -1,4 +1,4 @@
-import { SCHEMA_COMMAND } from '../common/constants/editor/schema-command';
+import { SCHEMA_COMMAND } from '@/common/constants/editor/schema-command';
 import type {
   ConnectionLike,
   DuplicateEdge,
@@ -6,14 +6,14 @@ import type {
   ConnectionEnd,
   ConnectTargetNode,
   ConnectDrag,
-} from '../common/types/canvas/connect';
-import type { Point } from '../common/types/canvas/point';
-import type { SchemaEdge, SchemaFile } from '../common/types/model/schema/schema';
-import { EDGE_TYPE } from '../common/constants/model/edge-type';
-import { MODEL_OP_ERROR } from '../common/constants/model/model-op-error';
-import { createCommandRunner } from '../editor';
-import { ModelError } from '../model/ops';
-import { getEdgeType } from '../model/registry';
+} from '@/common/types/canvas/connect';
+import type { Point } from '@/common/types/canvas/point';
+import type { SchemaEdge, SchemaFile } from '@/common/types/model/schema/schema';
+import { EDGE_TYPE } from '@/common/constants/model/edge-type';
+import { MODEL_OP_ERROR } from '@/common/constants/model/model-op-error';
+import { createCommandRunner } from '@/editor';
+import { ModelError } from '@/model/ops';
+import { getEdgeType } from '@/model/registry';
 import { NODE_WIDTH } from './metrics';
 import { nodeHeight, takesEdges } from './node-look';
 

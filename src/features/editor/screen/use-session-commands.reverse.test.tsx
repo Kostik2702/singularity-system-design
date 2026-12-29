@@ -9,28 +9,28 @@ import {
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EditorStore } from '../../../common/types/editor/store';
-import type { EditorNotice } from '../../../common/types/features/editor/screen-notices';
-import type { ContractsFile } from '../../../common/types/model/contracts/contracts-file';
-import type { SchemaEdge } from '../../../common/types/model/schema/schema';
-import type { Project } from '../../../common/types/storage/project';
-import { EditorProvider, useEditor } from '../../../editor';
-import { initI18n } from '../../../i18n';
-import { blankSchema } from '../../../model/fixtures';
-import { ModelError } from '../../../model/ops';
-import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { EditorNotice } from '@/common/types/features/editor/screen-notices';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { SchemaEdge } from '@/common/types/model/schema/schema';
+import type { Project } from '@/common/types/storage/project';
+import { EditorProvider, useEditor } from '@/editor';
+import { initI18n } from '@/i18n';
+import { blankSchema } from '@/model/fixtures';
+import { ModelError } from '@/model/ops';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import {
   contractsFileOf,
   createProject,
   createSchema,
   loadSchema,
   saveSchema,
-} from '../../../storage/projects';
-import { serializeContracts } from '../../../storage/serialization';
-import { unwrap } from '../../../storage/testing/results';
-import { ScriptedStorage } from '../../../storage/testing/scripted-storage';
-import { AppContextProvider } from '../../app-context';
-import { fakeAppContext } from '../../app-context/test-support';
+} from '@/storage/projects';
+import { serializeContracts } from '@/storage/serialization';
+import { unwrap } from '@/storage/testing/results';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { AppContextProvider } from '@/features/app-context';
+import { fakeAppContext } from '@/features/app-context/test-support';
 import { EditorScreen } from './editor-screen';
 import { noticeText } from './errors';
 import { createProjectSession } from './project-session';
@@ -39,8 +39,8 @@ import { useSessionCommands } from './use-session-commands';
 // SSD-732: the button "Reverse" of the inspector and its handler, state by state (3.5, "Разворот связи").
 const probe: { store: EditorStore | null } = { store: null };
 
-vi.mock('../../../canvas', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../../canvas')>();
+vi.mock('@/canvas', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/canvas')>();
 
   function Canvas() {
     const select = useEditor((state) => state.select);
@@ -67,8 +67,8 @@ vi.mock('../../../canvas', async (importOriginal) => {
     }),
   };
 });
-vi.mock('../../../editor', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../../editor')>();
+vi.mock('@/editor', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/editor')>();
 
   return {
     ...original,
@@ -896,7 +896,7 @@ describe('SSD-744 acc: the refusals of the reversal', () => {
   );
 
   it('the four bars in Russian, word for word from the locale', async () => {
-    const { i18n, setLanguage } = await import('../../../i18n');
+    const { i18n, setLanguage } = await import('@/i18n');
 
     await setLanguage('ru');
 

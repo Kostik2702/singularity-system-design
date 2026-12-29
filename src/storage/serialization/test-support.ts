@@ -1,8 +1,8 @@
-import type { ContractFormKey } from '../../common/types/model/contracts/contract';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
-import { HTTP_METHOD } from '../../common/constants/model/http-method';
-import { EDGE_TYPE } from '../../common/constants/model/edge-type';
-import { CONTRACT_FORM_WRITE_KEYS } from '../../model';
+import type { ContractFormKey } from '@/common/types/model/contracts/contract';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import { HTTP_METHOD } from '@/common/constants/model/http-method';
+import { EDGE_TYPE } from '@/common/constants/model/edge-type';
+import { CONTRACT_FORM_WRITE_KEYS } from '@/model';
 
 /** mulberry32: a small seeded generator, the same numbers on every run. */
 export function seeded(seed: number): () => number {

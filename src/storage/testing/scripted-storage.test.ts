@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { MemoryStorage } from '../adapters/memory/memory-storage';
-import { StorageError } from '../errors';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { StorageError } from '@/storage/errors';
 import { codeOf, unwrap } from './results';
 import { ScriptedStorage } from './scripted-storage';
 

@@ -1,6 +1,6 @@
-import type { Project } from '../../../../common/types/storage/project';
-import { contractsFileOf, loadSchema } from '../../../../storage/projects';
-import type { useAppContext } from '../../../app-context';
+import type { Project } from '@/common/types/storage/project';
+import { contractsFileOf, loadSchema } from '@/storage/projects';
+import type { useAppContext } from '@/features/app-context';
 
 /**
  * The links of the schema have contracts and no contracts file lies beside its file. Never rejects: a file

@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import type { PickDialogProps } from '../../common/types/features/contracts/pick-dialog';
-import type { QueueMessageGroup } from '../../common/types/model/contracts/queue';
-import type { RadioCardOption } from '../../common/types/ui/radio-card';
-import { I18N_NAMESPACE } from '../../common/constants/i18n/i18n-namespace';
-import { Button } from '../../ui/components/button';
-import { Dialog, DialogClose } from '../../ui/components/dialog';
-import { RadioCard } from '../../ui/components/radio-card';
+import type { PickDialogProps } from '@/common/types/features/contracts/pick-dialog';
+import type { QueueMessageGroup } from '@/common/types/model/contracts/queue';
+import type { RadioCardOption } from '@/common/types/ui/radio-card';
+import { I18N_NAMESPACE } from '@/common/constants/i18n/i18n-namespace';
+import { Button } from '@/ui/components/button';
+import { Dialog, DialogClose } from '@/ui/components/dialog';
+import { RadioCard } from '@/ui/components/radio-card';
 
 const NEW = 'new';
 

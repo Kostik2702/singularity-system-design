@@ -1,5 +1,5 @@
-import type { TagTone, TagProps } from '../../../common/types/ui/tag';
-import { cx } from '../styles';
+import type { TagTone, TagProps } from '@/common/types/ui/tag';
+import { cx } from '@/ui/components/styles';
 
 const toneClass: Record<TagTone, string> = {
   neutral: 'border-border text-muted',

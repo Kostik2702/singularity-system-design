@@ -1,13 +1,13 @@
 import { useMemo } from 'react';
-import { CONTRACTS_PHASE } from '../../../../common/constants/editor/contracts-phase';
-import { CONTRACT_ENTRY_KIND } from '../../../../common/constants/model/contract-entry-kind';
-import type { ContractsCount } from '../../../../common/types/features/editor/contracts-branch';
-import type { ContractsFile } from '../../../../common/types/model/contracts/contracts-file';
-import type { ContractSelection } from '../../../../common/types/model/contracts/selection';
-import type { SchemaFile } from '../../../../common/types/model/schema/schema';
-import { useEditor } from '../../../../editor';
-import { CONTRACTS_NS, useTranslation } from '../../../../i18n';
-import { chainMessages, contractCount, queueEndOf } from '../../../../model/contracts';
+import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
+import { CONTRACT_ENTRY_KIND } from '@/common/constants/model/contract-entry-kind';
+import type { ContractsCount } from '@/common/types/features/editor/contracts-branch';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { ContractSelection } from '@/common/types/model/contracts/selection';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import { useEditor } from '@/editor';
+import { CONTRACTS_NS, useTranslation } from '@/i18n';
+import { chainMessages, contractCount, queueEndOf } from '@/model/contracts';
 
 function countedIn(
   schema: SchemaFile,

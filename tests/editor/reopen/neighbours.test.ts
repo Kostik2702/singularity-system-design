@@ -3,7 +3,7 @@
 // another spelling of the folder, a stamp that never lands (SSD-828), a schema that another window deleted or replaced
 // (SSD-789, SSD-829), the root of project.json (SSD-860). Expectations come from those tickets and from FR-1…FR-5.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { openProject } from '../../../src/storage/projects';
+import { openProject } from '@/storage/projects';
 import { DIR, X, Y, arrive, calm, ok, openScreen, readBack, text, watch } from './support';
 
 beforeEach(() => void vi.spyOn(console, 'error').mockImplementation(() => undefined));

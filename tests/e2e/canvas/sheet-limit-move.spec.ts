@@ -2,7 +2,7 @@
 // SSD-198, S-1…S-7 и S-14: узел и излом не уходят дальше границы листа (±8000, крайнее место ±7992),
 // мышью и клавишами. Места в ожиданиях - из сценариев тикета.
 import { expect, test } from '@playwright/test';
-import { canvasOf, tid } from '../editor/support';
+import { canvasOf, tid } from '@tests/e2e/editor/support';
 import {
   bendEls,
   centre,

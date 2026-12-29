@@ -1,13 +1,13 @@
 // SSD-809 (FR-3, NFR-1; S-7, S-8, S-13): long foreign texts in a Markdown export. Expected lines are written by hand
 // from the ticket; the comparison with the old patterns copies them from commit 42eb96c.
 import { describe, expect, it } from 'vitest';
-import type { ContractsFile } from '../../src/common/types/model/contracts/contracts-file';
-import { codeBlock, codeSpan, inline } from '../../src/export/contracts/text';
-import { createContractsMarkdown } from '../../src/export/contracts';
-import { RU_LABELS } from '../../src/export/contracts/labels.fixture';
-import { exportSchemaMarkdown } from '../../src/export/markdown';
-import { emptyContractsFile } from '../../src/model/contracts';
-import { blankSchema } from '../../src/model/fixtures';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import { codeBlock, codeSpan, inline } from '@/export/contracts/text';
+import { createContractsMarkdown } from '@/export/contracts';
+import { RU_LABELS } from '@/export/contracts/labels.fixture';
+import { exportSchemaMarkdown } from '@/export/markdown';
+import { emptyContractsFile } from '@/model/contracts';
+import { blankSchema } from '@/model/fixtures';
 
 const LABELS = { nodes: 'Nodes', edges: 'Edges', notes: 'Notes', schemas: 'Schemas', fields: {} };
 const renderer = createContractsMarkdown(RU_LABELS);

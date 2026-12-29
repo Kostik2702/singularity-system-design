@@ -6,17 +6,17 @@
 import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { StorageAdapter } from '../../../src/common/types/storage/adapter';
-import type { Project } from '../../../src/common/types/storage/project';
+import type { StorageAdapter } from '@/common/types/storage/adapter';
+import type { Project } from '@/common/types/storage/project';
 import {
   createProject,
   createSchema,
   deleteSchema,
   saveContracts,
   setAsideContracts,
-} from '../../../src/storage/projects';
-import { ScriptedStorage } from '../../../src/storage/testing/scripted-storage';
-import { createBackend, type Backend } from '../support';
+} from '@/storage/projects';
+import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { createBackend, type Backend } from '@tests/storage/support';
 
 const T0 = '2026-01-01T00:00:00.000Z';
 const T1 = '2026-12-18T10:20:30.456Z';

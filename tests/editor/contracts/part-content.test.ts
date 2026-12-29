@@ -2,19 +2,25 @@
 // Every test goes through `dispatch` of the real store. The codes and the results are typed from the requirements and
 // the scenarios S-1…S-12 of SSD-774 by hand; what a form reads is asked of the strict schemas of the forms.
 import { describe, expect, it } from 'vitest';
-import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
-import type { EditorStore } from '../../../src/common/types/editor/store';
-import type { Contract } from '../../../src/common/types/model/contracts/contract';
-import type { ContractPath } from '../../../src/common/types/model/contracts/contract-path';
-import { contractsSchema, msg, readyDoc, readyStore } from '../../../src/editor/core/test-support';
-import { emptyContractsFile } from '../../../src/model/contracts';
-import { readContract } from '../../../src/model/contracts/forms';
-import { queueGroupOf } from '../../../src/model/contracts/queue';
-import { ModelError } from '../../../src/model/ops';
-import { openProject } from '../../../src/storage/projects';
-import { unwrap } from '../../../src/storage/testing/results';
-import { createProjectSession } from '../../../src/features/editor/screen/project-session';
-import { docOf, editTitle, http as httpOf, settleAll, world } from '../session-contracts/support';
+import type { EditorCommand } from '@/common/types/editor/editor-command';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { Contract } from '@/common/types/model/contracts/contract';
+import type { ContractPath } from '@/common/types/model/contracts/contract-path';
+import { contractsSchema, msg, readyDoc, readyStore } from '@/editor/core/test-support';
+import { emptyContractsFile } from '@/model/contracts';
+import { readContract } from '@/model/contracts/forms';
+import { queueGroupOf } from '@/model/contracts/queue';
+import { ModelError } from '@/model/ops';
+import { openProject } from '@/storage/projects';
+import { unwrap } from '@/storage/testing/results';
+import { createProjectSession } from '@/features/editor/screen/project-session';
+import {
+  docOf,
+  editTitle,
+  http as httpOf,
+  settleAll,
+  world,
+} from '@tests/editor/session-contracts/support';
 
 type Raw = Record<string, unknown>;
 type FormName = 'http' | 'grpc' | 'websocket' | 'async' | 'data' | 'generic';

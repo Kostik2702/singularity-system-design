@@ -1,7 +1,7 @@
-import { HISTORY_STEP } from '../../../../common/constants/editor/history-step';
-import type { ContractsHistoryInput } from '../../../../common/types/features/editor/contracts-branch';
-import type { HistoryStep } from '../../../../common/types/features/editor/session-view';
-import { scopeIn, useEditor } from '../../../../editor';
+import { HISTORY_STEP } from '@/common/constants/editor/history-step';
+import type { ContractsHistoryInput } from '@/common/types/features/editor/contracts-branch';
+import type { HistoryStep } from '@/common/types/features/editor/session-view';
+import { scopeIn, useEditor } from '@/editor';
 
 export function useContractsHistory(input: ContractsHistoryInput) {
   const { store, edges, isBusy, reversalHeld, onStep } = input;

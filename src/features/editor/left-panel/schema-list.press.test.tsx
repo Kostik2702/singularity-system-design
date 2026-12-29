@@ -1,11 +1,11 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { ProjectSchemaEntry } from '../../../common/types/model/schema/project-file';
-import { initI18n } from '../../../i18n';
-import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
-import { createProject } from '../../../storage/projects';
-import { createProjectSession } from '../screen/project-session';
+import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
+import { initI18n } from '@/i18n';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { createProject } from '@/storage/projects';
+import { createProjectSession } from '@/features/editor/screen/project-session';
 import { SchemaList } from './schema-list';
 
 const entry = (id: string, name: string): ProjectSchemaEntry => ({

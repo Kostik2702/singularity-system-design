@@ -1,9 +1,9 @@
 import { Position, type NodeHandle } from '@xyflow/react';
-import type { PathAnchor } from '../common/types/canvas/edge-path';
-import type { SheetBounds, SelfLoopGeometry, FacingSides } from '../common/types/canvas/geometry';
-import type { Point } from '../common/types/canvas/point';
-import type { SchemaFile } from '../common/types/model/schema/schema';
-import { edgeWaypoints, nodePosition } from '../model';
+import type { PathAnchor } from '@/common/types/canvas/edge-path';
+import type { SheetBounds, SelfLoopGeometry, FacingSides } from '@/common/types/canvas/geometry';
+import type { Point } from '@/common/types/canvas/point';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import { edgeWaypoints, nodePosition } from '@/model';
 import {
   HANDLE_SIZE,
   NODE_HEIGHT,

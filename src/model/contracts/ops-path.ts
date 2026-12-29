@@ -1,15 +1,15 @@
-import type { ContractPath } from '../../common/types/model/contracts/contract-path';
+import type { ContractPath } from '@/common/types/model/contracts/contract-path';
 import type {
   FoundPart,
   MissingPathWalk,
   ParentLink,
   PathWalk,
-} from '../../common/types/model/contracts/operations';
-import type { RawRecord } from '../../common/types/shared/raw-record';
-import { isRawRecord } from '../raw-record';
-import { RESERVED_ID } from '../../common/constants/model/reserved-id';
-import { MODEL_OP_ERROR } from '../../common/constants/model/model-op-error';
-import { ModelError } from '../ops/errors';
+} from '@/common/types/model/contracts/operations';
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import { isRawRecord } from '@/model/raw-record';
+import { RESERVED_ID } from '@/common/constants/model/reserved-id';
+import { MODEL_OP_ERROR } from '@/common/constants/model/model-op-error';
+import { ModelError } from '@/model/ops/errors';
 
 // The paths of the operations of ops.ts: how a path leads from a contract to a value, and what stops it.
 

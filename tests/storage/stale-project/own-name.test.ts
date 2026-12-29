@@ -3,8 +3,8 @@
 // and the folder cannot be looked through, and the files of others under such names. The names are typed in from the
 // ticket; the files are read past the application.
 import { describe, expect, it } from 'vitest';
-import { StorageError } from '../../../src/storage/errors';
-import { fileByOwnId, namedByOwnId } from '../../../src/storage/projects/contracts-sweep';
+import { StorageError } from '@/storage/errors';
+import { fileByOwnId, namedByOwnId } from '@/storage/projects/contracts-sweep';
 import {
   Q,
   Window,

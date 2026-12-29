@@ -1,7 +1,7 @@
-import type { ValueOf } from '../common/types/shared/value-of';
-import type { Point } from '../common/types/canvas/point';
-import { TEXT_FIELD_STATE } from '../common/constants/app/text-field-state';
-import { DOM_EVENT } from '../common/constants/shared/dom-event';
+import type { ValueOf } from '@/common/types/shared/value-of';
+import type { Point } from '@/common/types/canvas/point';
+import { TEXT_FIELD_STATE } from '@/common/constants/app/text-field-state';
+import { DOM_EVENT } from '@/common/constants/shared/dom-event';
 
 // The system menu of the built app holds "Reload", which starts the page over and drops unsaved work (SSD-840).
 // The menu stays only where the engine puts no such item: in an editable text field and on selected text.

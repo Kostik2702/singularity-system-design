@@ -5,8 +5,8 @@ import { dirname, resolve } from 'node:path';
 import { createRef } from 'react';
 import { compile } from 'tailwindcss';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { focusRing } from '@/ui/components/styles';
 import { Button, buttonVariantClass } from './button';
-import { focusRing } from '../styles';
 
 afterEach(cleanup);
 

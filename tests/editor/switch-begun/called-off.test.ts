@@ -2,11 +2,8 @@
 // choice is called off, unless something else is on its way. Scenarios S-1, S-2, S-4, S-5, S-6 of the ticket. The window
 // "Export" itself: called-off.test.tsx here and tests/e2e/save/called-off.spec.ts; random runs: tests/editor/turn.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  createProjectSession,
-  somethingBegun,
-} from '../../../src/features/editor/screen/project-session';
-import { arrive, calm, four, type Four } from '../turn/support';
+import { createProjectSession, somethingBegun } from '@/features/editor/screen/project-session';
+import { arrive, calm, four, type Four } from '@tests/editor/turn/support';
 
 beforeEach(() => void vi.spyOn(console, 'error').mockImplementation(() => undefined));
 afterEach(() => void vi.restoreAllMocks());

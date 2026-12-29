@@ -1,7 +1,7 @@
 import type { DragEvent } from 'react';
-import { acceptsNodeDrag, Canvas, NODE_TYPE_MIME } from '../../../../canvas';
-import type { SheetCenterProps } from '../../../../common/types/features/editor/session-view';
-import { TitleBlock } from '../../../sheet-stamp';
+import { acceptsNodeDrag, Canvas, NODE_TYPE_MIME } from '@/canvas';
+import type { SheetCenterProps } from '@/common/types/features/editor/session-view';
+import { TitleBlock } from '@/features/sheet-stamp';
 
 /** The sheet with its title block, and the drop of a type of the palette around it. */
 export function SheetCenter(props: SheetCenterProps) {

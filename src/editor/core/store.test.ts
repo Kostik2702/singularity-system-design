@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { EditorStore } from '../../common/types/editor/store';
-import type { SchemaFile } from '../../common/types/model/schema/schema';
-import type { EditorCommand } from '../../common/types/editor/editor-command';
-import { abcSchema } from '../../model/fixtures';
-import { ModelError } from '../../model/ops';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { EditorCommand } from '@/common/types/editor/editor-command';
+import { abcSchema } from '@/model/fixtures';
+import { ModelError } from '@/model/ops';
 import { HISTORY_LIMIT, MERGE_WINDOW_MS, createEditorStore } from './store';
 import { deleteSelection } from './commands';
 

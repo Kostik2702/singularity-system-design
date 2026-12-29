@@ -1,4 +1,4 @@
-import type { EdgeContractRef } from '../../model/contracts/contract';
+import type { EdgeContractRef } from '@/common/types/model/contracts/contract';
 
 export interface AnnouncementAction {
   label: string;

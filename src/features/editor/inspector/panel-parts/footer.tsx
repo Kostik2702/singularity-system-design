@@ -1,5 +1,5 @@
-import type { PanelFooterProps } from '../../../../common/types/features/editor/panel-parts';
-import { Button } from '../../../../ui/components/button';
+import type { PanelFooterProps } from '@/common/types/features/editor/panel-parts';
+import { Button } from '@/ui/components/button';
 
 export function Footer({ id, deleteLabel, onDelete }: PanelFooterProps) {
   return (

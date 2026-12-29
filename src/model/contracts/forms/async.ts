@@ -1,8 +1,8 @@
 import * as z from 'zod/mini';
-import type { AsyncContract } from '../../../common/types/model/contracts/contract';
-import type { ContractFormDef } from '../../../common/types/model/contracts/contract-form';
-import { EDGE_TYPE } from '../../../common/constants/model/edge-type';
-import { MESSAGE_DIRECTION } from '../../../common/constants/model/message-direction';
+import type { AsyncContract } from '@/common/types/model/contracts/contract';
+import type { ContractFormDef } from '@/common/types/model/contracts/contract-form';
+import { EDGE_TYPE } from '@/common/constants/model/edge-type';
+import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
 import {
   CodeItemSchema,
   commonShape,

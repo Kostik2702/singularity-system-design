@@ -1,17 +1,17 @@
-import type { FormatError, FormatFailure } from '../../../common/types/storage/format-error';
-import type { MigrateFailure, RawFile } from '../../../common/types/storage/migrations';
+import type { FormatError, FormatFailure } from '@/common/types/storage/format-error';
+import type { MigrateFailure, RawFile } from '@/common/types/storage/migrations';
 import type {
   EnvelopeResult,
   JsonTextResult,
   RawFormat,
   RawReadResult,
-} from '../../../common/types/storage/parse';
-import { FORMAT_ERROR } from '../../../common/constants/storage/format-error';
-import { MODEL_ERROR } from '../../../common/constants/model/model-error';
-import { MIGRATION_ERROR } from '../../../common/constants/storage/migration-error';
-import { CONTRACTS_FILE_KEYS, markExactNumbers, ownMarkPath } from '../../../model';
-import { migrateToCurrent } from '../../migrations';
-import { isKeyedObject } from '../keyed-object';
+} from '@/common/types/storage/parse';
+import { FORMAT_ERROR } from '@/common/constants/storage/format-error';
+import { MODEL_ERROR } from '@/common/constants/model/model-error';
+import { MIGRATION_ERROR } from '@/common/constants/storage/migration-error';
+import { CONTRACTS_FILE_KEYS, markExactNumbers, ownMarkPath } from '@/model';
+import { migrateToCurrent } from '@/storage/migrations';
+import { isKeyedObject } from '@/storage/serialization/keyed-object';
 import { jsonErrorOffset, lineAt } from './json-error';
 
 export function failure(error: FormatError): FormatFailure {

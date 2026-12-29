@@ -1,6 +1,6 @@
-import type { CreateProjectMessagesProps } from '../../../common/types/features/projects/create-project-dialog';
-import { useTranslation } from '../../../i18n';
-import { alertClass } from '../styles';
+import type { CreateProjectMessagesProps } from '@/common/types/features/projects/create-project-dialog';
+import { useTranslation } from '@/i18n';
+import { alertClass } from '@/features/projects/styles';
 import { CreationFailure } from './creation-failure';
 
 /** What is said under the name field: the missing name, a name already taken, a failed creation. */

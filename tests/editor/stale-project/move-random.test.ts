@@ -11,12 +11,12 @@
 // a part of what the other program puts there. The window never replaces such a file that it looked at without a copy.
 // A failure is cut down to the shortest run. ACC_RUNS and ACC_SEED ask for more, ACC_ONLY for some runs by number.
 import { afterEach, expect, it, vi } from 'vitest';
-import { barStands } from '../../../src/features/editor/screen/project-session';
-import { contractsFileOf } from '../../../src/storage/projects';
-import { D, X, Z, contractsOf, schemaOf, text } from '../../storage/stale-project/support';
-import type { RawEntry } from '../../storage/stale-project/support';
-import { Meddler } from '../../storage/stale-project/meddler';
-import type { Event } from '../../storage/stale-project/meddler';
+import { barStands } from '@/features/editor/screen/project-session';
+import { contractsFileOf } from '@/storage/projects';
+import { D, X, Z, contractsOf, schemaOf, text } from '@tests/storage/stale-project/support';
+import type { RawEntry } from '@tests/storage/stale-project/support';
+import { Meddler } from '@tests/storage/stale-project/meddler';
+import type { Event } from '@tests/storage/stale-project/meddler';
 import { XC, edited } from './stage';
 import type { Stage } from './stage';
 import { OF_Z, docOf, guardOf, mine } from './move';

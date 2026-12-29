@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ContractFormKey } from '../../common/types/model/contracts/contract';
+import type { ContractFormKey } from '@/common/types/model/contracts/contract';
 import { isExactNumber, markExactNumbers, ownMarkPath, unmarkExactNumbers } from './exact-number';
 import { CONTRACT_FORM_KEYS, CONTRACT_FORM_WRITE_KEYS } from './keys';
 import { readContract } from './read';

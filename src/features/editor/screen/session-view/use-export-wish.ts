@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { EditorSession } from '../../../../common/types/features/editor/editor-session';
-import type { Session } from '../../../../common/types/features/editor/project-session';
-import { somethingBegun } from '../project-session';
+import type { EditorSession } from '@/common/types/features/editor/editor-session';
+import type { Session } from '@/common/types/features/editor/project-session';
+import { somethingBegun } from '@/features/editor/screen/project-session';
 
 /** Whether "Export" was pressed and its window is still wanted. */
 export function useExportWish(session: Session | null, model: EditorSession) {

@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
-import type { FieldsTableProps } from '../../../common/types/features/contracts/contract-detail';
-import type { Translate } from '../../../common/types/features/contracts/translate';
-import type { DataTableRow } from '../../../common/types/ui/data-table';
-import { partKeys } from '../../../model/contracts';
-import { DataTable } from '../../../ui/components/data-table';
-import { Icon } from '../../../ui/components/icon';
-import { fieldName } from '../detail-model';
-import { requireAt } from '../require-at';
+import type { FieldsTableProps } from '@/common/types/features/contracts/contract-detail';
+import type { Translate } from '@/common/types/features/contracts/translate';
+import type { DataTableRow } from '@/common/types/ui/data-table';
+import { partKeys } from '@/model/contracts';
+import { DataTable } from '@/ui/components/data-table';
+import { Icon } from '@/ui/components/icon';
+import { fieldName } from '@/features/contracts/detail-model';
+import { requireAt } from '@/features/contracts/require-at';
 
 function requiredMark(isRequired: boolean | undefined, t: Translate): ReactNode {
   if (!isRequired) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getNodeType } from '../model/registry';
+import { getNodeType } from '@/model/registry';
 import { nodeCornerAt } from './geometry';
 import { NODE_HEIGHT, NODE_WIDTH, NOTE_HEIGHT, SNAP_STEP } from './metrics';
 import { newNodeCommand } from './palette-drop';

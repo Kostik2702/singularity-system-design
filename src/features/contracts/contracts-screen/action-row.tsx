@@ -4,13 +4,13 @@ import type {
   ContractEditBar,
   ContractsLevel,
   PositionStepsProps,
-} from '../../../common/types/features/contracts/contracts-screen';
-import type { Translate } from '../../../common/types/features/contracts/translate';
-import { CONTRACTS_LEVEL } from '../../../common/constants/features/contracts-level';
-import { Button } from '../../../ui/components/button';
-import { Icon } from '../../../ui/components/icon';
-import { IconButton } from '../../../ui/components/icon-button';
-import { Tag } from '../../../ui/components/tag';
+} from '@/common/types/features/contracts/contracts-screen';
+import type { Translate } from '@/common/types/features/contracts/translate';
+import { CONTRACTS_LEVEL } from '@/common/constants/features/contracts-level';
+import { Button } from '@/ui/components/button';
+import { Icon } from '@/ui/components/icon';
+import { IconButton } from '@/ui/components/icon-button';
+import { Tag } from '@/ui/components/tag';
 
 // only a contract with its own id in the file can be copied and removed
 function copyAndDeleteOf(edit: ContractEditBar, t: Translate): ReactNode {

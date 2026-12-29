@@ -13,22 +13,18 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, vi } from 'vitest';
-import { App } from '../../../src/app/App';
-import { stubSheetDom } from '../../../src/canvas/fixtures-dom';
-import type { CloseRequest, Platform } from '../../../src/common/types/app/platform';
-import type { EditorStore } from '../../../src/common/types/editor/store';
-import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
-import type { EditorProvider } from '../../../src/editor';
-import {
-  SETTINGS_DIR,
-  SETTINGS_PATH,
-  makePlatform,
-} from '../../../src/features/app-context/test-support';
-import { StorageError } from '../../../src/storage/errors';
-import { contractsFileOf } from '../../../src/storage/projects';
-import { DEFAULT_SETTINGS, saveSettings } from '../../../src/storage/settings';
-import { Tap, memoryWorld, schemaOf, text } from '../../storage/stale-project/support';
-import type { Op, RawEntry, Seed, World } from '../../storage/stale-project/support';
+import { App } from '@/app/App';
+import { stubSheetDom } from '@/canvas/fixtures-dom';
+import type { CloseRequest, Platform } from '@/common/types/app/platform';
+import type { EditorStore } from '@/common/types/editor/store';
+import type { EditorCommand } from '@/common/types/editor/editor-command';
+import type { EditorProvider } from '@/editor';
+import { SETTINGS_DIR, SETTINGS_PATH, makePlatform } from '@/features/app-context/test-support';
+import { StorageError } from '@/storage/errors';
+import { contractsFileOf } from '@/storage/projects';
+import { DEFAULT_SETTINGS, saveSettings } from '@/storage/settings';
+import { Tap, memoryWorld, schemaOf, text } from '@tests/storage/stale-project/support';
+import type { Op, RawEntry, Seed, World } from '@tests/storage/stale-project/support';
 
 configure({ asyncUtilTimeout: 15_000 });
 vi.setConfig({ testTimeout: 60_000 });
@@ -76,8 +72,8 @@ export const REMOVED = 'Её больше нет в проекте: схему �
 
 const probe: { store: EditorStore | null } = { store: null };
 
-vi.mock('../../../src/editor', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../../src/editor')>();
+vi.mock('@/editor', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/editor')>();
 
   return {
     ...original,

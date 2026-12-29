@@ -1,5 +1,9 @@
-import type { ContractsFile } from '../../model/contracts/contracts-file';
-import type { ContractsBase, ContractsSeen, ContractsWriteOptions } from '../../storage/contracts';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type {
+  ContractsBase,
+  ContractsSeen,
+  ContractsWriteOptions,
+} from '@/common/types/storage/contracts';
 import type { AsideCopy, MadeCopy, SessionContractsOptions } from './session-contracts';
 
 /** What the contracts part of a session keeps between calls, beside what it was given. */

@@ -1,5 +1,5 @@
-import type { ChainConflictsProps } from '../../../common/types/features/contracts/contract-list';
-import { Notice } from '../../../ui/components/notice';
+import type { ChainConflictsProps } from '@/common/types/features/contracts/contract-list';
+import { Notice } from '@/ui/components/notice';
 import { EdgeButtons } from './edge-buttons';
 
 /** FR-81: жёлтая строка о расхождении - под списком цепочки и под пояснением пустой. */

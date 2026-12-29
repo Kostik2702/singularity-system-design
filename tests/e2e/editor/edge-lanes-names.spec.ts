@@ -3,7 +3,7 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { asText, runExport, writtenFiles } from '../export/support';
+import { asText, runExport, writtenFiles } from '@tests/e2e/export/support';
 import {
   blank,
   connect,

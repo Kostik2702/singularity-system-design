@@ -1,9 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import '../../../editor/core/contract-commands';
-import { i18n, initI18n } from '../../../i18n';
-import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
-import { createProject, createSchema } from '../../../storage/projects';
-import { unwrap } from '../../../storage/testing/results';
+import '@/editor/core/contract-commands';
+import { i18n, initI18n } from '@/i18n';
+import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
+import { createProject, createSchema } from '@/storage/projects';
+import { unwrap } from '@/storage/testing/results';
 import { noticeText } from './errors';
 import { createProjectSession } from './project-session';
 

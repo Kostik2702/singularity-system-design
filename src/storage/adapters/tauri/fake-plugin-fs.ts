@@ -1,8 +1,8 @@
 import { vi } from 'vitest';
-import { STORAGE_ENTRY_KIND } from '../../../common/constants/storage/storage-entry-kind';
-import { STORAGE_OP } from '../../../common/constants/storage/storage-op';
-import { STORAGE_ERROR } from '../../../common/constants/storage/storage-error';
-import { TAURI_COMMAND } from '../../../common/constants/storage/tauri-command';
+import { STORAGE_ENTRY_KIND } from '@/common/constants/storage/storage-entry-kind';
+import { STORAGE_OP } from '@/common/constants/storage/storage-op';
+import { STORAGE_ERROR } from '@/common/constants/storage/storage-error';
+import { TAURI_COMMAND } from '@/common/constants/storage/tauri-command';
 
 // An in-memory stand-in for @tauri-apps/plugin-fs. Assumptions about the real plugin, derived from its
 // index.d.ts and the Rust fs semantics it wraps (not verified on a real disk):

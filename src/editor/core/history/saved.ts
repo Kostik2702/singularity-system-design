@@ -1,5 +1,5 @@
-import type { DocPart } from '../../../common/types/editor/doc-part';
-import type { HistoryEntry, HistoryState, LinkedWrite } from '../../../common/types/editor/history';
+import type { DocPart } from '@/common/types/editor/doc-part';
+import type { HistoryEntry, HistoryState, LinkedWrite } from '@/common/types/editor/history';
 import { nextStamp, PARTS } from './stamps';
 
 export function markSaved(state: HistoryState, part: DocPart): void {

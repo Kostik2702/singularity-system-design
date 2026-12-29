@@ -3,8 +3,8 @@
 // changes. S-1 and S-3 to S-8 through the public Session API on a scripted storage; S-2 (the switch of autosave)
 // is in tests/e2e/save/unsaved-notice.spec.ts. Expectations are typed from the scenarios by hand.
 import { describe, expect, it, vi } from 'vitest';
-import { blankSchema } from '../../../src/model/fixtures';
-import { serializeContracts, serializeSchema } from '../../../src/storage/serialization';
+import { blankSchema } from '@/model/fixtures';
+import { serializeContracts, serializeSchema } from '@/storage/serialization';
 import {
   docOf,
   editTitle,
@@ -15,7 +15,7 @@ import {
   world,
   type World,
   type WorldOptions,
-} from '../session-contracts/support';
+} from '@tests/editor/session-contracts/support';
 
 const UNSAVED = { kind: 'unsaved' };
 const until = (check: () => void) => vi.waitFor(check, { timeout: 5000, interval: 5 });

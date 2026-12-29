@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 // SSD-198, S-8 и S-9: новый узел и новый излом, когда на виду часть листа за границей (±8000, место ±7992).
 import { expect, test, type Page } from '@playwright/test';
-import { canvasOf, nodes, tid } from '../editor/support';
+import { canvasOf, nodes, tid } from '@tests/e2e/editor/support';
 import {
   bendEls,
   bendsAt,

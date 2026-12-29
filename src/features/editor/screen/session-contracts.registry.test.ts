@@ -7,7 +7,7 @@ beforeEach(() => {
 });
 
 it('evaluating the chunk of the session registers the contract commands of the store', async () => {
-  const support = await import('../../../editor/core/test-support');
+  const support = await import('@/editor/core/test-support');
   const { store } = support.readyStore();
   const command = { type: 'addContract', edgeId: 'web', contract: support.http('h3') } as const;
 

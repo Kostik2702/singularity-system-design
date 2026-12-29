@@ -4,7 +4,7 @@
 // whole on the disk. The control: the same clicks on a project
 // whose files are in place do remove the file. Expectations come from the ticket and the texts of the interface.
 import { expect, test, type Page } from '@playwright/test';
-import { say } from '../../storage/foreign-file/texts';
+import { say } from '@tests/storage/foreign-file/texts';
 import { rows, tid } from './support';
 
 const SNAPSHOT_KEY = 'ssd.web-storage.v1';

@@ -7,12 +7,12 @@ import type {
   NodeTypeDef,
   NodeTypeKey,
   NodeTypeTraits,
-} from '../../common/types/model/registry';
-import { FIELD_KIND } from '../../common/constants/model/field-kind';
-import { EDGE_LINE } from '../../common/constants/model/edge-line';
-import { EDGE_ARROWS } from '../../common/constants/model/edge-arrows';
-import { NODE_TYPE } from '../../common/constants/model/node-type';
-import { EDGE_TYPE } from '../../common/constants/model/edge-type';
+} from '@/common/types/model/registry';
+import { FIELD_KIND } from '@/common/constants/model/field-kind';
+import { EDGE_LINE } from '@/common/constants/model/edge-line';
+import { EDGE_ARROWS } from '@/common/constants/model/edge-arrows';
+import { NODE_TYPE } from '@/common/constants/model/node-type';
+import { EDGE_TYPE } from '@/common/constants/model/edge-type';
 import { EDGE_TYPE_KEYS, NODE_TYPE_KEYS } from './types';
 
 const TECH_FIELD: FieldDef = Object.freeze({

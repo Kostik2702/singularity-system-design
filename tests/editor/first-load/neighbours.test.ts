@@ -3,8 +3,8 @@
 // that waits behind an operation (SSD-382), the question before leaving (SSD-801), two requests to close the window
 // (SSD-330), the screen closed while X is still being read (SSD-805), StrictMode, small projects.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createProjectSession } from '../../../src/features/editor/screen/project-session';
-import { openProject } from '../../../src/storage/projects';
+import { createProjectSession } from '@/features/editor/screen/project-session';
+import { openProject } from '@/storage/projects';
 import { DIR, X, Y, arrive, calm, expectOneWait, ok, readingX } from './support';
 import type { World } from './support';
 

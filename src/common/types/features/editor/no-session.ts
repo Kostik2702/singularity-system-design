@@ -1,6 +1,6 @@
-import type { ValueOf } from '../../shared/value-of';
-import type { NO_SESSION_KIND } from '../../../constants/features/no-session-kind';
-import type { NO_SESSION_TARGET } from '../../../constants/features/no-session-target';
+import type { ValueOf } from '@/common/types/shared/value-of';
+import type { NO_SESSION_KIND } from '@/common/constants/features/no-session-kind';
+import type { NO_SESSION_TARGET } from '@/common/constants/features/no-session-target';
 
 export type NoSessionKind = ValueOf<typeof NO_SESSION_KIND>;
 

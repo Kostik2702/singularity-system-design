@@ -1,15 +1,15 @@
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type {
   ContractsDraft,
   ReverseEdgeContractsArgs,
-} from '../../common/types/model/contracts/operations';
-import type { SchemaGraph } from '../../common/types/model/contracts/selection';
-import type { RawRecord } from '../../common/types/shared/raw-record';
-import { isRawRecord } from '../raw-record';
-import { MODEL_OP_ERROR } from '../../common/constants/model/model-op-error';
-import { EDGE_TYPE } from '../../common/constants/model/edge-type';
-import { MESSAGE_DIRECTION } from '../../common/constants/model/message-direction';
-import { ModelError } from '../ops/errors';
+} from '@/common/types/model/contracts/operations';
+import type { SchemaGraph } from '@/common/types/model/contracts/selection';
+import type { RawRecord } from '@/common/types/shared/raw-record';
+import { isRawRecord } from '@/model/raw-record';
+import { MODEL_OP_ERROR } from '@/common/constants/model/model-op-error';
+import { EDGE_TYPE } from '@/common/constants/model/edge-type';
+import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
+import { ModelError } from '@/model/ops/errors';
 import { CONTRACT_FORM_KEYS } from './keys';
 import { assertEdge, listOf } from './ops-lookup';
 

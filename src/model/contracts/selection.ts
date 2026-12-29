@@ -4,13 +4,13 @@ import type {
   ContractSelection,
   ChainCheck,
   SelectedElements,
-} from '../../common/types/model/contracts/selection';
-import type { SchemaEdge } from '../../common/types/model/schema/schema';
-import { CONTRACT_ENTRY_KIND } from '../../common/constants/model/contract-entry-kind';
-import { NODE_TYPE } from '../../common/constants/model/node-type';
-import { EDGE_TYPE } from '../../common/constants/model/edge-type';
-import { CHAIN_REFUSAL } from '../../common/constants/model/chain-refusal';
-import { CONTRACT_ENTRY_REASON } from '../../common/constants/model/contract-entry-reason';
+} from '@/common/types/model/contracts/selection';
+import type { SchemaEdge } from '@/common/types/model/schema/schema';
+import { CONTRACT_ENTRY_KIND } from '@/common/constants/model/contract-entry-kind';
+import { NODE_TYPE } from '@/common/constants/model/node-type';
+import { EDGE_TYPE } from '@/common/constants/model/edge-type';
+import { CHAIN_REFUSAL } from '@/common/constants/model/chain-refusal';
+import { CONTRACT_ENTRY_REASON } from '@/common/constants/model/contract-entry-reason';
 import { contractCount } from './file';
 
 const NONE: ContractEntry = { kind: CONTRACT_ENTRY_KIND.none };

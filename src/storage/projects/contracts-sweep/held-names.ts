@@ -1,7 +1,7 @@
-import type { ProjectSchemaEntry } from '../../../common/types/model/schema/project-file';
-import type { StorageEntry } from '../../../common/types/storage/adapter';
-import { NAME_LIMIT_CHARS, slugify, uniqueName } from '../naming';
-import { SCHEMAS_DIR } from '../schema-path';
+import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
+import type { StorageEntry } from '@/common/types/storage/adapter';
+import { NAME_LIMIT_CHARS, slugify, uniqueName } from '@/storage/projects/naming';
+import { SCHEMAS_DIR } from '@/storage/projects/schema-path';
 import { CONTRACTS_SUFFIX, SCHEMA_EXTENSION, contractsFileOf, pathKey, stemOf } from './names';
 
 const OWN_PART_LIMIT_CHARS = 50;

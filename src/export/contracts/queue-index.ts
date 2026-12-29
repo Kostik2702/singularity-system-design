@@ -1,10 +1,10 @@
-import type { QueueGrouping, QueueIndex } from '../../common/types/export/contracts-render';
-import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
-import type { QueueMessageGroup } from '../../common/types/model/contracts/queue';
-import type { SchemaFile } from '../../common/types/model/schema/schema';
-import { NODE_TYPE } from '../../common/constants/model/node-type';
-import { groupMembers, queueMembers } from '../../model/contracts';
-import { readContract } from '../../model/contracts/forms';
+import type { QueueGrouping, QueueIndex } from '@/common/types/export/contracts-render';
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { QueueMessageGroup } from '@/common/types/model/contracts/queue';
+import type { SchemaFile } from '@/common/types/model/schema/schema';
+import { NODE_TYPE } from '@/common/constants/model/node-type';
+import { groupMembers, queueMembers } from '@/model/contracts';
+import { readContract } from '@/model/contracts/forms';
 import { anchorId } from './text';
 
 /** The messages of all queues: one group per message, its anchor and the records that are its copies. */

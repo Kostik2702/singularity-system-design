@@ -1,1 +1,1 @@
-export type ContractsModule = typeof import('../../../storage/projects/contracts');
+export type ContractsModule = typeof import('@/storage/projects/contracts');

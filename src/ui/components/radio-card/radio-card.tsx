@@ -1,6 +1,6 @@
 import * as RadixRadioGroup from '@radix-ui/react-radio-group';
-import type { RadioCardProps } from '../../../common/types/ui/radio-card';
-import { cx } from '../styles';
+import type { RadioCardProps } from '@/common/types/ui/radio-card';
+import { cx } from '@/ui/components/styles';
 import { RadioCardItem } from './radio-card-item';
 
 /**
