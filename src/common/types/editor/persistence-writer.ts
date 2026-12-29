@@ -1,7 +1,7 @@
 import type { ContractsFile } from '../model/contracts/contracts-file';
 import type { SchemaFile } from '../model/schema/schema';
 import type { DocPart } from './doc-part';
-import type { PersistableStore } from './persistable-store';
+import type { PersistableState, PersistableStore } from './persistable-store';
 import type { SAVE_SIGN } from '../../constants/editor/save-sign';
 
 export interface WriterOptions {
@@ -17,6 +17,11 @@ export interface SaveFailure {
   readonly error: Error;
   /** The contracts alone were refused, not the sheet. */
   readonly contracts: boolean;
+}
+
+/** What `Writer.start` is told beyond the callback. */
+export interface WriteStartOptions {
+  isContractsOnly: boolean;
 }
 
 /** Writes the unsaved parts of the store and records the outcome in the store; knows nothing of timers. */
@@ -40,10 +45,10 @@ export interface Writer {
    * and the schema only after they were written. The loss of the schema is the exception (FR-2): contracts refused for
    * it go after the schema, once a cycle; a schema refused for it takes the contracts of the cycle with it (FR-6); a
    * schema whose record came back takes its contracts along (FR-3). `afterWrite` runs when the cycle has ended and its outcome is
-   * recorded, before the promise of `inFlight` resolves: it may start the next cycle. With `contractsOnly` the cycle
+   * recorded, before the promise of `inFlight` resolves: it may start the next cycle. With `isContractsOnly` the cycle
    * is the contracts alone, to lie beside a schema whose record another action brought back (G-41): no sheet.
    */
-  start(afterWrite: (ok: boolean) => void, contractsOnly?: boolean): void;
+  start(afterWrite: (ok: boolean) => void, options?: WriteStartOptions): void;
   /** A part was replaced (or left): what the disk holds no longer matters for it. Without a part: both. */
   forgetStale(part?: DocPart): void;
   /** Nothing is unsaved: an old error is moot. */
@@ -137,6 +142,18 @@ export interface SchemaWrite {
   adds: boolean;
 }
 
+/** What the caller of a write of the schema knows of it. */
+export interface SchemaWriteOptions {
+  /** This cycle has just found the schema gone. */
+  isLossFound: boolean;
+}
+
+/** A refused write of the schema: its error and the state of the store as it was told of it. */
+export interface RefusedSchemaWrite {
+  error: unknown;
+  state: PersistableState;
+}
+
 /** What one write of the contracts holds from the moment before it. */
 export interface ContractsWrite {
   doc: ContractsFile;
@@ -154,7 +171,7 @@ export interface ContractsWrite {
 /** One run of `Writer.start`. */
 export interface WriteCycle {
   afterWrite: (ok: boolean) => void;
-  contractsOnly: boolean | undefined;
+  isContractsOnly: boolean | undefined;
   failures: Error[];
   // the schema was written (or tried) in this cycle; its refusal was that of a schema that is gone
   schemaTried: boolean;

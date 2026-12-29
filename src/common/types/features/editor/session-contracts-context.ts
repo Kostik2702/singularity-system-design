@@ -39,4 +39,6 @@ export type ContractsWriteWatch = Pick<ContractsWriteOptions, 'known' | 'onFile'
 export interface LandedStartOver {
   made: MadeCopy;
   doc: ContractsFile;
+  /** The call was run once more: the file is read before the next write. */
+  isRepeated: boolean;
 }

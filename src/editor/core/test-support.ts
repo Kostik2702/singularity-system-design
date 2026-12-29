@@ -19,19 +19,37 @@ export function clock(start = 1_000_000) {
 
   return {
     now: () => t,
-    set: (value: number) => (t = value),
-    advance: (ms: number) => (t += ms),
+    set: (value: number) => {
+      t = value;
+
+      return t;
+    },
+    advance: (ms: number) => {
+      t += ms;
+
+      return t;
+    },
   };
 }
 
 const node = (id: string, type: string): SchemaNode => ({ id, type, name: id });
-const edge = (id: string, type: string, from: string, to: string, count?: number): SchemaEdge => ({
-  id,
-  type,
-  from: { node: from },
-  to: { node: to },
-  ...(count === undefined ? {} : { contractCount: count }),
-});
+
+/** The ends of an edge of the fixture and the number of contracts its index promises. */
+interface FixtureEdgeEnds {
+  from: string;
+  to: string;
+  count?: number;
+}
+
+function edge(id: string, type: string, { from, to, count }: FixtureEdgeEnds): SchemaEdge {
+  const built: SchemaEdge = { id, type, from: { node: from }, to: { node: to } };
+
+  if (count !== undefined) {
+    built.contractCount = count;
+  }
+
+  return built;
+}
 
 export const field = (id: string, name = id) => ({ id, name, type: 'string' });
 export const msg = (
@@ -54,12 +72,12 @@ export function contractsSchema(): SchemaFile {
       node('audit', NODE_TYPE.queue),
     ],
     edges: [
-      edge('out', EDGE_TYPE.async, 'order', 'orders', 1),
-      edge('in', EDGE_TYPE.async, 'orders', 'billing', 1),
-      edge('pay', EDGE_TYPE.http, 'pay', 'orders'),
-      edge('elsewhere', EDGE_TYPE.async, 'order', 'audit', 1),
-      edge('plain', EDGE_TYPE.async, 'order', 'billing'),
-      edge('web', EDGE_TYPE.http, 'order', 'billing', 2),
+      edge('out', EDGE_TYPE.async, { from: 'order', to: 'orders', count: 1 }),
+      edge('in', EDGE_TYPE.async, { from: 'orders', to: 'billing', count: 1 }),
+      edge('pay', EDGE_TYPE.http, { from: 'pay', to: 'orders' }),
+      edge('elsewhere', EDGE_TYPE.async, { from: 'order', to: 'audit', count: 1 }),
+      edge('plain', EDGE_TYPE.async, { from: 'order', to: 'billing' }),
+      edge('web', EDGE_TYPE.http, { from: 'order', to: 'billing', count: 2 }),
     ],
     layout: {
       nodes: {

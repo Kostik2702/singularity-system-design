@@ -101,6 +101,13 @@ export interface SessionContractsParts {
   ) => Promise<Pick<ProjectError, 'schemaLost'> | void>;
 }
 
+/** One write of the contracts part, as `SessionContractsParts.write` was asked for it. */
+export interface ContractsPartWrite {
+  doc: ContractsFile;
+  isUntouched?: true | undefined;
+  isKept?: true | undefined;
+}
+
 export interface SeenWriteFailure {
   failure?: ContractsWriteFailure;
 }

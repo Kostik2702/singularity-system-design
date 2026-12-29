@@ -1,5 +1,6 @@
 import type { ContractFormKey } from '../../common/types/model/contracts/contract';
 import type { ContractPath } from '../../common/types/model/contracts/contract-path';
+import type { ContractFormRules } from '../../common/types/editor/contract-values';
 import { CONTRACT_VALUE_KIND } from '../../common/constants/editor/contract-value-kind';
 import { MODEL_OP_ERROR } from '../../common/constants/model/model-op-error';
 import { ModelError } from '../../model/ops';
@@ -93,22 +94,22 @@ export function assertContract(
   }
 
   const known = form as ContractFormKey;
+  const rules: ContractFormRules = { form: known, requiredKeys: required[known] };
 
   for (const key of CONTRACT_FORM_WRITE_KEYS[known]) {
     if (key === 'id' || key === 'form') {
       continue;
     }
 
-    assertContractKey(known, key, contract[key], required[known]);
+    assertContractKey(rules, key, contract[key]);
   }
 }
 
 /** A key of the form in a whole contract: a required one is there, and one that is there holds what the form reads. */
 function assertContractKey(
-  form: ContractFormKey,
+  { form, requiredKeys }: ContractFormRules,
   key: string,
   value: unknown,
-  requiredKeys: readonly string[],
 ): void {
   if (value === undefined) {
     if (requiredKeys.includes(key)) {

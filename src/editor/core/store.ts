@@ -2,6 +2,7 @@ import { enablePatches } from 'immer';
 import { createStore } from 'zustand/vanilla';
 import type { DocPart } from '../../common/types/editor/doc-part';
 import type { EditorSelection } from '../../common/types/editor/editor-selection';
+import type { LinkedWrite } from '../../common/types/editor/history';
 import type { EditorStoreOptions, EditorStore, EditorState } from '../../common/types/editor/store';
 import type { EditorStoreContext } from '../../common/types/editor/store-context';
 import type { SchemaFile } from '../../common/types/model/schema/schema';
@@ -67,8 +68,8 @@ export function createEditorStore(
       markSaved: (part = DOC_PART.schema) => markSaved(context, part),
       linkedMark: () => history.linkedMark(),
       knownEdges: () => context.knownEdgeIds,
-      markLinkedWritten: (part, mark, recordFailed) =>
-        markLinkedWritten(context, part, mark, recordFailed),
+      markLinkedWritten: (part, mark, isRecordFailed) =>
+        markLinkedWritten(context, { part, mark, isRecordFailed }),
       replaceSchema: (nextSchema) => replaceSchema(context, nextSchema),
     };
   });
@@ -95,11 +96,9 @@ function markSaved(context: EditorStoreContext, part: DocPart): void {
 
 function markLinkedWritten(
   context: EditorStoreContext,
-  part: DocPart,
-  mark: ReadonlySet<number>,
-  recordFailed?: boolean,
+  { part, mark, isRecordFailed }: LinkedWrite,
 ): void {
-  context.history.markLinkedWritten(part, mark, recordFailed);
+  context.history.markLinkedWritten(part, mark, isRecordFailed);
   publishSaveFlags(context);
 }
 

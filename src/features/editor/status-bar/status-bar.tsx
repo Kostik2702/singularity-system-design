@@ -3,10 +3,10 @@ import type { PersistenceStatus } from '../../../common/types/editor/persistence
 import type { StatusBarProps } from '../../../common/types/features/editor/status-bar';
 import { PERSISTENCE_STATUS } from '../../../common/constants/editor/persistence-status';
 import { useTranslation } from '../../../i18n';
-import { Button } from '../../../ui/components/button';
 import { Icon } from '../../../ui/components/icon';
-import { IconButton } from '../../../ui/components/icon-button';
 import { Switch } from '../../../ui/components/switch';
+import { BarActions } from './bar-actions';
+import { BarCounts } from './bar-counts';
 
 const saveTextKey = {
   saved: 'editor.status.saved',
@@ -53,49 +53,12 @@ export function StatusBar(props: StatusBarProps) {
           onCheckedChange={() => onToggleAutosave()}
         />
       </span>
-      {props.summary === undefined ? (
-        <>
-          <span data-testid="node-count">{t('count.nodes', { count: props.nodeCount })}</span>
-          <span data-testid="edge-count">{t('count.edges', { count: props.edgeCount })}</span>
-          <span data-testid="box-select-hint">{t('editor.status.boxSelectHint')}</span>
-        </>
-      ) : (
-        <span data-testid="contracts-count">{props.summary}</span>
-      )}
+      <BarCounts {...props} />
       <div className="flex-1" />
       <span role="status" data-testid="frame-status">
         {announcement}
       </span>
-      {props.summary === undefined ? (
-        <div className="flex items-center gap-1">
-          <IconButton
-            icon="minus"
-            size={24}
-            aria-label={t('editor.status.zoomOut')}
-            data-testid="zoom-out"
-            radius="sm"
-            disabled={!props.canZoomOut}
-            onClick={props.onZoomOut}
-          />
-          <span data-testid="zoom-level" className="min-w-10 text-center text-text">
-            {Math.round(props.zoomPercent)}%
-          </span>
-          <IconButton
-            icon="plus"
-            size={24}
-            aria-label={t('editor.status.zoomIn')}
-            data-testid="zoom-in"
-            radius="sm"
-            disabled={!props.canZoomIn}
-            onClick={props.onZoomIn}
-          />
-          <Button variant="quiet" size="xs" radius="sm" onClick={props.onFit}>
-            {t('editor.status.fitView')}
-          </Button>
-        </div>
-      ) : (
-        <span data-testid="esc-hint">{props.escHint}</span>
-      )}
+      <BarActions {...props} />
     </footer>
   );
 }

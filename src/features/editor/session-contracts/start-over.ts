@@ -58,7 +58,7 @@ export async function startContractsOver(
       return null;
     }
 
-    return finishStartOver(context, phase.block, landed, seen.failure);
+    return finishStartOver(context, phase.block, landed);
   } finally {
     context.starting = false;
   }
@@ -70,13 +70,15 @@ function landedOf(
   result: ProjectResult<SetAsideValue>,
   failure: ContractsWriteFailure | undefined,
 ): LandedStartOver | null {
+  const isRepeated = failure?.repeated === true;
+
   if (result.ok) {
-    return { made: result.value, doc: result.value.doc };
+    return { made: result.value, doc: result.value.doc, isRepeated };
   }
 
   // only the stamp failed: the disk holds the empty file and the copy, the phase follows the disk
   if (failure?.written) {
-    return { made: failure, doc: emptyContractsFile(context.schemaId) };
+    return { made: failure, doc: emptyContractsFile(context.schemaId), isRepeated };
   }
 
   return null;
@@ -92,17 +94,18 @@ function refuseStartOver(
   refused: ((error: ProjectError) => void) | undefined,
 ): void {
   keepForLater(context, failure);
+  const error = failure?.error;
+
   // an unreadable or foreign project.json is not "the folder is not writable": the screen tells the reason
   // (SSD-715, SSD-799)
-  const code = failure?.error.code;
-
-  if (code === PROJECT_ERROR.manifestUnreadable || code === PROJECT_ERROR.projectMismatch) {
-    throw new ProjectOpError(failure!.error);
+  if (
+    error?.code === PROJECT_ERROR.manifestUnreadable ||
+    error?.code === PROJECT_ERROR.projectMismatch
+  ) {
+    throw new ProjectOpError(error);
   }
 
   // the panel's own words are about a folder that is not writable: only a failed write is that (G-41)
-  const error = failure?.error;
-
   if (error && (error.code !== PROJECT_ERROR.io || error.reading)) {
     refused?.(error);
   }
@@ -113,12 +116,11 @@ function finishStartOver(
   context: SessionContractsContext,
   block: ContractsBlock,
   landed: LandedStartOver,
-  failure: ContractsWriteFailure | undefined,
 ): ContractsStartOverResult {
   const { queue, store, isCurrent } = context;
 
   // after a repeat the file is read before the next write (SSD-864)
-  context.base = failure?.repeated
+  context.base = landed.isRepeated
     ? { kind: CONTRACTS_OWNERSHIP.unsure }
     : oursAt(context, queue.project());
   // the copy of a call that did not land is named now (FR-5)

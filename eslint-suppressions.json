@@ -1381,7 +1381,7 @@
   },
   "src/common/types/editor/persistence-writer.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 20
+      "count": 19
     },
     "local/max-comment-lines": {
       "count": 1
@@ -2174,9 +2174,6 @@
   "src/editor/core/contract-commands.ts": {
     "id-length": {
       "count": 3
-    },
-    "max-params": {
-      "count": 1
     }
   },
   "src/editor/core/contract-registry.test.ts": {
@@ -2202,9 +2199,6 @@
     }
   },
   "src/editor/core/contract-value-json.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "local/function-declaration": {
       "count": 5
     }
@@ -2237,9 +2231,6 @@
       "count": 3
     },
     "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
       "count": 1
     }
   },
@@ -2311,17 +2302,6 @@
       "count": 2
     }
   },
-  "src/editor/core/history-patches.ts": {
-    "@typescript-eslint/no-magic-numbers": {
-      "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "no-negated-condition": {
-      "count": 1
-    }
-  },
   "src/editor/core/history-scope.ts": {
     "local/no-ticket-in-comment": {
       "count": 1
@@ -2338,24 +2318,9 @@
       "count": 4
     }
   },
-  "src/editor/core/history.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 2
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
-    "id-length": {
-      "count": 4
-    },
-    "local/yes-no-function": {
-      "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    },
+  "src/editor/core/history/index.ts": {
     "max-params": {
-      "count": 4
+      "count": 1
     }
   },
   "src/editor/core/linked-command.test.ts": {
@@ -2373,16 +2338,7 @@
     }
   },
   "src/editor/core/merge-policy.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 1
-    },
-    "@typescript-eslint/switch-exhaustiveness-check": {
-      "count": 1
-    },
     "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/named-argument": {
       "count": 1
     }
   },
@@ -2413,9 +2369,6 @@
     }
   },
   "src/editor/core/store-contracts.ts": {
-    "local/no-reduce": {
-      "count": 1
-    },
     "local/no-russian-comment": {
       "count": 1
     },
@@ -2429,9 +2382,6 @@
   "src/editor/core/store-dispatch.ts": {
     "local/max-comment-lines": {
       "count": 1
-    },
-    "local/no-condition-in-spread": {
-      "count": 3
     },
     "local/no-ticket-in-comment": {
       "count": 1
@@ -2468,32 +2418,18 @@
       "count": 2
     }
   },
-  "src/editor/core/store.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
   "src/editor/core/test-support.ts": {
     "id-length": {
       "count": 1
     },
     "local/function-declaration": {
-      "count": 5
-    },
-    "local/no-condition-in-spread": {
-      "count": 1
+      "count": 4
     },
     "local/no-ticket-in-comment": {
       "count": 1
     },
     "max-params": {
-      "count": 2
-    },
-    "no-return-assign": {
-      "count": 2
+      "count": 1
     }
   },
   "src/editor/core/vitest-setup.ts": {
@@ -2639,9 +2575,6 @@
     },
     "local/no-ticket-in-comment": {
       "count": 1
-    },
-    "local/no-void-arrow": {
-      "count": 1
     }
   },
   "src/editor/persistence/scheduler.test.ts": {
@@ -2659,12 +2592,6 @@
     "@typescript-eslint/naming-convention": {
       "count": 5
     },
-    "local/named-argument": {
-      "count": 2
-    },
-    "local/no-await-in-condition": {
-      "count": 1
-    },
     "local/yes-no-function": {
       "count": 1
     }
@@ -2678,29 +2605,14 @@
     "@typescript-eslint/naming-convention": {
       "count": 4
     },
-    "local/named-argument": {
-      "count": 4
-    },
     "local/no-russian-comment": {
       "count": 1
     },
     "local/no-ticket-in-comment": {
       "count": 5
-    },
-    "no-multi-assign": {
-      "count": 1
     }
   },
   "src/editor/persistence/write-cycle.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 2
-    },
-    "local/named-argument": {
-      "count": 1
-    },
-    "local/no-await-in-condition": {
-      "count": 3
-    },
     "local/no-ticket-in-comment": {
       "count": 2
     },
@@ -2710,19 +2622,13 @@
   },
   "src/editor/persistence/write-schema.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 8
-    },
-    "local/named-argument": {
-      "count": 2
+      "count": 5
     },
     "local/no-russian-comment": {
       "count": 1
     },
     "local/no-ticket-in-comment": {
       "count": 3
-    },
-    "max-params": {
-      "count": 1
     }
   },
   "src/editor/persistence/writer-checks.ts": {
@@ -2763,10 +2669,7 @@
   },
   "src/editor/persistence/writer.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 7
-    },
-    "no-return-assign": {
-      "count": 1
+      "count": 6
     }
   },
   "src/export/contracts/edge-section.ts": {
@@ -4659,9 +4562,6 @@
     },
     "local/type-parameter-name": {
       "count": 2
-    },
-    "no-return-assign": {
-      "count": 1
     }
   },
   "src/features/editor/screen/leave-dialog-linked.test.tsx": {
@@ -5253,14 +5153,6 @@
       "count": 1
     }
   },
-  "src/features/editor/session-contracts/load.ts": {
-    "local/named-argument": {
-      "count": 1
-    },
-    "local/no-reduce": {
-      "count": 1
-    }
-  },
   "src/features/editor/session-contracts/on-disk.ts": {
     "@typescript-eslint/naming-convention": {
       "count": 2
@@ -5282,17 +5174,11 @@
     "@typescript-eslint/naming-convention": {
       "count": 1
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "local/no-russian-comment": {
       "count": 1
     },
     "local/no-ticket-in-comment": {
       "count": 5
-    },
-    "max-params": {
-      "count": 1
     }
   },
   "src/features/editor/session-contracts/view.ts": {
@@ -5300,18 +5186,17 @@
       "count": 1
     }
   },
+  "src/features/editor/session-contracts/write-error.ts": {
+    "@typescript-eslint/naming-convention": {
+      "count": 3
+    }
+  },
   "src/features/editor/session-contracts/write.ts": {
     "@typescript-eslint/naming-convention": {
-      "count": 4
-    },
-    "local/no-error-assign": {
-      "count": 1
+      "count": 2
     },
     "local/no-ticket-in-comment": {
       "count": 2
-    },
-    "max-params": {
-      "count": 1
     }
   },
   "src/features/editor/session/awaited-schema.ts": {
@@ -5505,9 +5390,6 @@
   },
   "src/features/editor/status-bar/status-bar.tsx": {
     "@typescript-eslint/naming-convention": {
-      "count": 2
-    },
-    "local/max-ternary-lines": {
       "count": 2
     }
   },

@@ -29,7 +29,10 @@ export interface StatusBarBase {
   announcement?: ReactNode;
 }
 
-export type StatusBarProps = StatusBarBase & (SheetStatusBar | ContractsStatusBar);
+export type StatusBarProps = StatusBarBase & StatusBarContent;
+
+/** What differs between the sheet and the contracts view: the bar of one of them. */
+export type StatusBarContent = SheetStatusBar | ContractsStatusBar;
 
 export type SheetStatusBar = SheetBar & ContractsBarAbsent;
 

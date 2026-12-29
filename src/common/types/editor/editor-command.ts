@@ -1,8 +1,21 @@
 import type { LINKED_COMMAND } from '../../constants/editor/linked-command';
 import type { ContractCommand } from './contract-commands';
+import type { MergePolicy } from './history';
 import type { SchemaCommand } from './schema-commands';
 
 export type EditorCommand = SchemaCommand | ContractCommand | LinkedCommand;
+
+export type EditorCommandByType = {
+  [Command in EditorCommand as Command['type']]: Command;
+};
+
+/** By what each command type merges with the one before it (`mergePolicy`). */
+export type MergePolicyTable = {
+  [Type in keyof EditorCommandByType]: (
+    command: EditorCommandByType[Type],
+    options: DispatchOptions,
+  ) => MergePolicy | null;
+};
 
 /**
  * One command that changes the schema and the contracts in one step (the reversal of an edge, FR-138). Not a

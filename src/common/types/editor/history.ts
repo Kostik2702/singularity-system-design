@@ -136,6 +136,18 @@ export interface HistoryChange {
   scope: HistoryScope;
 }
 
+/** A change with the stamps of the states it puts its parts in. */
+export interface StampedHistoryChange extends HistoryChange {
+  after: Partial<PartStamps>;
+}
+
+/** One call of `markLinkedWritten`: the part, the mark the write took and whether only its record failed. */
+export interface LinkedWrite {
+  part: DocPart;
+  mark: ReadonlySet<number>;
+  isRecordFailed: boolean | undefined;
+}
+
 /** Everything a history remembers between the calls. */
 export interface HistoryState extends HistoryOptions {
   undoStack: HistoryEntry[];

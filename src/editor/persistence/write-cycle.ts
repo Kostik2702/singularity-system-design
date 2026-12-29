@@ -1,4 +1,9 @@
-import type { WriteCycle, WriterContext } from '../../common/types/editor/persistence-writer';
+import type {
+  SchemaWriteOptions,
+  WriteCycle,
+  WriteStartOptions,
+  WriterContext,
+} from '../../common/types/editor/persistence-writer';
 import { SAVE_SIGN } from '../../common/constants/editor/save-sign';
 import { markContractsUnsaved, writeContracts } from './write-contracts';
 import { writeSchema } from './write-schema';
@@ -8,7 +13,7 @@ import { isAnyUnsaved, isContractsUnsaved, isSchemaUnsaved, says } from './write
 export function startCycle(
   context: WriterContext,
   afterWrite: (ok: boolean) => void,
-  contractsOnly?: boolean,
+  options?: WriteStartOptions,
 ): void {
   // an earlier refusal of the sheet counts only if it is still unsaved as the cycle begins
   if (!isSchemaUnsaved(context)) {
@@ -17,7 +22,7 @@ export function startCycle(
 
   const cycle: WriteCycle = {
     afterWrite,
-    contractsOnly,
+    isContractsOnly: options?.isContractsOnly,
     failures: [],
     schemaTried: false,
     schemaGone: false,
@@ -28,7 +33,7 @@ export function startCycle(
 
 // not `async`: the promise of the chosen run is `inFlight` itself, with no turn of the queue added
 function runCycle(context: WriterContext, cycle: WriteCycle): Promise<boolean> {
-  if (cycle.contractsOnly) {
+  if (cycle.isContractsOnly) {
     return runContractsAlone(context, cycle);
   }
 
@@ -54,8 +59,10 @@ async function runLinked(context: WriterContext, cycle: WriteCycle): Promise<boo
 
   // a contracts edit during the write leaves the disk stale: the next cycle writes the contracts again, then the schema
   if (maySchemaFollow(context, cycle)) {
+    const isSchemaWritten = await trySchema(context, cycle);
+
     // the record came back with it: the contracts go beside it once more
-    if ((await trySchema(context, cycle)) && areBroughtContractsUnsaved(context)) {
+    if (isSchemaWritten && areBroughtContractsUnsaved(context)) {
       await tryContracts(context, cycle);
     }
   }
@@ -77,7 +84,9 @@ async function runUnlinked(context: WriterContext, cycle: WriteCycle): Promise<b
 
   // G-26: the contracts were written beside a schema that has no record: it goes in this cycle
   if (isSchemaOwed(context, cycle)) {
-    if ((await trySchema(context, cycle)) && areBroughtContractsUnsaved(context)) {
+    const isSchemaWritten = await trySchema(context, cycle);
+
+    if (isSchemaWritten && areBroughtContractsUnsaved(context)) {
       await tryContracts(context, cycle);
     }
   }
@@ -97,10 +106,10 @@ function recordFailure(context: WriterContext, cycle: WriteCycle, failure: Error
 async function trySchema(
   context: WriterContext,
   cycle: WriteCycle,
-  found?: boolean,
+  options?: SchemaWriteOptions,
 ): Promise<boolean> {
   context.brought = false;
-  const failure = await writeSchema(context, found);
+  const failure = await writeSchema(context, options);
 
   cycle.schemaTried = true;
   cycle.schemaGone = says(failure, SAVE_SIGN.schemaLost);
@@ -117,7 +126,13 @@ async function tryContracts(context: WriterContext, cycle: WriteCycle): Promise<
   // the refusal of the pass is not an error of the cycle: what follows it answers
   if (!asksForPass(context, cycle, failure)) {
     recordFailure(context, cycle, failure);
-  } else if ((await trySchema(context, cycle, true)) && isContractsUnsaved(context)) {
+
+    return;
+  }
+
+  const isSchemaWritten = await trySchema(context, cycle, { isLossFound: true });
+
+  if (isSchemaWritten && isContractsUnsaved(context)) {
     recordFailure(context, cycle, await writeContracts(context));
   }
 }
@@ -176,5 +191,7 @@ function asksForPass(context: WriterContext, cycle: WriteCycle, failure: Error |
 }
 
 function keepsSheetError(context: WriterContext, cycle: WriteCycle): boolean {
-  return cycle.contractsOnly === true && context.sheetFailure !== null && isSchemaUnsaved(context);
+  return (
+    cycle.isContractsOnly === true && context.sheetFailure !== null && isSchemaUnsaved(context)
+  );
 }

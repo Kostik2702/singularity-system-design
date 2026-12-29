@@ -2,6 +2,7 @@ import type {
   SaveSchedulerOptions,
   SaveScheduler,
   SaveSchedulerContext,
+  ScheduledWriteEnd,
 } from '../../common/types/editor/scheduler';
 
 export function createScheduler(options: SaveSchedulerOptions): SaveScheduler {
@@ -72,7 +73,7 @@ function startWrite(context: SaveSchedulerContext): void {
 
   clearTimer(context);
   context.rerun = false;
-  context.writer.start((ok) => handleWriteEnd(context, ok));
+  context.writer.start((isOk) => handleWriteEnd(context, { isOk }));
   onChange();
 }
 
@@ -83,10 +84,10 @@ function wantsAutosave(context: SaveSchedulerContext): boolean {
   return isDirty() && getAutosave();
 }
 
-function handleWriteEnd(context: SaveSchedulerContext, ok: boolean): void {
+function handleWriteEnd(context: SaveSchedulerContext, { isOk }: ScheduledWriteEnd): void {
   const { onChange } = context;
   // decided after the writer recorded the outcome: after an undo during the write the store looks clean
-  const repeat = ok && context.rerun && wantsAutosave(context);
+  const repeat = isOk && context.rerun && wantsAutosave(context);
 
   context.rerun = false;
 
@@ -123,7 +124,7 @@ function writeContractsAlone(context: SaveSchedulerContext): void {
   const { onChange } = context;
 
   // the timer of the sheet stays armed, and what it asked for during the cycle stands also after a failure
-  context.writer.start(() => handleWriteEnd(context, true), true);
+  context.writer.start(() => handleWriteEnd(context, { isOk: true }), { isContractsOnly: true });
   context.contractsRun = context.writer.inFlight;
   onChange();
 }
@@ -144,7 +145,9 @@ async function settleWrites(
     const running = context.writer.inFlight;
 
     if (running !== null) {
-      if (!(await running) && running !== context.contractsRun) {
+      const isWritten = await running;
+
+      if (!isWritten && running !== context.contractsRun) {
         return;
       }
 

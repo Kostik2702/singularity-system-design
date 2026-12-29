@@ -5,6 +5,11 @@ import { SAVE_SIGN } from '../../common/constants/editor/save-sign';
 import { DOC_PART } from '../../common/constants/model/doc-part';
 import { asError, isContractsUnsaved, isUnedited, says } from './writer-checks';
 
+/** `saveContracts` is told `keep` without `untouched`. */
+const UNTOUCHED_NOT_PASSED = undefined;
+/** The `recordFailed` of `markLinkedWritten`: the file is on disk, its record is not. */
+const IS_RECORD_FAILED = true;
+
 /** Writes the contracts document of a `ready` phase; the same revision rule as the schema. */
 export async function writeContracts(context: WriterContext): Promise<Error | null> {
   const write = prepareContractsWrite(context);
@@ -58,10 +63,10 @@ async function callSaveContracts(context: WriterContext, write: ContractsWrite):
   const { saveContracts } = context;
 
   if (write.keep) {
-    return saveContracts(write.doc, undefined, true);
+    return saveContracts(write.doc, UNTOUCHED_NOT_PASSED, write.keep);
   }
 
-  return write.untouched ? saveContracts(write.doc, true) : saveContracts(write.doc);
+  return write.untouched ? saveContracts(write.doc, write.untouched) : saveContracts(write.doc);
 }
 
 function noteContractsFailure(
@@ -82,7 +87,8 @@ function noteContractsFailure(
 
   // the sheet is unsaved also when the edit that found the loss is undone (SSD-944)
   if (says(error, SAVE_SIGN.schemaLost) && context.store.getState().schemaEpoch === epoch) {
-    context.staleSchema = context.owed = true;
+    context.owed = true;
+    context.staleSchema = true;
   }
 
   return asError(error);
@@ -96,7 +102,7 @@ function markContractsAfterFailure(
   const now = context.store.getState();
 
   if (now.schemaEpoch === epoch && now.contracts.kind === CONTRACTS_PHASE.ready) {
-    now.markLinkedWritten?.(DOC_PART.contracts, mark, true);
+    now.markLinkedWritten?.(DOC_PART.contracts, mark, IS_RECORD_FAILED);
   }
 }
 

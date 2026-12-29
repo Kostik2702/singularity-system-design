@@ -1,13 +1,24 @@
 import type { PersistableState } from '../../common/types/editor/persistable-store';
-import type { SchemaWrite, WriterContext } from '../../common/types/editor/persistence-writer';
+import type {
+  RefusedSchemaWrite,
+  SchemaWrite,
+  SchemaWriteOptions,
+  WriterContext,
+} from '../../common/types/editor/persistence-writer';
 import { SAVE_SIGN } from '../../common/constants/editor/save-sign';
 import { DOC_PART } from '../../common/constants/model/doc-part';
 import { markContractsUnsaved } from './write-contracts';
 import { asError, isUnedited, says } from './writer-checks';
 
+/** The `recordFailed` of `markLinkedWritten`: the file is on disk, its record is not. */
+const IS_RECORD_FAILED = true;
+
 /** Writes the schema; the part is saved when its revision did not change during the write (К-08). */
-export async function writeSchema(context: WriterContext, found?: boolean): Promise<Error | null> {
-  const write = prepareSchemaWrite(context, found);
+export async function writeSchema(
+  context: WriterContext,
+  options?: SchemaWriteOptions,
+): Promise<Error | null> {
+  const write = prepareSchemaWrite(context, options);
   let answer: unknown;
 
   try {
@@ -22,7 +33,7 @@ export async function writeSchema(context: WriterContext, found?: boolean): Prom
   return null;
 }
 
-function prepareSchemaWrite(context: WriterContext, found?: boolean): SchemaWrite {
+function prepareSchemaWrite(context: WriterContext, options?: SchemaWriteOptions): SchemaWrite {
   const before = context.store.getState();
   const snapshot = before.schema;
   // a write started for the old schema must not make the loaded one look unsaved
@@ -35,7 +46,7 @@ function prepareSchemaWrite(context: WriterContext, found?: boolean): SchemaWrit
   }
 
   const onlyGone = isUnedited(context, before);
-  const adds = onlyGone || isRepeatOfOwed(context, before, found);
+  const adds = onlyGone || isRepeatOfOwed(context, before, options);
 
   return { snapshot, epoch, rev, mark, onlyGone, adds };
 }
@@ -49,15 +60,15 @@ function hasNoEdits(state: PersistableState): boolean {
 function isRepeatOfOwed(
   context: WriterContext,
   before: PersistableState,
-  found?: boolean,
+  options?: SchemaWriteOptions,
 ): boolean {
-  return context.owed && !found && !before.schemaDirty;
+  return context.owed && !options?.isLossFound && !before.schemaDirty;
 }
 
 async function callSaveSchema(context: WriterContext, write: SchemaWrite): Promise<unknown> {
   const { saveSchema } = context;
 
-  return write.adds ? saveSchema(write.snapshot, true) : saveSchema(write.snapshot);
+  return write.adds ? saveSchema(write.snapshot, write.adds) : saveSchema(write.snapshot);
 }
 
 function noteSchemaFailure(context: WriterContext, error: unknown, write: SchemaWrite): Error {
@@ -67,7 +78,7 @@ function noteSchemaFailure(context: WriterContext, error: unknown, write: Schema
   noteDemandAfterFailure(context, error, write.onlyGone);
 
   if (says(error, SAVE_SIGN.schemaWritten) && now.schemaEpoch === write.epoch) {
-    markSchemaAfterFailure(context, error, now, write.mark);
+    markSchemaAfterFailure(context, { error, state: now }, write.mark);
   }
 
   return asError(error);
@@ -87,8 +98,7 @@ function noteDemandAfterFailure(context: WriterContext, error: unknown, onlyGone
 /** The file of the schema is on disk and only the stamp failed. */
 function markSchemaAfterFailure(
   context: WriterContext,
-  error: unknown,
-  now: PersistableState,
+  { error, state }: RefusedSchemaWrite,
   mark: ReadonlySet<number> | undefined,
 ): void {
   // `project.json` names another file: which steps of a reversal that one holds is not known, so they stay as
@@ -96,7 +106,7 @@ function markSchemaAfterFailure(
   if (says(error, SAVE_SIGN.schemaMoved)) {
     context.staleSchema = true;
   } else if (mark !== undefined) {
-    now.markLinkedWritten?.(DOC_PART.schema, mark, true);
+    state.markLinkedWritten?.(DOC_PART.schema, mark, IS_RECORD_FAILED);
 
     if (says(error, SAVE_SIGN.schemaLost)) {
       markContractsUnsaved(context, mark);

@@ -110,10 +110,8 @@ function walkMembers(walk: JsonWalk, value: object, place: JsonPlace): number {
   walk.open.add(value);
   let below = 0;
 
-  for (let i = 0; i < names.length; i += 1) {
-    const name = names[i]!;
-
-    if (isList && name !== String(i)) {
+  for (const [index, name] of names.entries()) {
+    if (isList && name !== String(index)) {
       throw notJson(place);
     }
 
@@ -175,7 +173,12 @@ function memberPlace({ top, depth }: JsonPlace, key: string): JsonPlace {
 
 /** The value of an own key, read by its descriptor. */
 function dataOf(holder: object, name: string, place: JsonPlace): unknown {
-  const property = Object.getOwnPropertyDescriptor(holder, name)!;
+  const property = Object.getOwnPropertyDescriptor(holder, name);
+
+  // a proxy that lists a key it does not hold: `assertJson` words the throw as data that JSON does not hold
+  if (property === undefined) {
+    throw new Error(`No own key "${name}"`);
+  }
 
   if (property.get !== undefined || property.set !== undefined) {
     throw notJson(place);

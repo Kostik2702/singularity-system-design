@@ -35,6 +35,12 @@ export type ContractApplierTable = {
   ) => void;
 };
 
+/** What a contract command is applied to: the draft of the document and the graph of its schema. */
+export interface ContractDraftTarget {
+  draft: ContractsFile;
+  graph: SchemaGraph;
+}
+
 export interface AddContractCommand {
   type: typeof CONTRACT_COMMAND.addContract;
   edgeId: string;

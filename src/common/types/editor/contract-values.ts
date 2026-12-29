@@ -1,5 +1,6 @@
 import type { ValueOf } from '../shared/value-of';
 import type { CONTRACT_VALUE_KIND } from '../../constants/editor/contract-value-kind';
+import type { ContractFormKey } from '../model/contracts/contract';
 
 /**
  * What a key of a contract holds. The `KINDS` table of `editor/core` follows the Zod forms of `model/contracts/forms` without importing
@@ -10,3 +11,9 @@ import type { CONTRACT_VALUE_KIND } from '../../constants/editor/contract-value-
 export type ContractValueKind = ValueOf<typeof CONTRACT_VALUE_KIND>;
 
 export type ContractValueCheck = (value: unknown) => boolean;
+
+/** What a whole contract of one form is judged by. */
+export interface ContractFormRules {
+  form: ContractFormKey;
+  requiredKeys: readonly string[];
+}

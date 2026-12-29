@@ -44,6 +44,7 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
       readForExport: () => readForExport(context),
       withContracts: (run) => runWithContracts(context, run),
     },
-    write: (doc, untouched, keep) => writeContractsPart(context, doc, untouched, keep),
+    write: (doc, untouched, keep) =>
+      writeContractsPart(context, { doc, isUntouched: untouched, isKept: keep }),
   };
 }

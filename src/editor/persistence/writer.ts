@@ -35,7 +35,7 @@ export function createWriter(options: WriterOptions): PartsWriter {
     get contractsSettled() {
       return !isContractsUnsaved(context) && !context.contractsWriting;
     },
-    start: (afterWrite, contractsOnly) => startCycle(context, afterWrite, contractsOnly),
+    start: (afterWrite, options) => startCycle(context, afterWrite, options),
     demand: () => demandSave(context),
     holdContracts: () => holdContracts(context),
     forgetStale: (part) => forgetStale(context, part),
@@ -67,7 +67,9 @@ function tellFailure(context: WriterContext): SaveFailure | null {
   const { lastError, sheetFailure } = context;
 
   if (lastError === null) {
-    return (context.told = null);
+    context.told = null;
+
+    return null;
   }
 
   const foreign =

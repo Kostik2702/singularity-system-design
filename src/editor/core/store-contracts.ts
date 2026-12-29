@@ -92,7 +92,11 @@ export function releaseContracts(context: EditorStoreContext): boolean {
 
 /** No file while the index of the schema promises contracts (С-07), or null when it promises none. */
 function missingBlock(schema: SchemaFile, path: string): ContractsBlock | null {
-  const expected = schema.edges.reduce((sum, edge) => sum + contractCount(edge), 0);
+  let expected = 0;
+
+  for (const edge of schema.edges) {
+    expected += contractCount(edge);
+  }
 
   return expected > 0 ? { code: CONTRACTS_READ_FAILURE.missing, path, expected } : null;
 }

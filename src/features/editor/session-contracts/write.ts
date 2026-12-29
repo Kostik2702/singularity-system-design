@@ -1,4 +1,5 @@
 import type {
+  ContractsPartWrite,
   SeenWriteFailure,
   SessionContractsParts,
 } from '../../../common/types/features/editor/session-contracts';
@@ -10,29 +11,29 @@ import { CONTRACTS_OWNERSHIP } from '../../../common/constants/storage/contracts
 import { PROJECT_ERROR } from '../../../common/constants/storage/project-error';
 import { CONTRACTS_FILE_KEYS } from '../../../model/contracts/light';
 import { saveContracts } from '../../../storage/projects';
-import { ProjectOpError } from '../screen/errors';
 import { keepForLater, tellAside } from './aside';
 import { oursAt, queueContractsWrite, watchOptionsOf } from './on-disk';
+import { ContractsWriteError } from './write-error';
 
 /** `SessionContractsParts.write`. */
 export async function writeContractsPart(
   context: SessionContractsContext,
-  doc: ContractsFile,
-  untouched?: true,
-  keep?: true,
+  { doc, isUntouched, isKept }: ContractsPartWrite,
 ): ReturnType<SessionContractsParts['write']> {
   const { storage, queue, schemaId } = context;
 
-  if ((untouched || keep) && isBlank(doc)) {
+  if ((isUntouched || isKept) && isBlank(doc)) {
     return;
   }
 
-  if (untouched) {
-    context.base = { kind: CONTRACTS_OWNERSHIP.unsure, untouched };
+  if (isUntouched) {
+    context.base = { kind: CONTRACTS_OWNERSHIP.unsure, untouched: isUntouched };
   }
 
   // of this call only: left in `base`, `keep` would keep a later edit off the disk
-  const from: ContractsBase = keep ? { kind: CONTRACTS_OWNERSHIP.unsure, keep } : context.base;
+  const from: ContractsBase = isKept
+    ? { kind: CONTRACTS_OWNERSHIP.unsure, keep: isKept }
+    : context.base;
   const seen: SeenWriteFailure = {};
   const result = await queueContractsWrite(context, seen, (current) =>
     saveContracts(storage, current, schemaId, doc, from, {
@@ -45,7 +46,7 @@ export async function writeContractsPart(
     noteFailedWrite(context, result.error, seen.failure);
 
     // the writer reads the mark: the bytes of C are on disk, the stamp is repeated by the next cycle
-    throw markedWriteError(result.error, seen.failure);
+    throw new ContractsWriteError(result.error, seen.failure);
   }
 
   context.base = oursAt(context, queue.project());
@@ -106,12 +107,4 @@ function reviseBaseAfterRefusal(
   if (context.base.kind === CONTRACTS_OWNERSHIP.ours && context.watched !== null) {
     context.base = oursAt(context, context.queue.project());
   }
-}
-
-function markedWriteError(error: ProjectError, failure: ContractsWriteFailure | undefined): Error {
-  return Object.assign(new ProjectOpError(error), {
-    contractsWritten: failure?.written === true,
-    schemaLost: error.schemaLost === true,
-    foreignProject: error.code === PROJECT_ERROR.projectMismatch,
-  });
 }

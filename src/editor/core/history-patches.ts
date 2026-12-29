@@ -1,11 +1,14 @@
 import type { Patch } from 'immer';
 import type { HistoryPatch, NodeCoordinate } from '../../common/types/editor/history-patches';
 
+/** `['layout', 'nodes', id, axis]` */
+const COORDINATE_PATH_LENGTH = 4;
+
 /** A `replace` of one coordinate of a node's layout entry, or null for any other patch. */
 function coordinate(patch: Patch): NodeCoordinate | null {
   const { op, path, value } = patch;
 
-  if (op !== 'replace' || typeof value !== 'number' || path.length !== 4) {
+  if (op !== 'replace' || typeof value !== 'number' || path.length !== COORDINATE_PATH_LENGTH) {
     return null;
   }
 
@@ -27,8 +30,7 @@ export function packPatches(patches: readonly Patch[]): HistoryPatch[] {
   const packed: HistoryPatch[] = [];
   let rows: [string, number | null, number | null][] | null = null;
 
-  for (let i = 0; i < patches.length; i++) {
-    const patch = patches[i]!;
+  for (const patch of patches) {
     const at = coordinate(patch);
 
     if (at === null) {
@@ -42,28 +44,17 @@ export function packPatches(patches: readonly Patch[]): HistoryPatch[] {
       packed.push({ positions: rows });
     }
 
-    const y = pairedY(at, patches[i + 1]);
+    const last = rows.at(-1);
 
-    if (y !== null) {
-      rows.push([at.id, at.value, y]);
-      i++;
+    // only an `x` leaves a row without its `y`, so such a last row was made by the patch just before
+    if (at.axis === 'y' && last?.[0] === at.id && last[2] === null) {
+      last[2] = at.value;
     } else {
       rows.push([at.id, at.axis === 'x' ? at.value : null, at.axis === 'y' ? at.value : null]);
     }
   }
 
   return packed;
-}
-
-/** The value of `next` when it is the `y` of the node whose `x` is `at` (the two make one row), or null. */
-function pairedY(at: NodeCoordinate, next: Patch | undefined): number | null {
-  if (at.axis !== 'x' || next === undefined) {
-    return null;
-  }
-
-  const after = coordinate(next);
-
-  return after?.axis === 'y' && after.id === at.id ? after.value : null;
 }
 
 /** The patches `packPatches` was made from. */

@@ -41,7 +41,11 @@ export function createLazySessionContracts(
 
 function loadParts(context: LazySessionContractsContext): Promise<SessionContractsParts> {
   context.loading ??= import('./session-contracts').then(
-    (module) => (context.loaded = module.createSessionContracts(context.options)),
+    (module) => {
+      context.loaded = module.createSessionContracts(context.options);
+
+      return context.loaded;
+    },
     (error: unknown) => {
       context.loading = null;
 

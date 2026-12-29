@@ -13,6 +13,9 @@ import { loadContracts } from '../../../storage/projects';
 import { contractsBlockOf } from '../screen/errors';
 import { fileOf, noteFileText, oursAt, pathOf } from './on-disk';
 
+/** The `withText` of `loadContracts`: the answer `ours` carries the text of the file. */
+const IS_TEXT_WANTED = true;
+
 /** Joins the load that runs or begins one; null when the document is there. */
 export function joinOrBeginLoad(context: SessionContractsContext): Promise<void> | null {
   const { kind } = context.store.getState().contracts;
@@ -86,7 +89,7 @@ async function readIntoStore(context: SessionContractsContext, token: number): P
   let result: ProjectResult<ContractsLoad>;
 
   try {
-    result = await loadContracts(storage, project, schemaId, true);
+    result = await loadContracts(storage, project, schemaId, IS_TEXT_WANTED);
   } catch {
     // a phase left in `loading` could not be retried
     result = { ok: false, error: { code: PROJECT_ERROR.io, path: pathOf(context, project) } };
@@ -144,5 +147,11 @@ function acceptFile(
 function countIndexedContracts(context: SessionContractsContext): number {
   const { edges } = context.store.getState().schema;
 
-  return edges.reduce((sum, edge) => sum + contractCount(edge), 0);
+  let count = 0;
+
+  for (const edge of edges) {
+    count += contractCount(edge);
+  }
+
+  return count;
 }

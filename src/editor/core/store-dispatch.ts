@@ -7,7 +7,11 @@ import type {
 } from '../../common/types/editor/editor-command';
 import type { ChangePatches, PartPatches } from '../../common/types/editor/history';
 import type { SchemaCommand } from '../../common/types/editor/schema-commands';
-import type { DispatchRefused, DispatchResult } from '../../common/types/editor/store';
+import type {
+  ChangedDocuments,
+  DispatchRefused,
+  DispatchResult,
+} from '../../common/types/editor/store';
 import type { EditorStoreContext } from '../../common/types/editor/store-context';
 import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
 import type { SchemaFile } from '../../common/types/model/schema/schema';
@@ -120,10 +124,14 @@ function dispatchContract(
   const { history, now } = context;
 
   history.record(parts, mergePolicy(command, options), now(), scope);
-  publish(context, {
-    ...(redoSchema.length > 0 ? { schema: nextSchema } : {}),
-    contracts: { kind: CONTRACTS_PHASE.ready, doc: nextDoc },
-  });
+  const changed: ChangedDocuments = {};
+
+  if (redoSchema.length > 0) {
+    changed.schema = nextSchema;
+  }
+
+  changed.contracts = { kind: CONTRACTS_PHASE.ready, doc: nextDoc };
+  publish(context, changed);
 
   return { ok: true };
 }
@@ -176,12 +184,17 @@ function dispatchLinked(context: EditorStoreContext, command: LinkedCommand): Di
   const { history, now } = context;
 
   history.record(parts, null, now(), scopeOf(command, redoDoc));
-  publish(context, {
-    ...(parts.schema === undefined ? {} : { schema: nextSchema }),
-    ...(parts.contracts === undefined
-      ? {}
-      : { contracts: { kind: CONTRACTS_PHASE.ready, doc: nextDoc } }),
-  });
+  const changed: ChangedDocuments = {};
+
+  if (parts.schema !== undefined) {
+    changed.schema = nextSchema;
+  }
+
+  if (parts.contracts !== undefined) {
+    changed.contracts = { kind: CONTRACTS_PHASE.ready, doc: nextDoc };
+  }
+
+  publish(context, changed);
 
   return { ok: true };
 }

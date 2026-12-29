@@ -8,6 +8,7 @@ import type {
   ContractCommand,
   ContractCommandByType,
   ContractAddress,
+  ContractDraftTarget,
   ContractValueTarget,
   JoinQueueMessageCommand,
   SetContractValueCommand,
@@ -57,12 +58,11 @@ function applyContractCommandBody(
     throwUnhandled(command);
   }
 
-  applyByType(draft, graph, command.type, command);
+  applyByType({ draft, graph }, command.type, command);
 }
 
 function applyByType<Type extends ContractCommand['type']>(
-  draft: ContractsFile,
-  graph: SchemaGraph,
+  { draft, graph }: ContractDraftTarget,
   type: Type,
   command: ContractCommandByType[Type],
 ): void {

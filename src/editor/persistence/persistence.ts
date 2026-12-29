@@ -136,9 +136,12 @@ function settleSaving(
   const run = context.scheduler.settle(mayStart, afterDetach);
 
   context.settling.add(run);
-  const done = () => void context.settling.delete(run);
 
-  void run.then(done, done);
+  function forgetRun(): void {
+    context.settling.delete(run);
+  }
+
+  void run.then(forgetRun, forgetRun);
 
   return run;
 }

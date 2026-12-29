@@ -30,6 +30,11 @@ export interface SaveScheduler {
   detach(): void;
 }
 
+/** How a cycle ended, as the scheduler counts it. */
+export interface ScheduledWriteEnd {
+  isOk: boolean;
+}
+
 export interface SaveSchedulerContext extends Readonly<SaveSchedulerOptions> {
   disposed: boolean;
   timer: ReturnType<typeof setTimeout> | null;
