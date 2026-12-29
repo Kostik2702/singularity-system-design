@@ -29,3 +29,12 @@ export interface SaveScheduler {
   /** No write starts from the timer any more. */
   detach(): void;
 }
+
+export interface SaveSchedulerContext extends Readonly<SaveSchedulerOptions> {
+  disposed: boolean;
+  timer: ReturnType<typeof setTimeout> | null;
+  // the autosave timer fired while a write was running: write again right after it
+  rerun: boolean;
+  // the last cycle of the contracts alone: its failure says nothing of the sheet, so `settle` goes on after it
+  contractsRun: Promise<boolean> | null;
+}

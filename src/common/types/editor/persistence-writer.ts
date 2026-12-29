@@ -97,3 +97,65 @@ export interface DemandedSave {
   contracts: number;
   sheetKept?: boolean;
 }
+
+export interface WriterContext extends Readonly<WriterOptions> {
+  lastError: Error | null;
+  /** The error of the sheet, refused in this cycle, or before and unsaved ever since. */
+  sheetFailure: Error | null;
+  /** The last answer of `failure`: it is read as a snapshot, so a new object only for a new content. */
+  told: SaveFailure | null;
+  staleSchema: boolean;
+  staleContracts: boolean;
+  /**
+   * The revisions at `demand`. While both stand nothing is edited, whatever else holds a part unsaved (a refused
+   * record). Dropped when an edit reaches the disk, or a cycle passes with nothing left unsaved. `sheetKept`: what the
+   * last write of the schema that said anything of its file said; only beside a kept one do the contracts stay (G-56).
+   */
+  demanded: DemandedSave | null;
+  /** A write of the contracts found the schema gone (SSD-944): the sheet is owed until a write of it passes. */
+  owed: boolean;
+  contractsWriting: boolean;
+  /** The revision of the contracts that had nothing unsaved when the record of the schema came back (FR-3). */
+  untouchedRev: number | null;
+  /** `holdContracts`, until a write of the contracts passes. */
+  held: boolean;
+  /** The last write of the schema asked for the contracts to go beside it (`markContractsUnsaved`). */
+  brought: boolean;
+  inFlight: Promise<boolean> | null;
+}
+
+/** What one write of the schema holds from the moment before it. */
+export interface SchemaWrite {
+  snapshot: SchemaFile;
+  epoch: number;
+  rev: number;
+  mark: ReadonlySet<number> | undefined;
+  /** Nothing is edited since `demand`. */
+  onlyGone: boolean;
+  /** The write only adds what the disk lacks. */
+  adds: boolean;
+}
+
+/** What one write of the contracts holds from the moment before it. */
+export interface ContractsWrite {
+  doc: ContractsFile;
+  rev: number;
+  epoch: number;
+  mark: ReadonlySet<number> | undefined;
+  /** Nothing is edited since `demand`. */
+  bare: boolean;
+  /** Also the schema file was left as it lay: a file of this schema stays as it is. */
+  keep: boolean;
+  /** The contracts have no edits of their own. */
+  untouched: boolean;
+}
+
+/** One run of `Writer.start`. */
+export interface WriteCycle {
+  afterWrite: (ok: boolean) => void;
+  contractsOnly: boolean | undefined;
+  failures: Error[];
+  // the schema was written (or tried) in this cycle; its refusal was that of a schema that is gone
+  schemaTried: boolean;
+  schemaGone: boolean;
+}

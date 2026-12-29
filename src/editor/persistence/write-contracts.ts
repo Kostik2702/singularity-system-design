@@ -1,0 +1,160 @@
+import type { PersistableState } from '../../common/types/editor/persistable-store';
+import type { ContractsWrite, WriterContext } from '../../common/types/editor/persistence-writer';
+import { asError, isContractsUnsaved, isUnedited, says } from './writer-checks';
+
+/** Writes the contracts document of a `ready` phase; the same revision rule as the schema. */
+export async function writeContracts(context: WriterContext): Promise<Error | null> {
+  const write = prepareContractsWrite(context);
+
+  if (write === null) {
+    return null;
+  }
+
+  let answer: unknown;
+
+  context.contractsWriting = true;
+
+  try {
+    answer = await callSaveContracts(context, write);
+  } catch (error) {
+    return noteContractsFailure(context, error, write);
+  } finally {
+    context.contractsWriting = false;
+  }
+
+  noteContractsSuccess(context, answer, write);
+
+  return null;
+}
+
+/** Null when the document is not loaded: there is nothing to write. */
+function prepareContractsWrite(context: WriterContext): ContractsWrite | null {
+  const before = context.store.getState();
+
+  if (before.contracts.kind !== 'ready') {
+    return null;
+  }
+
+  const doc = before.contracts.doc;
+  const rev = before.contractsRev;
+  const epoch = before.schemaEpoch;
+  const mark = before.linkedMark?.();
+  const bare = isUnedited(context, before);
+  const keep = bare && context.demanded?.sheetKept === true;
+
+  if (context.held && !before.contractsDirty) {
+    context.untouchedRev = rev;
+  }
+
+  const untouched = context.untouchedRev === rev;
+
+  return { doc, rev, epoch, mark, bare, keep, untouched };
+}
+
+async function callSaveContracts(context: WriterContext, write: ContractsWrite): Promise<unknown> {
+  const { saveContracts } = context;
+
+  if (write.keep) {
+    return saveContracts(write.doc, undefined, true);
+  }
+
+  return write.untouched ? saveContracts(write.doc, true) : saveContracts(write.doc);
+}
+
+function noteContractsFailure(
+  context: WriterContext,
+  error: unknown,
+  { mark, epoch, bare }: ContractsWrite,
+): Error {
+  // the file is on disk and only the stamp failed: the part stays unsaved (the next cycle repeats the stamp),
+  // but the store has to know what the disk holds (the reversal steps) and keep the part dirty, so that the next
+  // save writes it back (С-27). Not for a schema replaced meanwhile.
+  if (says(error, 'contractsWritten') && mark !== undefined) {
+    markContractsAfterFailure(context, epoch, mark);
+  }
+
+  if (!bare && says(error, 'contractsWritten')) {
+    context.demanded = null;
+  }
+
+  // the sheet is unsaved also when the edit that found the loss is undone (SSD-944)
+  if (says(error, 'schemaLost') && context.store.getState().schemaEpoch === epoch) {
+    context.staleSchema = context.owed = true;
+  }
+
+  return asError(error);
+}
+
+function markContractsAfterFailure(
+  context: WriterContext,
+  epoch: number,
+  mark: ReadonlySet<number>,
+): void {
+  const now = context.store.getState();
+
+  if (now.schemaEpoch === epoch && now.contracts.kind === 'ready') {
+    now.markLinkedWritten?.('contracts', mark, true);
+  }
+}
+
+function noteContractsSuccess(
+  context: WriterContext,
+  answer: unknown,
+  write: ContractsWrite,
+): void {
+  context.untouchedRev = null;
+  context.held = false;
+  const after = context.store.getState();
+
+  // G-26: written beside a schema that has no record. Set before anything is marked: nothing may look saved between
+  if (says(answer, 'schemaLost') && after.schemaEpoch === write.epoch) {
+    context.staleSchema = true;
+  }
+
+  // the document left `ready` during the write: nothing of it is unsaved any more
+  const loaded = after.contracts.kind === 'ready';
+
+  context.staleContracts = loaded && after.contractsRev !== write.rev;
+
+  if (loaded) {
+    markContractsAfterSuccess(after, write);
+  }
+
+  if (!write.bare) {
+    context.demanded = null;
+  }
+}
+
+function markContractsAfterSuccess(after: PersistableState, { rev, mark }: ContractsWrite): void {
+  if (after.contractsRev === rev) {
+    after.markSaved('contracts');
+  } else if (mark !== undefined) {
+    after.markLinkedWritten?.('contracts', mark);
+  }
+}
+
+/**
+ * The record of the schema came back, or its file was written for a schema that is gone: the contracts in the window
+ * are unsaved, edited or not, and lie next to nothing yet. So it is not a half of a reversal (FR-5, G-27).
+ */
+export function markContractsUnsaved(
+  context: WriterContext,
+  mark: ReadonlySet<number> | undefined,
+): void {
+  const state = context.store.getState();
+
+  if (state.contracts.kind !== 'ready') {
+    return;
+  }
+
+  context.brought = true;
+
+  if (!isContractsUnsaved(context)) {
+    context.untouchedRev = state.contractsRev;
+  }
+
+  // held ones are unsaved already, and `recordFailed` would make them read as edited after an undo (G-8)
+  if (mark !== undefined) {
+    state.markLinkedWritten?.('contracts', mark, !context.held);
+  }
+}
