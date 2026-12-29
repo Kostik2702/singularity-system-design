@@ -21,7 +21,7 @@ A desktop editor where a developer builds a technical specification of a system 
 
 ## Features
 
-The demonstrations below show the web chat diagram above being built from scratch. In the recordings the interface is in Russian; the app also speaks English and Ukrainian.
+The demonstrations below show the web chat diagram above being built from scratch; the contract recordings use a different, small diagram of an order system. In the recordings the interface is in Russian; the app also speaks English and Ukrainian.
 
 ### Typed nodes
 
@@ -43,17 +43,31 @@ Every connection has a type: HTTP, WebSocket, gRPC, Async, Data or Generic. The 
 
 ### Contracts on connections
 
-A selected connection has a "Contracts (N)" button that opens its contracts in place of the sheet.
-
-- Each of the six connection types has its own contract form, from an HTTP request with its responses to a gRPC call or a storage operation.
-- Contracts describe fields with types and nesting, examples and errors.
-- A queue message is shared by all connections of that queue that have the same channel and name. Select two Async connections through one queue to read the chain of messages from one side to the other.
-- Contracts are part of the Markdown spec and are kept next to the diagram in `schemas/<name>.contracts.json`.
+Select a connection and press "Contracts (N)": its contracts open in place of the sheet. Each of the six connection types has its own form, from an HTTP request with its responses to a gRPC call or a storage operation.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/contracts-dark.png">
   <img alt="The HTTP contract &quot;Send a message&quot; between Web Client and Load Balancer: POST /v1/messages, the request body fields with a nested attachment, and the responses 201, 400, 401 and 429" src="docs/images/contracts-light.png">
 </picture>
+
+A contract describes fields with types and nesting, examples, errors and who is responsible for what. An "Interaction" diagram shows the exchange. An unfinished contract can be saved, and warnings show what is missing.
+
+![Selecting an HTTP connection, opening its contracts and adding a POST /oauth/token contract with request fields and the responses 200, 400 and 401, which then appears in the list](docs/images/demo-contracts-http.gif)
+
+- Contracts can be filtered, reordered, duplicated and deleted with "Undo".
+- With autosave off, closing the window with unsaved changes asks first.
+- The Markdown spec includes the contracts and queue messages.
+- Contracts are kept next to the diagram in `schemas/<name>.contracts.json`. A damaged one does not stop the diagram from opening.
+
+#### Queue messages
+
+A queue message is shared by all connections of that queue that have the same channel and name. You edit its content once, and renaming it asks first.
+
+![Picking the existing message OrderCreated on a second connection of the queue, adding the field total, and seeing that field on the first connection](docs/images/demo-contracts-queue.gif)
+
+Select two Async connections through one queue to read the chain of messages from one side to the other.
+
+![Selecting two Async connections through a queue, reading their chain of messages and opening one message on a single connection](docs/images/demo-contracts-chain.gif)
 
 ### Connection bends
 
