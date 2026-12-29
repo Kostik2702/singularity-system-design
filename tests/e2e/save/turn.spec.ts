@@ -627,18 +627,24 @@ test.describe('S-15: двойной щелчок по строке', () => {
 });
 
 test.describe('S-18: окно «Экспорт» и вход в «Контракты»', () => {
-  const VIEW = /contracts-branch|features\/contracts\//;
+  // not the bare name: lazy-contracts-branch.ts comes with the first load of the page
+  const VIEW = /screen\/contracts-branch\/|features\/contracts\//;
   const WINDOW = /features\/export\//;
   const gate = async (page: Page, what: RegExp) => {
     let go = () => {};
     const held = new Promise<void>((done) => (go = done));
+    let asked = 0;
 
     await page.route(what, async (route) => {
+      asked += 1;
       await held;
       await route.continue();
     });
 
-    return () => go();
+    return async () => {
+      await expect.poll(() => asked, 'код перехвачен').toBeGreaterThan(0);
+      go();
+    };
   };
 
   const most = (page: Page) =>
@@ -670,7 +676,7 @@ test.describe('S-18: окно «Экспорт» и вход в «Контрак
       await pressExport(page);
       await expect(exportWindow(page)).toBeVisible();
       await most(page);
-      come();
+      await come();
       await expect(tid(page, 'contracts-view')).toBeVisible();
       await pause(page, 700);
       await expect(dialogs(page)).toHaveCount(1);
@@ -711,14 +717,14 @@ test.describe('S-18: окно «Экспорт» и вход в «Контрак
       await most(page);
 
       if (first === 'вид') {
-        view();
+        await view();
         await expect(tid(page, 'contracts-view')).toBeVisible();
         await pause(page, 400);
-        code();
+        await code();
       } else {
-        code();
+        await code();
         await expect(exportWindow(page)).toBeVisible();
-        view();
+        await view();
         await expect(tid(page, 'contracts-view')).toBeVisible();
       }
 

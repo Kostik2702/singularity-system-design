@@ -29,6 +29,8 @@ import {
 
 test.use({ locale: 'en-US' });
 
+// the folder of import('../saved-apart'): the host next to it comes with the first load of the page
+const SAVED_APART_CODE = '**/src/features/editor/screen/saved-apart/**';
 const TITLE = 'Diagram saved separately';
 const OTHER = 'Delivery';
 const MESSAGE = {
@@ -525,7 +527,7 @@ test.describe('S-25: границы помехи', () => {
     const gate = new Promise<void>((done) => (letGo = done));
     let asked = 0;
 
-    await page.route(/saved-apart(?!-host)[^/]*\.(tsx|js)/, async (route) => {
+    await page.route(SAVED_APART_CODE, async (route) => {
       asked += 1;
       await gate;
       await route.continue();
@@ -814,7 +816,7 @@ test('S-33: сеть не отдала код окна: тот же текст �
 }) => {
   let refused = 0;
 
-  await page.route(/saved-apart(?!-host)[^/]*\.(tsx|js)/, async (route) => {
+  await page.route(SAVED_APART_CODE, async (route) => {
     refused += 1;
     await route.abort();
   });

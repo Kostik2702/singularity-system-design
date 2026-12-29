@@ -124,6 +124,7 @@ test('язык сменился, пока печатают в поле: набр
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await openSettings(page, 'en');
   await pick(page, 'uk');
+  await expect.poll(uk.reads).toBe(1);
   await closeSettings(page);
   await title(page).click();
   await page.keyboard.press('End');

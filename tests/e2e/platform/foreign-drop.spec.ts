@@ -780,8 +780,10 @@ test.describe('S-13 the guard is there on every start and every screen', () => {
     await serveBuilt(page, built);
     let start = () => {};
     const started = new Promise<void>((resolve) => (start = resolve));
+    let held = 0;
 
     await page.route(`${APP_URL}assets/*.js`, async (route) => {
+      held += 1;
       await started;
       await route.fallback();
     });
@@ -803,6 +805,7 @@ test.describe('S-13 the guard is there on every start and every screen', () => {
       early.filter((s) => s.refused),
       'nobody refuses it yet',
     ).toEqual([]);
+    expect(held, 'the code of the page is held').toBeGreaterThan(0);
     start();
     await expect(tid(page, 'create-project')).toBeVisible();
     const opened = await tabsOpenedBy(page, () =>
