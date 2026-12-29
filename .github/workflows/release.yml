@@ -78,12 +78,15 @@ jobs:
       fail-fast: true
       matrix:
         include:
+          # The machine of both macOS builds. When GitHub has no Apple silicon machines ("capacity constraints",
+          # the job is cancelled after 15 minutes), set the repository variable MACOS_RUNNER to macos-26-intel:
+          # the same macOS on Intel, both targets build there. Delete the variable when the machines are back.
           - name: macos-aarch64
-            os: macos-latest
+            os: ${{ vars.MACOS_RUNNER || 'macos-latest' }}
             rust_target: aarch64-apple-darwin
             args: --target aarch64-apple-darwin --bundles app,dmg
           - name: macos-x86_64
-            os: macos-latest
+            os: ${{ vars.MACOS_RUNNER || 'macos-latest' }}
             rust_target: x86_64-apple-darwin
             args: --target x86_64-apple-darwin --bundles app,dmg
           - name: windows-x86_64
