@@ -70,6 +70,17 @@ export interface RefusedSnapshot {
   cause: unknown;
 }
 
+/** What writing the snapshot of a storage needs and keeps between its changes. */
+export interface SnapshotKeeper {
+  readonly nodes: Map<string, StoredNode>;
+  readonly target: SnapshotTarget | undefined;
+  /**
+   * The estimate at which `setItem` last threw. While the estimate stays at or above it the store would refuse
+   * again, so the state is not encoded at all (an encode of a multi-megabyte state is tens of ms per write).
+   */
+  refusedAtChars: RefusedSnapshot | undefined;
+}
+
 /** A snapshot as it was parsed, before its version and nodes are checked. */
 export interface RawSnapshot {
   version?: unknown;

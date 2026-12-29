@@ -7454,19 +7454,7 @@
     }
   },
   "src/storage/adapters/encode-sliced.ts": {
-    "@typescript-eslint/no-magic-numbers": {
-      "count": 6
-    },
-    "complexity": {
-      "count": 1
-    },
-    "local/function-declaration": {
-      "count": 2
-    },
     "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "local/type-parameter-name": {
       "count": 1
     }
   },
@@ -7496,19 +7484,7 @@
     }
   },
   "src/storage/adapters/memory/memory-storage.ts": {
-    "@typescript-eslint/no-magic-numbers": {
-      "count": 7
-    },
-    "complexity": {
-      "count": 1
-    },
-    "id-length": {
-      "count": 2
-    },
     "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-lines": {
       "count": 1
     }
   },
@@ -7553,29 +7529,18 @@
       "count": 1
     }
   },
-  "src/storage/adapters/tauri/tauri-storage.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 1
-    },
-    "id-length": {
-      "count": 2
-    },
-    "local/max-comment-lines": {
-      "count": 3
-    },
-    "local/no-await-in-condition": {
-      "count": 2
-    },
+  "src/storage/adapters/tauri/tauri-storage/changes.ts": {
     "local/no-ticket-in-comment": {
       "count": 1
-    },
-    "local/type-parameter-name": {
+    }
+  },
+  "src/storage/adapters/tauri/tauri-storage/commands.ts": {
+    "local/max-comment-lines": {
       "count": 2
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
+    }
+  },
+  "src/storage/adapters/tauri/tauri-storage/probe.ts": {
+    "local/max-comment-lines": {
       "count": 1
     }
   },
@@ -8373,48 +8338,9 @@
       "count": 2
     }
   },
-  "src/storage/serialization/parse.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 2
-    },
-    "@typescript-eslint/no-magic-numbers": {
-      "count": 5
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
-    },
-    "complexity": {
-      "count": 3
-    },
-    "id-length": {
-      "count": 5
-    },
-    "local/function-declaration": {
-      "count": 5
-    },
+  "src/storage/serialization/parse/read-raw.ts": {
     "local/max-comment-lines": {
       "count": 1
-    },
-    "local/max-condition-parts": {
-      "count": 2
-    },
-    "local/no-condition-in-spread": {
-      "count": 2
-    },
-    "local/type-parameter-name": {
-      "count": 1
-    },
-    "max-depth": {
-      "count": 2
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 3
-    },
-    "max-params": {
-      "count": 2
     }
   },
   "src/storage/serialization/serialize-contracts-sliced.test.ts": {
@@ -8462,26 +8388,11 @@
       "count": 3
     }
   },
-  "src/storage/serialization/serialize.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "id-length": {
-      "count": 4
-    },
-    "local/function-declaration": {
-      "count": 9
-    },
+  "src/storage/serialization/serialize/contracts-sliced.ts": {
     "local/no-russian-comment": {
       "count": 1
     },
     "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-params": {
       "count": 1
     }
   },
@@ -8504,26 +8415,6 @@
       "count": 7
     },
     "local/function-declaration": {
-      "count": 1
-    }
-  },
-  "src/storage/settings/settings.ts": {
-    "@typescript-eslint/naming-convention": {
-      "count": 1
-    },
-    "id-length": {
-      "count": 2
-    },
-    "local/max-condition-parts": {
-      "count": 2
-    },
-    "local/yes-no-function": {
-      "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-params": {
       "count": 1
     }
   },

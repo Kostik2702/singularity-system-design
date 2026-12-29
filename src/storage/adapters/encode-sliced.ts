@@ -6,17 +6,42 @@ import { yieldToEventLoop } from '../serialization/serialize';
  * and nothing to give back in between (NFR-21a, small files). A longer one, a 12 MB contracts file, took one task of
  * ~50 ms (NFR-21b), so it goes through `encodeTextSliced`.
  */
-export const SLICED_ABOVE_CHARS = 1 << 20;
+export const SLICED_ABOVE_CHARS = 1_048_576;
 
 /** A piece of this many characters is about 1 ms on Chromium: the overshoot of a slice stays within a few ms. */
-const CHUNK_CHARS = 1 << 18;
+const CHUNK_CHARS = 262_144;
 
 const DEFAULT_SLICE_MS = 8;
 
 const encoder = new TextEncoder();
 
-const isHighSurrogate = (code: number): boolean => code >= 0xd800 && code <= 0xdbff;
-const isLowSurrogate = (code: number): boolean => code >= 0xdc00 && code <= 0xdfff;
+const HIGH_SURROGATE_MIN_CODE = 0xd800;
+const HIGH_SURROGATE_MAX_CODE = 0xdbff;
+const LOW_SURROGATE_MIN_CODE = 0xdc00;
+const LOW_SURROGATE_MAX_CODE = 0xdfff;
+
+function isHighSurrogate(code: number): boolean {
+  return code >= HIGH_SURROGATE_MIN_CODE && code <= HIGH_SURROGATE_MAX_CODE;
+}
+
+function isLowSurrogate(code: number): boolean {
+  return code >= LOW_SURROGATE_MIN_CODE && code <= LOW_SURROGATE_MAX_CODE;
+}
+
+function isInsidePair(text: string, at: number): boolean {
+  return (
+    at < text.length &&
+    isHighSurrogate(text.charCodeAt(at - 1)) &&
+    isLowSurrogate(text.charCodeAt(at))
+  );
+}
+
+/** Where the piece that begins at `start` ends: a surrogate pair is never cut in two. */
+function pieceEnd(text: string, start: number, chunkChars: number): number {
+  const end = Math.min(start + chunkChars, text.length);
+
+  return isInsidePair(text, end) ? end + 1 : end;
+}
 
 /**
  * `new TextEncoder().encode(text)`, byte for byte, with the main thread given back between pieces once a slice has
@@ -52,16 +77,7 @@ export async function encodeTextSliced(
   let total = 0;
 
   for (let start = 0; start < text.length;) {
-    let end = Math.min(start + chunkChars, text.length);
-
-    if (
-      end < text.length &&
-      isHighSurrogate(text.charCodeAt(end - 1)) &&
-      isLowSurrogate(text.charCodeAt(end))
-    ) {
-      end += 1;
-    }
-
+    const end = pieceEnd(text, start, chunkChars);
     const piece = encoder.encode(text.slice(start, end));
 
     pieces.push(piece);
@@ -100,7 +116,7 @@ export function pathKey(path: string): string {
  */
 export function orderedByKey(): KeyedTaskQueue {
   const tails = new Map<string, Promise<void>>();
-  const ordered = <T>(key: string, task: () => Promise<T>): Promise<T> => {
+  const ordered = <Result>(key: string, task: () => Promise<Result>): Promise<Result> => {
     const previous = tails.get(key);
     const run = previous === undefined ? task() : previous.then(task);
     const tail = run.then(

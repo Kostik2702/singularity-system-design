@@ -1,0 +1,1 @@
+export { createTauriStorage } from './create';

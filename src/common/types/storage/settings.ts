@@ -1,4 +1,5 @@
 import type { ValueOf } from '../shared/value-of';
+import type { StorageAdapter } from './adapter';
 import type { SETTINGS_WARNING } from '../../constants/storage/settings-warning';
 import type { SETTINGS_READ_STATUS } from '../../constants/storage/settings-read-status';
 import type {
@@ -69,6 +70,12 @@ export interface SettingsReadState {
   /** ok: the file was understood (maybe per key); missing: not_found; unreadable: any other read error; broken: not usable content. */
   status: ValueOf<typeof SETTINGS_READ_STATUS>;
   note?: SettingsLoadNote;
+}
+
+/** Where a settings file is. */
+export interface SettingsLocation {
+  readonly adapter: StorageAdapter;
+  readonly path: string;
 }
 
 export type LoadedSettings = Pick<SettingsReadState, 'settings' | 'warnings'>;

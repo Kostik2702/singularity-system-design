@@ -1,5 +1,6 @@
+import type { ParseResult } from '../model/schema/parse-result';
 import type { FormatFailure } from './format-error';
-import type { RawFile } from './migrations';
+import type { MigrationTable, RawFile } from './migrations';
 
 /** Whether the format has a number of its own at `path`; such a number stays a number. */
 export type IsOwnNumber = (path: readonly string[]) => boolean;
@@ -12,4 +13,37 @@ export interface RawReadSuccess {
   raw: RawFile;
   body: string;
   version: number;
+}
+
+/** The walk over a text that `JSON.parse` refused: `at` is the next character to look at. */
+export interface JsonScan {
+  readonly text: string;
+  at: number;
+}
+
+export type JsonTextResult = JsonTextSuccess | FormatFailure;
+
+export interface JsonTextSuccess {
+  ok: true;
+  json: unknown;
+}
+
+export type EnvelopeResult = EnvelopeSuccess | FormatFailure;
+
+/** The root object of a file and the version it says it has. */
+export interface EnvelopeSuccess {
+  ok: true;
+  root: RawFile;
+  version: number;
+}
+
+/** How a kind of file is brought to its current version; `isOwnNumber` null: the contracts file. */
+export interface RawFormat {
+  readonly migrations: MigrationTable;
+  readonly target: number;
+  readonly isOwnNumber: IsOwnNumber | null;
+}
+
+export interface FileFormat<Model> extends RawFormat {
+  readonly parseModel: (input: unknown) => ParseResult<Model>;
 }
