@@ -9,7 +9,6 @@ const FILTER_FIELD = '[data-focus="filter"]';
 const FOCUSABLE_FIELD =
   'input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="combobox"], [role="textbox"]';
 
-/** Esc не уводит из поля ввода, открытого выпадающего списка и диалога (FR-24, S-03.5, S-19.2). */
 export function escapeBelongsElsewhere(event: KeyboardEvent): boolean {
   if (event.defaultPrevented) {
     return true;
@@ -24,7 +23,6 @@ export function escapeBelongsElsewhere(event: KeyboardEvent): boolean {
   return document.querySelector('[role="dialog"], [role="listbox"]') !== null;
 }
 
-/** Куда вернуть фокус с кнопки объявления в списке: на возвращённую строку, если она видна, иначе на первую (G-12). */
 export function backTarget(
   shown: readonly ContractListRow[],
   restores?: EdgeContractRef,
@@ -42,7 +40,6 @@ function queryOne(root: HTMLElement, selector: string): HTMLElement | null {
   return root.querySelector<HTMLElement>(selector);
 }
 
-/** What takes the focus when the list has no row for it. */
 function emptyListTarget(root: HTMLElement): HTMLElement | null {
   return queryOne(root, FILTER_FIELD) ?? queryOne(root, '[data-focus="empty"]');
 }
@@ -50,7 +47,7 @@ function emptyListTarget(root: HTMLElement): HTMLElement | null {
 export function findTarget(root: HTMLElement, target: FocusTarget): HTMLElement | null {
   const rows = rowsOf(root);
 
-  // Строку скрыл фильтр: фокус в его поле, на чужой строке Delete удалил бы чужой контракт (SSD-800).
+  // A filtered out row sends focus to the filter: on another row Delete would remove the wrong one.
   if (target.k === FOCUS_TARGET.row) {
     const wanted = rows.find((row) => row.dataset['rowKey'] === target.key);
 
@@ -65,7 +62,7 @@ export function findTarget(root: HTMLElement, target: FocusTarget): HTMLElement 
     return queryOne(root, '[data-row-key]') ?? emptyListTarget(root);
   }
 
-  // у контракта незнакомой формы правки и поля нет: заголовок (SSD-808, G-10)
+  // A contract of an unknown form has no edit mode and no field: the heading takes the focus.
   if (target.k === FOCUS_TARGET.field) {
     return queryOne(root, '[data-focus="field"]') ?? queryOne(root, '[data-focus="detail"]');
   }
@@ -73,10 +70,7 @@ export function findTarget(root: HTMLElement, target: FocusTarget): HTMLElement 
   return queryOne(root, `[data-focus="${target.k}"]`);
 }
 
-/**
- * Сколько видимых строк стоит перед строкой по всему списку: на это место встаёт фокус после её удаления, в том
- * числе когда фильтр скрыл её саму (SSD-800; SSD-808, G-17).
- */
+/** Counted over all rows, so that it holds when the filter has hidden this row itself. */
 export function placeAmong(
   all: readonly ContractListRow[],
   shown: readonly ContractListRow[],

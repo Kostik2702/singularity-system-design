@@ -30,7 +30,6 @@ function sameEnd(left: EdgeEndInfo, right: EdgeEndInfo): boolean {
   return left.id === right.id && left.name === right.name && left.type === right.type;
 }
 
-/** The same length and, place by place, the same item. */
 function isSameList<Item>(
   left: readonly Item[],
   right: readonly Item[],
@@ -104,7 +103,6 @@ function sameQueue(left: SliceQueue | null, right: SliceQueue | null): boolean {
   return left.id === right.id && left.name === right.name && sameGroups(left.groups, right.groups);
 }
 
-/** Связи выборки с концами и записями; связь, которой в схеме уже нет, пропускается. */
 function sliceEdgesOf(
   graph: SchemaGraph,
   doc: ContractsFile | null,
@@ -133,7 +131,6 @@ function sliceEdgesOf(
   });
 }
 
-/** Очередь выборки: у цепочки названа в ней, у связи это конец-очередь. */
 function queueIdOf(selection: ContractSelection, edges: readonly SliceEdge[]): string | null {
   if (selection.kind === CONTRACT_ENTRY_KIND.chain) {
     return selection.queueId;
@@ -182,10 +179,8 @@ function hasSameSources(
   return cache.nodes === schema.nodes && cache.edges === schema.edges && cache.phase === phase;
 }
 
-/**
- * `getSnapshot` для `useSyncExternalStore`: тот же объект, пока не изменились концы, тип, записи
- * выборки и группы очереди (по образцу `createInspectorSnapshot`). Правка листа и флаги стора среза не трогают.
- */
+/** `getSnapshot` has to return the same object until the slice really changes:
+ *  a diagram edit that leaves the slice alone, or a store flag, must not redraw the view. */
 export function createContractsSliceSnapshot(
   store: EditorStore,
   selection: ContractSelection,
@@ -209,7 +204,7 @@ export function createContractsSliceSnapshot(
   };
 }
 
-/** Срез выборки; выборка ключуется строкой, чтобы новая копия того же значения не пересоздавала снимок. */
+/** Keyed by a string, so that a new copy of the same selection keeps the snapshot. */
 export function useContractsSlice(
   store: EditorStore,
   selection: ContractSelection,
@@ -227,7 +222,6 @@ export function usePhaseKind(store: EditorStore): ContractsPhaseKind {
   return useSyncExternalStore(store.subscribe, () => store.getState().contracts.kind);
 }
 
-/** Причина блокировки (объект стора, пока фаза blocked), иначе null. */
 export function useBlock(store: EditorStore): ContractsBlock | null {
   return useSyncExternalStore(store.subscribe, () => {
     const phase = store.getState().contracts;

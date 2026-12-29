@@ -9,10 +9,7 @@ import { RadioCard } from '@/ui/components/radio-card';
 
 const NEW = 'new';
 
-/**
- * «Добавить сообщение» на связи очереди (FR-72): новое или одно из сообщений очереди, описанных на других её связях.
- * Показываются имя и канал; участников и связей нет (S-12.9).
- */
+/** Participants and connections are left out on purpose: only the name and channel are shown. */
 export function PickDialog({ groups, queueName, t, onConfirm, onClose }: PickDialogProps) {
   const [choice, setChoice] = useState<string>(NEW);
 
@@ -60,7 +57,6 @@ export function PickDialog({ groups, queueName, t, onConfirm, onClose }: PickDia
   );
 }
 
-/** A message without a channel gets a card without a second line. */
 function groupOption({ key }: QueueMessageGroup, index: number): RadioCardOption {
   const option: RadioCardOption = { value: String(index), title: key.name };
 

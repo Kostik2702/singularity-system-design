@@ -12,7 +12,7 @@ import { Icon } from '@/ui/components/icon';
 import { IconButton } from '@/ui/components/icon-button';
 import { Tag } from '@/ui/components/tag';
 
-// only a contract with its own id in the file can be copied and removed
+// Copy and delete find the record by its id, so a contract without its own id offers neither.
 function copyAndDeleteOf(edit: ContractEditBar, t: Translate): ReactNode {
   if (!edit.hasId) {
     return null;
@@ -28,7 +28,6 @@ function copyAndDeleteOf(edit: ContractEditBar, t: Translate): ReactNode {
   );
 }
 
-/** Действия правки справа в ряду: на списке «Добавить», на детали - действия открытой строки. */
 function editActions(
   level: ContractsLevel,
   edit: ContractEditBar | undefined,

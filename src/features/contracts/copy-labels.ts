@@ -11,10 +11,8 @@ import type {
 import type { Translate } from '@/common/types/features/contracts/translate';
 import { DETAIL_ITEM_KIND } from '@/common/constants/features/detail-item-kind';
 
-/**
- * Подписи кнопок копирования примеров в порядке показа: «<подпись>[, <код исхода>]». Совпавшие на карточке
- * (в том числе с сырым JSON, ключ `raw`) получают порядковый номер « (1)», « (2)» в порядке показа, пропуская уже занятые итоговые имена; уникальные не меняются.
- */
+/** Copy buttons with the same name get " (1)", " (2)" in the order shown,
+ *  so that a screen reader tells them apart. */
 export function copyLabels(
   sections: readonly DetailSection[],
   raw: string | null,
@@ -32,7 +30,7 @@ export function copyLabels(
     }
   }
 
-  // Подписи нормализуются как в accname (trim + схлопывание пробелов): иначе «Ack» и «Ack » дали бы одно имя у читалки.
+  // Normalised as accessible names are, or "Ack" and "Ack " would sound the same.
   for (const entry of entries) {
     entry.label = entry.label.trim().replace(/\s+/g, ' ');
   }
@@ -44,7 +42,6 @@ function isExample(item: DetailItem): item is DetailExampleItem {
   return item.kind === DETAIL_ITEM_KIND.example;
 }
 
-/** Примеры одной части раздела: сама часть или примеры внутри исхода, с его кодом. */
 function exampleEntries(item: DetailItem, t: Translate): DetailCopyEntry[] {
   if (isExample(item)) {
     return [{ key: item, label: t(item.caption) }];
@@ -103,7 +100,7 @@ function numberRepeated(entries: readonly DetailCopyEntry[]): DetailCopyLabels {
 }
 
 function takeNumberedLabel({ taken, next }: DetailCopyNumbering, repeated: string): string {
-  // Номер пропускает занятые итоговые имена: буквальная подпись «Ack (1)» не должна совпасть с номерным «Ack (1)».
+  // Skip names already taken: a literal caption "Ack (1)" must not meet a numbered "Ack (1)".
   let number = next.get(repeated) ?? 1;
 
   while (taken.has(`${repeated} (${number})`)) {

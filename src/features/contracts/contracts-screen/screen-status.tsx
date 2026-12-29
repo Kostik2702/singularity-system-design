@@ -4,7 +4,6 @@ import type { ContractsStatusInput } from '@/common/types/features/contracts/con
 import { HISTORY_STEP } from '@/common/constants/editor/history-step';
 import { StatusLine } from '@/features/contracts/status-line';
 
-/** The announcement for the status bar of the frame; `null` - there is none. */
 export function statusOf(input: ContractsStatusInput): ReactNode {
   const { announcer, store, onStep, onFocusLost } = input;
   const { announcement, dismiss } = announcer;
@@ -18,7 +17,7 @@ export function statusOf(input: ContractsStatusInput): ReactNode {
     const { undoScope } = store.getState();
     const hasRun = action.run();
 
-    // кнопка в объявлении объявляет отмену так же, как верхняя панель, и один раз (G-15)
+    // the button in the announcement announces the undo as the top bar does, and only once
     if (hasRun && undoScope !== null && 'edges' in undoScope) {
       onStep?.(HISTORY_STEP.undo, undoScope.edges);
     }

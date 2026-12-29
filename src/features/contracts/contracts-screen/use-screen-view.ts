@@ -21,7 +21,6 @@ export function listNav(selectedKey: string): ContractsNav {
   return { key: selectedKey, level: CONTRACTS_LEVEL.list, rowKey: null, editing: false };
 }
 
-/** How many rows the selection has, filtered out ones included. */
 function totalOf(listing: ContractListModel | null, detail: ContractDetailModel | null): number {
   return listing?.rows.length ?? detail?.keys.length ?? 0;
 }
@@ -41,7 +40,6 @@ function shownOf(
   };
 }
 
-/** The open contract is no longer among the records of a document that is read. */
 function isRowGone(
   level: ContractsLevel,
   phase: ContractsPhaseKind,
@@ -54,12 +52,12 @@ function isRowGone(
   return detail !== null && detail.row === undefined;
 }
 
-/** Goes to the list in the render that finds the contract gone; returns how many times that happened. */
 function useGoneReset(isGone: boolean, toList: () => void): number {
   const [goneCount, setGoneCount] = useState(0);
 
   if (isGone) {
-    // FR-27: открытый контракт исчез; сброс уровня и сигнал объявлению - в самой отрисовке, до фиксации.
+    // Reset during the render, so a detail without its contract is never committed;
+    // the count tells the effect to announce it.
     toList();
     setGoneCount((count) => count + 1);
   }
@@ -82,8 +80,8 @@ export function useScreenView({
   const typed = filterState.key === selectedKey ? filterState.text : '';
   const [nav, setNav] = useState<ContractsNav>(listNav(selectedKey));
   const current: ContractsNav = nav.key === selectedKey ? nav : listNav(selectedKey);
-  // Список строится на уровне списка, на детали - только открытая строка и порядок ключей: набор в поле большого
-  // контракта не описывает заново сотни соседей (NFR-06).
+  // The list is built only on the list level: typing in a large contract
+  // must not describe hundreds of neighbours again.
   const isAtList = current.level === CONTRACTS_LEVEL.list;
   const listing = useMemo(() => (isAtList ? buildListModel(slice) : null), [slice, isAtList]);
   const detail = useMemo(

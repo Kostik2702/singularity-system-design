@@ -14,10 +14,8 @@ export function sidesText(sides: EdgeEndNames): string {
   return `${sides.from} → ${sides.to}`;
 }
 
-/**
- * Видимый текст строки в видимом порядке: заголовок, тексты отметок (с счётчиком предупреждений), стороны, затем стрелки (подпись с ролью
- * или метки исходов с «+N»). Из тех же данных, что рисуют строку; имя кнопки начинается с него (WCAG 2.5.3).
- */
+/** The accessible name of the row has to start with its visible text (WCAG 2.5.3),
+ *  so this follows the screen order and is built from the data that draws the row. */
 export function rowVisibleParts(row: ContractListRow, edge: SliceEdge, t: Translate): string[] {
   const parts = [rowTitle(row, t)];
 
@@ -50,10 +48,6 @@ export function rowVisibleParts(row: ContractListRow, edge: SliceEdge, t: Transl
   return parts.filter((part) => part !== '');
 }
 
-/**
- * Доступное имя строки (FR-121): видимый текст подряд, затем пояснения, которых на экране нет:
- * полные списки ответов и ошибок и длинные подписи отметок.
- */
 export function rowAccessibleName(row: ContractListRow, edge: SliceEdge, t: Translate): string {
   const { description } = row;
   const parts = rowVisibleParts(row, edge, t);

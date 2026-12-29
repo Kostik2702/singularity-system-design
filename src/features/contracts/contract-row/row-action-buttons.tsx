@@ -15,7 +15,7 @@ export function RowActionButtons({ actions, titleId, t }: RowActionButtonsProps)
         className="rotate-180"
         aria-label={t('moveUp')}
         aria-describedby={titleId}
-        // не `disabled`: кнопка строки, дошедшей до края, оставляет фокус на себе (SSD-808, G-5)
+        // Not `disabled`: the button of a row that reached the end keeps the focus.
         aria-disabled={actions.onUp === undefined || undefined}
         onClick={actions.onUp}
       />

@@ -11,7 +11,8 @@ import { DOM_EVENT } from '@/common/constants/shared/dom-event';
 import { boxOf, rowsOf, visibleArea } from './list-places';
 import { findTarget } from './targets';
 
-// Ключ «связь#место» (`rowKeyOf`): до «#» нет «/», иначе это «связь/id», где «#» - часть id.
+// A `rowKeyOf` key by place, "edge#index", has no "/" before "#".
+// In "edge/id" a "#" is part of the id.
 const BY_PLACE = /^[^/]*#\d+$/;
 const SETTLE_FRAMES = 10;
 const STILL_FRAMES = 3;
@@ -22,7 +23,7 @@ const BY_HAND = [
   DOM_EVENT.keydown,
 ] as const;
 
-/** The element on screen that stands for a remembered row. */
+/** A removed row does not count: a second record with the same id may take over its key. */
 function rowNowOf(
   [key, , order]: ContractListPlace,
   { rows, shown, target }: ReturnedRows,
@@ -32,6 +33,7 @@ function rowNowOf(
       return undefined;
     }
 
+    // Keys by place shift after a removal, so such a row is found by its order.
     if (BY_PLACE.test(key)) {
       return order === target.at ? undefined : rows[order - Number(order > target.at)];
     }
@@ -40,7 +42,6 @@ function rowNowOf(
   return shown.get(key);
 }
 
-/** The first remembered row that is still in the list. */
 function findHeldRow(
   root: HTMLElement,
   places: ContractListPlaces | null,
@@ -60,7 +61,6 @@ function findHeldRow(
   return undefined;
 }
 
-/** Puts the held row back where it stood, then shows the focused element. */
 function applyScroll({ root, focused, held, isPartEnough }: ReturnScroll): void {
   if (held === undefined) {
     root.scrollTop = 0;
@@ -86,7 +86,6 @@ function applyScroll({ root, focused, held, isPartEnough }: ReturnScroll): void 
   }
 }
 
-/** One more correction, counted: how many there were and how many of them moved nothing. */
 function correctScroll(scroll: ReturnScroll): void {
   const was = scroll.root.scrollTop;
 
@@ -99,7 +98,8 @@ function canSettleMore({ frames, still }: ReturnScroll): boolean {
   return frames < SETTLE_FRAMES && still < STILL_FRAMES;
 }
 
-/** Corrects the scroll now and on the next frames, until it rests or the reader takes over. */
+/** Rows get their real height only after the scroll, and WebKit does not anchor it,
+ *  so the scroll is corrected frame by frame until the reader takes over. */
 function keepPlace(scroll: ReturnScroll): () => void {
   function stop(): void {
     cancelAnimationFrame(scroll.frame);
@@ -110,7 +110,6 @@ function keepPlace(scroll: ReturnScroll): () => void {
   }
 
   function settle(): void {
-    // строка ушла из списка: держать нечего
     if (scroll.held?.element.isConnected === false) {
       stop();
 
@@ -137,13 +136,7 @@ function keepPlace(scroll: ReturnScroll): () => void {
   return stop;
 }
 
-/**
- * Возврат к списку: запомненная строка встаёт на своё место, а цель фокуса, которой не видно, сдвигает список ровно
- * настолько, чтобы стать видной. Соседние строки получают настоящую высоту уже после прокрутки, а WebKit место сам не
- * держит: поправка повторяется по кадрам, пока человек не взялся за список сам. Возвращает остановку.
- * После удаления удалённая строка (`target.key`) не в счёт: её ключ может достаться второй записи с тем же id. Ключ
- * «связь#место» сдвигается, такая строка ищется по порядку; остальные - по ключу.
- */
+/** Puts the list back as it was left; returns a stop function. See docs/code/contracts-view.md */
 export function returnToList(
   root: HTMLElement,
   places: ContractListPlaces | null,
@@ -153,8 +146,8 @@ export function returnToList(
 
   focused?.focus({ preventScroll: true });
   const held = findHeldRow(root, places, target);
-  // строке, с которой ушли, хватает и части на виду: она остаётся на своём месте
-  // на месте удалённой стоит другая строка: она нужна целиком
+  // The row just left may stay partly visible: it stays where it was.
+  // A row that took the place of a removed one has to be whole.
   const isPartEnough =
     target.k !== FOCUS_TARGET.rowAt &&
     places?.left !== undefined &&

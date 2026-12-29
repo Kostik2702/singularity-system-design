@@ -22,7 +22,7 @@ function requiredMark(isRequired: boolean | undefined, t: Translate): ReactNode 
 }
 
 export function FieldsTable({ item, t }: FieldsTableProps) {
-  // id части может повториться (файл правили руками или слили), а ключ строки - нет.
+  // A part id can repeat (a hand edit or a merge); the row key must not.
   const keys = partKeys(item.fields.map((field) => field.id));
   const rows: DataTableRow[] = item.fields.map((field, i) => {
     const name = fieldName(field.name);

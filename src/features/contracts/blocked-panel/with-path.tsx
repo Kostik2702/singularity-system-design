@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react';
 
-/** Stands for the path in a translated text: the path is put there as markup. */
+/** A translation returns a string, so this marks where the path goes in as markup. */
 export const PATH_SENTINEL = '\u0001';
 
-/** Путь в тексте - моно, переносится в любом месте и выделяется для копирования. */
 export function withPath(text: string, path: string): ReactNode {
   const parts = text.split(PATH_SENTINEL);
 

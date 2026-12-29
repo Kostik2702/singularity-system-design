@@ -6,7 +6,6 @@ import type { MessageDirection } from '@/common/types/model/contracts/contract';
 import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
 import { Tag } from '@/ui/components/tag';
 
-/** Стороны сообщения по направлению относительно стрелки связи. */
 function directionText(direction: MessageDirection, ends: EdgeEndNames): string {
   return direction === MESSAGE_DIRECTION.forward
     ? `${ends.from} → ${ends.to}`

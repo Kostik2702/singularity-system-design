@@ -35,7 +35,7 @@ export function ContractRow({ row, edge, t, onOpen, actions }: ContractRowProps)
             </span>
             <Marks marks={rowMarks(row, edge, t)} />
           </span>
-          {/* Пробел между блоками: без него axe читает видимый текст слитно («LoginPOST /login») - SSD-555; стороны - SSD-563 */}{' '}
+          {/* Without this space axe reads the text as one word ("LoginPOST /login"). */}{' '}
           {sides !== null && (
             <>
               <span className="truncate text-caption text-muted" title={sidesText(sides)}>

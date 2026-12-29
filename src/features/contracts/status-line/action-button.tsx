@@ -6,7 +6,7 @@ export function ActionButton({ action, onRun, onFocusLost }: ActionButtonProps) 
   const ref = useRef<HTMLButtonElement>(null);
   const lost = useEffectEvent(() => onFocusLost(action));
 
-  // Кнопка исчезает вместе с объявлением; фокус, стоявший на ней, иначе уходит на body (SSD-808, G-12).
+  // The button leaves with the announcement, and the focus on it would fall to `body`.
   useLayoutEffect(() => {
     const button = ref.current;
 

@@ -9,7 +9,7 @@ export function DetailHeader({ row, edge, title, contract, editing, t }: DetailH
 
   return (
     <header className="flex flex-col gap-1">
-      {/* безымянный gRPC или длинный путь в заголовке переносятся, а не растягивают вид */}
+      {/* an unnamed gRPC or a long path wraps in the heading instead of stretching the view */}
       <h2
         data-focus="detail"
         tabIndex={-1}

@@ -11,7 +11,6 @@ import { CONTRACTS_READ_FAILURE } from '@/common/constants/editor/contracts-read
 import { DOC_PART } from '@/common/constants/model/doc-part';
 import { PATH_SENTINEL } from './with-path';
 
-/** Переведённая причина повреждения; без причины - undefined. Корень файла - текст без скобок. */
 function corruptReasonText(
   reason: ContractsCorruptReason | undefined,
   t: Translate,
@@ -37,7 +36,7 @@ function addConflictTexts(
   texts.params['owner'] = ownerName ?? block.ownerId;
 
   if (block.clash === DOC_PART.contracts && block.ownerFile !== undefined) {
-    // общий файл контрактов: свои тексты, в них имя файла схемы-двойника без папки
+    // Two schemas claim one contracts file: the texts then name the other schema's file.
     texts.params['file'] = block.ownerFile.split('/').pop();
     texts.key = 'blocked.conflict.textContracts';
     texts.titleKey = 'blocked.conflict.titleContracts';
@@ -45,7 +44,7 @@ function addConflictTexts(
 }
 
 function addForeignTexts(texts: BlockedTexts, ownerName: string | undefined): void {
-  // id человеку ничего не говорит, а название в project.json может быть и пустым
+  // An id tells the reader nothing, and the name in `project.json` may be empty.
   const owner = ownerName?.trim();
 
   if (owner) {

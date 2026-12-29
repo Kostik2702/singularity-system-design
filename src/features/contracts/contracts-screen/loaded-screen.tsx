@@ -30,7 +30,8 @@ export function LoadedScreen(props: ContractsScreenFullProps): ReactNode {
   const slice = useContractsSlice(store, selection);
   const phase = usePhaseKind(store);
   const block = useBlock(store);
-  // SSD-872: the record of the project names the open schema, as in the top bar; a rename leaves the document as it was
+  // The project record names the open schema, as in the top bar:
+  // a rename does not change the document.
   const documentName = useSchemaName(store);
   const schemaName = schemaNameOf?.(store.getState().schema.id) ?? documentName;
   const announcer = useAnnouncer();

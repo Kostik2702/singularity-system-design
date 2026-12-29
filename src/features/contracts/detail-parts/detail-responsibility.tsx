@@ -1,7 +1,6 @@
 import type { DetailResponsibilityProps } from '@/common/types/features/contracts/contract-detail';
 import { isFilled } from './is-filled';
 
-/** Ответственность сторон в режиме чтения; пока не описана ни одна, раздела нет. */
 export function DetailResponsibility({ edge, contract, editing, t }: DetailResponsibilityProps) {
   const responsibility = contract?.responsibility;
   const sides = [

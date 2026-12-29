@@ -8,15 +8,14 @@ import { projectErrorText } from '@/features/app-context';
 import { Notice } from '@/ui/components/notice';
 import { PATH_SENTINEL, withPath } from './with-path';
 
-/** Тексты ошибок проекта лежат в основном пространстве, а не в `contracts`. */
+/** Project error texts live in the main namespace, not in `contracts`. */
 function mainT(t: Translate): TFunction {
   return ((key: string, options?: Record<string, unknown>) =>
     t(key, { ...options, ns: I18N_NAMESPACE.translation })) as unknown as TFunction;
 }
 
-/** The refusal in the words of the project errors, its path still to be put in as markup. */
 function refusalText(refusal: ProjectError, t: Translate): string {
-  // пропажу схемы и один стёртый файл листа здесь называют одними словами (G-29)
+  // A lost schema and one erased sheet file are worded the same here.
   const shown: ProjectError = { ...refusal, path: PATH_SENTINEL };
 
   if (refusal.schemaLost) {
@@ -28,7 +27,6 @@ function refusalText(refusal: ProjectError, t: Translate): string {
   return projectErrorText(mainT(t), shown, phase);
 }
 
-/** Why "Start over" did not come about: the reason of a refusal, or the folder to check. */
 export function StartFailure({ refusal, path, t }: StartFailureProps) {
   const reason = refusal ?? null;
 

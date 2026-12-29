@@ -38,7 +38,6 @@ function openNew(screen: ContractsScreenContext, edgeId: string, contractId: str
   });
 }
 
-/** "Add": a new contract, or on a queue the choice of a message first. */
 export function addNew(screen: ContractsScreenContext): void {
   const { canEdit, slice, edit, view } = screen;
   const [first] = slice.edges;
@@ -77,14 +76,13 @@ export function addMessage(screen: ContractsScreenContext, source: EdgeContractR
   }
 }
 
-/** Removes the record; returns where the focus goes, `null` - the record stayed. */
-// Одно правило для списка и детали (SSD-800, SSD-808): место, а не ключ соседа, - у повтора id ключ меняется.
+// The target is a place, not the neighbour's key: with a repeated id keys change on removal.
 function removeRecord(
   { t, slice, edit, view }: ContractsScreenContext,
   row: ContractListRow,
   all: ContractListModel,
 ): ContractRowPlaceFocusTarget | null {
-  // `typed`, а не `filter`: при одной строке фильтр не действует, но и место тогда одно
+  // `typed`, not `filter`: with one row the filter is off, but then there is only one place.
   const at = placeAmong(all.rows, applyFilter(all, view.typed, t('untitled')).rows, row.key);
   const isRemoved = edit.remove(edgeOfRow(slice.edges, row), row.contractId);
 
@@ -131,8 +129,8 @@ export function removeOpen(screen: ContractsScreenContext): void {
     return;
   }
 
-  // В список сразу, а не по исчезновению строки: при повторе id её ключ переходит ко второй записи (FR-2).
-  focus.shouldSkipListRef.current = true; // вход в список не затирает «Контракт удалён»
+  // Go to the list now, not when the row vanishes: a repeated id passes its key to the next record.
+  focus.shouldSkipListRef.current = true; // or the list entry talks over "Contract removed"
   focus.requestFocus({ ...target, returns: true });
   view.setNav(listNav(view.selectedKey));
 }
@@ -145,8 +143,8 @@ export function duplicateRow(screen: ContractsScreenContext, row: ContractListRo
     return;
   }
 
-  // FR-126: деталь копии открывается в режиме правки и из строки списка, и из детали (в том числе из чтения);
-  // копия контракта незнакомой формы правки не имеет.
+  // A copy opens in edit mode, from the list and from the detail alike.
+  // A contract of an unknown form has no edit mode, and neither has its copy.
   openContract(
     screen,
     {
@@ -159,9 +157,9 @@ export function duplicateRow(screen: ContractsScreenContext, row: ContractListRo
   );
 }
 
-/** Where the neighbour of a moved row lies among the records of the connection. */
 function recordPlaceOf(edge: SliceEdge, neighbour: ContractListRow): number | undefined {
-  // Сосед без id (SSD-659) и повтор id (SSD-674) по contractId запись не находят (повтор нашёл бы первую): их позиция - index.
+  // `contractId` does not find a neighbour without an id, and finds the first record
+  // for a repeated one: its position is `index`.
   if (!isAddressable(neighbour)) {
     return neighbour.index;
   }
@@ -196,7 +194,7 @@ export function rowActionsOf(
 ): ContractRowActions | undefined {
   const { row, group } = place;
 
-  // Без собственного id (SSD-649, SSD-654) команды не находят запись: строка не предлагает никаких действий.
+  // Without its own id the commands cannot find the record, so the row offers no actions.
   if (!isAddressable(row)) {
     return undefined;
   }

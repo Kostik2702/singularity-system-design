@@ -2,22 +2,18 @@ import { flushSync } from 'react-dom';
 
 const CONTROL = 'input, textarea, select, [role="combobox"]';
 
-/** Части одного списка формы по месту: строки блока полей или карточки, без вложенных списков. */
 function partsIn(list: Element): NodeListOf<Element> {
   return list.querySelectorAll(
     list.hasAttribute('data-block') ? 'tbody > tr' : ':scope > [role="group"]',
   );
 }
 
-/**
- * Удаляет часть и ставит фокус в первое поле той, что встала на её место, иначе предыдущей, иначе на кнопку
- * добавления этого списка (SSD-808, G-4). Следующая часть ищется по месту: id частей повторяются (SSD-802).
- */
+/** The next part is found by its place, not by id: part ids can repeat. */
 export function removeAndFocus(button: Element, place: number, remove: () => void): void {
   const list = button.closest('[data-block], [data-parts]');
   const before = list === null ? 0 : partsIn(list).length;
 
-  // DOM после команды нужен сразу: фокус ставится один раз, в этом же нажатии
+  // The DOM must be updated now: the focus is set once, within this same event.
   flushSync(remove);
 
   if (list === null) {
@@ -27,7 +23,7 @@ export function removeAndFocus(button: Element, place: number, remove: () => voi
   const left = partsIn(list);
 
   if (left.length >= before) {
-    // команда отказала: фокус остаётся
+    // The command refused to remove: the focus stays.
     return;
   }
 

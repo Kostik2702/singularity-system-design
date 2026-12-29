@@ -11,7 +11,6 @@ import { LaneNames } from './lane-names';
 import { ListConflicts } from './list-conflicts';
 import { handleListKeyDown } from './list-keys';
 
-/** Only the groups of a queue are named, and not the one of the other messages. */
 function groupLabelOf(
   kind: ContractListProps['model']['kind'],
   { key }: ContractListGroup,
@@ -22,7 +21,6 @@ function groupLabelOf(
   return isNamed ? t(`group.${key}`) : null;
 }
 
-/** Список выборки (ux.md §2.1, вариант B): счётчик, имена сторон, группы очереди, пустые состояния. */
 export function ContractList(props: ContractListProps) {
   const { model, edges, first, queueName, t, onOpen, onOpenEdge, edit } = props;
   const count = model.rows.length;

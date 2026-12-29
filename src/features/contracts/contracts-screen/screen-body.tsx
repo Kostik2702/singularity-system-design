@@ -19,7 +19,6 @@ import { openRow } from './navigation';
 import { addNew, removeRow, rowActionsOf } from './row-actions';
 import { retryRead, startOver } from './use-retry';
 
-/** The name of the schema that owns the contracts file, when the block is about another schema. */
 function ownerNameOf(
   block: ContractsBlock,
   schemaNameOf: ContractsScreenProps['schemaNameOf'],
@@ -85,7 +84,6 @@ function listViewOf(
   );
 }
 
-/** What stands under the row of actions: the panel of a block, the placeholder, a contract or the list. */
 export function bodyOf(input: ContractsBodyInput): ReactNode {
   const { screen, retryContext } = input;
   const { phase } = screen;

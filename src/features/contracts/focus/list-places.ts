@@ -9,12 +9,12 @@ export function rowsOf(root: HTMLElement): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>('[data-row-key]')];
 }
 
-// Пункт списка, а не кнопка в нём: его размер известен и без отрисовки содержимого (`content-visibility`).
+// The list item, not its button: its size is known while `content-visibility` skips the content.
 export function boxOf(element: HTMLElement): DOMRect {
   return (element.closest('li') ?? element).getBoundingClientRect();
 }
 
-/** Видимая часть области прокрутки: ниже липкой строки действий, выше нижнего края. */
+/** The sticky row of actions covers the top of the scroll area. */
 export function visibleArea(root: HTMLElement) {
   const { top } = root.getBoundingClientRect();
   const bar = root.querySelector('[data-actions]')?.getBoundingClientRect().bottom ?? top;

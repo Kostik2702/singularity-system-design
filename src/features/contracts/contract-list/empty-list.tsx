@@ -10,7 +10,6 @@ import { ChainConflicts } from './chain-conflicts';
 import { EdgeButtons } from './edge-buttons';
 import { Empty } from './empty-state';
 
-/** In edit mode "Add" stands in the empty list itself. */
 function AddFirstButton({ edit }: AddFirstButtonProps) {
   if (edit === undefined) {
     return null;
@@ -24,7 +23,6 @@ function AddFirstButton({ edit }: AddFirstButtonProps) {
   );
 }
 
-/** The list with nothing in it: of a chain without shared messages, or of one connection. */
 export function emptyListOf({ model, edges, first, t, onOpenEdge, edit }: ContractListProps) {
   if (model.kind === CONTRACT_LIST_KIND.chain) {
     const buttons = { model, edges, t, onOpenEdge };

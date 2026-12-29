@@ -11,9 +11,9 @@ export function sequenceSteps(row: ContractListRow, t: Translate): SequenceStep[
     from: step.from,
     to: step.to,
     dashed: step.dashed,
-    // подсказка у обрезанной подписи (FR-17): полный текст, у стрелки исходов - все метки
+    // A caption can be cut off: the tooltip holds it in full, or all the tags of an outcome arrow.
     title: step.tags.length > 0 ? step.tags.map((tag) => tag.text).join(', ') : stepLabel(step, t),
-    // Пробел между шагами: без него подписи слипаются («publishesreads», «/login200») - SSD-556
+    // Without the space the captions of the steps run together ("publishesreads", "/login200").
     label: (
       <Fragment>
         {i > 0 ? ' ' : null}

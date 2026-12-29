@@ -12,13 +12,12 @@ import { FOCUS_TARGET } from '@/common/constants/features/focus-target';
 import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
 import { ProjectOpError } from '@/features/app-context';
 
-/** Refusals of "Start over" that are shown in their own words. */
 const TOLD_REFUSALS: readonly string[] = [
   PROJECT_ERROR.manifestUnreadable,
   PROJECT_ERROR.projectMismatch,
 ];
 
-/** The read is blocked again since "Retry": by the same reason or by another one. */
+/** Each refusal is a new object, so identity tells it from the one "Retry" started from. */
 export function isBlockedAnew(
   retryFrom: ContractsRetryOrigin,
   phase: ContractsPhaseKind,
@@ -90,8 +89,8 @@ export async function startOver({
   try {
     done = await onStartOver(retry.setStartRefusal);
   } catch (error) {
-    // project.json is unreadable or of another project: the refusal's own text instead of "check the folder"
-    // (SSD-715, SSD-799)
+    // `project.json` is unreadable or of another project:
+    // show the refusal itself, not "check the folder".
     const refusal = toldRefusalOf(error);
 
     if (refusal === null) {

@@ -1,10 +1,8 @@
 import type { Translate } from '@/common/types/features/contracts/translate';
 import { useTranslation, CONTRACTS_NS } from '@/i18n';
 
-/**
- * Перевод пространства `contracts`. Ключи таблиц (разделы формы, роли) строятся из данных, поэтому тип
- * ключа свободный; полноту проверяет тест `keys-used.test.ts` по исходникам и по файлам языков.
- */
+/** Some keys are built from data (sections, roles), so the key type is open.
+ *  `keys-used.test.ts` checks that no key is missing. */
 export function useT(): Translate {
   const { t } = useTranslation(CONTRACTS_NS, { useSuspense: false });
 

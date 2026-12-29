@@ -21,7 +21,6 @@ import {
 } from '@/features/contracts/focus';
 import { useLostFocus } from '@/features/contracts/status-line';
 
-/** Куда встаёт фокус, когда вид открылся. */
 function initialFocus(phase: ContractsPhaseKind): FocusTarget {
   if (phase === CONTRACTS_PHASE.ready) {
     return { k: FOCUS_TARGET.first };
@@ -37,7 +36,6 @@ function initialFocus(phase: ContractsPhaseKind): FocusTarget {
 export function useViewFocus(phase: ContractsPhaseKind): ContractsViewFocus {
   const rootRef = useRef<HTMLDivElement>(null);
   const [focusRequest, requestFocus] = useState<FocusTarget>(initialFocus(phase));
-  // FR-24: где стоял список выборки перед уходом в деталь
   const placesRef = useRef<ContractSelectionPlaces | null>(null);
   const shouldSkipListRef = useRef(false);
 
@@ -70,7 +68,6 @@ export function useEscapeBack(back: () => void): void {
   }, []);
 }
 
-/** The reader has not moved the focus from where the view put it. */
 function isFocusUntouched(): boolean {
   const active = document.activeElement;
 
@@ -81,7 +78,7 @@ function isFocusUntouched(): boolean {
   return active instanceof HTMLElement && active.dataset['focus'] === FOCUS_TARGET.back;
 }
 
-// Фаза сменилась: фокус по FR-119 и ux.md §2.5, если человек его не сдвинул (или идёт «Повторить»).
+// A new phase moves the focus only if the reader has not moved it, or if "Retry" caused it.
 export function usePhaseFocus(
   phase: ContractsPhaseKind,
   retryFrom: ContractsRetryOrigin | null,
@@ -115,7 +112,7 @@ export function usePhaseFocus(
   }, [phase, retryFrom]);
 }
 
-// Запрос живёт одну отрисовку: цель, которая появится позже, увела бы фокус у печатающего (SSD-800).
+// A request lives for one render: a target that appears later would steal focus from typing.
 export function useRequestedFocus(focus: ContractsViewFocus, selectedKey: string): void {
   const { rootRef, placesRef, focusRequest } = focus;
   const runRequest = useEffectEvent(() => {
@@ -127,14 +124,13 @@ export function useRequestedFocus(focus: ContractsViewFocus, selectedKey: string
 
     const places = placesRef.current;
 
-    // место другой выборки не переносится
     return returnToList(root, places?.key === selectedKey ? places : null, focusRequest);
   });
 
   useEffect(() => runRequest(), [focusRequest]);
 }
 
-// FR-6: объявление исчезло вместе с кнопкой, на которой стоял фокус (SSD-808, G-12)
+// The announcement is gone together with the button that had the focus.
 export function useAnnouncementFocus({
   view,
   focus,

@@ -22,7 +22,6 @@ import {
   rowKeyOf,
 } from './records';
 
-/** Сообщение цепочки: три дорожки и две пунктирные стрелки через очередь, подпись и роль «публикует» на первой, «читает» на второй. */
 export function chainRow(
   slice: ContractsSlice,
   item: ChainItem,
@@ -62,7 +61,7 @@ export function chainRow(
   };
 }
 
-/** Место записи публикатора на его связи; у копии с `index` - повтор id: её запись называет только место. */
+// A copy has `index` only for a repeated id: then nothing but the place names its record.
 function publisherPlace(reads: readonly ContractRead[], publisher: QueueCopy): number {
   return (
     publisher.index ??
@@ -70,11 +69,10 @@ function publisherPlace(reads: readonly ContractRead[], publisher: QueueCopy): n
   );
 }
 
-/** Описание строки и подпись её стрелки. */
 function publisherText(read: ContractRead, edgeType: string, item: ChainItem): PublisherText {
   const description = describeContract(read, edgeType);
 
-  // Повтор id не читается по форме: имя и канал строки - у самого сообщения (SSD-820, G-5).
+  // A repeated id is not read by its form: the name and the channel come from the message itself.
   if (!isDuplicateIdRead(read)) {
     return { description, label: description.flow?.request.label ?? description.signature };
   }
@@ -89,7 +87,7 @@ function publisherText(read: ContractRead, edgeType: string, item: ChainItem): P
   return { description: { ...description, title: description.title ?? label }, label };
 }
 
-/** Две стрелки через очередь; дорожки считаются от конца первой связи выборки. */
+/** Lane 0 is the participant of the first connection: a publisher on the other one points back. */
 function chainSteps(label: string, isOnFirst: boolean): ContractRowStep[] {
   const [start, queue, end] = isOnFirst ? ([0, 1, 2] as const) : ([2, 1, 0] as const);
 

@@ -11,7 +11,6 @@ import { stepCaptions } from '@/features/contracts/detail-model';
 import { Lane } from './lane';
 import { sequenceStep } from './sequence-step';
 
-/** Схема контракта: стрелки по сторонам; контракт, у которого схемы нет, показан как JSON. */
 export function DetailScheme({
   row,
   lanes,

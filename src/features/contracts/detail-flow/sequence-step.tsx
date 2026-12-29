@@ -30,7 +30,6 @@ export function sequenceStep(
   };
 }
 
-/** У потока подпись говорит, чьи это сообщения; у остальных стрелок - что в них идёт. */
 function stepCaption(
   step: ContractRowStep,
   captions: StepCaptions | null,
@@ -46,7 +45,6 @@ function stepCaption(
   return captionText(captionOf(captions, isRequest, isForward), t);
 }
 
-/** Текст подписи под стрелкой: обёртка из перевода или сам текст; без подписи - `undefined`. */
 function captionText(caption: StepCaption | null | undefined, t: Translate): string | undefined {
   if (caption === null || caption === undefined) {
     return undefined;
@@ -59,7 +57,6 @@ function captionText(caption: StepCaption | null | undefined, t: Translate): str
   return t(caption.key, { fields: caption.text });
 }
 
-/** Подпись стрелки: у запроса своя, у исхода - по направлению относительно стрелки связи. */
 function captionOf(captions: StepCaptions | null, isRequest: boolean, isForward: boolean) {
   if (isRequest) {
     return captions?.request;

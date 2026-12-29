@@ -26,7 +26,6 @@ import { edgeRow } from './row-parts';
 export { contractIdOf, hasOwnId, isDuplicateIdRead, readEdge, rowKeyOf };
 export { MAX_TAGS, flowSteps, isAddressable, rowSides, trimTags } from './row-parts';
 
-/** Участник цепочки - конец связи, который не очередь. */
 export function participantOf(edge: SliceEdge, queueId: string): EdgeEndInfo {
   return edge.from.id === queueId ? edge.to : edge.from;
 }
@@ -37,9 +36,9 @@ const GROUPS: readonly ContractGroupKey[] = [
   QUEUE_GROUP.other,
 ];
 
-/** Записи связи с ролью очереди, без описаний: чтение берётся из кэша записей, так что обход всей связи дёшев. */
+/** No descriptions here: reads come from the cache, so walking the whole connection stays cheap. */
 function edgeEntries(slice: ContractsSlice, first: SliceEdge): EdgeContractRecord[] {
-  // `place` - только у повтора id, как `index` копии: его id называет более раннюю запись.
+  // `place` is set only for a repeated id, as `index` of a copy: an id names the earlier record.
   const roleOf = (contractId: string, place: number | undefined): QueueRole | null => {
     const copy = slice.queue?.groups
       ?.flatMap((group) => group.copies)
@@ -51,7 +50,6 @@ function edgeEntries(slice: ContractsSlice, first: SliceEdge): EdgeContractRecor
     return copy?.role ?? null;
   };
 
-  // Связь с очередью говорит роль направлением записи, остальные - копией записи в срезе очереди.
   const entryRole = (read: ContractRead, contractId: string, index: number): QueueRole | null => {
     if (first.queueEnd !== null && read.known && read.contract.form === EDGE_TYPE.async) {
       return queueRole(read.contract.direction, first.queueEnd);
@@ -72,7 +70,6 @@ function edgeEntries(slice: ContractsSlice, first: SliceEdge): EdgeContractRecor
   });
 }
 
-/** Строки выборки в порядке показа; `null`, пока контракты не в памяти или связи схемы уже нет. */
 export function buildListModel(slice: ContractsSlice): ContractListModel | null {
   const first = slice.edges[0];
 
@@ -137,10 +134,8 @@ export function buildListModel(slice: ContractsSlice): ContractListModel | null 
   };
 }
 
-/**
- * Модель детали: одна строка и порядок ключей. Список из описаний всех записей на детали не строится - на каждое
- * нажатие в большом контракте это стоило бы описания сотен соседей (NFR-06). Цепочка только читается и список строит.
- */
+/** Only the open row is described: each key press in a large contract would otherwise
+ *  describe hundreds. A chain is read only, so it may build the whole list. */
 export function buildDetailModel(
   slice: ContractsSlice,
   rowKey: string,
@@ -182,7 +177,6 @@ export function buildDetailModel(
   };
 }
 
-/** FR-129: строки, в заголовке или подписи которых есть текст (без учёта регистра); порядок и группы прежние. */
 export function filterModel(
   model: ContractListModel,
   text: string,

@@ -2,7 +2,6 @@ import type { ContractListEditing } from '@/common/types/features/contracts/cont
 import type { ContractListModel } from '@/common/types/features/contracts/rows';
 import { KEYBOARD_KEY } from '@/common/constants/shared/keyboard-key';
 
-/** ↑ / ↓ на строке переходят к соседней строке (FR-118, Should). */
 function moveFocus(event: React.KeyboardEvent<HTMLElement>): void {
   if (event.key !== KEYBOARD_KEY.arrowUp && event.key !== KEYBOARD_KEY.arrowDown) {
     return;
@@ -29,7 +28,6 @@ function isDeleteKey({ key }: React.KeyboardEvent<HTMLElement>): boolean {
   return key === KEYBOARD_KEY.delete || key === KEYBOARD_KEY.backspace;
 }
 
-/** The keys of the list: the arrows walk the rows, Delete removes the row the focus is on. */
 export function handleListKeyDown(
   event: React.KeyboardEvent<HTMLElement>,
   model: ContractListModel,
@@ -55,7 +53,7 @@ export function handleListKeyDown(
 
   event.preventDefault();
 
-  // Зажатая клавиша удалила бы и следующие строки: фокус после удаления уже на соседе (SSD-800).
+  // A held key would delete the next rows too: the focus is already on the neighbour.
   if (!event.repeat) {
     edit.onDeleteRow(row);
   }

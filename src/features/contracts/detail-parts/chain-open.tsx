@@ -1,7 +1,6 @@
 import type { ChainOpenProps } from '@/common/types/features/contracts/contract-detail';
 import { Button } from '@/ui/components/button';
 
-/** Переходы цепочки «Открыть на связи …». */
 export function ChainOpen({ actions, t }: ChainOpenProps) {
   if (actions === undefined) {
     return null;

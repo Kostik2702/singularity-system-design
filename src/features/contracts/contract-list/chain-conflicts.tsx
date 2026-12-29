@@ -2,7 +2,6 @@ import type { ChainConflictsProps } from '@/common/types/features/contracts/cont
 import { Notice } from '@/ui/components/notice';
 import { EdgeButtons } from './edge-buttons';
 
-/** FR-81: жёлтая строка о расхождении - под списком цепочки и под пояснением пустой. */
 export function ChainConflicts({ count, ...buttons }: ChainConflictsProps) {
   return (
     <Notice view="inline" tone="warning">

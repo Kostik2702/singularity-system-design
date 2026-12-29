@@ -4,7 +4,6 @@ import { I18N_NAMESPACE } from '@/common/constants/i18n/i18n-namespace';
 import { Button } from '@/ui/components/button';
 import { Dialog, DialogClose } from '@/ui/components/dialog';
 
-/** "Start over" with its question; nothing when the reason of the block does not allow it. */
 export function StartOverDialog({
   kind,
   isOpen,

@@ -55,12 +55,11 @@ function pickerOf(screen: ContractsScreenContext): ReactNode {
   );
 }
 
-/** The scrolled area of the view with its panel. */
 export function contentOf({ screen, body }: ContractsContentInput): ReactNode {
   const { t, slice, phase, view, focus } = screen;
 
   return (
-    // relative: скрытые подписи sr-only отсчитываются от этой области, иначе они прокручивают всю страницу.
+    // `relative`: hidden `sr-only` labels are placed from this area, or they scroll the whole page.
     <div
       ref={focus.rootRef}
       className="relative min-h-0 flex-1 overflow-auto scroll-pt-12 bg-canvas p-5"

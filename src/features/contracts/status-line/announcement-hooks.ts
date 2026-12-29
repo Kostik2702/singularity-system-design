@@ -6,7 +6,7 @@ import type {
   HistoryStepNotice,
 } from '@/common/types/features/contracts/announcer';
 
-/** FR-5: отмена и повтор вида контрактов - только диктору; новый `id` - новый шаг. */
+/** Undo and redo are for screen readers only; a new `id` makes the same text a new step. */
 export function useStepsHeard(
   said: HistoryStepNotice | null | undefined,
   announceQuietly: Announcer['announceQuietly'],
@@ -23,10 +23,8 @@ export function useStepsHeard(
   }, [said, announceQuietly]);
 }
 
-/**
- * FR-1: «Отменить» видно, пока названный шаг последний. Подписка читает две отметки стора и без перемены ничего не
- * перерисовывает; убранное объявление не оживает, когда повтор вернёт те же отметки.
- */
+/** "Undo" shows only while the named step is the last one; a dismissed announcement does not
+ *  come back with a redo. Subscribes by hand, so that nothing redraws before that. */
 export function useStandingAction(
   store: EditorStore,
   action: AnnouncementAction | undefined,
@@ -51,10 +49,8 @@ export function useStandingAction(
   }, [store, action, dismiss]);
 }
 
-/**
- * Фокус, исчезнувший вместе с кнопкой объявления: кнопка сообщает о себе, `refocus` выполняется после той же
- * фиксации, когда список уже показывает итог действия.
- */
+/** The button reports the lost focus, and `refocus` runs after that same commit,
+ *  when the list already shows the result of the action. */
 export function useLostFocus(
   refocus: (lost: AnnouncementAction) => void,
 ): (lost: AnnouncementAction) => void {

@@ -15,7 +15,6 @@ function edgeLabel(edge: SliceEdge): string {
   return `${edge.from.name} ${edgeArrow(edge.type)} ${edge.to.name} · ${getEdgeType(edge.type).label}`;
 }
 
-/** The connection of the selection, or both participants of a chain and its queue. */
 function selectionLabelOf(slice: ContractsSlice, first: SliceEdge, t: Translate): string {
   const second = slice.edges[1];
   const { queue, selection } = slice;
@@ -31,7 +30,6 @@ function selectionLabelOf(slice: ContractsSlice, first: SliceEdge, t: Translate)
   });
 }
 
-/** The path in the top bar: the schema, the connection and the open contract. */
 export function trailOf(screen: ContractsScreenContext, schemaName: string): TrailItem[] {
   const { t, slice, view, onExit } = screen;
   const trail: TrailItem[] = [{ label: schemaName, onActivate: onExit }];

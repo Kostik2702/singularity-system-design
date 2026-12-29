@@ -10,7 +10,6 @@ import { CONTRACTS_LEVEL } from '@/common/constants/features/contracts-level';
 import { listPlaces } from '@/features/contracts/focus';
 import { listNav } from './use-screen-view';
 
-// FR-3: любой вход в правку просит первое обязательное поле, чтение - заголовок
 export function openContract(
   { edit, view, focus }: ContractsScreenContext,
   next: ContractsNav,
@@ -18,7 +17,7 @@ export function openContract(
 ): void {
   const { rootRef, placesRef, requestFocus } = focus;
 
-  // переходы внутри детали место списка не меняют
+  // Only leaving the list records its place: moves inside the detail must not overwrite it.
   if (view.level === CONTRACTS_LEVEL.list && rootRef.current !== null) {
     placesRef.current = { key: view.selectedKey, ...listPlaces(rootRef.current, from) };
   }
@@ -48,7 +47,6 @@ export function backToList({ edit, view, focus }: ContractsScreenContext): void 
   view.setNav(listNav(view.selectedKey));
 }
 
-/** One level up: from a contract to the list, from the list to the schema. */
 export function goBack(screen: ContractsScreenContext): void {
   if (screen.view.level === CONTRACTS_LEVEL.detail) {
     backToList(screen);
@@ -61,7 +59,6 @@ export function goBack(screen: ContractsScreenContext): void {
   onExit();
 }
 
-/** The place of the open row among the rows of the selection; -1 when no row is open. */
 export function openIndexOf({ detail, row }: ContractsScreenView): number {
   return detail !== null && row !== undefined ? detail.keys.indexOf(row.key) : -1;
 }

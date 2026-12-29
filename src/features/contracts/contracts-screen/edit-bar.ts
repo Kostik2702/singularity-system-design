@@ -6,7 +6,6 @@ import { hasOwnId } from '@/features/contracts/rows';
 import { toggleEditing } from './navigation';
 import { addNew, duplicateRow, removeOpen } from './row-actions';
 
-/** The edit actions of the row of actions; `undefined` - the view is read only. */
 export function editBarOf(screen: ContractsScreenContext): ContractEditBar | undefined {
   const { canEdit, addLabel, view } = screen;
   const { row, total, current } = view;

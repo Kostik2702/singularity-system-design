@@ -5,13 +5,13 @@ import { useHeldEnterGuard } from '@/features/contracts/held-enter';
 import { LoadedScreen } from './loaded-screen';
 import { useNamespace } from './use-namespace';
 
-/** Вид контрактов (7.6): ленивая точка входа; строки читаются после загрузки пространства `contracts`. */
 export function ContractsScreen(props: ContractsScreenFullProps): ReactElement {
   const isReady = useNamespace();
 
   useHeldEnterGuard();
 
-  // Без текста: ключ `contracts.loading` лежит в ещё не загруженном пространстве, а первые 150 мс место пустое (ux.md:208).
+  // No text: `contracts.loading` is in the namespace that is not loaded yet,
+  // and the place stays empty for the first `PLACEHOLDER_DELAY_MS` anyway.
   if (!isReady) {
     return (
       <>

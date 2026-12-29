@@ -17,7 +17,7 @@ import { selectionKey } from '@/features/contracts/slice';
 import { openContract } from './navigation';
 import { edgeOfRow } from './row-actions';
 
-/** Ключ строки на той связи, как у `rowKeyOf`: повтор id различается местом. */
+/** Must match `rowKeyOf`: a repeated id is told apart by its place. */
 function rowKeyOnEdge(row: ContractListRow, edgeId: string): string {
   if (edgeId === row.edgeId) {
     return row.key;
@@ -41,7 +41,6 @@ function lanesOf(screen: ContractsScreenContext, row: ContractListRow, edge: Sli
   return row.lanes.map((end, i) => ({ end, role: roles[i] ?? CONTRACT_ROLE.participant }));
 }
 
-/** "Open on connection" of one connection of a chain. */
 function chainOpenActionOf(
   screen: ContractsScreenContext,
   { row, queue }: ChainRow,
@@ -79,7 +78,6 @@ function chainOpenActionsOf(screen: ContractsScreenContext, row: ContractListRow
   return edges.map((edge) => chainOpenActionOf(screen, { row, queue }, edge));
 }
 
-/** The fields of the open contract in edit mode; `undefined` - the detail is read. */
 function editorOf(
   { t, edit, view, canEdit }: ContractsScreenContext,
   row: ContractListRow,

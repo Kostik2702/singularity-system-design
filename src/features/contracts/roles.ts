@@ -4,7 +4,6 @@ import { EDGE_END } from '@/common/constants/model/edge-end';
 
 const GENERIC_ROLES = [CONTRACT_ROLE.initiator, CONTRACT_ROLE.provider] as const;
 
-/** Роли концов связи по её типу (FR-11): ключи `role.*` пространства `contracts`. */
 const ROLES: Readonly<Record<string, readonly [string, string]>> = {
   http: [CONTRACT_ROLE.initiator, CONTRACT_ROLE.provider],
   grpc: [CONTRACT_ROLE.initiator, CONTRACT_ROLE.provider],

@@ -7,7 +7,7 @@ import { participantOf } from '@/features/contracts/rows';
 import { Link } from './link';
 import { NodeCard } from './node-card';
 
-/** Шапка сторон (ux.md §1.1 п. 3): строится из схемы, без файла контрактов (К-10); цепочка - три карточки. */
+/** Built from the schema alone, so it stands in every phase, before the contracts file is read. */
 export function SidesHeader({ edges, queue, t }: SidesHeaderProps) {
   const first = edges[0];
 

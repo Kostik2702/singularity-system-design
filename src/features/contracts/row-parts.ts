@@ -16,15 +16,14 @@ import { FLOW_STEP_KEY } from '@/common/constants/features/flow-step-key';
 import { describeContract } from '@/model/contracts/forms';
 import { duplicatesOf, hasOwnId, isDuplicateIdRead } from './records';
 
-/** ux.md §2.1: больше 6 меток в одной стрелке - первые 6 и «+N». */
 export const MAX_TAGS = 6;
 
-/** Команды по `contractId` (удаление, дублирование, перемещение) находят запись строки: у повтора id (SSD-674) и у строки без id - нет, они нашли бы первую запись с тем же id. */
+/** Commands by `contractId` hit the first such record: a repeated or missing id gets none. */
 export function isAddressable(row: ContractListRow): boolean {
   return !row.duplicateId && hasOwnId(row.read);
 }
 
-/** Стрелки строки по `flow`: запрос и до двух стрелок исходов; без `switch` по формам (К-03). */
+/** Built from `flow` alone, so that the view needs no `switch` over contract forms. */
 export function flowSteps(flow: ContractFlow | null): ContractRowStep[] {
   if (flow === null) {
     return [];
@@ -64,10 +63,9 @@ export function flowSteps(flow: ContractFlow | null): ContractRowStep[] {
   return steps;
 }
 
-/** Формы, у которых строка показывает «откуда → куда» текстом (S-09.1, S-09.2); у HTTP и gRPC стороны очевидны из схемы. */
+/** In HTTP and gRPC the arrows already show the sides; these forms need them written out. */
 const SIDES_FORMS: ReadonlySet<ContractFormKey> = new Set([EDGE_TYPE.async, EDGE_TYPE.websocket]);
 
-/** Стороны запроса по направлению стрелки: «Orders → Payments»; `null` - у формы сторон нет, строка цепочки или имя узла пусто. */
 export function rowSides(row: ContractListRow): EdgeEndNames | null {
   const step = row.steps[0];
 

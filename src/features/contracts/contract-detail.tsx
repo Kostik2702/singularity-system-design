@@ -7,7 +7,6 @@ import { detailSections } from './detail-model';
 import { ChainOpen, DetailHeader, DetailResponsibility, DetailWarnings } from './detail-parts';
 import { SectionView } from './detail-sections';
 
-/** Деталь в режиме чтения (ux.md §2.2, вариант A): схема, ответственность, разделы формы; пустого не показывает (FR-23). */
 export function ContractDetail({ row, edge, lanes, onOpenOnEdge, editor, t }: ContractDetailProps) {
   const editing = editor !== undefined;
   const title = rowTitle(row, t);

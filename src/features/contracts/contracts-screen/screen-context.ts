@@ -7,7 +7,7 @@ import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
 import { CONTRACT_LIST_KIND } from '@/common/constants/features/contract-list-kind';
 import { filterModel } from '@/features/contracts/rows';
 
-/** Список под набранным фильтром; один и для отрисовки, и для выбора строки после удаления. */
+/** Drawing the list and picking the focus after a removal must filter alike. */
 export function applyFilter(
   model: ContractListModel,
   filter: string | null,
@@ -23,7 +23,8 @@ export function screenContextOf(input: ContractsScreenContextInput): ContractsSc
   const isEdgeSelected = slice.selection.kind === CONTRACT_LIST_KIND.edge;
   const canEdit = phase === CONTRACTS_PHASE.ready && view.isLoaded && isEdgeSelected;
   const queueEnd = slice.edges[0]?.queueEnd ?? null;
-  // null - поля фильтра нет, и фильтр не действует: снять его было бы нечем. Текст остаётся в состоянии (SSD-800).
+  // null: there is no filter field, so no filter applies, as nothing could clear it.
+  // The text stays in the state.
   const filter = canEdit && view.total > 1 ? view.typed : null;
 
   return {

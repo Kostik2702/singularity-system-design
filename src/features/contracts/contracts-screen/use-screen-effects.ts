@@ -24,13 +24,13 @@ function useDeletedNotice(
 ): void {
   const { goneCount } = view;
   const { rootRef, shouldSkipListRef } = focus;
-  // FR-27: контракт исчез не кнопкой детали: «Контракт удалён» вместо объявления списка.
-  // an effect event: a change of the language is not another deletion (SSD-900)
+  // Gone without the detail's button: say the contract was removed instead of announcing the list.
+  // An effect event: a change of the language is not another deletion.
   const announceDeletion = useEffectEvent(() => {
     shouldSkipListRef.current = true;
     announce(t('announce.deleted'));
 
-    // исчезновение - не возврат: список с начала
+    // Vanishing is not a return: the list starts from the top.
     if (rootRef.current !== null) {
       rootRef.current.scrollTop = 0;
     }
@@ -55,7 +55,7 @@ function entryTextOf({ row, kind, total }: ContractsScreenView, t: Translate): s
   });
 }
 
-// Номер последнего объявления на момент входа: всё, что объявлено позже, вход не затирает (SSD-808, G-22).
+// `said` is the last announcement before this entry: the entry must not talk over a newer one.
 function useEntryNotice(
   { t, view, focus }: ContractsScreenContext,
   phase: ContractsPhaseKind,
@@ -92,7 +92,6 @@ function useEntryNotice(
   }, [entry]);
 }
 
-// «Повторить» кончилось той же или другой причиной (ux.md §2.5).
 function useBlockedAgainNotice({
   phase,
   block,
@@ -134,7 +133,7 @@ export function useScreenEffects({
   const { t, phase, view, focus } = screen;
 
   useEscapeBack(() => goBack(screen));
-  // раньше следующего эффекта: «Контракт удалён» заменяет «Отменено» того же шага (SSD-808, G-13)
+  // Before the next effect: "Contract removed" has to replace "Undone" of the same step.
   useStepsHeard(said, announceQuietly);
   useDeletedNotice(screen, announce);
   useEntryNotice(screen, phase, announcer);

@@ -60,7 +60,7 @@ function address(label: string, value: string | undefined): DetailItem[] {
     : [];
 }
 
-/** An error is marked by `status` in gRPC and by `code` elsewhere; the other key is not read (FR-95). */
+/** An error is marked by `status` in gRPC and by `code` elsewhere; the other key is not read. */
 function codes(
   contract: ContractOfForm<
     | typeof EDGE_TYPE.grpc
@@ -195,7 +195,6 @@ const BUILDERS: DetailBuilders = {
 
 const MAX_NAMES = 6;
 
-/** Имена полей блока для подписи: первые 6 и «+N». */
 function namesOf(list: readonly ContractField[] | undefined): string {
   const names = (list ?? []).map((f) => f.name.trim()).filter((n) => n !== '');
   const shown = names.slice(0, MAX_NAMES).join(', ');
@@ -209,7 +208,6 @@ function plain(text: string): StepCaption | null {
 
 const NONE: StepCaptions = { request: null, forward: null, backward: null };
 
-/** The `when` notes of the replies that go one way. */
 function replyCaption(
   replies: readonly WsReply[] | undefined,
   direction: MessageDirection,
@@ -222,7 +220,6 @@ function replyCaption(
   return plain(notes.map((note) => note.trim()).join('; '));
 }
 
-/** Подписи под стрелками по форме: таблица, как `BUILDERS`; формы без подписей - `NONE`. */
 const CAPTIONS: StepCaptionBuilders = {
   http: (c) => ({ ...NONE, request: plain(namesOf(c.body)) }),
   grpc: () => NONE,
@@ -246,14 +243,12 @@ export function stepCaptions(contract: Contract): StepCaptions {
   return build(contract);
 }
 
-/** Разделы детали контракта: пустые части не попадают в модель (FR-23). */
 export function detailSections(contract: Contract): DetailSection[] {
   const build = BUILDERS[contract.form] as (c: Contract) => DetailSection[];
 
   return build(contract);
 }
 
-/** Вложенное имя `customer.id` / `items[].sku`: глубина и родительская часть (FR-38). */
 export function fieldName(name: string): FieldNameParts {
   const at = name.lastIndexOf('.');
   const depth = name.split('.').length - 1;
@@ -272,9 +267,9 @@ const WARN_KEYS: Readonly<Record<string, string>> = {
   field_no_name: 'warn.unnamedField',
 };
 
-/** Текст предупреждения модели: тот же, что под полем в правке (ux.md §2.4); неизвестный код - как есть. */
+/** The same words as under the field in edit mode; an unknown code is shown as it is. */
 export function warningText(w: ContractWarning, t: Translate): string {
-  // Повтор кода у ответов HTTP подписан «Код», у ошибок gRPC - «Статус»: текст по пути предупреждения.
+  // A repeated code is "Code" in HTTP responses and "Status" in gRPC errors: the path tells which.
   const base =
     w.code === CONTRACT_WARNING.duplicateStatus && w.path[0] === 'responses'
       ? 'warn.duplicateCode'
@@ -291,7 +286,7 @@ export function warningText(w: ContractWarning, t: Translate): string {
     : t(base, w.params);
 }
 
-/** Тексты предупреждений контракта для строки и детали: проверки формы и повтор сообщения (FR-61); `queue_conflict` не входит (ux.md §2.4). */
+/** `queue_conflict` is not among these texts. */
 export function rowWarningTexts(row: ContractListRow, t: Translate): string[] {
   const texts = row.description.warnings.map((w) => warningText(w, t));
 

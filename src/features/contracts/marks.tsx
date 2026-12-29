@@ -12,7 +12,7 @@ function warningMark(key: string, text: string): ContractMarkText {
   return { key, text, a11y: text, tone: 'warning', icon: 'warning' };
 }
 
-/** Отметки контракта (FR-15, FR-16, FR-91, FR-95): текст, а не только цвет. */
+/** Marks are words, not only colour, so they reach those who do not see the colour. */
 export function marksOf(row: ContractListRow, edge: SliceEdge, t: Translate): ContractMarkText[] {
   const { flags } = row.description;
   const out: ContractMarkText[] = [];
@@ -51,7 +51,6 @@ export function marksOf(row: ContractListRow, edge: SliceEdge, t: Translate): Co
   return out;
 }
 
-/** Отметки строки списка: отметки контракта и счётчик предупреждений (ux.md §2.4; тексты - в детали). */
 export function rowMarks(row: ContractListRow, edge: SliceEdge, t: Translate): ContractMarkText[] {
   const out = marksOf(row, edge, t);
   const count = row.description.warnings.length + (row.duplicateMessage ? 1 : 0);
@@ -67,7 +66,7 @@ export const Marks = memo(function Marks({ marks }: MarksProps) {
   return (
     <>
       {marks.map((mark) => (
-        // Пробел перед отметкой: без него видимый текст слипается с заголовком («Пустойunknown form»), SSD-556
+        // Without the space the visible text runs into the title ("Emptyunknown form").
         <Fragment key={mark.key}>
           {' '}
           <span

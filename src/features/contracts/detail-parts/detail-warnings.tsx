@@ -2,7 +2,7 @@ import type { DetailWarningsProps } from '@/common/types/features/contracts/cont
 import { Notice } from '@/ui/components/notice';
 import { rowWarningTexts } from '@/features/contracts/detail-model';
 
-/** Предупреждения строки; в правке они стоят под своими полями. */
+/** While editing, each warning stands under its own field instead. */
 export function DetailWarnings({ row, editing, t }: DetailWarningsProps) {
   const texts = rowWarningTexts(row, t);
 
