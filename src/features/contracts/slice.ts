@@ -1,55 +1,24 @@
 import { useMemo, useSyncExternalStore } from 'react';
-import type { ContractsBlock, EditorStore } from '../../editor';
-import {
-  contractsOf,
-  queueEndOf,
-  queueMessages,
-  type ContractSelection,
-  type EdgeEndKey,
-  type QueueMessageGroup,
-  type SchemaGraph,
-} from '../../model/contracts';
-
-export interface EndInfo {
-  id: string;
-  name: string;
-  type: string;
-}
-
-export interface SliceEdge {
-  id: string;
-  type: string;
-  name: string;
-  from: EndInfo;
-  to: EndInfo;
-  queueEnd: EdgeEndKey | null;
-  /** Записи связи из документа контрактов; `null`, пока документ не в фазе ready. */
-  contracts: readonly unknown[] | null;
-}
-
-/**
- * Срез выборки, который вид читает из стора (архитектура 2.2, 7.6): концы и тип связи - в любой фазе,
- * контракты и группы очереди - только при ready, иначе null (4.3, К-10). `graph` - узлы и связи схемы
- * (ссылки на массивы стора, не копии): по ним модель находит очередь и участников цепочки.
- */
-export interface ContractsSlice {
-  selection: ContractSelection;
-  edges: readonly SliceEdge[];
-  queue: { id: string; name: string; groups: readonly QueueMessageGroup[] | null } | null;
-  graph: SchemaGraph;
-}
-
-export type PhaseKind = 'unloaded' | 'loading' | 'ready' | 'blocked';
+import type { ContractsBlock, EditorStore } from '../../common/types/editor/store';
+import type {
+  EdgeEndInfo,
+  ContractsSlice,
+  SliceEdge,
+  ContractsPhaseKind,
+} from '../../common/types/features/contracts/slice';
+import type { QueueMessageGroup } from '../../common/types/model/contracts/queue';
+import type { ContractSelection, SchemaGraph } from '../../common/types/model/contracts/selection';
+import { contractsOf, queueEndOf, queueMessages } from '../../model/contracts';
 
 export const selectionKey = (selection: ContractSelection): string => JSON.stringify(selection);
 
-function endOf(graph: SchemaGraph, id: string): EndInfo {
+function endOf(graph: SchemaGraph, id: string): EdgeEndInfo {
   const node = graph.nodes.find((n) => n.id === id);
 
   return { id, name: node?.name ?? '', type: node?.type ?? '' };
 }
 
-function sameEnd(a: EndInfo, b: EndInfo): boolean {
+function sameEnd(a: EdgeEndInfo, b: EdgeEndInfo): boolean {
   return a.id === b.id && a.name === b.name && a.type === b.type;
 }
 
@@ -197,7 +166,7 @@ export function useContractsSlice(
   return useSyncExternalStore(store.subscribe, getSnapshot);
 }
 
-export function usePhaseKind(store: EditorStore): PhaseKind {
+export function usePhaseKind(store: EditorStore): ContractsPhaseKind {
   return useSyncExternalStore(store.subscribe, () => store.getState().contracts.kind);
 }
 

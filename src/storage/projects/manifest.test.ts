@@ -1,6 +1,6 @@
 // SSD-860: the root of project.json is that of the disk; only updatedAt and the schema list are the operation's.
 import { describe, expect, it } from 'vitest';
-import type { ProjectFile } from '../../model';
+import type { ProjectFile } from '../../common/types/model/schema/project-file';
 import { MemoryStorage } from '../adapters/memory/memory-storage';
 import { fileByOwnId } from './contracts-sweep';
 import { mergeDiskEntries, writeManifest } from './manifest';

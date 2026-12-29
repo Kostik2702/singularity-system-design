@@ -4,7 +4,8 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { StorageAdapter } from '../../../src/storage/adapter';
+import type { StorageAdapter } from '../../../src/common/types/storage/adapter';
+import type { Project } from '../../../src/common/types/storage/project';
 import {
   createProject,
   createSchema,
@@ -14,7 +15,6 @@ import {
   saveContracts,
   setAsideContracts,
 } from '../../../src/storage/projects';
-import type { Project } from '../../../src/storage/projects';
 import { ScriptedStorage } from '../../../src/storage/testing/scripted-storage';
 import { createBackend, type Backend } from '../support';
 import { mustFold } from './fs-folds';

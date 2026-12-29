@@ -4,7 +4,11 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { EditorStore } from '../../../src/editor';
+import type { EditorStore } from '../../../src/common/types/editor/store';
+import type { Contract } from '../../../src/common/types/model/contracts/contract';
+import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
+import type { ContractSelection } from '../../../src/common/types/model/contracts/selection';
+import type { SchemaEdge } from '../../../src/common/types/model/schema/schema';
 import { createContractsMarkdown } from '../../../src/export/contracts';
 import { ContractsScreen } from '../../../src/features/contracts/contracts-screen';
 import { flushContractDrafts } from '../../../src/features/contracts/draft-flush';
@@ -21,7 +25,6 @@ import { ensureContractsNamespace, initI18n } from '../../../src/i18n';
 import en from '../../../src/i18n/locales/contracts/en.json';
 import ru from '../../../src/i18n/locales/contracts/ru.json';
 import uk from '../../../src/i18n/locales/contracts/uk.json';
-import type { Contract, ContractSelection, ContractsFile, SchemaEdge } from '../../../src/model';
 import { usageCount } from '../../../src/model/contracts';
 
 type Raw = Record<string, unknown>;

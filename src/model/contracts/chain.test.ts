@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { SchemaEdge, SchemaNode } from '../schema/format';
+import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import type { ContractSelection, SchemaGraph } from '../../common/types/model/contracts/selection';
+import type { SchemaEdge, SchemaNode } from '../../common/types/model/schema/schema';
 import { chainMessages } from './chain';
-import { emptyContractsFile, type ContractsFile } from './file';
-import type { ContractSelection, SchemaGraph } from './selection';
+import { emptyContractsFile } from './file';
 
 const node = (id: string, type: string): SchemaNode => ({ id, type, name: id });
 const edge = (id: string, from: string, to: string): SchemaEdge => ({

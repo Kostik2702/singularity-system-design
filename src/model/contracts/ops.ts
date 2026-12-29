@@ -1,8 +1,23 @@
 import { current, isDraft, type Draft } from 'immer';
+import type { Contract } from '../../common/types/model/contracts/contract';
+import type {
+  ContractPath,
+  ContractPartAddress,
+} from '../../common/types/model/contracts/contract-path';
+import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import type {
+  ParentLink,
+  ContractsDraft,
+  FoundPart,
+  PathWalk,
+  PartListTarget,
+} from '../../common/types/model/contracts/operations';
+import type { QueueCopy, QueueRole } from '../../common/types/model/contracts/queue';
+import type { SchemaGraph } from '../../common/types/model/contracts/selection';
+import type { SchemaEdge } from '../../common/types/model/schema/schema';
+import type { RawRecord } from '../../common/types/shared/raw-record';
 import { isReservedId } from '../ids';
 import { ModelError } from '../ops/errors';
-import type { SchemaEdge } from '../schema/format';
-import type { ContractsFile } from './file';
 import {
   directionFor,
   isNamed,
@@ -14,14 +29,9 @@ import {
   queueMembers,
   sameContent,
   sharedContent,
-  type QueueCopy,
-  type QueueRole,
 } from './queue';
 import { CONTRACT_FORM_KEYS } from './keys';
-import type { PartAddress } from './part-step';
 import { requirementOf } from './required';
-import type { SchemaGraph } from './selection';
-import type { Contract } from './types';
 
 // Every operation is an Immer recipe body over the draft of the contracts document: `produce(doc, (d) => op(d, graph, args))`.
 // The schema (`graph`) is read only. All checks run before the first write, so a ModelError leaves the draft
@@ -33,17 +43,6 @@ import type { Contract } from './types';
 // its id or, for a repeat of an id (part-step.ts), by its place, and the other copies get the change at the same
 // position of the list.
 
-/** Шаг пути: имя ключа, индекс или часть по id. */
-export type ContractPath = readonly (string | number | { id: string })[];
-
-type Raw = Record<string, unknown>;
-type Doc = Draft<ContractsFile>;
-type Container = Raw | unknown[];
-interface Link {
-  container: Container;
-  key: string | number;
-}
-
 const FORBIDDEN_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
 
 const plain = <T>(value: T): T => (isDraft(value) ? (current(value as Draft<T>) as T) : value);
@@ -51,7 +50,7 @@ const plain = <T>(value: T): T => (isDraft(value) ? (current(value as Draft<T>) 
 const clone = <T>(value: T): T =>
   typeof value === 'object' && value !== null ? structuredClone(plain(value)) : value;
 
-const write = (link: Link, value: unknown): void => {
+const write = (link: ParentLink, value: unknown): void => {
   (link.container as Record<string | number, unknown>)[link.key] = value;
 };
 
@@ -69,17 +68,10 @@ function assertEdge(graph: SchemaGraph, edgeId: string): SchemaEdge {
   return edge;
 }
 
-const listOf = (doc: Doc, edgeId: string): unknown[] | undefined =>
+const listOf = (doc: ContractsDraft, edgeId: string): unknown[] | undefined =>
   Object.hasOwn(doc.edges, edgeId) ? (doc.edges[edgeId] as unknown[]) : undefined;
 
-interface Found {
-  list: unknown[];
-  index: number;
-  raw: Raw;
-  link: Link;
-}
-
-function findContract(doc: Doc, edgeId: string, contractId: string): Found {
+function findContract(doc: ContractsDraft, edgeId: string, contractId: string): FoundPart {
   const list = listOf(doc, edgeId);
   const index = list?.findIndex((c) => isRecord(c) && c['id'] === contractId) ?? -1;
 
@@ -90,7 +82,7 @@ function findContract(doc: Doc, edgeId: string, contractId: string): Found {
     );
   }
 
-  return { list, index, raw: list[index] as Raw, link: { container: list, key: index } };
+  return { list, index, raw: list[index] as RawRecord, link: { container: list, key: index } };
 }
 
 function assertNewId(taken: readonly unknown[], id: unknown, what: string): void {
@@ -111,15 +103,12 @@ function assertIndex(to: unknown, length: number): asserts to is number {
 
 const invalidPath = (why: string): ModelError => new ModelError('invalid_path', why);
 
-type Walk =
-  { found: true; node: unknown; link: Link } | { found: false; holder: Raw; creates: string[] };
-
 /**
  * Follows `steps` from a contract. A key that does not exist yet ends the walk with the keys to create (all
  * the steps after it must be keys too). Anything that cannot be followed is `invalid_path`; a part id that is
  * not there is `part_not_found`.
  */
-function walk(root: Raw, rootLink: Link, steps: ContractPath): Walk {
+function walk(root: RawRecord, rootLink: ParentLink, steps: ContractPath): PathWalk {
   let node: unknown = root;
   let link = rootLink;
 
@@ -185,7 +174,7 @@ const partIndex = (list: readonly unknown[], partId: string): number =>
  * a group have equal lists apart from the ids, so the indexes lead to the same part in each of them. Errors are
  * the ones of `walk`: an id that is not there is `part_not_found`, an id step outside a list is `invalid_path`.
  */
-function indexPath(own: Found, path: ContractPath): (string | number)[] {
+function indexPath(own: FoundPart, path: ContractPath): (string | number)[] {
   const out: (string | number)[] = [];
 
   for (const step of path) {
@@ -216,7 +205,7 @@ function indexPath(own: Found, path: ContractPath): (string | number)[] {
 }
 
 /** The record of a copy of a group: a repeat of an id is found by its place, any other record by the id. */
-function findCopy(doc: Doc, copy: QueueCopy): Found {
+function findCopy(doc: ContractsDraft, copy: QueueCopy): FoundPart {
   if (copy.index === undefined) {
     return findContract(doc, copy.edgeId, copy.contractId);
   }
@@ -224,17 +213,17 @@ function findCopy(doc: Doc, copy: QueueCopy): Found {
   const list = listOf(doc, copy.edgeId)!;
   const index = copy.index;
 
-  return { list, index, raw: list[index] as Raw, link: { container: list, key: index } };
+  return { list, index, raw: list[index] as RawRecord, link: { container: list, key: index } };
 }
 
 /** Roots to write to: the contract itself, or every copy of its group when the key is shared content (Р-03). */
 function affectedRoots(
-  doc: Doc,
+  doc: ContractsDraft,
   graph: SchemaGraph,
   edgeId: string,
   contractId: string,
   topKey: string,
-): Found[] {
+): FoundPart[] {
   const own = findContract(doc, edgeId, contractId);
   const shared = !isOwnKey(topKey) || topKey === 'name' || topKey === 'channel';
 
@@ -267,7 +256,7 @@ export function addContract(
   graph: SchemaGraph,
   a: { edgeId: string; contract: Contract; after?: string },
 ): void {
-  const draft = file as Doc;
+  const draft = file as ContractsDraft;
 
   assertEdge(graph, a.edgeId);
   const list = listOf(draft, a.edgeId);
@@ -306,7 +295,7 @@ export function setContractValue(
   graph: SchemaGraph,
   a: { edgeId: string; contractId: string; path: ContractPath; value: unknown },
 ): void {
-  const draft = file as Doc;
+  const draft = file as ContractsDraft;
 
   assertEdge(graph, a.edgeId);
   const top = assertRootPath(a.path);
@@ -368,7 +357,7 @@ export function setContractValue(
 
       for (const k of w.creates) {
         cur[k] = {};
-        cur = cur[k] as Raw;
+        cur = cur[k] as RawRecord;
       }
 
       cur[key] = clone(value);
@@ -386,7 +375,7 @@ export function removeContract(
   graph: SchemaGraph,
   a: { edgeId: string; contractId: string },
 ): void {
-  const draft = file as Doc;
+  const draft = file as ContractsDraft;
 
   assertEdge(graph, a.edgeId);
   const { list, index } = findContract(draft, a.edgeId, a.contractId);
@@ -414,7 +403,7 @@ export function duplicateContract(
     queueNameSuffix: string;
   },
 ): void {
-  const draft = file as Doc;
+  const draft = file as ContractsDraft;
   const edge = assertEdge(graph, a.edgeId);
   const { list, index, raw } = findContract(draft, a.edgeId, a.contractId);
 
@@ -457,7 +446,7 @@ export function moveContract(
   graph: SchemaGraph,
   a: { edgeId: string; contractId: string; to: number },
 ): void {
-  const draft = file as Doc;
+  const draft = file as ContractsDraft;
 
   assertEdge(graph, a.edgeId);
   const { list, index } = findContract(draft, a.edgeId, a.contractId);
@@ -473,10 +462,7 @@ export function moveContract(
   list.splice(a.to, 0, item);
 }
 
-/** Where a part operation writes: the list at the end of the path of one contract. */
-type ListTarget = { list: unknown[] } | { holder: Raw; creates: string[] };
-
-function listTarget(r: Found, path: ContractPath): ListTarget {
+function listTarget(r: FoundPart, path: ContractPath): PartListTarget {
   const w = walk(r.raw, r.link, path);
 
   if (!w.found) {
@@ -492,10 +478,10 @@ function listTarget(r: Found, path: ContractPath): ListTarget {
 
 /** `own` is the list of the copy that is edited; `targets` are the lists of every copy of the group (own included). */
 function partRoots(
-  draft: Doc,
+  draft: ContractsDraft,
   graph: SchemaGraph,
   a: { edgeId: string; contractId: string; path: ContractPath },
-): { own: ListTarget; targets: ListTarget[] } {
+): { own: PartListTarget; targets: PartListTarget[] } {
   assertEdge(graph, a.edgeId);
   const top = assertRootPath(a.path);
   const roots = affectedRoots(draft, graph, a.edgeId, a.contractId, top);
@@ -509,7 +495,7 @@ function partRoots(
  * The position of a part in the list of the copy that is edited; the other copies of the group get the same one.
  * A string is always an id; anything else is the place of the part and has to be an item of the list.
  */
-function ownPartAt(own: ListTarget, part: PartAddress): number {
+function ownPartAt(own: PartListTarget, part: ContractPartAddress): number {
   if (typeof part !== 'string') {
     if (!('list' in own) || !Number.isInteger(part) || part < 0 || part >= own.list.length) {
       throw invalidPath(`Index ${String(part)} is not an item of the list`);
@@ -527,7 +513,7 @@ function ownPartAt(own: ListTarget, part: PartAddress): number {
   return at;
 }
 
-function listAt(t: ListTarget, at: number): unknown[] {
+function listAt(t: PartListTarget, at: number): unknown[] {
   if (!('list' in t) || at >= t.list.length) {
     throw invalidPath(`Index ${at} is not an item of the list`);
   }
@@ -541,7 +527,7 @@ export function addContractPart(
   graph: SchemaGraph,
   a: { edgeId: string; contractId: string; path: ContractPath; part: { id: string } },
 ): void {
-  const draft = file as Doc;
+  const draft = file as ContractsDraft;
   const { targets } = partRoots(draft, graph, a);
   const writes = targets.map((t) => {
     if ('list' in t) {
@@ -561,7 +547,7 @@ export function addContractPart(
 
       for (const k of t.creates.slice(0, -1)) {
         cur[k] = {};
-        cur = cur[k] as Raw;
+        cur = cur[k] as RawRecord;
       }
 
       cur[t.creates[t.creates.length - 1]!] = [clone(a.part)];
@@ -577,9 +563,9 @@ export function addContractPart(
 export function removeContractPart(
   file: ContractsFile,
   graph: SchemaGraph,
-  a: { edgeId: string; contractId: string; path: ContractPath; partId: PartAddress },
+  a: { edgeId: string; contractId: string; path: ContractPath; partId: ContractPartAddress },
 ): void {
-  const draft = file as Doc;
+  const draft = file as ContractsDraft;
   const { own, targets } = partRoots(draft, graph, a);
   const at = ownPartAt(own, a.partId);
   const writes = targets.map((t) => {
@@ -599,9 +585,15 @@ export function removeContractPart(
 export function moveContractPart(
   file: ContractsFile,
   graph: SchemaGraph,
-  a: { edgeId: string; contractId: string; path: ContractPath; partId: PartAddress; to: number },
+  a: {
+    edgeId: string;
+    contractId: string;
+    path: ContractPath;
+    partId: ContractPartAddress;
+    to: number;
+  },
 ): void {
-  const draft = file as Doc;
+  const draft = file as ContractsDraft;
   const { own, targets } = partRoots(draft, graph, a);
   const at = ownPartAt(own, a.partId);
   const writes = targets.map((t) => {
@@ -642,7 +634,7 @@ function isBlank(value: unknown): boolean {
   return isRecord(value) && Object.values(value).every(isBlank);
 }
 
-const hasNoContent = (raw: Raw): boolean => Object.values(sharedContent(raw)).every(isBlank);
+const hasNoContent = (raw: RawRecord): boolean => Object.values(sharedContent(raw)).every(isBlank);
 
 /**
  * FR-71: a message of a queue without content of its own takes the content of an existing message of the queue
@@ -657,7 +649,7 @@ export function joinQueueMessage(
   graph: SchemaGraph,
   a: { edgeId: string; contractId: string; path?: ContractPath; value?: unknown },
 ): void {
-  const draft = file as Doc;
+  const draft = file as ContractsDraft;
 
   if (a.path !== undefined) {
     setContractValue(file, graph, { ...a, path: a.path, value: a.value });
@@ -714,7 +706,7 @@ export function attachQueueMessage(
     role: QueueRole;
   },
 ): void {
-  const draft = file as Doc;
+  const draft = file as ContractsDraft;
   const edge = assertEdge(graph, a.edgeId);
   const queueEnd = queueEndOf(graph, edge);
 
@@ -739,7 +731,7 @@ export function attachQueueMessage(
   const list = listOf(draft, a.edgeId);
 
   assertNewId(list ?? [], a.newId, 'message');
-  const created: Raw = { id: a.newId, form: 'async', name: source.name };
+  const created: RawRecord = { id: a.newId, form: 'async', name: source.name };
 
   if (typeof source.raw['channel'] === 'string') {
     created['channel'] = source.raw['channel'];
@@ -786,7 +778,7 @@ function oppositeSide(key: string): string {
 }
 
 /** `from` ↔ `to` of the responsibility; a key that is not there stays not there (`{to}` becomes `{from}`). */
-function flipResponsibility(raw: Raw): void {
+function flipResponsibility(raw: RawRecord): void {
   const r = raw['responsibility'];
 
   if (!isRecord(r)) {
@@ -824,7 +816,7 @@ export function reverseEdgeContracts(
   graph: SchemaGraph,
   a: { edgeId: string },
 ): void {
-  const draft = file as Doc;
+  const draft = file as ContractsDraft;
 
   assertEdge(graph, a.edgeId);
   const list = listOf(draft, a.edgeId);

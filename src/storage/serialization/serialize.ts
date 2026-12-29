@@ -1,3 +1,8 @@
+import type { ContractFormKey } from '../../common/types/model/contracts/contract';
+import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import type { ProjectFile } from '../../common/types/model/schema/project-file';
+import type { SchemaFile } from '../../common/types/model/schema/schema';
+import type { JsonEmitter } from '../../common/types/storage/serialize';
 import {
   CONTRACTS_FILE_KEYS,
   CONTRACT_FORM_WRITE_KEYS,
@@ -11,10 +16,6 @@ import {
   PROJECT_FILE_KEYS,
   SCHEMA_FILE_KEYS,
   unmarkExactNumbers,
-  type ContractFormKey,
-  type ContractsFile,
-  type ProjectFile,
-  type SchemaFile,
 } from '../../model';
 
 // Own emitter instead of JSON.stringify over a rebuilt object: a JS object lists integer-like
@@ -22,8 +23,6 @@ import {
 // Leaves go to JSON.stringify (escaping, numbers); structure and key order are decided here.
 
 const INDENT = '  ';
-
-type Emit = (value: unknown, depth: number) => string;
 
 /** Own keys with a defined value, the same ones JSON.stringify would write. */
 const definedKeys = (obj: object): string[] =>
@@ -36,7 +35,7 @@ function emitMembers(
   keys: readonly string[],
   obj: Record<string, unknown>,
   depth: number,
-  emitValue: (key: string) => Emit,
+  emitValue: (key: string) => JsonEmitter,
 ): string {
   if (keys.length === 0) {
     return '{}';
@@ -51,7 +50,7 @@ function emitMembers(
 }
 
 /** Any JSON value; object keys by code units. Used where the format has no known keys (props, unknown fields). */
-const emitAny: Emit = (value, depth) => {
+const emitAny: JsonEmitter = (value, depth) => {
   if (Array.isArray(value)) {
     return emitArray(value, depth, emitAny);
   }
@@ -66,7 +65,7 @@ const emitAny: Emit = (value, depth) => {
   return JSON.stringify(value) ?? 'null';
 };
 
-function emitArray(items: readonly unknown[], depth: number, emitItem: Emit): string {
+function emitArray(items: readonly unknown[], depth: number, emitItem: JsonEmitter): string {
   if (items.length === 0) {
     return '[]';
   }
@@ -87,7 +86,7 @@ function emitArray(items: readonly unknown[], depth: number, emitItem: Emit): st
  * `children` overrides the emitter for specific keys; the rest use `emitAny`.
  */
 const record =
-  (known: readonly string[], children: Record<string, Emit> = {}): Emit =>
+  (known: readonly string[], children: Record<string, JsonEmitter> = {}): JsonEmitter =>
   (value, depth) => {
     // An array here is a damaged file kept as it came (contracts are checked lazily); keys "0", "1" would rewrite it.
     if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -110,7 +109,7 @@ const record =
   };
 
 const arrayOf =
-  (emitItem: Emit): Emit =>
+  (emitItem: JsonEmitter): JsonEmitter =>
   (value, depth) =>
     Array.isArray(value) ? emitArray(value, depth, emitItem) : emitAny(value, depth);
 
@@ -120,7 +119,7 @@ const arrayOf =
  * after the ordered ones by code units, so nothing is lost silently.
  */
 const keyedBy =
-  (ids: readonly string[], emitEntry: Emit): Emit =>
+  (ids: readonly string[], emitEntry: JsonEmitter): JsonEmitter =>
   (value, depth) => {
     if (typeof value !== 'object' || value === null) {
       return emitAny(value, depth);
@@ -192,7 +191,7 @@ const responsibility = record(CONTRACT_PART_KEYS.responsibility);
 const grpcPart = record(CONTRACT_PART_KEYS.grpcPart, { fields });
 const wsMessage = record(CONTRACT_PART_KEYS.wsMessage, { fields });
 
-const formEmitters: Readonly<Record<ContractFormKey, Emit>> = {
+const formEmitters: Readonly<Record<ContractFormKey, JsonEmitter>> = {
   http: record(CONTRACT_FORM_WRITE_KEYS.http, {
     responsibility,
     pathParams: fields,
@@ -235,7 +234,7 @@ const formEmitters: Readonly<Record<ContractFormKey, Emit>> = {
   }),
 };
 
-const contract: Emit = (value, depth) => {
+const contract: JsonEmitter = (value, depth) => {
   const form =
     typeof value === 'object' && value !== null && !Array.isArray(value)
       ? (value as { form?: unknown }).form
@@ -249,7 +248,7 @@ const contract: Emit = (value, depth) => {
 };
 
 /** `edges` of a contracts file: entries by edge id in code-unit order, whatever the order of the schema's edges. */
-const contractsByEdge: Emit = (value, depth) => {
+const contractsByEdge: JsonEmitter = (value, depth) => {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return emitAny(value, depth);
   }

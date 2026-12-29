@@ -5,8 +5,13 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event';
 import { StrictMode, useLayoutEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { EditorStore } from '../../../src/common/types/editor/store';
+import type { ContractsBranchProps } from '../../../src/common/types/features/editor/contracts-branch';
+import type { Contract } from '../../../src/common/types/model/contracts/contract';
+import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
+import type { ContractSelection } from '../../../src/common/types/model/contracts/selection';
 import '../../../src/editor/core/contract-commands';
-import { EditorProvider, type EditorStore } from '../../../src/editor';
+import { EditorProvider } from '../../../src/editor';
 import { AppContextProvider } from '../../../src/features/app-context';
 import { fakeAppContext } from '../../../src/features/app-context/test-support';
 import { ContractsScreen } from '../../../src/features/contracts';
@@ -17,12 +22,8 @@ import {
   node,
   rowButton,
 } from '../../../src/features/contracts/test-support';
-import {
-  ContractsBranch,
-  type ContractsBranchProps,
-} from '../../../src/features/editor/screen/contracts-branch';
+import { ContractsBranch } from '../../../src/features/editor/screen/contracts-branch';
 import { initI18n } from '../../../src/i18n';
-import type { Contract, ContractSelection, ContractsFile } from '../../../src/model';
 
 vi.mock('../../../src/features/editor/screen/export-host', () => ({ ExportHost: () => null }));
 vi.mock('../../../src/features/editor/screen/frame-alerts', () => ({ FrameAlerts: () => null }));

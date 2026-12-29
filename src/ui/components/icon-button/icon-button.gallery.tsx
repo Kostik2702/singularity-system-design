@@ -1,4 +1,4 @@
-import type { GalleryDefinition } from '../../gallery/types';
+import type { GalleryDefinition } from '../../../common/types/ui/gallery';
 import { IconButton } from './icon-button';
 
 const sizes = [30, 24] as const;

@@ -1,5 +1,6 @@
-import type { GalleryDefinition } from '../../gallery/types';
-import { Button, type ButtonVariant } from './button';
+import type { ButtonVariant } from '../../../common/types/ui/button';
+import type { GalleryDefinition } from '../../../common/types/ui/gallery';
+import { Button } from './button';
 
 const variants: ButtonVariant[] = ['primary', 'default', 'quiet', 'danger'];
 

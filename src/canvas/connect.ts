@@ -1,21 +1,20 @@
 import { SCHEMA_COMMAND } from '../common/constants/editor/schema-command';
+import type {
+  ConnectionLike,
+  DuplicateEdge,
+  ConnectDeps,
+  ConnectionEnd,
+} from '../common/types/canvas/connect';
+import type { Point } from '../common/types/canvas/point';
+import type { SchemaEdge, SchemaFile } from '../common/types/model/schema/schema';
 import { createCommandRunner } from '../editor';
-import type { SchemaEdge, SchemaFile } from '../model';
 import { ModelError } from '../model/ops';
 import { getEdgeType } from '../model/registry';
-import type { CommandDeps } from './command-deps';
-import type { Point } from './geometry';
 import { NODE_WIDTH } from './metrics';
 import { nodeHeight, takesEdges } from './node-look';
 
 /** Type of an edge the sheet creates; the type is changed later, in the properties panel. */
 const NEW_EDGE_TYPE = 'generic';
-
-/** What React Flow gives of a finished connection; the sides it was dragged between are not stored. */
-export interface ConnectionLike {
-  source: string;
-  target: string;
-}
 
 /** An edge needs two nodes of the schema (the same one twice is fine), and neither of them may be a note. */
 export function canConnect(schema: SchemaFile, connection: ConnectionLike): boolean {
@@ -24,13 +23,6 @@ export function canConnect(schema: SchemaFile, connection: ConnectionLike): bool
 
     return node !== undefined && takesEdges(node.type);
   });
-}
-
-/** What a warning about two identical edges says: the names of the two nodes and the label of the type. */
-export interface DuplicateEdge {
-  from: string;
-  to: string;
-  type: string;
 }
 
 /**
@@ -102,11 +94,6 @@ export function isConnectTarget(
   );
 }
 
-export interface ConnectDeps extends CommandDeps {
-  getSchema: () => SchemaFile;
-  newId: () => string;
-}
-
 /** A connection dragged between two points of the nodes (of one node too) is one `addEdge` of the generic type; one that cannot be an edge sends nothing, and the exact copy of an existing edge is refused with a `DuplicateEdgeError`. */
 export function handleConnect(connection: ConnectionLike, deps: ConnectDeps): void {
   const schema = deps.getSchema();
@@ -139,16 +126,6 @@ export function handleConnect(connection: ConnectionLike, deps: ConnectDeps): vo
       to: connection.target,
     },
   });
-}
-
-/** Where a connection drag ended, as far as the sheet needs it. */
-export interface ConnectionEnd {
-  /** The node the drag started at; null when React Flow reports no connection. */
-  from: string | null;
-  /** The drag ended on a connection point or inside its pull radius: `onConnect` has handled it (or refused it). */
-  onHandle: boolean;
-  /** The node under the pointer, null over the empty sheet. */
-  over: string | null;
 }
 
 /**

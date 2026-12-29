@@ -1,60 +1,25 @@
-import { MarkerType, Position, type Edge, type EdgeMarker } from '@xyflow/react';
-import { edgeWaypoints, samePoints, type SchemaEdge, type SchemaFile } from '../model';
+import { MarkerType, Position, type EdgeMarker } from '@xyflow/react';
+import type {
+  FlowEdgesConverter,
+  FlowEdgeCacheEntry,
+  SchemaFlowEdge,
+  EdgeAttributes,
+} from '../common/types/canvas/flow-edges';
+import type { Point } from '../common/types/canvas/point';
+import type { SpokenNames } from '../common/types/canvas/spoken-names';
+import type { SchemaEdge, SchemaFile } from '../common/types/model/schema/schema';
+import { edgeWaypoints, samePoints } from '../model';
 import { getEdgeType } from '../model/registry';
 import { edgeColor, edgeLabel } from './edge-style';
-import { NO_DRAG, layoutPosition, nearestSides, type Point } from './geometry';
+import { NO_DRAG, layoutPosition, nearestSides } from './geometry';
 import { EDGE_DASH, EDGE_STROKE, EDGE_STROKE_SELECTED } from './metrics';
-import { currentLanguage, spokenEdge, type SpokenNames } from './spoken-names';
+import { currentLanguage, spokenEdge } from './spoken-names';
 
 /** The orthogonal edge, right angles with rounded corners, drawn as React Flow's `smoothstep` is (flow-edge.tsx). */
 export const FLOW_EDGE_TYPE = 'smoothstep';
 
-export interface SchemaEdgeData extends Record<string, unknown> {
-  /** The type key exactly as stored in the file. */
-  typeKey: string;
-  /** What is written on the line: the edge's name, else the label of its type. */
-  label: string;
-  /** The bends of the line in the coordinates of the sheet; absent for an edge without any. */
-  waypoints?: readonly Point[];
-  /**
-   * Set while a node at an end of the line is being dragged: the line is drawn without the search round the
-   * nodes (flow-edge.tsx). Only on a line with bends. Never in the file or the history: it is made here
-   * from `dragged`, which lives in the canvas until the drag ends.
-   */
-  moving?: true;
-}
-
 /** The edge of a node to itself: it has no other node to run to, so it is its own component (self-loop-edge.tsx). */
 export const LOOP_EDGE_TYPE = 'selfLoop';
-
-export type SchemaFlowEdge = Edge<SchemaEdgeData, typeof FLOW_EDGE_TYPE | typeof LOOP_EDGE_TYPE>;
-
-/** Attributes the tests and the e2e suite find an edge by. `data-*` is not in React's SVG attribute types. */
-type EdgeAttributes = NonNullable<Edge['domAttributes']> & Record<`data-${string}`, string>;
-
-/** What the object of an edge depends on: when none of it changed, the object is reused. */
-interface EdgeEntry {
-  type: string;
-  name: string | undefined;
-  from: string;
-  to: string;
-  /** The names of the two nodes: the spoken name of the edge has them in it. */
-  endNames: readonly [string, string];
-  selected: boolean;
-  /** Where the two ends are: the sides of the line follow them. */
-  ends: readonly [number, number, number, number];
-  /** The bends the line was made with; `undefined` for none. */
-  waypoints: readonly Point[] | undefined;
-  /** Whether an end was being dragged: the line is drawn plain then. */
-  moving: boolean;
-  flow: SchemaFlowEdge;
-}
-
-export type FlowEdges = (
-  schema: SchemaFile,
-  selectedIds: ReadonlySet<string>,
-  dragged?: ReadonlyMap<string, Point>,
-) => SchemaFlowEdge[];
 
 /**
  * A converter of editor state to React Flow edges that remembers what it returned: an edge whose
@@ -67,13 +32,13 @@ export type FlowEdges = (
  * The `waypoints` of the layout are read (copied, compared by value) and never changed: an edge that
  * has some is drawn through them (flow-edge.tsx), one that has none is as before.
  */
-export function createFlowEdges(spoken: SpokenNames = currentLanguage): FlowEdges {
-  let entries = new Map<string, EdgeEntry>();
+export function createFlowEdges(spoken: SpokenNames = currentLanguage): FlowEdgesConverter {
+  let entries = new Map<string, FlowEdgeCacheEntry>();
   let previous: SchemaFlowEdge[] = [];
 
   return (schema, selectedIds, dragged = NO_DRAG) => {
     const position = (id: string) => dragged.get(id) ?? layoutPosition(schema, id);
-    const next = new Map<string, EdgeEntry>();
+    const next = new Map<string, FlowEdgeCacheEntry>();
     const names = new Map(schema.nodes.map((node) => [node.id, node.name]));
     const flows = schema.edges.map((edge) => {
       // an end the file has no node for is spoken by its id

@@ -1,7 +1,7 @@
 // SSD-790 (tester): the project of the scenarios, «Магазин» with «Заказы» (a), «Оплата» (b) and «Склад» (d), each with
 // contracts, and what gets put in place of `schemas/a.json` past the application.
+import type { StorageAdapter } from '../../../src/common/types/storage/adapter';
 import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
-import type { StorageAdapter } from '../../../src/storage/adapter';
 import { contractsOf, makeWorld, schemaOf, text } from '../stale-project/support';
 import type { Seed, World } from '../stale-project/support';
 

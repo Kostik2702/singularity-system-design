@@ -1,6 +1,7 @@
-import type { GalleryDefinition } from '../../gallery/types';
+import type { GalleryDefinition } from '../../../common/types/ui/gallery';
+import type { NoticeTone, NoticeView } from '../../../common/types/ui/notice';
 import { Button } from '../button';
-import { Notice, type NoticeTone, type NoticeView } from './notice';
+import { Notice } from './notice';
 
 const tones: { tone: NoticeTone; text: string }[] = [
   { tone: 'danger', text: 'Could not save the project. Check that the folder is writable.' },

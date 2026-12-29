@@ -1,13 +1,14 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { ContractsFrameParts } from '../../../common/types/features/contracts/contracts-screen';
+import type { ContractsBranchProps } from '../../../common/types/features/editor/contracts-branch';
 import { createEditorStore, EditorProvider } from '../../../editor';
 import { initI18n } from '../../../i18n';
 import { blankSchema } from '../../../model/fixtures';
 import { AppContextProvider } from '../../app-context';
 import { fakeAppContext } from '../../app-context/test-support';
-import type { ContractsFrameParts } from '../../contracts';
-import { ContractsBranch, type ContractsBranchProps } from './contracts-branch';
+import { ContractsBranch } from './contracts-branch';
 
 let level: ContractsFrameParts['level'] = 'list';
 let trailLength = 0;

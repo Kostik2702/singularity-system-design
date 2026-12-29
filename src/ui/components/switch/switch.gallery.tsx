@@ -1,5 +1,5 @@
+import type { GalleryDefinition } from '../../../common/types/ui/gallery';
 import { Switch } from './switch';
-import type { GalleryDefinition } from '../../gallery/types';
 
 const states = [
   { name: 'включён', checked: true },

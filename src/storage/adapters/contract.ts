@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { StorageAdapter } from '../adapter';
+import type { StorageAdapter } from '../../common/types/storage/adapter';
+import type { StorageErrorCode } from '../../common/types/storage/errors';
 import { StorageError } from '../errors';
-import type { StorageErrorCode } from '../errors';
 
 export interface StorageContractContext {
   adapter: StorageAdapter;

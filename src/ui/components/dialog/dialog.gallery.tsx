@@ -1,6 +1,6 @@
+import type { GalleryDefinition } from '../../../common/types/ui/gallery';
 import { Button } from '../button';
 import { Dialog } from './dialog';
-import type { GalleryDefinition } from '../../gallery/types';
 
 const props = {
   inline: true,

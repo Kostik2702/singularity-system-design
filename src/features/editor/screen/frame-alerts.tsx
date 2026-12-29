@@ -11,20 +11,20 @@ import {
   type RefObject,
 } from 'react';
 import { useBeyondLimit } from '../../../canvas';
-import type { EditorStore } from '../../../editor';
+import type { EditorStore } from '../../../common/types/editor/store';
+import type { EditorSession } from '../../../common/types/features/editor/editor-session';
+import type { Session } from '../../../common/types/features/editor/project-session';
+import type {
+  OpeningRemoval,
+  EditorNotice as ScreenNotice,
+} from '../../../common/types/features/editor/screen-notices';
+import type { SharedSchemaFile } from '../../../common/types/storage/project';
 import { useTranslation } from '../../../i18n';
-import type { SharedFile } from '../../../storage/projects';
 import { Notice } from '../../../ui/components/notice';
 import { errorReason } from '../../app-context';
 import { screenOf } from '../left-panel';
 import { AlertBar } from './alert-bar';
-import {
-  noticeText,
-  saveErrorText,
-  type OpeningRemoval,
-  type Notice as ScreenNotice,
-} from './errors';
-import type { EditorSession, Session } from './use-editor-session';
+import { noticeText, saveErrorText } from './errors';
 
 /**
  * G-29: where the focus goes from a closed bar, the first of these on the screen: the row of the open schema, the
@@ -151,7 +151,10 @@ export function WarningBar({
 /** The bar of a lost schema, the last of `ProjectBars` (SSD-835): made above the views, shown in any of them. */
 export const LostSchemaBar = createContext<ReactNode>(null);
 
-const SharedFiles = createContext<{ files: readonly SharedFile[]; close(file: SharedFile): void }>({
+const SharedFiles = createContext<{
+  files: readonly SharedSchemaFile[];
+  close(file: SharedSchemaFile): void;
+}>({
   files: [],
   close: () => {},
 });
@@ -164,11 +167,12 @@ export function SharedFilesProvider({
   initial = [],
   children,
 }: {
-  initial?: readonly SharedFile[];
+  initial?: readonly SharedSchemaFile[];
   children: ReactNode;
 }) {
   const [files, setFiles] = useState(initial);
-  const close = (closed: SharedFile) => setFiles((all) => all.filter((file) => file !== closed));
+  const close = (closed: SharedSchemaFile) =>
+    setFiles((all) => all.filter((file) => file !== closed));
 
   return <SharedFiles value={{ files, close }}>{children}</SharedFiles>;
 }

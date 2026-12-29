@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { DispatchResult } from '../../common/types/editor/store';
+import type { EditorCommand } from '../../common/types/editor/editor-command';
 import { ModelError } from '../../model/ops';
 import { sampleSchema } from '../../model/fixtures';
 import { createCommandRunner } from './command-runner';
-import type { EditorCommand } from '../../common/types/editor/editor-command';
-import { createEditorStore, type DispatchResult } from './store';
+import { createEditorStore } from './store';
 
 const command: EditorCommand = { type: 'renameSchema', name: 'Renamed' };
 

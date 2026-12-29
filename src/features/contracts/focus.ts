@@ -1,15 +1,6 @@
 import { flushSync } from 'react-dom';
-import type { ListRow } from './rows';
-
-/** Куда положить фокус вида контрактов (FR-119): запрос выполняется один раз, по тому, что есть на экране. */
-export type Target = (
-  | { k: 'row'; key: string }
-  | { k: 'rowAt'; at: number; key: string }
-  | { k: 'first' | 'detail' | 'panel' | 'retry' | 'startOver' | 'back' | 'field' }
-) & {
-  /** Возврат из детали: список встаёт на прежнее место (FR-24). */
-  returns?: boolean;
-};
+import type { FocusTarget, ContractListPlaces } from '../../common/types/features/contracts/focus';
+import type { ContractListRow } from '../../common/types/features/contracts/rows';
 
 const FILTER_FIELD = '[data-focus="filter"]';
 
@@ -33,9 +24,9 @@ export function escapeBelongsElsewhere(event: KeyboardEvent): boolean {
 
 /** Куда вернуть фокус с кнопки объявления в списке: на возвращённую строку, если она видна, иначе на первую (G-12). */
 export function backTarget(
-  shown: readonly ListRow[],
+  shown: readonly ContractListRow[],
   restores?: { edgeId: string; contractId: string },
-): Target {
+): FocusTarget {
   const row = shown.find(
     (r) => r.edgeId === restores?.edgeId && r.contractId === restores?.contractId,
   );
@@ -43,7 +34,7 @@ export function backTarget(
   return row === undefined ? { k: 'first' } : { k: 'row', key: row.key };
 }
 
-export function findTarget(root: HTMLElement, target: Target): HTMLElement | null {
+export function findTarget(root: HTMLElement, target: FocusTarget): HTMLElement | null {
   const one = (selector: string) => root.querySelector<HTMLElement>(selector);
   const rows = [...root.querySelectorAll<HTMLElement>('[data-row-key]')];
 
@@ -68,8 +59,8 @@ export function findTarget(root: HTMLElement, target: Target): HTMLElement | nul
  * числе когда фильтр скрыл её саму (SSD-800; SSD-808, G-17).
  */
 export function placeAmong(
-  all: readonly ListRow[],
-  shown: readonly ListRow[],
+  all: readonly ContractListRow[],
+  shown: readonly ContractListRow[],
   key: string,
 ): number {
   const before = new Set(
@@ -119,14 +110,6 @@ export function removeAndFocus(button: Element, place: number, remove: () => voi
   (target as HTMLElement | null)?.focus();
 }
 
-/** Места строк списка перед уходом в деталь: верх строки относительно области прокрутки (FR-24, SSD-873). */
-export interface ListPlaces {
-  /** Строка, с которой ушли. */
-  left: string | undefined;
-  /** Первой - она, дальше строки, видимые целиком, по порядку; `order` - номер среди строк на экране. */
-  rows: readonly (readonly [key: string, top: number, order: number])[];
-}
-
 const rowsOf = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>('[data-row-key]')];
 
 // Пункт списка, а не кнопка в нём: его размер известен и без отрисовки содержимого (`content-visibility`).
@@ -140,7 +123,7 @@ function visibleArea(root: HTMLElement) {
   return { top: bar, bottom: top + root.clientHeight };
 }
 
-export function listPlaces(root: HTMLElement, left: string | undefined): ListPlaces {
+export function listPlaces(root: HTMLElement, left: string | undefined): ContractListPlaces {
   const origin = root.getBoundingClientRect().top;
   const area = visibleArea(root);
   const held: [string, number, number][] = [];
@@ -175,15 +158,15 @@ const BY_HAND = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
  */
 export function returnToList(
   root: HTMLElement,
-  places: ListPlaces | null,
-  target: Target,
+  places: ContractListPlaces | null,
+  target: FocusTarget,
 ): () => void {
   const el = findTarget(root, target);
 
   el?.focus({ preventScroll: true });
   const rows = rowsOf(root);
   const shown = new Map(rows.map((row) => [row.dataset['rowKey'], row]));
-  const now = ([key, , order]: ListPlaces['rows'][number]) => {
+  const now = ([key, , order]: ContractListPlaces['rows'][number]) => {
     if (target.k === 'rowAt') {
       if (key === target.key) {
         return undefined;

@@ -15,11 +15,14 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { createCloseGuard } from '../../src/app/close-guard';
 import { CloseGuardDialog } from '../../src/app/close-guard-dialog';
 import { stubSheetDom } from '../../src/canvas/fixtures-dom';
-import { AUTOSAVE_DELAY_MS, type EditorProvider, type EditorStore } from '../../src/editor';
-import { AppContextProvider, type UnsavedWork } from '../../src/features/app-context';
+import type { EditorStore } from '../../src/common/types/editor/store';
+import type { UnsavedWork } from '../../src/common/types/features/app-context/app-context';
+import type { TopBarProps } from '../../src/common/types/features/editor/top-bar';
+import { AUTOSAVE_DELAY_MS, type EditorProvider } from '../../src/editor';
+import { AppContextProvider } from '../../src/features/app-context';
 import { fakeAppContext } from '../../src/features/app-context/test-support';
 import { EditorScreen } from '../../src/features/editor/screen';
-import { TopBar, type TopBarProps } from '../../src/features/editor/top-bar/top-bar';
+import { TopBar } from '../../src/features/editor/top-bar/top-bar';
 import { initI18n } from '../../src/i18n';
 import { blankSchema } from '../../src/model/fixtures';
 import { MemoryStorage } from '../../src/storage/adapters/memory/memory-storage';

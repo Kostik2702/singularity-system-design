@@ -1,6 +1,12 @@
 import type { SCHEMA_COMMAND } from '../../constants/editor/schema-command';
-import type { Position } from '../../../model';
-import type { AddEdgeArgs, AddNodeArgs, EdgePatch, NodeMove, NodePatch } from '../../../model/ops';
+import type {
+  AddEdgeArgs,
+  AddNodeArgs,
+  EdgePatch,
+  NodeMove,
+  NodePatch,
+} from '../model/operation-args';
+import type { Position } from '../model/schema/schema';
 
 /** One command per model operation; the fields repeat the operation's arguments after `draft`. */
 export type SchemaCommand =

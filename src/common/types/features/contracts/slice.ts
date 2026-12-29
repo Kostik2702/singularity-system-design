@@ -1,0 +1,34 @@
+import type { EdgeEndKey } from '../../model/contracts/contract';
+import type { QueueMessageGroup } from '../../model/contracts/queue';
+import type { ContractSelection, SchemaGraph } from '../../model/contracts/selection';
+
+export interface EdgeEndInfo {
+  id: string;
+  name: string;
+  type: string;
+}
+
+export interface SliceEdge {
+  id: string;
+  type: string;
+  name: string;
+  from: EdgeEndInfo;
+  to: EdgeEndInfo;
+  queueEnd: EdgeEndKey | null;
+  /** Записи связи из документа контрактов; `null`, пока документ не в фазе ready. */
+  contracts: readonly unknown[] | null;
+}
+
+/**
+ * Срез выборки, который вид читает из стора (архитектура 2.2, 7.6): концы и тип связи - в любой фазе,
+ * контракты и группы очереди - только при ready, иначе null (4.3, К-10). `graph` - узлы и связи схемы
+ * (ссылки на массивы стора, не копии): по ним модель находит очередь и участников цепочки.
+ */
+export interface ContractsSlice {
+  selection: ContractSelection;
+  edges: readonly SliceEdge[];
+  queue: { id: string; name: string; groups: readonly QueueMessageGroup[] | null } | null;
+  graph: SchemaGraph;
+}
+
+export type ContractsPhaseKind = 'unloaded' | 'loading' | 'ready' | 'blocked';

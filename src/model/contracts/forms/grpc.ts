@@ -1,8 +1,11 @@
 import { z } from 'zod';
+import type { GrpcContract } from '../../../common/types/model/contracts/contract';
+import type {
+  ContractFormDef,
+  ContractWarning,
+} from '../../../common/types/model/contracts/contract-form';
 import { GRPC_STATUSES } from '../keys';
 import { partAddresses, partStep } from '../part-step';
-import type { GrpcContract } from '../types';
-import type { ContractFormDef, ContractWarning } from './def';
 import { commonShape, FieldSchema, GrpcErrorSchema, GrpcPartSchema } from './parts';
 import { blocksWarnings, mergeArrows, missingOf, nonBlank, tag } from './shared';
 

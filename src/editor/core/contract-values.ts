@@ -1,14 +1,11 @@
+import type {
+  ContractValueKind,
+  ContractValueCheck,
+} from '../../common/types/editor/contract-values';
+import type { ContractFormKey } from '../../common/types/model/contracts/contract';
+import type { ContractPath } from '../../common/types/model/contracts/contract-path';
 import { ModelError } from '../../model/ops';
-import type { ContractPath } from '../../model/contracts';
-import { CONTRACT_FORM_WRITE_KEYS, type ContractFormKey } from '../../model/contracts/light';
-
-/**
- * What a key of a contract holds. The table follows the Zod forms of `model/contracts/forms` without importing
- * them: the heavy entry point stays out of the editor core (FR-124). The enumerations of the forms (HTTP method,
- * gRPC call and status, data operation, field type) are plain text there, so they are `text` here; only the
- * direction of a message is a closed enumeration.
- */
-type ValueKind = 'text' | 'boolean' | 'number' | 'direction' | 'list' | 'object';
+import { CONTRACT_FORM_WRITE_KEYS } from '../../model/contracts/light';
 
 /** The blocks of fields: a list of `{ id, name, type, required?, description? }`. */
 const FIELD_BLOCKS = [
@@ -67,9 +64,9 @@ const TEXT_KEYS = [
 ] as const;
 
 /** Keys by their path without the steps of a list (an index or a part id); a key outside the table is not constrained. */
-const KINDS: ReadonlyMap<string, ValueKind> = new Map<string, ValueKind>([
-  ...TEXT_KEYS.map((key): [string, ValueKind] => [key, 'text']),
-  ...FIELD_BLOCKS.flatMap((block): [string, ValueKind][] => [
+const KINDS: ReadonlyMap<string, ContractValueKind> = new Map<string, ContractValueKind>([
+  ...TEXT_KEYS.map((key): [string, ContractValueKind] => [key, 'text']),
+  ...FIELD_BLOCKS.flatMap((block): [string, ContractValueKind][] => [
     [block, 'list'],
     [`${block}.name`, 'text'],
     [`${block}.type`, 'text'],
@@ -104,7 +101,7 @@ function keyOf(path: ContractPath): string | null {
 }
 
 /** The kind of the value the key at the path holds, or null for a key the table does not know (or a path that is no key). */
-export function valueKindOf(path: ContractPath): ValueKind | null {
+export function valueKindOf(path: ContractPath): ContractValueKind | null {
   const key = keyOf(path);
 
   return key === null ? null : (KINDS.get(key) ?? null);
@@ -141,7 +138,7 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
     return true;
   });
 
-function fits(kind: ValueKind, value: unknown): boolean {
+function fits(kind: ContractValueKind, value: unknown): boolean {
   switch (kind) {
     case 'text':
       return typeof value === 'string';
@@ -284,16 +281,14 @@ function assertJson(value: unknown, key: string, top: string | null = key): void
   }
 }
 
-type Check = (value: unknown) => boolean;
-
-const isText: Check = (value) => fits('text', value);
-const isFlag: Check = (value) => fits('boolean', value);
-const isNumber: Check = (value) => fits('number', value);
-const isDirection: Check = (value) => fits('direction', value);
-const isId: Check = (value) => typeof value === 'string' && value !== '';
+const isText: ContractValueCheck = (value) => fits('text', value);
+const isFlag: ContractValueCheck = (value) => fits('boolean', value);
+const isNumber: ContractValueCheck = (value) => fits('number', value);
+const isDirection: ContractValueCheck = (value) => fits('direction', value);
+const isId: ContractValueCheck = (value) => typeof value === 'string' && value !== '';
 /** Every index is visited, a hole too: the form reads a hole as `undefined`, which no item is. */
 const listOf =
-  (item: Check): Check =>
+  (item: ContractValueCheck): ContractValueCheck =>
   (value) => {
     if (!Array.isArray(value)) {
       return false;
@@ -312,7 +307,10 @@ const listOf =
  * An object of the forms: the keys it names are checked, a key it does not name is let through (the objects of the
  * format are loose: the keys of a newer version survive). A key that is not in `optional` must be there.
  */
-function shape(keys: Record<string, Check>, optional: readonly string[] = []): Check {
+function shape(
+  keys: Record<string, ContractValueCheck>,
+  optional: readonly string[] = [],
+): ContractValueCheck {
   return (value) =>
     isPlainObject(value) &&
     Object.entries(keys).every(([key, check]) =>
@@ -325,7 +323,7 @@ const FIELD = shape(
   ['required', 'description'],
 );
 const FIELDS = listOf(FIELD);
-const GRPC_PART = (keys: Record<string, Check>) =>
+const GRPC_PART = (keys: Record<string, ContractValueCheck>) =>
   shape({ ...keys, fields: FIELDS, example: isText }, [...Object.keys(keys), 'fields', 'example']);
 const GRPC_ERRORS = listOf(
   shape({ id: isId, status: isText, description: isText }, ['description']),
@@ -337,8 +335,8 @@ const CODE_ITEM = shape({ id: isId, code: isText, description: isText }, ['code'
  * code items in four forms and of gRPC errors, which also need a status, in one: the path does not say which, so
  * the form of the contract is passed (`GRPC_ERRORS`); without it an item without a status passes.
  */
-const CONTENT: ReadonlyMap<string, Check> = new Map<string, Check>([
-  ...FIELD_BLOCKS.map((block): [string, Check] => [block, FIELDS]),
+const CONTENT: ReadonlyMap<string, ContractValueCheck> = new Map<string, ContractValueCheck>([
+  ...FIELD_BLOCKS.map((block): [string, ContractValueCheck] => [block, FIELDS]),
   [
     'responses',
     listOf(
@@ -385,7 +383,7 @@ const CONTENT: ReadonlyMap<string, Check> = new Map<string, Check>([
 ]);
 
 /** The check of the contents of the key at the path in a contract of the form, or undefined for a key that has none. */
-function contentAt(path: ContractPath, form?: string): Check | undefined {
+function contentAt(path: ContractPath, form?: string): ContractValueCheck | undefined {
   const key = keyOf(path);
 
   if (key === null) {

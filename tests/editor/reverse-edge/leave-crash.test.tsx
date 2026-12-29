@@ -3,12 +3,12 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import type { CloseRequestHandler, Platform } from '../../../src/app/platform';
 import { ScreenBoundary } from '../../../src/app/screen-boundary';
 import { CloseGuardDialog } from '../../../src/app/close-guard-dialog';
 import { useCloseGuard } from '../../../src/app/use-close-guard';
 import { useSettingsStore } from '../../../src/app/use-settings-store';
 import { useUnsavedWorkRegistry } from '../../../src/app/use-unsaved-work-registry';
+import type { CloseRequestHandler, Platform } from '../../../src/common/types/app/platform';
 import { useEditor } from '../../../src/editor';
 import { AppContextProvider } from '../../../src/features/app-context';
 import { fakeAppContext } from '../../../src/features/app-context/test-support';

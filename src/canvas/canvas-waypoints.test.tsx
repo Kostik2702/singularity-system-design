@@ -1,9 +1,10 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createEditorStore, type EditorStore } from '../editor';
+import type { EditorStore } from '../common/types/editor/store';
+import type { SchemaFile } from '../common/types/model/schema/schema';
+import { createEditorStore } from '../editor';
 import { initI18n, setLanguage } from '../i18n';
-import type { SchemaFile } from '../model';
 import { ModelError } from '../model/ops';
 import { bendDragged } from './bend-drag';
 import { sampleSchema } from './fixtures';

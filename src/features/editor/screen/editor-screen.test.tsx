@@ -2,20 +2,22 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event';
 import { Component, StrictMode, useEffect, useState, type ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CanvasProps } from '../../../canvas';
+import type { CanvasProps } from '../../../common/types/canvas/canvas';
+import type { UnsavedWork } from '../../../common/types/features/app-context/app-context';
+import type { Project } from '../../../common/types/storage/project';
+import type { Settings } from '../../../common/types/storage/settings';
 import { AUTOSAVE_DELAY_MS, useEditor } from '../../../editor';
 import { initI18n } from '../../../i18n';
 import { ModelError } from '../../../model/ops';
 import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
-import { createProject, createSchema, openProject, type Project } from '../../../storage/projects';
+import { createProject, createSchema, openProject } from '../../../storage/projects';
 import {
   ScriptedStorage,
   type HeldCall,
   type StorageOp,
 } from '../../../storage/testing/scripted-storage';
-import type { Settings } from '../../../storage/settings';
 import { DEFAULT_SETTINGS } from '../../../storage/settings';
-import { AppContextProvider, type UnsavedWork } from '../../app-context';
+import { AppContextProvider } from '../../app-context';
 import { fakeAppContext, fakeUpdateSettings } from '../../app-context/test-support';
 import { EditorScreen } from './editor-screen';
 

@@ -1,6 +1,7 @@
 import { useReactFlow } from '@xyflow/react';
 import type { RefObject } from 'react';
-import { placeClear, type CornerAt } from './keep-clear';
+import type { NodeCornerAt } from '../common/types/canvas/keep-clear';
+import { placeClear } from './keep-clear';
 
 /**
  * Measures `view` and `stamp` when called and gives where the top-left corner of a node of a type goes
@@ -11,7 +12,7 @@ import { placeClear, type CornerAt } from './keep-clear';
 export function useClearPlacement(
   view: RefObject<Element | null>,
   stamp: RefObject<Element | null>,
-): () => CornerAt {
+): () => NodeCornerAt {
   const { screenToFlowPosition } = useReactFlow();
 
   return () =>

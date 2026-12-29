@@ -7,18 +7,16 @@ import userEvent from '@testing-library/user-event';
 import { produce } from 'immer';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EditorStore } from '../../../src/editor';
+import type { EditorStore } from '../../../src/common/types/editor/store';
+import type { ContractListModel } from '../../../src/common/types/features/contracts/rows';
+import type { ContractsSlice } from '../../../src/common/types/features/contracts/slice';
+import type { Contract } from '../../../src/common/types/model/contracts/contract';
+import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
+import type { ContractSelection } from '../../../src/common/types/model/contracts/selection';
 import { ContractsScreen } from '../../../src/features/contracts/contracts-screen';
 import { flushContractDrafts } from '../../../src/features/contracts/draft-flush';
-import {
-  buildDetailModel,
-  buildListModel,
-  type ListModel,
-} from '../../../src/features/contracts/rows';
-import {
-  createContractsSliceSnapshot,
-  type ContractsSlice,
-} from '../../../src/features/contracts/slice';
+import { buildDetailModel, buildListModel } from '../../../src/features/contracts/rows';
+import { createContractsSliceSnapshot } from '../../../src/features/contracts/slice';
 import {
   edge,
   frame,
@@ -27,7 +25,6 @@ import {
   rowButton,
 } from '../../../src/features/contracts/test-support';
 import { initI18n } from '../../../src/i18n';
-import type { Contract, ContractSelection, ContractsFile } from '../../../src/model';
 import { duplicateContract, moveContract, removeContract } from '../../../src/model/contracts';
 
 type Raw = Record<string, unknown>;
@@ -119,10 +116,10 @@ const GO = {
 } as const;
 const trail = () => screen.getByRole('navigation', { name: 'trail' }).textContent;
 
-const modelOf = (lists: Lists, selection: ContractSelection = on('e1')): ListModel =>
+const modelOf = (lists: Lists, selection: ContractSelection = on('e1')): ContractListModel =>
   buildListModel(createContractsSliceSnapshot(storeOf(lists), selection)())!;
 /** Группы списка: место каждой записи в файле. */
-const groupsOf = (m: ListModel) =>
+const groupsOf = (m: ContractListModel) =>
   Object.fromEntries(m.groups.map((g) => [g.key, g.rows.map((r) => r.index)]));
 
 describe('S-1…S-3: строка цепочки - своя запись', () => {
@@ -606,7 +603,7 @@ function wantRow(edgeId: string, list: readonly unknown[], i: number): Want {
   };
 }
 
-const got = (r: ListModel['rows'][number]): Want => ({
+const got = (r: ContractListModel['rows'][number]): Want => ({
   key: r.key,
   index: r.index,
   role: r.role,

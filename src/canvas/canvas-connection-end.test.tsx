@@ -1,9 +1,9 @@
 import { act, cleanup } from '@testing-library/react';
 import type { ReactFlowProps } from '@xyflow/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EditorStore } from '../editor';
+import type { EditorStore } from '../common/types/editor/store';
+import type { SchemaFile } from '../common/types/model/schema/schema';
 import { initI18n } from '../i18n';
-import type { SchemaFile } from '../model';
 import { mountSheet } from './fixtures-dom';
 
 // The end of a connection drag finds the node by the point where the pointer was let go. jsdom

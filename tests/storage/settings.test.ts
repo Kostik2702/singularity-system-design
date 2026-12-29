@@ -3,8 +3,8 @@
 // и docs/concept-and-poc-plan.md §9; значения по умолчанию написаны руками: язык «системный» (null), тёмная
 // тема (§3), автосохранение включено (§9), папка проектов — по умолчанию платформы (null).
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
+import type { Settings } from '../../src/common/types/storage/settings';
 import { loadSettings, saveSettings } from '../../src/storage/settings';
-import type { Settings } from '../../src/storage/settings';
 import { StorageError } from '../../src/storage/errors';
 import { ScriptedStorage } from '../../src/storage/testing/scripted-storage';
 import {

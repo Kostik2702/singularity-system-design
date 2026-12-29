@@ -4,9 +4,9 @@
 // lie on different sides of at least one reversal step, in EITHER direction (symmetric difference of the saved
 // applied reversals is non-empty); cleared when both parts are written in an agreed state. Never from the code.
 import { describe, expect, it, vi } from 'vitest';
+import type { SchemaFile } from '../../../src/common/types/model/schema/schema';
 import { contractsSchema, readyStore } from '../../../src/editor/core/test-support';
 import { createWriter } from '../../../src/editor/persistence/writer';
-import type { SchemaFile } from '../../../src/model';
 
 function setup() {
   const { store } = readyStore();

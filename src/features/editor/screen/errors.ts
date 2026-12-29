@@ -1,46 +1,13 @@
 import type { TFunction } from 'i18next';
-import type { ContractsBlock, CorruptReason } from '../../../editor';
-import type { ModelError } from '../../../model/ops';
-import type { KeptFile, OtherFile, Project, ProjectError } from '../../../storage/projects';
+import type { ContractsBlock, ContractsCorruptReason } from '../../../common/types/editor/store';
+import type { EditorNotice } from '../../../common/types/features/editor/screen-notices';
+import type { Project, ProjectError } from '../../../common/types/storage/project';
 import { errorReason, ProjectOpError, projectErrorText } from '../../app-context';
 
 // tests/storage imports the class from here
 export { ProjectOpError };
 
-/**
- * What the opening of a schema took out of it. Told by bars of their own, never in `notice`, where any other action
- * or message would replace it (SSD-186).
- */
-export type OpeningRemoval = 'noteEdgesDropped' | 'orphanLayout';
-
-/** A message for the user above the sheet; text is made at render time so a language switch applies. */
-export type Notice =
-  | { kind: 'unsaved' }
-  /** The schema `name` is deleted, and its file was left: it holds another schema of the project (SSD-790). */
-  | ({ kind: 'deletedFileKept'; name: string } & KeptFile)
-  | { kind: 'load'; name: string; error: ProjectError }
-  | { kind: 'create' | 'rename' | 'delete'; error: ProjectError }
-  | { kind: 'rejected'; error: ModelError }
-  | { kind: OpeningRemoval; count: number }
-  | { kind: 'duplicateEdge' | 'duplicateEdgeRetyped'; from: string; to: string; type: string }
-  | { kind: 'settings' }
-  /** The contracts view failed to load or to draw; the screen went back to the schema. */
-  | { kind: 'viewFailed' }
-  /**
-   * The contracts file appeared after it was read (С-21), or (`dropped`) held contracts of edges that are not in the
-   * schema (SSD-893), or (`other`) was not a file of this schema (SSD-968): its copy lies at `path`. Shown once.
-   */
-  | { kind: 'contractsAside'; path: string; dropped?: true; other?: OtherFile }
-  /** "Start over" of a corrupt or foreign file made its copy at `path` (С-21). Shown once. */
-  | { kind: 'contractsStartedOver'; path: string; other?: Exclude<OtherFile, 'unknown'> }
-  /** The reversal of an edge was refused: the contracts file at `path` could not be read (FR-138). */
-  | { kind: 'reverseBlocked'; path: string }
-  /** The reversal was refused: the contracts file was written by a newer version of the app. */
-  | { kind: 'reverseNewerVersion' }
-  /** The reversal was refused: the edge has a contract of a form this version does not know. */
-  | { kind: 'reverseUnknownForm' };
-
-export function noticeText(t: TFunction, notice: Notice): string {
+export function noticeText(t: TFunction, notice: EditorNotice): string {
   switch (notice.kind) {
     case 'unsaved':
       return t('editor.screen.alerts.unsaved');
@@ -122,7 +89,7 @@ export function saveErrorText(t: TFunction, error: Error | null): string {
 /** The reason of a damaged file as data for the panel to translate; the engine's `message` never goes into it. */
 function corruptReasonOf(
   first: NonNullable<ProjectError['formatErrors']>[number],
-): CorruptReason | undefined {
+): ContractsCorruptReason | undefined {
   if (first.code === 'invalid_json') {
     return first.line === undefined ? undefined : { kind: 'json', line: first.line };
   }

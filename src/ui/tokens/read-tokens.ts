@@ -1,5 +1,6 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
+import type { TokenMap } from '../../common/types/ui/read-tokens';
 
 /** Vitest подменяет *.css пустой строкой (в т.ч. ?raw), поэтому читаем файлы с диска. */
 export const readUiFile = (relative: string): string =>
@@ -8,8 +9,6 @@ export const readUiFile = (relative: string): string =>
 const tokensCss = readUiFile('./tokens.css');
 
 /** Читает токены из того же tokens.css, который попадает в сборку (для тестов и проверок). */
-
-export type TokenMap = Record<string, string>;
 
 function declarations(block: string): TokenMap {
   const withoutComments = block.replace(/\/\*[\s\S]*?\*\//g, '');

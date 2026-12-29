@@ -1,8 +1,9 @@
 import { produce } from 'immer';
 import { afterEach, describe, expect, it } from 'vitest';
+import type { ModelOpErrorCode } from '../../common/types/model/operation-error';
+import type { SchemaEdge, SchemaFile } from '../../common/types/model/schema/schema';
 import { abcSchema } from '../fixtures';
 import { parseSchemaFile } from '../schema/parse';
-import type { SchemaEdge, SchemaFile } from '../schema/format';
 import {
   ModelError,
   addEdge,
@@ -15,7 +16,6 @@ import {
   setEdgeWaypoints,
   updateEdge,
   updateNode,
-  type ModelOpErrorCode,
 } from './index';
 
 const base = (): SchemaFile => {

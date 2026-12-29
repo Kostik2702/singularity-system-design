@@ -1,36 +1,6 @@
-import type { Writer } from './writer';
+import type { SaveSchedulerOptions, SaveScheduler } from '../../common/types/editor/scheduler';
 
-export interface SchedulerOptions {
-  writer: Writer;
-  /** Quiet period after the LAST schema change before the timer writes, ms. */
-  delayMs: number;
-  /** Something is unsaved. */
-  isDirty: () => boolean;
-  /** Read at the moment of every decision, not once. */
-  getAutosave: () => boolean;
-  /** Called after a write started or ended: the status may have changed. */
-  onChange: () => void;
-}
-
-/** Decides when the writer runs: the autosave timer, the repeat after a busy timer, the waiting loop. */
-export interface Scheduler {
-  readonly disposed: boolean;
-  /** Arms the timer at the start of the session when something is already unsaved. */
-  begin(): void;
-  /** The schema changed: restarts the quiet period. */
-  schemaChanged(): void;
-  /** One cycle of the contracts alone (`Writer.start`), whatever autosave says. Call only while no write runs. */
-  writeContracts(): void;
-  /**
-   * Waits for the running write and keeps writing while `mayStart()` allows; stops at the first
-   * failure. After `detach()` nothing is started, unless `afterDetach` (the final flush of `close()`).
-   */
-  settle(mayStart: () => boolean, afterDetach?: boolean): Promise<void>;
-  /** No write starts from the timer any more. */
-  detach(): void;
-}
-
-export function createScheduler(options: SchedulerOptions): Scheduler {
+export function createScheduler(options: SaveSchedulerOptions): SaveScheduler {
   const { writer, delayMs, isDirty, getAutosave, onChange } = options;
 
   let disposed = false;

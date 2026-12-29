@@ -52,7 +52,9 @@ const census = vi.hoisted(() => {
   return state;
 });
 
-import type { EditorStore } from '../../../src/editor';
+import type { EditorStore } from '../../../src/common/types/editor/store';
+import type { Contract } from '../../../src/common/types/model/contracts/contract';
+import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
 import {
   edge,
   focusRow,
@@ -63,7 +65,6 @@ import {
   rowButton,
   webApi,
 } from '../../../src/features/contracts/test-support';
-import type { Contract, ContractsFile } from '../../../src/model';
 
 type Raw = Record<string, unknown>;
 

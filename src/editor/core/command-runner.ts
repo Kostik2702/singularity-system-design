@@ -1,9 +1,6 @@
+import type { CommandRunner } from '../../common/types/editor/command-runner';
+import type { EditorState } from '../../common/types/editor/store';
 import type { ModelError } from '../../model/ops';
-import type { DispatchOptions, EditorCommand } from '../../common/types/editor/editor-command';
-import type { EditorState } from './store';
-
-/** Sends the command; false when the editor rejected it (and `onRejected` has been told). */
-export type CommandRunner = (command: EditorCommand, options?: DispatchOptions) => boolean;
 
 /**
  * "Send the command and report a refusal" in one place. Without `options` the editor is called with

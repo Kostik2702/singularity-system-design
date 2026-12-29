@@ -1,9 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { EditorProvider, useEditor, type EditorStore } from '../../../editor';
-import type { ExportDialogProps } from '../../export';
+import type { EditorStore } from '../../../common/types/editor/store';
+import type { ExportDialogProps } from '../../../common/types/features/export/export-dialog';
+import type { ContractsFile } from '../../../common/types/model/contracts/contracts-file';
+import { EditorProvider, useEditor } from '../../../editor';
 import { initI18n } from '../../../i18n';
-import type { ContractsFile } from '../../../model/contracts';
 import { blankSchema } from '../../../model/fixtures';
 import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
 import { serializeContracts } from '../../../storage/serialization';

@@ -3,7 +3,7 @@
 // Scenarios S-8, S-9, S-10, S-12, S-13, S-14, S-17, S-19. "Alpha" is the open schema, `sch_a` is the former one.
 // Expectations come from the scenarios and are typed by hand, never from the code under test.
 import { describe, expect, it, vi } from 'vitest';
-import type { Contract } from '../../../src/model/contracts';
+import type { Contract } from '../../../src/common/types/model/contracts/contract';
 import { blankSchema } from '../../../src/model/fixtures';
 import { serializeContracts, serializeSchema } from '../../../src/storage/serialization';
 import { createCloseGuard } from '../../../src/app/close-guard';

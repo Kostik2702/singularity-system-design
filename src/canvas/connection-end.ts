@@ -1,9 +1,5 @@
-import type { Point } from './geometry';
-
-/** The part of `Document` the lookup needs; jsdom has no `elementsFromPoint`, so it may be missing. */
-export interface HitTest {
-  elementsFromPoint?: (x: number, y: number) => Element[];
-}
+import type { HitTest } from '../common/types/canvas/connection-end';
+import type { Point } from '../common/types/canvas/point';
 
 /**
  * Where the pointer was let go, in client coordinates. `event.target` cannot say: for a touch it is

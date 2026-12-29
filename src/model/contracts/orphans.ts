@@ -1,4 +1,4 @@
-import type { ContractsFile } from './file';
+import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
 
 /**
  * The document without the records of edges that are not in `known` (3.2.7). The same reference when there are

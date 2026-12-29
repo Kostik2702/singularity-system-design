@@ -4,16 +4,14 @@ import { act, render } from '@testing-library/react';
 import { useLayoutEffect, useSyncExternalStore } from 'react';
 import { expect, vi } from 'vitest';
 import { createCloseGuard } from '../../../src/app/close-guard';
+import type { ProjectSession } from '../../../src/common/types/features/editor/project-session';
+import type { SchemaEdge } from '../../../src/common/types/model/schema/schema';
 import { EditorProvider } from '../../../src/editor';
-import {
-  createProjectSession,
-  type ProjectSession,
-} from '../../../src/features/editor/screen/project-session';
+import { createProjectSession } from '../../../src/features/editor/screen/project-session';
 import {
   useReversalGate,
   useSessionCommands,
 } from '../../../src/features/editor/screen/use-session-commands';
-import type { SchemaEdge } from '../../../src/model';
 import { blankSchema } from '../../../src/model/fixtures';
 import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
 import {

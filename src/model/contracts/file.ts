@@ -1,6 +1,8 @@
 import { z } from 'zod';
-import type { SchemaEdge } from '../schema/format';
-import { reservedKeyIssues, structuralErrors, type ParseResult } from '../schema/parse';
+import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import type { ParseResult } from '../../common/types/model/schema/parse-result';
+import type { SchemaEdge } from '../../common/types/model/schema/schema';
+import { reservedKeyIssues, structuralErrors } from '../schema/parse';
 import { ContractEnvelopeSchema } from './envelope';
 
 /** Format version of the contracts file. Moves independently of the schema and project versions. */
@@ -8,16 +10,6 @@ export const CONTRACTS_FORMAT_VERSION = 1;
 
 /** Write order of the known keys; unknown top-level keys survive and are written after them. */
 export const CONTRACTS_FILE_KEYS = ['formatVersion', 'schemaId', 'edges'] as const;
-
-export interface ContractsFile {
-  formatVersion: typeof CONTRACTS_FORMAT_VERSION;
-  /** Id схемы-хозяина; сверяется при чтении. */
-  schemaId: string;
-  /** Ключ — id связи; у связи без контрактов ключа нет. Пишется по id в порядке кодовых единиц. */
-  edges: Readonly<Record<string, readonly unknown[]>>;
-  /** Незнакомые ключи верхнего уровня сохраняются. */
-  [unknown: string]: unknown;
-}
 
 export const ContractsFileSchema: z.ZodType<ContractsFile> = z.looseObject({
   formatVersion: z.literal(CONTRACTS_FORMAT_VERSION),

@@ -1,8 +1,10 @@
 // SSD-476 CT-T4: a project session on ScriptedStorage(MemoryStorage), through the public Session API only.
 // Expectations in the suites are typed from architecture 3.2.6 / ux.md §2.5 by hand, never read from the code under test.
 import { vi } from 'vitest';
-import type { Contract, ContractsFile } from '../../../src/model/contracts';
-import type { SchemaFile } from '../../../src/model';
+import type { Contract } from '../../../src/common/types/model/contracts/contract';
+import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '../../../src/common/types/model/schema/schema';
+import type { Project } from '../../../src/common/types/storage/project';
 import { blankSchema } from '../../../src/model/fixtures';
 import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
 import { serializeContracts } from '../../../src/storage/serialization';
@@ -11,7 +13,6 @@ import {
   createProject,
   createSchema,
   saveSchema,
-  type Project,
 } from '../../../src/storage/projects';
 import { unwrap } from '../../../src/storage/testing/results';
 import { ScriptedStorage } from '../../../src/storage/testing/scripted-storage';

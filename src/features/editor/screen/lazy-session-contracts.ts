@@ -1,11 +1,12 @@
-import type { ContractsPhase } from '../../../editor';
-import type { ContractsFile } from '../../../model/contracts';
-import { contractsFileOf, type ProjectResult } from '../../../storage/projects';
+import type { ContractsPhase } from '../../../common/types/editor/store';
 import type {
   SessionContracts,
   SessionContractsOptions,
   SessionContractsParts,
-} from './session-contracts';
+} from '../../../common/types/features/editor/session-contracts';
+import type { ContractsFile } from '../../../common/types/model/contracts/contracts-file';
+import type { ProjectResult } from '../../../common/types/storage/project';
+import { contractsFileOf } from '../../../storage/projects';
 
 /**
  * `createSessionContracts` behind `import()` (NFR-07): the code of the contracts part of a session (and the

@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sampleSchema } from '../../canvas/fixtures';
+import type { ExportFormat, SheetRenderer } from '../../common/types/features/export/export-files';
+import type { ProjectFile } from '../../common/types/model/schema/project-file';
+import type { SchemaEdge, SchemaFile } from '../../common/types/model/schema/schema';
 import { exportSchemaMarkdown } from '../../export/markdown';
 import { ensureContractsNamespace, initI18n, setLanguage } from '../../i18n';
-import type { ProjectFile, SchemaEdge, SchemaFile } from '../../model';
 import { contractsFileOf, createProject, createSchema, saveSchema } from '../../storage/projects';
 import { MemoryStorage } from '../../storage/adapters/memory/memory-storage';
-import { runExport, type ExportFormat, type SheetRenderer } from './export-files';
+import { runExport } from './export-files';
 
 const LABELS = { nodes: 'Nodes', edges: 'Edges', notes: 'Notes', schemas: 'Schemas', fields: {} };
 const UPDATED = '2026-01-01T00:00:00Z';

@@ -1,11 +1,10 @@
-import type { StorageAdapter } from '../adapter';
+import type { StorageAdapter } from '../../common/types/storage/adapter';
+import type { Project, ProjectResult } from '../../common/types/storage/project';
+import type { LocatedSchema } from '../../common/types/storage/schema-path';
 import { fail, ok } from './result';
-import type { Project, ProjectResult } from './types';
 
 export const SCHEMAS_DIR = 'schemas';
 export const MANIFEST_FILE = 'project.json';
-
-type Located = { path: string; index: number };
 
 /** Whether a `file` of `project.json` names a file inside `schemas/`: no `..`, no `.`, no empty segment. */
 export function isSchemaPath(file: string): boolean {
@@ -23,7 +22,7 @@ export function locate(
   adapter: StorageAdapter,
   project: Project,
   schemaId: string,
-): ProjectResult<Located> {
+): ProjectResult<LocatedSchema> {
   const index = project.manifest.schemas.findIndex((entry) => entry.id === schemaId);
   const entry = project.manifest.schemas[index];
 

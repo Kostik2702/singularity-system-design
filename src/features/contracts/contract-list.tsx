@@ -1,13 +1,18 @@
 import { Fragment } from 'react';
+import type { ContractRowActions } from '../../common/types/features/contracts/contract-row';
+import type {
+  ContractListGroup,
+  ContractListModel,
+  ContractListRow,
+} from '../../common/types/features/contracts/rows';
+import type { SliceEdge } from '../../common/types/features/contracts/slice';
+import type { Translate } from '../../common/types/features/contracts/translate';
 import { formOfEdgeType } from '../../model';
 import { Button } from '../../ui/components/button';
 import { Icon } from '../../ui/components/icon';
 import { Notice } from '../../ui/components/notice';
 import { Input } from '../../ui/components/input';
-import { ContractRow, type RowActions } from './contract-row';
-import type { ListGroup, ListModel, ListRow } from './rows';
-import type { SliceEdge } from './slice';
-import type { T } from './use-t';
+import { ContractRow } from './contract-row';
 
 /** ↑ / ↓ на строке переходят к соседней строке (FR-118, Should). */
 function moveFocus(event: React.KeyboardEvent<HTMLElement>): void {
@@ -73,9 +78,9 @@ function EdgeButtons({
   onOpenEdge,
   labelKey = 'openEdge',
 }: {
-  model: ListModel;
+  model: ContractListModel;
   edges: readonly SliceEdge[];
-  t: T;
+  t: Translate;
   onOpenEdge: (edgeId: string) => void;
   /** Под предупреждением цепочки - «Открыть на связи …» (FR-81). */
   labelKey?: 'openEdge' | 'openOnEdge';
@@ -122,12 +127,12 @@ function Group({
   onOpen,
   actionsOf,
 }: {
-  group: ListGroup;
+  group: ContractListGroup;
   label: string | null;
   edge: SliceEdge;
-  t: T;
-  onOpen: (row: ListRow) => void;
-  actionsOf?: (row: ListRow, group: ListGroup) => RowActions | undefined;
+  t: Translate;
+  onOpen: (row: ContractListRow) => void;
+  actionsOf?: (row: ContractListRow, group: ContractListGroup) => ContractRowActions | undefined;
 }) {
   const list = (
     <ul aria-label={label ?? undefined} className="m-0 flex list-none flex-col gap-1 p-0">
@@ -169,18 +174,18 @@ export function ContractList({
   onOpenEdge,
   edit,
 }: {
-  model: ListModel;
+  model: ContractListModel;
   edges: readonly SliceEdge[];
   queueName: string;
-  t: T;
-  onOpen: (row: ListRow) => void;
+  t: Translate;
+  onOpen: (row: ContractListRow) => void;
   onOpenEdge: (edgeId: string) => void;
   /** Правка списка (не цепочка): действия строк, «Добавить» в пустом состоянии, фильтр, Delete на строке. */
   edit?: {
-    actionsOf: (row: ListRow, group: ListGroup) => RowActions | undefined;
+    actionsOf: (row: ContractListRow, group: ContractListGroup) => ContractRowActions | undefined;
     onAdd: () => void;
     addLabel: string;
-    onDeleteRow: (row: ListRow) => void;
+    onDeleteRow: (row: ContractListRow) => void;
     /** `null` - поля фильтра нет: контрактов меньше двух (FR-129). */
     filter: string | null;
     onFilter: (text: string) => void;

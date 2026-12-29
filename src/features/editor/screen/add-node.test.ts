@@ -1,11 +1,12 @@
 import { renderHook } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { keepClear, NODE_WIDTH, nodeHeight, placedNodes, type SheetRect } from '../../../canvas';
+import { keepClear, NODE_WIDTH, nodeHeight, placedNodes } from '../../../canvas';
+import type { SheetRect } from '../../../common/types/canvas/geometry';
+import type { Session } from '../../../common/types/features/editor/project-session';
+import type { SchemaFile } from '../../../common/types/model/schema/schema';
 import { createEditorStore, EditorProvider } from '../../../editor';
-import type { SchemaFile } from '../../../model';
 import { addNodeCommand } from './add-node';
-import type { Session } from './use-editor-session';
 import { useSessionCommands } from './use-session-commands';
 
 function emptySchema(taken: Record<string, { x: number; y: number }> = {}): SchemaFile {

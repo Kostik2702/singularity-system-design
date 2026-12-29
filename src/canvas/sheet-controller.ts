@@ -17,26 +17,28 @@ import {
   type DragEvent,
   type RefObject,
 } from 'react';
+import type { Viewport } from '../common/types/canvas/canvas-api';
+import type { CommandDeps } from '../common/types/canvas/command-deps';
+import type { SchemaFlowNode } from '../common/types/canvas/flow-nodes';
+import type { Point } from '../common/types/canvas/point';
+import type { WaypointCommandSender } from '../common/types/canvas/sheet-context';
+import type { EditorSelection } from '../common/types/editor/editor-selection';
 import { useTranslation } from '../i18n';
 import { createCommandRunner, useEditor } from '../editor';
-import type { EditorSelection } from '../common/types/editor/editor-selection';
 import { ID_PREFIX, newId } from '../model';
 import type { ModelError } from '../model/ops';
 import { canConnect, handleConnect, handleConnectionEnd } from './connect';
 import { nodeIdAtRelease } from './connection-end';
-import type { CommandDeps } from './command-deps';
 import { handleDelete } from './delete';
 import { isOverlayOpen, isSheetUnavailable } from './delete-keys';
 import { labelLayer as labelLayerOf } from './edge-style';
-import type { Viewport } from './canvas-api';
 import { createFlowEdges } from './flow-edges';
-import { createFlowNodes, type SchemaFlowNode } from './flow-nodes';
-import { NO_DRAG, type Point } from './geometry';
+import { createFlowNodes } from './flow-nodes';
+import { NO_DRAG } from './geometry';
 import { handleNodeChanges } from './node-moves';
 import { placeClear } from './keep-clear';
 import { acceptsNodeDrag, handleDrop } from './palette-drop';
 import { handleEdgeChanges } from './selection-changes';
-import type { WaypointCommandSender } from './sheet-context';
 import { spokenNames } from './spoken-names';
 
 /**

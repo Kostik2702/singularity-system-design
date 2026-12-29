@@ -2,7 +2,7 @@
 // Схема и файл контрактов подкладываются в хранилище приложения (тестовая ручка window.__SSD_TEST__.putFile, 7.7);
 // всё остальное — через интерфейс: роли и имена DOM из ux.md §5, а не внутренности компонентов.
 import { expect, type Page } from '@playwright/test';
-import type { SsdTestHandle } from '../../../../src/app/platform';
+import type { SsdTestHandle } from '../../../../src/common/types/app/platform';
 import { openEmptySheet, replaceEmptySheet, tid } from '../../editor/support';
 
 // Тип тестовой ручки хранилища — тот же SsdTestHandle, что объявляет src/app/platform.ts (только тип, SSD-479):

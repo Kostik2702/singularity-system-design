@@ -1,13 +1,13 @@
 import type { TFunction } from 'i18next';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import type { ProjectErrorPhase } from '../../common/types/features/app-context/project-error-text';
+import type { ProjectError, ProjectErrorCode } from '../../common/types/storage/project';
 import { i18n, initI18n, setLanguage } from '../../i18n';
-import type { ProjectError, ProjectErrorCode } from '../../storage/projects';
 import {
   errorReason,
   failedPathText,
   ProjectOpError,
   projectErrorText,
-  type ProjectErrorPhase,
 } from './project-error-text';
 
 // Returns "<key>|<path>" so a test sees both the key and what was put into it.

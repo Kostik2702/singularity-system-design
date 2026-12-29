@@ -10,10 +10,11 @@ import {
   type EdgeTypes,
   type NodeTypes,
 } from '@xyflow/react';
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, useRef } from 'react';
+import type { CanvasProps } from '../common/types/canvas/canvas';
 import { useTranslation } from '../i18n';
 import type { ModelError } from '../model/ops';
-import { CanvasProvider, useHasCanvasProvider, type Viewport } from './canvas-api';
+import { CanvasProvider, useHasCanvasProvider } from './canvas-api';
 import { releaseLaneCache } from './edge-lanes';
 import { FlowEdge } from './flow-edge';
 import { FLOW_EDGE_TYPE, LOOP_EDGE_TYPE } from './flow-edges';
@@ -58,31 +59,6 @@ const FORCED_COLORS = [
 // How long the view must hold still before the sheet counts as placed.
 const SETTLED_QUIET_MS = 64;
 const CONNECTION_LINE_STYLE = { stroke: 'var(--color-accent)', strokeWidth: EDGE_STROKE_SELECTED };
-
-export interface CanvasProps {
-  /**
-   * An editor command the canvas sent was rejected. The canvas already shows the editor state again;
-   * this is the hook to tell the user. Defaults to `console.error`.
-   */
-  onCommandRejected?: (error: ModelError) => void;
-  /**
-   * Whether the connection points can show. False is for a picture of the sheet: they are out of
-   * sight even under the pointer. Defaults to true.
-   */
-  handles?: boolean;
-  /**
-   * Called once, when the nodes are in place and the fit of the view to them has stopped moving: the
-   * sheet is ready to be drawn into a picture. Not called when the sheet never gets there.
-   */
-  onSettled?: () => void;
-  /**
-   * An element that lies over the sheet (the stamp). A node dropped from the palette is put where
-   * it is neither under that element nor partly outside the sheet.
-   */
-  keepClearOf?: RefObject<Element | null>;
-  /** The view the sheet opens with; with it the view is not fitted to the nodes. */
-  initialViewport?: Viewport;
-}
 
 /**
  * The view of the sheet as `data-canvas-viewport="x,y,zoom"` on an element of its own, so that

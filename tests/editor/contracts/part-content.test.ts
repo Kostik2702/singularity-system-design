@@ -3,9 +3,11 @@
 // the scenarios S-1…S-12 of SSD-774 by hand; what a form reads is asked of the strict schemas of the forms.
 import { describe, expect, it } from 'vitest';
 import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
-import type { EditorStore } from '../../../src/editor/core/store';
+import type { EditorStore } from '../../../src/common/types/editor/store';
+import type { Contract } from '../../../src/common/types/model/contracts/contract';
+import type { ContractPath } from '../../../src/common/types/model/contracts/contract-path';
 import { contractsSchema, msg, readyDoc, readyStore } from '../../../src/editor/core/test-support';
-import { emptyContractsFile, type Contract, type ContractPath } from '../../../src/model/contracts';
+import { emptyContractsFile } from '../../../src/model/contracts';
 import { readContract } from '../../../src/model/contracts/forms';
 import { queueGroupOf } from '../../../src/model/contracts/queue';
 import { ModelError } from '../../../src/model/ops';

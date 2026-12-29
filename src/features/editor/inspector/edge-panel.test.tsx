@@ -1,8 +1,8 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { SchemaEdge } from '../../../common/types/model/schema/schema';
 import { initI18n, setLanguage } from '../../../i18n';
-import type { SchemaEdge } from '../../../model';
 import { EdgePanel } from './edge-panel';
 
 beforeAll(() => {

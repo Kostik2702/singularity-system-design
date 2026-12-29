@@ -1,7 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { EditorSession, Session } from './use-editor-session';
+import type { EditorSession } from '../../../common/types/features/editor/editor-session';
+import type { Session } from '../../../common/types/features/editor/project-session';
 
 // A part of the code of the contracts view that failed is not "loaded", two presses in a row are one entry (SSD-875).
 // A fresh module of the screen in every test.

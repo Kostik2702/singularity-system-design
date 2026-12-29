@@ -3,11 +3,14 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createEditorStore, type EditorStore } from '../../../src/editor';
+import type { EditorStore } from '../../../src/common/types/editor/store';
+import type { ContractsFrameParts } from '../../../src/common/types/features/contracts/contracts-screen';
+import type { Contract } from '../../../src/common/types/model/contracts/contract';
+import type { ContractSelection } from '../../../src/common/types/model/contracts/selection';
+import type { SchemaEdge, SchemaNode } from '../../../src/common/types/model/schema/schema';
+import { createEditorStore } from '../../../src/editor';
 import { ContractsScreen } from '../../../src/features/contracts';
-import type { ContractsFrameParts } from '../../../src/features/contracts';
 import { ensureContractsNamespace, initI18n } from '../../../src/i18n';
-import type { Contract, ContractSelection, SchemaEdge, SchemaNode } from '../../../src/model';
 import { docOf, http, world, type World } from '../../editor/session-contracts/support';
 
 beforeAll(async () => {

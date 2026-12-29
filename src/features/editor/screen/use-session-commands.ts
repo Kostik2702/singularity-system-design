@@ -1,36 +1,20 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SCHEMA_COMMAND } from '../../../common/constants/editor/schema-command';
 import { LINKED_COMMAND } from '../../../common/constants/editor/linked-command';
-import {
-  DuplicateEdgeError,
-  duplicateOfEdge,
-  type CanvasApi,
-  type CornerAt,
-  type Point,
-} from '../../../canvas';
-import {
-  createCommandRunner,
-  deleteSelection,
-  useEditor,
-  type ContractsPhase,
-  type EditorState,
-} from '../../../editor';
+import { DuplicateEdgeError, duplicateOfEdge } from '../../../canvas';
+import type { Point } from '../../../common/types/canvas/point';
+import type { ContractsPhase, EditorState } from '../../../common/types/editor/store';
+import type { ReversalEnd } from '../../../common/types/features/editor/project-session';
+import type { EditorNotice } from '../../../common/types/features/editor/screen-notices';
+import type {
+  ReversalGate,
+  SessionCommandsInput,
+} from '../../../common/types/features/editor/session-commands';
+import type { EdgePatch, NodePatch } from '../../../common/types/model/operation-args';
 import type { EditorSelection } from '../../../common/types/editor/editor-selection';
-import { ModelError, type EdgePatch, type NodePatch } from '../../../model/ops';
+import { createCommandRunner, deleteSelection, useEditor } from '../../../editor';
+import { ModelError } from '../../../model/ops';
 import { addNodeCommand } from './add-node';
-import type { Notice } from './errors';
-import type { ReversalEnd } from './project-session';
-import type { EditorSession, Session } from './use-editor-session';
-
-/**
- * The wait of a reversal for the contracts, one for the session: it lives above the views, so it outlasts the
- * sheet that started it. `isHeld` is the guard (current at the call); `pending` is what the screen draws.
- */
-export interface ReversalGate {
-  pending: boolean;
-  isHeld(): boolean;
-  hold(next: boolean): void;
-}
 
 export function useReversalGate(): ReversalGate {
   const held = useRef(false);
@@ -42,20 +26,6 @@ export function useReversalGate(): ReversalGate {
   }, []);
 
   return { pending, isHeld, hold };
-}
-
-export interface SessionCommandsInput {
-  session: Session;
-  /** A switch of the sheet is under way: no history moves and no node is added meanwhile. */
-  busy: boolean;
-  report: EditorSession['report'];
-  canvas: Pick<CanvasApi, 'screenToSheet'>;
-  /** The element whose middle is where a new node goes. */
-  sheetRef: RefObject<HTMLElement | null>;
-  /** Measures the page and gives `cornerAt` for one added node (`useClearPlacement`). */
-  measureCorner: () => CornerAt;
-  /** The gate of the session; without one the hook keeps its own, which lasts only as long as the hook. */
-  reversal?: ReversalGate;
 }
 
 /**
@@ -187,7 +157,7 @@ export function useSessionCommands({
       const step = (phase: ContractsPhase): ReversalEnd => {
         const refusal = reversalRefusal(store.getState().dispatch, phase, id);
         const twin = refusal === null ? duplicateOfEdge(store.getState().schema, id) : null;
-        const notice: Notice | null =
+        const notice: EditorNotice | null =
           twin === null ? refusal : { kind: 'duplicateEdgeRetyped', ...twin };
 
         if (notice !== null) {
@@ -212,7 +182,7 @@ export function useSessionCommands({
       }
 
       hold(true);
-      const lost: Notice = {
+      const lost: EditorNotice = {
         kind: 'rejected',
         error: new ModelError('contracts_unavailable', 'The contracts are not loaded'),
       };
@@ -273,7 +243,7 @@ function reversalRefusal(
   dispatch: EditorState['dispatch'],
   phase: ContractsPhase,
   id: string,
-): Notice | null {
+): EditorNotice | null {
   if (phase.kind === 'blocked') {
     return phase.block.code === 'newer_version'
       ? { kind: 'reverseNewerVersion' }

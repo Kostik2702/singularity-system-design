@@ -5,7 +5,10 @@
 // opened; X is read once by itself and once for each ordinary opening; everything ends.
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
-import type { OperationResult, Session } from '../../../src/features/editor/screen/project-session';
+import type {
+  SchemaOperationResult,
+  Session,
+} from '../../../src/common/types/features/editor/project-session';
 import {
   createProjectSession,
   somethingBegun,
@@ -356,7 +359,7 @@ async function run(seed: number): Promise<void> {
   // carried out in its turn, the question about the open schema standing or not (SSD-949, FR-3, G-24).
   let behind = 0;
   const inTurn = () => now().busy || behind > 0;
-  const takesItsTurn = (what: string, done: Promise<OperationResult>) => {
+  const takesItsTurn = (what: string, done: Promise<SchemaOperationResult>) => {
     behind += 1;
     void done.then((result) => {
       behind -= 1;

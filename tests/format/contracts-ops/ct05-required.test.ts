@@ -3,6 +3,8 @@
 // from a hand table read from forms/*.ts; the coder's constants are only compared against them.
 import { produce } from 'immer';
 import { describe, expect, it } from 'vitest';
+import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
+import type { SchemaGraph } from '../../../src/common/types/model/contracts/selection';
 import { ModelError } from '../../../src/model/ops/errors';
 import {
   AsyncContractSchema,
@@ -20,8 +22,6 @@ import {
   REQUIRED_NON_TEXT_PART_KEYS,
   REQUIRED_PART_KEYS,
   setContractValue,
-  type ContractsFile,
-  type SchemaGraph,
 } from '../../../src/model/contracts';
 
 type Z = {

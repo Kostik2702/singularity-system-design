@@ -1,78 +1,35 @@
+import type {
+  ContractListRow,
+  ContractRowStep,
+  ContractGroupKey,
+  EdgeContractRecord,
+  ContractListModel,
+  ContractDetailModel,
+} from '../../common/types/features/contracts/rows';
+import type {
+  ContractsSlice,
+  EdgeEndInfo,
+  SliceEdge,
+} from '../../common/types/features/contracts/slice';
+import type { ChainItem } from '../../common/types/model/contracts/chain';
+import type { ContractFormKey } from '../../common/types/model/contracts/contract';
+import type {
+  ContractFlow,
+  ContractFlowTag,
+} from '../../common/types/model/contracts/contract-form';
+import type { ContractRead } from '../../common/types/model/contracts/contract-read';
+import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import type { QueueRole } from '../../common/types/model/contracts/queue';
 import {
   chainMessages,
   duplicateMessageIds,
   emptyContractsFile,
   queueRole,
-  type ChainItem,
-  type ContractsFile,
-  type QueueRole,
 } from '../../model/contracts';
-import type { ContractFormKey } from '../../model';
-import {
-  CONTRACT_FORMS,
-  describeContract,
-  readEdgeContracts,
-  type ContractDescription,
-  type ContractFlow,
-  type ContractRead,
-  type FlowTag,
-} from '../../model/contracts/forms';
-import type { ContractsSlice, EndInfo, SliceEdge } from './slice';
+import { CONTRACT_FORMS, describeContract, readEdgeContracts } from '../../model/contracts/forms';
 
 /** ux.md §2.1: больше 6 меток в одной стрелке - первые 6 и «+N». */
 export const MAX_TAGS = 6;
-
-export interface RowStep {
-  key: string;
-  /** Индексы дорожек строки. */
-  from: number;
-  to: number;
-  /** Подпись над стрелкой (запрос); у стрелки исходов пусто. */
-  label: string;
-  dashed: boolean;
-  stream: boolean;
-  /** Роль очереди на стрелке цепочки: к подписи добавляется «публикует» / «читает». */
-  role: QueueRole | null;
-  tags: readonly FlowTag[];
-}
-
-export interface ListRow {
-  /** Уникален в списке (в цепочке - по связи и контракту публикатора). */
-  key: string;
-  contractId: string;
-  /** Позиция записи в массиве контрактов связи (у цепочки - публикатора). */
-  index: number;
-  edgeId: string;
-  read: ContractRead;
-  description: ContractDescription;
-  duplicateId: boolean;
-  /** FR-61: у связи есть другое сообщение с тем же именем, каналом и направлением. */
-  duplicateMessage: boolean;
-  /** Имена дорожек строки: две стороны или участник - очередь - участник. */
-  lanes: readonly EndInfo[];
-  steps: readonly RowStep[];
-  /** Для сообщения очереди: роль на этой связи. */
-  role: QueueRole | null;
-  /** Цепочка: копия-читатель на другой связи (переход «Открыть на связи», FR-79). `index` - только у повтора id. */
-  peer: { edgeId: string; contractId: string; index?: number } | null;
-}
-
-export type GroupKey = 'all' | 'publishes' | 'reads' | 'other';
-
-export interface ListGroup {
-  key: GroupKey;
-  rows: readonly ListRow[];
-}
-
-export interface ListModel {
-  kind: 'edge' | 'queue' | 'chain';
-  lanes: readonly EndInfo[];
-  groups: readonly ListGroup[];
-  /** Строки в порядке показа. */
-  rows: readonly ListRow[];
-  /** Для цепочки: сообщения с тем же ключом и разным содержимым (FR-81). */
-  conflicts: number;
-}
 
 const readCache = new WeakMap<readonly unknown[], readonly ContractRead[]>();
 
@@ -113,7 +70,7 @@ export function hasOwnId(read: ContractRead): boolean {
 }
 
 /** Команды по `contractId` (удаление, дублирование, перемещение) находят запись строки: у повтора id (SSD-674) и у строки без id - нет, они нашли бы первую запись с тем же id. */
-export function isAddressable(row: ListRow): boolean {
+export function isAddressable(row: ContractListRow): boolean {
   return !row.duplicateId && hasOwnId(row.read);
 }
 
@@ -139,7 +96,7 @@ export function rowKeyOf(edgeId: string, read: ContractRead, index: number): str
 }
 
 /** Стрелки строки по `flow`: запрос и до двух стрелок исходов; без `switch` по формам (К-03). */
-export function flowSteps(flow: ContractFlow | null): RowStep[] {
+export function flowSteps(flow: ContractFlow | null): ContractRowStep[] {
   if (flow === null) {
     return [];
   }
@@ -147,7 +104,7 @@ export function flowSteps(flow: ContractFlow | null): RowStep[] {
   const at = (dir: 'forward' | 'backward') =>
     dir === 'forward' ? ([0, 1] as const) : ([1, 0] as const);
   const [rf, rt] = at(flow.request.dir);
-  const steps: RowStep[] = [
+  const steps: ContractRowStep[] = [
     {
       key: 'request',
       from: rf,
@@ -182,7 +139,7 @@ export function flowSteps(flow: ContractFlow | null): RowStep[] {
 const SIDES_FORMS: ReadonlySet<ContractFormKey> = new Set(['async', 'websocket']);
 
 /** Стороны запроса по направлению стрелки: «Orders → Payments»; `null` - у формы сторон нет, строка цепочки или имя узла пусто. */
-export function rowSides(row: ListRow): { from: string; to: string } | null {
+export function rowSides(row: ContractListRow): { from: string; to: string } | null {
   const step = row.steps[0];
 
   if (!row.read.known || !SIDES_FORMS.has(row.read.contract.form) || step?.key !== 'request') {
@@ -195,7 +152,10 @@ export function rowSides(row: ListRow): { from: string; to: string } | null {
   return from === '' || to === '' ? null : { from, to };
 }
 
-export function trimTags(tags: readonly FlowTag[]): { shown: readonly FlowTag[]; hidden: number } {
+export function trimTags(tags: readonly ContractFlowTag[]): {
+  shown: readonly ContractFlowTag[];
+  hidden: number;
+} {
   return tags.length > MAX_TAGS
     ? { shown: tags.slice(0, MAX_TAGS), hidden: tags.length - MAX_TAGS }
     : { shown: tags, hidden: 0 };
@@ -229,7 +189,7 @@ function edgeRow(
   read: ContractRead,
   index: number,
   role: QueueRole | null,
-): ListRow {
+): ContractListRow {
   const description = describeContract(read, edge.type);
   const contractId = contractIdOf(read, index);
 
@@ -253,8 +213,8 @@ function edgeRow(
 function chainRow(
   slice: ContractsSlice,
   item: ChainItem,
-  lanes: readonly EndInfo[],
-): ListRow | null {
+  lanes: readonly EdgeEndInfo[],
+): ContractListRow | null {
   const [first, second] = slice.edges;
   const pubEdge = slice.edges.find((e) => e.id === item.publisher.edgeId);
 
@@ -289,7 +249,13 @@ function chainRow(
 
   const onFirst = pubEdge.id === first.id;
   const [a, b, c] = onFirst ? ([0, 1, 2] as const) : ([2, 1, 0] as const);
-  const step = (key: string, from: number, to: number, text: string, role: QueueRole): RowStep => ({
+  const step = (
+    key: string,
+    from: number,
+    to: number,
+    text: string,
+    role: QueueRole,
+  ): ContractRowStep => ({
     key,
     from,
     to,
@@ -321,22 +287,14 @@ function chainRow(
 }
 
 /** Участник цепочки - конец связи, который не очередь. */
-export function participantOf(edge: SliceEdge, queueId: string): EndInfo {
+export function participantOf(edge: SliceEdge, queueId: string): EdgeEndInfo {
   return edge.from.id === queueId ? edge.to : edge.from;
 }
 
-const GROUPS: readonly GroupKey[] = ['publishes', 'reads', 'other'];
-
-interface EdgeEntry {
-  read: ContractRead;
-  index: number;
-  key: string;
-  contractId: string;
-  role: QueueRole | null;
-}
+const GROUPS: readonly ContractGroupKey[] = ['publishes', 'reads', 'other'];
 
 /** Записи связи с ролью очереди, без описаний: чтение берётся из кэша записей, так что обход всей связи дёшев. */
-function edgeEntries(slice: ContractsSlice, first: SliceEdge): EdgeEntry[] {
+function edgeEntries(slice: ContractsSlice, first: SliceEdge): EdgeContractRecord[] {
   // `place` - только у повтора id, как `index` копии: его id называет более раннюю запись.
   const roleOf = (contractId: string, place: number | undefined): QueueRole | null => {
     const copy = slice.queue?.groups
@@ -368,7 +326,7 @@ function edgeEntries(slice: ContractsSlice, first: SliceEdge): EdgeEntry[] {
 }
 
 /** Строки выборки в порядке показа; `null`, пока контракты не в памяти или связи схемы уже нет. */
-export function buildListModel(slice: ContractsSlice): ListModel | null {
+export function buildListModel(slice: ContractsSlice): ContractListModel | null {
   const first = slice.edges[0];
 
   if (first === undefined || slice.edges.some((e) => e.contracts === null)) {
@@ -382,7 +340,7 @@ export function buildListModel(slice: ContractsSlice): ListModel | null {
       return null;
     }
 
-    const queueEnd: EndInfo = {
+    const queueEnd: EdgeEndInfo = {
       id: slice.queue.id,
       name: slice.queue.name,
       type: 'queue',
@@ -414,19 +372,14 @@ export function buildListModel(slice: ContractsSlice): ListModel | null {
   return { kind: 'queue', lanes, groups, rows: groups.flatMap((g) => g.rows), conflicts: 0 };
 }
 
-export interface DetailModel {
-  kind: ListModel['kind'];
-  /** Ключи всех строк выборки в порядке показа: положение открытой строки и соседи. */
-  keys: readonly string[];
-  /** Открытая строка; `undefined`, если её уже нет. */
-  row: ListRow | undefined;
-}
-
 /**
  * Модель детали: одна строка и порядок ключей. Список из описаний всех записей на детали не строится - на каждое
  * нажатие в большом контракте это стоило бы описания сотен соседей (NFR-06). Цепочка только читается и список строит.
  */
-export function buildDetailModel(slice: ContractsSlice, rowKey: string): DetailModel | null {
+export function buildDetailModel(
+  slice: ContractsSlice,
+  rowKey: string,
+): ContractDetailModel | null {
   const first = slice.edges[0];
 
   if (first === undefined || slice.edges.some((e) => e.contracts === null)) {
@@ -448,7 +401,7 @@ export function buildDetailModel(slice: ContractsSlice, rowKey: string): DetailM
   }
 
   const entries = edgeEntries(slice, first);
-  const keyOf = (e: EdgeEntry) => e.key;
+  const keyOf = (e: EdgeContractRecord) => e.key;
   const shown =
     first.queueEnd === null
       ? entries
@@ -463,9 +416,13 @@ export function buildDetailModel(slice: ContractsSlice, rowKey: string): DetailM
 }
 
 /** FR-129: строки, в заголовке или подписи которых есть текст (без учёта регистра); порядок и группы прежние. */
-export function filterModel(model: ListModel, text: string, untitled: string): ListModel {
+export function filterModel(
+  model: ContractListModel,
+  text: string,
+  untitled: string,
+): ContractListModel {
   const needle = text.trim().toLowerCase();
-  const keep = (row: ListRow): boolean => {
+  const keep = (row: ContractListRow): boolean => {
     const signature = row.description.flow?.request.label ?? row.description.signature;
 
     return `${row.description.title ?? untitled}\n${signature}`.toLowerCase().includes(needle);

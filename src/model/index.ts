@@ -17,17 +17,5 @@ export {
   PROJECT_SCHEMA_ENTRY_KEYS,
   SCHEMA_FILE_KEYS,
   SCHEMA_FORMAT_VERSION,
-  type ProjectFile,
-  type Position,
-  type ProjectSchemaEntry,
-  type SchemaEdge,
-  type SchemaFile,
-  type SchemaNode,
 } from './schema/format';
-export {
-  parseProjectFile,
-  parseSchemaFile,
-  type ModelErrorCode,
-  type ModelIssue,
-  type ParseResult,
-} from './schema/parse';
+export { parseProjectFile, parseSchemaFile } from './schema/parse';

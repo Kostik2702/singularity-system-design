@@ -1,14 +1,14 @@
 // SSD-799: the folder of an open project holds another project by now, of the same folder name.
 import { describe, expect, it } from 'vitest';
-import type { ContractsFile } from '../../model';
+import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import type { StorageAdapter } from '../../common/types/storage/adapter';
+import type { Project } from '../../common/types/storage/project';
 import { MemoryStorage } from '../adapters/memory/memory-storage';
-import type { StorageAdapter } from '../adapter';
 import { unwrap } from '../testing/results';
 import { ScriptedStorage } from '../testing/scripted-storage';
 import { loadSchema, createProject, createSchema, deleteSchema } from './projects';
 import { renameSchema, saveSchema } from './projects';
 import { saveContracts, setAsideContracts } from './contracts';
-import type { Project } from './types';
 
 const DIR = '/p/chat';
 const MANIFEST = `${DIR}/project.json`;

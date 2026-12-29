@@ -1,4 +1,4 @@
-import type { StorageAdapter } from '../adapter';
+import type { StorageAdapter } from '../../common/types/storage/adapter';
 import { isTempFileName } from '../adapters/temp-file-name';
 
 /**

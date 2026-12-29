@@ -4,7 +4,9 @@ import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { EditorStore } from '../../../src/editor';
+import type { EditorStore } from '../../../src/common/types/editor/store';
+import type { Contract } from '../../../src/common/types/model/contracts/contract';
+import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
 import { ContractsScreen } from '../../../src/features/contracts/contracts-screen';
 import { flushContractDrafts } from '../../../src/features/contracts/draft-flush';
 import {
@@ -16,7 +18,6 @@ import {
   rowButton,
 } from '../../../src/features/contracts/test-support';
 import { initI18n } from '../../../src/i18n';
-import type { Contract, ContractsFile } from '../../../src/model';
 
 afterEach(cleanup);
 

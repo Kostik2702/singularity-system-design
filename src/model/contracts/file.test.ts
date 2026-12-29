@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { SchemaEdge } from '../schema/format';
-import { parseSchemaFile, type ParseResult } from '../schema/parse';
+import type { ParseResult } from '../../common/types/model/schema/parse-result';
+import type { SchemaEdge } from '../../common/types/model/schema/schema';
+import { parseSchemaFile } from '../schema/parse';
 import {
   CONTRACTS_FILE_KEYS,
   CONTRACTS_FORMAT_VERSION,

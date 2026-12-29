@@ -1,5 +1,5 @@
 import { Component } from 'react';
-import type { ReactNode } from 'react';
+import type { ScreenBoundaryProps } from '../common/types/app/screen-boundary';
 import { Button } from '../ui/components/button';
 import { useTranslation } from '../i18n';
 
@@ -24,14 +24,8 @@ export function ErrorPanel({ onRetry, onBack }: { onRetry(): void; onBack?: () =
   );
 }
 
-interface Props {
-  children: ReactNode;
-  /** Leads to the project list. */
-  onBack(): void;
-}
-
 /** Catches a screen that throws while rendering; the rest of the app keeps running. */
-export class ScreenBoundary extends Component<Props, { failed: boolean }> {
+export class ScreenBoundary extends Component<ScreenBoundaryProps, { failed: boolean }> {
   override state = { failed: false };
 
   static getDerivedStateFromError() {

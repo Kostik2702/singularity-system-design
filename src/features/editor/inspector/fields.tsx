@@ -1,8 +1,8 @@
 import { useState } from 'react';
+import type { SchemaNode } from '../../../common/types/model/schema/schema';
+import type { SelectOption } from '../../../common/types/ui/select';
 import { useTranslation } from '../../../i18n';
-import type { SchemaNode } from '../../../model';
 import { Input } from '../../../ui/components/input';
-import type { SelectOption } from '../../../ui/components/select';
 import { Textarea } from '../../../ui/components/textarea';
 import { useBlurOnOverlayOpen, useOverlayOpen } from './use-overlay-open';
 

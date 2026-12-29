@@ -1,5 +1,5 @@
+import type { ProjectSchemaEntry } from '../../../common/types/model/schema/project-file';
 import { useTranslation } from '../../../i18n';
-import type { ProjectSchemaEntry } from '../../../model';
 import { Button } from '../../../ui/components/button';
 import { Dialog, DialogClose } from '../../../ui/components/dialog';
 

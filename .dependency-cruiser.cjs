@@ -4,11 +4,15 @@
  * Каждый слой описан правилом "из src/<слой> нельзя в src/ вне разрешённого списка";
  * файлы в корне src (vite-env.d.ts) считаются внешними для любого слоя.
  * Типы слоя лежат в src/common/types/<слой>, константы - в src/common/constants/<слой>: и те и другие
- * подчиняются тем же правилам, что и src/<слой>.
+ * подчиняются тем же правилам, что и src/<слой>. Типы, общие для нескольких слоёв, лежат в src/common/types/shared:
+ * их берёт любой слой, а сами они из проекта берут только друг друга.
  */
 
 /** Код слоя, его типы и константы. */
 const layerPath = (layer) => `^src/(common/(?:types|constants)/)?${layer}/`;
+
+/** Типы, общие для всех слоёв. */
+const SHARED_TYPES = '^src/common/types/shared/';
 
 /** Правило: слой `layer` может импортировать из проекта только `allowed` (и себя). */
 const onlyLayers = (layer, allowed, exempt = []) => ({
@@ -18,7 +22,7 @@ const onlyLayers = (layer, allowed, exempt = []) => ({
   from: { path: layerPath(layer) },
   to: {
     path: '^src/',
-    pathNot: [layerPath(layer), ...allowed.map(layerPath), ...exempt],
+    pathNot: [layerPath(layer), SHARED_TYPES, ...allowed.map(layerPath), ...exempt],
   },
 });
 
@@ -31,7 +35,8 @@ const onlyEntryPoints = (layer, entryPoints, testOnly = []) => ({
   name: `${layer}-only-through-entry-points`,
   severity: 'error',
   comment: `Из src/** вне src/${layer} слой берётся только через разрешённые точки входа, не по глубоким путям (docs/refactoring, R1-08, R1-09, R2-19).`,
-  from: { path: '^src/', pathNot: `^src/${layer}/` },
+  // the types of the layer are a part of it: they may name its values through `import type`
+  from: { path: '^src/', pathNot: layerPath(layer) },
   to: {
     path: `^src/${layer}/`,
     pathNot: [...entryPoints, ...testOnly],
@@ -77,12 +82,21 @@ module.exports = {
   forbidden: [
     onlyLayers('model', []),
     {
+      name: 'common-types-shared-imports-nothing',
+      severity: 'error',
+      comment:
+        'src/common/types/shared берут все слои, поэтому из проекта он берёт только себя (docs/process.md §2).',
+      from: { path: SHARED_TYPES },
+      to: { path: '^src/', pathNot: SHARED_TYPES },
+    },
+    {
       name: 'common-types-import-type-only',
       severity: 'error',
       comment:
         'Типы не тянут код: из src/common/types всё берётся только через import type (docs/process.md §2).',
       from: { path: '^src/common/types/' },
-      to: { dependencyTypesNot: ['type-only'] },
+      // `type-import` is `typeof import('…')` in a type: the build erases it as well
+      to: { dependencyTypesNot: ['type-only', 'type-import'] },
     },
     {
       name: 'common-constants-import-type-only',
@@ -127,16 +141,16 @@ module.exports = {
       name: 'xyflow-only-in-canvas',
       severity: 'error',
       comment:
-        '@xyflow/* знает только лист: импортируется из src/canvas/**, нигде больше в src/**. React Flow - сменный адаптер (решение владельца).',
-      from: { path: '^src/', pathNot: '^src/canvas/' },
+        '@xyflow/* знает только лист: импортируется из src/canvas/** и src/common/types/canvas/**, нигде больше в src/**. React Flow - сменный адаптер (решение владельца).',
+      from: { path: '^src/', pathNot: layerPath('canvas') },
       to: { path: '(^|/)node_modules/@xyflow/' },
     },
     {
       name: 'canvas-only-through-index',
       severity: 'error',
       comment:
-        'Из src/** вне src/canvas лист берётся только через src/canvas/index.ts, не по глубоким путям. Тестовые данные листа (src/canvas/fixtures*) - исключение, и только для *.test.ts(x).',
-      from: { path: '^src/', pathNot: '^src/canvas/' },
+        'Из src/** вне src/canvas лист берётся только через src/canvas/index.ts, не по глубоким путям. Тестовые данные листа (src/canvas/fixtures*) - исключение, и только для *.test.ts(x). Типы листа (src/common/types/canvas) - часть листа.',
+      from: { path: '^src/', pathNot: layerPath('canvas') },
       to: {
         path: '^src/canvas/',
         pathNot: ['^src/canvas/index\\.ts$', '^src/canvas/fixtures[^/]*$'],
@@ -321,13 +335,7 @@ module.exports = {
       from: { path: '^src/' },
       to: { path: '^tests/' },
     },
-    {
-      name: 'no-circular',
-      severity: 'error',
-      comment: 'Циклические зависимости запрещены',
-      from: {},
-      to: { circular: true },
-    },
+    // no-circular lives in .dependency-cruiser.cycles.cjs: it needs a graph without src/common/types.
   ],
   options: {
     doNotFollow: { path: 'node_modules' },

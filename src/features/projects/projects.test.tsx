@@ -2,11 +2,11 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SaveSettingsResult } from '../../common/types/features/app-context/app-context';
 import { initI18n } from '../../i18n';
 import { MemoryStorage } from '../../storage/adapters/memory/memory-storage';
 import { createProject, createSchema } from '../../storage/projects';
 import { AppContextProvider } from '../app-context';
-import type { SaveSettingsResult } from '../app-context';
 import { fakeAppContext, fakeUpdateSettings } from '../app-context/test-support';
 import { ProjectsScreen } from './index';
 

@@ -9,10 +9,13 @@ import {
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { EditorProvider, useEditor, type EditorStore } from '../../../editor';
+import type { EditorStore } from '../../../common/types/editor/store';
+import type { EditorNotice } from '../../../common/types/features/editor/screen-notices';
+import type { ContractsFile } from '../../../common/types/model/contracts/contracts-file';
+import type { SchemaEdge } from '../../../common/types/model/schema/schema';
+import type { Project } from '../../../common/types/storage/project';
+import { EditorProvider, useEditor } from '../../../editor';
 import { initI18n } from '../../../i18n';
-import type { SchemaEdge } from '../../../model';
-import type { ContractsFile } from '../../../model/contracts';
 import { blankSchema } from '../../../model/fixtures';
 import { ModelError } from '../../../model/ops';
 import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
@@ -22,7 +25,6 @@ import {
   createSchema,
   loadSchema,
   saveSchema,
-  type Project,
 } from '../../../storage/projects';
 import { serializeContracts } from '../../../storage/serialization';
 import { unwrap } from '../../../storage/testing/results';
@@ -30,7 +32,7 @@ import { ScriptedStorage } from '../../../storage/testing/scripted-storage';
 import { AppContextProvider } from '../../app-context';
 import { fakeAppContext } from '../../app-context/test-support';
 import { EditorScreen } from './editor-screen';
-import { noticeText, type Notice } from './errors';
+import { noticeText } from './errors';
 import { createProjectSession } from './project-session';
 import { useSessionCommands } from './use-session-commands';
 
@@ -177,7 +179,7 @@ async function openSession(w: Awaited<ReturnType<typeof world>>) {
 function mountHook(
   session: ReturnType<ReturnType<typeof createProjectSession>['getSnapshot']>['session'],
 ) {
-  const report = vi.fn<(notice: Notice | null) => void>();
+  const report = vi.fn<(notice: EditorNotice | null) => void>();
   const wrapper = ({ children }: { children: ReactNode }) => (
     <EditorProvider store={session!.store}>{children}</EditorProvider>
   );

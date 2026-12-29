@@ -2,9 +2,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Project } from '../../../common/types/storage/project';
 import { initI18n } from '../../../i18n';
 import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
-import { createProject, createSchema, type Project } from '../../../storage/projects';
+import { createProject, createSchema } from '../../../storage/projects';
 import { ScriptedStorage } from '../../../storage/testing/scripted-storage';
 import { AppContextProvider } from '../../app-context';
 import { fakeAppContext } from '../../app-context/test-support';

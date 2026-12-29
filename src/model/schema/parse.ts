@@ -1,38 +1,14 @@
 import type { z } from 'zod';
+import type {
+  ModelIssue,
+  ModelErrorCode,
+  ParseResult,
+  ModelWarningCode,
+} from '../../common/types/model/schema/parse-result';
+import type { ProjectFile } from '../../common/types/model/schema/project-file';
+import type { SchemaFile } from '../../common/types/model/schema/schema';
 import { isReservedId } from '../ids';
-import { ProjectFileSchema, SchemaFileSchema, type ProjectFile, type SchemaFile } from './format';
-
-/** Machine-readable kind of a problem, so callers need not parse `message`. */
-export type ModelErrorCode =
-  | 'invalid_shape'
-  | 'duplicate_id'
-  | 'duplicate_file'
-  | 'dangling_edge'
-  | 'reserved_id'
-  | 'reserved_key';
-
-/** Codes of the problems that do not reject the file. */
-export type ModelWarningCode = 'orphan_layout';
-
-export type ModelIssueCode = ModelErrorCode | ModelWarningCode;
-
-/** A problem at a place in the file. `path` is human-readable, e.g. `nodes[1].name`, `edges[0].to.node`. */
-export interface ModelIssue<C extends ModelIssueCode = ModelIssueCode> {
-  code: C;
-  path: string;
-  message: string;
-  /** A reserved word in a section of a schema file; only `parseSchemaFile` sets it. */
-  reserved?: {
-    section: 'nodes' | 'edges' | 'layout';
-    word: string;
-    /** Index of the node or edge; 0 in `layout`. */
-    at: number;
-  };
-}
-
-export type ParseResult<T> =
-  | { ok: true; data: T; warnings: ModelIssue<ModelWarningCode>[] }
-  | { ok: false; errors: ModelIssue<ModelErrorCode>[] };
+import { ProjectFileSchema, SchemaFileSchema } from './format';
 
 // A "__proto__" layout key with no element is dropped by z.record unreported; see RESERVED_IDS.
 

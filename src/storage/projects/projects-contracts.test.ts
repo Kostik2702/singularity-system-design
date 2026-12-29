@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import type { ProjectSchemaEntry } from '../../common/types/model/schema/project-file';
+import type { StorageAdapter } from '../../common/types/storage/adapter';
 import { emptySchema } from '../../model';
-import type { ProjectSchemaEntry } from '../../model';
 import { MemoryStorage } from '../adapters/memory/memory-storage';
-import type { StorageAdapter } from '../adapter';
 import { serializeProject, serializeSchema } from '../serialization';
 import { unwrap } from '../testing/results';
 import { ScriptedStorage } from '../testing/scripted-storage';

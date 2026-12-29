@@ -3,10 +3,12 @@
  * the sheet's only: the model and the files take any place, and what stands beyond the limit stays
  * there until it is moved.
  */
-import { edgeWaypoints, type SchemaFile } from '../model';
+import type { Point } from '../common/types/canvas/point';
+import type { MovedObject } from '../common/types/canvas/sheet-limit';
+import type { SchemaFile } from '../common/types/model/schema/schema';
+import { edgeWaypoints } from '../model';
 import { layoutPosition } from './geometry';
 import { SHEET_LAST, SHEET_LIMIT } from './metrics';
-import type { Point } from './point';
 
 const beyond = (value: number) => Math.abs(value) > SHEET_LIMIT;
 const clamp = (value: number) => Math.min(Math.max(value, -SHEET_LAST), SHEET_LAST);
@@ -29,13 +31,7 @@ export function countBeyondLimit(schema: SchemaFile): number {
   return points.filter(({ x, y }) => beyond(x) || beyond(y)).length;
 }
 
-/** One object of a move: where it was when the move began, and where the pointer or the key asks it to go. */
-export interface Move {
-  from: Point;
-  to: Point;
-}
-
-function limitedAxis(moves: readonly Move[], axis: 'x' | 'y'): number[] {
+function limitedAxis(moves: readonly MovedObject[], axis: 'x' | 'y'): number[] {
   // how far past the last place the group is asked to go, and the least it is asked to go at all
   let over = 0;
   let under = 0;
@@ -84,7 +80,7 @@ function limitedAxis(moves: readonly Move[], axis: 'x' | 'y'): number[] {
  * so the distances in it stay; an object that stood beyond the limit goes to the limit on every axis it
  * was beyond it on. A place is worked out from where the move began, never from the last step of it.
  */
-export function limitedMoves(moves: readonly Move[]): Point[] {
+export function limitedMoves(moves: readonly MovedObject[]): Point[] {
   const xs = limitedAxis(moves, 'x');
   const ys = limitedAxis(moves, 'y');
 

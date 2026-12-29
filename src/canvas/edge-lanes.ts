@@ -1,31 +1,18 @@
-import { middle, parallelPath, type PathAnchor } from './edge-path';
+import type {
+  EdgeLaneInput,
+  EdgeLane,
+  SubscribeToChanges,
+  EdgesSource,
+  EdgeLanePath,
+} from '../common/types/canvas/edge-lanes';
+import type { PathAnchor } from '../common/types/canvas/edge-path';
+import type { Point } from '../common/types/canvas/point';
+import { middle, parallelPath } from './edge-path';
 import { NODE_HEIGHT, SNAP_STEP, SPACING_STEP } from './metrics';
-import type { Point } from './point';
 import { smoothStepCorners } from './xyflow-adapter';
 
-/**
- * Where an automatic edge runs when other automatic edges join the same two nodes (SSD-355): the edges
- * of a pair, whatever their types and whichever way they point, take a lane each, side by side, one grid
- * step apart, centred on the line a single edge would have. The lane is the edge's number in the pair
- * (by id) and the size of the pair.
- */
-export interface Lane {
-  index: number;
-  count: number;
-  /** The edge runs from the node with the larger id to the one with the smaller: its right hand is the other side of the lanes. */
-  reversed: boolean;
-}
-
-/** What the lanes need to know about an edge of the sheet (an edge of React Flow fits). */
-export interface LaneInput {
-  id: string;
-  source: string;
-  target: string;
-  data?: { waypoints?: unknown };
-}
-
 /** An edge the user has put bends in keeps its own line; a loop has no other node to run beside. */
-const isAutomatic = (edge: LaneInput): boolean =>
+const isAutomatic = (edge: EdgeLaneInput): boolean =>
   edge.source !== edge.target &&
   !(Array.isArray(edge.data?.waypoints) && edge.data.waypoints.length > 0);
 
@@ -37,8 +24,8 @@ const before = (a: string, b: string) => {
   return a > b ? 1 : 0;
 };
 
-let seenEdges: readonly LaneInput[] | null = null;
-let seenLanes: ReadonlyMap<string, Lane> = new Map();
+let seenEdges: readonly EdgeLaneInput[] | null = null;
+let seenLanes: ReadonlyMap<string, EdgeLane> = new Map();
 let seenMembers: ReadonlyMap<string, readonly string[]> = new Map();
 
 /** Lets go of what the lanes kept: the sheet that built it is gone, and the next one builds its own. */
@@ -54,7 +41,7 @@ export function laneCacheSize(): number {
 }
 
 /** Whether two edges are the same for the lanes: the edges of the sheet are never changed in place. */
-const sameForLanes = (a: LaneInput, b: LaneInput) =>
+const sameForLanes = (a: EdgeLaneInput, b: EdgeLaneInput) =>
   a === b ||
   (a.id === b.id &&
     a.source === b.source &&
@@ -69,7 +56,7 @@ const sameForLanes = (a: LaneInput, b: LaneInput) =>
  * lane that did not change stays the same object, so that an edge outside a changed pair is not drawn
  * again.
  */
-export function laneAssignments(edges: readonly LaneInput[]): ReadonlyMap<string, Lane> {
+export function laneAssignments(edges: readonly EdgeLaneInput[]): ReadonlyMap<string, EdgeLane> {
   if (edges === seenEdges) {
     return seenLanes;
   }
@@ -86,7 +73,7 @@ export function laneAssignments(edges: readonly LaneInput[]): ReadonlyMap<string
     return seenLanes;
   }
 
-  const pairs = new Map<string, LaneInput[]>();
+  const pairs = new Map<string, EdgeLaneInput[]>();
 
   for (const edge of edges) {
     if (!isAutomatic(edge)) {
@@ -105,7 +92,7 @@ export function laneAssignments(edges: readonly LaneInput[]): ReadonlyMap<string
     }
   }
 
-  const lanes = new Map<string, Lane>();
+  const lanes = new Map<string, EdgeLane>();
   const members = new Map<string, readonly string[]>();
 
   for (const group of pairs.values()) {
@@ -123,7 +110,7 @@ export function laneAssignments(edges: readonly LaneInput[]): ReadonlyMap<string
 
     group.forEach((edge, index) => {
       members.set(edge.id, sameIds ? keptIds : ids);
-      const lane: Lane = { index, count: group.length, reversed: edge.source > edge.target };
+      const lane: EdgeLane = { index, count: group.length, reversed: edge.source > edge.target };
       const kept = seenLanes.get(edge.id);
       const same =
         kept?.index === lane.index && kept.count === lane.count && kept.reversed === lane.reversed;
@@ -147,16 +134,8 @@ export function laneMembers(id: string): readonly string[] | undefined {
   return seenMembers.get(id);
 }
 
-/** The part of the edges store of React Flow that the lanes read. */
-export interface EdgesSource {
-  getState(): { edges: readonly LaneInput[] };
-  subscribe(listener: (state: { edges: readonly LaneInput[] }) => void): () => void;
-}
-
-type Subscribe = (listener: () => void) => () => void;
-
 // one watch per sheet: the sheet of the picture is drawn beside the one being edited, with the same ids
-const watches = new WeakMap<object, Subscribe>();
+const watches = new WeakMap<object, SubscribeToChanges>();
 
 /**
  * A `subscribe` for `useSyncExternalStore` that tells a reader only when the lanes of the sheet change.
@@ -164,7 +143,7 @@ const watches = new WeakMap<object, Subscribe>();
  * and a drag changes them at every move, 700 times over; here one watch of the store asks once, and the
  * readers hear of it when the lanes (`laneAssignments`) are not the ones they had.
  */
-export function laneWatch(source: EdgesSource): Subscribe {
+export function laneWatch(source: EdgesSource): SubscribeToChanges {
   let kept = watches.get(source);
 
   if (kept !== undefined) {
@@ -173,7 +152,7 @@ export function laneWatch(source: EdgesSource): Subscribe {
 
   const listeners = new Set<() => void>();
   let stop: (() => void) | null = null;
-  let seen: ReadonlyMap<string, Lane> | null = null;
+  let seen: ReadonlyMap<string, EdgeLane> | null = null;
 
   kept = (listener) => {
     if (listeners.size === 0) {
@@ -223,7 +202,7 @@ const MOST_SHIFT = NODE_HEIGHT / 2 - SNAP_STEP / 2;
  * a group of an even size is centred with half a step either way: the lines stay a grid step apart and
  * symmetric about the handle, which does not lie on a grid line itself (a node is `NODE_HEIGHT` high).
  */
-export function laneShift({ index, count, reversed }: Lane): number {
+export function laneShift({ index, count, reversed }: EdgeLane): number {
   const lane = Math.max(-MOST_SHIFT, Math.min(MOST_SHIFT, (index - (count - 1) / 2) * SNAP_STEP));
 
   if (lane === 0) {
@@ -304,16 +283,6 @@ export function offsetPolyline(points: readonly Point[], shift: number): Point[]
   return out;
 }
 
-export interface LanePath {
-  /** The SVG path of the shifted line; `null` when the line is the one the edge has alone (draw it as before). */
-  path: string | null;
-  /** The corners of the line drawn. */
-  points: Point[];
-  /** Where the name goes. */
-  labelX: number;
-  labelY: number;
-}
-
 /**
  * The line of an edge that has a lane, and where its name goes: the line React Flow's `smoothstep` draws
  * for the edge alone, moved by `laneShift` (`offsetPolyline`), the way `orthogonalPath` draws a line. A
@@ -330,10 +299,10 @@ export interface LanePath {
 export function lanePath(
   source: PathAnchor,
   target: PathAnchor,
-  lane: Lane,
+  lane: EdgeLane,
   cornerRadius: number,
   heights: readonly number[] = [],
-): LanePath {
+): EdgeLanePath {
   const base = smoothStepCorners(source, target);
   const shift = laneShift(lane);
   const moved = shift === 0 ? null : offsetPolyline(base, shift);

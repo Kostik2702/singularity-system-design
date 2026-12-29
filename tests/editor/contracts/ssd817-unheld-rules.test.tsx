@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event';
 import { useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Contract } from '../../../src/common/types/model/contracts/contract';
 import { AppContextProvider } from '../../../src/features/app-context';
 import { fakeAppContext } from '../../../src/features/app-context/test-support';
 import {
@@ -15,7 +16,6 @@ import {
 } from '../../../src/features/contracts/test-support';
 import { EditorScreen } from '../../../src/features/editor/screen/editor-screen';
 import { initI18n } from '../../../src/i18n';
-import type { Contract } from '../../../src/model';
 import { blankSchema } from '../../../src/model/fixtures';
 import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
 import { createProject, createSchema, saveSchema } from '../../../src/storage/projects';

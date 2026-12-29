@@ -1,18 +1,17 @@
 import { useState, type ReactNode } from 'react';
 import type { TFunction } from 'i18next';
+import type { ContractsBlock, ContractsCorruptReason } from '../../common/types/editor/store';
+import type { BlockCode } from '../../common/types/features/contracts/blocked-panel';
+import type { Translate } from '../../common/types/features/contracts/translate';
+import type { ProjectError } from '../../common/types/storage/project';
 import { projectErrorText } from '../app-context';
-import type { ContractsBlock, CorruptReason } from '../../editor';
-import type { ProjectError } from '../../storage/projects';
 import { Button } from '../../ui/components/button';
 import { Dialog, DialogClose } from '../../ui/components/dialog';
 import { Notice } from '../../ui/components/notice';
-import type { T } from './use-t';
-
-type Code = ContractsBlock['code'];
 
 /** Кнопки панели по причине (ux.md §2.5): у `conflict` и `newer_version` нет «Начать заново». */
 export const BLOCK_ACTIONS: Readonly<
-  Record<Code, { retry: boolean; startOver: 'copy' | 'plain' | null }>
+  Record<BlockCode, { retry: boolean; startOver: 'copy' | 'plain' | null }>
 > = {
   missing: { retry: true, startOver: 'plain' },
   corrupt: { retry: true, startOver: 'copy' },
@@ -39,12 +38,15 @@ function withPath(text: string, path: string): ReactNode {
 }
 
 /** Тексты ошибок проекта лежат в основном пространстве, а не в `contracts`. */
-const mainT = (t: T): TFunction =>
+const mainT = (t: Translate): TFunction =>
   ((key: string, options?: Record<string, unknown>) =>
     t(key, { ...options, ns: 'translation' })) as unknown as TFunction;
 
 /** Переведённая причина повреждения; без причины - undefined. Корень файла - текст без скобок. */
-function corruptReasonText(reason: CorruptReason | undefined, t: T): string | undefined {
+function corruptReasonText(
+  reason: ContractsCorruptReason | undefined,
+  t: Translate,
+): string | undefined {
   if (reason === undefined) {
     return undefined;
   }
@@ -78,7 +80,7 @@ export function BlockedPanel({
   startFailed: boolean;
   /** Отказ «Начать заново» с причиной (не сбой записи): она вместо общей фразы о папке (SSD-715, SSD-835). */
   startRefusal?: ProjectError | null;
-  t: T;
+  t: Translate;
   onRetry: () => void;
   onStartOver: () => Promise<void>;
   onExit: () => void;

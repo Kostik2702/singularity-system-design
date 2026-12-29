@@ -1,0 +1,63 @@
+import type { MarkdownLabels } from '../../export/export-markdown';
+import type { ContractsFile } from '../../model/contracts/contracts-file';
+import type { ProjectSchemaEntry } from '../../model/schema/project-file';
+import type { SchemaFile } from '../../model/schema/schema';
+import type { StorageAdapter } from '../../storage/adapter';
+import type { Project, ProjectResult } from '../../storage/project';
+
+export type ExportScope = 'currentDiagram' | 'wholeProject';
+
+export type ExportFormat = 'markdown' | 'png' | 'svg';
+
+/** What the stamp of an exported sheet says. */
+export interface SheetStamp {
+  projectName: string;
+  /** Position of the schema in the project, counted from 1. */
+  index: number;
+  total: number;
+  /** ISO timestamp. */
+  modified: string;
+}
+
+export interface SheetJob {
+  schema: SchemaFile;
+  stamp: SheetStamp;
+  /** The language of the whole sheet; without it that of the interface. */
+  language?: string;
+}
+
+/** Draws one schema as a sheet with its stamp. Replaceable: the real one needs a browser. */
+export interface SheetRenderer {
+  png(job: SheetJob): Promise<Uint8Array>;
+  svg(job: SheetJob): Promise<string>;
+}
+
+/** Why the contracts file of a schema could not be read for the export (3.6). */
+export type ContractsReadFailure =
+  'missing' | 'corrupt' | 'newer_version' | 'foreign' | 'io' | 'conflict';
+
+export interface ExportRequest {
+  storage: StorageAdapter;
+  project: Project;
+  /** The sheet as it is in the editor now, saved or not. */
+  schema: SchemaFile;
+  scope: ExportScope;
+  format: ExportFormat;
+  folder: string;
+  labels: MarkdownLabels;
+  /** The language of `labels`, for all that is worded after the click; without it that of the interface. */
+  language?: string;
+  renderer: SheetRenderer;
+  /**
+   * Markdown: the contracts of `schema` as the session lends them (`Session.contracts.readForExport`): the open
+   * document with its unsaved edits, else the file read around the store. Without it the schema is written
+   * without contracts; the other schemas of a whole-project export are always read from disk.
+   */
+  readContracts?: () => Promise<ProjectResult<ContractsFile | null>>;
+}
+
+export interface ExportItem {
+  entry: ProjectSchemaEntry;
+  schema: SchemaFile;
+  index: number;
+}

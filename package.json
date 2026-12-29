@@ -13,7 +13,7 @@
     "test": "vitest run --dir src && vitest run --dir scripts",
     "test:integration": "vitest run --dir tests",
     "test:e2e": "playwright test",
-    "lint:deps": "depcruise src --config .dependency-cruiser.cjs",
+    "lint:deps": "depcruise src --config .dependency-cruiser.cjs && depcruise src --config .dependency-cruiser.cycles.cjs",
     "check:size": "node scripts/check-index-size.mjs",
     "gen:schema": "tsx scripts/gen-json-schema.ts",
     "tauri": "tauri"

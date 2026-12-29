@@ -1,22 +1,13 @@
+import type { StorageAdapter, StorageEntry } from '../../../common/types/storage/adapter';
+import type {
+  StoredNode,
+  StorageLogEntry,
+  MemoryStorageOptions,
+  SnapshotNode,
+} from '../../../common/types/storage/memory-storage';
 import { compareCodeUnits, joinPath } from '../../adapter';
-import type { StorageAdapter, StorageEntry } from '../../adapter';
 import { StorageError } from '../../errors';
 import { SLICED_ABOVE_CHARS, encodeTextSliced, orderedByKey } from '../encode-sliced';
-
-/** `encoded` is the base64 of `bytes`: filled by the first snapshot that needs it; a rewrite makes a new node. */
-type Node = { kind: 'dir' } | { kind: 'file'; bytes: Uint8Array; encoded?: string };
-
-/** The part of `sessionStorage` the snapshot needs; passed in so this layer never touches globals. */
-export interface SnapshotStore {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-}
-
-export interface MemoryStorageOptions {
-  delayMs?: number;
-  /** Keeps a copy of the content in `store[key]`: restored on creation, rewritten after each change. */
-  snapshot?: { store: SnapshotStore; key: string };
-}
 
 const SNAPSHOT_VERSION = 1;
 
@@ -28,23 +19,6 @@ const SNAPSHOT_VERSION = 1;
 const SNAPSHOT_MAX_CHARS = 10 * 1024 * 1024;
 const SNAPSHOT_ENVELOPE_CHARS = 40;
 const SNAPSHOT_NODE_CHARS = 40;
-
-/** One storage operation of the log (`startLog` / `takeLog`). */
-export interface StorageLogEntry {
-  op:
-    | 'readText'
-    | 'readBytes'
-    | 'writeText'
-    | 'writeBytes'
-    | 'exists'
-    | 'list'
-    | 'mkdir'
-    | 'remove'
-    | 'removeEmptyDir';
-  path: string;
-}
-
-type SnapshotNode = { path: string; kind: 'dir' } | { path: string; kind: 'file'; data: string };
 
 function toBase64(bytes: Uint8Array): string {
   let binary = '';
@@ -66,7 +40,7 @@ function segmentsOf(path: string): string[] {
 
 export class MemoryStorage implements StorageAdapter {
   // Keyed by normalised path ('/a/b'); the root '/' is an implicit directory.
-  private readonly nodes = new Map<string, Node>();
+  private readonly nodes = new Map<string, StoredNode>();
   /** Pending injected write failure: any write, or only a path ending with `pathSuffix`. */
   private failNext: { pathSuffix: string | undefined } | undefined;
   /** `undefined` while the log is off: nothing is recorded and no memory grows. */
@@ -367,7 +341,7 @@ export class MemoryStorage implements StorageAdapter {
         return;
       }
 
-      const restored = new Map<string, Node>();
+      const restored = new Map<string, StoredNode>();
 
       for (const item of nodes as SnapshotNode[]) {
         if (typeof item.path !== 'string') {

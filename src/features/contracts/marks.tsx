@@ -1,29 +1,21 @@
 import { Fragment, memo } from 'react';
+import type { ContractMarkText } from '../../common/types/features/contracts/marks';
+import type { ContractListRow } from '../../common/types/features/contracts/rows';
+import type { SliceEdge } from '../../common/types/features/contracts/slice';
+import type { Translate } from '../../common/types/features/contracts/translate';
 import { getEdgeType } from '../../model/registry';
 import { Icon } from '../../ui/components/icon';
-import type { ListRow } from './rows';
 import { sameValue } from './same-value';
-import type { SliceEdge } from './slice';
-import type { T } from './use-t';
-
-export interface MarkText {
-  key: string;
-  /** Видимый текст; у «не заполнен» доступная подпись длиннее. */
-  text: string;
-  a11y: string;
-  tone: 'faint' | 'warning';
-  icon: 'incomplete' | 'warning' | null;
-}
 
 /** Отметки контракта (FR-15, FR-16, FR-91, FR-95): текст, а не только цвет. */
-export function marksOf(row: ListRow, edge: SliceEdge, t: T): MarkText[] {
+export function marksOf(row: ContractListRow, edge: SliceEdge, t: Translate): ContractMarkText[] {
   const { flags } = row.description;
-  const out: MarkText[] = [];
+  const out: ContractMarkText[] = [];
   const add = (
     key: string,
     text: string,
-    tone: MarkText['tone'],
-    icon: MarkText['icon'],
+    tone: ContractMarkText['tone'],
+    icon: ContractMarkText['icon'],
     a11y = text,
   ) => out.push({ key, text, a11y, tone, icon });
 
@@ -57,7 +49,7 @@ export function marksOf(row: ListRow, edge: SliceEdge, t: T): MarkText[] {
 }
 
 /** Отметки строки списка: отметки контракта и счётчик предупреждений (ux.md §2.4; тексты - в детали). */
-export function rowMarks(row: ListRow, edge: SliceEdge, t: T): MarkText[] {
+export function rowMarks(row: ContractListRow, edge: SliceEdge, t: Translate): ContractMarkText[] {
   const out = marksOf(row, edge, t);
   const count = row.description.warnings.length + (row.duplicateMessage ? 1 : 0);
 
@@ -70,7 +62,7 @@ export function rowMarks(row: ListRow, edge: SliceEdge, t: T): MarkText[] {
   return out;
 }
 
-export const Marks = memo(function Marks({ marks }: { marks: readonly MarkText[] }) {
+export const Marks = memo(function Marks({ marks }: { marks: readonly ContractMarkText[] }) {
   return (
     <>
       {marks.map((mark) => (

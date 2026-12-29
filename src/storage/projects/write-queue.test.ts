@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { SchemaFile } from '../../model';
+import type { SchemaFile } from '../../common/types/model/schema/schema';
+import type { Project } from '../../common/types/storage/project';
 import { MemoryStorage } from '../adapters/memory/memory-storage';
 import { unwrap } from '../testing/results';
 import { ScriptedStorage } from '../testing/scripted-storage';
@@ -13,7 +14,6 @@ import {
   saveSchema,
   trackProjectWrite,
 } from './index';
-import type { Project } from './index';
 
 const NOW = { now: () => new Date('2026-01-01T00:00:00.000Z') };
 

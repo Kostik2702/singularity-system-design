@@ -1,5 +1,5 @@
+import type { SettingsDialogProps } from '../common/types/features/settings/settings-dialog';
 import { LazyWindow } from '../features/app-context';
-import type { SettingsDialogProps } from '../features/settings';
 import { useTranslation } from '../i18n';
 
 const loadWindow = () => import('../features/settings');

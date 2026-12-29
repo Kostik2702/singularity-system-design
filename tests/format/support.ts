@@ -2,13 +2,10 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020';
-import type { ProjectFile, SchemaFile } from '../../src/model';
-import {
-  parseProjectFile,
-  parseSchemaFile,
-  type FormatError,
-  type FormatResult,
-} from '../../src/storage/serialization';
+import type { ProjectFile } from '../../src/common/types/model/schema/project-file';
+import type { SchemaFile } from '../../src/common/types/model/schema/schema';
+import type { FormatError, FormatResult } from '../../src/common/types/storage/format-error';
+import { parseProjectFile, parseSchemaFile } from '../../src/storage/serialization';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURES = path.resolve(here, '../fixtures/format');

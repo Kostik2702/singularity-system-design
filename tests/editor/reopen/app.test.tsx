@@ -6,11 +6,12 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../../src/app/App';
-import type { CloseRequestHandler, Platform } from '../../../src/app/platform';
-import type { CanvasProps } from '../../../src/canvas';
 import { stubSheetDom } from '../../../src/canvas/fixtures-dom';
-import type { EditorProvider, EditorStore } from '../../../src/editor';
+import type { CloseRequestHandler, Platform } from '../../../src/common/types/app/platform';
+import type { CanvasProps } from '../../../src/common/types/canvas/canvas';
+import type { EditorStore } from '../../../src/common/types/editor/store';
 import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
+import type { EditorProvider } from '../../../src/editor';
 import {
   DEFAULT_PROJECTS_ROOT,
   SETTINGS_DIR,

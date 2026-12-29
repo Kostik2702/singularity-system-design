@@ -1,15 +1,16 @@
 import { enablePatches, produce, produceWithPatches } from 'immer';
 import { describe, expect, it } from 'vitest';
-import type { SchemaFile } from '../../model';
-import { blankSchema } from '../../model/fixtures';
-import { ModelError } from '../../model/ops';
-import './contract-commands';
-import { emptyContractsFile, type ContractsFile } from '../../model/contracts';
-import { applyCommand, applyContractCommand, deleteSelection, mergePolicy } from './commands';
+import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '../../common/types/model/schema/schema';
 import type { ContractCommand } from '../../common/types/editor/contract-commands';
 import type { EditorCommand } from '../../common/types/editor/editor-command';
 import type { DeleteTarget } from '../../common/types/editor/editor-selection';
 import type { SchemaCommand } from '../../common/types/editor/schema-commands';
+import { blankSchema } from '../../model/fixtures';
+import { ModelError } from '../../model/ops';
+import './contract-commands';
+import { emptyContractsFile } from '../../model/contracts';
+import { applyCommand, applyContractCommand, deleteSelection, mergePolicy } from './commands';
 
 enablePatches();
 

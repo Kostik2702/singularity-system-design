@@ -9,11 +9,26 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { FIELD_TYPES, ID_PREFIX, newId, type ContractPath } from '../../model';
-import { partAddresses, partKeys, partStep, type PartAddress } from '../../model/contracts';
-import type { ContractWarning } from '../../model/contracts/forms';
+import type { ContractEditCommandsContext } from '../../common/types/features/contracts/edit-context';
+import type {
+  TextDraft,
+  FieldViewProps,
+  SelectOptions,
+  FieldCellProps,
+  FieldRowData,
+} from '../../common/types/features/contracts/edit-fields';
+import type { Translate } from '../../common/types/features/contracts/translate';
+import type { ContractWarning } from '../../common/types/model/contracts/contract-form';
+import type {
+  ContractPath,
+  ContractPartAddress,
+} from '../../common/types/model/contracts/contract-path';
+import type { RawRecord } from '../../common/types/shared/raw-record';
+import type { DataTableRow } from '../../common/types/ui/data-table';
+import { FIELD_TYPES, ID_PREFIX, newId } from '../../model';
+import { partAddresses, partKeys, partStep } from '../../model/contracts';
 import { Button } from '../../ui/components/button';
-import { DataTable, type DataTableRow } from '../../ui/components/data-table';
+import { DataTable } from '../../ui/components/data-table';
 import { Icon } from '../../ui/components/icon';
 import { IconButton } from '../../ui/components/icon-button';
 import { Input } from '../../ui/components/input';
@@ -24,11 +39,10 @@ import { Switch } from '../../ui/components/switch';
 import { Textarea } from '../../ui/components/textarea';
 import { warningText } from './detail-model';
 import { registerDraftFlusher } from './draft-flush';
-import { useEditCommands, useEditGet, useEditSelect, type EditCommandsCtx } from './edit-context';
-import { getAt, isJsonText, partsAt, pathKey, str, type Raw } from './edit-support';
+import { useEditCommands, useEditGet, useEditSelect } from './edit-context';
+import { getAt, isJsonText, partsAt, pathKey, str } from './edit-support';
 import { removeAndFocus } from './focus';
 import { sameValue } from './same-value';
-import type { T } from './use-t';
 
 /**
  * `memo` с равенством по значению: пути, предупреждения и строки блока строятся заново на каждую отрисовку
@@ -50,7 +64,7 @@ const warningsAt = (warnings: readonly ContractWarning[], path: ContractPath) =>
   return warnings.filter((w) => pathKey(w.path as ContractPath) === key);
 };
 
-function WarningNotices({ warnings, t }: { warnings: readonly ContractWarning[]; t: T }) {
+function WarningNotices({ warnings, t }: { warnings: readonly ContractWarning[]; t: Translate }) {
   if (warnings.length === 0) {
     return null;
   }
@@ -72,13 +86,6 @@ export function FieldWarnings({ path }: { path: ContractPath }): ReactNode {
   const { t } = useEditCommands();
 
   return <WarningNotices warnings={warnings} t={t} />;
-}
-
-interface TextDraft {
-  draft: string;
-  value: string;
-  deferred: boolean;
-  commit: (text: string) => void;
 }
 
 function flushTextDraft(ref: { current: TextDraft }): void {
@@ -186,14 +193,6 @@ const firstProps = (first: boolean): { 'data-focus'?: string } =>
  * Поля формы - оболочка и вид. Оболочка читает данные правки (они новые на каждое нажатие) и отдаёт виду значения;
  * вид под `memo` перерисовывается, только если изменилось его значение, предупреждение или команды.
  */
-interface FieldViewProps {
-  path: ContractPath;
-  label: string;
-  value: string;
-  first: boolean;
-  warnings: readonly ContractWarning[];
-  commands: EditCommandsCtx;
-}
 
 const TextFieldView = memoByValue(function TextFieldView({
   path,
@@ -379,8 +378,6 @@ export function ExampleField({ path, label }: { path: ContractPath; label: strin
   );
 }
 
-type Options = readonly { value: string; label: string }[];
-
 const PickFieldView = memoByValue(function PickFieldView({
   path,
   label,
@@ -390,7 +387,7 @@ const PickFieldView = memoByValue(function PickFieldView({
   first,
   warnings,
   commands,
-}: FieldViewProps & { options: Options; hideLabel: boolean | undefined }) {
+}: FieldViewProps & { options: SelectOptions; hideLabel: boolean | undefined }) {
   return (
     <div className="flex flex-col gap-1">
       <Select
@@ -416,7 +413,7 @@ export function PickField({
 }: {
   path: ContractPath;
   label: string;
-  options: Options;
+  options: SelectOptions;
   hideLabel?: boolean;
 }) {
   const key = pathKey(path);
@@ -446,7 +443,7 @@ const SegFieldView = memoByValue(function SegFieldView({
   value,
   first,
   commands,
-}: Omit<FieldViewProps, 'warnings'> & { options: Options }) {
+}: Omit<FieldViewProps, 'warnings'> & { options: SelectOptions }) {
   return (
     <div role="group" aria-label={label} className="flex flex-col gap-1">
       <span aria-hidden="true" className="text-caption text-muted">
@@ -470,7 +467,7 @@ export function SegField({
 }: {
   path: ContractPath;
   label: string;
-  options: Options;
+  options: SelectOptions;
 }) {
   const key = pathKey(path);
   const commands = useEditCommands();
@@ -498,9 +495,9 @@ function partRows(root: unknown, path: ContractPath) {
 }
 
 function removeRow(
-  commands: EditCommandsCtx,
+  commands: ContractEditCommandsContext,
   path: ContractPath,
-  at: PartAddress,
+  at: ContractPartAddress,
   place: number,
   button: Element,
 ): void {
@@ -508,7 +505,12 @@ function removeRow(
   removeAndFocus(button, place, () => commands.removePart(path, at));
 }
 
-function moveRow(commands: EditCommandsCtx, path: ContractPath, at: PartAddress, to: number): void {
+function moveRow(
+  commands: ContractEditCommandsContext,
+  path: ContractPath,
+  at: ContractPartAddress,
+  to: number,
+): void {
   settleDrafts();
   commands.movePart(path, at, to);
 }
@@ -536,7 +538,7 @@ function MoveButtons({
 }: {
   index: number;
   total: number;
-  t: T;
+  t: Translate;
   onMove: (to: number) => void;
 }) {
   return (
@@ -568,22 +570,7 @@ function MoveButtons({
   );
 }
 
-interface FieldRowData {
-  at: PartAddress;
-  key: string;
-  name: string;
-  type: string;
-  required: boolean;
-  description: string;
-}
-
-/** Ячейки строки блока полей: каждая под `memo`, так что набор в одной строке не трогает остальные (NFR-06). */
-interface CellProps {
-  path: ContractPath;
-  at: PartAddress;
-  commands: EditCommandsCtx;
-}
-const cellPath = (path: ContractPath, at: PartAddress, key: string): ContractPath => [
+const cellPath = (path: ContractPath, at: ContractPartAddress, key: string): ContractPath => [
   ...path,
   partStep(at),
   key,
@@ -596,7 +583,7 @@ const NameCell = memoByValue(function NameCell({
   deferred,
   warnings,
   commands,
-}: CellProps & { name: string; deferred: boolean; warnings: readonly ContractWarning[] }) {
+}: FieldCellProps & { name: string; deferred: boolean; warnings: readonly ContractWarning[] }) {
   const { t } = commands;
 
   return (
@@ -620,7 +607,7 @@ const TypeCell = memoByValue(function TypeCell({
   at,
   type,
   commands,
-}: CellProps & { type: string }) {
+}: FieldCellProps & { type: string }) {
   return (
     <Select
       label={commands.t('field.type')}
@@ -637,7 +624,7 @@ const RequiredCell = memoByValue(function RequiredCell({
   at,
   required,
   commands,
-}: CellProps & { required: boolean }) {
+}: FieldCellProps & { required: boolean }) {
   return (
     <Switch
       size="sm"
@@ -655,7 +642,7 @@ const DescriptionCell = memoByValue(function DescriptionCell({
   description,
   deferred,
   commands,
-}: CellProps & { description: string; deferred: boolean }) {
+}: FieldCellProps & { description: string; deferred: boolean }) {
   const text = useFieldText(description, deferred, (next) =>
     commands.set(cellPath(path, at, 'description'), next),
   );
@@ -679,7 +666,7 @@ const ActionsCell = memoByValue(function ActionsCell({
   index,
   total,
   commands,
-}: CellProps & { name: string; index: number; total: number }) {
+}: FieldCellProps & { name: string; index: number; total: number }) {
   const { t } = commands;
 
   return (
@@ -714,7 +701,7 @@ const FieldBlockView = memoByValue(function FieldBlockView({
   fields: readonly FieldRowData[];
   deferred: boolean;
   warnings: readonly ContractWarning[];
-  commands: EditCommandsCtx;
+  commands: ContractEditCommandsContext;
 }) {
   const { t } = commands;
   // путь приходит новым массивом на каждую отрисовку родителя: ячейкам отдаём один и тот же, пока он тот же по значению
@@ -869,7 +856,7 @@ export function PartCards({
   titleKey: string;
   deleteKey: string;
   addKey: string;
-  make: (existing: readonly Raw[]) => { id: string } & Raw;
+  make: (existing: readonly RawRecord[]) => { id: string } & RawRecord;
   children: (at: (key: string) => ContractPath) => ReactNode;
 }) {
   // карточки зависят только от состава списка: набор в поле части карточки не трогает

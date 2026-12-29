@@ -2,15 +2,11 @@
 // проходит проверку значения и пути так же, как id. Ожидания - из FR-6, FR-14 и правил SSD-791, посчитаны руками.
 import { describe, expect, it } from 'vitest';
 import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
-import type { EditorStore } from '../../../src/editor/core/store';
+import type { EditorStore } from '../../../src/common/types/editor/store';
+import type { Contract } from '../../../src/common/types/model/contracts/contract';
+import type { ContractPath } from '../../../src/common/types/model/contracts/contract-path';
 import { msg, readyDoc, readyStore, written } from '../../../src/editor/core/test-support';
-import {
-  emptyContractsFile,
-  partAddresses,
-  partStep,
-  type Contract,
-  type ContractPath,
-} from '../../../src/model/contracts';
+import { emptyContractsFile, partAddresses, partStep } from '../../../src/model/contracts';
 import { readContract } from '../../../src/model/contracts/forms';
 import { ModelError } from '../../../src/model/ops';
 

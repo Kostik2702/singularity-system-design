@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Project } from '../../storage/projects';
+import type { ProjectsScreenProps } from '../../common/types/features/projects/projects-screen';
 import { Button } from '../../ui/components/button';
 import { IconButton } from '../../ui/components/icon-button';
 import { useTranslation } from '../../i18n';
@@ -10,12 +10,6 @@ import { ProjectRow } from './project-row';
 import { repeatedNameKeys } from './same-names';
 import { alertClass } from './styles';
 import { useProjectList } from './use-project-list';
-
-export interface ProjectsScreenProps {
-  onOpen(project: Project): void;
-  /** A window is open above the screen: the focus is its own. */
-  covered?: boolean;
-}
 
 export function ProjectsScreen({ onOpen, covered = false }: ProjectsScreenProps) {
   const { t } = useTranslation();

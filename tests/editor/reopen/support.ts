@@ -4,13 +4,14 @@
 // come from the scenarios S-1…S-14 and the rules FR-1…FR-7 of the ticket, never from the code under test.
 import { expect, vi } from 'vitest';
 import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
+import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '../../../src/common/types/model/schema/schema';
+import type { StorageAdapter, StorageEntry } from '../../../src/common/types/storage/adapter';
+import type { Project } from '../../../src/common/types/storage/project';
 import { createProjectSession } from '../../../src/features/editor/screen/project-session';
-import type { ContractsFile, SchemaFile } from '../../../src/model';
-import type { StorageAdapter, StorageEntry } from '../../../src/storage/adapter';
 import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
 import { StorageError } from '../../../src/storage/errors';
 import { loadContracts, loadSchema, openProject } from '../../../src/storage/projects';
-import type { Project } from '../../../src/storage/projects';
 import { contractsOf, ok, schemaOf, text } from '../../storage/stale-project/support';
 
 export { ok, text };

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Writer } from '../../common/types/editor/persistence-writer';
 import { createScheduler } from './scheduler';
-import type { Writer } from './writer';
 
 const DELAY = 500;
 

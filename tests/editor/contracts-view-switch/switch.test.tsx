@@ -5,8 +5,10 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CanvasProps } from '../../../src/canvas';
-import { EditorProvider, useEditor, type EditorStore } from '../../../src/editor';
+import type { CanvasProps } from '../../../src/common/types/canvas/canvas';
+import type { EditorStore } from '../../../src/common/types/editor/store';
+import type { Project } from '../../../src/common/types/storage/project';
+import { EditorProvider, useEditor } from '../../../src/editor';
 import { initI18n } from '../../../src/i18n';
 import { blankSchema } from '../../../src/model/fixtures';
 import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
@@ -16,7 +18,6 @@ import {
   createProject,
   createSchema,
   saveSchema,
-  type Project,
 } from '../../../src/storage/projects';
 import { unwrap } from '../../../src/storage/testing/results';
 import { ScriptedStorage } from '../../../src/storage/testing/scripted-storage';

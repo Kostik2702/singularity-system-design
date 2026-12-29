@@ -3,9 +3,11 @@
 // The codes and the results are typed from the requirements and the scenarios S-1…S-16 of SSD-766 by hand.
 import { describe, expect, it } from 'vitest';
 import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
-import type { EditorStore } from '../../../src/editor/core/store';
+import type { EditorStore } from '../../../src/common/types/editor/store';
+import type { Contract } from '../../../src/common/types/model/contracts/contract';
+import type { ContractPath } from '../../../src/common/types/model/contracts/contract-path';
 import { contractsSchema, msg, readyDoc, readyStore } from '../../../src/editor/core/test-support';
-import { emptyContractsFile, type Contract, type ContractPath } from '../../../src/model/contracts';
+import { emptyContractsFile } from '../../../src/model/contracts';
 import { readContract } from '../../../src/model/contracts/forms';
 import { queueGroupOf } from '../../../src/model/contracts/queue';
 import { ModelError } from '../../../src/model/ops';

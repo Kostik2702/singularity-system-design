@@ -1,3 +1,4 @@
+import type { RawRecord } from '../../common/types/shared/raw-record';
 import { formatPath } from '../schema/parse';
 
 // A number of a project file that the app would write differently (`12345678901234567890`, `1e400`, `-0`) is read
@@ -121,8 +122,7 @@ export function keepExactNumbers(
   marked: object,
   isOwnNumber: (path: readonly string[]) => boolean,
 ): void {
-  type Entries = Record<string, unknown>;
-  const stack: [Entries, Entries, string[]][] = [[data as Entries, marked as Entries, []]];
+  const stack: [RawRecord, RawRecord, string[]][] = [[data as RawRecord, marked as RawRecord, []]];
 
   for (let top; (top = stack.pop());) {
     const [to, from, at] = top;
@@ -136,7 +136,7 @@ export function keepExactNumbers(
           to[key] = mark;
         }
       } else if (typeof value === 'object' && value && typeof mark === 'object' && mark) {
-        stack.push([value as Entries, mark as Entries, [...at, key]]);
+        stack.push([value as RawRecord, mark as RawRecord, [...at, key]]);
       }
     }
   }

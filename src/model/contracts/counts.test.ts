@@ -1,9 +1,10 @@
 import { enablePatches, produce, produceWithPatches } from 'immer';
 import { describe, expect, it, vi } from 'vitest';
+import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '../../common/types/model/schema/schema';
 import { abcSchema } from '../fixtures';
-import type { SchemaFile } from '../schema/format';
 import { syncContractCounts } from './counts';
-import { emptyContractsFile, type ContractsFile } from './file';
+import { emptyContractsFile } from './file';
 
 enablePatches();
 

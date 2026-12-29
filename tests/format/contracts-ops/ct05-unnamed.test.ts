@@ -4,6 +4,8 @@
 // gets no 'Copy'; clearing the name of a group writes '' to every copy and they fall apart into singles.
 import { produce } from 'immer';
 import { describe, expect, it } from 'vitest';
+import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
+import type { SchemaGraph } from '../../../src/common/types/model/contracts/selection';
 import { ModelError } from '../../../src/model/ops/errors';
 import {
   attachQueueMessage,
@@ -14,8 +16,6 @@ import {
   queueMessages,
   setContractValue,
   usageCount,
-  type ContractsFile,
-  type SchemaGraph,
 } from '../../../src/model/contracts';
 
 type Raw = Record<string, unknown>;

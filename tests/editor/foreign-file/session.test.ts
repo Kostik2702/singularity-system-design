@@ -1,8 +1,8 @@
 // SSD-790 (tester): S-4, S-5, S-6 (two deletions at once) and S-8 on the session of a project over a storage in memory.
 // The files are changed past the window after it has opened the project. Expectations are those of the scenarios.
 import { describe, expect, it, vi } from 'vitest';
+import type { EditorNotice } from '../../../src/common/types/features/editor/screen-notices';
 import { createProjectSession } from '../../../src/features/editor/screen/project-session';
-import type { Notice } from '../../../src/features/editor/screen/errors';
 import { deferred } from '../../../src/features/app-context/test-support';
 import type { World } from '../../storage/stale-project/support';
 import { A, B, D, broken, contracts, shop, whole } from '../../storage/foreign-file/support';
@@ -42,7 +42,7 @@ async function start(prepare?: (w: World) => Promise<unknown>) {
   };
 }
 
-const kept = (file = 'b.json', owner = 'Оплата'): Notice => ({
+const kept = (file = 'b.json', owner = 'Оплата'): EditorNotice => ({
   kind: 'deletedFileKept',
   name: 'Заказы',
   ownerId: B.id,

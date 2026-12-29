@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ContractsFile } from '../../model';
+import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
 import {
   parseContractsFile,
   parseSchemaFile,

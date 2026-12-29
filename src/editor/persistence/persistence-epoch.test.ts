@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { SchemaFile } from '../../model';
+import type {
+  PersistableState,
+  PersistableStore,
+} from '../../common/types/editor/persistable-store';
+import type { SchemaFile } from '../../common/types/model/schema/schema';
 import { blankSchema } from '../../model/fixtures';
-import type { PersistableState, PersistableStore } from './persistable-store';
 import { createPersistence } from './persistence';
 
 /**

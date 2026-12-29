@@ -1,12 +1,6 @@
-import { useId, type ComponentProps, type ReactNode } from 'react';
+import { useId } from 'react';
+import type { InputProps } from '../../../common/types/ui/input';
 import { cx, fieldClass } from '../styles';
-
-export type InputProps = Omit<ComponentProps<'input'>, 'children'> & {
-  /** Подпись поля: рендерится настоящим <label for>. */
-  label: ReactNode;
-  /** Подпись остаётся в DOM как доступное имя, но скрыта с экрана (sr-only): для ячейки таблицы. */
-  hideLabel?: boolean;
-};
 
 /** Атрибуты data-preview-hover / data-preview-focus показывают состояния в галерее без мыши. */
 export function Input({ label, hideLabel = false, id, className, ...rest }: InputProps) {

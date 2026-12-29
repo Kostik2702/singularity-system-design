@@ -1,9 +1,9 @@
 // SSD-753: no step of the contracts is in the history while a reversal waits for the document (why undo in the
 // contracts view has nothing to take then). Random walks over the session of a project, the seeds are fixed.
 import { expect, it } from 'vitest';
+import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
 import '../../../src/editor/core/contract-commands';
 import { blankSchema } from '../../../src/model/fixtures';
-import type { ContractsFile } from '../../../src/model/contracts';
 import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
 import { serializeContracts } from '../../../src/storage/serialization';
 import {

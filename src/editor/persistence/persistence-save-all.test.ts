@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { SchemaFile } from '../../model';
+import type { SchemaFile } from '../../common/types/model/schema/schema';
 import { blankSchema } from '../../model/fixtures';
 import { createEditorStore } from '../core/store';
 import { createPersistence } from './persistence';

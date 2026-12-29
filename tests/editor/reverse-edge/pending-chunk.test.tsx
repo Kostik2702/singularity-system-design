@@ -10,9 +10,10 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import { EditorProvider, useEditor, type EditorStore } from '../../../src/editor';
+import type { EditorStore } from '../../../src/common/types/editor/store';
+import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
+import { EditorProvider, useEditor } from '../../../src/editor';
 import { initI18n } from '../../../src/i18n';
-import type { ContractsFile } from '../../../src/model/contracts';
 import { blankSchema } from '../../../src/model/fixtures';
 import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
 import { serializeContracts } from '../../../src/storage/serialization';

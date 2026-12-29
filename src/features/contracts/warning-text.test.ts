@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { ContractWarning } from '../../model/contracts/forms';
+import type { Translate } from '../../common/types/features/contracts/translate';
+import type { ContractWarning } from '../../common/types/model/contracts/contract-form';
 import { warningText } from './detail-model';
-import type { T } from './use-t';
 
-const t = ((key: string) => key) as unknown as T;
+const t = ((key: string) => key) as unknown as Translate;
 
 describe('warningText: повтор статуса (SSD-695)', () => {
   it('ответ HTTP (путь responses) - «Код повторяется»', () => {

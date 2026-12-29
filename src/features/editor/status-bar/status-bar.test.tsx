@@ -1,8 +1,9 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { StatusBarProps } from '../../../common/types/features/editor/status-bar';
 import { initI18n } from '../../../i18n';
-import { StatusBar, type StatusBarProps } from './status-bar';
+import { StatusBar } from './status-bar';
 
 beforeEach(() => {
   window.history.replaceState({}, '', '/');

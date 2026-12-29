@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ContractsFile } from '../../model';
+import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
 import { serializeContracts, serializeContractsSliced } from './index';
 import { perf500C, randomContractsFile } from './test-support';
 

@@ -1,18 +1,6 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-
-export interface EditorLayoutProps {
-  top?: ReactNode;
-  left?: ReactNode;
-  /** The bars above the centre: a notice, a save error. */
-  alerts?: ReactNode;
-  center: ReactNode;
-  right?: ReactNode;
-  /** The right column does not take pointer or keys while a switch of the sheet is under way. */
-  rightInert?: boolean;
-  /** The status bar and whatever hangs on the screen as a whole (dialogs). */
-  bottom?: ReactNode;
-}
+import type { EditorLayoutProps } from '../../../common/types/features/editor/editor-layout';
 
 const Frame = createContext<HTMLElement | null>(null);
 

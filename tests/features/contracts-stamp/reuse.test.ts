@@ -9,10 +9,11 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import nodePath from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { SchemaFile } from '../../../src/model';
-import type { ContractsFile } from '../../../src/model/contracts';
+import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '../../../src/common/types/model/schema/schema';
+import type { StorageAdapter } from '../../../src/common/types/storage/adapter';
+import type { Project } from '../../../src/common/types/storage/project';
 import { blankSchema } from '../../../src/model/fixtures';
-import type { StorageAdapter } from '../../../src/storage/adapter';
 import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
 import {
   contractsFileOf,
@@ -21,7 +22,6 @@ import {
   saveContracts,
   saveSchema,
   setAsideContracts,
-  type Project,
 } from '../../../src/storage/projects';
 import { serializeContracts } from '../../../src/storage/serialization';
 import { unwrap } from '../../../src/storage/testing/results';

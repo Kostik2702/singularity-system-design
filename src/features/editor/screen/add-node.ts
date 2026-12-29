@@ -9,12 +9,13 @@ import {
   placedNodes,
   SHEET_LAST,
   SNAP_STEP,
-  type CornerAt,
-  type Point,
-  type SheetRect,
 } from '../../../canvas';
+import type { SheetRect } from '../../../common/types/canvas/geometry';
+import type { NodeCornerAt } from '../../../common/types/canvas/keep-clear';
+import type { Point } from '../../../common/types/canvas/point';
 import type { EditorCommand } from '../../../common/types/editor/editor-command';
-import { ID_PREFIX, newId, type SchemaFile } from '../../../model';
+import type { SchemaFile } from '../../../common/types/model/schema/schema';
+import { ID_PREFIX, newId } from '../../../model';
 import { isNodeTypeKey } from '../../../model/registry';
 
 /** How many cells of the rows after the start are looked at before the diagonal. */
@@ -83,7 +84,7 @@ export function addNodeCommand(
   schema: SchemaFile,
   center: Point,
   typeKey: string,
-  cornerAt: CornerAt = nodeCornerAt,
+  cornerAt: NodeCornerAt = nodeCornerAt,
   view?: SheetRect,
 ): EditorCommand | null {
   if (!isNodeTypeKey(typeKey)) {

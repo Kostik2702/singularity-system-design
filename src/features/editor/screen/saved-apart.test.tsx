@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { EditorSession } from '../../../common/types/features/editor/editor-session';
 import { useEditor } from '../../../editor';
 import { initI18n } from '../../../i18n';
 import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
@@ -11,7 +12,6 @@ import { AppContextProvider } from '../../app-context';
 import { fakeAppContext } from '../../app-context/test-support';
 import { EditorScreen } from './editor-screen';
 import { SavedApartWindow } from './saved-apart';
-import type { EditorSession } from './use-editor-session';
 
 // jsdom has no layout engine for React Flow; the stub has one button that edits the sheet
 vi.mock('../../../canvas', async (importOriginal) => {

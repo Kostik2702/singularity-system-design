@@ -3,8 +3,8 @@
 // S-29, S-30, S-32, S-35 of the ticket, `written` after a repeat (K-3), and the base `unsure` on the storage. What other
 // programs do comes right after the write of the contracts: before the second read of project.json.
 import { describe, expect, it } from 'vitest';
+import type { ContractsBase } from '../../../src/common/types/storage/contracts';
 import { loadContracts, openProject } from '../../../src/storage/projects';
-import type { ContractsBase } from '../../../src/storage/projects';
 import { T0, Tap, X, Z, contractsOf, memoryWorld, ok, part, schemaOf, text } from './support';
 import type { Window, World } from './support';
 

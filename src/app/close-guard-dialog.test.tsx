@@ -4,19 +4,15 @@ import { useState } from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { sampleSchema } from '../canvas/fixtures';
 import { stubSheetDom } from '../canvas/fixtures-dom';
+import type { UnsavedWork } from '../common/types/features/app-context/app-context';
+import type { Project, ProjectErrorCode } from '../common/types/storage/project';
 import { AUTOSAVE_DELAY_MS } from '../editor';
-import { AppContextProvider, ProjectOpError, type UnsavedWork } from '../features/app-context';
+import { AppContextProvider, ProjectOpError } from '../features/app-context';
 import { fakeAppContext } from '../features/app-context/test-support';
 import { EditorScreen } from '../features/editor/screen';
 import { i18n, initI18n, setLanguage } from '../i18n';
 import { MemoryStorage } from '../storage/adapters/memory/memory-storage';
-import {
-  createProject,
-  createSchema,
-  saveSchema,
-  type Project,
-  type ProjectErrorCode,
-} from '../storage/projects';
+import { createProject, createSchema, saveSchema } from '../storage/projects';
 import { DEFAULT_SETTINGS } from '../storage/settings';
 import { ScriptedStorage } from '../storage/testing/scripted-storage';
 import { CLOSE_WAIT_LIMIT_MS, createCloseGuard } from './close-guard';

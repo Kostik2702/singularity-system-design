@@ -1,11 +1,12 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { ContractsFrameParts } from '../../common/types/features/contracts/contracts-screen';
+import type { Contract } from '../../common/types/model/contracts/contract';
+import type { ContractSelection } from '../../common/types/model/contracts/selection';
 import { initI18n } from '../../i18n';
-import type { Contract, ContractSelection } from '../../model';
 import { ContractsScreen } from './contracts-screen';
 import { edge, frame, http, newStore, node, webApi } from './test-support';
-import type { ContractsFrameParts } from './types';
 
 beforeAll(() => initI18n('en'));
 afterEach(cleanup);

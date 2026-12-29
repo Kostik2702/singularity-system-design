@@ -1,8 +1,9 @@
 import { render } from '@testing-library/react';
 import { vi } from 'vitest';
-import { createEditorStore, EditorProvider, type EditorStore } from '../editor';
+import type { PathAnchor } from '../common/types/canvas/edge-path';
+import type { EditorStore } from '../common/types/editor/store';
+import { createEditorStore, EditorProvider } from '../editor';
 import { Canvas } from './canvas';
-import type { PathAnchor } from './edge-path';
 import { sampleSchema } from './fixtures';
 import type { ComponentProps, ReactNode } from 'react';
 

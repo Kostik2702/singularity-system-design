@@ -5,6 +5,7 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import type { Project } from '../../../src/common/types/storage/project';
 import { emptyContractsFile } from '../../../src/model';
 import {
   createProject,
@@ -15,7 +16,6 @@ import {
   setAsideContracts,
   loadSchema,
 } from '../../../src/storage/projects';
-import type { Project } from '../../../src/storage/projects';
 import { NodeFsAdapter } from '../node-fs-adapter';
 
 const T0 = '2026-01-01T00:00:00.000Z';

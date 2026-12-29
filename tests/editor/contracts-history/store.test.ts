@@ -1,15 +1,15 @@
 // SSD-511 (moved by SSD-473 CT-T3) tester: CT-07 criteria 1-8 at the store level. Expectations come from the criteria and 3.5/7.4.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { SchemaFile } from '../../../src/model';
-import type { ContractsFile } from '../../../src/model/contracts';
 import type { ContractCommand } from '../../../src/common/types/editor/contract-commands';
 import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
+import type { EditorStore } from '../../../src/common/types/editor/store';
+import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '../../../src/common/types/model/schema/schema';
 import {
   MERGE_WINDOW_MS,
   createEditorStore,
   scopeIn,
   scopeOf,
-  type EditorStore,
 } from '../../../src/editor/core/store';
 import { canon, changedEdges, doc, http, schema, field, DEFAULT_COUNTS } from './support';
 

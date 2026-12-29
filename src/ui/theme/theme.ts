@@ -1,5 +1,4 @@
-export type ThemeMode = 'dark' | 'light' | 'system';
-export type ResolvedTheme = 'dark' | 'light';
+import type { ResolvedTheme, ThemeMode } from '../../common/types/ui/theme';
 
 export const THEME_ATTRIBUTE = 'data-theme';
 

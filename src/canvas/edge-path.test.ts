@@ -1,9 +1,11 @@
 import { getSmoothStepPath, Position } from '@xyflow/react';
 import { describe, expect, it } from 'vitest';
+import type { PathAnchor } from '../common/types/canvas/edge-path';
+import type { Point } from '../common/types/canvas/point';
 import { EDGE_CORNER_RADIUS, HANDLE_SIZE, NODE_HEIGHT, NODE_WIDTH, SNAP_STEP } from './metrics';
-import { orthogonalPath, polylineLength, type PathAnchor } from './edge-path';
+import { orthogonalPath, polylineLength } from './edge-path';
 import { at } from './fixtures-dom';
-import { handleAnchor, type Point } from './geometry';
+import { handleAnchor } from './geometry';
 
 function onlyRightAngles(points: readonly Point[]) {
   for (let i = 1; i < points.length; i++) {

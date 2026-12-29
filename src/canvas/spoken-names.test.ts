@@ -1,8 +1,8 @@
 import { act, cleanup, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { SchemaEdge } from '../common/types/model/schema/schema';
 import { createEditorStore } from '../editor';
 import { i18n, initI18n, setLanguage } from '../i18n';
-import type { SchemaEdge } from '../model';
 import { sampleSchema } from './fixtures';
 import { mountSheet, stubSheetDom } from './fixtures-dom';
 import * as spokenModule from './spoken-names';

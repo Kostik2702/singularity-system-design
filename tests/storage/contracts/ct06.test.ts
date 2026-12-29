@@ -1,8 +1,9 @@
 // SSD-497 (tester, T-full): independent cases for CT-06 (SSD-465). Expectations come from epic-plan ## CT-06,
 // architecture 3.2.2 / 3.2.5 / 3.2.6 / 7.6 and hand-computed names; never from the code under test.
 import { afterEach, describe, expect, it } from 'vitest';
+import type { StorageAdapter } from '../../../src/common/types/storage/adapter';
+import type { Project } from '../../../src/common/types/storage/project';
 import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
-import type { StorageAdapter } from '../../../src/storage/adapter';
 import {
   createProject,
   createSchema,
@@ -13,7 +14,6 @@ import {
   saveSchema,
   setAsideContracts,
 } from '../../../src/storage/projects';
-import type { Project } from '../../../src/storage/projects';
 import { ScriptedStorage } from '../../../src/storage/testing/scripted-storage';
 import { createBackend, type Backend } from '../support';
 import { expectNameKeepsAtDelete, expectNameKeepsAtOpen } from './held-by-name';

@@ -1,5 +1,8 @@
 import { useReactFlow } from '@xyflow/react';
 import { SCHEMA_COMMAND } from '../common/constants/editor/schema-command';
+import type { Point } from '../common/types/canvas/point';
+import type { WaypointCommandSender } from '../common/types/canvas/sheet-context';
+import type { WaypointHandlesProps, WaypointDrag } from '../common/types/canvas/waypoint-handles';
 import { holdBendDrag } from './bend-drag';
 import {
   useEffect,
@@ -11,27 +14,10 @@ import {
 } from 'react';
 import { ID_PREFIX, newId, samePoints } from '../model';
 import { useTranslation } from '../i18n';
-import type { PathPoint } from './edge-path';
 import { HANDLE_SIZE } from './metrics';
 import { focusAfterRemoval } from './sheet-controller';
 import { clampPoint } from './sheet-limit';
-import type { WaypointCommandSender } from './sheet-context';
 import { movedWaypoint, nudgedWaypoint, snapPoint, withoutWaypoint } from './waypoint-edit';
-
-interface Drag {
-  pointerId: number;
-  gesture: string;
-  index: number;
-  /** The bends as they were when the pointer went down: every move is made from them, not from the last move. */
-  start: readonly PathPoint[];
-  /** What the drag has sent and `waypoints` has not shown yet: any other change of the bends is not its own. */
-  sent: (readonly PathPoint[])[];
-  /** Whether the pointer has moved since it went down: only then is the line drawn plain (`onMoving`). */
-  moving: boolean;
-  /** Where the pointer was in the last event of the drag, in client px. */
-  x: number;
-  y: number;
-}
 
 /**
  * What a drag asks of the sheet, from the press on a handle until no button but the left one is down,
@@ -141,14 +127,6 @@ function watchSheet(
   };
 }
 
-export interface WaypointHandlesProps {
-  edgeId: string;
-  waypoints: readonly PathPoint[];
-  send: WaypointCommandSender;
-  /** Told when a drag starts to move a bend and when it ends: the line is not looked for round the nodes meanwhile. */
-  onMoving: (moving: boolean) => void;
-}
-
 /**
  * The handles of the bends of the selected edge, drawn in the edge's own SVG so that Tab reaches them
  * right after the edge. Each stands at its point of the layout. A drag moves one of them to the
@@ -171,7 +149,7 @@ export interface WaypointHandlesProps {
 export function WaypointHandles({ edgeId, waypoints, send, onMoving }: WaypointHandlesProps) {
   const { t } = useTranslation();
   const { screenToFlowPosition } = useReactFlow();
-  const drag = useRef<Drag | null>(null);
+  const drag = useRef<WaypointDrag | null>(null);
   const sheetWatch = useRef<ReturnType<typeof watchSheet> | null>(null);
 
   // handles that go away in the middle of a drag (the edge is no longer selected) end it
@@ -241,7 +219,7 @@ export function WaypointHandles({ edgeId, waypoints, send, onMoving }: WaypointH
         screenToFlowPosition({ x: event.clientX, y: event.clientY }, { snapToGrid: false }),
       ),
     );
-  const set = (next: readonly PathPoint[], options?: Parameters<WaypointCommandSender>[1]) =>
+  const set = (next: readonly Point[], options?: Parameters<WaypointCommandSender>[1]) =>
     send({ type: SCHEMA_COMMAND.setEdgeWaypoints, id: edgeId, waypoints: next }, options);
 
   const remove = (index: number, element: Element) => {

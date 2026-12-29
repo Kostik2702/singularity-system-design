@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type {
+  ProjectSession,
+  ReversalEnd,
+} from '../../../common/types/features/editor/project-session';
+import type { Project } from '../../../common/types/storage/project';
 import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
-import { createProject, createSchema, type Project } from '../../../storage/projects';
+import { createProject, createSchema } from '../../../storage/projects';
 import { ScriptedStorage } from '../../../storage/testing/scripted-storage';
-import {
-  createProjectSession,
-  somethingBegun,
-  type ProjectSession,
-  type ReversalEnd,
-} from './project-session';
+import { createProjectSession, somethingBegun } from './project-session';
 
 // SSD-924: "another schema is on its way" (`switching`), how it ended (`missed`), and the wait for a press in the header.
 

@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import type { UnsavedWork } from '../features/app-context';
+import type { UnsavedWork } from '../common/types/features/app-context/app-context';
 import { useUnsavedWorkRegistry } from './use-unsaved-work-registry';
 
 function gate() {

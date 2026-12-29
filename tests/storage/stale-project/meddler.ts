@@ -2,8 +2,8 @@
 // before any call of the window, and any call may fail. Everything that happens to a file is kept in one list with one
 // clock, so a model judges an operation by what was read, written and changed, and in what order; the code under test
 // is not asked.
+import type { StorageAdapter, StorageEntry } from '../../../src/common/types/storage/adapter';
 import { StorageError } from '../../../src/storage/errors';
-import type { StorageAdapter, StorageEntry } from '../../../src/storage/adapter';
 import type { Op } from './support';
 
 export interface Event {

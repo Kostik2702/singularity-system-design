@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
+import type { Translate } from '../../common/types/features/contracts/translate';
 import { Icon } from '../../ui/components/icon';
-import type { T } from './use-t';
 
 /** ux.md §2.5: плейсхолдер появляется, только если чтение дольше 150 мс; быстрое чтение не мигает. */
 export const PLACEHOLDER_DELAY_MS = 150;
 
-export function LoadingPlaceholder({ t }: { t: T }) {
+export function LoadingPlaceholder({ t }: { t: Translate }) {
   const [shown, setShown] = useState(false);
 
   useEffect(() => {

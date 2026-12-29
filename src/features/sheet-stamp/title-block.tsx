@@ -1,22 +1,10 @@
-import type { Ref } from 'react';
+import type { TitleBlockProps } from '../../common/types/features/sheet-stamp/title-block';
 import { formatDate, useTranslation } from '../../i18n';
 
 /** Width of the stamp in px: the `w-80` of `TitleBlock`. */
 export const STAMP_WIDTH = 320;
 /** Distance from the stamp to the right and bottom edge of the sheet in px: the `right-4 bottom-4` of `TitleBlock`. */
 export const STAMP_INSET = 16;
-
-export interface TitleBlockProps {
-  projectName: string;
-  schemaName: string;
-  /** Position of the schema in the project, counted from 1. */
-  index: number;
-  total: number;
-  /** ISO timestamp. */
-  modified: string;
-  /** The element itself, for whoever has to keep a node from under it. */
-  ref?: Ref<HTMLDListElement>;
-}
 
 /** The date in the language of the interface; a value that is not a date shows a dash. */
 export function formatModified(iso: string, language: string): string {

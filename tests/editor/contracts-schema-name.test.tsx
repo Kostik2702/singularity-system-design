@@ -15,7 +15,9 @@ import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/app/App';
 import { stubSheetDom } from '../../src/canvas/fixtures-dom';
-import type { ContractsBlock, EditorProvider, EditorStore } from '../../src/editor';
+import type { ContractsBlock, EditorStore } from '../../src/common/types/editor/store';
+import type { Project } from '../../src/common/types/storage/project';
+import type { EditorProvider } from '../../src/editor';
 import {
   DEFAULT_PROJECTS_ROOT,
   SETTINGS_DIR,
@@ -24,7 +26,6 @@ import {
 } from '../../src/features/app-context/test-support';
 import { ContractsScreen } from '../../src/features/contracts/contracts-screen';
 import { frame, mount, newStore, webApi } from '../../src/features/contracts/test-support';
-import type { Project } from '../../src/storage/projects';
 import { DEFAULT_SETTINGS, saveSettings } from '../../src/storage/settings';
 import { contractsOf } from '../storage/stale-project/support';
 import { TempDisk, X, Y, calm, folder, putProject, text } from './reopen/support';

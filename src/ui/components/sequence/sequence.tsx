@@ -1,36 +1,6 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties } from 'react';
+import type { SequenceProps } from '../../../common/types/ui/sequence';
 import { cx } from '../styles';
-
-export type SequenceLane = {
-  key: string;
-  /** Шапка дорожки (значок, имя, роль); в режиме compact не показывается. */
-  head: ReactNode;
-};
-
-export type SequenceStep = {
-  key: string;
-  /** Индексы дорожек: стрелка идёт от `from` к `to`; равные индексы не допускаются. */
-  from: number;
-  to: number;
-  label: ReactNode;
-  /** Всплывающая подсказка подписи (обычным текстом); только в compact, где подпись обрезается. */
-  title?: string;
-  /** Подпись под стрелкой (full); в compact не показывается. */
-  caption?: ReactNode;
-  dashed?: boolean;
-  /** Текст для чтения с экрана перед подписью, например «A → B:». */
-  srLabel?: string;
-};
-
-export type SequenceProps = {
-  lanes: SequenceLane[];
-  steps: SequenceStep[];
-  /** full - деталь: шапка, линии жизни, подпись под стрелкой; compact - строка списка. */
-  mode?: 'full' | 'compact';
-  /** Доступное имя списка шагов. */
-  label: string;
-  className?: string;
-};
 
 /** Лишний столбец-промежуток между дорожками: ширина дорожки --lw, между ними резиновые столбцы. */
 function columns(count: number): string {

@@ -1,12 +1,12 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { QueueMessageGroup } from '../../model';
+import type { Translate } from '../../common/types/features/contracts/translate';
+import type { QueueMessageGroup } from '../../common/types/model/contracts/queue';
 import { PickDialog } from './pick-dialog';
-import type { T } from './use-t';
 
 afterEach(cleanup);
 
-const t = ((key: string) => key) as unknown as T;
+const t = ((key: string) => key) as unknown as Translate;
 
 const group = (name: string) => ({
   key: { name, channel: 'ch' },

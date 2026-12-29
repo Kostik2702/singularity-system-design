@@ -1,9 +1,12 @@
 import { act } from '@testing-library/react';
-import type { StorageAdapter } from '../../storage/adapter';
+import type {
+  AppContextValue,
+  SaveSettingsResult,
+} from '../../common/types/features/app-context/app-context';
+import type { StorageAdapter } from '../../common/types/storage/adapter';
+import type { Settings } from '../../common/types/storage/settings';
 import { MemoryStorage } from '../../storage/adapters/memory/memory-storage';
 import { DEFAULT_SETTINGS } from '../../storage/settings';
-import type { Settings } from '../../storage/settings';
-import type { AppContextValue, SaveSettingsResult } from './index';
 
 export const FAKE_PROJECTS_ROOT = '/projects';
 

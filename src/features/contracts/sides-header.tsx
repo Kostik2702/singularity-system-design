@@ -1,10 +1,10 @@
+import type { EdgeEndInfo, SliceEdge } from '../../common/types/features/contracts/slice';
+import type { Translate } from '../../common/types/features/contracts/translate';
 import { getEdgeType, getNodeType } from '../../model/registry';
 import { TypeTile } from '../../ui/components/type-tile';
-import type { EndInfo, SliceEdge } from './slice';
 import { rolesOf } from './roles';
-import type { T } from './use-t';
 
-function NodeCard({ end, role, t }: { end: EndInfo; role: string; t: T }) {
+function NodeCard({ end, role, t }: { end: EdgeEndInfo; role: string; t: Translate }) {
   const def = getNodeType(end.type);
 
   return (
@@ -48,7 +48,7 @@ export function SidesHeader({
 }: {
   edges: readonly SliceEdge[];
   queue: { id: string; name: string } | null;
-  t: T;
+  t: Translate;
 }) {
   const first = edges[0];
 
@@ -60,7 +60,7 @@ export function SidesHeader({
 
   if (second !== undefined && queue !== null) {
     const side = (e: SliceEdge) => (e.from.id === queue.id ? e.to : e.from);
-    const q: EndInfo = { id: queue.id, name: queue.name, type: 'queue' };
+    const q: EdgeEndInfo = { id: queue.id, name: queue.name, type: 'queue' };
 
     return (
       <div data-testid="contracts-sides" className="flex items-center gap-1">

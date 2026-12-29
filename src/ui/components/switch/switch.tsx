@@ -1,13 +1,6 @@
 import * as RadixSwitch from '@radix-ui/react-switch';
-import type { ComponentProps } from 'react';
+import type { SwitchSize, SwitchProps } from '../../../common/types/ui/switch';
 import { cx, focusRing } from '../styles';
-
-export type SwitchSize = 'md' | 'sm';
-
-export type SwitchProps = Omit<ComponentProps<typeof RadixSwitch.Root>, 'asChild' | 'children'> & {
-  /** md - 36x20 (по умолчанию), sm - 30x16 (строка состояния). */
-  size?: SwitchSize;
-};
 
 const trackSize: Record<SwitchSize, string> = { md: 'h-5 w-9', sm: 'h-4 w-7.5' };
 // 16 + 2 * 4 = 24 px: the invisible hit area of sm (WCAG 2.5.8); width is not extended.

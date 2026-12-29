@@ -2,9 +2,9 @@
 // П4 «отклоняются с понятной ошибкой: битый JSON, нет обязательного поля, повтор id, связь на
 // несуществующий узел, версия новее поддерживаемой» (docs/test-plan.md §5).
 import { describe, expect, it } from 'vitest';
+import type { FormatErrorCode } from '../../src/common/types/storage/format-error';
 import { SCHEMA_FORMAT_VERSION } from '../../src/model';
 import { parseProjectFile, parseSchemaFile } from '../../src/storage/serialization';
-import type { FormatErrorCode } from '../../src/storage/serialization';
 import { appErrors, kindOf, listDir, readFixture } from './support';
 
 interface Expectation {

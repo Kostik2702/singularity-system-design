@@ -1,8 +1,9 @@
 import { useState } from 'react';
+import type { GalleryDefinition, GalleryExample } from '../../common/types/ui/gallery';
+import type { ResolvedTheme } from '../../common/types/ui/theme';
 import { Button } from '../components/button';
 import { SegmentedControl } from '../components/segmented';
-import { applyTheme, THEME_ATTRIBUTE, type ResolvedTheme } from '../theme';
-import type { GalleryDefinition, GalleryExample } from './types';
+import { applyTheme, THEME_ATTRIBUTE } from '../theme';
 
 const modules = import.meta.glob<{ default: GalleryDefinition }>('../components/*/*.gallery.tsx', {
   eager: true,

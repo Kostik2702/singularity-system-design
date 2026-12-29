@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { InspectorEntry } from '../../../common/types/features/editor/inspector-view';
 import { initI18n, setLanguage } from '../../../i18n';
 import { ContractsEntry } from './contracts-entry';
-import type { InspectorEntry } from './inspector-view';
 
 beforeAll(() => initI18n('en'));
 afterEach(async () => {

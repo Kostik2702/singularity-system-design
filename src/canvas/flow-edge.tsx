@@ -15,18 +15,21 @@ import {
   type MouseEvent,
 } from 'react';
 import { SCHEMA_COMMAND } from '../common/constants/editor/schema-command';
+import type { EdgeLane } from '../common/types/canvas/edge-lanes';
+import type { PathAnchor } from '../common/types/canvas/edge-path';
+import type { SchemaFlowEdge } from '../common/types/canvas/flow-edges';
+import type { Point } from '../common/types/canvas/point';
+import type { EdgeLabelBox } from '../common/types/canvas/waypoint-ghosts';
 import { EdgeLabel } from './edge-label';
 import { labelHeightsOf, parseHeights, useLabelHeights } from './edge-label-sizes';
-import { laneAssignments, laneMembers, lanePath, laneWatch, type Lane } from './edge-lanes';
+import { laneAssignments, laneMembers, lanePath, laneWatch } from './edge-lanes';
 import { smoothStepCorners } from './xyflow-adapter';
-import { orthogonalPath, plainPath, type PathAnchor } from './edge-path';
+import { orthogonalPath, plainPath } from './edge-path';
 import { edgeColor } from './edge-style';
-import type { SchemaFlowEdge } from './flow-edges';
-import type { Point } from './point';
 import { EDGE_CORNER_RADIUS } from './metrics';
 import { HandlesContext, WaypointCommandContext } from './sheet-context';
 import { insertedWaypoints } from './waypoint-edit';
-import { WaypointGhosts, type LabelBox } from './waypoint-ghosts';
+import { WaypointGhosts } from './waypoint-ghosts';
 import { WaypointHandles } from './waypoint-handles';
 
 /**
@@ -148,7 +151,7 @@ export function FlowEdge({
 
   const addBend = (event: MouseEvent) =>
     addBendAt(screenToFlowPosition({ x: event.clientX, y: event.clientY }, { snapToGrid: false }));
-  const label: LabelBox | null =
+  const label: EdgeLabelBox | null =
     labelSize === null || (data?.label ?? '') === ''
       ? null
       : { x: labelX, y: labelY, ...labelSize };
@@ -196,7 +199,7 @@ export function FlowEdge({
 function laned(
   source: PathAnchor,
   target: PathAnchor,
-  lane: Lane,
+  lane: EdgeLane,
   d: string,
   nameHeights: readonly number[],
 ) {

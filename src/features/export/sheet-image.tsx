@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { Canvas, sheetBounds, type Viewport } from '../../canvas';
+import { Canvas, sheetBounds } from '../../canvas';
+import type { SheetRect } from '../../common/types/canvas/geometry';
+import type { SheetJob, SheetRenderer } from '../../common/types/features/export/export-files';
+import type { SheetPaneSize, SheetFrame } from '../../common/types/features/export/sheet-image';
 import { createEditorStore, EditorProvider } from '../../editor';
 import { exportElementToPng, exportElementToSvg } from '../../export/image';
 import { i18n, I18nextProvider } from '../../i18n';
 import { STAMP_INSET, STAMP_WIDTH, TitleBlock } from '../sheet-stamp';
-import type { SheetJob, SheetRenderer } from './export-files';
 
 // Space around the nodes, in px of the picture (multiples of the 4 px design step).
 const MARGIN = 48;
@@ -23,17 +25,12 @@ const EDGE_HALF = 2;
 
 export const SETTLE_TIMEOUT_MS = 3000;
 
-interface PaneSize {
-  width: number;
-  height: number;
-}
-
 /**
  * The part of the sheet above the stamp: big enough for every node at 100% with the margin around.
  * The canvas says what the nodes and the bends of the edges need (`sheetBounds`); the room for the fit
  * and the margin are the picture's.
  */
-export function paneSize({ schema }: SheetJob): PaneSize {
+export function paneSize({ schema }: SheetJob): SheetPaneSize {
   const bounds = sheetBounds(schema);
   const hasNodes = schema.nodes.length > 0;
   const width = hasNodes ? bounds.width * FIT_ROOM + 2 * MARGIN : 0;
@@ -45,24 +42,12 @@ export function paneSize({ schema }: SheetJob): PaneSize {
   };
 }
 
-/** A rectangle of the sheet, in px of the sheet at 100%. */
-export interface Box {
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
-}
-
-interface Frame extends PaneSize {
-  viewport: Viewport;
-}
-
 /**
  * The tight frame of a sheet: what is drawn on it (`content`) at 100%, centred, with the margin round
  * it. The margin gives way, down to none, before the picture would be drawn smaller than 1:1; content
  * longer than that is not cut. The stamp's row lies below the pane and counts into its height.
  */
-export function denseFrame(content: Box, stampRow: number): Frame {
+export function denseFrame(content: SheetRect, stampRow: number): SheetFrame {
   const left = Math.floor(content.left);
   const top = Math.floor(content.top);
   const contentWidth = Math.ceil(content.right) - left;
@@ -90,7 +75,7 @@ export function denseFrame(content: Box, stampRow: number): Frame {
 }
 
 /** The box of the nodes, lines and names of a drawn sheet, in px of the sheet; null when nothing is drawn. */
-function drawnBox(sheet: HTMLElement): Box | null {
+function drawnBox(sheet: HTMLElement): SheetRect | null {
   const pane = sheet.querySelector('.react-flow');
   const mark = sheet.querySelector('[data-canvas-viewport]');
 
@@ -102,7 +87,7 @@ function drawnBox(sheet: HTMLElement): Box | null {
     .split(',')
     .map(Number);
   const origin = pane.getBoundingClientRect();
-  const box: Box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+  const box: SheetRect = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
   const drawn = sheet.querySelectorAll(
     '.react-flow__node, .react-flow__edge path, [data-testid=canvas-edge-label]',
   );
@@ -129,7 +114,7 @@ function ExportSheet({
 }: {
   job: SheetJob;
   /** A tight frame with its view; without it the pane is `paneSize` and the view is fitted to the nodes. */
-  frame?: Frame;
+  frame?: SheetFrame;
   onSettled: () => void;
 }) {
   const [store] = useState(() => createEditorStore(job.schema));
@@ -181,7 +166,7 @@ export async function settle(settled: Promise<void>): Promise<void> {
 /** Draws the sheet off screen, hands its element to `take`, and removes everything again. */
 async function drawn<T>(
   job: SheetJob,
-  frame: Frame | undefined,
+  frame: SheetFrame | undefined,
   take: (sheet: HTMLElement, stampRow: number) => Promise<T>,
 ): Promise<T> {
   const host = document.createElement('div');

@@ -4,7 +4,9 @@
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { EditorStore } from '../../../src/editor';
+import type { EditorStore } from '../../../src/common/types/editor/store';
+import type { Contract } from '../../../src/common/types/model/contracts/contract';
+import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
 import {
   edge,
   mount,
@@ -12,7 +14,6 @@ import {
   node,
   rowButton,
 } from '../../../src/features/contracts/test-support';
-import type { Contract, ContractsFile } from '../../../src/model';
 
 afterEach(cleanup);
 

@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { nodeCornerAt, type Point } from './geometry';
-import { keepClear, placeClear, type SheetRect } from './keep-clear';
+import type { SheetRect } from '../common/types/canvas/geometry';
+import type { Point } from '../common/types/canvas/point';
+import { nodeCornerAt } from './geometry';
+import { keepClear, placeClear } from './keep-clear';
 import { NODE_HEIGHT, NODE_WIDTH, NOTE_HEIGHT, SNAP_STEP } from './metrics';
 
 // A view of 720 x 630 and a stamp of 320 x 90 that lies 16 from its right and bottom edge, as in

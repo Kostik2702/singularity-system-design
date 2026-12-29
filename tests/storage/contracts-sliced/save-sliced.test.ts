@@ -1,6 +1,6 @@
 // SSD-517 tester (T517-S), moved by SSD-473 (CT-T3) per the lead's note SSD-517 F2.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ContractsFile } from '../../../src/model';
+import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
 import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
 import { serializeContracts } from '../../../src/storage/serialization';
 import { unwrap } from '../../../src/storage/testing/results';

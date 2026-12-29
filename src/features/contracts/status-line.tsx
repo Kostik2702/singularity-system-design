@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
-import type { EditorStore } from '../../editor';
+import type { EditorStore } from '../../common/types/editor/store';
+import type {
+  Announcement,
+  AnnouncementAction,
+} from '../../common/types/features/contracts/announcer';
 import { Button } from '../../ui/components/button';
-import type { Announcement, AnnouncementAction } from './use-announcer';
 
 /** FR-5: отмена и повтор вида контрактов - только диктору; новый `id` - новый шаг. */
 export function useStepsHeard(

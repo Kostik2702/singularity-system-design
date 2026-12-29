@@ -1,8 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { isOverlayOpen } from '../../../canvas';
-
-export type ShortcutAction =
-  'undo' | 'redo' | 'save' | 'selectAll' | 'zoomIn' | 'zoomOut' | 'zoomReset' | 'zoomFit';
+import type { ShortcutAction } from '../../../common/types/features/editor/shortcuts';
 
 /** A field where the system owns the keys: its own undo and redo, text selection. */
 function isEditable(target: EventTarget | null): boolean {

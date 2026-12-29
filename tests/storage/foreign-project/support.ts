@@ -5,7 +5,7 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { expect } from 'vitest';
-import type { StorageAdapter } from '../../../src/storage/adapter';
+import type { StorageAdapter } from '../../../src/common/types/storage/adapter';
 import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
 import { NodeFsAdapter } from '../node-fs-adapter';
 import {

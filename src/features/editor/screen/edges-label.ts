@@ -1,4 +1,4 @@
-import type { SchemaFile } from '../../../model';
+import type { SchemaFile } from '../../../common/types/model/schema/schema';
 import { edgeArrow } from '../../../model/registry';
 
 /** FR-85: the edges a step of the contracts touched, as the user reads them; both views tell the same text. */

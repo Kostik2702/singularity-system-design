@@ -1,11 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { Project, ProjectResult } from '../../../common/types/storage/project';
 import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
-import {
-  createProject,
-  openProject,
-  type Project,
-  type ProjectResult,
-} from '../../../storage/projects';
+import { createProject, openProject } from '../../../storage/projects';
 import { createProjectWriteQueue } from './project-write-queue';
 
 const NOW = () => new Date(2020, 0, 2, 12);

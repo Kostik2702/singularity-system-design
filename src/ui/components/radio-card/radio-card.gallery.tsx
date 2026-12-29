@@ -1,5 +1,6 @@
-import { RadioCard, type RadioCardOption } from './radio-card';
-import type { GalleryDefinition } from '../../gallery/types';
+import type { GalleryDefinition } from '../../../common/types/ui/gallery';
+import type { RadioCardOption } from '../../../common/types/ui/radio-card';
+import { RadioCard } from './radio-card';
 
 const options: RadioCardOption[] = [
   { value: 'png', title: 'PNG image', description: 'Raster picture of the sheet.' },

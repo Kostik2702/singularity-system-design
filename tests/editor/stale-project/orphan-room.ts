@@ -5,7 +5,7 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, vi } from 'vitest';
-import type { StorageAdapter } from '../../../src/storage/adapter';
+import type { StorageAdapter } from '../../../src/common/types/storage/adapter';
 import { StorageError } from '../../../src/storage/errors';
 import { createProjectSession } from '../../../src/features/editor/screen/project-session';
 import { NodeFsAdapter } from '../../storage/node-fs-adapter';

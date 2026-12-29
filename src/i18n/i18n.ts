@@ -1,10 +1,10 @@
 import i18next, { type PostProcessorModule } from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import type { Language } from '../common/types/i18n/languages';
 import en from './locales/en.json';
 // Только типы: сами строки пространства contracts грузит namespaces.ts отдельным чанком.
 import type contractsEn from './locales/contracts/en.json';
 import { LANGUAGES, isLanguage } from './languages';
-import type { Language } from './languages';
 import { changeSettled, contractsWait } from './namespaces';
 
 const FALLBACK = 'en' satisfies Language;

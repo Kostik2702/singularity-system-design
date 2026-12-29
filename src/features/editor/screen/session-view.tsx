@@ -8,9 +8,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type ComponentProps,
   type ReactNode,
-  type RefObject,
 } from 'react';
 import {
   acceptsNodeDrag,
@@ -19,14 +17,26 @@ import {
   NODE_TYPE_MIME,
   useCanvasApi,
   useClearPlacement,
-  type Viewport,
 } from '../../../canvas';
-import { EditorProvider, useEditor, type EditorState, type EditorStore } from '../../../editor';
+import type { Viewport } from '../../../common/types/canvas/canvas-api';
+import type { EditorState } from '../../../common/types/editor/store';
+import type { ContractsEntryBlocked } from '../../../common/types/features/editor/contracts-entry';
+import type { Session } from '../../../common/types/features/editor/project-session';
+import type {
+  SessionViewProps,
+  SessionHost,
+  ViewSwitchState,
+  EditorView,
+  InspectorPaneProps,
+  SchemaBranchProps,
+} from '../../../common/types/features/editor/session-view';
+import type { ContractSelection } from '../../../common/types/model/contracts/selection';
+import { EditorProvider, useEditor } from '../../../editor';
 import { useTranslation } from '../../../i18n';
-import { selectionEdges, type ContractSelection } from '../../../model';
+import { selectionEdges } from '../../../model';
 import { useAppContext } from '../../app-context';
 import { TitleBlock } from '../../sheet-stamp';
-import { Inspector, useInspectorView, type EntryBlocked } from '../inspector';
+import { Inspector, useInspectorView } from '../inspector';
 import { StatusBar } from '../status-bar';
 import { TopBar } from '../top-bar';
 import { edgesLabel } from './edges-label';
@@ -36,31 +46,13 @@ import { FrameAlerts } from './frame-alerts';
 import { LeftColumn } from './left-column';
 import { somethingBegun } from './project-session';
 import { useEditorShortcuts } from './shortcuts';
-import type { EditorSession, Session } from './use-editor-session';
-import { useReversalGate, useSessionCommands, type ReversalGate } from './use-session-commands';
+import { useReversalGate, useSessionCommands } from './use-session-commands';
 import { ViewBoundary } from './view-boundary';
 
 // The code of the contracts view (frame, strings, view itself) is loaded at the first entry (FR-125).
 const ContractsBranch = lazy(() =>
   import('./contracts-branch').then((module) => ({ default: module.ContractsBranch })),
 );
-
-export interface SessionViewProps {
-  model: EditorSession;
-  session: Session;
-  autosave: boolean;
-  onToggleAutosave(): void;
-}
-
-/** What stands above the key of the session, for the subtree below it. */
-interface Kept {
-  /** How the palette of the column adds a type to the open sheet. */
-  addRef: RefObject<((type: string) => void) | null>;
-  exportOpen: boolean;
-  onExportOpen(open: boolean): void;
-  /** The session `key` shows its contracts (no left column there); null: back on the sheet. */
-  onContracts(key: number | null): void;
-}
 
 /**
  * The editor. The key makes every opening start from a clean subtree; the left column and the wish to export stand
@@ -175,22 +167,6 @@ export function SessionView({
   );
 }
 
-/** Which of the two views of the open schema is shown (architecture 3.4); not a step of the history (FR-87). */
-type EditorView = { kind: 'schema' } | { kind: 'contracts'; selection: ContractSelection };
-
-interface SwitchState {
-  view: EditorView;
-  /**
-   * The sheet is still mounted, hidden, right after the contracts view was shown: taking it down is a long
-   * task (PERF500 ×4: 177 ms against the 120 ms of the entry, Р-01), and it goes to a task of its own.
-   */
-  holdSheet: boolean;
-  /** The view of the sheet at the moment of the entry: `Canvas` gets it back when the sheet is drawn again (FR-06). */
-  returnViewport: Viewport | null;
-  /** Counts the returns to the schema: each one puts the focus on the contracts button (FR-119). */
-  returns: number;
-}
-
 /** After the next paint, in a task of its own. */
 function afterPaint(run: () => void): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -224,9 +200,9 @@ const loadContractsView = () =>
  * has none (FR-123). The state of the switch is the React state of the subtree of the session: a switch of
  * the schema starts again from the schema view (FR-09).
  */
-function ViewSwitch(props: SessionViewProps & Kept) {
+function ViewSwitch(props: SessionViewProps & SessionHost) {
   const { model, session, onContracts } = props;
-  const [state, setState] = useState<SwitchState>({
+  const [state, setState] = useState<ViewSwitchState>({
     view: { kind: 'schema' },
     holdSheet: false,
     returnViewport: null,
@@ -349,15 +325,8 @@ function ViewSwitch(props: SessionViewProps & Kept) {
   );
 }
 
-type InspectorPaneProps = Omit<
-  ComponentProps<typeof Inspector>,
-  'schema' | 'selection' | 'entry' | 'contractsBlocked'
-> & {
-  store: EditorStore;
-};
-
 /** ux.md 2.5: "!" in `danger`, in `warning` for a file of a newer version; the number is back once the phase is not `blocked`. */
-const blockedOf = (state: EditorState): EntryBlocked => {
+const blockedOf = (state: EditorState): ContractsEntryBlocked => {
   if (state.contracts.kind !== 'blocked') {
     return null;
   }
@@ -391,15 +360,6 @@ const ANNOUNCEMENT_KEYS = {
   reversal: { undo: 'contracts.reverseUndone', redo: 'contracts.reverseRedone' },
   contracts: { undo: 'contracts.undone', redo: 'contracts.redone' },
 } as const;
-
-interface SchemaBranchProps extends SessionViewProps, Kept {
-  /** False while the branch is only kept for one more task under the contracts view: its keys are not its own then. */
-  active: boolean;
-  initialViewport: Viewport | undefined;
-  returns: number;
-  onEnterContracts(selection: ContractSelection, viewport: Viewport): void;
-  reversal: ReversalGate;
-}
 
 function SchemaBranch({
   model,

@@ -3,7 +3,8 @@
 // Files are compared as text: `JSON.parse` loses these numbers itself. The expected texts are built here, by an
 // indenter of the test and the rule of G-7 in exact decimal arithmetic (BigInt), never by the code under test.
 import { describe, expect, it } from 'vitest';
-import type { Contract, ContractsFile } from '../../../src/model/contracts';
+import type { Contract } from '../../../src/common/types/model/contracts/contract';
+import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
 import { describeContract } from '../../../src/model/contracts/describe';
 import {
   CONTRACT_FORM_KEYS,

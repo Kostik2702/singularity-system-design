@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { SchemaFile } from '../../model';
+import type { EditorStore } from '../../common/types/editor/store';
+import type { SchemaFile } from '../../common/types/model/schema/schema';
+import type { EditorCommand } from '../../common/types/editor/editor-command';
 import { blankSchema } from '../../model/fixtures';
 import { serializeSchema } from '../../storage/serialization';
-import type { EditorCommand } from '../../common/types/editor/editor-command';
-import { createEditorStore, type EditorStore } from './store';
+import { createEditorStore } from './store';
 
 const schema = (): SchemaFile =>
   blankSchema({

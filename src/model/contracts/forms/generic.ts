@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import type { GenericContract } from '../types';
-import type { ContractFormDef } from './def';
+import type { GenericContract } from '../../../common/types/model/contracts/contract';
+import type { ContractFormDef } from '../../../common/types/model/contracts/contract-form';
 import { CodeItemSchema, commonShape, FieldSchema } from './parts';
 import {
   blocksWarnings,

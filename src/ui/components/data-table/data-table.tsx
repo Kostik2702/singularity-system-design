@@ -1,34 +1,10 @@
-import { memo, type ReactNode } from 'react';
+import { memo } from 'react';
+import type {
+  DataTableColumn,
+  DataTableRow,
+  DataTableProps,
+} from '../../../common/types/ui/data-table';
 import { cx, focusRing } from '../styles';
-
-export type DataTableColumn = {
-  key: string;
-  header: ReactNode;
-  /** Заголовок остаётся для ассистивных технологий, но скрыт с экрана (колонка действий). */
-  headerHidden?: boolean;
-  /** CSS-ширина колонки (например, '120px'); без неё колонка делит остаток. */
-  width?: string;
-  /** Моно-шрифт ячеек колонки (имена и типы полей). */
-  mono?: boolean;
-  /** Приглушённый цвет текста ячеек колонки (описания). */
-  muted?: boolean;
-};
-
-export type DataTableRow = {
-  key: string;
-  /** Уровень вложенности первой колонки: отступ 16px на уровень. */
-  depth?: number;
-  /** Содержимое ячеек по ключу колонки. */
-  cells: Record<string, ReactNode>;
-};
-
-export type DataTableProps = {
-  /** Доступное имя таблицы и области прокрутки. */
-  label: string;
-  columns: DataTableColumn[];
-  rows: DataTableRow[];
-  className?: string;
-};
 
 /** Базовый отступ ячейки 10px (px-2.5); уровень вложенности добавляет по 16px (4 шага сетки). */
 const BASE_STEPS = 2.5;

@@ -1,14 +1,5 @@
-import { Icon, type IconName } from '../icon';
-
-/** xs - 24px (палитра), sm - 28px (узел листа), md - 32px (инспектор). */
-export type TypeTileSize = 'xs' | 'sm' | 'md';
-
-export type TypeTileProps = {
-  /** Имя цветового токена типа (`--color-<имя>`): реестр типов знает фича, не ui. */
-  colorToken: string;
-  icon: IconName;
-  size: TypeTileSize;
-};
+import type { TypeTileSize, TypeTileProps } from '../../../common/types/ui/type-tile';
+import { Icon } from '../icon';
 
 const sizeClass: Record<TypeTileSize, { box: string; radius: string }> = {
   xs: { box: 'size-control-xs', radius: 'rounded-sm' },

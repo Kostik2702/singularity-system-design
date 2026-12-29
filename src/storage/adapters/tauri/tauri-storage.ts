@@ -7,8 +7,12 @@ import {
   readTextFile,
   stat,
 } from '@tauri-apps/plugin-fs';
+import type {
+  StorageEntryKind,
+  StorageAdapter,
+  StorageEntry,
+} from '../../../common/types/storage/adapter';
 import { compareCodeUnits, joinPath } from '../../adapter';
-import type { StorageAdapter, StorageEntry } from '../../adapter';
 import { StorageError } from '../../errors';
 import { SLICED_ABOVE_CHARS, encodeTextSliced, orderedByKey, pathKey } from '../encode-sliced';
 
@@ -35,10 +39,8 @@ function parentOf(path: string): string {
   return DRIVE_ROOT.test(parent) ? `${parent}/` : parent;
 }
 
-type Kind = 'file' | 'dir';
-
 /** The kind of the entry at `path`, or null when nothing is there (or a parent is a file). */
-async function kindOf(path: string): Promise<Kind | null> {
+async function kindOf(path: string): Promise<StorageEntryKind | null> {
   let present: boolean;
 
   try {
@@ -67,11 +69,11 @@ async function kindOf(path: string): Promise<Kind | null> {
  * ~/Documents or ~/.config the climb reaches that edge, and the climb only diagnoses (a file in the way), so
  * it stops there instead of failing: the folder creation that follows is the real test.
  */
-async function nearestAncestorKind(path: string): Promise<Kind | null> {
+async function nearestAncestorKind(path: string): Promise<StorageEntryKind | null> {
   let current = parentOf(path);
 
   while (current !== '') {
-    let kind: Kind | null;
+    let kind: StorageEntryKind | null;
 
     try {
       kind = await kindOf(current);

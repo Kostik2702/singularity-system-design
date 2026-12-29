@@ -3,7 +3,7 @@
 // ct06-* ask `foldsNames` for the exact pair they use and state an expectation for either answer.
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import type { StorageAdapter } from '../../../src/storage/adapter';
+import type { StorageAdapter } from '../../../src/common/types/storage/adapter';
 import { StorageError } from '../../../src/storage/errors';
 
 /** Writes a file named `a` and reads it as `b`, in a folder of its own inside `dir`: true when `b` opens that file. */

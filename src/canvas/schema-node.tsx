@@ -1,8 +1,8 @@
 import { Handle, Position, useConnection, type NodeProps } from '@xyflow/react';
 import { useContext, type CSSProperties } from 'react';
+import type { SchemaFlowNode } from '../common/types/canvas/flow-nodes';
 import { TypeTile } from '../ui/components/type-tile';
 import { isConnectTarget } from './connect';
-import type { SchemaFlowNode } from './flow-nodes';
 import { HandlesContext } from './sheet-context';
 
 // the keyboard-focus ring sits on the `.react-flow__node` wrapper (React Flow removes its outline), so the box

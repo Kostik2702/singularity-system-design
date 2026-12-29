@@ -1,25 +1,10 @@
 import type { ReactNode } from 'react';
+import type { LeftColumnProps } from '../../../common/types/features/editor/left-column';
+import type { SchemaOperationResult } from '../../../common/types/features/editor/project-session';
 import { useTranslation } from '../../../i18n';
-import type { ProjectSchemaEntry } from '../../../model';
 import { Palette, SchemaList } from '../left-panel';
-import type { OperationResult } from './project-session';
 
-export interface LeftColumnProps {
-  schemas: readonly ProjectSchemaEntry[];
-  activeId: string | null;
-  onSelect(id: string): void;
-  onCreate(name: string): Promise<OperationResult>;
-  onRename(id: string, name: string): Promise<OperationResult>;
-  onDelete(id: string): Promise<OperationResult>;
-  /** See `SchemaList`; given only while no schema is open. */
-  holdFirst?: () => () => void;
-  /** See `SchemaList`. */
-  holdOpen?: (newer?: (closing?: true) => void) => () => void;
-  /** Palette needs an open sheet; without `onAdd` it is not shown. */
-  onAdd?: (type: string) => void;
-}
-
-const done = (result: OperationResult) => result.ok;
+const done = (result: SchemaOperationResult) => result.ok;
 
 export function LeftColumn({
   onAdd,

@@ -1,9 +1,10 @@
 import { getSmoothStepPath, type Position } from '@xyflow/react';
 import { describe, expect, it } from 'vitest';
-import { orthogonalPath, type PathAnchor } from './edge-path';
+import type { PathAnchor } from '../common/types/canvas/edge-path';
+import type { Point } from '../common/types/canvas/point';
+import { orthogonalPath } from './edge-path';
 import { at } from './fixtures-dom';
 import { handleAnchor } from './geometry';
-import type { Point } from './point';
 import { SNAP_STEP, WAYPOINT_LARGE_STEP } from './metrics';
 import {
   insertedWaypoints,

@@ -1,20 +1,8 @@
-import type { ContractsFile } from './file';
-import {
-  compareCodePoints,
-  isNamed,
-  queueMembers,
-  sameContent,
-  type QueueCopy,
-  type QueueKey,
-  type QueueMember,
-} from './queue';
-import type { ContractSelection, SchemaGraph } from './selection';
-
-export interface ChainItem {
-  key: QueueKey;
-  publisher: QueueCopy;
-  reader: QueueCopy;
-}
+import type { ChainItem } from '../../common/types/model/contracts/chain';
+import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import type { QueueMember } from '../../common/types/model/contracts/queue';
+import type { ContractSelection, SchemaGraph } from '../../common/types/model/contracts/selection';
+import { compareCodePoints, isNamed, queueMembers, sameContent } from './queue';
 
 /**
  * The messages of a chain (FR-77): those that one of the two edges publishes and the other one reads, matched

@@ -3,8 +3,8 @@
 // (G-26, G-29), when the window has no edits of its own (`untouched`, G-28), and when the former bytes are put back in
 // the middle of it: S-44 and S-46 of the ticket. The files are read past the application.
 import { describe, expect, it } from 'vitest';
+import type { ContractsBase } from '../../../src/common/types/storage/contracts';
 import { saveContracts } from '../../../src/storage/projects';
-import type { ContractsBase } from '../../../src/storage/projects';
 import { X, Z, at, contractsOf, memoryWorld, schemaOf, text, without } from './support';
 import type { Window, World } from './support';
 

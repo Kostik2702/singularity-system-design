@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { SheetRect } from '../common/types/canvas/geometry';
+import type { DragEventLike } from '../common/types/canvas/palette-drop';
+import type { Point } from '../common/types/canvas/point';
 import type { EditorCommand } from '../common/types/editor/editor-command';
+import type { SchemaFile } from '../common/types/model/schema/schema';
 import { blankSchema } from '../model/fixtures';
-import type { SchemaFile } from '../model';
 import { ModelError } from '../model/ops';
-import { nodeCornerAt, type Point } from './geometry';
-import { keepClear, type SheetRect } from './keep-clear';
+import { nodeCornerAt } from './geometry';
+import { keepClear } from './keep-clear';
 import { NODE_HEIGHT, NODE_WIDTH, NOTE_HEIGHT } from './metrics';
 import {
   NODE_TYPE_MIME,
@@ -12,7 +15,6 @@ import {
   freeCorner,
   handleDrop,
   placedNodes,
-  type DragEventLike,
 } from './palette-drop';
 
 function dragEvent(value: string | null, clientX = 100, clientY = 50) {

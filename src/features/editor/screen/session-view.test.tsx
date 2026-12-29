@@ -1,20 +1,22 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createEditorStore } from '../../../editor';
+import type { EditorSession } from '../../../common/types/features/editor/editor-session';
+import type { LeftColumnProps } from '../../../common/types/features/editor/left-column';
+import type { Session } from '../../../common/types/features/editor/project-session';
+import type { StatusBarProps } from '../../../common/types/features/editor/status-bar';
+import type { TopBarProps } from '../../../common/types/features/editor/top-bar';
+import type { ExportDialogProps } from '../../../common/types/features/export/export-dialog';
+import type { SchemaFile } from '../../../common/types/model/schema/schema';
+import type { Project } from '../../../common/types/storage/project';
 import type { EditorCommand } from '../../../common/types/editor/editor-command';
 import type { EditorSelection } from '../../../common/types/editor/editor-selection';
+import { createEditorStore } from '../../../editor';
 import { AppContextProvider } from '../../app-context';
 import { fakeAppContext } from '../../app-context/test-support';
 import { initI18n } from '../../../i18n';
-import type { SchemaFile } from '../../../model';
 import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
-import { createProject, createSchema, type Project } from '../../../storage/projects';
-import type { ExportDialogProps } from '../../export';
-import type { StatusBarProps } from '../status-bar';
-import type { TopBarProps } from '../top-bar';
-import type { LeftColumnProps } from './left-column';
+import { createProject, createSchema } from '../../../storage/projects';
 import { SessionView } from './session-view';
-import type { EditorSession, Session } from './use-editor-session';
 
 // What each part of the screen was last given, and how often it was drawn.
 const seen = {

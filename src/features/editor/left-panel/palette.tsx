@@ -1,13 +1,9 @@
 import type { DragEvent, KeyboardEvent } from 'react';
 import { NODE_TYPE_MIME } from '../../../canvas';
+import type { PaletteProps } from '../../../common/types/features/editor/palette';
 import { useTranslation } from '../../../i18n';
 import { NODE_TYPES } from '../../../model/registry';
 import { TypeTile } from '../../../ui/components/type-tile';
-
-export interface PaletteProps {
-  /** Enter или щелчок на пункте: добавить узел этого типа в центр листа. */
-  onAdd(type: string): void;
-}
 
 export function Palette({ onAdd }: PaletteProps) {
   const { t } = useTranslation();

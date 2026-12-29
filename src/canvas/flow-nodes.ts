@@ -1,31 +1,17 @@
-import type { Node } from '@xyflow/react';
-import type { SchemaFile, SchemaNode } from '../model';
-import { NODE_HANDLES, NO_DRAG, layoutPosition, type Point } from './geometry';
+import type {
+  FlowNodesConverter,
+  FlowNodeCacheEntry,
+  SchemaFlowNode,
+} from '../common/types/canvas/flow-nodes';
+import type { Point } from '../common/types/canvas/point';
+import type { SpokenNames } from '../common/types/canvas/spoken-names';
+import type { SchemaFile, SchemaNode } from '../common/types/model/schema/schema';
+import { NODE_HANDLES, NO_DRAG, layoutPosition } from './geometry';
 import { NODE_WIDTH } from './metrics';
-import { nodeData, nodeHeight, takesEdges, type SchemaNodeData } from './node-look';
-import { currentLanguage, type SpokenNames } from './spoken-names';
+import { nodeData, nodeHeight, takesEdges } from './node-look';
+import { currentLanguage } from './spoken-names';
 
 export const FLOW_NODE_TYPE = 'schema';
-
-export type SchemaFlowNode = Node<SchemaNodeData, typeof FLOW_NODE_TYPE>;
-
-/** What the object of a node depends on: when none of it changed, the object is reused. */
-interface NodeEntry {
-  name: string;
-  type: string;
-  x: number;
-  y: number;
-  selected: boolean;
-  renewal: number;
-  flow: SchemaFlowNode;
-}
-
-export type FlowNodes = (
-  schema: SchemaFile,
-  selectedIds: ReadonlySet<string>,
-  dragged?: ReadonlyMap<string, Point>,
-  renewed?: ReadonlyMap<string, number>,
-) => SchemaFlowNode[];
 
 const NONE_RENEWED: ReadonlyMap<string, number> = new Map();
 
@@ -39,12 +25,12 @@ const NONE_RENEWED: ReadonlyMap<string, number> = new Map();
  * until the drag ends. A node whose count in `renewed` went up comes back as a new object with nothing
  * else changed. When no node changed, the previous array itself is returned.
  */
-export function createFlowNodes(spoken: SpokenNames = currentLanguage): FlowNodes {
-  let entries = new Map<string, NodeEntry>();
+export function createFlowNodes(spoken: SpokenNames = currentLanguage): FlowNodesConverter {
+  let entries = new Map<string, FlowNodeCacheEntry>();
   let previous: SchemaFlowNode[] = [];
 
   return (schema, selectedIds, dragged = NO_DRAG, renewed = NONE_RENEWED) => {
-    const next = new Map<string, NodeEntry>();
+    const next = new Map<string, FlowNodeCacheEntry>();
     const flows = schema.nodes.map((node) => {
       const { x, y } = dragged.get(node.id) ?? layoutPosition(schema, node.id);
       const selected = selectedIds.has(node.id);

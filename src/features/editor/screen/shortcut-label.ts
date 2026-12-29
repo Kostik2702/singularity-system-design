@@ -1,8 +1,7 @@
-export type LabelledShortcut = 'undo' | 'redo' | 'save';
-
-interface NavigatorWithBrands extends Navigator {
-  userAgentData?: { platform?: string };
-}
+import type {
+  NavigatorWithBrands,
+  LabelledShortcut,
+} from '../../../common/types/features/editor/shortcut-label';
 
 /**
  * The one place that asks the browser what it runs on; read at every call, so a test can swap it.

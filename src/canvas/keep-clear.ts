@@ -1,22 +1,14 @@
-import { nodeCornerAt, type Point } from './geometry';
+import type { SheetRect } from '../common/types/canvas/geometry';
+import type { NodeCornerAt } from '../common/types/canvas/keep-clear';
+import type { Point } from '../common/types/canvas/point';
+import { nodeCornerAt } from './geometry';
 import { NODE_WIDTH, SHEET_LAST, SNAP_STEP } from './metrics';
 import { nodeHeight } from './node-look';
-
-/** A rectangle of the sheet, in px of the sheet at 100%. */
-export interface SheetRect {
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
-}
 
 // `Math.ceil(-0.4)` is -0, which is not equal to 0 under Object.is
 const noNegativeZero = (value: number) => (value === 0 ? 0 : value);
 const floorToGrid = (value: number) => noNegativeZero(Math.floor(value / SNAP_STEP) * SNAP_STEP);
 const ceilToGrid = (value: number) => noNegativeZero(Math.ceil(value / SNAP_STEP) * SNAP_STEP);
-
-/** The corner of a node of a type centred on a point of the sheet. */
-export type CornerAt = (center: Point, typeKey: string) => Point;
 
 /**
  * The top-left corner for a node of this type centred on `center`, moved to where it is neither
@@ -110,7 +102,7 @@ export function placeClear(
   view: Element | null,
   stamp: Element | null,
   toSheet: (screen: Point) => Point,
-): CornerAt {
+): NodeCornerAt {
   if (view === null) {
     return nodeCornerAt;
   }

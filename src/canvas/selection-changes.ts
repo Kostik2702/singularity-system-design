@@ -1,5 +1,5 @@
 import type { EdgeChange, NodeChange } from '@xyflow/react';
-import type { EditorSelection } from '../common/types/editor/editor-selection';
+import type { SelectionDeps } from '../common/types/canvas/selection-changes';
 
 /** Applies select / deselect changes to the selected ids (of nodes or of edges); returns `current` itself when nothing changed. */
 export function applySelectionChanges(
@@ -23,12 +23,6 @@ export function applySelectionChanges(
   const same = next.size === current.length && current.every((id) => next.has(id));
 
   return same ? current : [...next];
-}
-
-export interface SelectionDeps {
-  /** Must return the selection as it is now: a click reports its node and edge changes one after the other. */
-  getSelection: () => EditorSelection;
-  select: (selection: EditorSelection) => void;
 }
 
 /**

@@ -1,7 +1,12 @@
 import { z } from 'zod';
+import type { HttpContract, HttpResponse } from '../../../common/types/model/contracts/contract';
+import type {
+  ContractFormDef,
+  ContractWarning,
+  ContractFlowTag,
+  ContractFlowTone,
+} from '../../../common/types/model/contracts/contract-form';
 import { partAddresses, partStep } from '../part-step';
-import type { HttpContract, HttpResponse } from '../types';
-import type { ContractFormDef, ContractWarning, FlowTag, FlowTone } from './def';
 import { commonShape, FieldSchema, HttpResponseSchema } from './parts';
 import { blocksWarnings, isBlank, mergeArrows, missingOf, nonBlank, tag } from './shared';
 
@@ -49,7 +54,7 @@ export const isFilledResponse = (r: HttpResponse): boolean =>
   !isBlank(r.example);
 
 // Tone (ux.md §2.1): 2xx success, 1xx and 3xx neutral, an error danger.
-export const toneOf = (status: number): FlowTone => {
+export const toneOf = (status: number): ContractFlowTone => {
   if (isErrorResponse({ status })) {
     return 'danger';
   }
@@ -76,7 +81,7 @@ export const httpForm: ContractFormDef<HttpContract> = {
     };
   },
   flow(c) {
-    const tags: FlowTag[] = coded(c).map((r) => tag(String(r.status), toneOf(r.status)));
+    const tags: ContractFlowTag[] = coded(c).map((r) => tag(String(r.status), toneOf(r.status)));
 
     return {
       request: { label: signature(c), dir: 'forward', dashed: false, stream: false },

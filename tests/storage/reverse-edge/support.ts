@@ -8,8 +8,11 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, vi } from 'vitest';
+import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '../../../src/common/types/model/schema/schema';
+import type { StorageAdapter } from '../../../src/common/types/storage/adapter';
+import type { Project } from '../../../src/common/types/storage/project';
 import { contractsDoc, contractsSchema } from '../../../src/editor/core/test-support';
-import type { ContractsFile, SchemaFile } from '../../../src/model';
 import {
   createProject,
   createSchema,
@@ -17,8 +20,6 @@ import {
   saveContracts,
   saveSchema,
 } from '../../../src/storage/projects';
-import type { Project } from '../../../src/storage/projects';
-import type { StorageAdapter } from '../../../src/storage/adapter';
 import { StorageError } from '../../../src/storage/errors';
 import { createCloseGuard } from '../../../src/app/close-guard';
 import { createProjectSession } from '../../../src/features/editor/screen/project-session';

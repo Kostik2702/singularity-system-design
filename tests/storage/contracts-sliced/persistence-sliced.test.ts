@@ -1,15 +1,16 @@
 // SSD-517 tester (T517-P), moved by SSD-473 (CT-T3) per the lead's note SSD-517 F2.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { emptyContractsFile, type ContractsFile } from '../../../src/model/contracts';
+import type { DocPart } from '../../../src/common/types/editor/doc-part';
+import type {
+  PersistableState,
+  PersistableStore,
+} from '../../../src/common/types/editor/persistable-store';
+import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
+import { emptyContractsFile } from '../../../src/model/contracts';
 import { blankSchema } from '../../../src/model/fixtures';
 import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
 import { createProject, createSchema, saveContracts } from '../../../src/storage/projects';
 import { serializeContracts } from '../../../src/storage/serialization';
-import type {
-  PersistableState,
-  PersistableStore,
-  PersistedPart,
-} from '../../../src/editor/persistence/persistable-store';
 import { createPersistence } from '../../../src/editor/persistence/persistence';
 
 // SSD-517 criterion 3, own scenarios: an edit while the sliced write waits between slices is never marked saved.
@@ -46,7 +47,7 @@ async function setup() {
 
   const { project, schema } = s.value;
   const cPath = '/projects/p/schemas/s.contracts.json';
-  const marked: { part: PersistedPart; rev: number }[] = [];
+  const marked: { part: DocPart; rev: number }[] = [];
   const listeners = new Set<(s: PersistableState, p: PersistableState) => void>();
   let state: PersistableState = {
     schema: blankSchema({ name: 'v0' }),

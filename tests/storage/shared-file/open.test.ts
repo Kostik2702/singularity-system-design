@@ -2,8 +2,8 @@
 // SSD-796 (tester): what a project with several entries of one schema file opens as, and when it does not. Scenarios
 // S-1 ... S-6 and the storage part of S-9 of the ticket.
 import { afterEach, describe, expect, it } from 'vitest';
+import type { ProjectOpenResult, ProjectListing } from '../../../src/common/types/storage/project';
 import { listProjects, openProject } from '../../../src/storage/projects';
-import type { OpenResult, ProjectListing } from '../../../src/storage/projects';
 import { Tap, contractsOf, ok, schemaOf, text } from '../stale-project/support';
 import type { Seed, World } from '../stale-project/support';
 import {
@@ -41,7 +41,7 @@ async function listWith(w: World) {
   return { tap, listed: all[0]! };
 }
 
-const codeOf = (one: OpenResult | ProjectListing): string | undefined =>
+const codeOf = (one: ProjectOpenResult | ProjectListing): string | undefined =>
   'error' in one ? one.error.code : undefined;
 const readsInSchemas = (tap: Tap): string[] =>
   tap.log.filter((c) => /^read/.test(c.op) && c.path.includes('/schemas/')).map((c) => c.path);
@@ -194,7 +194,7 @@ describe('S-2 more entries and more shared files', () => {
     const { answer } = await openWith(w);
 
     expect(answer).toMatchObject({ ok: true, shared });
-    expect((answer as OpenResult).shared).toHaveLength(shared.length);
+    expect((answer as ProjectOpenResult).shared).toHaveLength(shared.length);
     const one = await w.open();
 
     expect(idsIn(one)).toEqual(left);

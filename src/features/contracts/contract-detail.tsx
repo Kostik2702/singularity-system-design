@@ -1,30 +1,33 @@
 import { memo, type ReactNode } from 'react';
+import type {
+  DetailCopyNames,
+  EdgeEndNames,
+} from '../../common/types/features/contracts/contract-detail';
+import type {
+  DetailItem,
+  DetailSection,
+  StepCaption,
+  StepCaptions,
+} from '../../common/types/features/contracts/detail-model';
+import type { ContractListRow } from '../../common/types/features/contracts/rows';
+import type { EdgeEndInfo, SliceEdge } from '../../common/types/features/contracts/slice';
+import type { Translate } from '../../common/types/features/contracts/translate';
+import type { DataTableRow } from '../../common/types/ui/data-table';
+import type { SequenceLane, SequenceStep } from '../../common/types/ui/sequence';
 import { partKeys, unmarkExactNumbers } from '../../model/contracts';
 import { getNodeType } from '../../model/registry';
 import { Button } from '../../ui/components/button';
 import { CodeBlock } from '../../ui/components/code-block';
-import { DataTable, type DataTableRow } from '../../ui/components/data-table';
+import { DataTable } from '../../ui/components/data-table';
 import { Icon } from '../../ui/components/icon';
 import { Notice } from '../../ui/components/notice';
-import { Sequence, type SequenceLane, type SequenceStep } from '../../ui/components/sequence';
+import { Sequence } from '../../ui/components/sequence';
 import { Tag } from '../../ui/components/tag';
 import { TypeTile } from '../../ui/components/type-tile';
 import { Marks, marksOf } from './marks';
 import { OutcomeTags, rowTitle, stepLabel } from './contract-row';
-import {
-  detailSections,
-  fieldName,
-  stepCaptions,
-  rowWarningTexts,
-  type Item,
-  type Section,
-  type StepCaption,
-  type StepCaptions,
-} from './detail-model';
-import type { ListRow } from './rows';
+import { detailSections, fieldName, stepCaptions, rowWarningTexts } from './detail-model';
 import { sameValue } from './same-value';
-import type { EndInfo, SliceEdge } from './slice';
-import type { T } from './use-t';
 
 const isJson = (text: string): boolean => {
   try {
@@ -36,7 +39,7 @@ const isJson = (text: string): boolean => {
   }
 };
 
-function FieldsTable({ item, t }: { item: Extract<Item, { kind: 'fields' }>; t: T }) {
+function FieldsTable({ item, t }: { item: Extract<DetailItem, { kind: 'fields' }>; t: Translate }) {
   // id части может повториться (файл правили руками или слили), а ключ строки - нет.
   const keys = partKeys(item.fields.map((f) => f.id));
   const rows: DataTableRow[] = item.fields.map((f, i) => {
@@ -78,27 +81,19 @@ function FieldsTable({ item, t }: { item: Extract<Item, { kind: 'fields' }>; t: 
   );
 }
 
-type CopyNames = ReadonlyMap<Item, string>;
-
-/** Names of the ends of the edge for the sides of a message. */
-interface Ends {
-  from: string;
-  to: string;
-}
-
 /** A node without a name is shown by its id, as the export does. */
-const shownName = (end: EndInfo): string => (end.name.trim() === '' ? end.id : end.name);
+const shownName = (end: EdgeEndInfo): string => (end.name.trim() === '' ? end.id : end.name);
 
 /**
  * Подписи кнопок копирования примеров в порядке показа: «<подпись>[, <код исхода>]». Совпавшие на карточке
  * (в том числе с сырым JSON, ключ `raw`) получают порядковый номер « (1)», « (2)» в порядке показа, пропуская уже занятые итоговые имена; уникальные не меняются.
  */
 function copyLabels(
-  sections: readonly Section[],
+  sections: readonly DetailSection[],
   raw: string | null,
-  t: T,
-): { names: CopyNames; raw: string | null } {
-  const entries: { key: Item | null; label: string }[] = [];
+  t: Translate,
+): { names: DetailCopyNames; raw: string | null } {
+  const entries: { key: DetailItem | null; label: string }[] = [];
 
   if (raw !== null) {
     entries.push({ key: null, label: raw });
@@ -142,7 +137,7 @@ function copyLabels(
 
   const taken = new Set(entries.filter((e) => total.get(e.label) === 1).map((e) => e.label));
   const next = new Map<string, number>();
-  const names = new Map<Item, string>();
+  const names = new Map<DetailItem, string>();
   let rawName: string | null = null;
 
   for (const e of entries) {
@@ -177,10 +172,10 @@ function ItemView({
   names,
   ends,
 }: {
-  item: Item;
-  t: T;
-  names: CopyNames;
-  ends: Ends;
+  item: DetailItem;
+  t: Translate;
+  names: DetailCopyNames;
+  ends: EdgeEndNames;
 }): ReactNode {
   switch (item.kind) {
     case 'fields':
@@ -271,10 +266,10 @@ function SectionView({
   names,
   ends,
 }: {
-  section: Section;
-  t: T;
-  names: CopyNames;
-  ends: Ends;
+  section: DetailSection;
+  t: Translate;
+  names: DetailCopyNames;
+  ends: EdgeEndNames;
 }) {
   return (
     <section data-section={section.key} className="flex flex-col gap-2">
@@ -286,7 +281,15 @@ function SectionView({
   );
 }
 
-const Lane = memo(function Lane({ end, role, t }: { end: EndInfo; role: string; t: T }) {
+const Lane = memo(function Lane({
+  end,
+  role,
+  t,
+}: {
+  end: EdgeEndInfo;
+  role: string;
+  t: Translate;
+}) {
   const def = getNodeType(end.type);
 
   return (
@@ -299,7 +302,7 @@ const Lane = memo(function Lane({ end, role, t }: { end: EndInfo; role: string; 
 }, sameValue);
 
 /** Текст подписи под стрелкой: обёртка из перевода или сам текст; без подписи - `undefined`. */
-function captionText(caption: StepCaption | null | undefined, t: T): string | undefined {
+function captionText(caption: StepCaption | null | undefined, t: Translate): string | undefined {
   if (caption == null) {
     return undefined;
   }
@@ -333,15 +336,15 @@ export function ContractDetail({
   editor,
   t,
 }: {
-  row: ListRow;
+  row: ContractListRow;
   edge: SliceEdge;
   /** Дорожки схемы: стороны связи или участник - очередь - участник. */
-  lanes: readonly { end: EndInfo; role: string }[];
+  lanes: readonly { end: EdgeEndInfo; role: string }[];
   /** Цепочка: переходы «Открыть на связи …» (FR-79). */
   onOpenOnEdge?: readonly { key: string; label: string; open: () => void }[];
   /** Режим правки (ux.md §2.3): форма вместо ответственности и разделов чтения. */
   editor?: ReactNode;
-  t: T;
+  t: Translate;
 }) {
   const { description } = row;
   const warningTexts = rowWarningTexts(row, t);

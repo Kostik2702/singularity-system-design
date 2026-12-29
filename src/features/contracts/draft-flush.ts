@@ -1,14 +1,8 @@
 import { useEffect } from 'react';
-
-/**
- * Черновик «Имя»/«Канал» сообщения очереди (Н-2 B, FR-98), когда поле уходит без blur:
- * `save` - Ctrl/Cmd+S (уход с поля без перехода: группа 1 - фиксация, группа больше 1 - вопрос «Переименовать?»);
- * `leave` - закрытие окна (переход: группа 1 - фиксация, группа больше 1 - в документ не попадает, «Вернуть»).
- */
-export type DraftFlushReason = 'save' | 'leave';
-
-/** `hold` / `release` - окно спрашивает о закрытии: пока вопрос открыт, черновик группы больше 1 остаётся в поле. */
-export type DraftFlushRequest = DraftFlushReason | 'hold' | 'release';
+import type {
+  DraftFlushReason,
+  DraftFlushRequest,
+} from '../../common/types/features/contracts/draft-flush';
 
 const flushers = new Set<(reason: DraftFlushReason) => void>();
 let held = false;

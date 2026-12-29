@@ -6,6 +6,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import type { SchemaFile } from '../../../src/common/types/model/schema/schema';
 import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
 import {
   createProject,
@@ -22,7 +23,6 @@ import {
   syncContractCounts,
 } from '../../../src/model/contracts';
 import { readEdgeContracts } from '../../../src/model/contracts/forms';
-import type { SchemaFile } from '../../../src/model/schema/format';
 import {
   buildFixture,
   DEFAULT_OUT_DIR,
@@ -58,7 +58,7 @@ const EXPECTED: Record<
 type AnyContract = Record<string, unknown> & { id: string; form: string };
 type List = Array<{ id: string; name: string; type: string }>;
 
-/** Главный список полей и пример формы — своя таблица теста, по types.ts, независимо от генератора. */
+/** Главный список полей и пример формы — своя таблица теста, по типам src/common/types/model/contracts, независимо от генератора. */
 function mainOf(c: AnyContract): { list: List; example: string } {
   const at = (o: unknown, k: string) => (o as Record<string, unknown>)[k];
 

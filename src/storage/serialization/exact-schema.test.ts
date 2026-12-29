@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MigrationTable } from '../migrations';
+import type { MigrationTable } from '../../common/types/storage/migrations';
 import { parseProjectFile, parseSchemaFile, serializeProject, serializeSchema } from './index';
 
 // Numbers of a schema file and project.json that the app would write differently keep their text (SSD-844). Files are

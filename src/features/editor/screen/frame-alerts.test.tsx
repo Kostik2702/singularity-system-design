@@ -1,5 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { EditorSession } from '../../../common/types/features/editor/editor-session';
+import type { Session } from '../../../common/types/features/editor/project-session';
+import type { EditorNotice } from '../../../common/types/features/editor/screen-notices';
 import { createEditorStore, EditorProvider } from '../../../editor';
 import { initI18n } from '../../../i18n';
 import { blankSchema } from '../../../model/fixtures';
@@ -11,14 +14,12 @@ import {
   SharedFilesProvider,
   WarningBar,
 } from './frame-alerts';
-import type { Notice } from './errors';
-import type { EditorSession, Session } from './use-editor-session';
 
 beforeAll(() => initI18n('en'));
 afterEach(cleanup);
 
 function setup(
-  notice: Notice | null,
+  notice: EditorNotice | null,
   persistence: {
     status?: string;
     lastError?: Error | null;
@@ -301,12 +302,12 @@ describe('the area of the yellow bars (SSD-914)', () => {
     Object.defineProperty(area(), 'scrollTop', { configurable: true, writable: true, value: 0 });
   };
 
-  const aside = (path: string): Notice => ({ kind: 'contractsAside', path });
+  const aside = (path: string): EditorNotice => ({ kind: 'contractsAside', path });
   const session = {
     store: createEditorStore(blankSchema({ id: 's', name: 'S' })),
     persistence: { status: 'saved', lastError: null, subscribe: () => () => {} },
   } as unknown as Session;
-  const tree = (notice: Notice | null, lost: string | null = null) => (
+  const tree = (notice: EditorNotice | null, lost: string | null = null) => (
     <SharedFilesProvider initial={shared}>
       <LostSchemaBar
         value={lost === null ? null : <WarningBar onDismiss={vi.fn()}>{lost}</WarningBar>}

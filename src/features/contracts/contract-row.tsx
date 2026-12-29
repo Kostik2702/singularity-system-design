@@ -1,16 +1,19 @@
 import { Fragment, memo, useId } from 'react';
+import type { ContractRowActions } from '../../common/types/features/contracts/contract-row';
+import type { ContractListRow, ContractRowStep } from '../../common/types/features/contracts/rows';
+import type { SliceEdge } from '../../common/types/features/contracts/slice';
+import type { Translate } from '../../common/types/features/contracts/translate';
+import type { SequenceStep } from '../../common/types/ui/sequence';
 import { IconButton } from '../../ui/components/icon-button';
-import { Sequence, type SequenceStep } from '../../ui/components/sequence';
+import { Sequence } from '../../ui/components/sequence';
 import { Tag } from '../../ui/components/tag';
 import { ListItem } from '../../ui/components/list-item';
 import { rowWarningTexts } from './detail-model';
 import { Marks, rowMarks } from './marks';
-import { rowSides, trimTags, type ListRow, type RowStep } from './rows';
+import { rowSides, trimTags } from './rows';
 import { sameValue } from './same-value';
-import type { SliceEdge } from './slice';
-import type { T } from './use-t';
 
-export function rowTitle(row: ListRow, t: T): string {
+export function rowTitle(row: ContractListRow, t: Translate): string {
   return row.description.title ?? t('untitled');
 }
 
@@ -20,7 +23,7 @@ const sidesText = (sides: { from: string; to: string }): string => `${sides.from
  * Видимый текст строки в видимом порядке: заголовок, тексты отметок (с счётчиком предупреждений), стороны, затем стрелки (подпись с ролью
  * или метки исходов с «+N»). Из тех же данных, что рисуют строку; имя кнопки начинается с него (WCAG 2.5.3).
  */
-export function rowVisibleParts(row: ListRow, edge: SliceEdge, t: T): string[] {
+export function rowVisibleParts(row: ContractListRow, edge: SliceEdge, t: Translate): string[] {
   const parts = [rowTitle(row, t)];
 
   for (const mark of rowMarks(row, edge, t)) {
@@ -56,7 +59,7 @@ export function rowVisibleParts(row: ListRow, edge: SliceEdge, t: T): string[] {
  * Доступное имя строки (FR-121): видимый текст подряд, затем пояснения, которых на экране нет:
  * полные списки ответов и ошибок и длинные подписи отметок.
  */
-export function rowAccessibleName(row: ListRow, edge: SliceEdge, t: T): string {
+export function rowAccessibleName(row: ContractListRow, edge: SliceEdge, t: Translate): string {
   const { description } = row;
   const parts = rowVisibleParts(row, edge, t);
 
@@ -83,7 +86,7 @@ export function rowAccessibleName(row: ListRow, edge: SliceEdge, t: T): string {
   return parts.join(', ');
 }
 
-export function stepLabel(step: RowStep, t: T): string {
+export function stepLabel(step: ContractRowStep, t: Translate): string {
   if (step.role === null) {
     return step.label;
   }
@@ -99,9 +102,9 @@ export const OutcomeTags = memo(function OutcomeTags({
   all,
   t,
 }: {
-  step: RowStep;
+  step: ContractRowStep;
   all?: boolean;
-  t: T;
+  t: Translate;
 }) {
   const { shown, hidden } = all ? { shown: step.tags, hidden: 0 } : trimTags(step.tags);
 
@@ -124,7 +127,7 @@ export const OutcomeTags = memo(function OutcomeTags({
   );
 }, sameValue);
 
-export function sequenceSteps(row: ListRow, t: T, all: boolean): SequenceStep[] {
+export function sequenceSteps(row: ContractListRow, t: Translate, all: boolean): SequenceStep[] {
   return row.steps.map((step, i) => ({
     key: step.key,
     from: step.from,
@@ -142,16 +145,6 @@ export function sequenceSteps(row: ListRow, t: T, all: boolean): SequenceStep[] 
   }));
 }
 
-/** Действия строки списка в режиме правки: видны при наведении и фокусе внутри строки (ux.md §2.1). */
-export interface RowActions {
-  /** `undefined` - у строки нет id в файле (null, не-объект), команда ничего бы не нашла: кнопок нет (SSD-649). */
-  onDuplicate?: () => void;
-  onDelete?: () => void;
-  /** `undefined` - двигать некуда. */
-  onUp?: () => void;
-  onDown?: () => void;
-}
-
 export function ContractRow({
   row,
   edge,
@@ -159,11 +152,11 @@ export function ContractRow({
   onOpen,
   actions,
 }: {
-  row: ListRow;
+  row: ContractListRow;
   edge: SliceEdge;
-  t: T;
+  t: Translate;
   onOpen: () => void;
-  actions?: RowActions;
+  actions?: ContractRowActions;
 }) {
   const title = rowTitle(row, t);
   const sides = rowSides(row);

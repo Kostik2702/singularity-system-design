@@ -5,7 +5,8 @@
 // layer; the expectations come from the scenarios, never from the code under test.
 import { promises as fs } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { StorageAdapter } from '../../../src/storage/adapter';
+import type { StorageAdapter } from '../../../src/common/types/storage/adapter';
+import type { Project } from '../../../src/common/types/storage/project';
 import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
 import { createTauriStorage } from '../../../src/storage/adapters/tauri';
 import { fake } from '../../../src/storage/adapters/tauri/fake-plugin-fs';
@@ -16,7 +17,6 @@ import {
   openProject,
   saveContracts,
 } from '../../../src/storage/projects';
-import type { Project } from '../../../src/storage/projects';
 import { ScriptedStorage } from '../../../src/storage/testing/scripted-storage';
 import { createDiskBackend } from '../support';
 

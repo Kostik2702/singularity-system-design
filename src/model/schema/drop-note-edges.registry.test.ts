@@ -1,7 +1,7 @@
 // Registry contract of dropNoteEdges (from the SSD-272 acceptance): decision table, single count, takesEdges from the registry. Expectations by hand.
 import { describe, expect, it, vi } from 'vitest';
+import type { SchemaFile } from '../../common/types/model/schema/schema';
 import { blankSchema } from '../fixtures';
-import type { SchemaFile } from './format';
 
 // The registry decides; the test flips it so that "note" takes edges and "service" does not.
 // A comparison with the literal 'note' would keep the service edges and drop the note ones.

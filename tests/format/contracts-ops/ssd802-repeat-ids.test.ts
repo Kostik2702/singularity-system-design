@@ -2,6 +2,10 @@
 // Ожидания посчитаны руками по правилам FR-1…FR-10: часть узнают по незнакомому ключу `mark`, запись - по месту на связи.
 import { applyPatches, enablePatches, produceWithPatches } from 'immer';
 import { describe, expect, it } from 'vitest';
+import type { Contract } from '../../../src/common/types/model/contracts/contract';
+import type { ContractPath } from '../../../src/common/types/model/contracts/contract-path';
+import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
+import type { SchemaGraph } from '../../../src/common/types/model/contracts/selection';
 import {
   addContractPart,
   emptyContractsFile,
@@ -12,10 +16,6 @@ import {
   removeContractPart,
   setContractValue,
   usageCount,
-  type Contract,
-  type ContractPath,
-  type ContractsFile,
-  type SchemaGraph,
 } from '../../../src/model/contracts';
 import { CONTRACT_FORMS, readContract } from '../../../src/model/contracts/forms';
 import { queueGroupOf } from '../../../src/model/contracts/queue';

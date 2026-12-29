@@ -1,6 +1,6 @@
 import { getSmoothStepPath, Position } from '@xyflow/react';
-import type { PathAnchor } from './edge-path';
-import type { Point } from './geometry';
+import type { PathAnchor } from '../common/types/canvas/edge-path';
+import type { Point } from '../common/types/canvas/point';
 
 const POSITIONS: ReadonlyMap<string, Position> = new Map([
   ['left', Position.Left],

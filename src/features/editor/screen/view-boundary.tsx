@@ -1,16 +1,11 @@
-import { Component, type ReactNode } from 'react';
-
-interface Props {
-  /** Called once with the error; the owner switches the view away, which unmounts the boundary. */
-  onError(error: unknown): void;
-  children: ReactNode;
-}
+import { Component } from 'react';
+import type { ViewBoundaryProps } from '../../../common/types/features/editor/view-boundary';
 
 /**
  * Around the contracts view (Р-07): a chunk that does not load or a view that fails to draw must not take
  * the editor down with it. What the user sees is the schema again, with a notice.
  */
-export class ViewBoundary extends Component<Props, { failed: boolean }> {
+export class ViewBoundary extends Component<ViewBoundaryProps, { failed: boolean }> {
   override state = { failed: false };
 
   static getDerivedStateFromError() {

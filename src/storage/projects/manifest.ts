@@ -1,5 +1,19 @@
-import type { ProjectFile } from '../../model';
-import type { StorageAdapter } from '../adapter';
+import type { ProjectSchemaEntry, ProjectFile } from '../../common/types/model/schema/project-file';
+import type { StorageAdapter } from '../../common/types/storage/adapter';
+import type { SchemaOwner } from '../../common/types/storage/contracts-sweep';
+import type {
+  ManifestRead,
+  ManifestChange,
+  MovedFileRefusal,
+} from '../../common/types/storage/manifest';
+import type {
+  ClockOptions,
+  Project,
+  ProjectError,
+  ProjectOpenResult,
+  ProjectResult,
+  SharedSchemaFile,
+} from '../../common/types/storage/project';
 import { parseProjectFile, serializeProject } from '../serialization';
 import {
   contractsFileOf,
@@ -10,29 +24,19 @@ import {
   pathKey,
   removeIfOwnedBy,
   schemaFileOwner,
-  type SchemaOwner,
 } from './contracts-sweep';
 import { attempt, fail, fromFormat, ok } from './result';
 import { MANIFEST_FILE, isSchemaPath } from './schema-path';
-import type {
-  ClockOptions,
-  Project,
-  ProjectError,
-  OpenResult,
-  ProjectResult,
-  SharedFile,
-} from './types';
 
 export function manifestPath(adapter: StorageAdapter, dir: string): string {
   return adapter.join(dir, MANIFEST_FILE);
 }
 
-type Entry = ProjectFile['schemas'][number];
-
-type ManifestRead = ProjectResult<ProjectFile> & Pick<OpenResult, 'shared'>;
-
 /** The entry that keeps a file named by several, by what the file says of its owner; `undefined`: not told. */
-function keptEntry(owner: SchemaOwner, entries: readonly Entry[]): Entry | undefined {
+function keptEntry(
+  owner: SchemaOwner,
+  entries: readonly ProjectSchemaEntry[],
+): ProjectSchemaEntry | undefined {
   if (owner.kind === 'own' || owner.kind === 'newer') {
     return entries[0];
   }
@@ -55,7 +59,7 @@ async function leaveOwners(
   manifest: ProjectFile,
   damaged: ProjectError,
 ): Promise<ManifestRead> {
-  const byFile = new Map<string, Entry[]>();
+  const byFile = new Map<string, ProjectSchemaEntry[]>();
 
   for (const entry of manifest.schemas) {
     byFile.set(entry.file, [...(byFile.get(entry.file) ?? []), entry]);
@@ -67,8 +71,8 @@ async function leaveOwners(
     return fail(damaged);
   }
 
-  const removed = new Set<Entry>();
-  const shared: SharedFile[] = [];
+  const removed = new Set<ProjectSchemaEntry>();
+  const shared: SharedSchemaFile[] = [];
 
   for (const [file, entries] of groups) {
     const first = entries[0]!;
@@ -170,68 +174,13 @@ export async function readManifestOnDisk(
 }
 
 /**
- * Told the `file` an operation wrote to when `project.json` by now names another for its entry, or has lost the entry
- * it had at the first read together with the file: the refusal of its write (FR-19). Also when what it wrote is gone
- * before the entry comes back (`own.stillThere`, FR-22).
- */
-export type Moved = (wrote: string) => ProjectResult<never>;
-
-/** What the operation that writes `project.json` did to the copy of the project it was given. */
-export interface ManifestChange {
-  /**
-   * The entry the operation works with. While `project.json` has it, its `file` and the fields `sets` does not name
-   * come from the disk. An entry that is new or gone from the disk is written as `manifest` has it, unless `moved`
-   * says otherwise.
-   */
-  own?: {
-    id: string;
-    sets?: readonly ('name' | 'updatedAt')[];
-    /**
-     * The operation writes the schema file alone, one that exists: its path is taken only when another entry holds
-     * that very path, whoever holds its contracts path (G-54).
-     */
-    fileAlone?: true;
-  } & (
-    | { moved?: undefined; seen?: undefined }
-    | {
-        /**
-         * The `project.json` just read names another `file` for this entry than the copy does; or it has lost the
-         * entry that `seen` says it had, its path is not given to another (that is `onTaken`) and its file is gone or
-         * another's. Nothing is written.
-         */
-        moved: (wrote: string, named?: string) => ReturnType<Moved>;
-        /**
-         * The first read of `project.json` in this run of the operation had the entry: only then is the file of an
-         * entry lost since looked at (G-57).
-         */
-        seen: boolean;
-        /**
-         * Asked only when the entry is about to come back, whatever `seen` says: whether what the operation wrote
-         * beside the schema still lies there (FR-21). No is `moved`, and nothing is written.
-         */
-        stillThere?: () => Promise<boolean>;
-      }
-  );
-  /**
-   * Told the `file` of the deleted entry as `project.json` has it, `null` when it has no such entry, before the write.
-   * Not called without `project.json`.
-   */
-  onRemoved?: (file: string | null) => void;
-  /**
-   * The `project.json` just read (`disk`) gives the file of the own entry to another schema: the new file for that
-   * entry, or the refusal of the write (FR-16).
-   */
-  onTaken?: (disk: ProjectFile) => Promise<ProjectResult<string>>;
-}
-
-/**
  * What the file of an entry that is gone from `project.json` says about it: `back` - it is written again (its own id
  * inside, or none can be told, or the file cannot be read), `gone` - there is no file, `foreign` - another's.
  */
 async function missingEntry(
   adapter: StorageAdapter,
   dir: string,
-  entry: Entry,
+  entry: ProjectSchemaEntry,
 ): Promise<'back' | 'gone' | 'foreign'> {
   // nothing outside schemas/ is ever read
   if (!isSchemaPath(entry.file)) {
@@ -534,7 +483,7 @@ export async function repeatIfMoved<R>(
   dir: string,
   key: 'id' | 'schemaId',
   schemaId: string,
-  run: (moved: Moved) => Promise<R>,
+  run: (moved: MovedFileRefusal) => Promise<R>,
   done: (result: R) => Project | null,
 ): Promise<{ result: R; first?: R }> {
   const left: { file?: string } = {};
@@ -565,7 +514,10 @@ export async function repeatIfMoved<R>(
   return { result, first };
 }
 
-export async function readProject(adapter: StorageAdapter, dir: string): Promise<OpenResult> {
+export async function readProject(
+  adapter: StorageAdapter,
+  dir: string,
+): Promise<ProjectOpenResult> {
   const read = await parseManifest(adapter, manifestPath(adapter, dir), dir);
 
   if (!read.ok) {

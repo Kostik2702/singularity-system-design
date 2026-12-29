@@ -1,14 +1,8 @@
+import type { LeaveDialogProps } from '../../../common/types/features/editor/leave-dialog';
 import { useTranslation } from '../../../i18n';
 import { Button } from '../../../ui/components/button';
 import { Dialog } from '../../../ui/components/dialog';
 import { errorReason } from '../../app-context';
-import type { LeaveAnswer, LeaveQuestion } from './project-session';
-
-export interface LeaveDialogProps {
-  /** Null: no question, the dialog is closed. */
-  question: LeaveQuestion | null;
-  onAnswer(answer: LeaveAnswer): void;
-}
 
 /** The question before a schema with changes that would be lost is left: the same three answers as when the window closes. */
 export function LeaveDialog({ question, onAnswer }: LeaveDialogProps) {

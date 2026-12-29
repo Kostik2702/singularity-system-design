@@ -2,9 +2,9 @@
 // SSD-835 (tester): FR-20 below the screen: the button of the bar with loaded contracts and no edit (S-12, rows 1 and
 // 2), and what `saveSchema(…, { onlyGone })` may touch (G-44): the own file of X on the disk is never replaced.
 import { describe, expect, it } from 'vitest';
+import type { Project } from '../../../src/common/types/storage/project';
 import { barStands } from '../../../src/features/editor/screen/project-session';
 import { contractsFileOf, saveSchema } from '../../../src/storage/projects';
-import type { Project } from '../../../src/storage/projects';
 import {
   X,
   Z,

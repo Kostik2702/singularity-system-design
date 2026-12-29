@@ -3,9 +3,11 @@
 // Expectations come from epic-plan CT-05, architecture 7.3/7.4/3.5 and FR-03/68..78/126..128.
 import { applyPatches, enablePatches, produce, produceWithPatches, type Patch } from 'immer';
 import { describe, expect, it } from 'vitest';
+import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
+import type { SchemaGraph } from '../../../src/common/types/model/contracts/selection';
+import type { SchemaFile } from '../../../src/common/types/model/schema/schema';
 import { serializeContracts } from '../../../src/storage/serialization';
 import { ModelError } from '../../../src/model/ops/errors';
-import type { SchemaFile } from '../../../src/model/schema/format';
 import {
   addContract,
   addContractPart,
@@ -28,8 +30,6 @@ import {
   setContractValue,
   syncContractCounts,
   usageCount,
-  type ContractsFile,
-  type SchemaGraph,
 } from '../../../src/model/contracts';
 
 enablePatches();

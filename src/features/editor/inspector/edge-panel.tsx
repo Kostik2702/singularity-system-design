@@ -1,16 +1,20 @@
 import { useId } from 'react';
-import { useTranslation } from '../../../i18n';
+import type { ContractsEntryBlocked } from '../../../common/types/features/editor/contracts-entry';
+import type {
+  InspectorEntry,
+  InspectorSchema,
+} from '../../../common/types/features/editor/inspector-view';
+import type { ContractSelection } from '../../../common/types/model/contracts/selection';
+import type { EdgePatch } from '../../../common/types/model/operation-args';
+import type { SchemaEdge } from '../../../common/types/model/schema/schema';
 import type { EditorSelection } from '../../../common/types/editor/editor-selection';
-import type { ContractSelection } from '../../../model';
-import type { SchemaEdge } from '../../../model';
-import type { EdgePatch } from '../../../model/ops';
+import { useTranslation } from '../../../i18n';
 import { EDGE_TYPES, getEdgeType } from '../../../model/registry';
 import { Button } from '../../../ui/components/button';
 import { Icon } from '../../../ui/components/icon';
 import { Select } from '../../../ui/components/select';
-import { ContractsEntry, type EntryBlocked } from './contracts-entry';
+import { ContractsEntry } from './contracts-entry';
 import { AreaField, TextField, TypeFields, typeOptions } from './fields';
-import type { InspectorEntry, InspectorSchema } from './inspector-view';
 import { otherEdgeProperties } from './other-properties';
 import { EndButton, Footer, Header, OtherProperties } from './panel-parts';
 
@@ -38,7 +42,7 @@ export function EdgePanel({
   /** A reversal of any edge waits for the contracts: the button is busy and does nothing, on this edge too. */
   reversePending?: boolean;
   entry?: InspectorEntry;
-  blocked?: EntryBlocked;
+  blocked?: ContractsEntryBlocked;
   onOpenContracts?(selection: ContractSelection): void;
 }) {
   const { t } = useTranslation();

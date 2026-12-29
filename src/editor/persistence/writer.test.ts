@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { SchemaFile } from '../../model';
+import type { PersistableStore } from '../../common/types/editor/persistable-store';
+import type { SchemaFile } from '../../common/types/model/schema/schema';
 import { blankSchema } from '../../model/fixtures';
 import { createEditorStore } from '../core/store';
-import type { PersistableStore } from './persistable-store';
 import { createWriter } from './writer';
 
 // the editor store has no contracts document loaded here: this part is never written

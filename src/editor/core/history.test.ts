@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { mergePolicy } from './commands';
+import type { ChangePatches, MergePolicy } from '../../common/types/editor/history';
+import type { HistoryPatch } from '../../common/types/editor/history-patches';
 import type { EditorCommand } from '../../common/types/editor/editor-command';
-import { createHistory, type ChangePatches, type MergePolicy } from './history';
-import type { HistoryPatch } from './history-patches';
+import { mergePolicy } from './commands';
+import { createHistory } from './history';
 import { createEditorStore } from './store';
 import { abcSchema } from '../../model/fixtures';
 

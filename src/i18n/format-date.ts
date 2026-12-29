@@ -1,4 +1,4 @@
-export type DateStyle = 'medium' | 'long';
+import type { DateStyle } from '../common/types/i18n/format-date';
 
 /**
  * The date in `language`. A value that is not a date comes back as `fallback`: the title block shows a

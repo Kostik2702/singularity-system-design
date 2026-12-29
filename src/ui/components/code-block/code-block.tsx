@@ -1,33 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { CopyFeedback, CodeBlockProps } from '../../../common/types/ui/code-block';
 import { Button } from '../button';
 import { Tag } from '../tag';
 import { cx } from '../styles';
 
-export type CodeBlockProps = {
-  /** Текст примера; показывается как есть, без подсветки. */
-  code: string;
-  /** Подпись над примером. */
-  caption: ReactNode;
-  /** Метка рядом с подписью (например, «json»); без неё не рисуется. */
-  label?: ReactNode;
-  /** Подпись кнопки копирования; без неё кнопки нет. */
-  copyLabel?: string;
-  /** Готовое доступное имя кнопки копирования (различает несколько блоков); на время отклика снимается, имя = текст отклика. */
-  copyName?: string;
-  /** Копирование: по умолчанию в буфер обмена, свой обработчик получает текст примера. */
-  onCopy?: (code: string) => void;
-  /** Отклик об успешном копировании в буфер (~2 с вместо кнопки); без него отклика нет. */
-  copiedLabel?: string;
-  /** Отклик об отказе буфера обмена; без него отказ молчит. */
-  copyFailedLabel?: string;
-  /** Доступное имя прокручиваемой области кода; по умолчанию не задано. Задано - pre получает role=region (aria-label на generic запрещён ARIA 1.2); не задано - роли нет. */
-  codeLabel?: string;
-  className?: string;
-};
-
 const FEEDBACK_MS = 2000;
-
-type Feedback = 'copied' | 'failed' | null;
 
 /** Запись в буфер; отказ (или отсутствие буфера) - false, не исключение. */
 async function copyToClipboard(code: string): Promise<boolean> {
@@ -45,7 +22,7 @@ async function copyToClipboard(code: string): Promise<boolean> {
 }
 
 /** Отклик, что стоит на кнопке вместо «Копировать»; без отклика - `null`. */
-function feedbackText(feedback: Feedback, copiedLabel?: string, copyFailedLabel?: string) {
+function feedbackText(feedback: CopyFeedback, copiedLabel?: string, copyFailedLabel?: string) {
   if (feedback === 'copied') {
     return copiedLabel;
   }
@@ -73,7 +50,7 @@ export function CodeBlock({
   codeLabel,
   className,
 }: CodeBlockProps) {
-  const [feedback, setFeedback] = useState<Feedback>(null);
+  const [feedback, setFeedback] = useState<CopyFeedback>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const alive = useRef(true);
 
@@ -87,7 +64,7 @@ export function CodeBlock({
     };
   }, []);
 
-  const show = (next: Feedback) => {
+  const show = (next: CopyFeedback) => {
     clearTimeout(timer.current);
     setFeedback(next);
     timer.current = setTimeout(() => setFeedback(null), FEEDBACK_MS);

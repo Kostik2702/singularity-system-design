@@ -1,7 +1,11 @@
 import { produce } from 'immer';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { emptyContractsFile, type ContractsFile } from './file';
+import type { ContractFormKey } from '../../common/types/model/contracts/contract';
+import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import type { ContractPartKind } from '../../common/types/model/contracts/required';
+import type { SchemaGraph } from '../../common/types/model/contracts/selection';
+import { emptyContractsFile } from './file';
 import { describeContract } from './describe';
 import { CONTRACT_FORMS, readContract } from './forms';
 import { AsyncContractSchema } from './forms/async';
@@ -20,10 +24,7 @@ import {
   REQUIRED_NON_TEXT_PART_KEYS,
   REQUIRED_PART_KEYS,
   requirementOf,
-  type PartKind,
 } from './required';
-import type { SchemaGraph } from './selection';
-import type { ContractFormKey } from './types';
 
 const SCHEMAS: Record<ContractFormKey, z.ZodType> = {
   http: HttpContractSchema,
@@ -126,8 +127,8 @@ describe('the required keys equal the Zod schemas of the forms', () => {
   );
 
   it('the parts: every kind is reached by some form and its set is the schema set', () => {
-    const reached = new Map<PartKind, string[]>();
-    const note = (kind: PartKind, keys: string[]) => reached.set(kind, keys.sort());
+    const reached = new Map<ContractPartKind, string[]>();
+    const note = (kind: ContractPartKind, keys: string[]) => reached.set(kind, keys.sort());
     const required = (o: Obj) =>
       Object.entries(o.shape)
         .filter(([key, value]) => key !== 'id' && !value.isOptional())
@@ -173,7 +174,7 @@ describe('the required keys equal the Zod schemas of the forms', () => {
 
     for (const [kind, keys] of Object.entries(REQUIRED_NON_TEXT_PART_KEYS)) {
       for (const key of keys) {
-        expect(REQUIRED_PART_KEYS[kind as PartKind] as readonly string[]).toContain(key);
+        expect(REQUIRED_PART_KEYS[kind as ContractPartKind] as readonly string[]).toContain(key);
       }
     }
   });

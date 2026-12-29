@@ -2,12 +2,12 @@ import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { DuplicateEdgeError, SNAP_STEP } from '../../../canvas';
+import type { Session } from '../../../common/types/features/editor/project-session';
+import type { EditorNotice } from '../../../common/types/features/editor/screen-notices';
+import type { SchemaFile } from '../../../common/types/model/schema/schema';
 import { createEditorStore, EditorProvider } from '../../../editor';
-import type { SchemaFile } from '../../../model';
 import { blankSchema } from '../../../model/fixtures';
 import { ModelError } from '../../../model/ops';
-import type { Notice } from './errors';
-import type { Session } from './use-editor-session';
 import { useSessionCommands } from './use-session-commands';
 
 function twoNodes(): SchemaFile {
@@ -29,7 +29,7 @@ function twoNodes(): SchemaFile {
 
 function setup(busy = false) {
   const store = createEditorStore(twoNodes());
-  const report = vi.fn<(notice: Notice | null) => void>();
+  const report = vi.fn<(notice: EditorNotice | null) => void>();
   const session = { store, persistence: { save: vi.fn() } } as unknown as Session;
   const wrapper = ({ children }: { children: ReactNode }) => (
     <EditorProvider store={store}>{children}</EditorProvider>

@@ -4,6 +4,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Platform } from '../../../src/common/types/app/platform';
 import { useEditor } from '../../../src/editor';
 import { AppContextProvider } from '../../../src/features/app-context';
 import { fakeAppContext } from '../../../src/features/app-context/test-support';
@@ -22,7 +23,7 @@ import { DEFAULT_SETTINGS } from '../../../src/storage/settings';
 import { ScriptedStorage } from '../../../src/storage/testing/scripted-storage';
 import { unwrap } from '../../../src/storage/testing/results';
 import { CloseGuardDialog } from '../../../src/app/close-guard-dialog';
-import { loadPlatform, type Platform } from '../../../src/app/platform';
+import { loadPlatform } from '../../../src/app/platform';
 import { useCloseGuard } from '../../../src/app/use-close-guard';
 import { useSettingsStore } from '../../../src/app/use-settings-store';
 import { useUnsavedWorkRegistry } from '../../../src/app/use-unsaved-work-registry';

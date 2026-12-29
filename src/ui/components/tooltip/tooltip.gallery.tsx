@@ -1,6 +1,6 @@
+import type { GalleryDefinition } from '../../../common/types/ui/gallery';
 import { Button } from '../button';
 import { Tooltip } from './tooltip';
-import type { GalleryDefinition } from '../../gallery/types';
 
 // Подсказка рисуется на месте и сверху от кнопки: отступ резервирует для неё место.
 const slot = 'px-10 pt-10';

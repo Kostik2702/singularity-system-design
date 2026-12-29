@@ -1,4 +1,9 @@
 import { useState } from 'react';
+import type {
+  SettingsDialogProps,
+  SettingsError,
+} from '../../common/types/features/settings/settings-dialog';
+import type { Settings, SettingsTheme } from '../../common/types/storage/settings';
 import { Dialog, DialogClose } from '../../ui/components/dialog';
 import { Button } from '../../ui/components/button';
 import { Select } from '../../ui/components/select';
@@ -6,18 +11,10 @@ import { SegmentedControl } from '../../ui/components/segmented';
 import { labelledRowClass } from '../../ui/components/styles';
 import { Switch } from '../../ui/components/switch';
 import { LANGUAGES, LANGUAGE_NAMES, detectLanguage, isLanguage, useTranslation } from '../../i18n';
-import type { Settings, Theme } from '../../storage/settings';
 import { useAppContext } from '../app-context';
 import { useChangeProjectsFolder } from '../app-context/use-change-projects-folder';
 
-export interface SettingsDialogProps {
-  open: boolean;
-  onClose(): void;
-}
-
-const THEMES: Theme[] = ['dark', 'light', 'system'];
-
-type SettingsError = 'settings.saveFailed' | 'common.changeFolderFailed';
+const THEMES: SettingsTheme[] = ['dark', 'light', 'system'];
 
 export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
   const { t, i18n } = useTranslation();

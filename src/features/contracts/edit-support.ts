@@ -1,8 +1,7 @@
-import type { ContractPath } from '../../model';
+import type { ContractPath } from '../../common/types/model/contracts/contract-path';
+import type { RawRecord } from '../../common/types/shared/raw-record';
 
-export type Raw = Record<string, unknown>;
-
-export const isRaw = (value: unknown): value is Raw =>
+export const isRaw = (value: unknown): value is RawRecord =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 export const str = (value: unknown): string => (typeof value === 'string' ? value : '');
@@ -42,10 +41,10 @@ export const isJsonText = (text: string): boolean => {
 };
 
 /** Части списка по пути: только записи-объекты с `id`. */
-export function partsAt(root: unknown, path: ContractPath): Raw[] {
+export function partsAt(root: unknown, path: ContractPath): RawRecord[] {
   const list = getAt(root, path);
 
   return Array.isArray(list)
-    ? list.filter((x): x is Raw => isRaw(x) && typeof x['id'] === 'string')
+    ? list.filter((x): x is RawRecord => isRaw(x) && typeof x['id'] === 'string')
     : [];
 }

@@ -1,8 +1,9 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { TopBarProps } from '../../../common/types/features/editor/top-bar';
 import { initI18n } from '../../../i18n';
-import { TopBar, type TopBarProps } from './top-bar';
+import { TopBar } from './top-bar';
 
 // Radix Popper требует ResizeObserver в jsdom.
 beforeAll(() => {

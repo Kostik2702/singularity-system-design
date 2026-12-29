@@ -1,7 +1,6 @@
+import type { NoSessionKind } from '../../../common/types/features/editor/no-session';
 import { useTranslation } from '../../../i18n';
 import { Button } from '../../../ui/components/button';
-
-export type NoSessionKind = 'loading' | 'failed' | 'empty' | 'none-open';
 
 /** The centre when there is no sheet: loading, a project that could not be read, no diagrams, or nothing chosen. */
 export function NoSession({

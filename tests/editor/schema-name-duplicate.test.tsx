@@ -4,8 +4,10 @@ import { act, cleanup, configure, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/app/App';
-import type { EditorProvider, EditorStore } from '../../src/editor';
+import type { EditorStore } from '../../src/common/types/editor/store';
+import type { ProjectSchemaEntry } from '../../src/common/types/model/schema/project-file';
 import type { EditorCommand } from '../../src/common/types/editor/editor-command';
+import type { EditorProvider } from '../../src/editor';
 import {
   DEFAULT_PROJECTS_ROOT,
   SETTINGS_DIR,
@@ -14,7 +16,6 @@ import {
 } from '../../src/features/app-context/test-support';
 import { SchemaList } from '../../src/features/editor/left-panel/schema-list';
 import { initI18n } from '../../src/i18n';
-import type { ProjectSchemaEntry } from '../../src/model';
 import { DEFAULT_SETTINGS, saveSettings } from '../../src/storage/settings';
 import { TempDisk, calm, putProject } from './reopen/support';
 import { mouse } from './stale-project/create-edit';

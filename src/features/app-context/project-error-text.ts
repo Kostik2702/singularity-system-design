@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
-import type { ProjectError } from '../../storage/projects';
+import type { ProjectErrorPhase } from '../../common/types/features/app-context/project-error-text';
+import type { ProjectError } from '../../common/types/storage/project';
 
 /** A failed project operation inside the persistence `save`; `lastError` of the persistence carries it. */
 export class ProjectOpError extends Error {
@@ -11,12 +12,6 @@ export class ProjectOpError extends Error {
     this.projectError = projectError;
   }
 }
-
-/**
- * Where the failure happened; it picks the wording of the generic failure.
- * `read` and `write` name the file with its path; `list` is a row of the projects list (no path).
- */
-export type ProjectErrorPhase = 'read' | 'write' | 'list';
 
 const MANIFEST_TEXT = {
   corrupt: 'errors.manifestUnreadable',

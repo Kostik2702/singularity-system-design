@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { ContractFormKey } from '../../common/types/model/contracts/contract';
 import { EDGE_TYPE_KEYS } from '../registry';
 import { formOfEdgeType } from './common';
 import {
@@ -28,7 +29,6 @@ import {
   WsReplySchema,
 } from './forms/parts';
 import { WebSocketContractSchema } from './forms/websocket';
-import type { ContractFormKey } from './types';
 
 const FORM_SCHEMAS = {
   http: HttpContractSchema,

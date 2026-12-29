@@ -1,4 +1,4 @@
-import type { GalleryDefinition } from '../../gallery/types';
+import type { GalleryDefinition } from '../../../common/types/ui/gallery';
 import { Input } from './input';
 
 const gallery: GalleryDefinition = {

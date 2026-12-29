@@ -5,7 +5,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { StorageAdapter } from '../../src/storage/adapter';
+import type { StorageAdapter } from '../../src/common/types/storage/adapter';
+import type { Project } from '../../src/common/types/storage/project';
 import { SLICED_ABOVE_CHARS } from '../../src/storage/adapters/encode-sliced';
 import { MemoryStorage } from '../../src/storage/adapters/memory/memory-storage';
 import { createTauriStorage } from '../../src/storage/adapters/tauri';
@@ -17,7 +18,6 @@ import {
   openProject,
   renameSchema,
 } from '../../src/storage/projects';
-import type { Project } from '../../src/storage/projects';
 import { codeOf, unwrap } from '../../src/storage/testing/results';
 import { ScriptedStorage } from '../../src/storage/testing/scripted-storage';
 import { NodeFsAdapter } from './node-fs-adapter';

@@ -1,11 +1,11 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { UnsavedWork } from '../features/app-context';
+import type { CloseRequestHandler, Platform } from '../common/types/app/platform';
+import type { UnsavedWork } from '../common/types/features/app-context/app-context';
 import { makePlatform, SETTINGS_DIR, SETTINGS_PATH } from '../features/app-context/test-support';
 import { MemoryStorage } from '../storage/adapters/memory/memory-storage';
 import { DEFAULT_SETTINGS } from '../storage/settings';
 import { ScriptedStorage } from '../storage/testing/scripted-storage';
-import type { CloseRequestHandler, Platform } from './platform';
 import { useCloseGuard } from './use-close-guard';
 import { useSettingsStore } from './use-settings-store';
 import { useUnsavedWorkRegistry } from './use-unsaved-work-registry';

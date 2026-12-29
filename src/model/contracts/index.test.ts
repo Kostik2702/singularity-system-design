@@ -57,13 +57,18 @@ describe('the light entry point of contracts', () => {
   });
 
   it('stays inside the model and reaches what it needs (control: the walk finds files)', () => {
-    expect(graph.every((f) => f.startsWith(`${ROOT}/`))).toBe(true);
+    // the types of the model are a part of it: they live in src/common/types/model; shared is taken by every layer
+    const inside = [`${ROOT}/`, 'src/common/types/model/', 'src/common/types/shared/'];
+
+    expect(graph.filter((f) => !inside.some((folder) => f.startsWith(folder)))).toEqual([]);
     expect(graph).toEqual(
       expect.arrayContaining([
         `${ROOT}/contracts/keys.ts`,
         `${ROOT}/contracts/file.ts`,
         `${ROOT}/contracts/envelope.ts`,
         `${ROOT}/schema/parse.ts`,
+        // reached by `import type` alone: the walk follows the model into its types
+        'src/common/types/model/contracts/contract.ts',
       ]),
     );
   });

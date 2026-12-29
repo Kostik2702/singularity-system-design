@@ -2,10 +2,11 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CanvasProps } from '../canvas';
 import { sampleSchema } from '../canvas/fixtures';
 import { stubSheetDom } from '../canvas/fixtures-dom';
-import type { UnsavedWork } from '../features/app-context';
+import type { CloseRequest } from '../common/types/app/platform';
+import type { CanvasProps } from '../common/types/canvas/canvas';
+import type { UnsavedWork } from '../common/types/features/app-context/app-context';
 import { drain } from '../features/app-context/test-support';
 import { initI18n } from '../i18n';
 import { blankSchema } from '../model/fixtures';
@@ -17,7 +18,7 @@ import { unwrap } from '../storage/testing/results';
 import { ScriptedStorage } from '../storage/testing/scripted-storage';
 import { App } from './App';
 import { createCloseGuard } from './close-guard';
-import { loadPlatform, type CloseRequest } from './platform';
+import { loadPlatform } from './platform';
 
 // SSD-330, SSD-331: the window was decided to close, its command (`destroy`) is sent and not refused, and the window
 // is asked to close again. Three levels: the real platform alone; the platform with the real guard around a hand-made

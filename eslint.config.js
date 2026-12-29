@@ -10,30 +10,47 @@ import { SCHEMA_COMMAND } from './src/common/constants/editor/schema-command.ts'
 /** The maps of src/common/constants whose strings src/** takes from them and does not write again (SSD-995). */
 const CONSTANT_MAPS = { SCHEMA_COMMAND, CONTRACT_COMMAND, LINKED_COMMAND };
 
-/** Code files whose types already live in src/common/types (SSD-993); SSD-994 widens the list to src/**. */
-const TYPES_MOVED = ['src/editor/core/commands.ts'];
-
-const noDeclarationsInCode = [
-  {
-    selector: 'TSTypeAliasDeclaration, TSInterfaceDeclaration',
-    message:
-      'Declare the type in src/common/types/<layer>/<entity>.ts and bring it here with `import type`.',
-  },
-  {
-    selector: 'TSTypeLiteral, TSMappedType',
-    message:
-      'No anonymous object type in code: give it a name in src/common/types/<layer>/<entity>.ts.',
-  },
+/** Tests and their support: their types stay next to them (SSD-1003). */
+const TYPES_STAY = [
+  'src/**/*.test.{ts,tsx}',
+  'src/**/*.fixture.{ts,tsx}',
+  'src/**/fixtures*.{ts,tsx}',
+  'src/**/fixtures/**',
+  'src/**/fake-*.{ts,tsx}',
+  'src/**/test-support.{ts,tsx}',
+  'src/**/vitest-setup.ts',
+  'src/storage/testing/**',
+  'src/storage/adapters/contract.ts',
+  'src/**/*.d.ts',
+  'src/common/**',
 ];
 
-const onlyNamedTypes = [
-  {
-    // the body of `type X = { … }` is the one place where an object type already has a name
-    selector:
-      ':matches(TSTypeLiteral, TSMappedType):not(TSTypeAliasDeclaration > :matches(TSTypeLiteral, TSMappedType))',
-    message:
-      'Anonymous object type: declare it as an interface of its own name and refer to it by that name.',
-  },
+/** Code files where anonymous object types are banned already. */
+const NAMED_ONLY = ['src/editor/core/commands.ts'];
+
+/** `declare module` and `declare global` extend the types of others: they stay where they are. */
+const noDeclarations = {
+  selector:
+    ':matches(TSTypeAliasDeclaration, TSInterfaceDeclaration):not(TSModuleDeclaration TSTypeAliasDeclaration, TSModuleDeclaration TSInterfaceDeclaration)',
+  message:
+    'Declare the type in src/common/types/<layer>/<entity>.ts and bring it here with `import type`.',
+};
+
+const noAnonymousInCode = {
+  selector: 'TSTypeLiteral, TSMappedType',
+  message:
+    'No anonymous object type in code: give it a name in src/common/types/<layer>/<entity>.ts.',
+};
+
+const noAnonymousInTypes = {
+  // the body of `type X = { … }` is the one place where an object type already has a name
+  selector:
+    ':matches(TSTypeLiteral, TSMappedType):not(TSTypeAliasDeclaration > :matches(TSTypeLiteral, TSMappedType))',
+  message:
+    'Anonymous object type: declare it as an interface of its own name and refer to it by that name.',
+};
+
+const declarationsOnly = [
   {
     selector:
       'Program > :not(ImportDeclaration, ExportNamedDeclaration[exportKind="type"], TSTypeAliasDeclaration, TSInterfaceDeclaration)',
@@ -65,6 +82,11 @@ const onlyConstants = [
     selector: 'ImportDeclaration[importKind!="type"]',
     message: 'src/common/constants takes no code: write `import type`.',
   },
+];
+
+/** Type files where every variant has a name already (SSD-993); the next tickets widen it to the folder. */
+const NAMED_TYPES = [
+  'src/common/types/editor/{contract-commands,editor-command,editor-selection,schema-commands}.ts',
 ];
 
 export default tseslint.config(
@@ -137,13 +159,23 @@ export default tseslint.config(
     plugins: { 'react-hooks': reactHooks },
     rules: reactHooks.configs.recommended.rules,
   },
+  // Two blocks with `no-restricted-syntax` for one file do not add up: the later one replaces the earlier.
   {
-    files: TYPES_MOVED,
-    rules: { 'no-restricted-syntax': ['error', ...noDeclarationsInCode] },
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: TYPES_STAY,
+    rules: { 'no-restricted-syntax': ['error', noDeclarations] },
+  },
+  {
+    files: NAMED_ONLY,
+    rules: { 'no-restricted-syntax': ['error', noDeclarations, noAnonymousInCode] },
   },
   {
     files: ['src/common/types/**'],
-    rules: { 'no-restricted-syntax': ['error', ...onlyNamedTypes] },
+    rules: { 'no-restricted-syntax': ['error', ...declarationsOnly] },
+  },
+  {
+    files: NAMED_TYPES,
+    rules: { 'no-restricted-syntax': ['error', noAnonymousInTypes, ...declarationsOnly] },
   },
   {
     files: ['src/common/constants/**'],

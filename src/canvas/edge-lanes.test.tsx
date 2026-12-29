@@ -1,8 +1,8 @@
 import { act, cleanup, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import type { SchemaEdge, SchemaFile } from '../common/types/model/schema/schema';
 import { createEditorStore } from '../editor';
 import { initI18n } from '../i18n';
-import type { SchemaEdge, SchemaFile } from '../model';
 import { blankSchema } from '../model/fixtures';
 import { mountSheet, SHEET_HEIGHT, stubSheetDom } from './fixtures-dom';
 

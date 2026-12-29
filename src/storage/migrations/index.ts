@@ -1,3 +1,4 @@
+import type { MigrationTable, RawFile, MigrateResult } from '../../common/types/storage/migrations';
 import {
   CONTRACTS_FORMAT_VERSION,
   PROJECT_FORMAT_VERSION,
@@ -7,14 +8,6 @@ import {
 // The versions are declared in the model (it accepts exactly these); the readers take their targets from here.
 export { CONTRACTS_FORMAT_VERSION, PROJECT_FORMAT_VERSION, SCHEMA_FORMAT_VERSION };
 
-export type RawFile = Record<string, unknown>;
-
-/** One step "version N -> N+1" over the raw parsed object. Must not depend on anything but its input. */
-type Migration = (raw: RawFile) => RawFile;
-
-/** Key N holds the step that turns a file of version N into a file of version N+1. */
-export type MigrationTable = Readonly<Record<number, Migration>>;
-
 // Real tables: empty until format version 2 exists. Schema files, project files and contracts files
 // are versioned independently: each has its own table and its own target version
 // (SCHEMA_FORMAT_VERSION, PROJECT_FORMAT_VERSION, CONTRACTS_FORMAT_VERSION), which the reader passes explicitly.
@@ -23,10 +16,6 @@ export type MigrationTable = Readonly<Record<number, Migration>>;
 export const SCHEMA_MIGRATIONS: MigrationTable = {};
 export const PROJECT_MIGRATIONS: MigrationTable = {};
 export const CONTRACTS_MIGRATIONS: MigrationTable = {};
-
-type MigrateResult =
-  | { ok: true; data: RawFile }
-  | { ok: false; code: 'newer_version' | 'missing_step'; message: string };
 
 /**
  * Applies the steps `version -> version + 1 -> ... -> target`.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import type { StorageAdapter } from '../../common/types/storage/adapter';
 import { MemoryStorage } from '../adapters/memory/memory-storage';
-import type { StorageAdapter } from '../adapter';
 import { StorageError } from '../errors';
 import { ScriptedStorage } from '../testing/scripted-storage';
 import { unwrap } from '../testing/results';

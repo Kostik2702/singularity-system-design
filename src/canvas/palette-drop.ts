@@ -1,26 +1,19 @@
 import { SCHEMA_COMMAND } from '../common/constants/editor/schema-command';
-import { createCommandRunner } from '../editor';
+import type { NodeCornerAt } from '../common/types/canvas/keep-clear';
+import type { DragEventLike, PlacedNode, DropDeps } from '../common/types/canvas/palette-drop';
+import type { Point } from '../common/types/canvas/point';
+import type { SchemaFile } from '../common/types/model/schema/schema';
 import type { EditorCommand } from '../common/types/editor/editor-command';
-import type { EditorSelection } from '../common/types/editor/editor-selection';
-import { nodePosition, type SchemaFile } from '../model';
+import { createCommandRunner } from '../editor';
+import { nodePosition } from '../model';
 import { getNodeType, isNodeTypeKey } from '../model/registry';
-import type { CommandDeps } from './command-deps';
-import { nodeCornerAt, type Point } from './geometry';
-import type { CornerAt } from './keep-clear';
+import { nodeCornerAt } from './geometry';
 import { NODE_WIDTH, SHEET_LAST, SNAP_STEP } from './metrics';
 import { nodeHeight } from './node-look';
 import { clampPoint } from './sheet-limit';
 
 /** Drag-and-drop data type of the palette; the value is a node type key. */
 export const NODE_TYPE_MIME = 'application/x-ssd-node-type';
-
-/** The part of a drag event the drop logic reads; React's DragEvent fits it. */
-export interface DragEventLike {
-  dataTransfer: Pick<DataTransfer, 'getData' | 'types'> | null;
-  clientX: number;
-  clientY: number;
-  preventDefault: () => void;
-}
 
 /** True while a palette drag is over the canvas; other drags are not accepted. */
 export function acceptsNodeDrag(event: Pick<DragEventLike, 'dataTransfer'>): boolean {
@@ -33,12 +26,6 @@ export function newNodeCommand(id: string, typeKey: string, corner: Point): Edit
     type: SCHEMA_COMMAND.addNode,
     args: { id, type: typeKey, name: getNodeType(typeKey).label, position: corner },
   };
-}
-
-/** A node that stands on the sheet: its type (the height depends on it) and its top-left corner. */
-export interface PlacedNode {
-  typeKey: string;
-  position: Point;
 }
 
 /** The nodes of the schema that have a place on the sheet. */
@@ -59,7 +46,7 @@ const overlaps = (corner: Point, typeKey: string, other: PlacedNode) =>
   corner.y + nodeHeight(typeKey) > other.position.y;
 
 /** `cornerAt`, which is asked about the middle of a node, as the `clear` of `freeCorner`, which gives its corner. */
-export const clearCorner = (typeKey: string, cornerAt: CornerAt) => (corner: Point) =>
+export const clearCorner = (typeKey: string, cornerAt: NodeCornerAt) => (corner: Point) =>
   cornerAt({ x: corner.x + NODE_WIDTH / 2, y: corner.y + nodeHeight(typeKey) / 2 }, typeKey);
 
 /**
@@ -157,17 +144,6 @@ export function freeCorner(
     // there are fewer nodes than places on the sheet, so rings without an end find one
     around(2 * SNAP_STEP, Infinity, clampPoint)!
   );
-}
-
-export interface DropDeps extends CommandDeps {
-  getSchema: () => SchemaFile;
-  /** Selects the node that was added. */
-  select: (selection: EditorSelection) => void;
-  /** Screen (client) coordinates -> canvas coordinates, accounting for pan and zoom. */
-  toFlowPosition: (screen: Point) => Point;
-  newId: () => string;
-  /** The corner of a node of this type centred on a point of the canvas (`placeClear`); defaults to `nodeCornerAt`. */
-  cornerAt?: CornerAt;
 }
 
 /**

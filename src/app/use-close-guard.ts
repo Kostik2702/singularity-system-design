@@ -1,9 +1,9 @@
 import { useEffect, useMemo } from 'react';
+import type { CloseGuard } from '../common/types/app/close-guard';
+import type { Platform } from '../common/types/app/platform';
+import type { SettingsStore } from '../common/types/app/settings-store';
+import type { UnsavedWorkRegistry } from '../common/types/app/unsaved-work-registry';
 import { createCloseGuard } from './close-guard';
-import type { CloseGuard } from './close-guard';
-import type { Platform } from './platform';
-import type { SettingsStore } from './use-settings-store';
-import type { UnsavedWorkRegistry } from './use-unsaved-work-registry';
 
 /**
  * Creates the close guard and hooks it to the window: Tauri's close request, or `beforeunload` in the

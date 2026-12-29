@@ -1,8 +1,16 @@
+import type {
+  ContractErrorEntry,
+  ContractField,
+  MessageDirection,
+} from '../../../common/types/model/contracts/contract';
+import type {
+  ContractFlowArrow,
+  ContractWarning,
+  ContractFlowTag,
+  ContractFlowTone,
+  MissingContractPart,
+} from '../../../common/types/model/contracts/contract-form';
 import { partAddresses, partStep } from '../part-step';
-import type { CodeItem, ContractField, MessageDirection } from '../types';
-import type { ContractFlow, ContractWarning, FlowTag, FlowTone, MissingPart } from './def';
-
-type Arrow = ContractFlow['arrows'][number];
 
 export const isBlank = (s: string | undefined): boolean => s === undefined || s.trim() === '';
 
@@ -20,7 +28,9 @@ export const isFilledError = (
 ): boolean => !isBlank(e[key]) || !isBlank(e.description);
 
 /** Keys of the required parts that are blank. */
-export function missingOf(parts: readonly [MissingPart, string | undefined][]): MissingPart[] {
+export function missingOf(
+  parts: readonly [MissingContractPart, string | undefined][],
+): MissingContractPart[] {
   return parts.filter(([, value]) => isBlank(value)).map(([key]) => key);
 }
 
@@ -60,20 +70,20 @@ export const firstFieldName = (block: readonly ContractField[] | undefined): str
   fieldNames(block).slice(0, 1);
 
 /** Codes of an error list, blank ones left out, ascending. */
-export const errorCodes = (items: readonly CodeItem[] | undefined): string[] =>
+export const errorCodes = (items: readonly ContractErrorEntry[] | undefined): string[] =>
   nonBlank((items ?? []).map((e) => e.code?.trim())).sort(compareCodes);
 
-export const tag = (text: string, tone: FlowTone): FlowTag => ({ text, tone });
+export const tag = (text: string, tone: ContractFlowTone): ContractFlowTag => ({ text, tone });
 
 /**
  * One arrow per direction, the direction of the request first; the stream mark is kept if any part has it.
  * An arrow with neither tags nor a stream mark is dropped; a stream arrow stays without tags (FR-52).
  */
 export function mergeArrows(
-  parts: readonly { dir: MessageDirection; stream: boolean; tags: readonly FlowTag[] }[],
+  parts: readonly { dir: MessageDirection; stream: boolean; tags: readonly ContractFlowTag[] }[],
   requestDir: MessageDirection = 'forward',
-): Arrow[] {
-  const out: Arrow[] = [];
+): ContractFlowArrow[] {
+  const out: ContractFlowArrow[] = [];
   const dirs: MessageDirection[] =
     requestDir === 'forward' ? ['forward', 'backward'] : ['backward', 'forward'];
 

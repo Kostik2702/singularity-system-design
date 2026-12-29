@@ -1,5 +1,8 @@
-import { createContext, createElement, type ReactNode } from 'react';
-import type { DispatchOptions, EditorCommand } from '../common/types/editor/editor-command';
+import { createContext, createElement } from 'react';
+import type {
+  WaypointCommandSender,
+  SheetContextProps,
+} from '../common/types/canvas/sheet-context';
 
 /**
  * False draws the connection points out of sight (the picture of the sheet). They keep their place
@@ -7,15 +10,6 @@ import type { DispatchOptions, EditorCommand } from '../common/types/editor/edit
  * pull them to the corner of the page.
  */
 export const HandlesContext = createContext(true);
-
-/**
- * How the handles send a command: the sheet dispatches it and reports a rejection. `gesture` is of one
- * drag, `arrowBend` of an arrow press on a handle.
- */
-export type WaypointCommandSender = (
-  command: EditorCommand,
-  options?: Pick<DispatchOptions, 'gesture' | 'arrowBend'>,
-) => void;
 
 /** Set by the sheet; an edge drawn without it (outside a sheet) has no handles and no double-click to add one. */
 export const WaypointCommandContext = createContext<WaypointCommandSender | null>(null);
@@ -26,13 +20,6 @@ export const WaypointCommandContext = createContext<WaypointCommandSender | null
  * the layer moves only the names are drawn again, not the edges that carry them.
  */
 export const LabelLayerContext = createContext(0);
-
-export interface SheetContextProps {
-  handles: boolean;
-  sendWaypoints: WaypointCommandSender;
-  labelLayer: number;
-  children: ReactNode;
-}
 
 /**
  * The three contexts of the sheet, set together. They stay three: one object holding all of them would

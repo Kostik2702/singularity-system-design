@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { emptyContractsFile, type ContractsFile } from './file';
+import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import { emptyContractsFile } from './file';
 import { readContract, readEdgeContracts } from './read';
 
 const http = (extra: Record<string, unknown> = {}) => ({

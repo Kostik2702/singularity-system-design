@@ -1,6 +1,17 @@
+import type { SchemaFile } from '../../common/types/model/schema/schema';
+import type { StorageAdapter } from '../../common/types/storage/adapter';
+import type { MovedFileRefusal } from '../../common/types/storage/manifest';
+import type {
+  ClockOptions,
+  KeptFile,
+  Project,
+  ProjectError,
+  ProjectListing,
+  ProjectOpenResult,
+  ProjectResult,
+  FileReadResult,
+} from '../../common/types/storage/project';
 import { ID_PREFIX, PROJECT_FORMAT_VERSION, emptySchema, newId } from '../../model';
-import type { SchemaFile } from '../../model';
-import type { StorageAdapter } from '../adapter';
 import { parseSchemaFile, serializeSchema } from '../serialization';
 import {
   freeFileFor,
@@ -28,20 +39,9 @@ import {
   withLost,
   writeManifest,
 } from './manifest';
-import type { Moved } from './manifest';
 import { cleanName, lowerNames, slugify, uniqueName } from './naming';
 import { attempt, fail, fromFormat, invalidName, ok, readParsed } from './result';
 import { SCHEMAS_DIR, isSchemaPath, locate } from './schema-path';
-import type {
-  ClockOptions,
-  KeptFile,
-  Project,
-  ProjectError,
-  ProjectListing,
-  OpenResult,
-  ProjectResult,
-  ReadResult,
-} from './types';
 import { enqueueWrite, writesInProgress } from './write-queue';
 
 const SCHEMA_EXTENSION = '.json';
@@ -59,7 +59,10 @@ const NEW_SCHEMA_KIND = 'architecture';
  * the project folder) or comes from another computer (a shared or synchronised folder) may lose its temporary file
  * and then fails with an error. Other projects are not waited for.
  */
-export async function openProject(adapter: StorageAdapter, dir: string): Promise<OpenResult> {
+export async function openProject(
+  adapter: StorageAdapter,
+  dir: string,
+): Promise<ProjectOpenResult> {
   await writesInProgress(adapter, dir);
   const opened = await readProject(adapter, dir);
 
@@ -276,7 +279,7 @@ export async function loadSchema(
   adapter: StorageAdapter,
   project: Project,
   schemaId: string,
-): Promise<ReadResult<SchemaFile>> {
+): Promise<FileReadResult<SchemaFile>> {
   // taken before the first await: a write queued after this call is not this read's business
   const pending = writesInProgress(adapter, project.dir);
   const located = locate(adapter, project, schemaId);
@@ -335,7 +338,7 @@ const onSchemaFile = (
   adapter: StorageAdapter,
   dir: string,
   schemaId: string,
-  run: (moved: Moved) => Promise<ProjectResult<Project>>,
+  run: (moved: MovedFileRefusal) => Promise<ProjectResult<Project>>,
 ): Promise<ProjectResult<Project>> =>
   enqueueWrite(adapter, dir, async () => {
     const done = (result: ProjectResult<Project>) => (result.ok ? result.value : null);
@@ -496,7 +499,7 @@ export function renameSchema(
   name: string,
   options?: ClockOptions,
 ): Promise<ProjectResult<Project>> {
-  const rename = async (moved: Moved): Promise<ProjectResult<Project>> => {
+  const rename = async (moved: MovedFileRefusal): Promise<ProjectResult<Project>> => {
     const title = cleanName(name);
 
     if (title === null) {
@@ -763,7 +766,7 @@ export async function saveSchema(
   let filled = false;
   // The file of the schema was left as it lay: asked anew by every run.
   let kept = false;
-  const save = async (moved: Moved): Promise<ProjectResult<Project>> => {
+  const save = async (moved: MovedFileRefusal): Promise<ProjectResult<Project>> => {
     lost = false;
     filled = false;
     kept = false;

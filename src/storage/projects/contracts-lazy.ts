@@ -1,3 +1,4 @@
+import type { ContractsModule } from '../../common/types/storage/contracts-lazy';
 import type {
   loadContracts as load,
   saveContracts as save,
@@ -9,13 +10,12 @@ import type {
  * `./contracts` statically, or its code would be part of the first load. All callers of the barrel come here,
  * the editor session included. Only the calls made before the code is loaded wait for it.
  */
-type Contracts = typeof import('./contracts');
 
-let loaded: Contracts | null = null;
-let loading: Promise<Contracts> | null = null;
+let loaded: ContractsModule | null = null;
+let loading: Promise<ContractsModule> | null = null;
 
 /** The calls that wait share one promise, so they run in the order they were made. A failure is not kept. */
-const code = (): Promise<Contracts> =>
+const code = (): Promise<ContractsModule> =>
   (loading ??= import('./contracts').then(
     (module) => (loaded = module),
     (error: unknown) => {
@@ -29,7 +29,7 @@ const code = (): Promise<Contracts> =>
  * Once the code is loaded this is a plain call. An `import()` of a loaded module is still a task of its own in
  * the browser, and a frame fits between the click that asks for an export and its result (SSD-915).
  */
-const withContracts = <T>(run: (module: Contracts) => Promise<T>): Promise<T> =>
+const withContracts = <T>(run: (module: ContractsModule) => Promise<T>): Promise<T> =>
   loaded ? run(loaded) : code().then(run);
 
 export const loadContracts = (...args: Parameters<typeof load>): ReturnType<typeof load> =>

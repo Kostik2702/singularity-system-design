@@ -1,20 +1,11 @@
 import { useCallback, useRef, useState } from 'react';
-import type { SaveSettingsResult } from '../features/app-context';
+import type { Platform } from '../common/types/app/platform';
+import type { SettingsStore } from '../common/types/app/settings-store';
+import type { SaveSettingsResult } from '../common/types/features/app-context/app-context';
+import type { Settings } from '../common/types/storage/settings';
 import { detectLanguage, setLanguage } from '../i18n';
 import { saveSettings } from '../storage/settings';
-import type { Settings } from '../storage/settings';
 import { applyTheme } from '../ui/theme';
-import type { Platform } from './platform';
-
-export interface SettingsStore {
-  settings: Settings;
-  /** Applies theme and language at once, then saves; a failed write comes back as `{ ok: false }`. */
-  updateSettings(patch: Partial<Settings>): Promise<SaveSettingsResult>;
-  /** The settings as of this moment, not as of the last render. */
-  getLatest(): Settings;
-  /** The last queued write as of this moment; it never rejects. */
-  getSaveTail(): Promise<unknown>;
-}
 
 export function useSettingsStore(platform: Platform, initial: Settings): SettingsStore {
   const [settings, setSettings] = useState<Settings>(initial);

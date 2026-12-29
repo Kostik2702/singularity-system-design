@@ -1,8 +1,9 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { EditorProvider, type EditorStore } from '../../../editor';
+import type { EditorStore } from '../../../common/types/editor/store';
+import type { ContractsFile } from '../../../common/types/model/contracts/contracts-file';
+import { EditorProvider } from '../../../editor';
 import { initI18n } from '../../../i18n';
-import type { ContractsFile } from '../../../model/contracts';
 import { blankSchema } from '../../../model/fixtures';
 import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
 import {

@@ -3,8 +3,11 @@
 // code under test. Every scenario runs on the in-memory storage and on the real disk.
 import { promises as fs } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
-import { dropOrphans, type ContractsFile } from '../../../src/model/contracts';
-import type { SchemaFile } from '../../../src/model/schema/format';
+import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '../../../src/common/types/model/schema/schema';
+import type { ContractsBase } from '../../../src/common/types/storage/contracts';
+import type { Project } from '../../../src/common/types/storage/project';
+import { dropOrphans } from '../../../src/model/contracts';
 import { isTempFileName } from '../../../src/storage/adapters/temp-file-name';
 import {
   createProject,
@@ -16,8 +19,6 @@ import {
   saveContracts,
   saveSchema,
   setAsideContracts,
-  type ContractsBase,
-  type Project,
 } from '../../../src/storage/projects';
 import { parseContractsFile } from '../../../src/storage/serialization';
 import { ScriptedStorage } from '../../../src/storage/testing/scripted-storage';

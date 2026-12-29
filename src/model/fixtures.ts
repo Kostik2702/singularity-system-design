@@ -1,4 +1,4 @@
-import type { SchemaFile } from './schema/format';
+import type { SchemaFile } from '../common/types/model/schema/schema';
 
 /** An empty valid schema; `overrides` replace whole fields, so a test names only what it cares about. */
 export function blankSchema(overrides: Partial<SchemaFile> = {}): SchemaFile {

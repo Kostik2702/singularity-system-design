@@ -1,23 +1,7 @@
+import type { ContractRead } from '../../common/types/model/contracts/contract-read';
+import type { ContractDescription } from '../../common/types/model/contracts/description';
 import { formOfEdgeType } from './common';
-import type { ContractFlow, ContractWarning, MissingPart } from './forms/def';
 import { formDefOf } from './forms/registry';
-import type { ContractRead } from './read';
-
-export interface ContractDescription {
-  title: string | null; // null → «Новый контракт» из интерфейса
-  signature: string;
-  outcomes: { ok: readonly string[]; errors: readonly string[] };
-  /** null у незнакомой и повреждённой формы: строка без стрелок, только подпись «незнакомая форма». */
-  flow: ContractFlow | null;
-  flags: {
-    incomplete: boolean;
-    formMismatch: boolean;
-    exampleNotJson: boolean;
-    unknownForm: boolean;
-  };
-  missing: readonly MissingPart[];
-  warnings: readonly ContractWarning[];
-}
 
 const parses = (text: string): boolean => {
   try {

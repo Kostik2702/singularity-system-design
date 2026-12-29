@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { createEditorStore, type EditorStore } from '../editor';
+import type { SchemaFlowEdge } from '../common/types/canvas/flow-edges';
+import type { SchemaFlowNode } from '../common/types/canvas/flow-nodes';
+import type { Point } from '../common/types/canvas/point';
+import type { EditorStore } from '../common/types/editor/store';
+import { createEditorStore } from '../editor';
 import { bigSchema } from './fixtures';
 import { EDGE_RAISE, labelLayer } from './edge-style';
-import { createFlowEdges, type SchemaFlowEdge } from './flow-edges';
-import { createFlowNodes, type SchemaFlowNode } from './flow-nodes';
-import type { Point } from './geometry';
+import { createFlowEdges } from './flow-edges';
+import { createFlowNodes } from './flow-nodes';
 
 const NODES = 500;
 const EDGES = 700;

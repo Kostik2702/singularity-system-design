@@ -1,18 +1,6 @@
 import * as RadixTooltip from '@radix-ui/react-tooltip';
-import { useEffect, type ComponentProps, type ReactElement, type ReactNode } from 'react';
-
-export type TooltipProps = {
-  /** Текст подсказки приходит снаружи. */
-  content: ReactNode;
-  /** Элемент, к которому относится подсказка; должен принимать ref (кнопка, значок-кнопка). */
-  children: ReactElement;
-  side?: ComponentProps<typeof RadixTooltip.Content>['side'];
-  open?: boolean;
-  defaultOpen?: boolean;
-  onOpenChange?: (open: boolean) => void;
-  /** Только для галереи: подсказка рисуется на месте, без портала. */
-  inline?: boolean;
-};
+import { useEffect } from 'react';
+import type { TooltipProps } from '../../../common/types/ui/tooltip';
 
 /**
  * Focus opens a tooltip only when the keyboard walked there (Tab). A focus that something else put

@@ -3,7 +3,7 @@
 // (tests/fixtures/performance/measure.ts). Пара S+C подкладывается тестовой ручкой `window.__SSD_TEST__.putFile`
 // в хранилище в памяти БЕЗ `?storage=session` (снимок C больше квоты не пишется, лента SSD-480, SSD-504).
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
-import type { StorageLogEntry } from '../../../../src/storage/adapters/memory/memory-storage';
+import type { StorageLogEntry } from '../../../../src/common/types/storage/memory-storage';
 import {
   buildFixture,
   type FixtureName,

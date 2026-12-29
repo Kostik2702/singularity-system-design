@@ -1,31 +1,8 @@
-import type {
-  ProjectFile,
-  ProjectSchemaEntry,
-  SchemaEdge,
-  SchemaFile,
-  SchemaNode,
-} from '../../model';
-import type { ContractsFile } from '../../model/contracts';
+import type { MarkdownLabels, ContractsExport } from '../../common/types/export/export-markdown';
+import type { ProjectFile, ProjectSchemaEntry } from '../../common/types/model/schema/project-file';
+import type { SchemaEdge, SchemaFile, SchemaNode } from '../../common/types/model/schema/schema';
 import { unmarkExactNumbers } from '../../model/contracts/light';
 import { edgeArrow, getEdgeType, getNodeType } from '../../model/registry';
-import type { ContractsMarkdownRenderer } from '../contracts';
-
-/**
- * Ready-made strings in the interface language. The module adds no natural-language words of its own:
- * everything that is neither schema data nor markup comes from here.
- */
-export interface MarkdownLabels {
-  /** Heading of the nodes section. */
-  readonly nodes: string;
-  /** Heading of the edges section. */
-  readonly edges: string;
-  /** Heading of the notes section. */
-  readonly notes: string;
-  /** Heading of the schemas list in the project index. */
-  readonly schemas: string;
-  /** Property captions by registry field key (`tech` -> "Technology"). A missing key falls back to the key itself. */
-  readonly fields: Readonly<Record<string, string>>;
-}
 
 const SPECIAL = /[\\`*_[\]<|]/g;
 const TERMINAL = /[.!?…]$/;
@@ -143,12 +120,6 @@ function join(blocks: readonly (readonly string[])[]): string {
     .filter((b) => b.length > 0)
     .map((b) => b.join('\n'))
     .join('\n\n')}\n`;
-}
-
-/** Contracts of the schema and the renderer that turns them into the section «Контракты» (loaded lazily by the caller). */
-export interface ContractsExport {
-  readonly doc: ContractsFile;
-  readonly renderer: ContractsMarkdownRenderer;
 }
 
 /**

@@ -1,12 +1,14 @@
 import { act, cleanup, createEvent, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createEditorStore, type EditorStore } from '../editor';
+import type { PathAnchor } from '../common/types/canvas/edge-path';
+import type { Point } from '../common/types/canvas/point';
+import type { EditorStore } from '../common/types/editor/store';
+import type { SchemaFile } from '../common/types/model/schema/schema';
+import { createEditorStore } from '../editor';
 import { initI18n } from '../i18n';
-import type { SchemaFile } from '../model';
 import { blankSchema } from '../model/fixtures';
 import * as edgePath from './edge-path';
-import type { PathAnchor } from './edge-path';
-import { handleAnchor, layoutPosition, nearestSides, type Point } from './geometry';
+import { handleAnchor, layoutPosition, nearestSides } from './geometry';
 import { mountSheet, stubSheetDom } from './fixtures-dom';
 
 /** Called at the start of every search, before it runs: what the sheet looks like at that moment. */

@@ -2,9 +2,10 @@
 // SSD-190: отмена и повтор через хранилище для КАЖДОГО ключа Object.prototype, который допустим как id (модульный тест
 // хранилища берёт только toString и valueOf), плюс обходные пути: ключи props, упаковка истории, removeSelection.
 import { describe, expect, it } from 'vitest';
-import type { SchemaFile } from '../../src/model';
-import { createEditorStore, MERGE_WINDOW_MS, type EditorStore } from '../../src/editor/core/store';
+import type { EditorStore } from '../../src/common/types/editor/store';
+import type { SchemaFile } from '../../src/common/types/model/schema/schema';
 import type { EditorCommand } from '../../src/common/types/editor/editor-command';
+import { createEditorStore, MERGE_WINDOW_MS } from '../../src/editor/core/store';
 
 const RESERVED = ['__proto__', 'constructor', 'prototype'];
 const PROTO_KEYS = Object.getOwnPropertyNames(Object.prototype).filter(

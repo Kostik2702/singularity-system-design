@@ -3,9 +3,9 @@
 // those of the requirement (`ssd968-texts.ts`).
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { ContractsBlock } from '../../../src/editor';
+import type { ContractsBlock } from '../../../src/common/types/editor/store';
+import type { Translate } from '../../../src/common/types/features/contracts/translate';
 import { BlockedPanel } from '../../../src/features/contracts/blocked-panel';
-import type { T } from '../../../src/features/contracts/use-t';
 import { ensureContractsNamespace, i18n, initI18n, setLanguage } from '../../../src/i18n';
 import { LANGS, say } from './ssd968-texts';
 
@@ -30,7 +30,7 @@ describe.each(LANGS)('the panel, %s', (lang) => {
   ] as const)('%s', async (_, owner, key) => {
     await setLanguage(lang);
     const t = ((k: string, options?: Record<string, unknown>) =>
-      i18n.t(k, { ns: 'contracts', ...options } as never)) as unknown as T;
+      i18n.t(k, { ns: 'contracts', ...options } as never)) as unknown as Translate;
 
     render(
       <BlockedPanel

@@ -1,4 +1,4 @@
-export { ModelError, type ModelOpErrorCode } from './errors';
+export { ModelError } from './errors';
 export {
   addEdge,
   addNode,
@@ -10,9 +10,4 @@ export {
   setEdgeWaypoints,
   updateEdge,
   updateNode,
-  type AddEdgeArgs,
-  type AddNodeArgs,
-  type EdgePatch,
-  type NodeMove,
-  type NodePatch,
 } from './ops';

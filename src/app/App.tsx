@@ -1,29 +1,23 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import type { BootState, AppScreen } from '../common/types/app/app';
+import type { BootResult } from '../common/types/app/boot';
+import type { PlatformLoader } from '../common/types/app/platform';
+import type { AppContextValue } from '../common/types/features/app-context/app-context';
 import { AppContextProvider } from '../features/app-context';
-import type { AppContextValue } from '../features/app-context';
 import { EditorScreen } from '../features/editor';
 import { ProjectsScreen } from '../features/projects';
 import { useTranslation } from '../i18n';
 import { boot } from './boot';
-import type { BootResult } from './boot';
 import { CloseGuardDialog } from './close-guard-dialog';
 import { LeftoverDialog } from './leftover-dialog';
 import { forgetOpenProject, rememberOpenProject, takeOpenProject } from './page-restart';
 import { PageRestartDialog } from './page-restart-dialog';
 import { loadPlatform } from './platform';
-import type { PlatformLoader } from './platform';
 import { ErrorPanel, ScreenBoundary } from './screen-boundary';
 import { SettingsHost } from './settings-host';
 import { useCloseGuard } from './use-close-guard';
 import { useSettingsStore } from './use-settings-store';
 import { useUnsavedWorkRegistry } from './use-unsaved-work-registry';
-
-type BootState =
-  | { status: 'loading' }
-  | { status: 'failed' }
-  | { status: 'ready'; result: BootResult; crashedDir: string | null };
-
-type Screen = { name: 'projects' } | { name: 'editor'; dir: string };
 
 export function App({ platform = loadPlatform }: { platform?: PlatformLoader }) {
   const [attempt, setAttempt] = useState(0);
@@ -84,7 +78,7 @@ function Loading() {
 
 function AppShell({ result, leftOpen }: { result: BootResult; leftOpen: string | null }) {
   const { platform } = result;
-  const [screen, setScreen] = useState<Screen>({ name: 'projects' });
+  const [screen, setScreen] = useState<AppScreen>({ name: 'projects' });
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [crashedDir, setCrashedDir] = useState(leftOpen);
 

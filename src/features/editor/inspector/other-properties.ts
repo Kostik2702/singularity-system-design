@@ -1,12 +1,5 @@
+import type { OtherProperty } from '../../../common/types/features/editor/other-properties';
 import { EDGE_KEYS, NODE_KEYS, unmarkExactNumbers } from '../../../model';
-
-export interface OtherProperty {
-  /** Where the entry lives, so two entries with the same key stay distinct. */
-  origin: 'item' | 'props';
-  key: string;
-  /** Strings verbatim, everything else as pretty-printed JSON. */
-  text: string;
-}
 
 const KNOWN_NODE_KEYS: ReadonlySet<string> = new Set(NODE_KEYS);
 const KNOWN_EDGE_KEYS: ReadonlySet<string> = new Set(EDGE_KEYS);

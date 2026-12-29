@@ -2,10 +2,11 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EditorSelection } from '../../../common/types/editor/editor-selection';
+import type { InspectorProps } from '../../../common/types/features/editor/inspector';
+import type { SchemaFile } from '../../../common/types/model/schema/schema';
 import { initI18n } from '../../../i18n';
-import type { SchemaFile } from '../../../model';
 import { updateEdge, updateNode } from '../../../model/ops';
-import { Inspector, type InspectorProps } from './inspector';
+import { Inspector } from './inspector';
 
 // Radix Select вызывает эти API, jsdom их не знает.
 beforeAll(() => {

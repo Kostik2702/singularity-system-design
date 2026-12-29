@@ -1,42 +1,15 @@
 import type { TFunction } from 'i18next';
 import { Fragment, useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import type { TrailItem } from '../../../common/types/features/contracts/contracts-screen';
+import type { TopBarProps } from '../../../common/types/features/editor/top-bar';
 import { useTranslation } from '../../../i18n';
 import { Button } from '../../../ui/components/button';
 import { Icon } from '../../../ui/components/icon';
 import { IconButton } from '../../../ui/components/icon-button';
 import { Tooltip } from '../../../ui/components/tooltip';
-import type { TrailItem } from '../../contracts';
 import { ariaKeyShortcuts, withShortcut } from '../screen/shortcut-label';
 
 const AUTOFOCUS_GRACE_MS = 400;
-
-/** What exists only with an open schema: its name and the buttons that act on it. */
-interface TopBarSchemaProps {
-  schemaName: string;
-  canUndo: boolean;
-  canRedo: boolean;
-  /** Said when the button is off only because the next step is not for this view (FR-84): the tooltip says why. */
-  undoHint?: string;
-  redoHint?: string;
-  /** A reversal waits for the contracts: the buttons are dimmed and do nothing (FR-138). */
-  historyHeld?: boolean;
-  /** The contracts view: the path goes on after the schema, and the schema is a link back (FR-05, FR-06). */
-  trail?: readonly TrailItem[];
-  onUndo(): void;
-  onRedo(): void;
-  onSave(): void;
-  onExport(): void;
-}
-
-type TopBarSchemaAbsent = { [K in keyof TopBarSchemaProps]?: undefined };
-
-export type TopBarProps = {
-  /** Пустая строка, пока имя проекта неизвестно (проект читается или не прочитался). */
-  projectName: string;
-  onOpenSettings(): void;
-  /** Название проекта ведёт к списку проектов. */
-  onBack(): void;
-} & (TopBarSchemaProps | TopBarSchemaAbsent);
 
 /**
  * What the undo or the redo button gets from the state of the history. Off for any reason (no step, a hint of

@@ -2,13 +2,13 @@
 // SSD-476 CT-T4: NFR-23 on PERF500 (500 nodes, 700 edges, index contractCount 5 on every edge, C of 3500
 // contracts on disk). Expectations come from requirements NFR-23 and epic-plan CT-14 criterion 1, typed by hand.
 import { describe, expect, it, vi } from 'vitest';
-import type { SchemaFile } from '../../../src/model';
+import type { SchemaFile } from '../../../src/common/types/model/schema/schema';
+import type { Project } from '../../../src/common/types/storage/project';
 import {
   createProject,
   createSchema,
   contractsFileOf,
   saveSchema,
-  type Project,
 } from '../../../src/storage/projects';
 import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
 import { unwrap } from '../../../src/storage/testing/results';

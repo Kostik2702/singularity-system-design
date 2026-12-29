@@ -1,5 +1,9 @@
+import type { ContractFormKey } from '../../common/types/model/contracts/contract';
+import type {
+  ContractPartKind,
+  ContractPathStep,
+} from '../../common/types/model/contracts/required';
 import { CONTRACT_FORM_KEYS } from './keys';
-import type { ContractFormKey } from './types';
 
 // The keys that a form (or one of its parts) cannot do without: a contract without one of them is read as
 // «unknown» (3.1). `setContractValue` writes `''` into such a key instead of deleting it (7.4, А-06), so the
@@ -43,10 +47,6 @@ export const REQUIRED_NON_TEXT_PART_KEYS: Partial<
   wsReply: ['direction'],
 };
 
-export type PartKind = keyof typeof REQUIRED_PART_KEYS;
-
-type Step = string | number | { id: string };
-
 /** Blocks of fields by form: the items of the block at this key are fields. */
 const FIELD_BLOCKS: Record<ContractFormKey, readonly string[]> = {
   http: ['pathParams', 'query', 'headers', 'body'],
@@ -58,7 +58,7 @@ const FIELD_BLOCKS: Record<ContractFormKey, readonly string[]> = {
 };
 
 /** The kind of an item of a list, by the key of the list (a block of fields is `field`). */
-function itemKind(form: ContractFormKey, key: string): PartKind | null {
+function itemKind(form: ContractFormKey, key: string): ContractPartKind | null {
   if (FIELD_BLOCKS[form].includes(key)) {
     return 'field';
   }
@@ -79,7 +79,7 @@ function itemKind(form: ContractFormKey, key: string): PartKind | null {
 }
 
 /** The kind of an object that is a value of a key (not an item of a list). */
-function objectKind(form: ContractFormKey, key: string): PartKind | null {
+function objectKind(form: ContractFormKey, key: string): ContractPartKind | null {
   if (key === 'responsibility') {
     return 'responsibility';
   }
@@ -106,7 +106,7 @@ const isForm = (form: unknown): form is ContractFormKey =>
  */
 export function requirementOf(
   form: unknown,
-  parent: readonly Step[],
+  parent: readonly ContractPathStep[],
   key: string,
 ): 'text' | 'other' | null {
   if (!isForm(form)) {
@@ -121,7 +121,7 @@ export function requirementOf(
     notText = REQUIRED_NON_TEXT_CONTRACT_KEYS[form] ?? [];
   } else {
     const last = parent[parent.length - 1]!;
-    let kind: PartKind | null = null;
+    let kind: ContractPartKind | null = null;
 
     if (typeof last === 'string') {
       kind = objectKind(form, last);
@@ -148,5 +148,8 @@ export function requirementOf(
   return notText.includes(key) ? 'other' : 'text';
 }
 
-export const isRequiredKey = (form: unknown, parent: readonly Step[], key: string): boolean =>
-  requirementOf(form, parent, key) !== null;
+export const isRequiredKey = (
+  form: unknown,
+  parent: readonly ContractPathStep[],
+  key: string,
+): boolean => requirementOf(form, parent, key) !== null;

@@ -14,6 +14,9 @@ import {
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../../src/app/App';
+import type { Contract } from '../../../src/common/types/model/contracts/contract';
+import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
+import type { SchemaEdge, SchemaNode } from '../../../src/common/types/model/schema/schema';
 import { useEditor } from '../../../src/editor';
 import { createContractsMarkdown } from '../../../src/export/contracts';
 import { exportSchemaMarkdown } from '../../../src/export/markdown';
@@ -31,8 +34,6 @@ import {
 } from '../../../src/features/contracts/test-support';
 import { contractsMarkdownLabels } from '../../../src/features/export/contracts-labels';
 import { ensureContractsNamespace, initI18n } from '../../../src/i18n';
-import type { Contract, SchemaEdge, SchemaNode } from '../../../src/model';
-import type { ContractsFile } from '../../../src/model/contracts';
 import { blankSchema } from '../../../src/model/fixtures';
 import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
 import {

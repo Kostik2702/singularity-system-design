@@ -1,13 +1,13 @@
 import { createContext, useContext } from 'react';
-import { useTranslation } from '../../../i18n';
+import type { InspectorSchema } from '../../../common/types/features/editor/inspector-view';
+import type { OtherProperty } from '../../../common/types/features/editor/other-properties';
 import type { EditorSelection } from '../../../common/types/editor/editor-selection';
+import { useTranslation } from '../../../i18n';
 import { getNodeType } from '../../../model/registry';
 import { Button } from '../../../ui/components/button';
 import { Icon } from '../../../ui/components/icon';
 import { ListItem } from '../../../ui/components/list-item';
 import { TypeTile } from '../../../ui/components/type-tile';
-import type { InspectorSchema } from './inspector-view';
-import type { OtherProperty } from './other-properties';
 
 /** The id of the node or edge the panel shows: it is not printed, the heading keeps it in `title`. */
 export const PanelIdContext = createContext<string | undefined>(undefined);

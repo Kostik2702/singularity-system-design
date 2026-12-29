@@ -1,9 +1,9 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { ContractsBlock, CorruptReason } from '../../editor';
+import type { ContractsBlock, ContractsCorruptReason } from '../../common/types/editor/store';
+import type { Translate } from '../../common/types/features/contracts/translate';
 import { ensureContractsNamespace, i18n, initI18n, setLanguage } from '../../i18n';
 import { BlockedPanel } from './blocked-panel';
-import type { T } from './use-t';
 
 const RAW = 'Unexpected token } in JSON at position 41';
 
@@ -14,7 +14,7 @@ beforeAll(async () => {
 afterAll(() => setLanguage('en'));
 afterEach(cleanup);
 
-const show = (reason: CorruptReason | undefined, detail?: string) => {
+const show = (reason: ContractsCorruptReason | undefined, detail?: string) => {
   const block = {
     code: 'corrupt',
     path: 'schemas/a.contracts.json',
@@ -22,7 +22,7 @@ const show = (reason: CorruptReason | undefined, detail?: string) => {
     detail,
   } as ContractsBlock;
   const t = ((key: string, options?: Record<string, unknown>) =>
-    i18n.t(key, { ns: 'contracts', ...options } as never)) as unknown as T;
+    i18n.t(key, { ns: 'contracts', ...options } as never)) as unknown as Translate;
   const { container } = render(
     <BlockedPanel
       block={block}
@@ -81,7 +81,7 @@ describe.each([
   });
 
   it('an unknown reason and a raw engine text show no reason at all', () => {
-    const unknown = { kind: 'future' } as unknown as CorruptReason;
+    const unknown = { kind: 'future' } as unknown as ContractsCorruptReason;
 
     for (const [reason, detail] of [
       [unknown, undefined],
@@ -102,7 +102,7 @@ const PATH = 'schemas/orders.contracts.json';
 
 const showConflict = (block: ContractsBlock, named = true) => {
   const t = ((key: string, options?: Record<string, unknown>) =>
-    i18n.t(key, { ns: 'contracts', ...options } as never)) as unknown as T;
+    i18n.t(key, { ns: 'contracts', ...options } as never)) as unknown as Translate;
 
   render(
     <BlockedPanel
@@ -219,7 +219,7 @@ describe.each([
 describe('SSD-715: строка сбоя «Начать заново»', () => {
   const panel = (startRefusal?: { code: 'manifest_unreadable'; reason: 'io'; path: string }) => {
     const t = ((key: string, options?: Record<string, unknown>) =>
-      i18n.t(key, { ns: 'contracts', ...options } as never)) as unknown as T;
+      i18n.t(key, { ns: 'contracts', ...options } as never)) as unknown as Translate;
     const block = { code: 'corrupt', path: 'schemas/a.contracts.json' } as ContractsBlock;
 
     return render(
@@ -263,7 +263,7 @@ describe('SSD-835: отказ чтения в «Начать заново»', ()
   ])('reading=%s', async (reading, words) => {
     await setLanguage('en');
     const t = ((key: string, options?: Record<string, unknown>) =>
-      i18n.t(key, { ns: 'contracts', ...options } as never)) as unknown as T;
+      i18n.t(key, { ns: 'contracts', ...options } as never)) as unknown as Translate;
     const block = { code: 'corrupt', path: 'schemas/a.contracts.json' } as ContractsBlock;
     const { container } = render(
       <BlockedPanel
@@ -292,7 +292,7 @@ describe('SSD-968: the panel of a file of another schema', () => {
   const block = { code: 'foreign', path: PATH, ownerId: 'sch_a' } as ContractsBlock;
   const foreign = (ownerName: string | undefined) => {
     const t = ((key: string, options?: Record<string, unknown>) =>
-      i18n.t(key, { ns: 'contracts', ...options } as never)) as unknown as T;
+      i18n.t(key, { ns: 'contracts', ...options } as never)) as unknown as Translate;
 
     render(
       <BlockedPanel

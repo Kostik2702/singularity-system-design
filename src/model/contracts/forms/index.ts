@@ -1,16 +1,7 @@
 // Тяжёлая точка входа контрактов: Zod-схемы форм, чтение, описание и ход flow. Только для вида контрактов,
 // операций и экспорта; вид схемы и лист её не подключают (FR-124). Лёгкая часть — `../index.ts`.
-export { describeContract, type ContractDescription } from '../describe';
-export { readContract, readEdgeContracts, type ContractRead } from '../read';
-export {
-  type ContractFlow,
-  type ContractFormDef,
-  type ContractWarning,
-  type CreateContext,
-  type FlowTag,
-  type FlowTone,
-  type MissingPart,
-} from './def';
+export { describeContract } from '../describe';
+export { readContract, readEdgeContracts } from '../read';
 export { ContractDocSchema } from './doc-schema';
 export { AsyncContractSchema } from './async';
 export { DataContractSchema } from './data';

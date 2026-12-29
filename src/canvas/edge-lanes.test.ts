@@ -1,14 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import {
-  laneAssignments,
-  laneMembers,
-  lanePath,
-  laneWatch,
-  LANE_LABEL_PITCH,
-  type Lane,
-} from './edge-lanes';
+import type { EdgeLane } from '../common/types/canvas/edge-lanes';
+import type { Point } from '../common/types/canvas/point';
+import { laneAssignments, laneMembers, lanePath, laneWatch, LANE_LABEL_PITCH } from './edge-lanes';
 import { EDGE_CORNER_RADIUS, NODE_HEIGHT, NODE_WIDTH, SNAP_STEP } from './metrics';
-import { handleAnchor, nearestSides, type Point } from './geometry';
+import { handleAnchor, nearestSides } from './geometry';
 import { smoothStepCorners } from './xyflow-adapter';
 
 type In = Parameters<typeof laneAssignments>[0][number];
@@ -101,7 +96,11 @@ const PLACES: Point[] = [
   { x: 240, y: 300 },
 ];
 
-const lane = (index: number, count: number, reversed = false): Lane => ({ index, count, reversed });
+const lane = (index: number, count: number, reversed = false): EdgeLane => ({
+  index,
+  count,
+  reversed,
+});
 
 /** The lines of a group, each as its own edge draws it: the edges that run b→a are drawn from b. */
 function groupLines(b: Point, count: number, reversedAt: number[] = []) {

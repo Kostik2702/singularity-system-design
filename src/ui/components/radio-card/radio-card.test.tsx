@@ -2,7 +2,8 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { RadioCard, type RadioCardOption } from './radio-card';
+import type { RadioCardOption } from '../../../common/types/ui/radio-card';
+import { RadioCard } from './radio-card';
 
 afterEach(cleanup);
 

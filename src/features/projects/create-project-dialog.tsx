@@ -1,34 +1,19 @@
 import { useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
+import type {
+  CreateProjectButtonProps,
+  CreateProjectDialogProps,
+} from '../../common/types/features/projects/create-project-dialog';
+import type { ProjectError } from '../../common/types/storage/project';
 import { Button } from '../../ui/components/button';
 import { Dialog, DialogClose } from '../../ui/components/dialog';
 import { Icon } from '../../ui/components/icon';
 import { Input, isComposingKey } from '../../ui/components/input';
 import { useTranslation } from '../../i18n';
 import { createProject } from '../../storage/projects';
-import type { Project, ProjectError } from '../../storage/projects';
 import { useAppContext } from '../app-context';
 import { nameKey } from './same-names';
 import { alertClass } from './styles';
-
-export interface CreateProjectDialogProps {
-  /** Names of the projects that were read; a name equal to one of them (`nameKey`) gets a warning. */
-  existingNames: readonly string[];
-  onCreated(project: Project): void;
-  /**
-   * The button that opened the window, `null` while it is closed. Passed by a screen with more than one
-   * such button (`CreateProjectButton`); without it the component keeps the state itself.
-   */
-  openedBy?: HTMLButtonElement | null;
-  onOpenedByChange?(button: HTMLButtonElement | null): void;
-}
-
-export interface CreateProjectButtonProps {
-  /** `data-testid`; a second button on the same screen needs its own. */
-  testId?: string;
-  openedBy: HTMLButtonElement | null;
-  onOpen(button: HTMLButtonElement): void;
-}
 
 export function CreateProjectButton({
   testId = 'create-project',

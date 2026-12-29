@@ -7,6 +7,8 @@ import { promises as fs, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { TFunction } from 'i18next';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '../../../src/common/types/model/schema/schema';
 import {
   ProjectOpError,
   projectErrorText,
@@ -14,7 +16,6 @@ import {
 import en from '../../../src/i18n/locales/en.json';
 import ru from '../../../src/i18n/locales/ru.json';
 import uk from '../../../src/i18n/locales/uk.json';
-import type { ContractsFile, SchemaFile } from '../../../src/model';
 import { StorageError } from '../../../src/storage/errors';
 import { loadContracts, loadSchema, openProject, saveSchema } from '../../../src/storage/projects';
 import {

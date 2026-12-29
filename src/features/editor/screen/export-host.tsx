@@ -1,8 +1,8 @@
 import { useMemo, useSyncExternalStore } from 'react';
-import type { EditorStore } from '../../../editor';
+import type { EditorStore } from '../../../common/types/editor/store';
+import type { ExportDialogProps } from '../../../common/types/features/export/export-dialog';
 import { useTranslation } from '../../../i18n';
 import { LazyWindow } from '../../app-context';
-import type { ExportDialogProps } from '../../export';
 
 const NEVER_CHANGES = () => () => {};
 const loadWindow = () => import('../../export');

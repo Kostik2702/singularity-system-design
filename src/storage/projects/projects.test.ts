@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import type { SchemaFile } from '../../common/types/model/schema/schema';
+import type { StorageAdapter } from '../../common/types/storage/adapter';
+import type { Project } from '../../common/types/storage/project';
 import { emptySchema } from '../../model';
-import type { SchemaFile } from '../../model';
 import { MemoryStorage } from '../adapters/memory/memory-storage';
-import type { StorageAdapter } from '../adapter';
 import { StorageError } from '../errors';
 import { ScriptedStorage } from '../testing/scripted-storage';
 import { unwrap } from '../testing/results';
@@ -16,7 +17,6 @@ import {
   renameSchema,
   saveSchema,
 } from './index';
-import type { Project } from './index';
 
 const ROOT = '/projects';
 const T0 = '2026-01-01T00:00:00.000Z';

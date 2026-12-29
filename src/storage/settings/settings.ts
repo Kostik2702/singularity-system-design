@@ -1,36 +1,18 @@
-import type { StorageAdapter } from '../adapter';
+import type { StorageAdapter } from '../../common/types/storage/adapter';
+import type {
+  Settings,
+  ValueSettingsKey,
+  ScalarSettingsKey,
+  KnownSettingsKey,
+  SettingsLoadNote,
+  SettingsWarning,
+  SettingsReadState,
+} from '../../common/types/storage/settings';
 import { StorageError } from '../errors';
 
 const LANGUAGE_VALUES = ['en', 'ru', 'uk'] as const;
 const THEME_VALUES = ['dark', 'light', 'system'] as const;
 const SETTINGS_FORMAT_VERSION = 1;
-
-export type Language = (typeof LANGUAGE_VALUES)[number];
-export type Theme = (typeof THEME_VALUES)[number];
-
-/** Known keys plus whatever unknown keys the file carried (they survive load -> save). */
-export interface Settings {
-  formatVersion: typeof SETTINGS_FORMAT_VERSION;
-  /** null = the system language. */
-  language: Language | null;
-  theme: Theme;
-  autosave: boolean;
-  /** null = the platform default path (resolved by the caller). */
-  projectsRoot: string | null;
-  /** Project folder -> absolute path of the export folder chosen for it. Absent until a folder is chosen. */
-  exportFolders?: Record<string, string>;
-  [unknownKey: string]: unknown;
-}
-
-export type SettingsWarningCode =
-  'unreadable' | 'invalid_json' | 'invalid_shape' | 'newer_version' | 'invalid_value';
-
-export interface SettingsWarning {
-  code: SettingsWarningCode;
-  /** The settings key for `invalid_value`. */
-  path?: string;
-  message: string;
-}
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   formatVersion: SETTINGS_FORMAT_VERSION,
@@ -50,13 +32,11 @@ const KNOWN_KEYS = [
   'exportFolders',
 ] as const;
 
-type KnownKey = (typeof KNOWN_KEYS)[number];
-type ValueKey = Exclude<KnownKey, 'formatVersion'>;
-type ScalarKey = Exclude<ValueKey, 'exportFolders'>;
+export type { LANGUAGE_VALUES, THEME_VALUES, SETTINGS_FORMAT_VERSION, KNOWN_KEYS };
 
-const VALUE_KEYS = KNOWN_KEYS.filter((key): key is ValueKey => key !== 'formatVersion');
+const VALUE_KEYS = KNOWN_KEYS.filter((key): key is ValueSettingsKey => key !== 'formatVersion');
 // `exportFolders` is optional and judged entry by entry, the rest fall back to their default as a whole.
-const SCALAR_KEYS = VALUE_KEYS.filter((key): key is ScalarKey => key !== 'exportFolders');
+const SCALAR_KEYS = VALUE_KEYS.filter((key): key is ScalarSettingsKey => key !== 'exportFolders');
 
 function isStringMap(value: unknown): boolean {
   return (
@@ -67,7 +47,7 @@ function isStringMap(value: unknown): boolean {
   );
 }
 
-const validators: Record<ValueKey, (value: unknown) => boolean> = {
+const validators: Record<ValueSettingsKey, (value: unknown) => boolean> = {
   language: (value) => value === null || (LANGUAGE_VALUES as readonly unknown[]).includes(value),
   theme: (value) => (THEME_VALUES as readonly unknown[]).includes(value),
   autosave: (value) => typeof value === 'boolean',
@@ -75,34 +55,21 @@ const validators: Record<ValueKey, (value: unknown) => boolean> = {
   exportFolders: isStringMap,
 };
 
-function isKnownKey(key: string): key is KnownKey {
+function isKnownKey(key: string): key is KnownSettingsKey {
   return (KNOWN_KEYS as readonly string[]).includes(key);
 }
 
-/**
- * What this build could not use from the file. It is kept outside the settings object, per adapter and
- * path, so it survives every `{ ...settings, ...patch }` copy the callers make and never shows up as a key
- * (a Symbol-keyed field was tried first: it copies fine, but test matchers compare own symbols, so the
- * plain settings object would differ from the defaults). The latest `loadSettings` of a path replaces it.
- * `owned` holds the keys the user has taken over; a key never goes back once owned.
- */
-interface LoadNote {
-  /** Known key -> value found in the file (`raw`) and the stand-in used in memory (`subst`). */
-  held: Record<string, { raw: unknown; subst: unknown }>;
-  /** `exportFolders` entries that were not strings; they stay in the file until the user sets that folder. */
-  badFolders: Record<string, unknown>;
-  /** The file could not be read at load; the next save looks at it again. */
-  failed: boolean;
-  owned: Set<string>;
-}
+const notes = new WeakMap<StorageAdapter, Map<string, SettingsLoadNote>>();
 
-const notes = new WeakMap<StorageAdapter, Map<string, LoadNote>>();
-
-function noteFor(adapter: StorageAdapter, path: string): LoadNote | undefined {
+function noteFor(adapter: StorageAdapter, path: string): SettingsLoadNote | undefined {
   return notes.get(adapter)?.get(path);
 }
 
-function rememberNote(adapter: StorageAdapter, path: string, note: LoadNote | undefined): void {
+function rememberNote(
+  adapter: StorageAdapter,
+  path: string,
+  note: SettingsLoadNote | undefined,
+): void {
   let byPath = notes.get(adapter);
 
   if (note === undefined) {
@@ -119,7 +86,7 @@ function rememberNote(adapter: StorageAdapter, path: string, note: LoadNote | un
   byPath.set(path, note);
 }
 
-function newNote(failed = false): LoadNote {
+function newNote(failed = false): SettingsLoadNote {
   return { held: {}, badFolders: {}, failed, owned: new Set() };
 }
 
@@ -134,18 +101,10 @@ function defaults(warnings: SettingsWarning[] = []): {
   return { settings: { ...DEFAULT_SETTINGS }, warnings };
 }
 
-type ReadState = {
-  settings: Settings;
-  warnings: SettingsWarning[];
-  /** ok: the file was understood (maybe per key); missing: not_found; unreadable: any other read error; broken: not usable content. */
-  status: 'ok' | 'missing' | 'unreadable' | 'broken';
-  note?: LoadNote;
-};
-
 /** Per-key check of the known keys: a bad value is replaced by the default and parked in `note` until the user sets it. */
 function validateKnownKeys(
   record: Record<string, unknown>,
-  note: LoadNote,
+  note: SettingsLoadNote,
   invalid: (key: string) => void,
 ): Record<string, unknown> {
   const known: Record<string, unknown> = { formatVersion: SETTINGS_FORMAT_VERSION };
@@ -192,7 +151,10 @@ function validateKnownKeys(
  * A map is judged entry by entry: the good ones act (returned), the others wait in the note. Anything that is not
  * a map waits as a whole.
  */
-function splitExportFolders(value: unknown, note: LoadNote): Record<string, unknown> | undefined {
+function splitExportFolders(
+  value: unknown,
+  note: SettingsLoadNote,
+): Record<string, unknown> | undefined {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     note.held['exportFolders'] = { raw: value, subst: undefined };
 
@@ -207,7 +169,7 @@ function splitExportFolders(value: unknown, note: LoadNote): Record<string, unkn
   return good.length > 0 ? Object.fromEntries(good) : undefined;
 }
 
-async function readState(adapter: StorageAdapter, path: string): Promise<ReadState> {
+async function readState(adapter: StorageAdapter, path: string): Promise<SettingsReadState> {
   let text: string;
 
   try {
@@ -303,7 +265,7 @@ export async function loadSettings(
 }
 
 /** Puts back, into what is about to be written, the file values this build did not use and the user has not replaced. */
-function overlay(settings: Settings, note: LoadNote): Settings {
+function overlay(settings: Settings, note: SettingsLoadNote): Settings {
   const out: Settings = { ...settings };
 
   for (const [key, { raw, subst }] of Object.entries(note.held)) {
@@ -340,7 +302,7 @@ async function mergeWithFile(
   adapter: StorageAdapter,
   path: string,
   settings: Settings,
-  note: LoadNote,
+  note: SettingsLoadNote,
 ): Promise<Settings> {
   const fresh = await readState(adapter, path);
 

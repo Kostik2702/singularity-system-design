@@ -1,7 +1,10 @@
 import { z } from 'zod';
+import type {
+  MessageDirection,
+  WebSocketContract,
+} from '../../../common/types/model/contracts/contract';
+import type { ContractFormDef } from '../../../common/types/model/contracts/contract-form';
 import { partAddresses, partStep } from '../part-step';
-import type { MessageDirection, WebSocketContract } from '../types';
-import type { ContractFormDef } from './def';
 import { CodeItemSchema, commonShape, WsMessageSchema, WsReplySchema } from './parts';
 import { blocksWarnings, errorCodes, mergeArrows, missingOf, nonBlank, tag } from './shared';
 

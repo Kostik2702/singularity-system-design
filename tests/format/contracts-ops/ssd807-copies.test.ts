@@ -2,18 +2,18 @@
 // Ожидания взяты из сценариев тикета, не из кода.
 import { produce } from 'immer';
 import { describe, expect, it } from 'vitest';
-import { createEditorStore } from '../../../src/editor/core/store';
+import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
+import type { SchemaGraph } from '../../../src/common/types/model/contracts/selection';
+import type { SchemaFile } from '../../../src/common/types/model/schema/schema';
 import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
+import { createEditorStore } from '../../../src/editor/core/store';
 import { blankSchema } from '../../../src/model/fixtures';
 import {
   duplicateContract,
   emptyContractsFile,
   queueMessages,
   removeContract,
-  type ContractsFile,
-  type SchemaGraph,
 } from '../../../src/model/contracts';
-import type { SchemaFile } from '../../../src/model';
 import { serializeContracts, serializeSchema } from '../../../src/storage/serialization';
 
 type Raw = Record<string, unknown>;

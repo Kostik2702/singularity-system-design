@@ -3,7 +3,7 @@
 // deleted between the two reads of project.json of one operation. Scenarios S-52 ... S-55, S-57, S-58 of the ticket on
 // every storage.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { StorageEntry } from '../../../src/storage/adapter';
+import type { StorageEntry } from '../../../src/common/types/storage/adapter';
 import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
 import { createTauriStorage } from '../../../src/storage/adapters/tauri';
 import { fake } from '../../../src/storage/adapters/tauri/fake-plugin-fs';

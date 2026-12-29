@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { deriveStatus, type PersistenceStatus } from './status';
+import type { PersistenceStatus } from '../../common/types/editor/persistence-status';
+import { deriveStatus } from './status';
 
 describe('deriveStatus', () => {
   const cases: [boolean, boolean, boolean, PersistenceStatus][] = [

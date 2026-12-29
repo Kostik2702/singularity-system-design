@@ -1,6 +1,7 @@
+import type { PathAnchor } from '../common/types/canvas/edge-path';
+import type { Point } from '../common/types/canvas/point';
 import { samePoints } from '../model';
-import { orthogonalPath, polylineLength, type PathAnchor } from './edge-path';
-import type { Point } from './point';
+import { orthogonalPath, polylineLength } from './edge-path';
 import { clampPoint, limitedMoves } from './sheet-limit';
 import { SNAP_STEP, WAYPOINT_LARGE_STEP, snapToGrid } from './metrics';
 import { smoothStepCorners } from './xyflow-adapter';

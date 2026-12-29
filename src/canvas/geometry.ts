@@ -1,5 +1,9 @@
 import { Position, type NodeHandle } from '@xyflow/react';
-import { edgeWaypoints, nodePosition, type SchemaFile } from '../model';
+import type { PathAnchor } from '../common/types/canvas/edge-path';
+import type { SheetBounds, SelfLoopGeometry } from '../common/types/canvas/geometry';
+import type { Point } from '../common/types/canvas/point';
+import type { SchemaFile } from '../common/types/model/schema/schema';
+import { edgeWaypoints, nodePosition } from '../model';
 import {
   HANDLE_SIZE,
   NODE_HEIGHT,
@@ -8,23 +12,14 @@ import {
   SELF_LOOP_REACH,
   snapToGrid,
 } from './metrics';
-import { orthogonalPath, type PathAnchor } from './edge-path';
+import { orthogonalPath } from './edge-path';
 import { nodeHeight } from './node-look';
-import type { Point } from './point';
-
-export type { Point };
 
 const ORIGIN: Point = { x: 0, y: 0 };
 
 /** Where the editor says the node is; a node without a layout entry sits at the origin. */
 export function layoutPosition(schema: SchemaFile, id: string): Point {
   return nodePosition(schema, id) ?? ORIGIN;
-}
-
-/** The size of the part of the sheet a picture has to hold, in px of the sheet at 100%. */
-export interface SheetBounds {
-  width: number;
-  height: number;
 }
 
 /**
@@ -159,13 +154,6 @@ export function nearestSides(from: Point, to: Point): { source: Position; target
   return dy >= 0
     ? { source: Position.Bottom, target: Position.Top }
     : { source: Position.Top, target: Position.Bottom };
-}
-
-/** The line of an edge from a node to itself, and the middle of its upper stretch, where the name goes. */
-export interface SelfLoopGeometry {
-  path: string;
-  labelX: number;
-  labelY: number;
 }
 
 /**

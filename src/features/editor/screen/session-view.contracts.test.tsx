@@ -2,10 +2,12 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event';
 import { useEffect } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CanvasProps } from '../../../canvas';
-import { EditorProvider, useEditor, type EditorStore } from '../../../editor';
+import type { CanvasProps } from '../../../common/types/canvas/canvas';
+import type { EditorStore } from '../../../common/types/editor/store';
+import type { ContractsFile } from '../../../common/types/model/contracts/contracts-file';
+import type { Project } from '../../../common/types/storage/project';
+import { EditorProvider, useEditor } from '../../../editor';
 import { initI18n } from '../../../i18n';
-import type { ContractsFile } from '../../../model/contracts';
 import { blankSchema } from '../../../model/fixtures';
 import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
 import { serializeContracts } from '../../../storage/serialization';
@@ -14,7 +16,6 @@ import {
   createProject,
   createSchema,
   saveSchema,
-  type Project,
 } from '../../../storage/projects';
 import { unwrap } from '../../../storage/testing/results';
 import { ScriptedStorage } from '../../../storage/testing/scripted-storage';

@@ -1,4 +1,4 @@
-import type { SliceEdge } from './slice';
+import type { SliceEdge } from '../../common/types/features/contracts/slice';
 
 /** Роли концов связи по её типу (FR-11): ключи `role.*` пространства `contracts`. */
 const ROLES: Readonly<Record<string, readonly [string, string]>> = {

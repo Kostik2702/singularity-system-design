@@ -2,10 +2,8 @@
 // the one chosen instead of it, W and V are the others. Expectations come from the ticket, never from the code.
 import { vi, expect } from 'vitest';
 import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
-import {
-  createProjectSession,
-  type ProjectSessionState,
-} from '../../../src/features/editor/screen/project-session';
+import type { ProjectSessionState } from '../../../src/common/types/features/editor/project-session';
+import { createProjectSession } from '../../../src/features/editor/screen/project-session';
 import { createSchema, openProject } from '../../../src/storage/projects';
 import { DIR, TempDisk, X, Y, arrive, calm, folder, ok, putProject } from '../reopen/support';
 

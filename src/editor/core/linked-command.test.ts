@@ -1,12 +1,13 @@
 import type { Patch } from 'immer';
 import { describe, expect, it } from 'vitest';
-import { blankSchema } from '../../model/fixtures';
-import type { SchemaFile } from '../../model';
-import { ModelError } from '../../model/ops';
-import type { ContractsFile } from '../../model/contracts';
-import { mergePolicy } from './commands';
+import type { EditorStore } from '../../common/types/editor/store';
+import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '../../common/types/model/schema/schema';
 import type { EditorCommand } from '../../common/types/editor/editor-command';
-import { createEditorStore, scopeIn, scopeOf, type EditorStore } from './store';
+import { blankSchema } from '../../model/fixtures';
+import { ModelError } from '../../model/ops';
+import { mergePolicy } from './commands';
+import { createEditorStore, scopeIn, scopeOf } from './store';
 import {
   clock,
   contractsDoc,

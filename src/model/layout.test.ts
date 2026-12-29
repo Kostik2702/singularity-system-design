@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import type { SchemaFile } from '../common/types/model/schema/schema';
 import { edgeLayout, edgeWaypoints, nodePosition, samePoints } from './layout';
-import type { SchemaFile } from './schema/format';
 
 function schemaWith(layout: Record<string, unknown>): Pick<SchemaFile, 'layout'> {
   return { layout: { nodes: {}, edges: {}, ...layout } as SchemaFile['layout'] };

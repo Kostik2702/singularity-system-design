@@ -1,6 +1,7 @@
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { UnsavedWork } from '../../../common/types/features/app-context/app-context';
 import { useEditor } from '../../../editor';
 import { initI18n } from '../../../i18n';
 import { blankSchema } from '../../../model/fixtures';
@@ -13,7 +14,7 @@ import {
   saveSchema,
 } from '../../../storage/projects';
 import { unwrap } from '../../../storage/testing/results';
-import { AppContextProvider, type UnsavedWork } from '../../app-context';
+import { AppContextProvider } from '../../app-context';
 import { fakeAppContext } from '../../app-context/test-support';
 import { EditorScreen } from './editor-screen';
 

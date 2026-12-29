@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { Contract } from '../../model';
+import type { Contract } from '../../common/types/model/contracts/contract';
 import { queueMessages } from '../../model/contracts';
 import { createContractsSliceSnapshot } from './slice';
 import { edge, newStore, node } from './test-support';

@@ -7,11 +7,28 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import type { ContractsBlock } from '../../common/types/editor/store';
+import type { ContractRowActions } from '../../common/types/features/contracts/contract-row';
+import type {
+  ContractsScreenFullProps,
+  ContractsNav,
+  ContractsLevel,
+  ContractEditBar,
+  ContractsFrameParts,
+  TrailItem,
+} from '../../common/types/features/contracts/contracts-screen';
+import type { ContractListPlaces, FocusTarget } from '../../common/types/features/contracts/focus';
+import type {
+  ContractListGroup,
+  ContractListModel,
+  ContractListRow,
+} from '../../common/types/features/contracts/rows';
+import type { ContractsPhaseKind, SliceEdge } from '../../common/types/features/contracts/slice';
+import type { Translate } from '../../common/types/features/contracts/translate';
+import type { ContractFormKey } from '../../common/types/model/contracts/contract';
+import type { ProjectError } from '../../common/types/storage/project';
 import { ProjectOpError } from '../app-context';
-import type { ContractsBlock } from '../../editor';
-import type { ProjectError } from '../../storage/projects';
 import { CONTRACTS_NS, ensureContractsNamespace, i18n } from '../../i18n';
-import type { ContractFormKey } from '../../model';
 import { edgeArrow, getEdgeType } from '../../model/registry';
 import { Button } from '../../ui/components/button';
 import { Icon } from '../../ui/components/icon';
@@ -28,55 +45,31 @@ import {
   listPlaces,
   placeAmong,
   returnToList,
-  type ListPlaces,
-  type Target,
 } from './focus';
 import { useHeldEnterGuard } from './held-enter';
-import { rowTitle, type RowActions } from './contract-row';
+import { rowTitle } from './contract-row';
 import { ContractList } from './contract-list';
 import { PickDialog } from './pick-dialog';
 import { LoadingPlaceholder } from './loading-placeholder';
 import { rolesOf } from './roles';
-import {
-  buildDetailModel,
-  buildListModel,
-  filterModel,
-  hasOwnId,
-  isAddressable,
-  type ListGroup,
-  type ListModel,
-  type ListRow,
-} from './rows';
+import { buildDetailModel, buildListModel, filterModel, hasOwnId, isAddressable } from './rows';
 import { SidesHeader } from './sides-header';
-import {
-  selectionKey,
-  useBlock,
-  useContractsSlice,
-  usePhaseKind,
-  useSchemaName,
-  type PhaseKind,
-  type SliceEdge,
-} from './slice';
+import { selectionKey, useBlock, useContractsSlice, usePhaseKind, useSchemaName } from './slice';
 import { StatusLine, useLostFocus, useStandingAction, useStepsHeard } from './status-line';
-import type { ContractsFrameParts, ContractsScreenProps, TrailItem } from './types';
 import { useAnnouncer } from './use-announcer';
 import { useEditActions } from './use-edit-actions';
-import { useT, type T } from './use-t';
+import { useT } from './use-t';
 
-type Level = 'list' | 'detail';
-interface Nav {
-  key: string;
-  level: Level;
-  rowKey: string | null;
-  /** Деталь открыта в режиме правки (FR-22). */
-  editing: boolean;
-}
 /** Список под набранным фильтром; один и для отрисовки, и для выбора строки после удаления. */
-const filtered = (model: ListModel, filter: string | null, untitled: string): ListModel =>
+const filtered = (
+  model: ContractListModel,
+  filter: string | null,
+  untitled: string,
+): ContractListModel =>
   filter !== null && filter.trim() !== '' ? filterModel(model, filter, untitled) : model;
 
 /** Куда встаёт фокус, когда вид открылся. */
-function initialFocus(phase: PhaseKind): Target {
+function initialFocus(phase: ContractsPhaseKind): FocusTarget {
   if (phase === 'ready') {
     return { k: 'first' };
   }
@@ -89,7 +82,7 @@ function initialFocus(phase: PhaseKind): Target {
 }
 
 /** Ключ строки на той связи, как у `rowKeyOf`: повтор id различается местом. */
-function rowKeyOnEdge(row: ListRow, edgeId: string): string {
+function rowKeyOnEdge(row: ContractListRow, edgeId: string): string {
   if (edgeId === row.edgeId) {
     return row.key;
   }
@@ -131,17 +124,8 @@ function useNamespace(): boolean {
   return ready;
 }
 
-type ScreenProps = ContractsScreenProps & {
-  /** True while the history must not move: "Undo" of an announcement does nothing then. */
-  historyHeld?(): boolean;
-  /** A step of the history the reader is to hear about (FR-5); a new `id` is a new step. */
-  step?: { id: number; text: string } | null;
-  /** "Undo" of an announcement ran a step on these edges; the answer comes back as `step`. */
-  onStep?(kind: 'undo' | 'redo', edgeIds: readonly string[]): void;
-};
-
 /** Вид контрактов (7.6): ленивая точка входа; строки читаются после загрузки пространства `contracts`. */
-export function ContractsScreen(props: ScreenProps): ReactElement {
+export function ContractsScreen(props: ContractsScreenFullProps): ReactElement {
   const ready = useNamespace();
 
   useHeldEnterGuard();
@@ -184,7 +168,7 @@ function LoadedScreen({
   historyHeld,
   step: said,
   onStep,
-}: ScreenProps): ReactNode {
+}: ContractsScreenFullProps): ReactNode {
   const t = useT();
   const slice = useContractsSlice(store, selection);
   const phase = usePhaseKind(store);
@@ -204,8 +188,13 @@ function LoadedScreen({
 
   const selKey = selectionKey(selection);
   const typed = filterState.key === selKey ? filterState.text : '';
-  const [nav, setNav] = useState<Nav>({ key: selKey, level: 'list', rowKey: null, editing: false });
-  const current: Nav =
+  const [nav, setNav] = useState<ContractsNav>({
+    key: selKey,
+    level: 'list',
+    rowKey: null,
+    editing: false,
+  });
+  const current: ContractsNav =
     nav.key === selKey ? nav : { key: selKey, level: 'list', rowKey: null, editing: false };
   // Список строится на уровне списка, на детали - только открытая строка и порядок ключей: набор в поле большого
   // контракта не описывает заново сотни соседей (NFR-06).
@@ -219,7 +208,7 @@ function LoadedScreen({
   const kind = listing?.kind ?? detail?.kind;
   const total = listing?.rows.length ?? detail?.keys.length ?? 0;
   const row = detail?.row;
-  const level: Level = row === undefined ? 'list' : 'detail';
+  const level: ContractsLevel = row === undefined ? 'list' : 'detail';
   const vanished =
     current.level === 'detail' && phase === 'ready' && detail !== null && row === undefined;
   const [deletedCount, setDeletedCount] = useState(0);
@@ -243,8 +232,8 @@ function LoadedScreen({
     retryFrom !== null && phase !== 'ready' && !(phase === 'blocked' && block !== retryFrom.block);
 
   const rootRef = useRef<HTMLDivElement>(null);
-  const [focusReq, requestFocus] = useState<Target>(initialFocus(phase));
-  const focusNow = (target: Target) => {
+  const [focusReq, requestFocus] = useState<FocusTarget>(initialFocus(phase));
+  const focusNow = (target: FocusTarget) => {
     const root = rootRef.current;
     const el = root === null ? null : findTarget(root, target);
 
@@ -253,13 +242,13 @@ function LoadedScreen({
   };
 
   // FR-24: где стоял список выборки перед уходом в деталь
-  const placesRef = useRef<(ListPlaces & { key: string }) | null>(null);
+  const placesRef = useRef<(ContractListPlaces & { key: string }) | null>(null);
   const skipList = useRef(false);
   const handledBlock = useRef<ContractsBlock | null>(null);
   const prevPhase = useRef(phase);
 
   // FR-3: любой вход в правку просит первое обязательное поле, чтение - заголовок
-  const open = (next: Nav, from?: string) => {
+  const open = (next: ContractsNav, from?: string) => {
     // переходы внутри детали место списка не меняют
     if (level === 'list' && rootRef.current !== null) {
       placesRef.current = { key: selKey, ...listPlaces(rootRef.current, from) };
@@ -272,7 +261,7 @@ function LoadedScreen({
 
   const toList = () => {
     edit.clearJoined();
-    const target: Target = row === undefined ? { k: 'first' } : { k: 'row', key: row.key };
+    const target: FocusTarget = row === undefined ? { k: 'first' } : { k: 'row', key: row.key };
 
     requestFocus({ ...target, returns: true });
     setNav({ key: selKey, level: 'list', rowKey: null, editing: false });
@@ -414,9 +403,9 @@ function LoadedScreen({
   useEffect(() => requested(), [focusReq]);
 
   const first = slice.edges[0];
-  const rowEdge = (r: ListRow) => slice.edges.find((e) => e.id === r.edgeId) ?? first;
+  const rowEdge = (r: ContractListRow) => slice.edges.find((e) => e.id === r.edgeId) ?? first;
 
-  const openRow = (r: ListRow) =>
+  const openRow = (r: ContractListRow) =>
     open({ key: selKey, level: 'detail', rowKey: r.key, editing: false }, r.key);
   const openEdge = (edgeId: string) => onSelectionChange({ kind: 'edge', edgeId });
 
@@ -458,7 +447,7 @@ function LoadedScreen({
     }
   };
 
-  const removeRow = (r: ListRow) => {
+  const removeRow = (r: ContractListRow) => {
     if (!isAddressable(r)) {
       return;
     }
@@ -486,7 +475,7 @@ function LoadedScreen({
   };
 
   // Одно правило для списка и детали (SSD-800, SSD-808): место, а не ключ соседа, - у повтора id ключ меняется.
-  const removeAt = (r: ListRow, all: ListModel): boolean => {
+  const removeAt = (r: ContractListRow, all: ContractListModel): boolean => {
     // `typed`, а не `filter`: при одной строке фильтр не действует, но и место тогда одно
     const at = placeAmong(all.rows, filtered(all, typed, t('untitled')).rows, r.key);
     const removed = edit.remove(rowEdge(r)!, r.contractId);
@@ -498,7 +487,7 @@ function LoadedScreen({
     return removed;
   };
 
-  const duplicateRow = (r: ListRow) => {
+  const duplicateRow = (r: ContractListRow) => {
     const edge = rowEdge(r)!;
     const id = edit.duplicate(edge, r.contractId);
 
@@ -514,7 +503,7 @@ function LoadedScreen({
     );
   };
 
-  const moveRow = (r: ListRow, group: ListGroup, delta: -1 | 1) => {
+  const moveRow = (r: ContractListRow, group: ContractListGroup, delta: -1 | 1) => {
     const edge = rowEdge(r)!;
     const neighbour = group.rows[group.rows.indexOf(r) + delta];
 
@@ -534,7 +523,10 @@ function LoadedScreen({
     }
   };
 
-  const actionsOf = (r: ListRow, group: ListGroup): RowActions | undefined => {
+  const actionsOf = (
+    r: ContractListRow,
+    group: ContractListGroup,
+  ): ContractRowActions | undefined => {
     // Без собственного id (SSD-649, SSD-654) команды не находят запись: строка не предлагает никаких действий.
     if (!isAddressable(r)) {
       return undefined;
@@ -829,24 +821,12 @@ function LoadedScreen({
   return renderFrame(parts);
 }
 
-interface EditBar {
-  addLabel: string;
-  /** В пустом списке «Добавить» стоит в самом списке (FR-14). */
-  showAdd: boolean;
-  onAdd: () => void;
-  /** «Изменить» есть только у контракта известной формы (FR-95). */
-  editable: boolean;
-  hasRow: boolean;
-  /** Дублировать и удалить можно только контракт с id в файле (SSD-649). */
-  hasId: boolean;
-  editing: boolean;
-  onToggle: () => void;
-  onDuplicate: () => void;
-  onDelete: () => void;
-}
-
 /** Действия правки справа в ряду: на списке «Добавить», на детали - действия открытой строки. */
-function editActions(level: Level, edit: EditBar | undefined, t: T): ReactNode {
+function editActions(
+  level: ContractsLevel,
+  edit: ContractEditBar | undefined,
+  t: Translate,
+): ReactNode {
   if (edit === undefined) {
     return null;
   }
@@ -897,10 +877,10 @@ function ActionRow({
   onPrev,
   onNext,
 }: {
-  level: Level;
-  t: T;
+  level: ContractsLevel;
+  t: Translate;
   readOnly: boolean;
-  edit: EditBar | undefined;
+  edit: ContractEditBar | undefined;
   position: { index: number; total: number } | null;
   onBack: () => void;
   onPrev: () => void;

@@ -5,16 +5,16 @@
 // differential against a node field of the panel, and v0.1.0 merges a gap of exactly the window), FR-83/FR-84
 // (scopeIn), 3.2.6 С-11, 7.4; own fixture, no coder test support.
 import { describe, expect, it } from 'vitest';
-import type { SchemaFile } from '../../../src/model';
-import { blankSchema } from '../../../src/model/fixtures';
-import type { ContractsFile } from '../../../src/model/contracts';
+import type { EditorStore } from '../../../src/common/types/editor/store';
+import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '../../../src/common/types/model/schema/schema';
 import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
+import { blankSchema } from '../../../src/model/fixtures';
 import {
   HISTORY_LIMIT,
   MERGE_WINDOW_MS,
   createEditorStore,
   scopeIn,
-  type EditorStore,
 } from '../../../src/editor/core/store';
 import { serializeContracts } from '../../../src/storage/serialization';
 

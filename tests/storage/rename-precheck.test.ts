@@ -5,6 +5,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { Project } from '../../src/common/types/storage/project';
 import {
   createProject,
   createSchema,
@@ -12,7 +13,6 @@ import {
   openProject,
   renameSchema,
 } from '../../src/storage/projects';
-import type { Project } from '../../src/storage/projects';
 import { unwrap } from '../../src/storage/testing/results';
 import { ScriptedStorage } from '../../src/storage/testing/scripted-storage';
 import { CLOCK_1, CLOCK_2, ISO_2, createDiskBackend, json, type Backend } from './support';

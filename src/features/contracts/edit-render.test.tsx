@@ -1,8 +1,10 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EditorStore } from '../../editor';
-import type { Contract, ContractSelection, ContractsFile } from '../../model';
+import type { EditorStore } from '../../common/types/editor/store';
+import type { Contract } from '../../common/types/model/contracts/contract';
+import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import type { ContractSelection } from '../../common/types/model/contracts/selection';
 import { edge, http, mount, newStore, node, rowButton } from './test-support';
 
 /** Счётчики отрисовок тяжёлых частей формы: по ним видно, сколько формы нажатие перерисовывает (NFR-06). */

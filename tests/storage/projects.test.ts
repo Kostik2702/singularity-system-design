@@ -1,8 +1,9 @@
 // @vitest-environment node
 // Сценарии проектов (docs/test-plan.md §5 «Хранение и проекты», п.2–5), каждый на хранилище в памяти и на
 // временной папке диска. Ожидания написаны руками по docs/concept-and-poc-plan.md §6 и контракту
-// src/storage/projects/types.ts; содержимое файлов читается напрямую и разбирается JSON.parse.
+// src/common/types/storage/project.ts; содержимое файлов читается напрямую и разбирается JSON.parse.
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
+import type { Project, ProjectListing } from '../../src/common/types/storage/project';
 import {
   createProject,
   createSchema,
@@ -13,7 +14,6 @@ import {
   renameSchema,
   saveSchema,
 } from '../../src/storage/projects';
-import type { Project, ProjectListing } from '../../src/storage/projects';
 import { unwrap } from '../../src/storage/testing/results';
 import {
   BACKENDS,

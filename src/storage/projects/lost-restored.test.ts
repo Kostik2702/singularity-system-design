@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '../../common/types/model/schema/schema';
+import type { ContractsBase } from '../../common/types/storage/contracts';
+import type { Project } from '../../common/types/storage/project';
 import { emptySchema } from '../../model';
-import type { ContractsFile, SchemaFile } from '../../model';
 import { MemoryStorage } from '../adapters/memory/memory-storage';
 import { serializeContracts, serializeSchema } from '../serialization';
 import { unwrap } from '../testing/results';
 import { ScriptedStorage } from '../testing/scripted-storage';
-import { saveContracts, setAsideContracts, type ContractsBase } from './contracts';
+import { saveContracts, setAsideContracts } from './contracts';
 import { createProject, createSchema, deleteSchema, renameSchema, saveSchema } from './projects';
-import type { Project } from './types';
 
 const DIR = '/projects/chat-app';
 const MANIFEST = `${DIR}/project.json`;

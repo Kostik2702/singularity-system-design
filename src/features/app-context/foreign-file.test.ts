@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { KeptFile, ProjectError } from '../../common/types/storage/project';
 import { projectErrorText } from './project-error-text';
 import { i18n, initI18n, setLanguage } from '../../i18n';
 import { MemoryStorage } from '../../storage/adapters/memory/memory-storage';
@@ -10,8 +11,6 @@ import {
   deleteSchema,
   loadSchema,
   renameSchema,
-  type KeptFile,
-  type ProjectError,
 } from '../../storage/projects';
 
 async function stage() {

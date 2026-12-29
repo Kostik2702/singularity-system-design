@@ -1,9 +1,10 @@
+import type { StorageAdapter } from '../../common/types/storage/adapter';
+import type { FileOwnerKeys, SchemaOwner } from '../../common/types/storage/contracts-sweep';
+import type { Project, ProjectResult } from '../../common/types/storage/project';
 import { SCHEMA_FORMAT_VERSION } from '../../model';
-import type { StorageAdapter } from '../adapter';
 import { slugify, uniqueName } from './naming';
 import { attempt, fail, ok } from './result';
 import { SCHEMAS_DIR } from './schema-path';
-import type { Project, ProjectResult } from './types';
 
 /**
  * The part of the contracts storage that the operations on schemas and the writes of `project.json` need: the naming
@@ -201,24 +202,12 @@ function sameFileAsLive(
 }
 
 /**
- * What a file says about its owner: `id` and `schemaId` of the top level of its JSON; `''` for one that is no string.
- * `newer`: its `formatVersion` is one this build does not support yet.
- */
-interface OwnerKeys {
-  readonly id: string;
-  readonly schemaId: string;
-  readonly newer: boolean;
-  /** `name`, of a file of a schema only (it has `nodes`): that of `project.json` is no name of a schema. */
-  readonly name: string;
-}
-
-/**
  * Whose a file is, by the keys of the top level of its JSON, whatever else it holds (a newer `formatVersion`,
  * broken `edges`, a BOM). A schema file names its owner in `id`, a contracts file in `schemaId`. Both are `''` when
  * the file does not say (not JSON, not an object; no schema has an empty id). Plain `JSON.parse`: the parsers of the
  * two formats refuse files whose owner is plain to see, and that of the contracts file is not part of the first load.
  */
-export function keysOf(bytes: Uint8Array): OwnerKeys {
+export function keysOf(bytes: Uint8Array): FileOwnerKeys {
   const text = (value: unknown): string => (typeof value === 'string' ? value : '');
 
   try {
@@ -237,7 +226,7 @@ export function keysOf(bytes: Uint8Array): OwnerKeys {
 }
 
 /** `keysOf` the file at `path`; `null` when it cannot be read (a file that is gone too). */
-async function ownerKeysIn(adapter: StorageAdapter, path: string): Promise<OwnerKeys | null> {
+async function ownerKeysIn(adapter: StorageAdapter, path: string): Promise<FileOwnerKeys | null> {
   try {
     return keysOf(await adapter.readBytes(path));
   } catch {
@@ -265,14 +254,6 @@ export function otherFileIn(
 
   return id === '' && namesOwner(contractsOf) ? { id: '', name: '' } : null;
 }
-
-/**
- * Whose the schema file is, asked by a write of the schema `schemaId` before it takes or touches the file: there is
- * none (`absent`), the id inside is this one (`own`, or `newer` when the file is of a newer format), it is that of
- * another schema (`foreign`, whether the project knows it or not), or the file does not say (`unknown`).
- */
-export type SchemaOwner =
-  { kind: 'absent' | 'own' | 'newer' | 'unknown' } | { kind: 'foreign'; id: string };
 
 /** `SchemaOwner` of the bytes of a schema file that was read already. */
 export function schemaOwnerOf(bytes: Uint8Array, schemaId: string): SchemaOwner {
@@ -527,13 +508,14 @@ export async function freeFileFor(
  * fits decides.
  */
 function staysAfterDeletion(
-  file: OwnerKeys | null,
+  file: FileOwnerKeys | null,
   key: 'id' | 'schemaId',
-  other: OwnerKeys | null,
+  other: FileOwnerKeys | null,
   liveIds: ReadonlySet<string>,
   deletedId: string,
 ): boolean {
-  const isLive = (keys: OwnerKeys): boolean => liveIds.has(keys.id) || liveIds.has(keys.schemaId);
+  const isLive = (keys: FileOwnerKeys): boolean =>
+    liveIds.has(keys.id) || liveIds.has(keys.schemaId);
   // The id of the deleted schema tells the owner even with U+FFFD in it.
   const isKnown = (key: string): boolean => key === deletedId || namesOwner(key);
 

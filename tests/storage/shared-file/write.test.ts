@@ -2,7 +2,7 @@
 // SSD-796 (tester): writes of a project that was opened with entries left out: S-7, S-8, S-10 ... S-13, S-17, S-18 of
 // the ticket. What a call answers, what lies on the disk after it, and which files it must not touch.
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ContractsBase } from '../../../src/storage/projects';
+import type { ContractsBase } from '../../../src/common/types/storage/contracts';
 import { T9, contractsOf, markOf, ok, text } from '../stale-project/support';
 import type { Seed, Window, World } from '../stale-project/support';
 import {

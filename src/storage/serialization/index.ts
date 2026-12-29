@@ -5,4 +5,3 @@ export {
   serializeProject,
   serializeSchema,
 } from './serialize';
-export type { FormatError, FormatErrorCode, FormatResult } from './types';

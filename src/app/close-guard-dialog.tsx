@@ -1,10 +1,10 @@
 import type { TFunction } from 'i18next';
 import { useSyncExternalStore } from 'react';
+import type { CloseGuard, CloseQuestion } from '../common/types/app/close-guard';
 import { errorReason } from '../features/app-context';
 import { useTranslation } from '../i18n';
 import { Button } from '../ui/components/button';
 import { Dialog } from '../ui/components/dialog';
-import type { CloseGuard, CloseQuestion } from './close-guard';
 
 /** The text of the window, by the question that is open. */
 function closingDescription(t: TFunction, kind: CloseQuestion | undefined): string {

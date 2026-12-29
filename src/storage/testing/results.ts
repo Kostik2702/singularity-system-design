@@ -1,6 +1,6 @@
+import type { StorageErrorCode } from '../../common/types/storage/errors';
+import type { ProjectResult } from '../../common/types/storage/project';
 import { StorageError } from '../errors';
-import type { StorageErrorCode } from '../errors';
-import type { ProjectResult } from '../projects';
 
 /** The value of an `ok` result; anything else fails the test with the error in the message. */
 export function unwrap<T>(result: ProjectResult<T>): T {

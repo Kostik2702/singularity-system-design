@@ -1,12 +1,15 @@
 import { render, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { vi } from 'vitest';
-import { createEditorStore, type ContractsBlock, type EditorStore } from '../../editor';
+import type { ContractsBlock, EditorStore } from '../../common/types/editor/store';
+import type { ContractsFrameParts } from '../../common/types/features/contracts/contracts-screen';
+import type { Contract } from '../../common/types/model/contracts/contract';
+import type { ContractSelection } from '../../common/types/model/contracts/selection';
+import type { SchemaEdge, SchemaNode } from '../../common/types/model/schema/schema';
+import { createEditorStore } from '../../editor';
 import { initI18n } from '../../i18n';
-import type { ContractSelection, SchemaEdge, SchemaNode, Contract } from '../../model';
 import { emptyContractsFile } from '../../model';
 import { ContractsScreen } from './contracts-screen';
-import type { ContractsFrameParts } from './types';
 
 export const node = (id: string, type: string, name = id): SchemaNode => ({ id, type, name });
 export const edge = (id: string, type: string, from: string, to: string): SchemaEdge => ({

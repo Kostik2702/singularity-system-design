@@ -7,13 +7,13 @@ import { promises as fs, mkdtempSync, rmSync, statSync, writeFileSync } from 'no
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import type { Project } from '../../../src/common/types/storage/project';
 import {
   createProject,
   createSchema,
   deleteSchema,
   openProject,
 } from '../../../src/storage/projects';
-import type { Project } from '../../../src/storage/projects';
 import { NodeFsAdapter } from '../node-fs-adapter';
 import { mustFold } from './fs-folds';
 import { GONE_CONTRACTS } from './held-by-name';

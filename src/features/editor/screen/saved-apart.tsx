@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { isOverlayOpen } from '../../../canvas';
+import type { EditorSession } from '../../../common/types/features/editor/editor-session';
+import type { SavedApartSchema } from '../../../common/types/features/editor/saved-apart';
+import type { Project } from '../../../common/types/storage/project';
 import { useTranslation } from '../../../i18n';
-import type { Project } from '../../../storage/projects';
 import { Button } from '../../../ui/components/button';
 import { Dialog } from '../../../ui/components/dialog';
 import { useAppContext } from '../../app-context';
 import { DeleteSchemaDialog, focusRow, neighbours, screenOf } from '../left-panel';
 import { pointerIdle } from './project-session';
-import type { EditorSession } from './use-editor-session';
 
 /** How often a waiting window looks whether its way is clear: it comes within 500 ms (NFR-3). */
 const LOOK_MS = 50;
@@ -35,13 +36,6 @@ function hindered(model: EditorSession, id: string): boolean {
   );
 }
 
-interface Shown {
-  id: string;
-  lacks: boolean;
-  /** Where the focus was before the window. */
-  opener: HTMLElement | null;
-}
-
 /**
  * The window "Diagram saved separately" for the oldest schema of `returned`, one at a time (FR-11), and the delete
  * question that its "Delete diagram" asks (FR-18).
@@ -59,8 +53,8 @@ export function SavedApartWindow({
 }) {
   const { t } = useTranslation();
   const { storage } = useAppContext();
-  const [shown, setShown] = useState<Shown | null>(null);
-  const [asking, setAsking] = useState<(Shown & { open: boolean }) | null>(null);
+  const [shown, setShown] = useState<SavedApartSchema | null>(null);
+  const [asking, setAsking] = useState<(SavedApartSchema & { open: boolean }) | null>(null);
   const latest = useRef(model);
 
   useEffect(() => {

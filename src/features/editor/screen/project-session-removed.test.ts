@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import type { ProjectError } from '../../../common/types/storage/project';
 import '../../../editor/core/contract-commands';
 import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
-import { createProject, createSchema, type ProjectError } from '../../../storage/projects';
+import { createProject, createSchema } from '../../../storage/projects';
 import { unwrap } from '../../../storage/testing/results';
 import { ScriptedStorage } from '../../../storage/testing/scripted-storage';
 import { createProjectSession } from './project-session';

@@ -1,10 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { emptyContractsFile, type ContractsFile } from '../../model/contracts';
+import type { DocPart } from '../../common/types/editor/doc-part';
+import type {
+  PersistableState,
+  PersistableStore,
+} from '../../common/types/editor/persistable-store';
+import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import { emptyContractsFile } from '../../model/contracts';
 import { blankSchema } from '../../model/fixtures';
 import { MemoryStorage } from '../../storage/adapters/memory/memory-storage';
 import { createProject, createSchema, saveContracts } from '../../storage/projects';
 import { serializeContracts } from '../../storage/serialization';
-import type { PersistableState, PersistableStore, PersistedPart } from './persistable-store';
 import { createPersistence } from './persistence';
 
 // CT-15, criterion 3: an edit made while the sliced write of the contracts waits (the page has the thread back)
@@ -42,7 +47,7 @@ async function setup() {
   const { project, schema } = made.value;
   const cPath = '/projects/p/schemas/s.contracts.json';
 
-  const marked: PersistedPart[] = [];
+  const marked: DocPart[] = [];
   const markedAtWriteStart: number[] = [];
   const listeners = new Set<(s: PersistableState, p: PersistableState) => void>();
   let state: PersistableState = {

@@ -1,8 +1,8 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { EditorStore } from '../../editor';
-import type { ContractsFile } from '../../model';
+import type { EditorStore } from '../../common/types/editor/store';
+import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
 import { edge, http, mount, newStore, node, rowButton } from './test-support';
 
 afterEach(cleanup);

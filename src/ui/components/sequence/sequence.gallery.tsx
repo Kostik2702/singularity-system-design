@@ -1,7 +1,8 @@
-import type { GalleryDefinition } from '../../gallery/types';
+import type { GalleryDefinition } from '../../../common/types/ui/gallery';
+import type { SequenceLane, SequenceStep } from '../../../common/types/ui/sequence';
 import { Tag } from '../tag';
 import { TypeTile } from '../type-tile';
-import { Sequence, type SequenceLane, type SequenceStep } from './sequence';
+import { Sequence } from './sequence';
 
 const head = (type: 'client' | 'service' | 'database', name: string, role: string) => (
   <>

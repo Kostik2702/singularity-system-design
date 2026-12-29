@@ -7,15 +7,14 @@ import {
   useState,
   type KeyboardEvent,
 } from 'react';
+import type { ExportDialogProps } from '../../common/types/features/export/export-dialog';
+import type {
+  ExportFormat,
+  ExportScope,
+  SheetRenderer,
+} from '../../common/types/features/export/export-files';
 import { CONTRACTS_NS, useTranslation } from '../../i18n';
-import type { SchemaFile } from '../../model';
-import type { ContractsFile } from '../../model/contracts';
-import {
-  pathKey,
-  readManifestOnDisk,
-  type Project,
-  type ProjectResult,
-} from '../../storage/projects';
+import { pathKey, readManifestOnDisk } from '../../storage/projects';
 import { Button } from '../../ui/components/button';
 import { Dialog } from '../../ui/components/dialog';
 import { Icon } from '../../ui/components/icon';
@@ -23,25 +22,7 @@ import { Notice } from '../../ui/components/notice';
 import { RadioCard } from '../../ui/components/radio-card';
 import { SegmentedControl } from '../../ui/components/segmented';
 import { errorReason, failedPathText, ProjectOpError, useAppContext } from '../app-context';
-import {
-  ExportError,
-  runExport,
-  type ExportFormat,
-  type ExportScope,
-  type SheetRenderer,
-} from './export-files';
-
-export interface ExportDialogProps {
-  open: boolean;
-  onClose(): void;
-  project: Project;
-  /** The sheet as it is in the editor now, saved or not. */
-  schema: SchemaFile;
-  /** Draws a schema as a picture. Default: the real sheet drawn off screen; tests pass their own. */
-  renderer?: SheetRenderer;
-  /** Markdown: the contracts of `schema` from the session (`Session.contracts.readForExport`); see `runExport`. */
-  readContracts?: () => Promise<ProjectResult<ContractsFile | null>>;
-}
+import { ExportError, runExport } from './export-files';
 
 const SCOPES: ExportScope[] = ['currentDiagram', 'wholeProject'];
 const FORMATS: ExportFormat[] = ['markdown', 'png', 'svg'];

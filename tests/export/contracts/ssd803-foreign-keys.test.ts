@@ -3,13 +3,14 @@
 // the Markdown export. Expected rows are written by hand from FR-1…FR-6 and scenarios S-2…S-8, S-12…S-14; "as without
 // the key" is the export of the same contract with the key removed from the input.
 import { beforeAll, describe, expect, it } from 'vitest';
+import type { MarkdownLabels } from '../../../src/common/types/export/export-markdown';
+import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '../../../src/common/types/model/schema/schema';
 import { createContractsMarkdown } from '../../../src/export/contracts';
 import { RU_LABELS } from '../../../src/export/contracts/labels.fixture';
-import { exportSchemaMarkdown, type MarkdownLabels } from '../../../src/export/markdown';
+import { exportSchemaMarkdown } from '../../../src/export/markdown';
 import { runExport } from '../../../src/features/export/export-files';
 import { initI18n } from '../../../src/i18n';
-import type { SchemaFile } from '../../../src/model';
-import type { ContractsFile } from '../../../src/model/contracts';
 import { blankSchema } from '../../../src/model/fixtures';
 import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
 import {

@@ -1,11 +1,12 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import type { EditorSession } from '../../../common/types/features/editor/editor-session';
+import type { Project } from '../../../common/types/storage/project';
 import { useTranslation } from '../../../i18n';
-import { contractsFileOf, loadSchema, type Project } from '../../../storage/projects';
+import { contractsFileOf, loadSchema } from '../../../storage/projects';
 import { Button } from '../../../ui/components/button';
 import { useAppContext } from '../../app-context';
 import { WarningBar } from './frame-alerts';
 import { barStands } from './project-session';
-import type { EditorSession } from './use-editor-session';
 
 /**
  * FR-19: the links of the schema have contracts and no contracts file lies beside its file. Never rejects: a file

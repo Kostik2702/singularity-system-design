@@ -1,13 +1,8 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Project } from '../../../common/types/storage/project';
 import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
-import {
-  createProject,
-  createSchema,
-  loadSchema,
-  openProject,
-  type Project,
-} from '../../../storage/projects';
+import { createProject, createSchema, loadSchema, openProject } from '../../../storage/projects';
 import { ScriptedStorage } from '../../../storage/testing/scripted-storage';
 import { drainInAct } from '../../app-context/test-support';
 import { ProjectOpError } from './errors';

@@ -1,12 +1,10 @@
-import {
-  byStatus,
-  isErrorResponse,
-  isFilledError,
-  isFilledResponse,
-} from '../../model/contracts/forms';
+import type {
+  MarkdownBlocks,
+  MarkdownPartsContext,
+} from '../../common/types/export/contracts-parts';
 import type {
   AsyncContract,
-  CodeItem,
+  ContractErrorEntry,
   Contract,
   ContractField,
   DataContract,
@@ -18,29 +16,29 @@ import type {
   MessageDirection,
   WebSocketContract,
   WsMessage,
-} from '../../model/contracts';
-import type { ContractsMarkdownLabels } from './labels';
+} from '../../common/types/model/contracts/contract';
+import {
+  byStatus,
+  isErrorResponse,
+  isFilledError,
+  isFilledResponse,
+} from '../../model/contracts/forms';
 import { cell, codeBlock, codeSpan, paragraphs } from './text';
-
-export type Blocks = string[][];
-
-export interface PartsContext {
-  readonly labels: ContractsMarkdownLabels;
-  /** Names of the nodes of the edge; already escaped. */
-  readonly endNames: { readonly from: string; readonly to: string };
-}
 
 const isBlank = (s: string | undefined): boolean => s === undefined || s.trim() === '';
 
 export const caption = (text: string): string[] => [`**${text}**`];
 
-export const text = (heading: string, value: string | undefined): Blocks =>
+export const text = (heading: string, value: string | undefined): MarkdownBlocks =>
   value === undefined || isBlank(value) ? [] : [caption(heading), ...paragraphs(value)];
 
-const code = (heading: string, value: string | undefined): Blocks =>
+const code = (heading: string, value: string | undefined): MarkdownBlocks =>
   value === undefined || isBlank(value) ? [] : [[`**${heading}:** ${codeSpan(value)}`]];
 
-function table(ctx: PartsContext, fields: readonly ContractField[] | undefined): Blocks {
+function table(
+  ctx: MarkdownPartsContext,
+  fields: readonly ContractField[] | undefined,
+): MarkdownBlocks {
   if (fields === undefined || fields.length === 0) {
     return [];
   }
@@ -60,13 +58,13 @@ function table(ctx: PartsContext, fields: readonly ContractField[] | undefined):
 }
 
 const fields = (
-  ctx: PartsContext,
+  ctx: MarkdownPartsContext,
   heading: string,
   block: readonly ContractField[] | undefined,
-): Blocks =>
+): MarkdownBlocks =>
   block === undefined || block.length === 0 ? [] : [caption(heading), ...table(ctx, block)];
 
-const example = (heading: string, value: string | undefined): Blocks => {
+const example = (heading: string, value: string | undefined): MarkdownBlocks => {
   const block = value === undefined ? null : codeBlock(value);
 
   return block === null ? [] : [caption(heading), block];
@@ -77,10 +75,10 @@ const example = (heading: string, value: string | undefined): Blocks => {
  * The other key is unknown to the form and is never read (FR-95).
  */
 function errors(
-  ctx: PartsContext,
+  ctx: MarkdownPartsContext,
   items: readonly { code?: string; status?: string; description?: string }[] | undefined,
   key: 'code' | 'status',
-): Blocks {
+): MarkdownBlocks {
   const rows = (items ?? []).filter((e) => isFilledError(e, key));
 
   if (rows.length === 0) {
@@ -99,12 +97,14 @@ function errors(
   ];
 }
 
-const codeItems = (ctx: PartsContext, items: readonly CodeItem[] | undefined): Blocks =>
-  errors(ctx, items, 'code');
+const codeItems = (
+  ctx: MarkdownPartsContext,
+  items: readonly ContractErrorEntry[] | undefined,
+): MarkdownBlocks => errors(ctx, items, 'code');
 
-function http(ctx: PartsContext, c: HttpContract): Blocks {
+function http(ctx: MarkdownPartsContext, c: HttpContract): MarkdownBlocks {
   const l = ctx.labels;
-  const response = (r: HttpResponse): Blocks => {
+  const response = (r: HttpResponse): MarkdownBlocks => {
     const status = r.status === undefined ? '' : ` ${r.status}`;
 
     return [
@@ -117,7 +117,7 @@ function http(ctx: PartsContext, c: HttpContract): Blocks {
   };
 
   const shown = byStatus(c.responses ?? []).filter(isFilledResponse);
-  const part = (heading: string, list: readonly HttpResponse[]): Blocks =>
+  const part = (heading: string, list: readonly HttpResponse[]): MarkdownBlocks =>
     list.length === 0 ? [] : [caption(heading), ...list.flatMap(response)];
 
   return [
@@ -135,7 +135,11 @@ function http(ctx: PartsContext, c: HttpContract): Blocks {
   ];
 }
 
-function grpcPart(ctx: PartsContext, heading: string, part: GrpcPart | undefined): Blocks {
+function grpcPart(
+  ctx: MarkdownPartsContext,
+  heading: string,
+  part: GrpcPart | undefined,
+): MarkdownBlocks {
   if (part === undefined) {
     return [];
   }
@@ -146,13 +150,13 @@ function grpcPart(ctx: PartsContext, heading: string, part: GrpcPart | undefined
   return body.length === 0 ? [] : [caption(heading), ...body];
 }
 
-const exampleOnly = (value: string | undefined): Blocks => {
+const exampleOnly = (value: string | undefined): MarkdownBlocks => {
   const block = value === undefined ? null : codeBlock(value);
 
   return block === null ? [] : [block];
 };
 
-function grpc(ctx: PartsContext, c: GrpcContract): Blocks {
+function grpc(ctx: MarkdownPartsContext, c: GrpcContract): MarkdownBlocks {
   const l = ctx.labels;
 
   return [
@@ -163,13 +167,18 @@ function grpc(ctx: PartsContext, c: GrpcContract): Blocks {
   ];
 }
 
-const direction = (ctx: PartsContext, dir: MessageDirection): string =>
+const direction = (ctx: MarkdownPartsContext, dir: MessageDirection): string =>
   dir === 'forward'
     ? `${ctx.endNames.from} → ${ctx.endNames.to}`
     : `${ctx.endNames.to} → ${ctx.endNames.from}`;
 
 /** `when` is a key of a reply only: the caller passes it, the first message has none. */
-function wsMessage(ctx: PartsContext, heading: string, m: WsMessage, when?: string): Blocks {
+function wsMessage(
+  ctx: MarkdownPartsContext,
+  heading: string,
+  m: WsMessage,
+  when?: string,
+): MarkdownBlocks {
   const name = codeSpan(m.name);
   const head =
     name === '' ? direction(ctx, m.direction) : `${name} — ${direction(ctx, m.direction)}`;
@@ -183,7 +192,7 @@ function wsMessage(ctx: PartsContext, heading: string, m: WsMessage, when?: stri
   ];
 }
 
-function websocket(ctx: PartsContext, c: WebSocketContract): Blocks {
+function websocket(ctx: MarkdownPartsContext, c: WebSocketContract): MarkdownBlocks {
   const l = ctx.labels;
 
   return [
@@ -194,7 +203,7 @@ function websocket(ctx: PartsContext, c: WebSocketContract): Blocks {
   ];
 }
 
-function asyncForm(ctx: PartsContext, c: AsyncContract): Blocks {
+function asyncForm(ctx: MarkdownPartsContext, c: AsyncContract): MarkdownBlocks {
   const l = ctx.labels;
 
   return [
@@ -205,7 +214,7 @@ function asyncForm(ctx: PartsContext, c: AsyncContract): Blocks {
   ];
 }
 
-function data(ctx: PartsContext, c: DataContract): Blocks {
+function data(ctx: MarkdownPartsContext, c: DataContract): MarkdownBlocks {
   const l = ctx.labels;
 
   return [
@@ -219,7 +228,7 @@ function data(ctx: PartsContext, c: DataContract): Blocks {
   ];
 }
 
-function generic(ctx: PartsContext, c: GenericContract): Blocks {
+function generic(ctx: MarkdownPartsContext, c: GenericContract): MarkdownBlocks {
   const l = ctx.labels;
 
   return [
@@ -232,7 +241,7 @@ function generic(ctx: PartsContext, c: GenericContract): Blocks {
 }
 
 /** The parts of the form, in the order of the form; empty parts are skipped (FR-104). */
-export function formParts(ctx: PartsContext, c: Contract): Blocks {
+export function formParts(ctx: MarkdownPartsContext, c: Contract): MarkdownBlocks {
   switch (c.form) {
     case 'http':
       return http(ctx, c);

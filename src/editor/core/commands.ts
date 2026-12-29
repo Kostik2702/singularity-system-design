@@ -12,9 +12,12 @@ import type {
   LinkedCommand,
 } from '../../common/types/editor/editor-command';
 import type { DeleteTarget } from '../../common/types/editor/editor-selection';
+import type { MergePolicy } from '../../common/types/editor/history';
 import type { SchemaCommand } from '../../common/types/editor/schema-commands';
-import { edgeWaypoints, samePoints, type SchemaFile } from '../../model';
-import type { ContractsFile, SchemaGraph } from '../../model/contracts/light';
+import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import type { SchemaGraph } from '../../common/types/model/contracts/selection';
+import type { SchemaFile } from '../../common/types/model/schema/schema';
+import { edgeWaypoints, samePoints } from '../../model';
 import {
   addEdge,
   addNode,
@@ -28,7 +31,6 @@ import {
   updateNode,
   ModelError,
 } from '../../model/ops';
-import type { MergePolicy } from './history';
 
 // A record over the union: a new contract command that is not listed here does not compile (Р-04).
 const CONTRACT_COMMAND_TYPES: Record<ContractCommand['type'], true> = {

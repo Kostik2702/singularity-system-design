@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { directionFor, queueRole, type ContractPath, type QueueRole } from '../../model/contracts';
+import type { DraftFlushReason } from '../../common/types/features/contracts/draft-flush';
+import type { ContractPath } from '../../common/types/model/contracts/contract-path';
+import type { QueueRole } from '../../common/types/model/contracts/queue';
+import { directionFor, queueRole } from '../../model/contracts';
 import { Button } from '../../ui/components/button';
 import { Input, isComposingKey } from '../../ui/components/input';
 import { Notice } from '../../ui/components/notice';
 import { SegmentedControl } from '../../ui/components/segmented';
 import { useEdit } from './edit-context';
 import { FieldWarnings } from './edit-fields';
-import { draftsHeld, registerDraftFlusher, type DraftFlushReason } from './draft-flush';
+import { draftsHeld, registerDraftFlusher } from './draft-flush';
 import { getAt, pathKey, str } from './edit-support';
 
 /**

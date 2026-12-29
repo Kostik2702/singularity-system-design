@@ -1,11 +1,7 @@
 import { getFontEmbedCSS, toSvg } from 'html-to-image';
 import type { Options } from 'html-to-image/lib/types';
+import type { ImageExportOptions } from '../../common/types/export/export-image';
 import { normalizeSvg } from './normalize-svg';
-
-export interface ImageExportOptions {
-  /** Any CSS color. Default: the sheet color of the current theme (`--color-canvas`). */
-  backgroundColor?: string;
-}
 
 // Fixed density so the file does not depend on the screen the export runs on.
 const PNG_PIXEL_RATIO = 2;

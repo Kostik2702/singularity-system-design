@@ -1,25 +1,11 @@
-import type { Position } from '@xyflow/react';
+import type {
+  PathAnchor,
+  OrthogonalPath,
+  RouteSearchSpent,
+} from '../common/types/canvas/edge-path';
+import type { SheetRect } from '../common/types/canvas/geometry';
+import type { Point } from '../common/types/canvas/point';
 import { HANDLE_SIZE, NODE_HEIGHT, NODE_WIDTH, SNAP_STEP } from './metrics';
-import type { Point } from './point';
-
-/** Kept for `waypoint-handles.tsx`, which RF-13 owns; the one point type is `Point`. */
-export type PathPoint = Point;
-
-/** A handle of a node: where the line starts or ends, and the side of the node it sits on. */
-export interface PathAnchor extends Point {
-  /** The values of React Flow's `Position`, as strings, so that `Position.Left` and `'left'` both fit. */
-  side: `${Position}`;
-}
-
-export interface OrthogonalPath {
-  /** The SVG path: `M x y L x y ...`, with a `Q` curve at each right-angled corner when a radius is given. */
-  path: string;
-  /** The corner points of the polyline, the two ends included, without repeated or collinear points. */
-  points: Point[];
-  /** The middle of the polyline by length: where the name goes. */
-  labelX: number;
-  labelY: number;
-}
 
 const isHorizontalSide = (side: PathAnchor['side']) => side === 'left' || side === 'right';
 
@@ -60,7 +46,7 @@ export function orthogonalPath(
   cornerRadius = 0,
 ): OrthogonalPath {
   const direct = directRoute(source, target, waypoints);
-  const spent: Spent = { exhausted: false, plain: null, total: 0 };
+  const spent: RouteSearchSpent = { exhausted: false, plain: null, total: 0 };
   const points = keepsRules(direct, source, target)
     ? direct
     : (routed(source, target, waypoints, true, false, spent, MOST_STEPS) ??
@@ -83,7 +69,7 @@ function withoutRings(
   source: PathAnchor,
   target: PathAnchor,
   waypoints: readonly Point[],
-  spent: Spent,
+  spent: RouteSearchSpent,
 ): Point[] {
   const open = routed(source, target, waypoints, false, true, spent, MOST_STEPS) ?? direct;
 
@@ -98,7 +84,7 @@ function withoutRings(
     return open;
   }
 
-  const round: Spent = { exhausted: false, plain: null, total: 0 };
+  const round: RouteSearchSpent = { exhausted: false, plain: null, total: 0 };
   const plain = routed(source, target, waypoints, true, false, round, left, true);
 
   if (plain !== null) {
@@ -231,13 +217,6 @@ function directRoute(source: PathAnchor, target: PathAnchor, waypoints: readonly
  */
 const STANDOFF = 2 * SNAP_STEP;
 
-interface Box {
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
-}
-
 /** East, south, west, north: the number of a direction is the index into `DX` and `DY`; +2 is the opposite. */
 const DX = [1, 0, -1, 0] as const;
 const DY = [0, 1, 0, -1] as const;
@@ -250,7 +229,7 @@ const OUT: Record<PathAnchor['side'], number> = { right: 0, bottom: 1, left: 2, 
  * edge of the handle, `NODE_HANDLES`): the border of this box passes through the handle, so the line
  * may start on it, but never goes inside.
  */
-function boxBehind(a: PathAnchor): Box {
+function boxBehind(a: PathAnchor): SheetRect {
   const w = NODE_WIDTH + HANDLE_SIZE;
   const h = NODE_HEIGHT + HANDLE_SIZE;
 
@@ -267,7 +246,7 @@ function boxBehind(a: PathAnchor): Box {
 }
 
 /** Whether the straight piece from `a` to `b` (on one horizontal or vertical line) goes through the inside of `box`. */
-function crosses(box: Box, a: Point, b: Point): boolean {
+function crosses(box: SheetRect, a: Point, b: Point): boolean {
   if (a.y === b.y) {
     return (
       box.top < a.y &&
@@ -286,7 +265,7 @@ function crosses(box: Box, a: Point, b: Point): boolean {
 }
 
 /** Whether `p` is inside `box`, not on its border. */
-const inside = (box: Box, p: Point) =>
+const inside = (box: SheetRect, p: Point) =>
   box.left < p.x && p.x < box.right && box.top < p.y && p.y < box.bottom;
 
 /** Whether the leg from `a` to `b` heads in direction `d`. */
@@ -313,9 +292,9 @@ function keepsRules(points: readonly Point[], source: PathAnchor, target: PathAn
 }
 
 /** The bodies of the two nodes, without the rings of the handles: the plain line may run along a node. */
-function bodiesOf(source: PathAnchor, target: PathAnchor): [Box, Box] {
+function bodiesOf(source: PathAnchor, target: PathAnchor): [SheetRect, SheetRect] {
   const half = HANDLE_SIZE / 2;
-  const body = (a: PathAnchor): Box => {
+  const body = (a: PathAnchor): SheetRect => {
     const b = boxBehind(a);
 
     return {
@@ -341,7 +320,12 @@ function goesThroughNode(
 }
 
 /** The middle line of the gap between two boxes on one axis, when they do not overlap on it (it may be the border they share). */
-const between = (a: Box, b: Box, low: 'left' | 'top', high: 'right' | 'bottom'): number[] => {
+const between = (
+  a: SheetRect,
+  b: SheetRect,
+  low: 'left' | 'top',
+  high: 'right' | 'bottom',
+): number[] => {
   if (b[low] >= a[high]) {
     return [(a[high] + b[low]) / 2];
   }
@@ -506,25 +490,12 @@ const MOST_SEARCHES = 16;
  * The states all the searches on one grid may take out of the queue together (a few ms). The grid with
  * lanes may take `MORE_STEPS`: a line that needs more than `MOST_STEPS` there (about 1 in 1000 with
  * three bends put anywhere) is found with the steps the grid without the nodes would have had; when it
- * is still not found, the way found first is drawn (`Spent`), and that grid is not looked at. So the
+ * is still not found, the way found first is drawn (`RouteSearchSpent`), and that grid is not looked at. So the
  * steps for one line never come to more than three times `MOST_STEPS`.
  */
 const MOST_STEPS = 20000;
 const MORE_STEPS = 2 * MOST_STEPS;
 const MOST_LINE_STEPS = 3 * MOST_STEPS;
-
-/**
- * What the searches that keep the nodes in the way leave for `orthogonalPath`: whether one of them
- * stopped at its limit and so did not show that there is no such line (`exhausted`; on the grid with
- * lanes also at `MOST_SEARCHES`), and `plain`, the first way the last of them found, before the
- * stretches that run over themselves were looked at again.
- */
-interface Spent {
-  exhausted: boolean;
-  plain: Point[] | null;
-  /** The states taken out of the queue by all the searches so far. */
-  total: number;
-}
 
 /**
  * The cheapest line that keeps the rules of `orthogonalPath`, on the grid of the lines through the
@@ -542,7 +513,7 @@ function routed(
   waypoints: readonly Point[],
   solid: boolean,
   lanes: boolean,
-  spent: Spent,
+  spent: RouteSearchSpent,
   most: number,
   bodiesOnly = false,
 ): Point[] | null {
@@ -1012,7 +983,11 @@ function crossings(points: readonly Point[]): number {
  * legs go through a box, how many of the bends it does not pass, how often it touches itself and how
  * many times it crosses itself. `separated` compares the counts one by one, so the order does not matter.
  */
-function flaws(points: readonly Point[], bends: readonly Point[], boxes: readonly Box[]): number[] {
+function flaws(
+  points: readonly Point[],
+  bends: readonly Point[],
+  boxes: readonly SheetRect[],
+): number[] {
   return [
     runsOverItself(points) ? 1 : 0,
     points.filter((b, i) => i > 0 && boxes.some((box) => crosses(box, points[i - 1]!, b))).length,
@@ -1033,7 +1008,7 @@ const MOST_MOVES = 8;
  * itself more, and passes every bend it passed), and when the line has then fewer hairpins; otherwise the line
  * stays as it was, a hairpin and all: P1 to P4 are worth more than the step.
  */
-function separated(points: Point[], bends: readonly Point[], boxes: readonly Box[]): Point[] {
+function separated(points: Point[], bends: readonly Point[], boxes: readonly SheetRect[]): Point[] {
   let line = points;
 
   for (let move = 0; move < MOST_MOVES; move++) {

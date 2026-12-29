@@ -1,54 +1,25 @@
-import type { ContractsMarkdownRenderer } from '../../export/contracts';
+import type { ContractsMarkdownRenderer } from '../../common/types/export/contracts-render';
+import type {
+  ContractsReadFailure,
+  ExportFormat,
+  ExportRequest,
+  ExportItem,
+  SheetJob,
+} from '../../common/types/features/export/export-files';
+import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import type { ProjectSchemaEntry } from '../../common/types/model/schema/project-file';
+import type { SchemaFile } from '../../common/types/model/schema/schema';
+import type { StorageAdapter } from '../../common/types/storage/adapter';
+import type { Project, ProjectError, ProjectResult } from '../../common/types/storage/project';
 import {
   exportProjectIndexMarkdown,
   exportSchemaMarkdown,
   schemaFileStem,
-  type MarkdownLabels,
 } from '../../export/markdown';
 import { ensureContractsNamespace } from '../../i18n';
-import type { ProjectSchemaEntry, SchemaFile } from '../../model';
-import { contractCount, type ContractsFile } from '../../model/contracts/light';
-import type { StorageAdapter } from '../../storage/adapter';
-import {
-  contractsFileOf,
-  loadContracts,
-  loadSchema,
-  pathKey,
-  type Project,
-  type ProjectError,
-  type ProjectResult,
-} from '../../storage/projects';
+import { contractCount } from '../../model/contracts/light';
+import { contractsFileOf, loadContracts, loadSchema, pathKey } from '../../storage/projects';
 import { ProjectOpError } from '../app-context';
-
-export type ExportScope = 'currentDiagram' | 'wholeProject';
-export type ExportFormat = 'markdown' | 'png' | 'svg';
-
-/** What the stamp of an exported sheet says. */
-interface SheetStamp {
-  projectName: string;
-  /** Position of the schema in the project, counted from 1. */
-  index: number;
-  total: number;
-  /** ISO timestamp. */
-  modified: string;
-}
-
-export interface SheetJob {
-  schema: SchemaFile;
-  stamp: SheetStamp;
-  /** The language of the whole sheet; without it that of the interface. */
-  language?: string;
-}
-
-/** Draws one schema as a sheet with its stamp. Replaceable: the real one needs a browser. */
-export interface SheetRenderer {
-  png(job: SheetJob): Promise<Uint8Array>;
-  svg(job: SheetJob): Promise<string>;
-}
-
-/** Why the contracts file of a schema could not be read for the export (3.6). */
-export type ContractsReadFailure =
-  'missing' | 'corrupt' | 'newer_version' | 'foreign' | 'io' | 'conflict';
 
 /**
  * `read`: a schema file of the project, or (with `contracts`) the contracts file of a schema; `write`: the export
@@ -75,26 +46,6 @@ export class ExportError extends Error {
       this.contracts = contracts;
     }
   }
-}
-
-interface ExportRequest {
-  storage: StorageAdapter;
-  project: Project;
-  /** The sheet as it is in the editor now, saved or not. */
-  schema: SchemaFile;
-  scope: ExportScope;
-  format: ExportFormat;
-  folder: string;
-  labels: MarkdownLabels;
-  /** The language of `labels`, for all that is worded after the click; without it that of the interface. */
-  language?: string;
-  renderer: SheetRenderer;
-  /**
-   * Markdown: the contracts of `schema` as the session lends them (`Session.contracts.readForExport`): the open
-   * document with its unsaved edits, else the file read around the store. Without it the schema is written
-   * without contracts; the other schemas of a whole-project export are always read from disk.
-   */
-  readContracts?: () => Promise<ProjectResult<ContractsFile | null>>;
 }
 
 const EXTENSION: Record<ExportFormat, string> = { markdown: 'md', png: 'png', svg: 'svg' };
@@ -163,12 +114,6 @@ function exportNames({ project, format }: ExportRequest) {
   return (entry: ProjectSchemaEntry): string => names.get(entry) ?? freeName(entry, format, given);
 }
 
-interface Item {
-  entry: ProjectSchemaEntry;
-  schema: SchemaFile;
-  index: number;
-}
-
 /**
  * The entry of the schema in the manifest; a schema outside it gets the entry its id would give, and `exportNames`
  * keeps its file off the names that are taken.
@@ -186,7 +131,7 @@ function entryOf(request: ExportRequest): { entry: ProjectSchemaEntry; index: nu
   return { entry, index: Math.max(index, 0) };
 }
 
-async function collectItems(request: ExportRequest): Promise<Item[]> {
+async function collectItems(request: ExportRequest): Promise<ExportItem[]> {
   const { storage, project, schema, scope } = request;
   const entries = project.manifest.schemas;
 
@@ -194,7 +139,7 @@ async function collectItems(request: ExportRequest): Promise<Item[]> {
     return [{ ...entryOf(request), schema }];
   }
 
-  const items: Item[] = [];
+  const items: ExportItem[] = [];
 
   for (const [index, entry] of entries.entries()) {
     if (entry.id === schema.id) {

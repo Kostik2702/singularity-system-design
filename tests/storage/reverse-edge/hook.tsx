@@ -3,9 +3,9 @@
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { vi } from 'vitest';
+import type { EditorNotice } from '../../../src/common/types/features/editor/screen-notices';
 import { EditorProvider } from '../../../src/editor';
 import { useSessionCommands } from '../../../src/features/editor/screen/use-session-commands';
-import type { Notice } from '../../../src/features/editor/screen/errors';
 import { world, type WorldOptions } from './support';
 
 export async function setup(o: WorldOptions) {
@@ -25,7 +25,7 @@ export async function setup(o: WorldOptions) {
       };
     },
   });
-  const report = vi.fn<(notice: Notice | null) => void>();
+  const report = vi.fn<(notice: EditorNotice | null) => void>();
   const session = w.open();
   const wrapper = ({ children }: { children: ReactNode }) => (
     <EditorProvider store={session.store}>{children}</EditorProvider>

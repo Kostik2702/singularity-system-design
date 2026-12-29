@@ -4,7 +4,7 @@
 // Expected values: hand-written per case, plus the ordinary-id run as a second implementation.
 import { produce } from 'immer';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { SchemaFile } from '../schema/format';
+import type { SchemaFile } from '../../common/types/model/schema/schema';
 import { ModelError } from './errors';
 import { addEdge, addNode, moveNodes, removeEdges, removeNodes, setEdgeWaypoints } from './ops';
 import {

@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { useStore } from 'zustand';
-import type { EditorState, EditorStore } from './store';
+import type { EditorState, EditorStore } from '../../common/types/editor/store';
 
 const EditorContext = createContext<EditorStore | null>(null);
 

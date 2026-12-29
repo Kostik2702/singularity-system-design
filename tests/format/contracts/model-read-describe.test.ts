@@ -2,7 +2,9 @@
 // ux.md 2.1-2.2 and FR-12/15/16/91/95 — never from the code under test.
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
+import type { SchemaEdge } from '../../../src/common/types/model/schema/schema';
 import {
   CONTRACTS_FILE_KEYS,
   contractCount,
@@ -16,7 +18,7 @@ import {
   readContract,
   readEdgeContracts,
 } from '../../../src/model/contracts/forms';
-import { EDGE_KEYS, type SchemaEdge } from '../../../src/model/schema/format';
+import { EDGE_KEYS } from '../../../src/model/schema/format';
 import { parseSchemaFile } from '../../../src/model/schema/parse';
 
 const FIX = join(__dirname, '..', '..', 'fixtures', 'format', 'good', 'chat-full.schema.json');
@@ -762,10 +764,30 @@ describe('E1: import graph', () => {
       [...reach(join(SRC, 'model/contracts/forms/index.ts'))].filter(bad).length,
     ).toBeGreaterThan(5);
   });
-  it('types.ts has no runtime zod import', () => {
-    const t = readFileSync(join(SRC, 'model/contracts/types.ts'), 'utf8');
+  it('the contract types import nothing at run time, zod included', () => {
+    const dir = join(SRC, 'common/types/model/contracts');
+    const files = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((f) =>
+      f.endsWith('.ts'),
+    );
+    const sources = files.map((f) => [f, readFileSync(join(dir, f), 'utf8')] as const);
+    const imported = (code: string) =>
+      ts.preProcessFile(code, true, true).importedFiles.map((i) => i.fileName);
+    // what stays after the types are erased, as the build of the app erases them
+    const compiled = (code: string) =>
+      ts.transpileModule(code, {
+        compilerOptions: {
+          module: ts.ModuleKind.ESNext,
+          target: ts.ScriptTarget.ES2022,
+          verbatimModuleSyntax: true,
+        },
+      }).outputText;
 
-    expect(/^import\s+(?!type\b)[^;]*from\s+'zod'/m.test(t)).toBe(false);
+    expect(files.length).toBeGreaterThan(0);
+    // control: the reader of imports sees them before the files are compiled
+    expect(sources.flatMap(([, code]) => imported(code))).not.toEqual([]);
+    expect(
+      sources.flatMap(([f, code]) => imported(compiled(code)).map((name) => `${f}: ${name}`)),
+    ).toEqual([]);
   });
 });
 

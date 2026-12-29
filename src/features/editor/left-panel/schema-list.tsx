@@ -9,8 +9,12 @@ import {
   type ReactNode,
 } from 'react';
 import { isOverlayOpen } from '../../../canvas';
+import type {
+  SchemaListProps,
+  HeldSchemaRow,
+} from '../../../common/types/features/editor/schema-list';
+import type { ProjectSchemaEntry } from '../../../common/types/model/schema/project-file';
 import { useTranslation } from '../../../i18n';
-import type { ProjectSchemaEntry } from '../../../model';
 import { Icon } from '../../../ui/components/icon';
 import { IconButton } from '../../../ui/components/icon-button';
 import { Input, isComposingKey } from '../../../ui/components/input';
@@ -19,28 +23,6 @@ import { cx } from '../../../ui/components/styles';
 import { DeleteSchemaDialog } from './delete-dialog';
 import { pointerPressed, somethingBegun, whenReleased } from '../screen/project-session';
 import { focusRow, neighbours, screenOf } from './focus-row';
-
-export interface SchemaListProps {
-  schemas: readonly ProjectSchemaEntry[];
-  activeId: string | null;
-  onSelect(id: string): void;
-  /**
-   * Название уже обрезано по краям и не пустое. `false` (в том числе из промиса) — схема не создана:
-   * поле остаётся открытым с введённым текстом.
-   */
-  onCreate(name: string): Promise<boolean> | boolean;
-  /** `false` — не переименована: поле остаётся открытым. */
-  onRename(id: string, name: string): Promise<boolean> | boolean;
-  /** Вызывается только после подтверждения в окне. `false` — не удалена. */
-  onDelete(id: string): Promise<boolean> | boolean;
-  /** Taken while a name field or the delete question is open; the returned function lets go. */
-  holdFirst?: () => () => void;
-  /**
-   * Taken while something here would be lost with the open schema: all but the field of a new one (SSD-905).
-   * `newer`: something else was chosen since; `closing`: the window is being closed.
-   */
-  holdOpen?: (newer: (closing?: true) => void) => () => void;
-}
 
 /** Как `nameKey` в features/projects/same-names.ts: регистр и краевые пробелы не считаются. */
 const nameKey = (name: string) => name.trim().toLowerCase();
@@ -84,12 +66,6 @@ function rowLeft(el: Element, id: string, ids: readonly string[]) {
       }
     }, 0);
   }, 0);
-}
-
-/** Строка, которую держит открытое поле названия или вопрос об удалении, и её место при открытии. */
-interface Held {
-  entry: ProjectSchemaEntry;
-  at: number;
 }
 
 /**
@@ -373,8 +349,8 @@ export function SchemaList({
 }: SchemaListProps) {
   const { t } = useTranslation();
   const [creating, setCreating] = useState(false);
-  const [renaming, setRenaming] = useState<Held | null>(null);
-  const [deleting, setDeleting] = useState<Held | null>(null);
+  const [renaming, setRenaming] = useState<HeldSchemaRow | null>(null);
+  const [deleting, setDeleting] = useState<HeldSchemaRow | null>(null);
   const section = useRef<HTMLElement>(null);
   // The rows there were when the new name was sent. A later one is not drawn while the field is there: it would
   // move the palette below under a pressed pointer (SSD-878).
@@ -442,7 +418,7 @@ export function SchemaList({
   }, [activeId]);
 
   /** Поле или вопрос закрыты: строка, которую они одни держали, уходит. */
-  const letGo = (held: Held | null) => {
+  const letGo = (held: HeldSchemaRow | null) => {
     if (held === null || schemas.some((schema) => schema.id === held.entry.id)) {
       return;
     }

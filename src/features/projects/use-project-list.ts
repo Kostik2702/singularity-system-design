@@ -1,17 +1,12 @@
 import { useEffect, useState } from 'react';
+import type { ProjectListState } from '../../common/types/features/projects/project-list';
 import { listProjects } from '../../storage/projects';
-import type { ProjectError, ProjectListing } from '../../storage/projects';
 import { useAppContext } from '../app-context';
 
-export type ListState =
-  | { status: 'loading' }
-  | { status: 'ready'; listings: ProjectListing[] }
-  | { status: 'failed'; error: ProjectError };
-
 /** The projects of the current folder; `reload()` reads the folder again. */
-export function useProjectList(): { list: ListState; reload(): void } {
+export function useProjectList(): { list: ProjectListState; reload(): void } {
   const { storage, projectsRoot } = useAppContext();
-  const [list, setList] = useState<ListState>({ status: 'loading' });
+  const [list, setList] = useState<ProjectListState>({ status: 'loading' });
   const [reloads, setReloads] = useState(0);
 
   useEffect(() => {

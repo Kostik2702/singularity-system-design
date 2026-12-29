@@ -9,7 +9,8 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import nodePath from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { StorageAdapter } from '../../../src/storage/adapter';
+import type { StorageAdapter } from '../../../src/common/types/storage/adapter';
+import type { Project } from '../../../src/common/types/storage/project';
 import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
 import {
   contractsFileOf,
@@ -18,7 +19,6 @@ import {
   isReservedContractsName,
   saveContracts,
   setAsideContracts,
-  type Project,
 } from '../../../src/storage/projects';
 import { serializeContracts } from '../../../src/storage/serialization';
 import { unwrap } from '../../../src/storage/testing/results';

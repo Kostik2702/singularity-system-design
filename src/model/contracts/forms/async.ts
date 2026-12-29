@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import type { AsyncContract } from '../types';
-import type { ContractFormDef } from './def';
+import type { AsyncContract } from '../../../common/types/model/contracts/contract';
+import type { ContractFormDef } from '../../../common/types/model/contracts/contract-form';
 import { CodeItemSchema, commonShape, DirectionSchema, FieldSchema } from './parts';
 import { blocksWarnings, missingOf, nonBlank } from './shared';
 

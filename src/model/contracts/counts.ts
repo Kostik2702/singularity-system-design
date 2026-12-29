@@ -1,6 +1,7 @@
 import { current, isDraft } from 'immer';
-import type { SchemaFile } from '../schema/format';
-import { contractsOf, type ContractsFile } from './file';
+import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '../../common/types/model/schema/schema';
+import { contractsOf } from './file';
 
 /**
  * Recipe body over the draft of the schema: the index of an edge becomes the length of its list in the contracts

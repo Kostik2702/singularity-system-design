@@ -1,13 +1,13 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { useContext, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { WaypointCommandSender } from '../common/types/canvas/sheet-context';
 import type { EditorCommand } from '../common/types/editor/editor-command';
 import {
   HandlesContext,
   LabelLayerContext,
   SheetContextProvider,
   WaypointCommandContext,
-  type WaypointCommandSender,
 } from './sheet-context';
 
 afterEach(cleanup);

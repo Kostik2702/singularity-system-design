@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { labelHeightsOf, parseHeights } from './edge-label-sizes';
 
-describe('LabelHeights: the measured heights of the names of a sheet (SSD-355)', () => {
+describe('EdgeLabelHeights: the measured heights of the names of a sheet (SSD-355)', () => {
   it('reads the heights of the ids asked for, in their order, 0 for a name not measured', () => {
     const heights = labelHeightsOf({});
 

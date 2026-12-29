@@ -5,8 +5,9 @@
 // the scenario asks for them. `project.json` and the files are changed past the scripted layer, as another program does.
 // Every expectation comes from the scenarios and is typed by hand, never from the code under test.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ContractsFile } from '../../../src/model';
-import type { StorageAdapter } from '../../../src/storage/adapter';
+import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
+import type { StorageAdapter } from '../../../src/common/types/storage/adapter';
+import type { Project } from '../../../src/common/types/storage/project';
 import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
 import { createTauriStorage } from '../../../src/storage/adapters/tauri';
 import { fake } from '../../../src/storage/adapters/tauri/fake-plugin-fs';
@@ -16,7 +17,6 @@ import {
   openProject,
   saveContracts,
 } from '../../../src/storage/projects';
-import type { Project } from '../../../src/storage/projects';
 import { ScriptedStorage } from '../../../src/storage/testing/scripted-storage';
 import { createDiskBackend } from '../support';
 

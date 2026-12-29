@@ -4,10 +4,11 @@
 // compared as text: `JSON.parse` loses these numbers itself. The expected texts are built here, by an indenter of the
 // test, the order of keys of the format and the rule of a dangerous number in exact decimal arithmetic (BigInt).
 import { describe, expect, it } from 'vitest';
+import type { Contract } from '../../src/common/types/model/contracts/contract';
+import type { Project } from '../../src/common/types/storage/project';
 import { exportSchemaMarkdown } from '../../src/export/markdown';
 import { otherNodeProperties } from '../../src/features/editor/inspector/other-properties';
 import { createProjectSession } from '../../src/features/editor/screen/project-session';
-import type { Contract } from '../../src/model/contracts';
 import { MemoryStorage } from '../../src/storage/adapters/memory/memory-storage';
 import {
   contractsFileOf,
@@ -19,7 +20,6 @@ import {
   saveContracts,
   saveSchema,
   setAsideContracts,
-  type Project,
 } from '../../src/storage/projects';
 import {
   parseProjectFile,

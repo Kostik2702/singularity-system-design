@@ -1,21 +1,20 @@
 import { useState } from 'react';
-import { useTranslation } from '../../../i18n';
+import type { InspectorSchema } from '../../../common/types/features/editor/inspector-view';
+import type { NodeEdgeDirection } from '../../../common/types/features/editor/node-panel';
+import type { NodePatch } from '../../../common/types/model/operation-args';
+import type { SchemaEdge, SchemaNode } from '../../../common/types/model/schema/schema';
 import type { EditorSelection } from '../../../common/types/editor/editor-selection';
-import type { SchemaEdge, SchemaNode } from '../../../model';
-import type { NodePatch } from '../../../model/ops';
+import { useTranslation } from '../../../i18n';
 import { NODE_TYPES, getEdgeType, getNodeType } from '../../../model/registry';
 import { Button } from '../../../ui/components/button';
 import { Dialog } from '../../../ui/components/dialog';
 import { ListItem } from '../../../ui/components/list-item';
 import { Select } from '../../../ui/components/select';
 import { AreaField, TextField, TypeFields, typeOptions } from './fields';
-import type { InspectorSchema } from './inspector-view';
 import { otherNodeProperties } from './other-properties';
 import { Footer, Header, NodeIcon, OtherProperties } from './panel-parts';
 
-type Direction = 'outgoing' | 'incoming' | 'both';
-
-function directionOf(edge: SchemaEdge, nodeId: string): Direction {
+function directionOf(edge: SchemaEdge, nodeId: string): NodeEdgeDirection {
   if (getEdgeType(edge.type).arrows === 'both') {
     return 'both';
   }

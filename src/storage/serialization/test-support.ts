@@ -1,4 +1,6 @@
-import { CONTRACT_FORM_WRITE_KEYS, type ContractFormKey, type ContractsFile } from '../../model';
+import type { ContractFormKey } from '../../common/types/model/contracts/contract';
+import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import { CONTRACT_FORM_WRITE_KEYS } from '../../model';
 
 /** mulberry32: a small seeded generator, the same numbers on every run. */
 export function seeded(seed: number): () => number {

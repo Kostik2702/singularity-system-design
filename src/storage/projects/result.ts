@@ -1,7 +1,11 @@
-import type { StorageAdapter } from '../adapter';
+import type { StorageAdapter } from '../../common/types/storage/adapter';
+import type { FormatResult } from '../../common/types/storage/format-error';
+import type {
+  ProjectError,
+  ProjectResult,
+  FileReadResult,
+} from '../../common/types/storage/project';
 import { StorageError } from '../errors';
-import type { FormatResult } from '../serialization';
-import type { ProjectError, ProjectResult, ReadResult } from './types';
 
 export const ok = <T>(value: T): ProjectResult<T> => ({ ok: true, value });
 export const fail = (error: ProjectError): { ok: false; error: ProjectError } => ({
@@ -45,7 +49,7 @@ export async function readParsed<T>(
   adapter: StorageAdapter,
   path: string,
   parse: (text: string) => FormatResult<T>,
-): Promise<ReadResult<T>> {
+): Promise<FileReadResult<T>> {
   const read = await attempt(path, () => adapter.readText(path));
 
   if (!read.ok) {

@@ -1,12 +1,13 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { EditorSession } from '../../../common/types/features/editor/editor-session';
+import type { Session } from '../../../common/types/features/editor/project-session';
 import { createEditorStore } from '../../../editor';
 import { initI18n } from '../../../i18n';
 import { blankSchema } from '../../../model/fixtures';
 import { AppContextProvider } from '../../app-context';
 import { fakeAppContext } from '../../app-context/test-support';
 import { SessionView } from './session-view';
-import type { EditorSession, Session } from './use-editor-session';
 
 // The view itself comes, the chunk of the SESSION part of the contracts (`./session-contracts`) does not
 // (NFR-07): the entry must fail like a failed chunk of the view does, and not leave a rejection unhandled.

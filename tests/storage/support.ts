@@ -1,8 +1,8 @@
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import type { StorageAdapter } from '../../src/common/types/storage/adapter';
 import { MemoryStorage } from '../../src/storage/adapters/memory/memory-storage';
-import type { StorageAdapter } from '../../src/storage/adapter';
 import { ScriptedStorage, type HeldCall } from '../../src/storage/testing/scripted-storage';
 import { NodeFsAdapter } from './node-fs-adapter';
 

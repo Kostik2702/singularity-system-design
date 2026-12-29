@@ -4,9 +4,10 @@
 import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, it, vi } from 'vitest';
 import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
-import type { EditorStore } from '../../../src/editor/core/store';
+import type { EditorStore } from '../../../src/common/types/editor/store';
+import type { Contract } from '../../../src/common/types/model/contracts/contract';
 import { msg, readyDoc, readyStore } from '../../../src/editor/core/test-support';
-import { emptyContractsFile, type Contract } from '../../../src/model/contracts';
+import { emptyContractsFile } from '../../../src/model/contracts';
 import { ModelError } from '../../../src/model/ops';
 import { openProject } from '../../../src/storage/projects';
 import { parseContractsFile, serializeContracts } from '../../../src/storage/serialization';

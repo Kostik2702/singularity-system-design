@@ -4,8 +4,8 @@
 // erases, replaces or returns its two files, and any call may fail. The rules are those of the ticket (FR-1, FR-21 to
 // FR-24, K-3, K-4; stage B: G-26, G-29, K-11 to K-13), judged by the events alone (`Meddler`). A failure is cut down to the shortest run.
 import { expect, it } from 'vitest';
+import type { ContractsBase } from '../../../src/common/types/storage/contracts';
 import { contractsFileOf } from '../../../src/storage/projects';
-import type { ContractsBase } from '../../../src/storage/projects';
 import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
 import { Meddler, writtenBy } from './meddler';
 import type { Event } from './meddler';

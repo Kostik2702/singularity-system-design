@@ -6,20 +6,22 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type {
+  ExportFormat,
+  SheetRenderer,
+} from '../../src/common/types/features/export/export-files';
+import type { ProjectFile } from '../../src/common/types/model/schema/project-file';
+import type { SchemaFile } from '../../src/common/types/model/schema/schema';
+import type { StorageAdapter } from '../../src/common/types/storage/adapter';
+import type { Project } from '../../src/common/types/storage/project';
 import { AppContextProvider } from '../../src/features/app-context';
 import { fakeAppContext } from '../../src/features/app-context/test-support';
 import { ExportDialog } from '../../src/features/export';
-import {
-  runExport,
-  type ExportFormat,
-  type SheetRenderer,
-} from '../../src/features/export/export-files';
+import { runExport } from '../../src/features/export/export-files';
 import { initI18n } from '../../src/i18n';
-import type { ProjectFile, SchemaFile } from '../../src/model';
 import { blankSchema } from '../../src/model/fixtures';
-import type { StorageAdapter } from '../../src/storage/adapter';
 import { MemoryStorage } from '../../src/storage/adapters/memory/memory-storage';
-import { createProject, createSchema, saveSchema, type Project } from '../../src/storage/projects';
+import { createProject, createSchema, saveSchema } from '../../src/storage/projects';
 import { NodeFsAdapter } from '../storage/node-fs-adapter';
 
 const fault = vi.hoisted(() => ({ text: '' }));

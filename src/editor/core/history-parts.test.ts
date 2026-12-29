@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import {
-  createHistory,
-  type ChangePatches,
-  type HistoryScope,
-  type MergePolicy,
-  type PartPatches,
-} from './history';
-import type { HistoryPatch } from './history-patches';
+import type {
+  ChangePatches,
+  HistoryScope,
+  MergePolicy,
+  PartPatches,
+} from '../../common/types/editor/history';
+import type { HistoryPatch } from '../../common/types/editor/history-patches';
+import { createHistory } from './history';
 
 const WINDOW = 1000;
 const SCHEMA: HistoryScope = { kind: 'schema' };

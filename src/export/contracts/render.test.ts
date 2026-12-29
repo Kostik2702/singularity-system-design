@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { SchemaEdge, SchemaNode } from '../../model';
-import { emptyContractsFile, type ContractsFile } from '../../model/contracts';
+import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import type { SchemaEdge, SchemaNode } from '../../common/types/model/schema/schema';
+import { emptyContractsFile } from '../../model/contracts';
 import { blankSchema } from '../../model/fixtures';
 import { RU_LABELS } from './labels.fixture';
 import { createContractsMarkdown } from './render';

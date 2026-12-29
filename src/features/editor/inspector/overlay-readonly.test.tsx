@@ -1,8 +1,8 @@
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SchemaFile } from '../../../common/types/model/schema/schema';
 import { initI18n } from '../../../i18n';
-import type { SchemaFile } from '../../../model';
 import { Inspector } from './inspector';
 
 beforeEach(() => {

@@ -1,8 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SchemaFile } from '../../model';
-import { emptyContractsFile, type ContractsFile } from '../../model/contracts';
+import type { DocPart } from '../../common/types/editor/doc-part';
+import type {
+  PersistableState,
+  PersistableStore,
+} from '../../common/types/editor/persistable-store';
+import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '../../common/types/model/schema/schema';
+import { emptyContractsFile } from '../../model/contracts';
 import { blankSchema } from '../../model/fixtures';
-import type { PersistableState, PersistableStore, PersistedPart } from './persistable-store';
 import { AUTOSAVE_DELAY_MS, createPersistence } from './persistence';
 import { createWriter } from './writer';
 
@@ -34,7 +39,7 @@ function partsStore(phase: PersistableState['contracts']['kind'] = 'ready') {
       marked.push(part);
     },
   };
-  const marked: PersistedPart[] = [];
+  const marked: DocPart[] = [];
   const listeners = new Set<(s: PersistableState, p: PersistableState) => void>();
   const set = (patch: Partial<PersistableState>) => {
     const prev = state;
@@ -86,7 +91,7 @@ function partsStore(phase: PersistableState['contracts']['kind'] = 'ready') {
 }
 
 interface Call {
-  part: PersistedPart;
+  part: DocPart;
   arg: SchemaFile | ContractsFile;
   resolve(): void;
   reject(error: unknown): void;
@@ -97,10 +102,10 @@ const done = new WeakSet<Call>();
 /** Both save functions, finished by hand; `log` is the order of the calls, `maxActive` the overlap. */
 function saves() {
   const calls: Call[] = [];
-  const log: PersistedPart[] = [];
+  const log: DocPart[] = [];
   let active = 0;
   let maxActive = 0;
-  const make = <T extends SchemaFile | ContractsFile>(part: PersistedPart) =>
+  const make = <T extends SchemaFile | ContractsFile>(part: DocPart) =>
     vi.fn(
       (arg: T) =>
         new Promise<void>((resolve, reject) => {

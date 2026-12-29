@@ -1,48 +1,26 @@
-import {
-  contractsOf,
-  groupMembers,
-  queueMembers,
-  type Contract,
-  type ContractsFile,
-  type EdgeEndKey,
-  type QueueCopy,
-  type QueueMessageGroup,
-  type QueueRole,
-} from '../../model/contracts';
+import type { ContractsMarkdownLabels } from '../../common/types/export/contracts-labels';
+import type {
+  MarkdownBlocks,
+  MarkdownPartsContext,
+} from '../../common/types/export/contracts-parts';
+import type {
+  ContractCommonParts,
+  ContractsMarkdownRenderer,
+  MarkdownQueueMember,
+} from '../../common/types/export/contracts-render';
+import type { Contract, EdgeEndKey } from '../../common/types/model/contracts/contract';
+import type { ContractRead } from '../../common/types/model/contracts/contract-read';
+import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import type { ContractDescription } from '../../common/types/model/contracts/description';
+import type { QueueMessageGroup, QueueRole } from '../../common/types/model/contracts/queue';
+import type { SchemaEdge, SchemaFile } from '../../common/types/model/schema/schema';
+import { contractsOf, groupMembers, queueMembers } from '../../model/contracts';
 import { describeContract, readContract } from '../../model/contracts/forms';
-import type { ContractDescription } from '../../model/contracts/forms';
-import type { ContractRead } from '../../model/contracts/forms';
 import { edgeArrow, getEdgeType } from '../../model/registry';
-import type { SchemaEdge, SchemaFile } from '../../model';
-import type { ContractsMarkdownLabels } from './labels';
-import { caption, formParts, text, type Blocks, type PartsContext } from './parts';
+import { caption, formParts, text } from './parts';
 import { anchorId, codeSpan, inline, sentence } from './text';
 
-/** Renders the section «Контракты» of a schema spec (FR-102…FR-107). */
-export interface ContractsMarkdownRenderer {
-  /**
-   * Blocks of the section (the heading first), or an empty array when no edge of the schema has contracts.
-   * `names` are the display names of the nodes, already escaped. Records of `doc` for edges that are not
-   * in the schema are not read (FR-89).
-   */
-  render(
-    schema: SchemaFile,
-    doc: ContractsFile,
-    names: ReadonlyMap<string, string>,
-  ): readonly (readonly string[])[];
-}
-
-interface Member {
-  queueId: string;
-  anchor: string;
-  group: QueueMessageGroup;
-  copy: QueueCopy;
-}
-
 const mark = (value: string): string => ` (${value})`;
-
-/** What a contract of any form has; the parts of a record that was not read are found in the raw value. */
-type CommonParts = Pick<Contract, 'description' | 'responsibility'>;
 
 const stringOf = (value: unknown): string | undefined =>
   typeof value === 'string' ? value : undefined;
@@ -51,7 +29,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** A part of a wrong type is left out alone (SSD-806). */
-function rawCommonParts(raw: unknown): CommonParts {
+function rawCommonParts(raw: unknown): ContractCommonParts {
   if (!isObject(raw)) {
     return {};
   }
@@ -64,11 +42,11 @@ function rawCommonParts(raw: unknown): CommonParts {
   };
 }
 
-const commonParts = (read: ContractRead): CommonParts =>
+const commonParts = (read: ContractRead): ContractCommonParts =>
   read.known ? read.contract : rawCommonParts(read.raw);
 
 /** One at a time: `push(...items)` passes every block as an argument, and a long text overflows the stack. */
-function append(target: Blocks, ...lists: readonly Blocks[]): void {
+function append(target: MarkdownBlocks, ...lists: readonly MarkdownBlocks[]): void {
   for (const list of lists) {
     for (const block of list) {
       target.push(block);
@@ -119,11 +97,11 @@ export function createContractsMarkdown(
 
   /** Without `roleOf` the head names the node only: the role of a contract that was not read is unknown. */
   function responsibility(
-    ctx: PartsContext,
-    c: CommonParts,
+    ctx: MarkdownPartsContext,
+    c: ContractCommonParts,
     roleOf?: (end: EdgeEndKey) => string,
-  ): Blocks {
-    const out: Blocks = [];
+  ): MarkdownBlocks {
+    const out: MarkdownBlocks = [];
 
     for (const end of ['from', 'to'] as const) {
       const value = c.responsibility?.[end];
@@ -146,7 +124,11 @@ export function createContractsMarkdown(
   }
 
   /** A contract of an edge: heading with marks, signature, sides, text parts and the parts of its form. */
-  function contract(read: ContractRead, edge: SchemaEdge, ctx: PartsContext): Blocks {
+  function contract(
+    read: ContractRead,
+    edge: SchemaEdge,
+    ctx: MarkdownPartsContext,
+  ): MarkdownBlocks {
     const d = describeContract(read, edge.type);
     const form = read.known ? read.contract.form : '';
     const heading = `#### ${inline(d.title ?? labels.untitled)}${marks(d, form)}`;
@@ -177,7 +159,7 @@ export function createContractsMarkdown(
       return `- ${ctx.endNames[end]} (${endRole(c, end)}${streams ? `, ${stream}` : ''})`;
     };
 
-    const parties: Blocks = [caption(labels.parties), [side('from'), side('to')]];
+    const parties: MarkdownBlocks = [caption(labels.parties), [side('from'), side('to')]];
 
     return [
       [heading],
@@ -190,7 +172,7 @@ export function createContractsMarkdown(
   }
 
   /** The line of a queue message on its edge: the role and a link to the description in the queue subsection. */
-  function messageLine(read: ContractRead, edge: SchemaEdge, member: Member): string {
+  function messageLine(read: ContractRead, edge: SchemaEdge, member: MarkdownQueueMember): string {
     const d = describeContract(read, edge.type);
     let shown = inline(labels.unnamedMessage);
 
@@ -216,8 +198,8 @@ export function createContractsMarkdown(
     edge: SchemaEdge,
     doc: ContractsFile,
     names: ReadonlyMap<string, string>,
-    members: ReadonlyMap<unknown, Member>,
-  ): Blocks {
+    members: ReadonlyMap<unknown, MarkdownQueueMember>,
+  ): MarkdownBlocks {
     const raws = contractsOf(doc, edge.id);
 
     if (raws.length === 0) {
@@ -228,11 +210,11 @@ export function createContractsMarkdown(
     const arrow = edgeArrow(edge.type);
     const name = inline(edge.name ?? '');
     const head = `${nameOf(names, edge.from.node)} ${arrow} ${nameOf(names, edge.to.node)}, ${inline(def.label)}`;
-    const ctx: PartsContext = {
+    const ctx: MarkdownPartsContext = {
       labels,
       endNames: { from: nameOf(names, edge.from.node), to: nameOf(names, edge.to.node) },
     };
-    const blocks: Blocks = [[`### ${name ? `${head}: ${sentence(name)}` : `${head}.`}`]];
+    const blocks: MarkdownBlocks = [[`### ${name ? `${head}: ${sentence(name)}` : `${head}.`}`]];
     let list: string[] = [];
     const flush = (): void => {
       if (list.length > 0) {
@@ -279,8 +261,8 @@ export function createContractsMarkdown(
     groups: readonly QueueMessageGroup[],
     samples: ReadonlyMap<QueueMessageGroup, unknown>,
     anchors: ReadonlyMap<QueueMessageGroup, string>,
-  ): Blocks {
-    const blocks: Blocks = [[`### ${labels.queue} ${nameOf(names, queueId)}`]];
+  ): MarkdownBlocks {
+    const blocks: MarkdownBlocks = [[`### ${labels.queue} ${nameOf(names, queueId)}`]];
 
     for (const group of groups) {
       const read = readContract(samples.get(group));
@@ -319,7 +301,7 @@ export function createContractsMarkdown(
       if (read.known && read.contract.form === 'async') {
         const c = read.contract;
         const edge = schema.edges.find((e) => e.id === group.sample.edgeId);
-        const ctx: PartsContext = {
+        const ctx: MarkdownPartsContext = {
           labels,
           endNames: edge
             ? { from: nameOf(names, edge.from.node), to: nameOf(names, edge.to.node) }
@@ -339,7 +321,7 @@ export function createContractsMarkdown(
     render(schema, doc, names) {
       const queueIds = schema.nodes.filter((n) => n.type === 'queue').map((n) => n.id);
       // Keyed by the record itself, not by its id: an id may repeat on one edge.
-      const members = new Map<unknown, Member>();
+      const members = new Map<unknown, MarkdownQueueMember>();
       const samples = new Map<QueueMessageGroup, unknown>();
       // Document order; a repeated anchor (an id joined through '-', a duplicate contract id) gets -2, -3, ...
       const used = new Set<string>();
@@ -375,7 +357,7 @@ export function createContractsMarkdown(
         }
       }
 
-      const body: Blocks = [];
+      const body: MarkdownBlocks = [];
 
       for (const edge of schema.edges) {
         append(body, edgeSection(edge, doc, names, members));

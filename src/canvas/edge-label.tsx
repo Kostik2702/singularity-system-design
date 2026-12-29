@@ -1,27 +1,8 @@
 import { EdgeLabelRenderer } from '@xyflow/react';
-import { useContext, useLayoutEffect, useRef, type MouseEvent } from 'react';
+import { useContext, useLayoutEffect, useRef } from 'react';
+import type { EdgeLabelProps } from '../common/types/canvas/edge-label';
 import { EDGE_LABEL_MAX_WIDTH, EDGE_LABEL_PADDING, EDGE_LABEL_RADIUS } from './metrics';
 import { LabelLayerContext } from './sheet-context';
-
-export interface EdgeLabelProps {
-  edgeId: string;
-  /** The name written on the line. */
-  text: string;
-  /** The middle of the name, in the coordinates of the sheet. */
-  x: number;
-  y: number;
-  /** The colour of the frame. */
-  color: string;
-  /** Told the size of the box, in the units of the sheet, when it is drawn and when it changes. */
-  onSize?: (width: number, height: number) => void;
-  /**
-   * Keep watching the size after it is told at the draw and at a change of the text (default). A name
-   * nobody reads the size of is not watched: a watch on each of hundreds of names costs every frame.
-   */
-  watch?: boolean;
-  /** A double click on the name: the edge takes a bend where it fell, as on the line. */
-  onDoubleClick?: (event: MouseEvent) => void;
-}
 
 /**
  * The name of an edge. React Flow draws every edge in an SVG of its own, so a name inside the edge

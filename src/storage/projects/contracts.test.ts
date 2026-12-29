@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '../../common/types/model/schema/schema';
+import type { StorageAdapter } from '../../common/types/storage/adapter';
+import type { Project, ProjectResult } from '../../common/types/storage/project';
 import { emptySchema } from '../../model';
-import type { ContractsFile, SchemaFile } from '../../model';
 import { MemoryStorage } from '../adapters/memory/memory-storage';
-import type { StorageAdapter } from '../adapter';
 import { StorageError } from '../errors';
 import { serializeContracts, serializeSchema } from '../serialization';
 import { unwrap } from '../testing/results';
@@ -16,7 +18,6 @@ import {
   setAsideContracts,
 } from './contracts';
 import { createProject, createSchema, loadSchema, openProject, saveSchema } from './projects';
-import type { Project, ProjectResult } from './types';
 
 const ROOT = '/projects';
 const DIR = '/projects/chat-app';

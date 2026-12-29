@@ -1,4 +1,4 @@
-import type { ContractFormKey } from './types';
+import type { ContractFormKey } from '../../common/types/model/contracts/contract';
 
 export const CONTRACT_FORM_KEYS: readonly ContractFormKey[] = [
   'http',

@@ -1,9 +1,9 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Project } from '../../common/types/storage/project';
 import { initI18n } from '../../i18n';
 import { MemoryStorage } from '../../storage/adapters/memory/memory-storage';
 import { createProject } from '../../storage/projects';
-import type { Project } from '../../storage/projects';
 import { ProjectRow } from './project-row';
 import { nameKey } from './same-names';
 

@@ -3,13 +3,13 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
 import { createContractsMarkdown } from '../../../src/export/contracts';
 import { exportSchemaMarkdown } from '../../../src/export/markdown';
 import { ContractsScreen } from '../../../src/features/contracts';
 import { frame, rowButton } from '../../../src/features/contracts/test-support';
 import { contractsMarkdownLabels } from '../../../src/features/export/contracts-labels';
 import { ensureContractsNamespace, initI18n } from '../../../src/i18n';
-import type { ContractsFile } from '../../../src/model/contracts';
 import { docOf, http, world, type World } from '../../editor/session-contracts/support';
 
 beforeAll(async () => {

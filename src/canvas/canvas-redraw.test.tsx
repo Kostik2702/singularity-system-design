@@ -1,6 +1,7 @@
 import { act, cleanup, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createEditorStore, type EditorStore } from '../editor';
+import type { EditorStore } from '../common/types/editor/store';
+import { createEditorStore } from '../editor';
 import { initI18n } from '../i18n';
 import { bigSchema } from './fixtures';
 import { mountSheet, stubSheetDom } from './fixtures-dom';

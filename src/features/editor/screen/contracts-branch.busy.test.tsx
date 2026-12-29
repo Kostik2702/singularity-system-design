@@ -1,13 +1,14 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { ContractsBranchProps } from '../../../common/types/features/editor/contracts-branch';
+import type { ContractsFile } from '../../../common/types/model/contracts/contracts-file';
 import '../../../editor/core/contract-commands';
 import { createEditorStore, EditorProvider } from '../../../editor';
 import { initI18n } from '../../../i18n';
-import type { ContractsFile } from '../../../model/contracts';
 import { blankSchema } from '../../../model/fixtures';
 import { AppContextProvider } from '../../app-context';
 import { fakeAppContext } from '../../app-context/test-support';
-import { ContractsBranch, type ContractsBranchProps } from './contracts-branch';
+import { ContractsBranch } from './contracts-branch';
 
 // The chunk of the contracts feature never resolves: the Suspense fallback stays on screen.
 vi.mock('../../contracts', () => new Promise(() => undefined));

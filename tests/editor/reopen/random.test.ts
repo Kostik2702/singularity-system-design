@@ -6,7 +6,8 @@
 // the disk by then and one that failed is told of.
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
-import type { Session } from '../../../src/features/editor/screen/project-session';
+import type { Session } from '../../../src/common/types/features/editor/project-session';
+import type { Project, ProjectResult } from '../../../src/common/types/storage/project';
 import { createProjectSession } from '../../../src/features/editor/screen/project-session';
 import { StorageError } from '../../../src/storage/errors';
 import {
@@ -15,7 +16,6 @@ import {
   loadSchema,
   openProject,
 } from '../../../src/storage/projects';
-import type { Project, ProjectResult } from '../../../src/storage/projects';
 import { DIR, TempDisk, calm, folder, idsOf, ok, putProject } from './support';
 
 const RUNS = 400;

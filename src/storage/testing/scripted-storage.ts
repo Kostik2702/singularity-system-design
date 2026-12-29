@@ -1,4 +1,4 @@
-import type { StorageAdapter, StorageEntry } from '../adapter';
+import type { StorageAdapter, StorageEntry } from '../../common/types/storage/adapter';
 import { StorageError } from '../errors';
 
 export type StorageOp =

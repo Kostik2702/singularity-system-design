@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react';
+import type { IconName, IconProps } from '../../../common/types/ui/icon';
 import { cx } from '../styles';
 
 /** Сетка 16x16, линия 1.5, round-концы; каждый значок - список контуров. */
@@ -67,16 +67,10 @@ const paths = {
   incomplete: ['M8 2.25a5.75 5.75 0 1 0 0 11.5 5.75 5.75 0 0 0 0-11.5z'],
 } as const;
 
-export type IconName = keyof typeof paths;
+export type { paths };
 
 /** Имена всех значков в порядке тикета SSD-7. */
 export const iconNames = Object.keys(paths) as IconName[];
-
-export type IconProps = Omit<ComponentProps<'svg'>, 'name' | 'children'> & {
-  name: IconName;
-  /** xs = 12, sm = 16, md = 20. */
-  size?: 'xs' | 'sm' | 'md';
-};
 
 const sizeClass = { xs: 'size-3', sm: 'size-4', md: 'size-5' } as const;
 

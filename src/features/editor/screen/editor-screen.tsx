@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import type {
+  EditorScreenProps,
+  ProjectRead,
+} from '../../../common/types/features/editor/editor-screen';
+import type { Project } from '../../../common/types/storage/project';
 import { useTranslation } from '../../../i18n';
-import {
-  openProject,
-  type Project,
-  type ProjectError,
-  type SharedFile,
-} from '../../../storage/projects';
+import { openProject } from '../../../storage/projects';
 import { projectErrorText, useAppContext, useHeldKeyGuard } from '../../app-context';
 import { TopBar } from '../top-bar';
 import { AlertBar } from './alert-bar';
@@ -17,17 +17,6 @@ import { NoSession } from './no-session';
 import { useSavedApart } from './saved-apart-host';
 import { SessionView } from './session-view';
 import { useEditorSession } from './use-editor-session';
-
-export interface EditorScreenProps {
-  /** Folder of the project to open. */
-  dir: string;
-  onBack(): void;
-}
-
-type ProjectRead =
-  | { status: 'loading' }
-  | { status: 'ready'; project: Project; shared?: readonly SharedFile[] }
-  | { status: 'failed'; error: ProjectError };
 
 /** What stands in place of a sheet: the project is busy, it has no schema yet, or none is open. */
 function noSessionKind(loading: boolean, schemaCount: number) {

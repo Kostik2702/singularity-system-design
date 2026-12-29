@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DataTable, type DataTableColumn, type DataTableRow } from './data-table';
+import type { DataTableColumn, DataTableRow } from '../../../common/types/ui/data-table';
+import { DataTable } from './data-table';
 
 /**
  * Перепись отрисовок по дереву fiber: подставной хук devtools видит каждый коммит и считает компоненты по имени,

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { MigrationTable } from '../../common/types/storage/migrations';
 import {
   CONTRACTS_FORMAT_VERSION,
   CONTRACTS_MIGRATIONS,
@@ -7,7 +8,6 @@ import {
   SCHEMA_FORMAT_VERSION,
   SCHEMA_MIGRATIONS,
   migrateToCurrent,
-  type MigrationTable,
 } from './index';
 
 describe('migrateToCurrent', () => {

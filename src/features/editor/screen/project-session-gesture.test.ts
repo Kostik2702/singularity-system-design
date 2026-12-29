@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ReversalEnd } from '../../../common/types/features/editor/project-session';
+import type { Project } from '../../../common/types/storage/project';
 import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
-import { createProject, createSchema, loadSchema, type Project } from '../../../storage/projects';
+import { createProject, createSchema, loadSchema } from '../../../storage/projects';
 import { ScriptedStorage } from '../../../storage/testing/scripted-storage';
-import { createProjectSession, type ReversalEnd } from './project-session';
+import { createProjectSession } from './project-session';
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 

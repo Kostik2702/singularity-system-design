@@ -1,7 +1,7 @@
 // SSD-511 (moved by SSD-473 CT-T3) tester fixture (independent of the coder's test-support.ts).
-import type { SchemaFile } from '../../../src/model';
+import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '../../../src/common/types/model/schema/schema';
 import { blankSchema } from '../../../src/model/fixtures';
-import type { ContractsFile } from '../../../src/model/contracts';
 
 export const field = (id: string, name = id) => ({ id, name, type: 'string' });
 export const http = (id: string, extra: Record<string, unknown> = {}) => ({

@@ -5,12 +5,13 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { sampleSchema } from '../../src/canvas/fixtures';
 import { mountSheet, stubSheetDom } from '../../src/canvas/fixtures-dom';
-import { createEditorStore, type EditorStore } from '../../src/editor';
-import { mergePolicy } from '../../src/editor/core/commands';
+import type { EditorStore } from '../../src/common/types/editor/store';
+import type { ContractsFile } from '../../src/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '../../src/common/types/model/schema/schema';
 import type { EditorCommand } from '../../src/common/types/editor/editor-command';
+import { createEditorStore } from '../../src/editor';
+import { mergePolicy } from '../../src/editor/core/commands';
 import { initI18n } from '../../src/i18n';
-import type { SchemaFile } from '../../src/model';
-import type { ContractsFile } from '../../src/model/contracts';
 
 beforeAll(() => {
   initI18n('en');

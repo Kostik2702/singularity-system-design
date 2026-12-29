@@ -1,7 +1,9 @@
 // SSD-892 (tester): S-2, S-4 (model level) and S-6 of the ticket. Expectations are typed from the scenarios by hand.
 // e1 is `o -> q`: `forward` publishes, `backward` reads. e2 is `q -> b`: `forward` reads, `backward` publishes.
 import { describe, expect, it } from 'vitest';
-import { chainMessages, type ContractsFile, type SchemaGraph } from '../../../src/model/contracts';
+import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
+import type { SchemaGraph } from '../../../src/common/types/model/contracts/selection';
+import { chainMessages } from '../../../src/model/contracts';
 
 type Raw = Record<string, unknown>;
 const N = (id: string, type: string) => ({ id, type, name: id });

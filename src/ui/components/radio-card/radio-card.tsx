@@ -1,24 +1,7 @@
 import * as RadixRadioGroup from '@radix-ui/react-radio-group';
-import { useId, type ComponentProps, type ReactNode } from 'react';
+import { useId } from 'react';
+import type { RadioCardOption, RadioCardProps } from '../../../common/types/ui/radio-card';
 import { cx, focusRing } from '../styles';
-
-export type RadioCardOption<V extends string = string> = {
-  value: V;
-  title: ReactNode;
-  description?: ReactNode;
-  disabled?: boolean;
-  'data-testid'?: string;
-};
-
-export type RadioCardProps<V extends string = string> = Omit<
-  ComponentProps<typeof RadixRadioGroup.Root>,
-  'asChild' | 'children' | 'value' | 'defaultValue' | 'onValueChange'
-> & {
-  options: RadioCardOption<V>[];
-  value?: V;
-  defaultValue?: V;
-  onValueChange?: (value: V) => void;
-};
 
 // Высокая контрастность (Windows): выбор виден по рамке 2 px и точке. Отступ на 1 px меньше, чтобы
 // содержимое не сдвинулось; тень вместо рамки система убирает.

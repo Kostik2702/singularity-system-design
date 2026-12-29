@@ -1,19 +1,8 @@
+import type { ContractsEntryProps } from '../../../common/types/features/editor/contracts-entry';
 import { useTranslation } from '../../../i18n';
-import type { ContractSelection } from '../../../model';
 import { Button } from '../../../ui/components/button';
 import { Icon } from '../../../ui/components/icon';
 import { Tag } from '../../../ui/components/tag';
-import type { InspectorEntry } from './inspector-view';
-
-/** Why the entry shows "!" instead of the number: the file of the contracts could not be used in this session. */
-export type EntryBlocked = 'danger' | 'warning' | null;
-
-export interface ContractsEntryProps {
-  entry: InspectorEntry;
-  /** The phase of the contracts of the open schema is `blocked` (ux.md 2.5): the "!" pill instead of the number. */
-  blocked?: EntryBlocked;
-  onOpen(selection: ContractSelection): void;
-}
 
 /**
  * The way into the contracts view for the selection (FR-01, FR-75), or the hint why there is none (FR-04).

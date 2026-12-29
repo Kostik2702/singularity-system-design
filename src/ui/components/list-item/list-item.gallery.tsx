@@ -1,5 +1,5 @@
+import type { GalleryDefinition } from '../../../common/types/ui/gallery';
 import { ListItem } from './list-item';
-import type { GalleryDefinition } from '../../gallery/types';
 
 const variants = [
   { name: 'обычный', selected: false },

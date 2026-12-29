@@ -1,8 +1,11 @@
-import type { SchemaEdge, SchemaFile, SchemaNode } from '../../model';
+import type { EditorStore } from '../../common/types/editor/store';
+import type { Contract } from '../../common/types/model/contracts/contract';
+import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import type { SchemaEdge, SchemaFile, SchemaNode } from '../../common/types/model/schema/schema';
 import { blankSchema } from '../../model/fixtures';
-import { emptyContractsFile, type Contract, type ContractsFile } from '../../model/contracts';
+import { emptyContractsFile } from '../../model/contracts';
 import { serializeContracts, serializeSchema } from '../../storage/serialization';
-import { createEditorStore, type EditorStore } from './store';
+import { createEditorStore } from './store';
 
 /** A clock the test drives by hand. */
 export function clock(start = 1_000_000) {

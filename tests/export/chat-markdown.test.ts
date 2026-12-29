@@ -5,8 +5,9 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import type { SchemaFile } from '../../src/model';
-import { exportSchemaMarkdown, type MarkdownLabels } from '../../src/export/markdown';
+import type { MarkdownLabels } from '../../src/common/types/export/export-markdown';
+import type { SchemaFile } from '../../src/common/types/model/schema/schema';
+import { exportSchemaMarkdown } from '../../src/export/markdown';
 import { mustParseSchema } from '../format/support';
 
 const here = path.dirname(fileURLToPath(import.meta.url));

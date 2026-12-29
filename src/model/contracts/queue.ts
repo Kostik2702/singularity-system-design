@@ -1,9 +1,15 @@
-import type { SchemaEdge } from '../schema/format';
-import { contractsOf, type ContractsFile } from './file';
-import type { SchemaGraph } from './selection';
-import type { EdgeEndKey, MessageDirection } from './types';
-
-export type QueueRole = 'publishes' | 'reads';
+import type { EdgeEndKey, MessageDirection } from '../../common/types/model/contracts/contract';
+import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import type {
+  QueueRole,
+  QueueMember,
+  QueueCopy,
+  QueueMessageGroup,
+} from '../../common/types/model/contracts/queue';
+import type { SchemaGraph } from '../../common/types/model/contracts/selection';
+import type { SchemaEdge } from '../../common/types/model/schema/schema';
+import type { RawRecord } from '../../common/types/shared/raw-record';
+import { contractsOf } from './file';
 
 /**
  * Which end of the edge is the queue: exactly one end must be a node of type Queue (FR-62, FR-68).
@@ -37,12 +43,6 @@ export function directionFor(role: QueueRole, queueEnd: EdgeEndKey): MessageDire
   return forward ? 'forward' : 'backward';
 }
 
-export interface QueueKey {
-  queueId: string;
-  channel: string;
-  name: string;
-}
-
 /** Ключи сообщения, не входящие в общее содержимое (FR-70). */
 export const QUEUE_OWN_KEYS = [
   'id',
@@ -53,30 +53,7 @@ export const QUEUE_OWN_KEYS = [
   'name',
 ] as const;
 
-export interface QueueCopy {
-  edgeId: string;
-  contractId: string;
-  participantId: string;
-  role: QueueRole;
-  /**
-   * The place of the record in the list of its edge, only for a repeat: a record whose id an earlier record of the
-   * edge already has. Its id names the earlier one, so this copy is found by the place.
-   */
-  index?: number;
-}
-
-export interface QueueMessageGroup {
-  key: QueueKey;
-  copies: readonly QueueCopy[];
-  /** Копия-представитель: общее содержимое берётся из неё. */
-  sample: { edgeId: string; contractId: string };
-  /** Есть группа с тем же ключом и другим содержимым (FR-71). */
-  conflict: boolean;
-}
-
-type Raw = Record<string, unknown>;
-
-export const isRecord = (v: unknown): v is Raw =>
+export const isRecord = (v: unknown): v is RawRecord =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
 const OWN: ReadonlySet<string> = new Set(QUEUE_OWN_KEYS);
@@ -129,21 +106,12 @@ function canonical(value: unknown, inArray = false): string {
  * The shared content of a message: every key but the own ones (FR-70). The copies of one group have equal content
  * apart from the ids of the parts, so the i-th part of one copy is the i-th part of every other.
  */
-export function sharedContent(raw: Raw): Raw {
+export function sharedContent(raw: RawRecord): RawRecord {
   return Object.fromEntries(Object.entries(raw).filter(([k]) => !OWN.has(k)));
 }
 
-export const sameContent = (a: Raw, b: Raw): boolean =>
+export const sameContent = (a: RawRecord, b: RawRecord): boolean =>
   canonical(sharedContent(a)) === canonical(sharedContent(b));
-
-export interface QueueMember {
-  edge: SchemaEdge;
-  queueEnd: EdgeEndKey;
-  raw: Raw;
-  copy: QueueCopy;
-  channel: string;
-  name: string;
-}
 
 const text = (v: unknown): string => (typeof v === 'string' ? v : '');
 

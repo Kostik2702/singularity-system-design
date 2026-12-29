@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { CONTRACT_FORM_KEYS } from '../keys';
 import type {
   AsyncContract,
   Contract,
@@ -9,8 +8,12 @@ import type {
   GrpcContract,
   HttpContract,
   WebSocketContract,
-} from '../types';
-import type { ContractFormDef, CreateContext } from './def';
+} from '../../../common/types/model/contracts/contract';
+import type {
+  ContractFormDef,
+  ContractCreateContext,
+} from '../../../common/types/model/contracts/contract-form';
+import { CONTRACT_FORM_KEYS } from '../keys';
 import { CONTRACT_FORMS, formDefOf } from './registry';
 
 const field = (id: string, name: string, extra: Partial<ContractField> = {}): ContractField => ({
@@ -21,7 +24,7 @@ const field = (id: string, name: string, extra: Partial<ContractField> = {}): Co
 });
 
 let n = 0;
-const ctx = (type = 'http'): CreateContext => ({
+const ctx = (type = 'http'): ContractCreateContext => ({
   edge: { id: 'e_1', type, from: { node: 'a' }, to: { node: 'b' } },
   queueEnd: null,
   newId: () => `c_${++n}`,

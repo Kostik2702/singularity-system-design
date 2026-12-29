@@ -6,14 +6,14 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import nodePath from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { SchemaFile } from '../../../src/model';
+import type { SchemaFile } from '../../../src/common/types/model/schema/schema';
+import type { Project } from '../../../src/common/types/storage/project';
 import { blankSchema } from '../../../src/model/fixtures';
 import {
   contractsFileOf,
   createProject,
   createSchema,
   saveSchema,
-  type Project,
 } from '../../../src/storage/projects';
 import { unwrap } from '../../../src/storage/testing/results';
 import { createProjectSession } from '../../../src/features/editor/screen/project-session';

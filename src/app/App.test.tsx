@@ -2,17 +2,17 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import userEvent from '@testing-library/user-event';
 import { useEffect } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CloseRequestHandler, Platform, PlatformLoader } from '../common/types/app/platform';
+import type { CanvasProps } from '../common/types/canvas/canvas';
+import type { AppContextValue } from '../common/types/features/app-context/app-context';
+import type { Settings } from '../common/types/storage/settings';
 import { useAppContext } from '../features/app-context';
-import type { AppContextValue } from '../features/app-context';
 import { drainInAct, makePlatform, SETTINGS_PATH } from '../features/app-context/test-support';
 import { i18n } from '../i18n';
 import { MemoryStorage } from '../storage/adapters/memory/memory-storage';
 import { createProject, createSchema, loadSchema, openProject } from '../storage/projects';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '../storage/settings';
-import type { Settings } from '../storage/settings';
-import type { CanvasProps } from '../canvas';
 import { App } from './App';
-import type { CloseRequestHandler, Platform, PlatformLoader } from './platform';
 
 const loader =
   (platform: Platform): PlatformLoader =>

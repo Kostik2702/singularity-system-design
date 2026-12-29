@@ -1,3 +1,14 @@
+import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import type {
+  ModelErrorCode,
+  ModelIssue,
+  ParseResult,
+} from '../../common/types/model/schema/parse-result';
+import type { ProjectFile } from '../../common/types/model/schema/project-file';
+import type { SchemaFile } from '../../common/types/model/schema/schema';
+import type { FormatError, FormatResult } from '../../common/types/storage/format-error';
+import type { MigrationTable, RawFile } from '../../common/types/storage/migrations';
+import type { IsOwnNumber } from '../../common/types/storage/parse';
 import {
   CONTRACTS_FILE_KEYS,
   EXACT_NUMBER_KEY,
@@ -7,12 +18,6 @@ import {
   parseContractsFile as parseContractsModel,
   parseProjectFile as parseProjectModel,
   parseSchemaFile as parseSchemaModel,
-  type ContractsFile,
-  type ModelErrorCode,
-  type ModelIssue,
-  type ParseResult,
-  type ProjectFile,
-  type SchemaFile,
 } from '../../model';
 import {
   CONTRACTS_FORMAT_VERSION,
@@ -22,10 +27,7 @@ import {
   SCHEMA_FORMAT_VERSION,
   SCHEMA_MIGRATIONS,
   migrateToCurrent,
-  type MigrationTable,
-  type RawFile,
 } from '../migrations';
-import type { FormatError, FormatResult } from './types';
 
 const fail = (error: FormatError): { ok: false; errors: FormatError[] } => ({
   ok: false,
@@ -336,9 +338,6 @@ function readRaw(
 
   return { ok: true, raw: migrated.data, body, version };
 }
-
-/** Whether the format has a number of its own at `path`; such a number stays a number. */
-type IsOwnNumber = (path: readonly string[]) => boolean;
 
 const isProjectNumber: IsOwnNumber = (path) => path.length === 1 && path[0] === 'formatVersion';
 

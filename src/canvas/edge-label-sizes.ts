@@ -1,21 +1,7 @@
 import { useSyncExternalStore } from 'react';
+import type { EdgeLabelHeights } from '../common/types/canvas/edge-label-sizes';
 
-/**
- * The measured heights of the names of the edges of one sheet, by edge id (SSD-355): the names of the
- * edges of a pair are put apart by how high each is, and a name of several lines is higher than one of
- * one line. The name measures itself (`EdgeLabel`) and the edge reports it here; only the edges that
- * share their two nodes with others read it, so an edge alone does not subscribe to anything.
- */
-export interface LabelHeights {
-  /** Keeps the height; tells the readers only when it is not the one already kept. */
-  set(id: string, height: number): void;
-  drop(id: string): void;
-  /** The heights of `ids`, in that order, as one string: 0 for a name not measured. Equal when nothing changed. */
-  read(ids: readonly string[]): string;
-  subscribe(listener: () => void): () => void;
-}
-
-function createLabelHeights(): LabelHeights {
+function createLabelHeights(): EdgeLabelHeights {
   const heights = new Map<string, number>();
   const listeners = new Set<() => void>();
   const tell = () => listeners.forEach((listener) => listener());
@@ -44,10 +30,10 @@ function createLabelHeights(): LabelHeights {
 }
 
 // one set of heights per sheet: the sheet of the picture is drawn beside the one being edited, with the same ids
-const sheets = new WeakMap<object, LabelHeights>();
+const sheets = new WeakMap<object, EdgeLabelHeights>();
 
 /** The heights of the sheet that `owner` (an object that lives as long as the sheet does) stands for. */
-export function labelHeightsOf(owner: object): LabelHeights {
+export function labelHeightsOf(owner: object): EdgeLabelHeights {
   let kept = sheets.get(owner);
 
   if (kept === undefined) {
@@ -62,11 +48,11 @@ const nothing = () => () => {};
 const none = () => '';
 
 /**
- * The heights of the names of `members` (see `LabelHeights.read`), drawn again when one of them changes.
+ * The heights of the names of `members` (see `EdgeLabelHeights.read`), drawn again when one of them changes.
  * Without `members` it is `''` and nothing is subscribed.
  */
 export function useLabelHeights(
-  heights: LabelHeights,
+  heights: EdgeLabelHeights,
   members: readonly string[] | undefined,
 ): string {
   return useSyncExternalStore(

@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import type { QueueMessageGroup } from '../../model';
+import type { Translate } from '../../common/types/features/contracts/translate';
+import type { QueueMessageGroup } from '../../common/types/model/contracts/queue';
 import { Button } from '../../ui/components/button';
 import { Dialog, DialogClose } from '../../ui/components/dialog';
 import { RadioCard } from '../../ui/components/radio-card';
-import type { T } from './use-t';
 
 const NEW = 'new';
 
@@ -20,7 +20,7 @@ export function PickDialog({
 }: {
   groups: readonly QueueMessageGroup[];
   queueName: string;
-  t: T;
+  t: Translate;
   /** `null` - новое сообщение; иначе источник общего содержимого. */
   onConfirm: (source: { edgeId: string; contractId: string } | null) => void;
   onClose: () => void;

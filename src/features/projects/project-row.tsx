@@ -1,7 +1,7 @@
+import type { ProjectRowProps } from '../../common/types/features/projects/project-row';
 import { focusRing } from '../../ui/components/styles';
 import { Icon } from '../../ui/components/icon';
 import { formatDate, useTranslation } from '../../i18n';
-import type { Project, ProjectListing } from '../../storage/projects';
 import { projectErrorText } from '../app-context';
 import { folderName, nameKey, splitFolderName } from './same-names';
 
@@ -27,13 +27,6 @@ function FolderName({ name }: { name: string }) {
       <span className="shrink-0 whitespace-pre">{tail}</span>
     </span>
   );
-}
-
-export interface ProjectRowProps {
-  listing: ProjectListing;
-  /** `nameKey`s of the project names that occur more than once in the list. */
-  repeated: ReadonlySet<string>;
-  onOpen(project: Project): void;
 }
 
 export function ProjectRow({ listing, repeated, onOpen }: ProjectRowProps) {

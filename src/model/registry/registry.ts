@@ -1,14 +1,13 @@
-import {
-  EDGE_TYPE_KEYS,
-  NODE_TYPE_KEYS,
-  type ColorTokenName,
-  type EdgeTypeDef,
-  type EdgeTypeKey,
-  type FieldDef,
-  type IconName,
-  type NodeTypeDef,
-  type NodeTypeKey,
-} from './types';
+import type {
+  ColorTokenName,
+  EdgeTypeDef,
+  EdgeTypeKey,
+  FieldDef,
+  NodeIconName,
+  NodeTypeDef,
+  NodeTypeKey,
+} from '../../common/types/model/registry';
+import { EDGE_TYPE_KEYS, NODE_TYPE_KEYS } from './types';
 
 const TECH_FIELD: FieldDef = Object.freeze({
   key: 'tech',
@@ -25,7 +24,7 @@ const node = (
   Object.freeze({
     key,
     label,
-    icon: key satisfies IconName,
+    icon: key satisfies NodeIconName,
     colorToken,
     semantic: opts.semantic ?? true,
     takesEdges: opts.takesEdges ?? true,

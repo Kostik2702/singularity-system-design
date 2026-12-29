@@ -1,10 +1,10 @@
-import type { ComponentProps } from 'react';
+import type {
+  ButtonVariant,
+  ButtonRadius,
+  ButtonSize,
+  ButtonProps,
+} from '../../../common/types/ui/button';
 import { cx, focusRing } from '../styles';
-
-export type ButtonVariant = 'primary' | 'default' | 'quiet' | 'danger';
-/** sm - 30px (по умолчанию), xs - 24px с мелким текстом (строка состояния). */
-export type ButtonSize = 'sm' | 'xs';
-export type ButtonRadius = 'md' | 'sm';
 
 /** A button under `aria-disabled` keeps the focus and looks like a `disabled` one: no hover colours either. */
 export const buttonVariantClass: Record<ButtonVariant, string> = {
@@ -27,12 +27,6 @@ const buttonSize: Record<ButtonSize, { box: string; text: string }> = {
 
 export const buttonBaseClass = (radius: ButtonRadius = 'md', text = 'text-body') =>
   `inline-flex shrink-0 cursor-pointer items-center justify-center ${radiusClass[radius]} ${text} disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 ${focusRing}`;
-
-export type ButtonProps = ComponentProps<'button'> & {
-  variant?: ButtonVariant;
-  size?: ButtonSize;
-  radius?: ButtonRadius;
-};
 
 export function Button({
   variant = 'default',

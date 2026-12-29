@@ -3,11 +3,11 @@
 // responsibility. The text goes the way of the user: the contracts file, `runExport` of the whole project, the written
 // spec. Expected blocks are copied by hand from scenarios S-1…S-12 of the ticket, not from the renderer.
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { MarkdownLabels } from '../../../src/export/markdown';
+import type { MarkdownLabels } from '../../../src/common/types/export/export-markdown';
+import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '../../../src/common/types/model/schema/schema';
 import { runExport } from '../../../src/features/export/export-files';
 import { initI18n } from '../../../src/i18n';
-import type { SchemaFile } from '../../../src/model';
-import type { ContractsFile } from '../../../src/model/contracts';
 import { MemoryStorage } from '../../../src/storage/adapters/memory/memory-storage';
 import {
   contractsFileOf,

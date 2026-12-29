@@ -1,4 +1,12 @@
 import { CONTRACT_COMMAND } from '../../common/constants/editor/contract-command';
+import type { ContractPath } from '../../common/types/model/contracts/contract-path';
+import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import type { SchemaGraph } from '../../common/types/model/contracts/selection';
+import type {
+  AddContractCommand,
+  AddContractPartCommand,
+  ContractCommand,
+} from '../../common/types/editor/contract-commands';
 import {
   addContract,
   addContractPart,
@@ -12,16 +20,8 @@ import {
   REQUIRED_CONTRACT_KEYS,
   reverseEdgeContracts,
   setContractValue,
-  type ContractPath,
-  type ContractsFile,
-  type SchemaGraph,
 } from '../../model/contracts';
 import { registerContractCommands, registerContractReversal } from './commands';
-import type {
-  AddContractCommand,
-  AddContractPartCommand,
-  ContractCommand,
-} from '../../common/types/editor/contract-commands';
 import {
   assertContract,
   assertContractPart,

@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { cleanup, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Contract } from '../../model';
+import type { Contract } from '../../common/types/model/contracts/contract';
 import { i18n } from '../../i18n';
 import { buildListModel, trimTags } from './rows';
 import { createContractsSliceSnapshot } from './slice';

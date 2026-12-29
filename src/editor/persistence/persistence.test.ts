@@ -1,9 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SchemaFile } from '../../model';
+import type {
+  PersistableState,
+  PersistableStore,
+} from '../../common/types/editor/persistable-store';
+import type { PersistenceStatus } from '../../common/types/editor/persistence-status';
+import type { EditorStore } from '../../common/types/editor/store';
+import type { SchemaFile } from '../../common/types/model/schema/schema';
 import { blankSchema } from '../../model/fixtures';
-import { createEditorStore, type EditorStore } from '../core/store';
-import type { PersistableState, PersistableStore } from './persistable-store';
-import { AUTOSAVE_DELAY_MS, createPersistence, type PersistenceStatus } from './persistence';
+import { createEditorStore } from '../core/store';
+import { AUTOSAVE_DELAY_MS, createPersistence } from './persistence';
 
 // the editor store has no contracts document loaded here: this part is never written
 const noContracts = () => Promise.resolve();

@@ -1,23 +1,6 @@
 import * as RadixRadioGroup from '@radix-ui/react-radio-group';
-import type { ComponentProps, ReactNode } from 'react';
+import type { SegmentedControlProps } from '../../../common/types/ui/segmented';
 import { cx, focusRing } from '../styles';
-
-export type SegmentedOption<V extends string = string> = {
-  value: V;
-  label: ReactNode;
-  disabled?: boolean;
-  'data-testid'?: string;
-};
-
-export type SegmentedControlProps<V extends string = string> = Omit<
-  ComponentProps<typeof RadixRadioGroup.Root>,
-  'asChild' | 'children' | 'value' | 'defaultValue' | 'onValueChange'
-> & {
-  options: SegmentedOption<V>[];
-  value?: V;
-  defaultValue?: V;
-  onValueChange?: (value: V) => void;
-};
 
 // Высокая контрастность (Windows) убирает фон, которым показан выбор. Без `forced-color-adjust: none`
 // система кладёт под буквы подложку цвета окна, и на заливке их не видно. `!` сильнее правил наведения.

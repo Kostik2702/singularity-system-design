@@ -1,7 +1,7 @@
 // @vitest-environment node
 // SSD-804 (tester): S-5 ... S-8, S-17, S-22: the first write of the contracts of a schema over those of another one.
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ContractsBase } from '../../../src/storage/projects';
+import type { ContractsBase } from '../../../src/common/types/storage/contracts';
 import { contractsOf, ok, schemaOf, text } from '../stale-project/support';
 import type { Tap, Window, World } from '../stale-project/support';
 import {

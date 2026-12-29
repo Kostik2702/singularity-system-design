@@ -1,21 +1,11 @@
-import type { SchemaEdge, SchemaFile } from '../schema/format';
+import type {
+  ContractEntry,
+  SchemaGraph,
+  ChainRefusal,
+  ContractSelection,
+} from '../../common/types/model/contracts/selection';
+import type { SchemaEdge } from '../../common/types/model/schema/schema';
 import { contractCount } from './file';
-
-export type ContractSelection =
-  | { kind: 'edge'; edgeId: string }
-  /** edges[0] стоит раньше в schema.edges (FR-78). */
-  | { kind: 'chain'; queueId: string; edges: readonly [string, string] };
-
-export type ChainRefusal =
-  'notAsync' | 'noCommonEnd' | 'commonNotQueue' | 'sameParticipant' | 'otherIsQueue' | 'selfLoop';
-
-export type ContractEntry =
-  | { kind: 'none' }
-  | { kind: 'hint'; reason: 'notChain' | 'tooMany' | 'mixed'; refusal?: ChainRefusal }
-  | { kind: 'edge'; selection: Extract<ContractSelection, { kind: 'edge' }>; count: number }
-  | { kind: 'chain'; selection: Extract<ContractSelection, { kind: 'chain' }> };
-
-export type SchemaGraph = Pick<SchemaFile, 'nodes' | 'edges'>;
 
 const NONE: ContractEntry = { kind: 'none' };
 

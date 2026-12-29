@@ -1,11 +1,9 @@
+import type { Contract } from '../../common/types/model/contracts/contract';
+import type { ContractRead } from '../../common/types/model/contracts/contract-read';
+import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
 import { isExactNumber } from './exact-number';
 import { CONTRACT_FORMS, isFormKey } from './forms/registry';
-import { contractsOf, type ContractsFile } from './file';
-import type { Contract } from './types';
-
-export type ContractRead =
-  | { known: true; contract: Contract }
-  | { known: false; raw: unknown; reason: 'unknown_form' | 'invalid' | 'duplicate_id' };
+import { contractsOf } from './file';
 
 /**
  * Записи документа на месте не меняются (правка стора даёт новые объекты), поэтому результат чтения живёт, пока жива сама запись: правка

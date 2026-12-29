@@ -1,24 +1,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import type { StorageAdapter } from '../../../storage/adapter';
-import type { Project } from '../../../storage/projects';
-import {
-  createProjectSession,
-  type ProjectSessionCommands,
-  type ProjectSessionState,
-  type Session,
-} from './project-session';
-
-export type { Session };
-
-export type EditorSession = ProjectSessionState & ProjectSessionCommands;
-
-interface Options {
-  storage: StorageAdapter;
-  initial: Project;
-  /** Read at the moment of every decision of the autosave. */
-  getAutosave: () => boolean;
-  onLeave: () => void;
-}
+import type { EditorSession } from '../../../common/types/features/editor/editor-session';
+import type { ProjectSessionOptions } from '../../../common/types/features/editor/project-session';
+import { createProjectSession } from './project-session';
 
 /**
  * Holds the project and the open schema: the React side of `createProjectSession`. The controller is made
@@ -30,7 +13,7 @@ export function useEditorSession({
   initial,
   getAutosave,
   onLeave,
-}: Options): EditorSession {
+}: ProjectSessionOptions): EditorSession {
   const [controller] = useState(() =>
     createProjectSession({ storage, initial, getAutosave, onLeave }),
   );

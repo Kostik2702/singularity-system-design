@@ -2,12 +2,12 @@
 // Контракт хранилища (docs/test-plan.md §5, п.1 и п.7): набор describeStorageContract на памяти и на
 // настоящем диске (свой адаптер tests/storage/node-fs-adapter.ts), плюс атомарность записи.
 import { afterAll, describe, expect, it } from 'vitest';
+import type { StorageAdapter } from '../../src/common/types/storage/adapter';
 import { describeStorageContract } from '../../src/storage/adapters/contract';
 import { MemoryStorage } from '../../src/storage/adapters/memory/memory-storage';
 import { joinPath } from '../../src/storage/adapter';
 import { codeOf } from '../../src/storage/testing/results';
 import { NodeFsAdapter, SimulatedCrash } from './node-fs-adapter';
-import type { StorageAdapter } from '../../src/storage/adapter';
 import {
   BACKENDS,
   createDiskBackend,

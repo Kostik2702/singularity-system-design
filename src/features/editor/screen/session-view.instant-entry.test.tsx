@@ -1,7 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { EditorSession, Session } from './use-editor-session';
+import type { EditorSession } from '../../../common/types/features/editor/editor-session';
+import type { Session } from '../../../common/types/features/editor/project-session';
 
 // An entry with the code of the view already loaded changes the view in the press itself (SSD-875).
 // "Loaded" lives in the module of the screen: every test takes a fresh one, so none depends on another.

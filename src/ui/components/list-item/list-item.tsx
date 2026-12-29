@@ -1,11 +1,5 @@
-import type { ComponentProps } from 'react';
+import type { ListItemProps } from '../../../common/types/ui/list-item';
 import { cx, focusRing } from '../styles';
-
-export type ListItemProps = ComponentProps<'button'> & {
-  selected?: boolean;
-  /** md - фиксированная высота control-md; auto - по содержимому (многострочная строка). */
-  size?: 'md' | 'auto';
-};
 
 const sizeClass = { md: 'h-control-md', auto: 'min-h-control-md py-2' } as const;
 

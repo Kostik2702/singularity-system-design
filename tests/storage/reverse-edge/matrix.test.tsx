@@ -5,8 +5,9 @@
 import { promises as fs } from 'node:fs';
 import { cleanup } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ContractsFile, SchemaFile } from '../../../src/model';
-import type { Notice } from '../../../src/features/editor/screen/errors';
+import type { EditorNotice } from '../../../src/common/types/features/editor/screen-notices';
+import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '../../../src/common/types/model/schema/schema';
 import { setup } from './hook';
 import { bytes, rel, type World, type WorldOptions } from './support';
 
@@ -48,7 +49,9 @@ const diskOf = async (w: World) => {
 };
 
 const refusals = (report: ReturnType<typeof vi.fn>) =>
-  report.mock.calls.map(([n]) => (n as Notice | null)?.kind ?? null).filter((k) => k !== null);
+  report.mock.calls
+    .map(([n]) => (n as EditorNotice | null)?.kind ?? null)
+    .filter((k) => k !== null);
 
 /** The refusal left everything as it was: the step is not in the store, nothing unsaved, a Save writes nothing. */
 async function untouched(w: World, b0: { s: string; c: string | null }) {

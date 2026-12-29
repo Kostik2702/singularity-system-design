@@ -3,7 +3,8 @@
 // «В Markdown она описана как обычная: «Узел → Узел, тип»», один узел на обоих концах).
 // Здесь — слой экспорта на эталонном файле; через окно экспорта и в SVG — tests/e2e/editor/self-loop-export.spec.ts.
 import { describe, expect, it } from 'vitest';
-import { exportSchemaMarkdown, type MarkdownLabels } from '../../src/export/markdown';
+import type { MarkdownLabels } from '../../src/common/types/export/export-markdown';
+import { exportSchemaMarkdown } from '../../src/export/markdown';
 import { mustParseSchema, readFixture } from '../format/support';
 
 const labels: MarkdownLabels = {

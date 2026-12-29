@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ViewportMoveEvent } from '../common/types/canvas/pan-hint';
 import { useTranslation } from '../i18n';
 
 /** How long the hint stays over the sheet. */
 export const PAN_HINT_MS = 4000;
-
-type MoveEvent = MouseEvent | TouchEvent | null;
 
 /**
  * Whether the hint over the sheet shows. It comes once, right after the first pan with the mouse, and
@@ -19,7 +18,7 @@ export function usePanHint() {
   useEffect(() => () => clearTimeout(timer.current), []);
 
   // React Flow calls this for every step of a pan and of a zoom; a drag with the mouse is `mousemove`
-  const onMove = useCallback((event: MoveEvent) => {
+  const onMove = useCallback((event: ViewportMoveEvent) => {
     if (spent.current || event?.type !== 'mousemove') {
       return;
     }

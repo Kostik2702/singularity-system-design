@@ -3,9 +3,9 @@
 // Oracles: architecture.md С-27 / 7.6 (half = saved C after a linked step, saved S before it); lead decision Q2:
 // the dirtiness of C follows the disk. A store whose epoch changed or whose contracts are not ready gets no mark.
 import { describe, expect, it, vi } from 'vitest';
+import type { SchemaFile } from '../../../src/common/types/model/schema/schema';
 import { contractsSchema, readyStore } from '../../../src/editor/core/test-support';
 import { createWriter } from '../../../src/editor/persistence/writer';
-import type { SchemaFile } from '../../../src/model';
 
 function gate() {
   let resolve!: () => void;

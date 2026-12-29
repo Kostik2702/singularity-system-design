@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import type { EditorStore } from '../../common/types/editor/store';
+import type { ContractFormKey } from '../../common/types/model/contracts/contract';
+import type { ContractPath } from '../../common/types/model/contracts/contract-path';
+import type { EditorCommand } from '../../common/types/editor/editor-command';
 import {
   CONTRACT_FORM_WRITE_KEYS,
   CONTRACT_PART_KEYS,
   emptyContractsFile,
-  type ContractFormKey,
-  type ContractPath,
 } from '../../model/contracts';
 import { CONTRACT_FORMS, readContract } from '../../model/contracts/forms';
 import { ModelError } from '../../model/ops';
-import type { EditorCommand } from '../../common/types/editor/editor-command';
 import { assertContractValue, assertContractValueType, valueKindOf } from './contract-values';
-import type { EditorStore } from './store';
 import { field, http, msg, readyDoc, readyStore } from './test-support';
 
 const part = { id: 'f1' };

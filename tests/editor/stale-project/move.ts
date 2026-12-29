@@ -2,8 +2,8 @@
 // files wherever they lie, the statuses a save went through and the ways out of the screen.
 import { expect, vi } from 'vitest';
 import { createCloseGuard } from '../../../src/app/close-guard';
+import type { StorageAdapter } from '../../../src/common/types/storage/adapter';
 import { contractsFileOf } from '../../../src/storage/projects';
-import type { StorageAdapter } from '../../../src/storage/adapter';
 import type { World } from '../../storage/stale-project/support';
 import { OF_Y, X, Z, contractsOf, namesake, part, text } from '../../storage/stale-project/support';
 import { XC, until } from './stage';

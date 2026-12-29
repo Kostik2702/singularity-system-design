@@ -1,4 +1,5 @@
-import { SCHEMA_FORMAT_VERSION, type SchemaFile } from './format';
+import type { SchemaFile } from '../../common/types/model/schema/schema';
+import { SCHEMA_FORMAT_VERSION } from './format';
 
 /** A schema file with no nodes, edges or layout, at the current format version. Every call returns fresh objects. */
 export function emptySchema({

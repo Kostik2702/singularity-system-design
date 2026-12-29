@@ -1,54 +1,43 @@
-import type { Contract, ContractField, ContractFormKey, MessageDirection } from '../../model';
+import type {
+  DetailItem,
+  ContractOf,
+  DetailSection,
+  StepCaption,
+  StepCaptions,
+} from '../../common/types/features/contracts/detail-model';
+import type { ContractListRow } from '../../common/types/features/contracts/rows';
+import type { Translate } from '../../common/types/features/contracts/translate';
+import type {
+  Contract,
+  ContractField,
+  ContractFormKey,
+  MessageDirection,
+} from '../../common/types/model/contracts/contract';
+import type { ContractWarning } from '../../common/types/model/contracts/contract-form';
 import {
   byStatus,
   isErrorResponse,
   isFilledError,
   isFilledResponse,
   toneOf,
-  type ContractWarning,
-  type FlowTone,
 } from '../../model/contracts/forms';
-import type { ListRow } from './rows';
-import type { T } from './use-t';
-
-/** Часть детали как данные: порядок и состав разделов формы; без `switch` по форме - таблица `BUILDERS`. */
-export type Item =
-  | { kind: 'fields'; label: string; fields: readonly ContractField[] }
-  | { kind: 'example'; caption: string; text: string }
-  | { kind: 'text'; label: string; text: string; mono?: boolean; wrap?: boolean }
-  | { kind: 'codes'; rows: readonly { key: string; code: string; description: string }[] }
-  | {
-      kind: 'outcome';
-      key: string;
-      code: string;
-      tone: FlowTone;
-      /** A WebSocket message: which side of the edge sends it. */
-      direction?: MessageDirection;
-      description: string;
-      items: readonly Item[];
-    };
-
-export interface Section {
-  key: string;
-  /** Ключ заголовка в пространстве `contracts`. */
-  title: string;
-  items: readonly Item[];
-}
 
 const filled = (text: string | undefined): text is string =>
   text !== undefined && text.trim() !== '';
 
-const fields = (label: string, list: readonly ContractField[] | undefined): Item[] =>
+const fields = (label: string, list: readonly ContractField[] | undefined): DetailItem[] =>
   list !== undefined && list.length > 0 ? [{ kind: 'fields', label, fields: list }] : [];
-const example = (caption: string, text: string | undefined): Item[] =>
+const example = (caption: string, text: string | undefined): DetailItem[] =>
   filled(text) ? [{ kind: 'example', caption, text }] : [];
-const text = (label: string, value: string | undefined, mono = false): Item[] =>
+const text = (label: string, value: string | undefined, mono = false): DetailItem[] =>
   filled(value) ? [{ kind: 'text', label, text: value, mono }] : [];
 /** An address in a tag: it has no spaces to break at, so a long one breaks inside the tag. */
-const address = (label: string, value: string | undefined): Item[] =>
+const address = (label: string, value: string | undefined): DetailItem[] =>
   filled(value) ? [{ kind: 'text', label, text: value, mono: true, wrap: true }] : [];
 /** An error is marked by `status` in gRPC and by `code` elsewhere; the other key is not read (FR-95). */
-const codes = (c: Of<'grpc' | 'websocket' | 'async' | 'data' | 'generic'>): Item[] => {
+const codes = (
+  c: ContractOf<'grpc' | 'websocket' | 'async' | 'data' | 'generic'>,
+): DetailItem[] => {
   const key = c.form === 'grpc' ? 'status' : 'code';
   const list:
     readonly { id: string; code?: string; status?: string; description?: string }[] | undefined =
@@ -69,15 +58,13 @@ const codes = (c: Of<'grpc' | 'websocket' | 'async' | 'data' | 'generic'>): Item
     : [];
 };
 
-const section = (key: string, title: string, items: readonly Item[]): Section[] =>
+const section = (key: string, title: string, items: readonly DetailItem[]): DetailSection[] =>
   items.length > 0 ? [{ key, title, items }] : [];
 
-type Of<K extends ContractFormKey> = Extract<Contract, { form: K }>;
-
-const BUILDERS: { [K in ContractFormKey]: (c: Of<K>) => Section[] } = {
+const BUILDERS: { [K in ContractFormKey]: (c: ContractOf<K>) => DetailSection[] } = {
   http: (c) => {
     const responses = byStatus(c.responses ?? []).filter(isFilledResponse);
-    const outcome = (r: (typeof responses)[number]): Item => ({
+    const outcome = (r: (typeof responses)[number]): DetailItem => ({
       kind: 'outcome',
       key: r.id,
       code: r.status === undefined ? '' : String(r.status),
@@ -127,7 +114,7 @@ const BUILDERS: { [K in ContractFormKey]: (c: Of<K>) => Section[] } = {
       key: string,
       m: { name: string; direction: MessageDirection; fields?: ContractField[]; example?: string },
       when?: string,
-    ): Item => ({
+    ): DetailItem => ({
       kind: 'outcome',
       key,
       code: m.name,
@@ -180,19 +167,6 @@ const BUILDERS: { [K in ContractFormKey]: (c: Of<K>) => Section[] } = {
   ],
 };
 
-/** Подпись под стрелкой схемы (ux.md §2.2): `key` - обёртка текста в переводе, `null` - текст как есть. */
-export interface StepCaption {
-  key: string | null;
-  text: string;
-}
-
-export interface StepCaptions {
-  request: StepCaption | null;
-  /** Подписи стрелок исходов по направлению относительно стрелки связи. */
-  forward: StepCaption | null;
-  backward: StepCaption | null;
-}
-
 const MAX_NAMES = 6;
 
 /** Имена полей блока для подписи: первые 6 и «+N». */
@@ -207,7 +181,7 @@ const plain = (text: string): StepCaption | null => (text === '' ? null : { key:
 const NONE: StepCaptions = { request: null, forward: null, backward: null };
 
 /** Подписи под стрелками по форме: таблица, как `BUILDERS`; формы без подписей - `NONE`. */
-const CAPTIONS: { [K in ContractFormKey]: (c: Of<K>) => StepCaptions } = {
+const CAPTIONS: { [K in ContractFormKey]: (c: ContractOf<K>) => StepCaptions } = {
   http: (c) => ({ ...NONE, request: plain(namesOf(c.body)) }),
   grpc: () => NONE,
   websocket: (c) => {
@@ -237,8 +211,8 @@ export function stepCaptions(contract: Contract): StepCaptions {
 }
 
 /** Разделы детали контракта: пустые части не попадают в модель (FR-23). */
-export function detailSections(contract: Contract): Section[] {
-  const build = BUILDERS[contract.form] as (c: Contract) => Section[];
+export function detailSections(contract: Contract): DetailSection[] {
+  const build = BUILDERS[contract.form] as (c: Contract) => DetailSection[];
 
   return build(contract);
 }
@@ -263,7 +237,7 @@ const WARN_KEYS: Readonly<Record<string, string>> = {
 };
 
 /** Текст предупреждения модели: тот же, что под полем в правке (ux.md §2.4); неизвестный код - как есть. */
-export function warningText(w: ContractWarning, t: T): string {
+export function warningText(w: ContractWarning, t: Translate): string {
   // Повтор кода у ответов HTTP подписан «Код», у ошибок gRPC - «Статус»: текст по пути предупреждения.
   const base =
     w.code === 'duplicate_status' && w.path[0] === 'responses'
@@ -280,7 +254,7 @@ export function warningText(w: ContractWarning, t: T): string {
 }
 
 /** Тексты предупреждений контракта для строки и детали: проверки формы и повтор сообщения (FR-61); `queue_conflict` не входит (ux.md §2.4). */
-export function rowWarningTexts(row: ListRow, t: T): string[] {
+export function rowWarningTexts(row: ContractListRow, t: Translate): string[] {
   const texts = row.description.warnings.map((w) => warningText(w, t));
 
   return row.duplicateMessage ? [...texts, t('warn.duplicateMessage')] : texts;

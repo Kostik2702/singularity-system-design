@@ -1,5 +1,5 @@
+import type { ContractsMarkdownLabels } from '../../common/types/export/contracts-labels';
 import { CONTRACTS_NS, i18n } from '../../i18n';
-import type { ContractsMarkdownLabels } from '../../export/contracts';
 
 /**
  * The labels of the section «Контракты» (FR-109) in `language`, without it in that of the interface. The strings

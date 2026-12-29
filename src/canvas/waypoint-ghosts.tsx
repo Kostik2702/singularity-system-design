@@ -1,15 +1,8 @@
 import { useEffect, useRef, type MouseEvent } from 'react';
+import type { Point } from '../common/types/canvas/point';
+import type { EdgeLabelBox, WaypointGhostsProps } from '../common/types/canvas/waypoint-ghosts';
 import { useTranslation } from '../i18n';
 import { HANDLE_SIZE, SNAP_STEP, SPACING_STEP, snapToGrid } from './metrics';
-import type { Point } from './point';
-
-/** The box of an edge's name on the sheet: its middle and its size. */
-export interface LabelBox {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
 
 /**
  * How near a ghost may come to the box of the name: the radius of its area of click (`HANDLE_SIZE`, the
@@ -27,7 +20,7 @@ const END_MARGIN = HANDLE_SIZE / 2;
  * the grid, to either side of the name; a leg with no such place (it is shorter than the name, or too
  * short to hold a ghost) has none.
  */
-export function ghostPositions(points: readonly Point[], label: LabelBox | null): Point[] {
+export function ghostPositions(points: readonly Point[], label: EdgeLabelBox | null): Point[] {
   const ghosts: Point[] = [];
 
   for (let i = 1; i < points.length; i++) {
@@ -81,7 +74,7 @@ export function ghostPositions(points: readonly Point[], label: LabelBox | null)
 }
 
 /** Whether a ghost at `t` along a leg at `cross` touches the box of the name (with the clearance). */
-function coveredBy(label: LabelBox, horizontal: boolean, cross: number, t: number): boolean {
+function coveredBy(label: EdgeLabelBox, horizontal: boolean, cross: number, t: number): boolean {
   const x = horizontal ? t : cross;
   const y = horizontal ? cross : t;
 
@@ -89,19 +82,6 @@ function coveredBy(label: LabelBox, horizontal: boolean, cross: number, t: numbe
     Math.abs(x - label.x) < label.width / 2 + CLEARANCE &&
     Math.abs(y - label.y) < label.height / 2 + CLEARANCE
   );
-}
-
-export interface WaypointGhostsProps {
-  edgeId: string;
-  /** The corners of the line as it is drawn, the ends included. */
-  points: readonly Point[];
-  /** The bends the edge has: a ghost never stands on one of them. */
-  waypoints: readonly Point[];
-  label: LabelBox | null;
-  /** A ghost was clicked: a bend is to be added at its place. */
-  onAdd: (at: Point) => void;
-  /** A ghost was double clicked: the bend goes where the click fell, as for a double click on the line. */
-  onDoubleClick: (event: MouseEvent) => void;
 }
 
 /**

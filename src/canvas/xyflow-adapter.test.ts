@@ -1,6 +1,6 @@
 import { getSmoothStepPath, Position } from '@xyflow/react';
 import { describe, expect, it } from 'vitest';
-import type { PathAnchor } from './edge-path';
+import type { PathAnchor } from '../common/types/canvas/edge-path';
 import { at } from './fixtures-dom';
 import { smoothStepCorners } from './xyflow-adapter';
 

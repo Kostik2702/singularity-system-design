@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ContractsFile } from '../../../model/contracts';
-import type { CorruptReason } from '../../../editor';
+import type { ContractsCorruptReason } from '../../../common/types/editor/store';
+import type { ContractsFile } from '../../../common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '../../../common/types/model/schema/schema';
+import type { Project } from '../../../common/types/storage/project';
 import { blankSchema } from '../../../model/fixtures';
-import type { SchemaFile } from '../../../model';
 import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
 import { StorageError } from '../../../storage/errors';
 import { serializeContracts } from '../../../storage/serialization';
@@ -12,7 +13,6 @@ import {
   createSchema,
   loadContracts,
   saveSchema,
-  type Project,
 } from '../../../storage/projects';
 import { unwrap } from '../../../storage/testing/results';
 import { ScriptedStorage } from '../../../storage/testing/scripted-storage';
@@ -623,7 +623,7 @@ describe('the reasons of a block (3.2.9, К-17)', () => {
     }
 
     expect(phase.block).toMatchObject({ code: 'corrupt', path: w.cPath });
-    const reason: CorruptReason = { kind: 'json', line: 1 };
+    const reason: ContractsCorruptReason = { kind: 'json', line: 1 };
 
     expect(phase.block).toMatchObject({ reason });
     expectNoWrite(w);

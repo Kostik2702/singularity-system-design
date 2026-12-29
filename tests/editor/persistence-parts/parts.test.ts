@@ -3,11 +3,12 @@
 // (S-16.1) and a document outside `ready`. Expectations: 7.6, 3.2.6 С-04/С-05, the S-16 scenarios; the disk is
 // a fake that records every write, so "written / not written" is observed, not inferred.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { SchemaFile } from '../../../src/model';
-import { blankSchema } from '../../../src/model/fixtures';
-import type { ContractsFile } from '../../../src/model/contracts';
+import type { EditorStore } from '../../../src/common/types/editor/store';
+import type { ContractsFile } from '../../../src/common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '../../../src/common/types/model/schema/schema';
 import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
-import { createEditorStore, type EditorStore } from '../../../src/editor/core/store';
+import { blankSchema } from '../../../src/model/fixtures';
+import { createEditorStore } from '../../../src/editor/core/store';
 import { AUTOSAVE_DELAY_MS, createPersistence } from '../../../src/editor/persistence';
 import { serializeContracts, serializeSchema } from '../../../src/storage/serialization';
 

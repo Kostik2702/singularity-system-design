@@ -1,7 +1,18 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { CONTRACT_COMMAND } from '../../common/constants/editor/contract-command';
-import type { EditorStore } from '../../editor';
 import type { ContractCommand } from '../../common/types/editor/contract-commands';
+import type { EditorStore } from '../../common/types/editor/store';
+import type { AnnouncementAction } from '../../common/types/features/contracts/announcer';
+import type {
+  QueueCopies,
+  ContractEditActions,
+} from '../../common/types/features/contracts/edit-actions';
+import type { ContractEditCommands } from '../../common/types/features/contracts/edit-context';
+import type { ContractsSlice } from '../../common/types/features/contracts/slice';
+import type { Translate } from '../../common/types/features/contracts/translate';
+import type { EdgeEndKey } from '../../common/types/model/contracts/contract';
+import type { QueueMessageGroup } from '../../common/types/model/contracts/queue';
+import type { RawRecord } from '../../common/types/shared/raw-record';
 import { ID_PREFIX, formOfEdgeType, newId } from '../../model';
 import {
   contractsOf,
@@ -10,37 +21,13 @@ import {
   queueMessages,
   queueRole,
   usageCount,
-  type EdgeEndKey,
-  type QueueMessageGroup,
 } from '../../model/contracts';
 import { CONTRACT_FORMS, readEdgeContracts } from '../../model/contracts/forms';
-import type { EditCommands, EditData } from './edit-context';
 import { firstControlKey } from './contract-editor';
-import type { Raw } from './edit-support';
-import { isDuplicateIdRead, type ListRow } from './rows';
-import type { ContractsSlice, SliceEdge } from './slice';
-import type { AnnouncementAction } from './use-announcer';
-import type { T } from './use-t';
-
-type Copies = QueueMessageGroup['copies'];
+import { isDuplicateIdRead } from './rows';
 
 /** Одна запись связи: повтор id различается местом. */
-const recordKey = (c: Copies[number]) => JSON.stringify([c.edgeId, c.contractId, c.index]);
-
-export interface EditActions {
-  /** Данные полей правки для строки; `null`, если контракт читается не по своей форме. */
-  dataFor(row: ListRow, edge: SliceEdge): EditData | null;
-  /** Команды правки контракта; ссылка стабильна, пока тот же контракт, и читает самые свежие замыкания экрана. */
-  commandsFor(edgeId: string, contractId: string): EditCommands;
-  addContract(edge: SliceEdge): string | null;
-  addMessage(edge: SliceEdge, source: { edgeId: string; contractId: string } | null): string | null;
-  duplicate(edge: SliceEdge, contractId: string): string | null;
-  remove(edge: SliceEdge, contractId: string): boolean;
-  move(edge: SliceEdge, contractId: string, to: number): void;
-  /** Другие сообщения очереди, описанные на других связях: для диалога выбора (FR-72), без имён участников. */
-  pickable(edge: SliceEdge): readonly QueueMessageGroup[];
-  clearJoined(): void;
-}
+const recordKey = (c: QueueCopies[number]) => JSON.stringify([c.edgeId, c.contractId, c.index]);
 
 /**
  * Команды правки вида: каждое действие - команда стора; отказ команды - общий текст ошибки (поля дают значения
@@ -50,10 +37,10 @@ export interface EditActions {
 export function useEditActions(
   store: EditorStore,
   slice: ContractsSlice,
-  t: T,
+  t: Translate,
   announce: (text: string, action?: AnnouncementAction) => void,
   historyHeld?: () => boolean,
-): EditActions {
+): ContractEditActions {
   // `rev` - отметка документа после присоединения: ниже неё шаг отменён и уведомления нет (SSD-813, G-9).
   const [joined, setJoined] = useState<{ id: string; rev: number } | null>(null);
   const state = () => store.getState();
@@ -76,14 +63,14 @@ export function useEditActions(
     groups: readonly QueueMessageGroup[] | null | undefined,
     edgeId: string,
     contractId: string,
-  ): Copies => groupOfRecord(groups ?? [], edgeId, contractId)?.copies ?? [];
+  ): QueueCopies => groupOfRecord(groups ?? [], edgeId, contractId)?.copies ?? [];
   const docOf = () => {
     const phase = state().contracts;
 
     return phase.kind === 'ready' ? phase.doc : null;
   };
 
-  const copiesNow = (edgeId: string, contractId: string): Copies => {
+  const copiesNow = (edgeId: string, contractId: string): QueueCopies => {
     const doc = docOf();
 
     if (slice.queue === null || doc === null) {
@@ -103,7 +90,7 @@ export function useEditActions(
   // `queueMessages` на команду. Между двумя командами одной отрисовки (черновик, затем «Удалить») - из стора (G-15).
   const sliceDoc = docOf();
   const sliceSchema = state().schema;
-  const copiesBefore = (edgeId: string, contractId: string): Copies =>
+  const copiesBefore = (edgeId: string, contractId: string): QueueCopies =>
     docOf() === sliceDoc && state().schema === sliceSchema
       ? copiesIn(slice.queue?.groups, edgeId, contractId)
       : copiesNow(edgeId, contractId);
@@ -131,7 +118,7 @@ export function useEditActions(
 
   // Слияние - записей группы стало больше; в тексте - другие связи присоединившихся записей, но не меньше 1:
   // слияние внутри одной связи тоже объявляется (SSD-815, G-9).
-  const announceMerged = (before: Copies, after: Copies, edgeId: string) => {
+  const announceMerged = (before: QueueCopies, after: QueueCopies, edgeId: string) => {
     if (before.length === 0 || after.length <= before.length) {
       return;
     }
@@ -171,7 +158,7 @@ export function useEditActions(
   // Запись без имени и канала текстом: переименование её не меняет, меняет только подстановка описания.
   const contentOf = (edgeId: string, contractId: string): string => {
     const doc = docOf();
-    const list = (doc === null ? [] : contractsOf(doc, edgeId)) as readonly (Raw | null)[];
+    const list = (doc === null ? [] : contractsOf(doc, edgeId)) as readonly (RawRecord | null)[];
     const entries = Object.entries(list.find((c) => c?.['id'] === contractId) ?? {});
 
     return JSON.stringify(entries.filter(([key]) => key !== 'name' && key !== 'channel'));
@@ -202,7 +189,7 @@ export function useEditActions(
   useLayoutEffect(() => {
     latest.current = api;
   });
-  const commandsFor = useCallback((edgeId: string, contractId: string): EditCommands => {
+  const commandsFor = useCallback((edgeId: string, contractId: string): ContractEditCommands => {
     const ids = { edgeId, contractId };
     const edgeNow = () => ({
       id: edgeId,
@@ -268,7 +255,7 @@ export function useEditActions(
         return null;
       }
 
-      const raw = row.read.contract as unknown as Raw;
+      const raw = row.read.contract as unknown as RawRecord;
       const contractId = row.contractId;
       const group =
         edge.queueEnd === null || raw['form'] !== 'async'

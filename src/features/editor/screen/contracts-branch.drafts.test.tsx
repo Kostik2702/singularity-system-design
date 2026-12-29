@@ -1,11 +1,12 @@
 import { cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { ContractsBranchProps } from '../../../common/types/features/editor/contracts-branch';
 import { createEditorStore, EditorProvider } from '../../../editor';
 import { initI18n } from '../../../i18n';
 import { blankSchema } from '../../../model/fixtures';
 import { AppContextProvider } from '../../app-context';
 import { fakeAppContext } from '../../app-context/test-support';
-import { ContractsBranch, type ContractsBranchProps } from './contracts-branch';
+import { ContractsBranch } from './contracts-branch';
 
 const flush = vi.hoisted(() => vi.fn());
 

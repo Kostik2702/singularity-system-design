@@ -8,17 +8,13 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
+import type { ContractsFrameParts } from '../../../common/types/features/contracts/contracts-screen';
+import type { ContractsBranchProps } from '../../../common/types/features/editor/contracts-branch';
+import type { ContractSelection } from '../../../common/types/model/contracts/selection';
 import { scopeIn, useEditor } from '../../../editor';
 import { CONTRACTS_NS, useTranslation } from '../../../i18n';
-import {
-  chainMessages,
-  contractCount,
-  queueEndOf,
-  selectionEdges,
-  type ContractSelection,
-} from '../../../model/contracts';
+import { chainMessages, contractCount, queueEndOf, selectionEdges } from '../../../model/contracts';
 import { useAppContext } from '../../app-context';
-import type { ContractsFrameParts } from '../../contracts';
 import { StatusBar } from '../status-bar';
 import { TopBar } from '../top-bar';
 import { EditorLayout } from './editor-layout';
@@ -26,30 +22,11 @@ import { edgesLabel } from './edges-label';
 import { ExportHost } from './export-host';
 import { FrameAlerts } from './frame-alerts';
 import { useEditorShortcuts } from './shortcuts';
-import type { EditorSession, Session } from './use-editor-session';
 
 // The one place where the editor takes the contracts feature: by `import()` only (FR-125, NFR-07).
 const ContractsScreen = lazy(() =>
   import('../../contracts').then((module) => ({ default: module.ContractsScreen })),
 );
-
-export interface ContractsBranchProps {
-  model: EditorSession;
-  session: Session;
-  autosave: boolean;
-  onToggleAutosave(): void;
-  selection: ContractSelection;
-  onSelectionChange(next: ContractSelection): void;
-  /** FR-06: back to the schema. */
-  onExit(): void;
-  /** True while a reversal waits for the contracts: the history stays still. Asked at the moment of the call. */
-  reversalHeld?(): boolean;
-  /** The same wait as a value, to draw the buttons of the history. */
-  reversalPending?: boolean;
-  /** One state of the export window for both views, held above them (SSD-949). */
-  exportOpen?: boolean;
-  onExportOpen?(open: boolean): void;
-}
 
 /** The number the status bar shows: the contracts of the selection, the messages of a queue or of a chain; null while there is nothing to count. */
 function useSummary(selection: ContractSelection, ready: boolean) {

@@ -1,13 +1,5 @@
-import type { ComponentProps } from 'react';
+import type { TagTone, TagProps } from '../../../common/types/ui/tag';
 import { cx } from '../styles';
-
-export type TagTone = 'neutral' | 'success' | 'danger' | 'accent' | 'warning';
-
-export type TagProps = ComponentProps<'span'> & {
-  tone?: TagTone;
-  /** Длинное значение без пробелов (путь, имя сервиса) переносится внутри метки, а не выходит за край. */
-  wrap?: boolean;
-};
 
 const toneClass: Record<TagTone, string> = {
   neutral: 'border-border text-muted',

@@ -7,8 +7,8 @@ import { orthogonalPath } from '../../src/canvas/edge-path';
 import { sampleSchema } from '../../src/canvas/fixtures';
 import { stubSheetDom } from '../../src/canvas/fixtures-dom';
 import { EDGE_CORNER_RADIUS } from '../../src/canvas/metrics';
+import type { SchemaFile } from '../../src/common/types/model/schema/schema';
 import { initI18n } from '../../src/i18n';
-import type { SchemaFile } from '../../src/model';
 import { domSheetRenderer } from '../../src/features/export/sheet-image';
 
 const drawn: string[][] = [];

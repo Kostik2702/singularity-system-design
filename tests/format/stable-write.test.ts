@@ -4,7 +4,7 @@
 // ключей и элементов»). Решение лида от 2026-12-06 по Q1: порядок узлов и связей — часть модели.
 import { produce, type Draft } from 'immer';
 import { describe, expect, it } from 'vitest';
-import type { SchemaFile } from '../../src/model';
+import type { SchemaFile } from '../../src/common/types/model/schema/schema';
 import {
   addEdge,
   addNode,

@@ -5,10 +5,11 @@ import { act, cleanup, configure, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../../src/app/App';
-import type { Platform } from '../../../src/app/platform';
 import { stubSheetDom } from '../../../src/canvas/fixtures-dom';
-import type { EditorProvider, EditorStore } from '../../../src/editor';
+import type { Platform } from '../../../src/common/types/app/platform';
+import type { EditorStore } from '../../../src/common/types/editor/store';
 import type { EditorCommand } from '../../../src/common/types/editor/editor-command';
+import type { EditorProvider } from '../../../src/editor';
 import {
   SETTINGS_DIR,
   SETTINGS_PATH,

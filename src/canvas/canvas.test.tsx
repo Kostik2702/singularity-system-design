@@ -11,11 +11,13 @@ import {
 import userEvent from '@testing-library/user-event';
 import { useEffect, type ComponentProps, type ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createEditorStore, EditorProvider, type EditorStore } from '../editor';
+import type { CanvasApi } from '../common/types/canvas/canvas-api';
+import type { EditorStore } from '../common/types/editor/store';
+import { createEditorStore, EditorProvider } from '../editor';
 import { initI18n, setLanguage } from '../i18n';
 import { darkTokens } from '../ui/tokens/read-tokens';
 import { Canvas } from './canvas';
-import { CanvasProvider, useCanvasApi, type CanvasApi } from './canvas-api';
+import { CanvasProvider, useCanvasApi } from './canvas-api';
 import { sampleSchema } from './fixtures';
 import { mountSheet, stubSheetDom } from './fixtures-dom';
 import { EDGE_RAISE } from './edge-style';

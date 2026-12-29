@@ -1,6 +1,7 @@
-import type { GalleryDefinition } from '../../gallery/types';
+import type { DataTableColumn, DataTableRow } from '../../../common/types/ui/data-table';
+import type { GalleryDefinition } from '../../../common/types/ui/gallery';
 import { Icon } from '../icon';
-import { DataTable, type DataTableColumn, type DataTableRow } from './data-table';
+import { DataTable } from './data-table';
 
 const columns: DataTableColumn[] = [
   { key: 'name', header: 'Field', mono: true },

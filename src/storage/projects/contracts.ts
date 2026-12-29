@@ -1,6 +1,30 @@
+import type { ContractsFile } from '../../common/types/model/contracts/contracts-file';
+import type { StorageAdapter } from '../../common/types/storage/adapter';
+import type {
+  AsideMarks,
+  ContractsWriteFailure,
+  ContractsWritePlace,
+  ContractsPlace,
+  DiskFile,
+  ContractsLoad,
+  ContractsWriteOptions,
+  MoveTrail,
+  ContractsWriteResult,
+  ContractsWriteValue,
+  ContractsBase,
+  ContractsSaveResult,
+  SetAsideOptions,
+  SetAsideResult,
+} from '../../common/types/storage/contracts';
+import type { SchemaOwner } from '../../common/types/storage/contracts-sweep';
+import type { MovedFileRefusal } from '../../common/types/storage/manifest';
+import type {
+  ClockOptions,
+  Project,
+  ProjectError,
+  ProjectResult,
+} from '../../common/types/storage/project';
 import { emptyContractsFile, holdsOrphans } from '../../model';
-import type { ContractsFile } from '../../model';
-import type { StorageAdapter } from '../adapter';
 import { parseContractsFile, serializeContracts, serializeContractsSliced } from '../serialization';
 import {
   lostSchemas,
@@ -11,7 +35,6 @@ import {
   withLost,
   writeManifest,
 } from './manifest';
-import type { Moved } from './manifest';
 import { attempt, fail, fromFormat, ok } from './result';
 import {
   SCHEMA_EXTENSION,
@@ -28,105 +51,11 @@ import {
   removeIfOwnedBy,
   stillHolds,
 } from './contracts-sweep';
-import type { SchemaOwner } from './contracts-sweep';
 import { isSchemaPath, locate } from './schema-path';
-import type { ClockOptions, Project, ProjectError, ProjectResult, WriteSigns } from './types';
 import { enqueueWrite, writesInProgress } from './write-queue';
 
 // the naming of the file lives in `./contracts-sweep` (first load); this module comes with the first entry into the view
 export { contractsFileOf, isReservedContractsName };
-
-/**
- * What lay on disk when the contracts were loaded (or after "Start over"); decides whether the first write needs a
- * copy. `ours` with `file` (the contracts file, relative to the project folder, that was read or written last): a write
- * to another path reads what lies there first. Without `file` no read is made. `unsure`: a write was refused and what
- * lies there may be another's by now, so it is read by the rules of a write that moved to another path (G-39); it is
- * also the base of a window that saw contracts of edges it does not have, with `seen` (SSD-893).
- * With `untouched` (FR-3) the window has no edits of the contracts of its own: a file of this schema that says the same
- * is not written again, one that says otherwise is copied first. With `keep` (G-53, G-56) nothing is edited at all and the sheet on the disk is left, so a file
- * of this schema is not written whatever it says.
- */
-export type ContractsBase =
-  | { kind: 'ours'; file?: string }
-  | { kind: 'absent' }
-  | { kind: 'leftover'; ownerId: string }
-  | { kind: 'unsure'; untouched?: true; keep?: true; seen?: ContractsSeen };
-
-/**
- * A text of the file of this schema that the window read or wrote, and whether it holds contracts of edges the session
- * never had. The same text on disk is not parsed again (NFR-21б).
- */
-export interface ContractsSeen {
-  text?: string;
-  dropped: boolean;
-}
-
-export type ContractsLoad =
-  /** `text`: that of the file, given only when `loadContracts` is asked for it. */
-  | { kind: 'ours'; doc: ContractsFile; text?: string }
-  | { kind: 'absent' }
-  /**
-   * The file of a schema that is not in the project: read as absent. The first write replaces it after a copy
-   * (`saveContracts`).
-   */
-  | { kind: 'leftover'; ownerId: string }
-  /** The file of another live schema of the project: not touched. */
-  | { kind: 'foreign'; ownerId: string };
-
-/**
- * Whose a copied file is when it is not this schema's (SSD-968): `owner`, a schema of the project, gets it back under
- * the name `file`; `unknown`: there is nobody to name.
- */
-export type OtherFile = { owner: string; file: string } | 'unknown';
-
-/** What is said of a copy besides its path: both are of the very bytes that were copied. */
-export interface AsideMarks {
-  dropped?: true;
-  other?: OtherFile;
-}
-
-/**
- * A write of the contracts that did not finish. `written`: the contracts file itself already lies on disk and only
- * the stamp in `project.json` failed, so the caller's base is `ours` and the file is not to be copied again.
- * `aside`: the path of the copy made before the failure, null when none was made; `dropped`: the copied file held
- * contracts of edges that are not in `known`. `repeated`: the call was run once more (`writeContracts`) and failed, so
- * another writer had a hand in the files while it ran.
- */
-export interface ContractsWriteFailure extends AsideMarks {
-  ok: false;
-  error: ProjectError;
-  written: boolean;
-  aside: string | null;
-  repeated?: true;
-}
-
-export type ContractsWriteResult<T> = ({ ok: true; value: T } & WriteSigns) | ContractsWriteFailure;
-
-/**
- * `reuseAside`: the copy that an earlier write of C made and then failed (`written: false`, `aside`). It is kept
- * instead of making another copy of the same file, when it is a copy of the contracts file of this schema (in its
- * folder, named `<stem>.<stamp>[-n].bak.json`, case aside) and its bytes are the bytes of the file that lies there
- * now; a file that changed since, and any other path, gets a copy of its own, as before.
- * `known`: the ids of the edges the session has had; contracts of another edge in a file that was read are copied
- * before they are written over. `onFile`: told each text of the file of this schema the call read or wrote.
- */
-export interface ContractsWriteOptions extends ClockOptions {
-  reuseAside?: string | null;
-  known?: ReadonlySet<string>;
-  onFile?: (text: string, dropped: boolean) => void;
-}
-
-/**
- * `file`: the contracts file the user was told about before "Start over" (relative to the project folder, as
- * `ContractsBase.file`). When the write would go to another one by now, it is refused.
- */
-export interface SetAsideOptions extends ContractsWriteOptions {
-  file?: string;
-}
-
-type Copied = AsideMarks & { project: Project; aside: string | null };
-type Saved = ContractsWriteResult<Copied>;
-type SetAside = ContractsWriteResult<Copied & { doc: ContractsFile }>;
 
 const notWritten = (
   error: ProjectError,
@@ -160,24 +89,8 @@ function twinOfContracts(
   );
 }
 
-interface Place {
-  /** Path of the contracts file relative to the project folder, '/' separated. */
-  file: string;
-  path: string;
-}
-
-/** The place of C for a write, and what the check of its owner needs from the `project.json` read for it. */
-interface WritePlace extends Place {
-  /** The `file` of the schema: the one of `project.json`, of memory when it has no entry there. */
-  schemaFile: string;
-  /** The schemas of the project now: those of `project.json` and the one the call is for. */
-  live: Project['manifest']['schemas'];
-  /** `project.json` had an entry of the schema at this read (`ManifestChange.own.seen`). */
-  seen: boolean;
-}
-
-/** `OtherFile` of the bytes copied from `place`; nothing for a file of this schema, readable or not. */
-function otherFile(place: WritePlace, schemaId: string, bytes: Uint8Array): AsideMarks {
+/** `ForeignFileOwner` of the bytes copied from `place`; nothing for a file of this schema, readable or not. */
+function otherFile(place: ContractsWritePlace, schemaId: string, bytes: Uint8Array): AsideMarks {
   const { schemaId: ownerId } = keysOf(bytes);
 
   if (ownerId === schemaId) {
@@ -204,7 +117,7 @@ function placeOf(
   adapter: StorageAdapter,
   project: Project,
   schemaId: string,
-): ProjectResult<Place> {
+): ProjectResult<ContractsPlace> {
   const located = locate(adapter, project, schemaId);
 
   if (!located.ok) {
@@ -297,9 +210,9 @@ async function placeWithDiskEntries(
   adapter: StorageAdapter,
   project: Project,
   schemaId: string,
-  inMemory: Place,
+  inMemory: ContractsPlace,
   besideOwn = false,
-): Promise<ProjectResult<WritePlace & { unrecorded?: true }>> {
+): Promise<ProjectResult<ContractsWritePlace & { unrecorded?: true }>> {
   const onDisk = await readManifestOnDisk(adapter, project.dir, project.manifest.id);
 
   if (!onDisk.ok) {
@@ -309,7 +222,11 @@ async function placeWithDiskEntries(
   const mine = project.manifest.schemas.find((e) => e.id === schemaId)!;
   const disk = onDisk.value;
   // the last question of every place: the schema file, read once
-  const askSheet = async (found: WritePlace, gone: boolean, read?: ProjectResult<SchemaOwner>) => {
+  const askSheet = async (
+    found: ContractsWritePlace,
+    gone: boolean,
+    read?: ProjectResult<SchemaOwner>,
+  ) => {
     const owner =
       read ?? (await ownerOfCandidate(adapter, project.dir, found.schemaFile, schemaId));
 
@@ -364,7 +281,7 @@ async function placeWithDiskEntries(
       : place;
   }
 
-  const found: WritePlace = {
+  const found: ContractsWritePlace = {
     ...place.value,
     schemaFile,
     live,
@@ -416,12 +333,6 @@ async function readIfPresent(
   }
 
   return read.error.code === 'not_found' ? ok(null) : read;
-}
-
-/** What lay on disk: the bytes (what a copy is made of) and the text the adapters would give for them. */
-interface DiskFile {
-  bytes: Uint8Array;
-  text: string;
 }
 
 /**
@@ -609,11 +520,11 @@ async function stampSchema(
   adapter: StorageAdapter,
   project: Project,
   schemaId: string,
-  place: WritePlace,
+  place: ContractsWritePlace,
   text: string,
   options: ClockOptions | undefined,
-  onMoved: Moved,
-  trail: Trail,
+  onMoved: MovedFileRefusal,
+  trail: MoveTrail,
 ): Promise<{ stamped: ProjectResult<Project>; written: boolean }> {
   const now = timestamp(options);
   const schemas = project.manifest.schemas.map((entry) =>
@@ -657,11 +568,9 @@ async function stampSchema(
   return { stamped, written };
 }
 
-const copyOf = (result: ContractsWriteResult<Copied>): AsideMarks & { aside: string | null } =>
-  result.ok ? result.value : result;
-
-/** The last move noticed by one operation: the schema file named then (else the one written beside) and the text. */
-type Trail = { move?: { file: string; text: string } };
+const copyOf = (
+  result: ContractsWriteResult<ContractsWriteValue>,
+): AsideMarks & { aside: string | null } => (result.ok ? result.value : result);
 
 /**
  * A write of C in the write queue of the project, run once more when the file `project.json` names for the schema
@@ -670,15 +579,15 @@ type Trail = { move?: { file: string; text: string } };
  * did not get past, `written` is what `holds` says of the contracts file of the last one noticed, nothing outside
  * `schemas/` being read.
  */
-function writeContracts<T extends Copied>(
+function writeContracts<T extends ContractsWriteValue>(
   adapter: StorageAdapter,
   dir: string,
   schemaId: string,
   holds: (adapter: StorageAdapter, path: string, text: string) => Promise<boolean>,
-  run: (moved: Moved, trail: Trail) => Promise<ContractsWriteResult<T>>,
+  run: (moved: MovedFileRefusal, trail: MoveTrail) => Promise<ContractsWriteResult<T>>,
 ): Promise<ContractsWriteResult<T>> {
   return enqueueWrite(adapter, dir, async () => {
-    const trail: Trail = {};
+    const trail: MoveTrail = {};
     const { result, first } = await repeatIfMoved(
       adapter,
       dir,
@@ -730,7 +639,7 @@ function newerVersion(
 }
 
 /** Whether `ownerId` is another schema of the project: its contracts are not replaced from this one. */
-const isOtherSchema = (place: WritePlace, ownerId: string, schemaId: string): boolean =>
+const isOtherSchema = (place: ContractsWritePlace, ownerId: string, schemaId: string): boolean =>
   ownerId !== schemaId && place.live.some((entry) => entry.id === ownerId);
 
 /** The size of one step of `sameText`, in UTF-16 units. */
@@ -796,11 +705,14 @@ export function saveContracts(
   doc: ContractsFile,
   base: ContractsBase,
   options?: ContractsWriteOptions,
-): Promise<Saved> {
+): Promise<ContractsSaveResult> {
   let ran = false;
   // the copy the repeat takes: the one of the first run, else the one of an earlier call
   let { reuseAside } = options ?? {};
-  const write = async (onMoved: Moved, trail: Trail): Promise<Saved> => {
+  const write = async (
+    onMoved: MovedFileRefusal,
+    trail: MoveTrail,
+  ): Promise<ContractsSaveResult> => {
     const again = ran;
 
     ran = true;
@@ -972,13 +884,16 @@ export function setAsideContracts(
   project: Project,
   schemaId: string,
   options?: SetAsideOptions,
-): Promise<SetAside> {
+): Promise<SetAsideResult> {
   // the repeat of FR-19 follows a file moved under the call: only the first run answers for what the user was told
   let { file: told } = options ?? {};
   let ran = false;
   // the copy the repeat takes: the one of the first run, else the one of an earlier call
   let { reuseAside } = options ?? {};
-  const startOver = async (onMoved: Moved, trail: Trail): Promise<SetAside> => {
+  const startOver = async (
+    onMoved: MovedFileRefusal,
+    trail: MoveTrail,
+  ): Promise<SetAsideResult> => {
     const expected = told;
 
     told = undefined;

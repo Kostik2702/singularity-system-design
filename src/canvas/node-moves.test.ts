@@ -1,13 +1,15 @@
 import type { EdgeChange, NodeChange } from '@xyflow/react';
 import { describe, expect, it, vi } from 'vitest';
-import { MERGE_WINDOW_MS, createEditorStore, type EditorStore } from '../editor';
+import type { NodeChangeDeps } from '../common/types/canvas/node-moves';
+import type { Point } from '../common/types/canvas/point';
+import type { EditorStore } from '../common/types/editor/store';
+import type { SchemaFile } from '../common/types/model/schema/schema';
 import type { EditorCommand } from '../common/types/editor/editor-command';
 import type { EditorSelection } from '../common/types/editor/editor-selection';
-import type { SchemaFile } from '../model';
+import { MERGE_WINDOW_MS, createEditorStore } from '../editor';
 import { ModelError } from '../model/ops';
 import { sampleSchema } from './fixtures';
-import type { Point } from './geometry';
-import { handleNodeChanges, type NodeChangeDeps } from './node-moves';
+import { handleNodeChanges } from './node-moves';
 import { handleEdgeChanges } from './selection-changes';
 
 const select = (id: string, selected: boolean): NodeChange => ({ id, type: 'select', selected });

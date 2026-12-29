@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { ContractsFile } from '../../../model/contracts';
-import type { SchemaFile } from '../../../model';
+import type { ContractsFile } from '../../../common/types/model/contracts/contracts-file';
+import type { SchemaFile } from '../../../common/types/model/schema/schema';
+import type { Project } from '../../../common/types/storage/project';
 import { blankSchema } from '../../../model/fixtures';
 import { MemoryStorage } from '../../../storage/adapters/memory/memory-storage';
 import { serializeContracts } from '../../../storage/serialization';
@@ -9,7 +10,6 @@ import {
   createProject,
   createSchema,
   saveSchema,
-  type Project,
 } from '../../../storage/projects';
 import { unwrap } from '../../../storage/testing/results';
 import { ScriptedStorage } from '../../../storage/testing/scripted-storage';
