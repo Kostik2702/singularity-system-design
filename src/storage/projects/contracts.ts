@@ -1,5 +1,5 @@
 import type { StorageAdapter } from '../../common/types/storage/adapter';
-import type { ContractsLoad } from '../../common/types/storage/contracts';
+import type { ContractsLoad, OwnContractsLoad } from '../../common/types/storage/contracts';
 import type { Project, ProjectResult } from '../../common/types/storage/project';
 import { CONTRACTS_OWNERSHIP } from '../../common/constants/storage/contracts-ownership';
 import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
@@ -55,7 +55,13 @@ export async function loadContracts(
   const doc = parsed.data;
 
   if (doc.schemaId === schemaId) {
-    return ok({ kind: CONTRACTS_OWNERSHIP.ours, doc, ...(withText && { text: text.value }) });
+    const ours: OwnContractsLoad = { kind: CONTRACTS_OWNERSHIP.ours, doc };
+
+    if (withText) {
+      ours.text = text.value;
+    }
+
+    return ok(ours);
   }
 
   const live = project.manifest.schemas.some((entry) => entry.id === doc.schemaId);

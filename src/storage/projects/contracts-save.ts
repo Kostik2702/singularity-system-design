@@ -70,7 +70,7 @@ export function saveContracts(
   };
 
   // a file that cannot be read counts as written here (a mark too many costs one write), not by "Start over"
-  return writeContracts(adapter, project.dir, schemaId, stillHolds, (onMoved, trail) =>
+  return writeContracts(saving, stillHolds, (onMoved, trail) =>
     runContractsSave(saving, onMoved, trail),
   );
 }
@@ -99,7 +99,8 @@ async function runContractsSave(
     });
   }
 
-  const place = await placeWithDiskEntries(adapter, project, schemaId, inMemory.value, true);
+  const query = { adapter, project, schemaId, besideOwn: true };
+  const place = await placeWithDiskEntries(query, inMemory.value);
 
   if (!place.ok) {
     return notWritten(place.error);

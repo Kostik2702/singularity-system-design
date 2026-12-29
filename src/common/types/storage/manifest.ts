@@ -1,5 +1,8 @@
-import type { ProjectFile } from '../model/schema/project-file';
-import type { ProjectResult, ProjectOpenResult } from './project';
+import type { ProjectFile, ProjectSchemaEntry } from '../model/schema/project-file';
+import type { Project, ProjectResult, ProjectOpenResult } from './project';
+
+/** The entries of `project.json` that name one file, in its order. */
+export type SameFileEntries = [ProjectSchemaEntry, ...ProjectSchemaEntry[]];
 
 export type ManifestRead = ProjectResult<ProjectFile> & Pick<ProjectOpenResult, 'shared'>;
 
@@ -18,6 +21,8 @@ export interface ManifestChange {
    * says otherwise.
    */
   own?: ManifestOwnEntry;
+  /** The entry the operation deletes: it is not brought back. */
+  removedId?: string;
   /**
    * Told the `file` of the deleted entry as `project.json` has it, `null` when it has no such entry, before the write.
    * Not called without `project.json`.
@@ -80,4 +85,11 @@ export interface ManifestMerge {
 export interface RepeatedRun<R> {
   result: R;
   first?: R;
+}
+
+/** An operation that may be run once more, and what tells that it passed. */
+export interface RepeatSteps<Outcome> {
+  run: (moved: MovedFileRefusal) => Promise<Outcome>;
+  /** The project of a run that passed, `null` for one that failed. */
+  done: (result: Outcome) => Project | null;
 }

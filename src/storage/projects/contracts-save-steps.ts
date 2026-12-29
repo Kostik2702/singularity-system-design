@@ -24,7 +24,7 @@ import { isOtherSchema, notWritten, stampSchema } from './contracts-write';
 import { attempt } from './result';
 
 /** The size of one step of `sameText`, in UTF-16 units. */
-const COMPARED_AT_ONCE = 1 << 20;
+const COMPARED_AT_ONCE_UNITS = 1_048_576;
 
 /** What lies at the path is read first: none or a file of this schema is written over, else refused or copied. */
 export async function writeOverLying(
@@ -47,9 +47,13 @@ export async function writeOverLying(
   const seen =
     base.kind === CONTRACTS_OWNERSHIP.unsure && !specialBase(base) ? base.seen : undefined;
 
-  if (seen && (await sameText(seen.text, onDisk.text))) {
-    // the very text the window judged before, a file of this schema: not parsed again (NFR-21б)
-    return copyThenWrite(saving, run, onDisk, { replaced: true, dropped: seen.dropped });
+  if (seen) {
+    const isSeenText = await sameText(seen.text, onDisk.text);
+
+    if (isSeenText) {
+      // the very text the window judged before, a file of this schema: not parsed again (NFR-21б)
+      return copyThenWrite(saving, run, { onDisk, replaced: true, dropped: seen.dropped });
+    }
   }
 
   return judgeLying(saving, run, onDisk);
@@ -61,7 +65,7 @@ export async function writeDoc(
   run: ContractsSaveRun,
   { aside, why }: CopyBeforeWrite,
 ): Promise<ContractsSaveResult> {
-  const { adapter, project, schemaId, doc, options } = saving;
+  const { adapter, project, doc, options } = saving;
   const { path, unrecorded } = run.place;
   // in slices: a large file is not one task of the page (NFR-21б)
   let text = '';
@@ -74,22 +78,16 @@ export async function writeDoc(
     return notWritten(written.error, aside, why);
   }
 
-  options?.onFile?.(text, false);
+  // the text just written holds no contracts of edges the session never had
+  const hasDroppedEdges = false;
+
+  options?.onFile?.(text, hasDroppedEdges);
 
   if (unrecorded) {
     return { ok: true, value: { project, aside, ...why }, lost: true };
   }
 
-  const stamp = await stampSchema(
-    adapter,
-    project,
-    schemaId,
-    run.place,
-    text,
-    options,
-    run.onMoved,
-    run.trail,
-  );
+  const stamp = await stampSchema(saving, run, text);
 
   return stamp.stamped.ok
     ? { ...stamp.stamped, value: { project: stamp.stamped.value, aside, ...why } }
@@ -117,10 +115,10 @@ async function judgeLying(
   const special = specialBase(base);
 
   if (replaced && special) {
-    return compareLying(saving, run, onDisk, { found: own, keep: special.keep, dropped });
+    return compareLying(saving, run, { onDisk, found: own, keep: special.keep, dropped });
   }
 
-  return copyThenWrite(saving, run, onDisk, { replaced, dropped });
+  return copyThenWrite(saving, run, { onDisk, replaced, dropped });
 }
 
 /** A file of a newer version, and in doubt one of another schema of the project, is neither written nor copied. */
@@ -170,12 +168,17 @@ function specialBase(base: ContractsBase): UnsureContractsBase | undefined {
 async function compareLying(
   saving: ContractsSaving,
   run: ContractsSaveRun,
-  onDisk: DiskFile,
-  { found, keep, dropped }: LyingComparison,
+  { onDisk, found, keep, dropped }: LyingComparison,
 ): Promise<ContractsSaveResult> {
-  const replaced =
-    keep === true ||
-    (await serializeContractsSliced(found)) === (await serializeContractsSliced(saving.doc));
+  let replaced = keep === true;
+
+  if (!replaced) {
+    const lying = await serializeContractsSliced(found);
+    const wanted = await serializeContractsSliced(saving.doc);
+
+    replaced = lying === wanted;
+  }
+
   // it stays as it is, and the record is where it was looked for or is not the business of this write
   const stays = keep || run.place.seen || run.place.unrecorded;
 
@@ -183,7 +186,7 @@ async function compareLying(
     return leftAsItIs(saving.project, run.place);
   }
 
-  return copyThenWrite(saving, run, onDisk, { replaced, dropped });
+  return copyThenWrite(saving, run, { onDisk, replaced, dropped });
 }
 
 function leftAsItIs(project: Project, place: UnrecordedWritePlace): ContractsSaveResult {
@@ -195,18 +198,18 @@ function leftAsItIs(project: Project, place: UnrecordedWritePlace): ContractsSav
 async function copyThenWrite(
   saving: ContractsSaving,
   run: ContractsSaveRun,
-  onDisk: DiskFile,
-  { replaced, dropped }: LyingVerdict,
+  { onDisk, replaced, dropped }: LyingVerdict,
 ): Promise<ContractsSaveResult> {
   if (replaced && !dropped) {
     return writeDoc(saving, run, { aside: null });
   }
 
-  const { adapter, project, schemaId, options } = saving;
-  const copied = await writeAside(adapter, project, run.place.file, onDisk.bytes, {
-    ...options,
-    reuseAside: saving.reuseAside,
-  });
+  const { schemaId, options } = saving;
+  const copied = await writeAside(
+    saving,
+    { file: run.place.file, bytes: onDisk.bytes },
+    { ...options, reuseAside: saving.reuseAside },
+  );
 
   if (!copied.ok) {
     return notWritten(copied.error);
@@ -224,13 +227,13 @@ async function sameText(a: string | undefined, b: string): Promise<boolean> {
     return false;
   }
 
-  for (let at = 0; at < b.length; at += COMPARED_AT_ONCE) {
+  for (let at = 0; at < b.length; at += COMPARED_AT_ONCE_UNITS) {
     // a text of one step is compared at once: nothing of its write changes, its timers included
-    if (b.length > COMPARED_AT_ONCE) {
+    if (b.length > COMPARED_AT_ONCE_UNITS) {
       await new Promise<void>((resolve) => setTimeout(resolve));
     }
 
-    if (a.slice(at, at + COMPARED_AT_ONCE) !== b.slice(at, at + COMPARED_AT_ONCE)) {
+    if (a.slice(at, at + COMPARED_AT_ONCE_UNITS) !== b.slice(at, at + COMPARED_AT_ONCE_UNITS)) {
       return false;
     }
   }

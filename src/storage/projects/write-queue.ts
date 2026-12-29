@@ -90,5 +90,8 @@ export async function writesInProgress(adapter: StorageAdapter, dir: string): Pr
   const queued = chains.get(adapter)?.get(key);
   const outside = tracked.get(adapter)?.get(key);
 
-  await Promise.all([...(queued === undefined ? [] : [queued]), ...(outside ?? [])]);
+  const pending = queued === undefined ? [] : [queued];
+
+  pending.push(...(outside ?? []));
+  await Promise.all(pending);
 }

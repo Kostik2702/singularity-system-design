@@ -5,7 +5,7 @@ import type {
   ProjectResult,
 } from '../../common/types/storage/project';
 import { nameToRestore, namedByOwnId, ownerTitle, removeFilesOfDeleted } from './contracts-sweep';
-import { timestamp, touched, writeManifest } from './manifest';
+import { timestamp, touched, writeChangedManifest } from './manifest';
 import { locate } from './schema-path';
 import { enqueueWrite } from './write-queue';
 
@@ -31,18 +31,17 @@ export function deleteSchema(
       return located;
     }
 
-    const { index } = located.value;
+    const { index, entry } = located.value;
 
     const schemas = project.manifest.schemas.filter((_, i) => i !== index);
-    let file = project.manifest.schemas[index]!.file;
+    let { file } = entry;
     // another writer deleted it first: what lies under its names by now may be all there is of another schema
     let gone = false;
-    const saved = await writeManifest(
-      adapter,
-      project.dir,
+    const saved = await writeChangedManifest(
+      { adapter, dir: project.dir },
       touched(project, { schemas }, timestamp(options)),
-      schemaId,
       {
+        removedId: schemaId,
         // the files to remove are those `project.json` names now
         onRemoved: (now) => {
           if (now === null) {
@@ -59,7 +58,10 @@ export function deleteSchema(
     }
 
     const ownOnly = gone || namedByOwnId({ id: schemaId, file });
-    const inside = await removeFilesOfDeleted(adapter, saved.value, file, schemaId, ownOnly);
+    const inside = await removeFilesOfDeleted(
+      { adapter, project: saved.value },
+      { file, schemaId, isOwnOnly: ownOnly },
+    );
     // one that stays in memory only has no record to give a name back to
     const owner = saved.gone?.includes(inside ?? '')
       ? undefined

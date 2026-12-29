@@ -5,10 +5,23 @@ import type { StorageAdapter } from './adapter';
 
 export type MissingEntryState = ValueOf<typeof MANIFEST_ENTRY_STATE>;
 
+/** The copy of the project the caller holds, and `project.json` as it lies on disk. */
+export interface ManifestCopies {
+  manifest: ProjectFile;
+  disk: ProjectFile | null;
+}
+
+/** Two copies to be merged: the file is there. */
+export interface MergedCopies extends ManifestCopies {
+  disk: ProjectFile;
+}
+
 /** What one merge of a copy with `project.json` on disk holds while the entries the disk lacks are judged. */
 export interface EntryMerge {
   readonly adapter: StorageAdapter;
   readonly dir: string;
+  /** `project.json` as it was read. */
+  readonly disk: ProjectFile;
   /** The list of `mergeDiskEntries`: the root of what is written and kept. */
   readonly merged: ProjectFile;
   /** The entries of the disk, at the start of that list. */

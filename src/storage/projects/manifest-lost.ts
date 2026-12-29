@@ -1,7 +1,8 @@
 import type { ProjectSchemaEntry, ProjectFile } from '../../common/types/model/schema/project-file';
 import type { StorageAdapter } from '../../common/types/storage/adapter';
 import type { MissingEntryState } from '../../common/types/storage/manifest-merge';
-import type { ProjectResult } from '../../common/types/storage/project';
+import type { ProjectError, ProjectResult } from '../../common/types/storage/project';
+import type { ProjectPlace } from '../../common/types/storage/project-place';
 import { MANIFEST_ENTRY_STATE } from '../../common/constants/storage/manifest-entry-state';
 import { SCHEMA_OWNER } from '../../common/constants/storage/schema-owner';
 import { heldBySchema, namedByOwnId, schemaFileOwner } from './contracts-sweep';
@@ -13,8 +14,7 @@ import { isSchemaPath } from './schema-path';
  * them, and their file is gone or another's (`missingEntry`). For a refusal: a write that passes is told by `merge`.
  */
 export async function lostSchemas(
-  adapter: StorageAdapter,
-  dir: string,
+  { adapter, dir }: ProjectPlace,
   manifest: ProjectFile,
   disk: ProjectFile,
 ): Promise<string[]> {
@@ -27,10 +27,15 @@ export async function lostSchemas(
       continue;
     }
 
-    if (
-      held(entry.file) ||
-      (await missingEntry(adapter, dir, entry)) !== MANIFEST_ENTRY_STATE.back
-    ) {
+    let isLost = held(entry.file);
+
+    if (!isLost) {
+      const state = await missingEntry(adapter, dir, entry);
+
+      isLost = state !== MANIFEST_ENTRY_STATE.back;
+    }
+
+    if (isLost) {
       lost.push(entry.id);
     }
   }
@@ -48,9 +53,13 @@ export function withLost<R extends ProjectResult<unknown>>(
     return result;
   }
 
-  const removed = asked !== undefined && gone.includes(asked);
+  const error: ProjectError = { ...result.error, gone };
 
-  return fail({ ...result.error, gone, ...(removed ? { removed: true as const } : {}) });
+  if (asked !== undefined && gone.includes(asked)) {
+    error.removed = true;
+  }
+
+  return fail(error);
 }
 
 /**

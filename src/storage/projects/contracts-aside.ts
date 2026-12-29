@@ -1,11 +1,13 @@
 import type { StorageAdapter } from '../../common/types/storage/adapter';
 import type {
   AsideMarks,
+  AsideSource,
   AsideTarget,
   ContractsWriteOptions,
   ContractsWritePlace,
 } from '../../common/types/storage/contracts';
-import type { ClockOptions, Project, ProjectResult } from '../../common/types/storage/project';
+import type { ClockOptions, ProjectResult } from '../../common/types/storage/project';
+import type { ProjectInStorage } from '../../common/types/storage/project-place';
 import { SCHEMA_OWNER } from '../../common/constants/storage/schema-owner';
 import {
   SCHEMA_EXTENSION,
@@ -26,23 +28,22 @@ import { attempt, ok } from './result';
  * holds these very bytes; any other path is neither read nor written.
  */
 export async function writeAside(
-  adapter: StorageAdapter,
-  project: Project,
-  file: string,
-  bytes: Uint8Array,
+  at: ProjectInStorage,
+  { file, bytes }: AsideSource,
   options: ContractsWriteOptions | undefined,
 ): Promise<ProjectResult<string>> {
+  const { adapter } = at;
   const reuse = options?.reuseAside;
 
-  if (
-    reuse &&
-    isAsideOf(adapter, project, file, reuse) &&
-    (await holdsBytes(adapter, reuse, bytes))
-  ) {
-    return ok(reuse);
+  if (reuse && isAsideOf(at, file, reuse)) {
+    const isSameCopy = await holdsBytes(adapter, reuse, bytes);
+
+    if (isSameCopy) {
+      return ok(reuse);
+    }
   }
 
-  const asidePath = await freeAsidePath(adapter, project, file, options);
+  const asidePath = await freeAsidePath(at, file, options);
 
   if (!asidePath.ok) {
     return asidePath;
@@ -55,12 +56,12 @@ export async function writeAside(
 
 /** Path of a copy next to the contracts file that does not exist yet: `-2`, `-3`, ... on a clash (without case). */
 async function freeAsidePath(
-  adapter: StorageAdapter,
-  project: Project,
+  at: ProjectInStorage,
   file: string,
   options: ClockOptions | undefined,
 ): Promise<ProjectResult<string>> {
-  const { dir, stem } = asideTarget(adapter, project, file);
+  const { adapter } = at;
+  const { dir, stem } = asideTarget(at, file);
   const listed = await attempt(dir, () => adapter.list(dir));
 
   if (!listed.ok) {
@@ -83,8 +84,9 @@ async function freeAsidePath(
  * Whether `path` is a copy of the contracts file `file`: in its folder and named `<stem>.<stamp>[-n].bak.json`
  * (the names `freeAsidePath` makes, by the rule of `asideName`), compared without case as `pathKey` does.
  */
-function isAsideOf(adapter: StorageAdapter, project: Project, file: string, path: string): boolean {
-  const { dir, stem } = asideTarget(adapter, project, file);
+function isAsideOf(at: ProjectInStorage, file: string, path: string): boolean {
+  const { adapter } = at;
+  const { dir, stem } = asideTarget(at, file);
   const name = path.slice(path.lastIndexOf('/') + 1);
 
   if (adapter.join(dir, name) !== path) {
@@ -98,9 +100,9 @@ function isAsideOf(adapter: StorageAdapter, project: Project, file: string, path
 }
 
 /** Where the copies of the contracts file `file` lie (the folder of the file) and the stem of their names. */
-function asideTarget(adapter: StorageAdapter, project: Project, file: string): AsideTarget {
-  const segments = file.split('/');
-  const name = segments.pop()!;
+function asideTarget({ adapter, project }: ProjectInStorage, file: string): AsideTarget {
+  const segments = file.split('/').slice(0, -1);
+  const name = file.slice(file.lastIndexOf('/') + 1);
 
   return {
     dir: adapter.join(project.dir, ...segments),

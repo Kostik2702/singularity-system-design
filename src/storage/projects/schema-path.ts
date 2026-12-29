@@ -1,3 +1,4 @@
+import type { ProjectSchemaEntry } from '../../common/types/model/schema/project-file';
 import type { StorageAdapter } from '../../common/types/storage/adapter';
 import type { Project, ProjectResult } from '../../common/types/storage/project';
 import type { LocatedSchema } from '../../common/types/storage/schema-path';
@@ -34,6 +35,20 @@ export function locate(
   const path = adapter.join(project.dir, entry.file);
 
   return isSchemaPath(entry.file)
-    ? ok({ path, index })
+    ? ok({ path, index, entry })
     : fail({ code: PROJECT_ERROR.unsafePath, path, schemaId });
+}
+
+/** For a schema that is listed for sure: a missing entry is a bug of the program, not a state of the project. */
+export function requireEntry(
+  schemas: readonly ProjectSchemaEntry[],
+  schemaId: string,
+): ProjectSchemaEntry {
+  const entry = schemas.find((listed) => listed.id === schemaId);
+
+  if (entry === undefined) {
+    throw new Error(`No entry of the schema ${schemaId}`);
+  }
+
+  return entry;
 }

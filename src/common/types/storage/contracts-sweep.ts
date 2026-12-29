@@ -1,4 +1,5 @@
 import type { SCHEMA_OWNER } from '../../constants/storage/schema-owner';
+import type { ProjectSchemaEntry } from '../model/schema/project-file';
 
 /**
  * What a file says about its owner: `id` and `schemaId` of the top level of its JSON; `''` for one that is no string.
@@ -35,4 +36,39 @@ export interface ForeignSchemaOwner {
 export interface FreeSchemaFile {
   file: string;
   own: boolean;
+}
+
+/** The key of a file that names its owner: `id` of a schema file, `schemaId` of a contracts file. */
+export type OwnerKey = keyof Pick<FileOwnerKeys, 'id' | 'schemaId'>;
+
+/** What a file has to say to be that of the schema. */
+export interface OwnerMark {
+  key: OwnerKey;
+  schemaId: string;
+}
+
+/** A free file is looked for: from which name, among which entries, for which schema. */
+export interface FreeFileQuery {
+  previous: string;
+  schemas: readonly Pick<ProjectSchemaEntry, 'file'>[];
+  schemaId: string;
+}
+
+/** The schema that was just deleted. */
+export interface DeletedSchema {
+  /** The `file` of its entry. */
+  file: string;
+  schemaId: string;
+  /** Only a file that says it is of this schema goes. */
+  isOwnOnly: boolean;
+}
+
+/** One of the two files under the name of a deleted schema. */
+export interface FileUnderDeletedName {
+  /** `null`: it was not read. */
+  keys: FileOwnerKeys | null;
+  /** The key that names its owner. */
+  key: OwnerKey;
+  /** The second file under that name. */
+  other: FileOwnerKeys | null;
 }

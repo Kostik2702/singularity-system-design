@@ -9,13 +9,15 @@ import type {
   SchemaStamp,
 } from '../../common/types/storage/contracts';
 import type { MovedFileRefusal } from '../../common/types/storage/manifest';
-import type { ClockOptions, Project, ProjectError } from '../../common/types/storage/project';
+import type { ContractsCall, ContractsRun } from '../../common/types/storage/contracts-write';
+import type { ProjectError } from '../../common/types/storage/project';
+import type { SchemaInStorage } from '../../common/types/storage/project-place';
 import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
 import { lostBy, placeOf } from './contracts-place';
 import { contractsFileOf, removeIfOwnedBy, stillHolds } from './contracts-sweep';
-import { repeatIfMoved, timestamp, touched, writeManifest } from './manifest';
+import { repeatIfMoved, timestamp, touched, writeChangedManifest } from './manifest';
 import { fail } from './result';
-import { isSchemaPath } from './schema-path';
+import { isSchemaPath, requireEntry } from './schema-path';
 import { enqueueWrite } from './write-queue';
 
 /**
@@ -25,22 +27,22 @@ import { enqueueWrite } from './write-queue';
  * did not get past, `written` is what `holds` says of the contracts file of the last one noticed, nothing outside
  * `schemas/` being read.
  */
-export function writeContracts<T extends ContractsWriteValue>(
-  adapter: StorageAdapter,
-  dir: string,
-  schemaId: string,
+export function writeContracts<Value extends ContractsWriteValue>(
+  { adapter, project, schemaId }: SchemaInStorage,
   holds: (adapter: StorageAdapter, path: string, text: string) => Promise<boolean>,
-  run: (moved: MovedFileRefusal, trail: MoveTrail) => Promise<ContractsWriteResult<T>>,
-): Promise<ContractsWriteResult<T>> {
+  run: (moved: MovedFileRefusal, trail: MoveTrail) => Promise<ContractsWriteResult<Value>>,
+): Promise<ContractsWriteResult<Value>> {
+  const { dir } = project;
+
   return enqueueWrite(adapter, dir, async () => {
     const trail: MoveTrail = {};
     const { result, first } = await repeatIfMoved(
-      adapter,
-      dir,
-      'schemaId',
-      schemaId,
-      (moved) => run(moved, trail),
-      (r) => (r.ok ? r.value.project : null),
+      { adapter, dir },
+      { key: 'schemaId', schemaId },
+      {
+        run: (moved) => run(moved, trail),
+        done: (answer) => (answer.ok ? answer.value.project : null),
+      },
     );
 
     if (first === undefined) {
@@ -56,15 +58,17 @@ export function writeContracts<T extends ContractsWriteValue>(
 
     const { move } = trail;
     // nothing is asked of a folder that holds another project by now
-    const written =
-      move && result.error.code !== PROJECT_ERROR.projectMismatch
-        ? isSchemaPath(move.file) &&
-          (await holds(
-            adapter,
-            adapter.join(dir, ...contractsFileOf(move.file).split('/')),
-            move.text,
-          ))
-        : result.written;
+    let { written } = result;
+
+    if (move && result.error.code !== PROJECT_ERROR.projectMismatch) {
+      written = isSchemaPath(move.file);
+
+      if (written) {
+        const contracts = adapter.join(dir, ...contractsFileOf(move.file).split('/'));
+
+        written = await holds(adapter, contracts, move.text);
+      }
+    }
 
     return { ...result, written, aside, dropped, other, repeated: true };
   });
@@ -84,14 +88,9 @@ function copyOf(
  * still lies on disk after a failure; false for both of the latter, the move noted in `trail` for `writeContracts`.
  */
 export async function stampSchema(
-  adapter: StorageAdapter,
-  project: Project,
-  schemaId: string,
-  place: ContractsWritePlace,
+  { adapter, project, schemaId, options }: ContractsCall,
+  { place, onMoved, trail }: ContractsRun,
   text: string,
-  options: ClockOptions | undefined,
-  onMoved: MovedFileRefusal,
-  trail: MoveTrail,
 ): Promise<SchemaStamp> {
   const now = timestamp(options);
   const schemas = project.manifest.schemas.map((entry) =>
@@ -102,7 +101,7 @@ export async function stampSchema(
 
   // this pass has written the file: what an earlier one saw says nothing about it
   trail.move = undefined;
-  const stamped = await writeManifest(adapter, project.dir, next, undefined, {
+  const stamped = await writeChangedManifest({ adapter, dir: project.dir }, next, {
     own: {
       id: schemaId,
       sets: ['updatedAt'],
@@ -116,8 +115,8 @@ export async function stampSchema(
       stillThere: () => stillHolds(adapter, place.path, text),
     },
     onTaken: async (disk) => {
-      written = await removeIfOwnedBy(adapter, place.path, 'schemaId', schemaId);
-      const mine = schemas.find((entry) => entry.id === schemaId)!;
+      written = await removeIfOwnedBy(adapter, place.path, { key: 'schemaId', schemaId });
+      const mine = requireEntry(schemas, schemaId);
       const manifest = { ...disk, schemas: [...disk.schemas, mine] };
       const clash = placeOf(adapter, { ...project, manifest }, schemaId);
 

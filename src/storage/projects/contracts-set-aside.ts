@@ -55,9 +55,7 @@ export function setAsideContracts(
     reuseAside: options?.reuseAside,
   };
 
-  return writeContracts(adapter, project.dir, schemaId, holdsText, (onMoved, trail) =>
-    runStartOver(start, onMoved, trail),
-  );
+  return writeContracts(start, holdsText, (onMoved, trail) => runStartOver(start, onMoved, trail));
 }
 
 async function runStartOver(
@@ -78,7 +76,8 @@ async function runStartOver(
     return notWritten(inMemory.error);
   }
 
-  const place = await placeWithDiskEntries(adapter, project, schemaId, inMemory.value);
+  const query = { adapter, project, schemaId, besideOwn: false };
+  const place = await placeWithDiskEntries(query, inMemory.value);
 
   if (!place.ok) {
     return notWritten(unread(place.error));
@@ -101,7 +100,7 @@ async function startOverAt(start: ContractsStartOver, run: StartOverRun): Promis
   }
 
   const onDisk = current.value;
-  const refused = onDisk !== null ? refusalOfStartOver(start, run, onDisk) : null;
+  const refused = onDisk === null ? null : refusalOfStartOver(start, run, onDisk);
 
   if (refused !== null) {
     return refused;
@@ -147,11 +146,12 @@ async function copyThenEmpty(
   run: ContractsRun,
   onDisk: DiskFile,
 ): Promise<SetAsideResult> {
-  const { adapter, project, schemaId, options } = start;
-  const copied = await writeAside(adapter, project, run.place.file, onDisk.bytes, {
-    ...options,
-    reuseAside: start.reuseAside,
-  });
+  const { schemaId, options } = start;
+  const copied = await writeAside(
+    start,
+    { file: run.place.file, bytes: onDisk.bytes },
+    { ...options, reuseAside: start.reuseAside },
+  );
 
   if (!copied.ok) {
     return notWritten(copied.error);
@@ -165,10 +165,11 @@ async function copyThenEmpty(
 
 /** The empty file, then `updatedAt` in `project.json`. */
 async function writeEmpty(
-  { adapter, project, schemaId, options }: ContractsStartOver,
+  start: ContractsStartOver,
   run: ContractsRun,
   { aside, why }: CopyBeforeWrite,
 ): Promise<SetAsideResult> {
+  const { adapter, schemaId } = start;
   const { path } = run.place;
   const doc = emptyContractsFile(schemaId);
   const text = serializeContracts(doc);
@@ -178,16 +179,7 @@ async function writeEmpty(
     return notWritten(written.error, aside, why);
   }
 
-  const stamp = await stampSchema(
-    adapter,
-    project,
-    schemaId,
-    run.place,
-    text,
-    options,
-    run.onMoved,
-    run.trail,
-  );
+  const stamp = await stampSchema(start, run, text);
 
   return stamp.stamped.ok
     ? { ...stamp.stamped, value: { project: stamp.stamped.value, aside, doc, ...why } }

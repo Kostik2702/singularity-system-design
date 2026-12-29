@@ -1,5 +1,5 @@
 import type { SchemaFile } from '../model/schema/schema';
-import type { StorageAdapter } from './adapter';
+import type { StorageAdapter, StorageEntry } from './adapter';
 import type { ClockOptions, Project } from './project';
 
 /** What one call of `createSchema` is given. */
@@ -15,4 +15,12 @@ export interface NewSchemaFile {
   base: string;
   schema: SchemaFile;
   path: string;
+}
+
+/** What the name of a new schema file is chosen against besides the project in memory. */
+export interface SchemasOnDisk {
+  /** The entries of `schemas/`. */
+  names: readonly Pick<StorageEntry, 'name'>[];
+  /** `project.json` as it lies there, `null` without one. */
+  disk: Project['manifest'] | null;
 }

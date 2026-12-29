@@ -5,12 +5,19 @@ import type {
   ContractsBase,
   ContractsWriteOptions,
   ContractsWritePlace,
+  DiskFile,
   MoveTrail,
   SetAsideOptions,
   UnrecordedWritePlace,
 } from './contracts';
 import type { MovedFileRefusal } from './manifest';
-import type { Project } from './project';
+import type { ClockOptions, Project } from './project';
+import type { SchemaInStorage } from './project-place';
+
+/** What a call that writes C is made for, and its clock. */
+export interface ContractsCall extends SchemaInStorage {
+  readonly options: ClockOptions | undefined;
+}
 
 /** What one call of `saveContracts` holds, through its repeat. */
 export interface ContractsSaving {
@@ -67,6 +74,7 @@ export interface CopyBeforeWrite {
 
 /** What is to become of the file that lies at the path: written over, and copied first unless `replaced`. */
 export interface LyingVerdict {
+  onDisk: DiskFile;
   replaced: boolean;
   /** It holds contracts of edges the session never had: copied first all the same (SSD-893). */
   dropped: boolean;
@@ -74,6 +82,7 @@ export interface LyingVerdict {
 
 /** The own file of a window without edits, to be compared with the document. */
 export interface LyingComparison {
+  onDisk: DiskFile;
   found: ContractsFile;
   keep: true | undefined;
   dropped: boolean;

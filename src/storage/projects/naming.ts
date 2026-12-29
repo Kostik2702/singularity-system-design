@@ -1,6 +1,6 @@
 import type { StorageEntry } from '../../common/types/storage/adapter';
 
-const MAX_LENGTH = 60;
+export const NAME_LIMIT_CHARS = 60;
 
 // Russian and Ukrainian. "г" is "g" and "и" is "i" for both languages: the letter alone does not tell them apart.
 const TRANSLITERATION: Readonly<Record<string, string>> = {
@@ -59,7 +59,7 @@ export function slugify(name: string, fallback: string): string {
     out += TRANSLITERATION[char] ?? (/[a-z0-9]/.test(char) ? char : '-');
   }
 
-  const slug = trimHyphens(trimHyphens(out.replace(/-+/g, '-')).slice(0, MAX_LENGTH));
+  const slug = trimHyphens(trimHyphens(out.replace(/-+/g, '-')).slice(0, NAME_LIMIT_CHARS));
 
   return slug === '' ? fallback : slug;
 }
@@ -75,7 +75,7 @@ const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/;
 export function uniqueName(base: string, extension: string, taken: ReadonlySet<string>): string {
   for (let n = 1; ; n += 1) {
     const suffix = n === 1 ? '' : `-${n}`;
-    const stem = trimHyphens(base.slice(0, MAX_LENGTH - suffix.length));
+    const stem = trimHyphens(base.slice(0, NAME_LIMIT_CHARS - suffix.length));
     const candidate = `${stem}${suffix}`;
 
     if (RESERVED.test(candidate.toLowerCase())) {

@@ -1,7 +1,8 @@
 import type { SchemaFile } from '../model/schema/schema';
+import type { ProjectSchemaEntry } from '../model/schema/project-file';
 import type { StorageAdapter } from './adapter';
 import type { MovedFileRefusal } from './manifest';
-import type { Project, SaveSchemaOptions } from './project';
+import type { Project, ProjectResult, SaveSchemaOptions } from './project';
 
 /** What one call of `saveSchema` holds, through its repeat. */
 export interface SchemaSave {
@@ -24,13 +25,31 @@ export interface SchemaSave {
 /** What one run of a save is given: the place of the entry in memory and what a moved file is told to. */
 export interface SaveRun {
   index: number;
+  /** The entry of the schema in memory. */
+  entry: ProjectSchemaEntry;
   moved: MovedFileRefusal;
 }
 
-/** Where a run of a save writes, as it was chosen. */
-export interface SaveTarget extends SaveRun {
+/** A run that knows which file `project.json` names for the schema now. */
+export interface AimedRun extends SaveRun {
   /** The file `project.json` names for the schema, the one of memory when it has no entry there. */
   known: string;
+}
+
+/** What the read of `project.json` before the write told. */
+export interface DiskAnswer {
+  before: ProjectResult<Project['manifest'] | null>;
+  /** It had an entry of the schema (`ManifestChange.own.seen`). */
+  hasEntry: boolean;
+}
+
+/** Where a run stood when its path was given to another schema. */
+export interface RetakenTarget extends Pick<SaveTarget, 'known' | 'recordOnly'> {
+  path: string;
+}
+
+/** Where a run of a save writes, as it was chosen. */
+export interface SaveTarget extends AimedRun {
   /** The file to write. */
   file: string;
   /** There is no file of this schema yet. */

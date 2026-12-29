@@ -54,19 +54,20 @@ export async function loadSchema(
   }
 
   const manifest = disk.ok ? disk.value : null;
-  const told =
-    content === undefined
-      ? result
-      : fail(
-          withHolder(result.error, new TextEncoder().encode(content), schemaId, project, manifest),
-        );
+  let told = result;
+
+  if (content !== undefined) {
+    const refused = { content: new TextEncoder().encode(content), schemaId };
+
+    told = fail(withHolder(result.error, refused, { manifest: project.manifest, disk: manifest }));
+  }
 
   if (manifest === null) {
     return told;
   }
 
   // one that was removed from the project is told as that, with every other that is lost (SSD-835)
-  const gone = await lostSchemas(adapter, project.dir, project.manifest, manifest);
+  const gone = await lostSchemas({ adapter, dir: project.dir }, project.manifest, manifest);
 
   return withLost(told, gone, schemaId);
 }

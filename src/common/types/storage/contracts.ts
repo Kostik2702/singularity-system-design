@@ -160,6 +160,12 @@ export interface UnrecordedWritePlace extends ContractsWritePlace {
   unrecorded?: true;
 }
 
+/** What a copy of a contracts file is made of: the file of the project and its bytes. */
+export interface AsideSource {
+  file: string;
+  bytes: Uint8Array;
+}
+
 /** The folder a copy of a contracts file goes to and the stem of its name. */
 export interface AsideTarget {
   dir: string;

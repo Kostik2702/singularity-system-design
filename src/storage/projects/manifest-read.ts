@@ -1,13 +1,14 @@
 import type { ProjectSchemaEntry, ProjectFile } from '../../common/types/model/schema/project-file';
 import type { StorageAdapter } from '../../common/types/storage/adapter';
 import type { SchemaOwner } from '../../common/types/storage/contracts-sweep';
-import type { ManifestRead } from '../../common/types/storage/manifest';
+import type { ManifestRead, SameFileEntries } from '../../common/types/storage/manifest';
 import type {
   ProjectError,
   ProjectOpenResult,
   ProjectResult,
   SharedSchemaFile,
 } from '../../common/types/storage/project';
+import type { ProjectPlace } from '../../common/types/storage/project-place';
 import { SCHEMA_OWNER } from '../../common/constants/storage/schema-owner';
 import { MODEL_ERROR } from '../../common/constants/model/model-error';
 import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
@@ -21,10 +22,7 @@ export function manifestPath(adapter: StorageAdapter, dir: string): string {
 }
 
 /** The entry that keeps a file named by several, by what the file says of its owner; `undefined`: not told. */
-function keptEntry(
-  owner: SchemaOwner,
-  entries: readonly ProjectSchemaEntry[],
-): ProjectSchemaEntry | undefined {
+function keptEntry(owner: SchemaOwner, entries: SameFileEntries): ProjectSchemaEntry | undefined {
   if (owner.kind === SCHEMA_OWNER.own || owner.kind === SCHEMA_OWNER.newer) {
     return entries[0];
   }
@@ -42,15 +40,16 @@ function keptEntry(
  * be read is its own error. Every file is asked anew, and none outside `schemas/` is read.
  */
 async function leaveOwners(
-  adapter: StorageAdapter,
-  dir: string,
+  { adapter, dir }: ProjectPlace,
   manifest: ProjectFile,
   damaged: ProjectError,
 ): Promise<ManifestRead> {
-  const byFile = new Map<string, ProjectSchemaEntry[]>();
+  const byFile = new Map<string, SameFileEntries>();
 
   for (const entry of manifest.schemas) {
-    byFile.set(entry.file, [...(byFile.get(entry.file) ?? []), entry]);
+    const named = byFile.get(entry.file);
+
+    byFile.set(entry.file, named === undefined ? [entry] : [...named, entry]);
   }
 
   const groups = [...byFile].filter(([, entries]) => entries.length > 1);
@@ -63,8 +62,7 @@ async function leaveOwners(
   const shared: SharedSchemaFile[] = [];
 
   for (const [file, entries] of groups) {
-    const first = entries[0]!;
-    const read = await schemaFileOwner(adapter, adapter.join(dir, file), first.id);
+    const read = await schemaFileOwner(adapter, adapter.join(dir, file), entries[0].id);
 
     if (!read.ok) {
       return read;
@@ -97,11 +95,11 @@ async function leaveOwners(
  * holds, is compared first: of another project no schema file is read.
  */
 async function parseManifest(
-  adapter: StorageAdapter,
+  place: ProjectPlace,
   path: string,
-  dir: string,
   id?: string,
 ): Promise<ManifestRead> {
+  const { adapter } = place;
   const text = await attempt(path, () => adapter.readText(path));
 
   if (!text.ok) {
@@ -113,7 +111,11 @@ async function parseManifest(
 
   if (!parsed.ok && parsed.errors.every((error) => error.code === MODEL_ERROR.duplicateFile)) {
     damaged = fromFormat(parsed, path);
-    parsed = parseProjectFile(text.value, undefined, true);
+    // no migrations given: those of the format
+    const migrations = undefined;
+    const hasSharedFiles = true;
+
+    parsed = parseProjectFile(text.value, migrations, hasSharedFiles);
   }
 
   if (!parsed.ok) {
@@ -124,7 +126,7 @@ async function parseManifest(
     return fail({ code: PROJECT_ERROR.projectMismatch, path });
   }
 
-  return damaged ? leaveOwners(adapter, dir, parsed.data, damaged) : ok(parsed.data);
+  return damaged ? leaveOwners(place, parsed.data, damaged) : ok(parsed.data);
 }
 
 /**
@@ -142,7 +144,7 @@ export async function readManifestOnDisk(
   id: string,
 ): Promise<ProjectResult<ProjectFile | null>> {
   const path = manifestPath(adapter, dir);
-  const read = await parseManifest(adapter, path, dir, id);
+  const read = await parseManifest({ adapter, dir }, path, id);
 
   if (read.ok) {
     return ok(read.value);
@@ -169,7 +171,7 @@ export async function readProject(
   adapter: StorageAdapter,
   dir: string,
 ): Promise<ProjectOpenResult> {
-  const read = await parseManifest(adapter, manifestPath(adapter, dir), dir);
+  const read = await parseManifest({ adapter, dir }, manifestPath(adapter, dir));
 
   if (!read.ok) {
     return read;

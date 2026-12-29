@@ -3,10 +3,17 @@ import type { StorageAdapter } from '../../common/types/storage/adapter';
 import type {
   ManifestChange,
   ManifestMerge,
-  MovedFileRefusal,
+  RepeatSteps,
   RepeatedRun,
 } from '../../common/types/storage/manifest';
-import type { ClockOptions, Project, ProjectResult } from '../../common/types/storage/project';
+import type {
+  ClockOptions,
+  Project,
+  ProjectResult,
+  ProjectSuccess,
+} from '../../common/types/storage/project';
+import type { OwnerMark } from '../../common/types/storage/contracts-sweep';
+import type { ProjectPlace } from '../../common/types/storage/project-place';
 import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
 import { serializeProject } from '../serialization';
 import { contractsFileOf, pathKey, removeIfOwnedBy } from './contracts-sweep';
@@ -14,14 +21,24 @@ import { withLost } from './manifest-lost';
 import { merge } from './manifest-merge';
 import { manifestPath, readManifestOnDisk } from './manifest-read';
 import { attempt, fail } from './result';
-import { isSchemaPath } from './schema-path';
+import { isSchemaPath, requireEntry } from './schema-path';
 
 export { lostSchemas, withLost } from './manifest-lost';
 export { mergeDiskEntries } from './manifest-merge';
 export { manifestPath, readManifestOnDisk, readProject } from './manifest-read';
 
+/** `writeChangedManifest` of a copy that has nothing to tell of but the entry it deletes. */
+export function writeManifest(
+  adapter: StorageAdapter,
+  dir: string,
+  manifest: ProjectFile,
+  removedId?: string,
+): Promise<ProjectResult<Project>> {
+  return writeChangedManifest({ adapter, dir }, manifest, { removedId });
+}
+
 /**
- * Writes `project.json` from `manifest`, the copy of the caller with its change made (`removedId`, `change`), and the
+ * Writes `project.json` from `manifest`, the copy of the caller with its change made (`change`), and the
  * file as it lies on disk (`merge`): no write leaves two entries with one file. A `project.json` that cannot be read
  * or parsed is not overwritten: `manifest_unreadable`, nothing written; nor is that of another project
  * (`project_mismatch`). The root comes from that same read
@@ -31,13 +48,13 @@ export { manifestPath, readManifestOnDisk, readProject } from './manifest-read';
  * ones, also beside a failed write of the file. Between the re-read
  * and the write another writer can still get in; that window is not closed here.
  */
-export async function writeManifest(
-  adapter: StorageAdapter,
-  dir: string,
+export async function writeChangedManifest(
+  place: ProjectPlace,
   manifest: ProjectFile,
-  removedId?: string,
-  change: ManifestChange = {},
+  change: ManifestChange,
 ): Promise<ProjectResult<Project>> {
+  const { adapter, dir } = place;
+  const { removedId } = change;
   const path = manifestPath(adapter, dir);
   const onDisk = await readManifestOnDisk(adapter, dir, manifest.id);
 
@@ -62,7 +79,7 @@ export async function writeManifest(
     }
 
     change.onRemoved?.(removed?.file ?? null);
-    const merged = await merge(adapter, dir, manifest, onDisk.value, removedId, change);
+    const merged = await merge(place, { manifest, disk: onDisk.value }, change);
 
     if (!merged.ok) {
       return merged;
@@ -86,30 +103,33 @@ function writeAnswer(
     return withLost(written, gone);
   }
 
-  return {
-    ok: true,
-    value: { dir, manifest: kept },
-    ...(restored.length > 0 ? { restored } : {}),
-    ...(gone.length > 0 ? { gone } : {}),
-  };
+  const answer: ProjectSuccess<Project> = { ok: true, value: { dir, manifest: kept } };
+
+  if (restored.length > 0) {
+    answer.restored = restored;
+  }
+
+  if (gone.length > 0) {
+    answer.gone = gone;
+  }
+
+  return answer;
 }
 
 /**
- * FR-19: runs an operation on the schema `schemaId`; `run` hands `moved` to `writeManifest`. When `project.json` names
+ * FR-19: runs an operation on the schema `schemaId`; `run` hands `moved` to `writeChangedManifest`. When `project.json` names
  * another file for the schema than the one written, or has lost, with that file, the entry that the first read of the
  * run had, or when what was written is gone before a lost entry comes back (FR-22), the operation is run once more from
  * the start, and a second such answer is `io` on `project.json`. Only
  * after that run succeeds (`done` gives its project) is the file left behind removed, if it still is of this schema
  * (`key`) and is not the new one in another case. `first`: the run repeated.
  */
-export async function repeatIfMoved<R>(
-  adapter: StorageAdapter,
-  dir: string,
-  key: 'id' | 'schemaId',
-  schemaId: string,
-  run: (moved: MovedFileRefusal) => Promise<R>,
-  done: (result: R) => Project | null,
-): Promise<RepeatedRun<R>> {
+export async function repeatIfMoved<Outcome>(
+  { adapter, dir }: ProjectPlace,
+  mark: OwnerMark,
+  { run, done }: RepeatSteps<Outcome>,
+): Promise<RepeatedRun<Outcome>> {
+  const { key, schemaId } = mark;
   const left: Partial<Pick<ProjectSchemaEntry, 'file'>> = {};
   const refuse = () => fail({ code: PROJECT_ERROR.io, path: manifestPath(adapter, dir) });
   const first = await run((wrote) => {
@@ -128,10 +148,10 @@ export async function repeatIfMoved<R>(
   if (project !== null) {
     const fileOf = key === 'id' ? (file: string) => file : contractsFileOf;
     const old = fileOf(left.file);
-    const now = fileOf(project.manifest.schemas.find((entry) => entry.id === schemaId)!.file);
+    const now = fileOf(requireEntry(project.manifest.schemas, schemaId).file);
 
     if (pathKey(old) !== pathKey(now)) {
-      await removeIfOwnedBy(adapter, adapter.join(dir, old), key, schemaId);
+      await removeIfOwnedBy(adapter, adapter.join(dir, old), mark);
     }
   }
 

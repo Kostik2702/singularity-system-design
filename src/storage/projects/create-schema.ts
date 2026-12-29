@@ -1,6 +1,10 @@
 import type { SchemaFile } from '../../common/types/model/schema/schema';
-import type { StorageAdapter, StorageEntry } from '../../common/types/storage/adapter';
-import type { NewSchemaFile, SchemaCreation } from '../../common/types/storage/create-schema';
+import type { StorageAdapter } from '../../common/types/storage/adapter';
+import type {
+  NewSchemaFile,
+  SchemaCreation,
+  SchemasOnDisk,
+} from '../../common/types/storage/create-schema';
 import type {
   ClockOptions,
   CreatedSchema,
@@ -11,7 +15,13 @@ import type {
 import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
 import { ID_PREFIX, emptySchema, newId } from '../../model';
 import { freeSchemaStem, removeIfOwnedBy, SCHEMA_EXTENSION } from './contracts-sweep';
-import { manifestPath, readManifestOnDisk, timestamp, touched, writeManifest } from './manifest';
+import {
+  manifestPath,
+  readManifestOnDisk,
+  timestamp,
+  touched,
+  writeChangedManifest,
+} from './manifest';
 import { cleanName, slugify } from './naming';
 import { attempt, fail, invalidName, ok } from './result';
 import { writeSchema } from './schema-file';
@@ -87,7 +97,7 @@ async function writeNewSchema(
   }
 
   const base = slugify(title, 'schema');
-  const file = freeSchemaFile(project, base, onDisk.value, disk);
+  const file = freeSchemaFile(project, base, { names: onDisk.value, disk });
   const id = unusedSchemaId(project);
   const schema = emptySchema({ id, name: title, kind: NEW_SCHEMA_KIND });
 
@@ -104,7 +114,7 @@ async function writeNewSchema(
     { schemas: [...project.manifest.schemas, { id, file, name: title, updatedAt: now }] },
     now,
   );
-  const saved = await writeManifest(adapter, project.dir, next, undefined, {
+  const saved = await writeChangedManifest({ adapter, dir: project.dir }, next, {
     own: { id },
     onTaken: (taken) => moveNewSchema(creation, { base, schema, path: filePath }, taken),
   });
@@ -129,26 +139,21 @@ async function moveNewSchema(
     return now;
   }
 
-  const other = freeSchemaFile(project, base, now.value, disk);
+  const other = freeSchemaFile(project, base, { names: now.value, disk });
   const moved = await writeSchema(adapter, adapter.join(project.dir, other), schema);
 
   if (!moved.ok) {
     return moved;
   }
 
-  await removeIfOwnedBy(adapter, path, 'id', schema.id);
+  await removeIfOwnedBy(adapter, path, { key: 'id', schemaId: schema.id });
 
   return ok(other);
 }
 
 // a new schema takes no name whose contracts file is held by another schema or lies on disk (3.2.2), and none
 // that an entry of another window holds, whether its file is there or not
-function freeSchemaFile(
-  project: Project,
-  base: string,
-  names: readonly Pick<StorageEntry, 'name'>[],
-  disk: Project['manifest'] | null,
-): string {
+function freeSchemaFile(project: Project, base: string, { names, disk }: SchemasOnDisk): string {
   const schemas = [...project.manifest.schemas, ...(disk?.schemas ?? [])];
 
   return `${SCHEMAS_DIR}/${freeSchemaStem(base, names, schemas)}${SCHEMA_EXTENSION}`;
@@ -172,9 +177,18 @@ function createdAnswer(
   // the new schema is not one that came back
   const restored = saved.restored?.filter((other) => other !== schema.id);
 
-  return {
-    ...ok({ project: saved.value, schema }),
-    ...(restored?.length ? { restored } : {}),
-    ...(saved.gone ? { gone: saved.gone } : {}),
+  const answer: ProjectSuccess<CreatedSchema> = {
+    ok: true,
+    value: { project: saved.value, schema },
   };
+
+  if (restored?.length) {
+    answer.restored = restored;
+  }
+
+  if (saved.gone) {
+    answer.gone = saved.gone;
+  }
+
+  return answer;
 }

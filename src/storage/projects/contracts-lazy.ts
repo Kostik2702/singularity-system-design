@@ -15,22 +15,29 @@ let loaded: ContractsModule | null = null;
 let loading: Promise<ContractsModule> | null = null;
 
 /** The calls that wait share one promise, so they run in the order they were made. A failure is not kept. */
-const code = (): Promise<ContractsModule> =>
-  (loading ??= import('./contracts').then(
-    (module) => (loaded = module),
+function loadCode(): Promise<ContractsModule> {
+  loading ??= import('./contracts').then(
+    (module) => {
+      loaded = module;
+
+      return module;
+    },
     (error: unknown) => {
       loading = null;
 
       throw error;
     },
-  ));
+  );
+
+  return loading;
+}
 
 /**
  * Once the code is loaded this is a plain call. An `import()` of a loaded module is still a task of its own in
  * the browser, and a frame fits between the click that asks for an export and its result (SSD-915).
  */
 const withContracts = <T>(run: (module: ContractsModule) => Promise<T>): Promise<T> =>
-  loaded ? run(loaded) : code().then(run);
+  loaded ? run(loaded) : loadCode().then(run);
 
 export const loadContracts = (...args: Parameters<typeof load>): ReturnType<typeof load> =>
   withContracts((module) => module.loadContracts(...args));

@@ -9,7 +9,12 @@ import type {
   SaveSchemaOptions,
   WriteSigns,
 } from '../../common/types/storage/project';
-import type { SaveRun, SchemaSave } from '../../common/types/storage/save-schema';
+import type {
+  AimedRun,
+  DiskAnswer,
+  SaveRun,
+  SchemaSave,
+} from '../../common/types/storage/save-schema';
 import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
 import { SCHEMA_OWNER } from '../../common/constants/storage/schema-owner';
 import { ownerOfCandidate } from './contracts-sweep';
@@ -71,7 +76,7 @@ export async function saveSchema(
     filled: false,
     kept: false,
   };
-  const saved = await onSchemaFile(adapter, project.dir, schema.id, (moved) =>
+  const saved = await onSchemaFile({ adapter, dir: project.dir }, schema.id, (moved) =>
     runSchemaSave(save, moved),
   );
 
@@ -93,7 +98,7 @@ async function runSchemaSave(
     return located;
   }
 
-  const { index } = located.value;
+  const { index, entry } = located.value;
 
   // A project.json of a newer format means a project of a newer app: its schema files are not written either.
   // Any other unreadable one still gets the schema (the user's data wins), see below.
@@ -104,7 +109,7 @@ async function runSchemaSave(
     return before;
   }
 
-  return aimSave(save, { index, moved }, before);
+  return aimSave(save, { index, entry, moved }, before);
 }
 
 function refusesSchemaFile(error: ProjectError): boolean {
@@ -122,7 +127,7 @@ async function aimSave(
   const { adapter, project, schema } = save;
   const disk = before.ok ? before.value : null;
   const entry = disk?.schemas.find((e) => e.id === schema.id);
-  const known = entry?.file ?? project.manifest.schemas[run.index]!.file;
+  const known = entry?.file ?? run.entry.file;
 
   if (!isSchemaPath(known)) {
     return fail({
@@ -132,19 +137,20 @@ async function aimSave(
     });
   }
 
+  const aimed: AimedRun = { ...run, known };
+
   return disk !== null && entry === undefined
-    ? saveIntoFree(save, run, known, disk)
-    : saveIntoKnown(save, run, known, before, entry !== undefined);
+    ? saveIntoFree(save, aimed, disk)
+    : saveIntoKnown(save, aimed, { before, hasEntry: entry !== undefined });
 }
 
 /** The entry is gone from `project.json`: into its previous file while that is free, else under the next name. */
 async function saveIntoFree(
   save: SchemaSave,
-  run: SaveRun,
-  known: string,
+  run: AimedRun,
   disk: Project['manifest'],
 ): Promise<ProjectResult<Project>> {
-  const free = await freeFileOf(save, disk, known);
+  const free = await freeFileOf(save, disk, run.known);
 
   if (!free.ok) {
     return free;
@@ -156,7 +162,6 @@ async function saveIntoFree(
   // the entry may be back by the second read: the contracts follow then too
   return writeTarget(save, {
     ...run,
-    known,
     file: free.value.file,
     absent: save.lost,
     recordOnly,
@@ -167,13 +172,12 @@ async function saveIntoFree(
 /** The entry is there, or there is no `project.json`: the file is asked whose it is before it is written. */
 async function saveIntoKnown(
   save: SchemaSave,
-  run: SaveRun,
-  known: string,
-  before: ProjectResult<Project['manifest'] | null>,
-  seen: boolean,
+  run: AimedRun,
+  { before, hasEntry }: DiskAnswer,
 ): Promise<ProjectResult<Project>> {
   const { adapter, project, schema } = save;
-  const owner = await ownerOfCandidate(adapter, project.dir, known, schema.id);
+  const { known } = run;
+  const owner = await ownerOfCandidate({ adapter, dir: project.dir }, known, schema.id);
 
   if (!owner.ok) {
     return owner;
@@ -181,13 +185,15 @@ async function saveIntoKnown(
 
   // with `project.json` unreadable that is the error told, and nothing is written for it either
   if (owner.value.kind === SCHEMA_OWNER.foreign) {
-    return before.ok
-      ? fail({
-          code: PROJECT_ERROR.schemaMismatch,
-          path: adapter.join(project.dir, known),
-          schemaId: owner.value.id,
-        })
-      : before;
+    if (!before.ok) {
+      return before;
+    }
+
+    return fail({
+      code: PROJECT_ERROR.schemaMismatch,
+      path: adapter.join(project.dir, known),
+      schemaId: owner.value.id,
+    });
   }
 
   const absent = owner.value.kind === SCHEMA_OWNER.absent;
@@ -208,7 +214,7 @@ async function saveIntoKnown(
     recordOnly = true;
   }
 
-  return writeTarget(save, { ...run, known, file: known, absent, recordOnly, seen });
+  return writeTarget(save, { ...run, file: known, absent, recordOnly, seen: hasEntry });
 }
 
 // not when a run of this save wrote the file that is left
@@ -217,15 +223,17 @@ function sheetSign(save: SchemaSave): Pick<WriteSigns, 'sheetKept'> {
 }
 
 function passedAnswer(save: SchemaSave, saved: ProjectSuccess<Project>): ProjectResult<Project> {
-  const answer = {
-    ...saved,
-    ...sheetSign(save),
-    ...(save.lost ? { lost: true as const } : {}),
-  };
+  const answer: ProjectSuccess<Project> = { ...saved, ...sheetSign(save) };
 
-  return save.filled
-    ? { ...answer, restored: [...new Set([...(saved.restored ?? []), save.schema.id])] }
-    : answer;
+  if (save.lost) {
+    answer.lost = true;
+  }
+
+  if (save.filled) {
+    answer.restored = [...new Set([...(saved.restored ?? []), save.schema.id])];
+  }
+
+  return answer;
 }
 
 function failedAnswer(save: SchemaSave, error: ProjectError): ProjectResult<Project> {
@@ -233,13 +241,24 @@ function failedAnswer(save: SchemaSave, error: ProjectError): ProjectResult<Proj
   // in a folder of another project no schema counts as lost
   const elsewhere = error.code === PROJECT_ERROR.projectMismatch;
 
-  return fail({
-    ...error,
-    ...sheetSign(save),
-    ...(wrote ? { schemaWritten: true as const } : {}),
-    ...(movedAway ? { schemaMoved: true as const } : {}),
-    ...((lost || filled) && !elsewhere ? { schemaLost: true as const } : {}),
-    // removed from the project, not only its file erased: named beside the others that are lost (SSD-835)
-    ...(lost && !elsewhere ? { gone: [...new Set([...(error.gone ?? []), schema.id])] } : {}),
-  });
+  const failure: ProjectError = { ...error, ...sheetSign(save) };
+
+  if (wrote) {
+    failure.schemaWritten = true;
+  }
+
+  if (movedAway) {
+    failure.schemaMoved = true;
+  }
+
+  if ((lost || filled) && !elsewhere) {
+    failure.schemaLost = true;
+  }
+
+  // removed from the project, not only its file erased: named beside the others that are lost (SSD-835)
+  if (lost && !elsewhere) {
+    failure.gone = [...new Set([...(error.gone ?? []), schema.id])];
+  }
+
+  return fail(failure);
 }

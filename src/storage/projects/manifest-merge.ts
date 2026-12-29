@@ -1,8 +1,12 @@
 import type { ProjectSchemaEntry, ProjectFile } from '../../common/types/model/schema/project-file';
-import type { StorageAdapter } from '../../common/types/storage/adapter';
 import type { ManifestChange, ManifestMerge } from '../../common/types/storage/manifest';
-import type { EntryMerge, MissingEntryState } from '../../common/types/storage/manifest-merge';
+import type {
+  EntryMerge,
+  MergedCopies,
+  MissingEntryState,
+} from '../../common/types/storage/manifest-merge';
 import type { ProjectResult } from '../../common/types/storage/project';
+import type { ProjectPlace } from '../../common/types/storage/project-place';
 import { MANIFEST_ENTRY_STATE } from '../../common/constants/storage/manifest-entry-state';
 import { contractsFileOf, fileByOwnId, heldBySchema, nextFreeFile } from './contracts-sweep';
 import { missingEntry } from './manifest-lost';
@@ -57,14 +61,11 @@ export function mergeDiskEntries(
  * `gone`: of those that stay in `kept` alone, the lost ones.
  */
 export async function merge(
-  adapter: StorageAdapter,
-  dir: string,
-  manifest: ProjectFile,
-  disk: ProjectFile,
-  removedId: string | undefined,
+  { adapter, dir }: ProjectPlace,
+  { manifest, disk }: MergedCopies,
   change: ManifestChange,
 ): Promise<ProjectResult<ManifestMerge>> {
-  const { own } = change;
+  const { removedId, own } = change;
   const others = disk.schemas.filter((entry) => entry.id !== removedId);
   const copy = manifest.schemas.find((entry) => entry.id === own?.id);
   const theirs = others.find((entry) => entry.id === own?.id);
@@ -80,6 +81,7 @@ export async function merge(
   const run: EntryMerge = {
     adapter,
     dir,
+    disk,
     merged,
     fromDisk,
     missing: all.slice(others.length),
@@ -92,18 +94,17 @@ export async function merge(
   };
   const mine = run.missing.find((entry) => entry.id === own?.id);
 
-  return mine === undefined ? mergeMissing(run, mine) : settleOwnEntry(run, mine, disk, change);
+  return mine === undefined ? mergeMissing(run, mine) : settleOwnEntry(run, mine, change);
 }
 
 /** The own entry is one the disk does not have: what it is written as is settled before all the others. */
 async function settleOwnEntry(
   run: EntryMerge,
   mine: ProjectSchemaEntry,
-  disk: ProjectFile,
   { own, onTaken }: ManifestChange,
 ): Promise<ProjectResult<ManifestMerge>> {
   if (onTaken && isOwnPathTaken(run, mine, own)) {
-    const file = await onTaken(disk);
+    const file = await onTaken(run.disk);
 
     if (!file.ok) {
       return file;
@@ -114,10 +115,21 @@ async function settleOwnEntry(
 
   if (own?.moved) {
     // lost since the first read, and the file the operation wrote with it: no entry comes back without it (G-57)
-    const gone =
-      own.seen && (await missingEntry(run.adapter, run.dir, mine)) !== MANIFEST_ENTRY_STATE.back;
+    let isGone = false;
 
-    if (gone || (own.stillThere && !(await own.stillThere()))) {
+    if (own.seen) {
+      const state = await missingEntry(run.adapter, run.dir, mine);
+
+      isGone = state !== MANIFEST_ENTRY_STATE.back;
+    }
+
+    if (!isGone && own.stillThere) {
+      const isThere = await own.stillThere();
+
+      isGone = !isThere;
+    }
+
+    if (isGone) {
       return own.moved(mine.file);
     }
   }
@@ -151,7 +163,8 @@ async function mergeMissing(
 
     if (state === MANIFEST_ENTRY_STATE.foreign) {
       // when no name could be looked for on disk, it is one that is the entry's own by its id
-      const free = await nextFreeFile(run.adapter, run.dir, entry.file, run.named, entry.id);
+      const query = { previous: entry.file, schemas: run.named, schemaId: entry.id };
+      const free = await nextFreeFile(run, query);
 
       keepUnderName(run, entry, free.ok ? free.value : fileByOwnId(entry, run.named));
     }

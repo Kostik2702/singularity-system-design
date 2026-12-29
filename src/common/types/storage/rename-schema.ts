@@ -1,6 +1,7 @@
 import type { ProjectFile, ProjectSchemaEntry } from '../model/schema/project-file';
 import type { SchemaFile } from '../model/schema/schema';
 import type { StorageAdapter } from './adapter';
+import type { FormatResult } from './format-error';
 import type { MovedFileRefusal } from './manifest';
 import type { ClockOptions, Project, ProjectResult } from './project';
 
@@ -32,6 +33,13 @@ export interface RenameFound {
   disk: ProjectFile | null;
   entry: ProjectSchemaEntry | undefined;
   lost: string[];
+}
+
+/** The schema file of a rename as it was read, for the question whether it is still this schema's. */
+export interface RenamedSheet {
+  parsed: FormatResult<SchemaFile>;
+  before: Uint8Array;
+  file: string;
 }
 
 /** The schema file that passed every check before its name is written. */

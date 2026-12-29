@@ -5,6 +5,7 @@ import type {
   RenameChecked,
   RenameFound,
   RenameRun,
+  RenamedSheet,
   SchemaRename,
 } from '../../common/types/storage/rename-schema';
 import { PROJECT_ERROR } from '../../common/constants/storage/project-error';
@@ -17,7 +18,7 @@ import {
   timestamp,
   touched,
   withLost,
-  writeManifest,
+  writeChangedManifest,
 } from './manifest';
 import { cleanName } from './naming';
 import { attempt, fail, fromFormat, invalidName } from './result';
@@ -51,7 +52,7 @@ export function renameSchema(
 ): Promise<ProjectResult<Project>> {
   const rename: SchemaRename = { adapter, project, schemaId, name, options };
 
-  return onSchemaFile(adapter, project.dir, schemaId, (moved) => runRename(rename, moved));
+  return onSchemaFile({ adapter, dir: project.dir }, schemaId, (moved) => runRename(rename, moved));
 }
 
 async function runRename(
@@ -71,8 +72,8 @@ async function runRename(
     return located;
   }
 
-  const { index, path } = located.value;
-  const file = project.manifest.schemas[index]!.file;
+  const { index, path, entry } = located.value;
+  const { file } = entry;
   // The raw bytes, not a re-serialisation: the rollback must restore the file byte for byte.
   const read = await attempt(path, () => adapter.readBytes(path));
   const readable = await readManifestOnDisk(adapter, project.dir, project.manifest.id);
@@ -96,7 +97,9 @@ async function followEntry(
   const entry = disk?.schemas.find((e) => e.id === schemaId);
   const isRemoved = disk !== null && entry === undefined;
   // a refusal for a schema that was removed from the project says so (SSD-835)
-  const lost = isRemoved ? await lostSchemas(adapter, project.dir, project.manifest, disk) : [];
+  const lost = isRemoved
+    ? await lostSchemas({ adapter, dir: project.dir }, project.manifest, disk)
+    : [];
 
   if (entry !== undefined && entry.file !== run.file) {
     run.file = entry.file;
@@ -143,13 +146,19 @@ async function checkRenamed(
   // decoded the way `readText` does it (a leading BOM dropped, bad sequences replaced)
   const parsed = parseSchemaFile(new TextDecoder().decode(before));
 
-  if (disk !== null && entry === undefined && isNoLongerOwn(disk, parsed, before, file, schemaId)) {
+  const isGone = disk !== null && entry === undefined;
+
+  if (isGone && isNoLongerOwn(disk, { parsed, before, file }, schemaId)) {
     return withLost(schemaNotFound(rename), lost, schemaId);
   }
 
   // the errors of the schema file come before those of project.json
   if (!parsed.ok) {
-    const error = withHolder(fromFormat(parsed, path), before, schemaId, project, disk);
+    const error = withHolder(
+      fromFormat(parsed, path),
+      { content: before, schemaId },
+      { manifest: project.manifest, disk },
+    );
 
     return withLost(fail(error), lost, schemaId);
   }
@@ -175,9 +184,7 @@ function schemaNotFound({ project, schemaId }: SchemaRename): ProjectResult<neve
 // the entry is gone: the file is not this schema's by what it holds, or its path is another schema's by now
 function isNoLongerOwn(
   disk: Project['manifest'],
-  parsed: ReturnType<typeof parseSchemaFile>,
-  before: Uint8Array,
-  file: string,
+  { parsed, before, file }: RenamedSheet,
   schemaId: string,
 ): boolean {
   const held = heldBySchema(disk.schemas);
@@ -207,11 +214,11 @@ async function writeName(
   );
   let taken = false;
   const next = touched(project, { schemas }, now);
-  const saved = await writeManifest(adapter, project.dir, next, undefined, {
+  const saved = await writeChangedManifest({ adapter, dir: project.dir }, next, {
     own: { id: schemaId, sets: ['name', 'updatedAt'], fileAlone: true, moved, seen },
     onTaken: async () => {
       taken = true;
-      await removeIfOwnedBy(adapter, path, 'id', schemaId);
+      await removeIfOwnedBy(adapter, path, { key: 'id', schemaId });
 
       return withLost(schemaNotFound(rename), [schemaId], schemaId);
     },

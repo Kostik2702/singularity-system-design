@@ -1,9 +1,9 @@
 import type { ManifestOwnEntry } from '../../common/types/storage/manifest';
 import type { Project, ProjectResult } from '../../common/types/storage/project';
 import type { FreeSchemaFile } from '../../common/types/storage/contracts-sweep';
-import type { SaveTarget, SchemaSave } from '../../common/types/storage/save-schema';
+import type { RetakenTarget, SaveTarget, SchemaSave } from '../../common/types/storage/save-schema';
 import { freeFileFor, removeIfOwnedBy } from './contracts-sweep';
-import { timestamp, touched, writeManifest } from './manifest';
+import { timestamp, touched, writeChangedManifest } from './manifest';
 import { ok } from './result';
 import { writeSchema } from './schema-file';
 
@@ -36,9 +36,10 @@ export async function writeTarget(
   );
   const next = touched(project, { schemas }, now);
 
-  const saved = await writeManifest(adapter, project.dir, next, undefined, {
+  const saved = await writeChangedManifest({ adapter, dir: project.dir }, next, {
     own: ownEntryOf(save, target),
-    onTaken: (fresh) => retakeName(save, target, path, fresh),
+    onTaken: (fresh) =>
+      retakeName(save, { known: target.known, recordOnly: target.recordOnly, path }, fresh),
   });
 
   return saved;
@@ -51,7 +52,10 @@ export function freeFileOf(
 ): Promise<ProjectResult<FreeSchemaFile>> {
   const others = [...now.schemas, ...project.manifest.schemas].filter((e) => e.id !== schema.id);
 
-  return freeFileFor(adapter, project.dir, known, others, schema.id);
+  return freeFileFor(
+    { adapter, dir: project.dir },
+    { previous: known, schemas: others, schemaId: schema.id },
+  );
 }
 
 function ownEntryOf(save: SchemaSave, { recordOnly, seen, moved }: SaveTarget): ManifestOwnEntry {
@@ -78,8 +82,7 @@ function ownEntryOf(save: SchemaSave, { recordOnly, seen, moved }: SaveTarget): 
 /** `onTaken`: the path went to another schema between the two reads of `project.json`. */
 async function retakeName(
   save: SchemaSave,
-  { known, recordOnly }: SaveTarget,
-  path: string,
+  { known, recordOnly, path }: RetakenTarget,
   fresh: Project['manifest'],
 ): Promise<ProjectResult<string>> {
   const { adapter, project, schema } = save;
@@ -101,7 +104,7 @@ async function retakeName(
   if (recordOnly) {
     save.wrote = true;
   } else {
-    await removeIfOwnedBy(adapter, path, 'id', schema.id);
+    await removeIfOwnedBy(adapter, path, { key: 'id', schemaId: schema.id });
   }
 
   return ok(free.value.file);
