@@ -11,8 +11,6 @@ import { AppContextProvider } from '@/features/app-context';
 import { fakeAppContext } from '@/features/app-context/test-support';
 import { EditorScreen } from './editor-screen';
 
-// SSD-949: "Export" pressed after "to the projects" keeps the user in the project.
-
 vi.mock('@/canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/canvas')>();
 
@@ -95,40 +93,47 @@ describe('"to the projects", then "Export" (SSD-949, FR-10)', () => {
   });
 });
 
+/** A project of one schema with the edge `e1` between two services. */
+async function createLinkedProject(storage: ScriptedStorage) {
+  const created = await createProject(storage, { root: '/p', name: 'Chat' });
+
+  if (!created.ok) {
+    throw new Error('setup');
+  }
+
+  const first = await createSchema({ adapter: storage, project: created.value }, 'Alpha');
+
+  if (!first.ok) {
+    throw new Error('setup');
+  }
+
+  const schema = blankSchema({
+    id: first.value.schema.id,
+    name: 'Alpha',
+    nodes: [
+      { id: 'a', type: 'service', name: 'A' },
+      { id: 'b', type: 'service', name: 'B' },
+    ],
+    edges: [{ id: 'e1', type: 'http', from: { node: 'a' }, to: { node: 'b' } }],
+    layout: { nodes: { a: { x: 0, y: 0 }, b: { x: 100, y: 0 } }, edges: {} },
+  });
+  const saved = await saveSchema({ adapter: storage, project: first.value.project }, schema);
+
+  if (!saved.ok) {
+    throw new Error('setup');
+  }
+
+  return saved.value;
+}
+
 describe('"Export" pressed while the code of the contracts view comes (SSD-949, FR-11)', () => {
   it('is one window over the view, and once closed it does not come back', async () => {
     const storage = new ScriptedStorage(new MemoryStorage());
-    const created = await createProject(storage, { root: '/p', name: 'Chat' });
-
-    if (!created.ok) {
-      throw new Error('setup');
-    }
-
-    const first = await createSchema({ adapter: storage, project: created.value }, 'Alpha');
-
-    if (!first.ok) {
-      throw new Error('setup');
-    }
-
-    const schema = blankSchema({
-      id: first.value.schema.id,
-      name: 'Alpha',
-      nodes: [
-        { id: 'a', type: 'service', name: 'A' },
-        { id: 'b', type: 'service', name: 'B' },
-      ],
-      edges: [{ id: 'e1', type: 'http', from: { node: 'a' }, to: { node: 'b' } }],
-      layout: { nodes: { a: { x: 0, y: 0 }, b: { x: 100, y: 0 } }, edges: {} },
-    });
-    const saved = await saveSchema({ adapter: storage, project: first.value.project }, schema);
-
-    if (!saved.ok) {
-      throw new Error('setup');
-    }
+    const project = await createLinkedProject(storage);
 
     render(
       <AppContextProvider value={fakeAppContext({ storage })}>
-        <EditorScreen dir={saved.value.dir} onBack={vi.fn()} />
+        <EditorScreen dir={project.dir} onBack={vi.fn()} />
       </AppContextProvider>,
     );
     await screen.findByTestId('title-block');

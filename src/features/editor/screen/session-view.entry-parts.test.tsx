@@ -4,8 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EditorSession } from '@/common/types/features/editor/editor-session';
 import type { Session } from '@/common/types/features/editor/project-session';
 
-// A part of the code of the contracts view that failed is not "loaded", two presses in a row are one entry (SSD-875).
-// A fresh module of the screen in every test.
+function ignore() {}
+
+// A failed part must not count as loaded, and two presses in a row are one entry. Every test takes a fresh module of
+// the screen.
 const fail = vi.hoisted(() => ({ part: '', times: 0 }));
 const load = vi.hoisted(() => (part: string, module: object) => {
   if (fail.part === part && fail.times > 0) {
@@ -93,7 +95,7 @@ async function setup() {
   render(
     <StrictMode>
       <AppContextProvider value={fakeAppContext()}>
-        <SessionView model={model} session={session} isAutosaveOn onToggleAutosave={() => {}} />
+        <SessionView model={model} session={session} isAutosaveOn onToggleAutosave={ignore} />
       </AppContextProvider>
     </StrictMode>,
   );

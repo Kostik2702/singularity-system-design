@@ -11,6 +11,8 @@ import { AppContextProvider } from '@/features/app-context';
 import { fakeAppContext } from '@/features/app-context/test-support';
 import { EditorScreen } from './editor-screen';
 
+function ignore() {}
+
 // the code of the window does not come
 vi.mock('./saved-apart', () => {
   throw new Error('chunk');
@@ -69,7 +71,7 @@ async function createStage() {
     <AppContextProvider
       value={fakeAppContext({ storage, settings: { ...DEFAULT_SETTINGS, autosave: false } })}
     >
-      <EditorScreen dir={project.dir} onBack={() => {}} />
+      <EditorScreen dir={project.dir} onBack={ignore} />
     </AppContextProvider>,
   );
   await screen.findByText('edit sheet');

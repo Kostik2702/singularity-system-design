@@ -87,7 +87,7 @@ describe('FrameAlerts', () => {
     expect(report).not.toHaveBeenCalled();
   });
 
-  // SSD-938: the text follows the write that was refused, not the edits in the window
+  // the text follows the write that was refused, not the edits in the window
   it('refused contracts, nothing edited: the text of the contracts', () => {
     const error = new Error('x');
 
@@ -107,7 +107,7 @@ describe('FrameAlerts', () => {
     expect(screen.getByRole('alert').textContent).toContain('Could not save the diagram.');
   });
 
-  // SSD-943: the reason and the path are those of the refusal the bar speaks of, not the last one
+  // the reason and the path are those of the refusal the bar speaks of, not the last one
   it('both files refused: the path of the diagram file', () => {
     const at = (path: string) => new ProjectOpError({ code: 'io', path });
 

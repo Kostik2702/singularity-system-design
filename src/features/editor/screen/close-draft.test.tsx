@@ -13,10 +13,8 @@ import { AppContextProvider } from '@/features/app-context';
 import { fakeAppContext } from '@/features/app-context/test-support';
 import { EditorScreen } from './editor-screen';
 
-// FR-98 at the close of the window (SSD-552): a name or channel of a queue message that is typed and not left.
-// The guard of the window (src/app) asks `hasUnsavedChanges` / `flush` of the registered work; here the test
-// asks the same, in the same order: the guard's `beforeunload` listener stands on the window before the
-// contracts view mounts, as in the app.
+// The guard of the window (src/app) asks `hasUnsavedChanges` and `flush` of the registered work, so the test asks the
+// same in the same order. Its `beforeunload` listener stands before the contracts view mounts, as in the app.
 
 vi.mock('@/canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/canvas')>();

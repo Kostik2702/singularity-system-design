@@ -9,7 +9,9 @@ import { AppContextProvider } from '@/features/app-context';
 import { fakeAppContext } from '@/features/app-context/test-support';
 import { SessionView } from './session-view';
 
-// The view loads and then fails to draw: the boundary takes the user back to the schema (Р-07).
+function ignore() {}
+
+// The view loads and then fails to draw: the boundary takes the user back to the schema.
 vi.mock('./contracts-branch', () => ({
   ContractsBranch: () => {
     throw new Error('view failed');
@@ -28,21 +30,25 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+function createLinkedStore() {
+  return createEditorStore(
+    blankSchema({
+      id: 's',
+      name: 'S',
+      nodes: [
+        { id: 'a', type: 'service', name: 'A' },
+        { id: 'b', type: 'service', name: 'B' },
+      ],
+      edges: [{ id: 'e', type: 'http', from: { node: 'a' }, to: { node: 'b' } }],
+      layout: { nodes: {}, edges: { e: { waypoints: [] } } },
+    }),
+  );
+}
+
 describe('SessionView: the contracts view fails to draw', () => {
   it('back to the schema with the edge selected, the read let go, one notice', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const store = createEditorStore(
-      blankSchema({
-        id: 's',
-        name: 'S',
-        nodes: [
-          { id: 'a', type: 'service', name: 'A' },
-          { id: 'b', type: 'service', name: 'B' },
-        ],
-        edges: [{ id: 'e', type: 'http', from: { node: 'a' }, to: { node: 'b' } }],
-        layout: { nodes: {}, edges: { e: { waypoints: [] } } },
-      }),
-    );
+    const store = createLinkedStore();
     const leave = vi.fn();
     const report = vi.fn();
     const session = {
@@ -62,7 +68,7 @@ describe('SessionView: the contracts view fails to draw', () => {
 
     render(
       <AppContextProvider value={fakeAppContext()}>
-        <SessionView model={model} session={session} isAutosaveOn onToggleAutosave={() => {}} />
+        <SessionView model={model} session={session} isAutosaveOn onToggleAutosave={ignore} />
       </AppContextProvider>,
     );
     act(() => store.getState().select({ nodes: [], edges: ['e'] }));

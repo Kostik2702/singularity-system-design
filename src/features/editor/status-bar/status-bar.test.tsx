@@ -154,26 +154,37 @@ describe('StatusBar: состояние сохранения', () => {
 });
 
 describe('StatusBar: счётчики', () => {
-  it.each([
-    [1, 2, '1 узел', '2 связи'],
-    [2, 5, '2 узла', '5 связей'],
-    [5, 21, '5 узлов', '21 связь'],
-    [21, 1, '21 узел', '1 связь'],
-  ] as const)('русский: узлов %i, связей %i', (nodeCount, edgeCount, nodes, edges) => {
-    setup({ nodeCount, edgeCount });
-    expect(readText('node-count')).toBe(nodes);
-    expect(readText('edge-count')).toBe(edges);
-  });
+  const RUSSIAN = [
+    { nodeCount: 1, edgeCount: 2, nodes: '1 узел', edges: '2 связи' },
+    { nodeCount: 2, edgeCount: 5, nodes: '2 узла', edges: '5 связей' },
+    { nodeCount: 5, edgeCount: 21, nodes: '5 узлов', edges: '21 связь' },
+    { nodeCount: 21, edgeCount: 1, nodes: '21 узел', edges: '1 связь' },
+  ] as const;
 
-  it.each([
-    [1, 2, '1 node', '2 edges'],
-    [2, 1, '2 nodes', '1 edge'],
-  ] as const)('английский: узлов %i, связей %i', (nodeCount, edgeCount, nodes, edges) => {
-    initI18n('en');
-    setup({ nodeCount, edgeCount });
-    expect(readText('node-count')).toBe(nodes);
-    expect(readText('edge-count')).toBe(edges);
-  });
+  for (const { nodeCount, edgeCount, nodes, edges } of RUSSIAN) {
+    it(`русский: узлов ${nodeCount}, связей ${edgeCount}`, () => {
+      setup({ nodeCount, edgeCount });
+
+      expect(readText('node-count')).toBe(nodes);
+      expect(readText('edge-count')).toBe(edges);
+    });
+  }
+
+  const ENGLISH = [
+    { nodeCount: 1, edgeCount: 2, nodes: '1 node', edges: '2 edges' },
+    { nodeCount: 2, edgeCount: 1, nodes: '2 nodes', edges: '1 edge' },
+  ] as const;
+
+  for (const { nodeCount, edgeCount, nodes, edges } of ENGLISH) {
+    it(`английский: узлов ${nodeCount}, связей ${edgeCount}`, () => {
+      initI18n('en');
+
+      setup({ nodeCount, edgeCount });
+
+      expect(readText('node-count')).toBe(nodes);
+      expect(readText('edge-count')).toBe(edges);
+    });
+  }
 });
 
 describe('StatusBar: автосохранение и масштаб', () => {

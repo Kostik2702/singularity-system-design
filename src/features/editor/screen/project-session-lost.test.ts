@@ -309,19 +309,16 @@ describe('the write of the contracts after another action is a cycle of the writ
       ok: true,
     });
 
+  async function saveReversed(before: Awaited<ReturnType<typeof createStage>>) {
+    reverse(before);
+    await before.save();
+  }
+
   it.each(['a reversal', 'the undo of a saved reversal'])(
     '%s while the refused write runs is not half of one (FR-5)',
     async (what) => {
       const undo = what !== 'a reversal';
-      const stage = await parked(
-        'rename',
-        undo
-          ? async (before) => {
-              reverse(before);
-              await before.save();
-            }
-          : undefined,
-      );
+      const stage = await parked('rename', undo ? saveReversed : undefined);
 
       if (undo) {
         stage.open().store.getState().undo();

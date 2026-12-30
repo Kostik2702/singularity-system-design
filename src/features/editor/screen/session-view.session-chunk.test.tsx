@@ -9,8 +9,9 @@ import { AppContextProvider } from '@/features/app-context';
 import { fakeAppContext } from '@/features/app-context/test-support';
 import { SessionView } from './session-view';
 
-// The view itself comes, the chunk of the SESSION part of the contracts (`./session-contracts`) does not
-// (NFR-07): the entry must fail like a failed chunk of the view does, and not leave a rejection unhandled.
+function ignore() {}
+
+// A failed session chunk must fail the entry like a failed chunk of the view, and leave no rejection unhandled.
 const chunk = vi.hoisted(() => ({ failures: 0 }));
 
 vi.mock('./session-contracts', () => {
@@ -89,7 +90,7 @@ function setup() {
 
   render(
     <AppContextProvider value={fakeAppContext()}>
-      <SessionView model={model} session={session} isAutosaveOn onToggleAutosave={() => {}} />
+      <SessionView model={model} session={session} isAutosaveOn onToggleAutosave={ignore} />
     </AppContextProvider>,
   );
   act(() => store.getState().select({ nodes: [], edges: ['e'] }));

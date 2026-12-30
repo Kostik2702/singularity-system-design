@@ -9,7 +9,9 @@ import { AppContextProvider } from '@/features/app-context';
 import { fakeAppContext } from '@/features/app-context/test-support';
 import { SessionView } from './session-view';
 
-// The code of the contracts view does not come (a failed chunk, Р-07): the editor stays on the schema.
+function ignore() {}
+
+// The chunk of the contracts view does not come: the editor stays on the schema.
 vi.mock('./contracts-branch', () => {
   throw new Error('chunk failed');
 });
@@ -65,7 +67,7 @@ function setup() {
 
   render(
     <AppContextProvider value={fakeAppContext()}>
-      <SessionView model={model} session={session} isAutosaveOn onToggleAutosave={() => {}} />
+      <SessionView model={model} session={session} isAutosaveOn onToggleAutosave={ignore} />
     </AppContextProvider>,
   );
   act(() => store.getState().select({ nodes: [], edges: ['e'] }));

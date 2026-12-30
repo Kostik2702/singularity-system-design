@@ -7,8 +7,6 @@ import { createProject, createSchema } from '@/storage/projects';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createProjectSession, somethingBegun } from './project-session';
 
-// SSD-949: what was confirmed while an operation runs is done after it; the way out goes last.
-
 function settle() {
   return vi.advanceTimersByTimeAsync(0);
 }

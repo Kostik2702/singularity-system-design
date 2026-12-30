@@ -18,6 +18,8 @@ import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createProject, createSchema } from '@/storage/projects';
 import { SessionView } from './session-view';
 
+function ignore() {}
+
 // What each part of the screen was last given, and how often it was drawn.
 const seen = {
   topBar: 0,
@@ -173,7 +175,7 @@ async function setup() {
 
   render(
     <AppContextProvider value={appContext}>
-      <SessionView model={model} session={session} isAutosaveOn onToggleAutosave={() => {}} />
+      <SessionView model={model} session={session} isAutosaveOn onToggleAutosave={ignore} />
     </AppContextProvider>,
   );
 

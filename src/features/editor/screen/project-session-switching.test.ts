@@ -7,9 +7,6 @@ import { createProject, createSchema } from '@/storage/projects';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createProjectSession, somethingBegun } from './project-session';
 
-// SSD-924: "another schema is on its way" (`isSwitching`), how it ended (`isMissed`),
-// and the wait for a press in the header.
-
 function settle() {
   return vi.advanceTimersByTimeAsync(0);
 }

@@ -12,6 +12,16 @@ import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createProjectSession } from '@/features/editor/screen/project-session';
 import { SchemaList } from './schema-list';
 
+function ignore() {}
+
+function accept() {
+  return true;
+}
+
+function refuse() {
+  return false;
+}
+
 beforeEach(() => {
   window.history.replaceState({}, '', '/');
   initI18n('ru');
@@ -501,6 +511,14 @@ describe('SchemaList: удаление', () => {
 function Stateful({ initial, result = true }: { initial: ProjectSchemaEntry[]; result?: boolean }) {
   const [schemas, setSchemas] = useState(initial);
 
+  async function handleDelete(id: string) {
+    if (result) {
+      setSchemas((all) => all.filter((entry) => entry.id !== id));
+    }
+
+    return result;
+  }
+
   return (
     <SchemaList
       schemas={schemas}
@@ -508,13 +526,7 @@ function Stateful({ initial, result = true }: { initial: ProjectSchemaEntry[]; r
       onSelect={vi.fn()}
       onCreate={vi.fn()}
       onRename={vi.fn()}
-      onDelete={async (id) => {
-        if (result) {
-          setSchemas((all) => all.filter((entry) => entry.id !== id));
-        }
-
-        return result;
-      }}
+      onDelete={handleDelete}
     />
   );
 }
@@ -560,9 +572,8 @@ describe('SchemaList: фокус после удаления', () => {
   });
 });
 
-// SSD-382: the name field loses focus to a PRESS on another element. The write ends and the screen is
-// rebuilt around the new schema (as the screen of the editor does, keyed by the session). The release of
-// the press must still produce its click on the element that was pressed.
+// The name field loses focus to a press on another element, and the write ends before the release: the screen is
+// rebuilt around the new schema, keyed by the session, and the press must still click what it pressed.
 describe('SchemaList: клик, на котором поле потеряло фокус, не теряется (SSD-382)', () => {
   async function wired() {
     const storage = new ScriptedStorage(new MemoryStorage());
@@ -757,11 +768,10 @@ const composing = [
 
 describe.each(composing)('SchemaList: составной ввод (IME), признак %s', (_sign, ime) => {
   const editors = [
-    ['новая схема', 'Создать схему', 'onCreate', ['日本']],
-    ['переименование', 'Переименовать', 'onRename', ['sch_a', '日本']],
+    ['новая схема', { button: 'Создать схему', command: 'onCreate', args: ['日本'] }],
+    ['переименование', { button: 'Переименовать', command: 'onRename', args: ['sch_a', '日本'] }],
   ] as const;
 
-  /** Opens the editor of the first row or of a new schema and types into it. */
   async function open(button: string, value: string) {
     const handlers = setup();
 
@@ -775,7 +785,7 @@ describe.each(composing)('SchemaList: составной ввод (IME), при�
 
   it.each(editors)(
     '%s: Enter ввода и его автоповтор не сохраняют, новое нажатие сохраняет один раз',
-    async (_name, button, command, args) => {
+    async (_name, { button, command, args }) => {
       const { handlers, input } = await open(button, '日本');
 
       // not prevented: the key belongs to the input method
@@ -797,18 +807,21 @@ describe.each(composing)('SchemaList: составной ввод (IME), при�
     },
   );
 
-  it.each(editors)('%s: Enter ввода в пустом поле не показывает ошибку', async (_name, button) => {
-    const { input } = await open(button, '');
+  it.each(editors)(
+    '%s: Enter ввода в пустом поле не показывает ошибку',
+    async (_name, { button }) => {
+      const { input } = await open(button, '');
 
-    fireEvent.keyDown(input, { key: 'Enter', ...ime });
-    expect(screen.queryByRole('alert')).toBeNull();
-    fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
-    expect(screen.getByRole('alert')).toBeTruthy();
-  });
+      fireEvent.keyDown(input, { key: 'Enter', ...ime });
+      expect(screen.queryByRole('alert')).toBeNull();
+      fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
+      expect(screen.getByRole('alert')).toBeTruthy();
+    },
+  );
 
   it.each(editors)(
     '%s: Esc ввода и его автоповтор не закрывают поле, новое нажатие закрывает',
-    async (_name, button, command) => {
+    async (_name, { button, command }) => {
       const { handlers, input } = await open(button, '日本');
 
       expect(fireEvent.keyDown(input, { key: 'Escape', ...ime })).toBe(true);
@@ -892,7 +905,7 @@ describe('SchemaList: придержка первой схемы (SSD-870)', () 
 describe('SchemaList: повтор названия, пока идёт запись (SSD-882)', () => {
   const WARNING = 'Схема с таким названием уже есть.';
 
-  /** «+», «Платежи», Enter; до ответа записи в списке появляется схема с тем же названием. */
+  /** The schema with the same name is in the list before the write answers, as when the project is read first. */
   async function sendWhileNameAppears() {
     const write = deferred();
     const props = {
@@ -936,10 +949,10 @@ describe('SchemaList: a schema that left the project (SSD-835, FR-10)', () => {
     <SchemaList
       schemas={schemas}
       activeId="sch_a"
-      onSelect={() => {}}
-      onCreate={() => true}
-      onRename={() => false}
-      onDelete={() => true}
+      onSelect={ignore}
+      onCreate={accept}
+      onRename={refuse}
+      onDelete={accept}
     />
   );
   const [firstEntry, secondEntry, thirdEntry] = SCHEMAS as [
@@ -951,9 +964,15 @@ describe('SchemaList: a schema that left the project (SSD-835, FR-10)', () => {
   const focusedRow = () => document.activeElement?.closest('[data-schema-id]')?.textContent;
 
   it.each([
-    ['the next one', [firstEntry, secondEntry, thirdEntry], 1, thirdEntry.name],
-    ['else the previous one', [firstEntry, secondEntry], 1, firstEntry.name],
-  ])('the focus of its row goes to %s', async (_name, schemas, at, expected) => {
+    [
+      'the next one',
+      { schemas: [firstEntry, secondEntry, thirdEntry], at: 1, expected: thirdEntry.name },
+    ],
+    [
+      'else the previous one',
+      { schemas: [firstEntry, secondEntry], at: 1, expected: firstEntry.name },
+    ],
+  ])('the focus of its row goes to %s', async (_name, { schemas, at, expected }) => {
     const view = render(list(schemas));
 
     row(at).querySelector('button')!.focus();

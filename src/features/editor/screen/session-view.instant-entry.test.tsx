@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EditorSession } from '@/common/types/features/editor/editor-session';
 import type { Session } from '@/common/types/features/editor/project-session';
 
-// An entry with the code of the view already loaded changes the view in the press itself (SSD-875).
+function ignore() {}
+
 // "Loaded" lives in the module of the screen: every test takes a fresh one, so none depends on another.
 const chunk = vi.hoisted(() => ({ failures: 0 }));
 
@@ -90,7 +91,7 @@ async function setup() {
   render(
     <StrictMode>
       <AppContextProvider value={fakeAppContext()}>
-        <SessionView model={model} session={session} isAutosaveOn onToggleAutosave={() => {}} />
+        <SessionView model={model} session={session} isAutosaveOn onToggleAutosave={ignore} />
       </AppContextProvider>
     </StrictMode>,
   );

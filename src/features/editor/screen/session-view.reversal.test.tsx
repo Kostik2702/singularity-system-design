@@ -14,7 +14,6 @@ import { AppContextProvider } from '@/features/app-context';
 import { fakeAppContext } from '@/features/app-context/test-support';
 import { EditorScreen } from './editor-screen';
 
-// FR-85: the schema view says what it undid or redid when the step was the reversal of an edge.
 const probe: { store: EditorStore | null } = { store: null };
 
 vi.mock('@/canvas', async (importOriginal) => {
@@ -126,6 +125,15 @@ function isContractsPath(path: string) {
 
 function reverseButton() {
   return screen.getByTestId('inspector-reverse');
+}
+
+function reverseButtonState() {
+  const button = reverseButton();
+
+  return {
+    busy: button.getAttribute('aria-busy'),
+    disabled: button.getAttribute('aria-disabled'),
+  };
 }
 
 function sheetUp() {
@@ -246,14 +254,17 @@ describe('SessionView: the history stays still while a reversal waits for the co
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(sheetUp()).toBe(true));
 
-    expect(reverseButton().getAttribute('aria-busy')).toBe('true');
-    expect(reverseButton().getAttribute('aria-disabled')).toBe('true');
+    expect(reverseButtonState()).toEqual({ busy: 'true', disabled: 'true' });
     fireEvent.click(reverseButton());
     pressUndo();
     fireEvent.click(screen.getByTestId('btn-undo'));
-    expect(nameOfSchemaA()).toBe('Z');
-    expect(probe.store!.getState().canRedo).toBe(false);
-    expect(status()).toBe('');
+    const { canRedo } = probe.store!.getState();
+
+    expect({ name: nameOfSchemaA(), canRedo, status: status() }).toEqual({
+      name: 'Z',
+      canRedo: false,
+      status: '',
+    });
 
     await act(async () => held.release());
     await waitFor(() => expect(reverseButton().getAttribute('aria-busy')).toBeNull());

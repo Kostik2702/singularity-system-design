@@ -589,49 +589,16 @@
   "src/features/editor/inspector/change-type-confirm.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 6
-    },
-    "local/no-condition-in-spread": {
-      "count": 2
-    },
-    "local/no-inline-handler": {
-      "count": 3
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    }
-  },
-  "src/features/editor/inspector/edge-panel.test.tsx": {
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "src/features/editor/inspector/inspector.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
-    },
-    "local/no-russian-comment": {
-      "count": 1
     }
   },
   "src/features/editor/inspector/other-properties.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 14
-    },
-    "local/no-inline-handler": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    }
-  },
-  "src/features/editor/inspector/overlay-readonly.test.tsx": {
-    "local/no-russian-comment": {
-      "count": 1
-    }
-  },
-  "src/features/editor/inspector/overlay-store.test.tsx": {
-    "local/no-russian-comment": {
-      "count": 1
     }
   },
   "src/features/editor/left-panel/palette.test.tsx": {
@@ -642,72 +609,31 @@
   "src/features/editor/left-panel/schema-list.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 12
-    },
-    "local/no-inline-handler": {
-      "count": 2
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 2
     }
   },
   "src/features/editor/left-panel/schema-list.turn.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 6
-    },
-    "local/no-inline-handler": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "src/features/editor/left-panel/schema-list.window.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
-    "local/no-inline-handler": {
-      "count": 2
-    }
-  },
-  "src/features/editor/screen/add-node.test.ts": {
-    "local/max-condition-parts": {
-      "count": 4
-    },
-    "max-params": {
       "count": 2
     }
   },
   "src/features/editor/screen/close-draft.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 8
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "src/features/editor/screen/column-live.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
       "count": 2
     }
   },
   "src/features/editor/screen/contracts-branch.busy.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 6
-    },
-    "local/max-test-lines": {
-      "count": 1
     }
   },
   "src/features/editor/screen/contracts-branch.drafts.test.tsx": {
@@ -723,34 +649,16 @@
   "src/features/editor/screen/editor-screen.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 16
-    },
-    "local/max-test-expects": {
-      "count": 1
-    },
-    "local/named-argument": {
-      "count": 39
-    },
-    "local/no-inline-handler": {
-      "count": 9
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "src/features/editor/screen/frame-alerts.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 9
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
     }
   },
   "src/features/editor/screen/history-held.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 8
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "src/features/editor/screen/lazy-session-contracts.order.test.ts": {
@@ -761,16 +669,10 @@
   "src/features/editor/screen/lazy-session-contracts.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 14
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "src/features/editor/screen/project-session-foreign.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
       "count": 1
     }
   },
@@ -797,20 +699,11 @@
   "src/features/editor/screen/project-session-linked.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "src/features/editor/screen/project-session-lost.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 5
-    },
-    "local/max-ternary-lines": {
-      "count": 1
     }
   },
   "src/features/editor/screen/project-session-removed.test.ts": {
@@ -821,46 +714,25 @@
   "src/features/editor/screen/project-session-switching.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 17
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "src/features/editor/screen/project-session-turn.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 6
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "src/features/editor/screen/project-session.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 90
-    },
-    "local/max-comment-lines": {
-      "count": 2
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 10
     }
   },
   "src/features/editor/screen/saved-apart-chunk.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "local/no-inline-handler": {
-      "count": 1
     }
   },
   "src/features/editor/screen/saved-apart.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "local/no-inline-handler": {
       "count": 1
     }
   },
@@ -872,144 +744,31 @@
   "src/features/editor/screen/screen-later.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 7
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
     }
   },
   "src/features/editor/screen/screen-turn.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
       "count": 1
     }
   },
   "src/features/editor/screen/session-contracts.linked.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "src/features/editor/screen/session-contracts.registry.test.ts": {
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "src/features/editor/screen/session-contracts.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 39
-    },
-    "complexity": {
-      "count": 1
-    },
-    "local/named-argument": {
-      "count": 4
-    },
-    "local/no-condition-in-spread": {
-      "count": 3
-    },
-    "local/no-russian-comment": {
-      "count": 3
-    },
-    "local/no-ticket-in-comment": {
-      "count": 4
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
-  "src/features/editor/screen/session-view.chunk-failure.test.tsx": {
-    "local/no-inline-handler": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "src/features/editor/screen/session-view.contracts.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
-    },
-    "local/max-ternary-lines": {
-      "count": 1
-    },
-    "local/no-condition-in-spread": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
-  "src/features/editor/screen/session-view.entry-parts.test.tsx": {
-    "local/no-inline-handler": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "src/features/editor/screen/session-view.instant-entry.test.tsx": {
-    "local/no-inline-handler": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "src/features/editor/screen/session-view.render-failure.test.tsx": {
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/no-inline-handler": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "src/features/editor/screen/session-view.reversal.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 22
-    },
-    "local/max-test-expects": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "src/features/editor/screen/session-view.session-chunk.test.tsx": {
-    "local/no-inline-handler": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "src/features/editor/screen/session-view.test.tsx": {
-    "local/no-inline-handler": {
-      "count": 1
     }
   },
   "src/features/editor/screen/use-editor-session.callbacks.test.tsx": {
@@ -1030,39 +789,11 @@
   "src/features/editor/screen/use-session-commands.reverse.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 63
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-test-expects": {
-      "count": 2
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 4
     }
   },
   "src/features/editor/screen/use-session-commands.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    }
-  },
-  "src/features/editor/status-bar/status-bar.test.tsx": {
-    "max-params": {
-      "count": 2
-    }
-  },
-  "src/features/editor/top-bar/top-bar.test.tsx": {
-    "local/max-test-expects": {
-      "count": 1
-    },
-    "local/no-inline-handler": {
-      "count": 6
-    },
-    "local/no-russian-comment": {
-      "count": 1
     }
   },
   "src/features/export/export-contracts.test.ts": {

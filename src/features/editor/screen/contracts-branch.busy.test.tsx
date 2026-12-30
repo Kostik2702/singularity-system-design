@@ -45,36 +45,47 @@ vi.mock('@/features/editor/status-bar', () => ({ StatusBar: () => null }));
 beforeAll(() => initI18n('en'));
 afterEach(cleanup);
 
+/** The branch over `store` with the neighbours it never calls in these cases. */
+function renderBranch(
+  store: ReturnType<typeof createEditorStore>,
+  extra: Pick<ContractsBranchProps, 'isReversalHeld'> = {},
+) {
+  const props = {
+    model: {
+      unsavedWork: { setDraftFlusher: vi.fn() },
+      isBusy: false,
+      leave: vi.fn(),
+      project: { manifest: { name: 'P', schemas: [] } },
+    },
+    session: {
+      store,
+      contracts: {},
+      schemaId: 'sch_1',
+      persistence: { subscribe: () => () => undefined, status: 'saved' },
+    },
+    autosave: true,
+    onToggleAutosave: vi.fn(),
+    selection: { kind: 'edge', edgeId: 'e1' },
+    onSelectionChange: vi.fn(),
+    onExit: vi.fn(),
+    ...extra,
+  } as unknown as ContractsBranchProps;
+
+  render(
+    <AppContextProvider value={fakeAppContext()}>
+      <EditorProvider store={store}>
+        <ContractsBranch {...props} />
+      </EditorProvider>
+    </AppContextProvider>,
+  );
+}
+
 describe('the contracts view while its chunk is loading (SSD-539)', () => {
   it('the frame holds an empty container with aria-busy from the first frame', () => {
     const store = createEditorStore(blankSchema({ id: 'sch_1', name: 'Orders' }));
-    const props = {
-      model: {
-        unsavedWork: { setDraftFlusher: vi.fn() },
-        isBusy: false,
-        leave: vi.fn(),
-        project: { manifest: { name: 'P', schemas: [] } },
-      },
-      session: {
-        store,
-        contracts: {},
-        schemaId: 'sch_1',
-        persistence: { subscribe: () => () => undefined, status: 'saved' },
-      },
-      autosave: true,
-      onToggleAutosave: vi.fn(),
-      selection: { kind: 'edge', edgeId: 'e1' },
-      onSelectionChange: vi.fn(),
-      onExit: vi.fn(),
-    } as unknown as ContractsBranchProps;
 
-    render(
-      <AppContextProvider value={fakeAppContext()}>
-        <EditorProvider store={store}>
-          <ContractsBranch {...props} />
-        </EditorProvider>
-      </AppContextProvider>,
-    );
+    renderBranch(store);
+
     const center = screen.getByTestId('center');
     const pending = screen.getByTestId('contracts-pending');
 
@@ -84,7 +95,6 @@ describe('the contracts view while its chunk is loading (SSD-539)', () => {
   });
 });
 
-/** A store of one edge with one contract, the document held. */
 function storeWithContract() {
   const store = createEditorStore(
     blankSchema({
@@ -127,34 +137,9 @@ describe('the contracts view while a reversal waits for the contracts (SSD-753)'
 
     store.getState().dispatch({ type: 'removeContract', edgeId: 'e1', contractId: 'c1' });
     let held = true;
-    const props = {
-      model: {
-        unsavedWork: { setDraftFlusher: vi.fn() },
-        isBusy: false,
-        leave: vi.fn(),
-        project: { manifest: { name: 'P', schemas: [] } },
-      },
-      session: {
-        store,
-        contracts: {},
-        schemaId: 'sch_1',
-        persistence: { subscribe: () => () => undefined, status: 'saved' },
-      },
-      autosave: true,
-      onToggleAutosave: vi.fn(),
-      selection: { kind: 'edge', edgeId: 'e1' },
-      onSelectionChange: vi.fn(),
-      onExit: vi.fn(),
-      isReversalHeld: () => held,
-    } as unknown as ContractsBranchProps;
 
-    render(
-      <AppContextProvider value={fakeAppContext()}>
-        <EditorProvider store={store}>
-          <ContractsBranch {...props} />
-        </EditorProvider>
-      </AppContextProvider>,
-    );
+    renderBranch(store, { isReversalHeld: () => held });
+
     act(() => {
       probe.keys.undo!();
       probe.bar.onUndo!();

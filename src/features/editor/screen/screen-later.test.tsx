@@ -206,7 +206,7 @@ describe('the palette while a schema is created (SSD-878)', () => {
     );
   });
 
-  // S-32: the new schema can open before any type is chosen (a fast disk)
+  // a fast disk can open the new schema before any type is chosen
   it('the focus the keyboard left on a palette item stays on it in the new schema', async () => {
     const world = await open();
     const write = world.storage.hold('writeText', (path) => path.endsWith('/project.json'));
@@ -333,7 +333,7 @@ describe('the palette while a schema is created (SSD-878)', () => {
 
   it.each([
     [
-      // SSD-924, G-16: the item under the hand is the same one after the creation
+      // the item under the hand is the same one after the creation
       'clicked with the mouse keeps the focus',
       async (world: Awaited<ReturnType<typeof open>>) => {
         await world.user.click(paletteItem('queue'));
@@ -390,51 +390,54 @@ function nodesAre(count: string) {
   expect(nodes()?.match(/\d+/)?.[0]).toBe(count);
 }
 
+/** Leaves the work `what` of the program held at its write; "does nothing" holds none. */
+async function startWork(world: Awaited<ReturnType<typeof open>>, what: string) {
+  if (what === 'deletes another one') {
+    await world.user.click(screen.getByTestId('create-schema'));
+    await world.user.keyboard('{Enter}');
+    await waitFor(() => expect(activeRow()).toContain('Diagram 2'));
+  }
+
+  const { storage, user } = world;
+  let write: ReturnType<typeof storage.hold> | null = null;
+
+  if (what === 'deletes another one') {
+    write = storage.hold('writeText', (path) => path.endsWith('/project.json'));
+  }
+
+  if (what === 'creates a schema') {
+    write = await creating(world);
+  }
+
+  if (what === 'deletes another one') {
+    const row = screen
+      .getByRole('button', { name: /Alpha$/ })
+      .closest<HTMLElement>('[data-testid="schema-item"]')!;
+
+    await user.click(within(row).getByRole('button', { name: 'Delete diagram' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+    await act(() => write!.reached);
+  }
+
+  if (what === 'renames by a key') {
+    write = storage.hold('writeText', (path) => path.endsWith('/project.json'));
+    const row = screen.getAllByTestId('schema-item')[0]!;
+
+    await user.click(within(row).getByRole('button', { name: 'Rename' }));
+    await user.clear(screen.getByRole('textbox'));
+    await user.type(screen.getByRole('textbox'), 'Bills{Enter}');
+    await act(() => write!.reached);
+  }
+
+  return write;
+}
+
 describe('what the sheet promises to a type of the palette (SSD-947)', () => {
   it.each(['creates a schema', 'deletes another one', 'renames by a key', 'does nothing'])(
     'the program %s: "copy" only if the drop will be taken',
     async (what) => {
       const world = await open();
-
-      if (what === 'deletes another one') {
-        await world.user.click(screen.getByTestId('create-schema'));
-        await world.user.keyboard('{Enter}');
-        await waitFor(() => expect(activeRow()).toContain('Diagram 2'));
-      }
-
-      const { storage, user } = world;
-      let write: ReturnType<typeof storage.hold> | null = null;
-
-      if (what === 'deletes another one') {
-        write = storage.hold('writeText', (path) => path.endsWith('/project.json'));
-      }
-
-      if (what === 'creates a schema') {
-        write = await creating(world);
-      }
-
-      if (what === 'deletes another one') {
-        const row = screen
-          .getByRole('button', { name: /Alpha$/ })
-          .closest<HTMLElement>('[data-testid="schema-item"]')!;
-
-        await user.click(within(row).getByRole('button', { name: 'Delete diagram' }));
-        await user.click(
-          within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }),
-        );
-        await act(() => write!.reached);
-      }
-
-      if (what === 'renames by a key') {
-        write = storage.hold('writeText', (path) => path.endsWith('/project.json'));
-        const row = screen.getAllByTestId('schema-item')[0]!;
-
-        await user.click(within(row).getByRole('button', { name: 'Rename' }));
-        await user.clear(screen.getByRole('textbox'));
-        await user.type(screen.getByRole('textbox'), 'Bills{Enter}');
-        await act(() => write!.reached);
-      }
-
+      const write = await startWork(world, what);
       const takes = what === 'creates a schema';
 
       expect(drag('dragover', screen.getByTestId('canvas'))).toEqual(

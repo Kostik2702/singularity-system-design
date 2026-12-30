@@ -10,7 +10,9 @@ import { blankSchema } from '@/model/fixtures';
 import { shortcutFor } from '@/features/editor/screen/shortcuts';
 import { Inspector } from './inspector';
 
-// Radix Select вызывает эти API, jsdom их не знает.
+function ignore() {}
+
+// jsdom has none of these, and the Radix Select calls them
 beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn();
   Element.prototype.hasPointerCapture = vi.fn(() => false);
@@ -58,9 +60,9 @@ function Harness({ store, id }: { store: EditorStore; id: string }) {
       schema={state.schema}
       selection={{ nodes: [id], edges: [] }}
       onUpdateNode={(nodeId, patch) => state.dispatch({ type: 'updateNode', id: nodeId, patch })}
-      onUpdateEdge={() => {}}
-      onDelete={() => {}}
-      onSelect={() => {}}
+      onUpdateEdge={ignore}
+      onDelete={ignore}
+      onSelect={ignore}
     />
   );
 }
@@ -209,6 +211,11 @@ describe('Inspector: смена типа без вопроса', () => {
   });
 });
 
+/** A count of zero leaves no key in the file. */
+function contractCountOf(count: number) {
+  return count > 0 ? { contractCount: count } : {};
+}
+
 /** Node `s` with `n` edges to a client (contracts `counts[i]`) and, when `queueCounts` is set, edges to a queue. */
 function withContracts(counts: number[], queueCounts: number[] = []): SchemaFile {
   return blankSchema({
@@ -223,14 +230,14 @@ function withContracts(counts: number[], queueCounts: number[] = []): SchemaFile
         type: 'http',
         from: { node: 'a' },
         to: { node: 's' },
-        ...(count > 0 ? { contractCount: count } : {}),
+        ...contractCountOf(count),
       })),
       ...queueCounts.map((queueCount, i) => ({
         id: `q${i}`,
         type: 'async',
         from: { node: 's' },
         to: { node: 'q' },
-        ...(queueCount > 0 ? { contractCount: queueCount } : {}),
+        ...contractCountOf(queueCount),
       })),
     ],
   });

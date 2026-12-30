@@ -58,13 +58,58 @@ interface Options {
     ContractsFile | string | null | ((ids: { alpha: string; beta: string }) => ContractsFile);
   /** The owner of the contracts file (an id the project does not know) — a leftover. */
   second?: boolean;
-  /** `project.json` lists Beta with the file of the contracts of Alpha: the path of C is taken (С-20). */
+  /** `project.json` lists Beta with the file of the contracts of Alpha, so the path is already taken. */
   conflict?: boolean;
 }
 
 /** The index of an edge: a count of 0 is no key. */
 function counted(count: number | undefined) {
   return count === undefined || count === 0 ? {} : { contractCount: count };
+}
+
+interface BetaListing {
+  storage: ScriptedStorage;
+  project: Project;
+  betaId: string;
+}
+
+async function listBetaOnFileOfAlpha({ storage, project, betaId }: BetaListing): Promise<Project> {
+  const entries = project.manifest.schemas.map((entry) =>
+    entry.id === betaId
+      ? { ...entry, file: contractsFileOf(project.manifest.schemas[0]!.file) }
+      : entry,
+  );
+  const listed = { ...project, manifest: { ...project.manifest, schemas: entries } };
+
+  await storage.writeText(
+    storage.join(listed.dir, 'project.json'),
+    JSON.stringify(listed.manifest),
+  );
+
+  return listed;
+}
+
+interface GivenContracts {
+  storage: ScriptedStorage;
+  contractsPath: string;
+  given: Options['contracts'];
+  alphaId: string;
+  betaId: string;
+}
+
+/** Without a given file the contracts of Alpha are written; `null` writes none. */
+async function writeGivenContracts(planted: GivenContracts) {
+  const { storage, contractsPath, alphaId, betaId } = planted;
+  const given = planted.given === undefined ? docOf(alphaId) : planted.given;
+  const contractsFile =
+    typeof given === 'function' ? given({ alpha: alphaId, beta: betaId }) : given;
+
+  if (contractsFile !== null) {
+    await storage.writeText(
+      contractsPath,
+      typeof contractsFile === 'string' ? contractsFile : serializeContracts(contractsFile),
+    );
+  }
 }
 
 async function createWorld(options: Options = {}) {
@@ -108,33 +153,15 @@ async function createWorld(options: Options = {}) {
   project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now }));
 
   if (conflict) {
-    const entries = project.manifest.schemas.map((entry) =>
-      entry.id === betaId
-        ? { ...entry, file: contractsFileOf(project.manifest.schemas[0]!.file) }
-        : entry,
-    );
-
-    project = { ...project, manifest: { ...project.manifest, schemas: entries } };
-    await storage.writeText(
-      storage.join(project.dir, 'project.json'),
-      JSON.stringify(project.manifest),
-    );
+    project = await listBetaOnFileOfAlpha({ storage, project, betaId });
   }
 
   const contractsPath = storage.join(
     project.dir,
     contractsFileOf(project.manifest.schemas[0]!.file),
   );
-  const given = options.contracts === undefined ? docOf(alphaId) : options.contracts;
-  const contractsFile =
-    typeof given === 'function' ? given({ alpha: alphaId, beta: betaId }) : given;
 
-  if (contractsFile !== null) {
-    await storage.writeText(
-      contractsPath,
-      typeof contractsFile === 'string' ? contractsFile : serializeContracts(contractsFile),
-    );
-  }
+  await writeGivenContracts({ storage, contractsPath, given: options.contracts, alphaId, betaId });
 
   const onLeave = vi.fn();
   const session = createProjectSession({
@@ -736,7 +763,7 @@ describe('startOver', () => {
     expect(JSON.parse(await world.onDisk())).toMatchObject({ schemaId: world.alphaId, edges: {} });
     // went through the queue of the project: its value is the one the screen shows
     expect(world.session.getSnapshot().project.manifest.schemas[0]!.updatedAt).not.toBe(stamped);
-    // the dialog did not name the copy: the frame tells its path once, the one that was written (С-21)
+    // the dialog did not name the copy, so the frame tells the path that was written, once
     expect(world.session.getSnapshot().notice).toEqual({
       kind: 'contractsStartedOver',
       path: started!.copy,
@@ -1085,7 +1112,7 @@ describe('the first write of the contracts (С-21)', () => {
     });
     await persistence.save();
     expect(persistence.lastError).toBeInstanceOf(ProjectOpError);
-    // the writer reads this mark: the bytes of C are on disk (linked step, С-27)
+    // the writer reads this mark: the contracts file of a linked step is already on disk
     expect(persistence.lastError).toMatchObject({ hasWrittenContracts: true });
     expect(JSON.parse(await world.onDisk()).edges).toHaveProperty('e1');
     await persistence.save();
@@ -1737,10 +1764,13 @@ describe('after a repeat that was refused (SSD-864)', () => {
       ['schema_mismatch', 'of another live schema'],
       ['newer_version', 'of a newer version'],
     ])('%s: the next write does not overwrite a file %s put at the path', async (code) => {
-      const world = await createWorld({
-        second: true,
-        ...(operation === 'a write' ? {} : { contracts: 'x' }),
-      });
+      const options: Options = { second: true };
+
+      if (operation === '"Start over"') {
+        options.contracts = 'x';
+      }
+
+      const world = await createWorld(options);
       const { contracts, persistence } = world.open();
 
       await contracts.enter();
@@ -1921,6 +1951,10 @@ describe('startOver: a refused read is told, a refused write is left to the pane
   });
 });
 
+interface BringOptions {
+  isRecordBack?: boolean;
+}
+
 describe('the save of a removed schema with nothing edited only adds what the disk lacks (SSD-835, G-53)', () => {
   /** Alpha is taken out of the project, record and files; the window learns of it. */
   async function lost(loaded: boolean) {
@@ -1962,12 +1996,15 @@ describe('the save of a removed schema with nothing edited only adds what the di
       expect(status()).toBe('error');
     };
 
-    const bring = async (files: ('sheet' | 'contracts')[], record = false) => {
+    const bring = async (
+      files: ('sheet' | 'contracts')[],
+      { isRecordBack = false }: BringOptions = {},
+    ) => {
       for (const file of files) {
         await disk.writeText(path[file], other[file]);
       }
 
-      if (record) {
+      if (isRecordBack) {
         await disk.writeText(path.manifest, manifest);
       }
     };
@@ -1987,7 +2024,7 @@ describe('the save of a removed schema with nothing edited only adds what the di
       const stage = await lost(loaded);
 
       await stage.refused();
-      await stage.bring(['sheet', 'contracts'], true);
+      await stage.bring(['sheet', 'contracts'], { isRecordBack: true });
       const record = await stage.read('manifest');
 
       await stage.press();
@@ -2056,11 +2093,11 @@ describe('the save of a removed schema with nothing edited only adds what the di
     const stage = await lost(true);
 
     await stage.refused();
-    await stage.bring(['sheet', 'contracts'], true);
+    await stage.bring(['sheet', 'contracts'], { isRecordBack: true });
     moveNode(stage.world);
     await stage.press();
     expect(await stage.read('sheet')).not.toContain('"Returned"');
-    // the contracts of the window replace those that came back, after a copy (FR-3 of SSD-798)
+    // the contracts of the window replace those that came back, after a copy of those is taken
     expect(await stage.read('contracts')).not.toContain('/returned');
     expect(
       (await stage.disk.list(`${stage.world.session.getSnapshot().project.dir}/schemas`)).length,
@@ -2071,7 +2108,7 @@ describe('the save of a removed schema with nothing edited only adds what the di
     const stage = await lost(true);
 
     await stage.refused();
-    await stage.bring(['sheet', 'contracts'], true);
+    await stage.bring(['sheet', 'contracts'], { isRecordBack: true });
     const store = stage.world.open().store;
 
     moveNode(stage.world);
@@ -2119,7 +2156,7 @@ describe('the save of a removed schema with nothing edited only adds what the di
       const stage = await lost(true);
 
       await stage.disk.writeText(stage.path.sheet, DAMAGED);
-      await stage.bring(['contracts'], how === 'entry');
+      await stage.bring(['contracts'], { isRecordBack: how === 'entry' });
 
       if (how === 'no project.json') {
         await stage.disk.remove(stage.path.manifest);
@@ -2140,7 +2177,7 @@ describe('the save of a removed schema with nothing edited only adds what the di
     const stage = await lost(true);
 
     await stage.disk.writeText(stage.path.sheet, DAMAGED);
-    await stage.bring(['contracts'], true);
+    await stage.bring(['contracts'], { isRecordBack: true });
     guard(stage);
     await stage.refused();
     await stage.press();
@@ -2342,7 +2379,7 @@ describe('whose the copied file was (SSD-968)', () => {
       expect(world.session.getSnapshot().notice).toEqual({
         kind: 'contractsAside',
         path: copy,
-        ...(other !== undefined && { other }),
+        other,
       });
     },
   );
@@ -2371,10 +2408,19 @@ describe('whose the copied file was (SSD-968)', () => {
   });
 
   it.each([
-    ['not found, a file of another schema appeared', null, 'beta', 'contractsStartedOver'],
-    ['not found, a file of nobody appeared', null, 'gone', 'contractsAside'],
-    ['corrupt, a file of nobody', 'not json', null, 'contractsStartedOver'],
-  ] as const)('"Start over" on %s', async (_, contractsFile, appears, kind) => {
+    [
+      'not found, a file of another schema appeared',
+      { contractsFile: null, appears: 'beta', kind: 'contractsStartedOver' },
+    ],
+    [
+      'not found, a file of nobody appeared',
+      { contractsFile: null, appears: 'gone', kind: 'contractsAside' },
+    ],
+    [
+      'corrupt, a file of nobody',
+      { contractsFile: 'not json', appears: null, kind: 'contractsStartedOver' },
+    ],
+  ] as const)('"Start over" on %s', async (_, { contractsFile, appears, kind }) => {
     const world = await createWorld({ second: true, contracts: contractsFile });
     const { contracts } = world.open();
 
@@ -2392,7 +2438,7 @@ describe('whose the copied file was (SSD-968)', () => {
     expect(world.session.getSnapshot().notice).toEqual({
       kind,
       path: started!.copy,
-      ...(appears === 'beta' && { other: beta }),
+      other: appears === 'beta' ? beta : undefined,
     });
   });
 

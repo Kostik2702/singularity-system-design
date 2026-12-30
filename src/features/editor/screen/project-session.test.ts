@@ -62,7 +62,6 @@ async function setup({ autosave = false, schemas = ['Alpha', 'Beta'], started = 
     await settleAll();
   }
 
-  /** The project as the disk holds it: the manifest and the schema files it lists. */
   const onDisk = async () => {
     const opened = await openProject(storage, project.dir);
 
@@ -85,7 +84,6 @@ async function setup({ autosave = false, schemas = ['Alpha', 'Beta'], started = 
     return files;
   };
 
-  /** The ids of the nodes in the schema file as the disk holds it. */
   const nodesOnDisk = async (id: string) => {
     const opened = await openProject(storage, project.dir);
 
@@ -370,8 +368,8 @@ describe('the exclusive operation', () => {
   });
 });
 
-// SSD-382: a name field that loses focus starts create / rename; the click that made it lose focus (the
-// way out of the project, another schema) comes while that write runs and must not be lost.
+// A name field that loses focus starts a write; the click that took the focus (the way out, another schema) comes while
+// it runs and must not be lost.
 describe('a way out asked while a name is being written', () => {
   const names = (session: ProjectSession) =>
     state(session).project.manifest.schemas.map((entry) => entry.name);
@@ -673,8 +671,8 @@ describe('a way out asked while a name is being written', () => {
   });
 });
 
-// SSD-382 (return): the name field loses focus to a PRESS; the write must not end before the release, or the
-// screen is rebuilt under the pointer and the browser sends no `click`.
+// The write must not end before the release of the press, or the screen is rebuilt under the pointer and the browser
+// sends no `click`.
 describe('a write started by a pressed pointer', () => {
   const press = () => document.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
   const lift = () => document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
@@ -1539,7 +1537,7 @@ describe('unsavedWork', () => {
     const file = holdSchemaFile(storage);
 
     manifest.release();
-    await file.reached; // the creation is done, the edited session stays (SSD-876), its write is on the disk
+    await file.reached; // the creation is done, the edited session stays, its write is on the disk
     await settleAll();
     expect(opened(session)).toBe(replaced);
     expect(close.settled()).toBe(false);
@@ -1566,7 +1564,7 @@ describe('unsavedWork', () => {
     read.release();
     await file.reached;
     await settleAll();
-    expect(opened(session)).toBe(replaced); // it is replaced only after that write (SSD-946)
+    expect(opened(session)).toBe(replaced); // it is replaced only after that write
     expect(close.settled()).toBe(false);
 
     file.release();
@@ -1655,8 +1653,8 @@ describe('unsavedWork', () => {
   });
 });
 
-// SSD-205: once the way out is decided the document takes no more commands (a late bend drag, a key, undo),
-// or it would part from the disk while the screen is still mounted.
+// A late bend drag, a key or an undo after the way out is decided would part the document from the disk while the
+// screen is still mounted.
 describe('the freeze after the way out is decided', () => {
   const nameOf = (session: ProjectSession) => opened(session).store.getState().schema.name;
   const addNode = (session: ProjectSession, id: string) =>
@@ -1697,7 +1695,7 @@ describe('the freeze after the way out is decided', () => {
     expect(store.getState().canRedo).toBe(true);
   });
 
-  // SSD-326: the window did not close after all; the screen lives on and takes edits again.
+  // The window did not close after all: the screen lives on and takes edits again.
   it('unfreeze: edits, undo and redo change the document again, and the dirty flag follows', async () => {
     const { session } = await setup();
     const store = opened(session).store;
@@ -1808,8 +1806,7 @@ describe('the freeze after the way out is decided', () => {
   });
 });
 
-// SSD-351: one rule for every way off a schema (the way out, a switch, a new schema): changes that would
-// be lost are asked about, with the same three answers as when the window closes.
+// One rule for every way off a schema: the way out, a switch, a new schema.
 describe('the question before the open schema is left', () => {
   const writes = (storage: ScriptedStorage) =>
     storage.log.filter((call) => call.op === 'writeText').length;
@@ -2045,7 +2042,8 @@ describe('the question before the open schema is left', () => {
       const { session, ids, storage, requestClose } = context;
 
       edit(session, 'Edited');
-      storage.failOn('writeText', { match: () => true, times: 2 }); // the write of the autosave and the retry of the leave
+      // the write of the autosave and the retry of the leave
+      storage.failOn('writeText', { match: () => true, times: 2 });
       ways[way].start(session, ids);
       await settleAll();
       expect(state(session).leaveQuestion).not.toBeNull();
@@ -2069,7 +2067,8 @@ describe('the question before the open schema is left', () => {
     const { session, storage, onLeave } = await setup({ autosave: true });
 
     edit(session, 'Edited');
-    storage.failOn('writeText', { match: () => true, times: 2 }); // the write of the autosave and the retry of the leave
+    // the write of the autosave and the retry of the leave
+    storage.failOn('writeText', { match: () => true, times: 2 });
     session.leave();
     await settleAll();
     expect(state(session).leaveQuestion?.error).toBeInstanceOf(Error);
@@ -2293,7 +2292,7 @@ describe('a way out and a save under way (SSD-801)', () => {
         type: 'addNode',
         args: { id, type: 'cache', name: id, position: { x: 0, y: 0 } },
       });
-  /** An edit and a save held at the schema file; `half` stands for the flag the writer raises (С-27). */
+  /** `half` stands for the flag the writer raises when only one of the two files of a linked step is written. */
   const holdSave = (storage: ScriptedStorage, session: ProjectSession) => {
     const held = holdSchemaFile(storage);
 
@@ -2881,7 +2880,7 @@ describe('the first schema is held by a name field or a question (SSD-870)', () 
     release();
     await settleAll();
     expect(state(session).session).toBeNull();
-    // the one read of the failed open: it asks whose the folder is (SSD-799)
+    // the one read of the failed open asks whose the folder is
     const reads = storage.log.filter((call) => call.op === 'readText');
 
     expect(reads.map((call) => call.path)).toEqual([expect.stringMatching(/\/project\.json$/)]);
@@ -2942,7 +2941,6 @@ describe('the first schema is held by a name field or a question (SSD-870)', () 
   });
 });
 
-// SSD-903: the notice "unsaved" lives only while the open schema has unsaved changes.
 describe('the unsaved notice once nothing is unsaved', () => {
   /** An edit, the way out with "save", and the write refused: the notice is shown. */
   async function refused(open: 0 | 1 = 0) {

@@ -112,6 +112,22 @@ interface Options {
   schemas?: number;
 }
 
+/** A schema without contracts has no count on its edge either. */
+function contractCountOf(contracts: Options['contracts']) {
+  return contracts === null ? {} : { contractCount: 1 };
+}
+
+function defaultContracts(schemaId: string) {
+  return {
+    formatVersion: 1,
+    schemaId,
+    edges: {
+      e1: [http('c1')],
+      e6: [{ id: 'w1', form: 'websocket', message: { name: 'ping', direction: 'forward' } }],
+    },
+  } as ContractsFile;
+}
+
 /** A, B, Q (a queue), C; e1 http A→B with one contract, e2 and e3 async A→Q and Q→C, e4 http B→C, e5 http A→C. */
 async function open({ autosave = false, contracts, schemas = 1 }: Options = {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
@@ -142,7 +158,7 @@ async function open({ autosave = false, contracts, schemas = 1 }: Options = {}) 
         type: 'http',
         from: { node: 'a' },
         to: { node: 'b' },
-        ...(contracts === null ? {} : { contractCount: 1 }),
+        ...contractCountOf(contracts),
       },
       { id: 'e2', type: 'async', from: { node: 'a' }, to: { node: 'q' } },
       { id: 'e3', type: 'async', from: { node: 'q' }, to: { node: 'c' } },
@@ -163,17 +179,7 @@ async function open({ autosave = false, contracts, schemas = 1 }: Options = {}) 
     project.dir,
     contractsFileOf(project.manifest.schemas[0]!.file),
   );
-  const given: ContractsFile | string | null =
-    contracts === undefined
-      ? ({
-          formatVersion: 1,
-          schemaId: alphaId,
-          edges: {
-            e1: [http('c1')],
-            e6: [{ id: 'w1', form: 'websocket', message: { name: 'ping', direction: 'forward' } }],
-          },
-        } as ContractsFile)
-      : contracts;
+  const given = contracts === undefined ? defaultContracts(alphaId) : contracts;
 
   if (given !== null) {
     await storage.writeText(
@@ -237,7 +243,16 @@ async function enterContracts(id = 'e1') {
   await waitFor(() => expect(sheet()).toBeNull());
 }
 
-function editTitle(store: EditorStore, value = 'edited', edgeId = 'e1', contractId = 'c1') {
+interface TitleEdit {
+  value?: string;
+  edgeId?: string;
+  contractId?: string;
+}
+
+function editTitle(
+  store: EditorStore,
+  { value = 'edited', edgeId = 'e1', contractId = 'c1' }: TitleEdit = {},
+) {
   return store.getState().dispatch({
     type: 'setContractValue',
     edgeId,
@@ -599,7 +614,7 @@ describe('SessionView: leaving with unsaved contracts (criterion 4)', () => {
       ).toContain('Beta'),
     );
     expect(world.contractsCalls('writeText')).toEqual([]);
-    // the other schema starts from the schema view (FR-09)
+    // the other schema starts from the schema view
     expect(inContracts()).toBeNull();
     expect(sheet()).not.toBeNull();
   });
@@ -672,7 +687,7 @@ describe('SessionView: alerts of the frame (criterion 5)', () => {
     fireEvent.click(within(note.closest('[role="status"]') as HTMLElement).getByRole('button'));
     expect(screen.queryByText(/Another file was in place of the contracts file/)).toBeNull();
     // a second write of the same session does not say it again
-    act(() => editTitle(world.store(), 'again', 'e4', 'n1'));
+    act(() => editTitle(world.store(), { value: 'again', edgeId: 'e4', contractId: 'n1' }));
     fireEvent.click(screen.getByTestId('btn-save'));
     await waitFor(() => expect(world.store().getState().hasUnsavedContracts).toBe(false));
     expect(screen.queryByText(/Another file was in place of the contracts file/)).toBeNull();

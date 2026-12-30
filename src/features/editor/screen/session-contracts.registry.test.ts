@@ -1,8 +1,8 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 
 beforeEach(() => {
-  // The setup file of vitest registers the contract commands in the module graph of the test file; a fresh
-  // graph starts as the first load of the app does: without them (NFR-07).
+  // The vitest setup file registers the contract commands in the module graph of the test file; a fresh graph starts as
+  // the first load of the app does, without them.
   vi.resetModules();
 });
 

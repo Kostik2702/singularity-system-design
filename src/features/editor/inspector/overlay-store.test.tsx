@@ -73,7 +73,7 @@ describe('Inspector: общий наблюдатель за окном', () => {
     renderInspector();
     const name = screen.getByTestId('inspector-name');
 
-    // Мутации монтирования доходят до наблюдателя микрозадачей: даём им отработать до шпиона.
+    // Mutations of the mount reach the observer as microtasks: let them run before the spy is set.
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });

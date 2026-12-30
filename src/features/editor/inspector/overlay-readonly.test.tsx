@@ -157,7 +157,7 @@ describe('Inspector: поля под модальным окном', () => {
 
     openDialog();
     await waitFor(() => expect(document.activeElement).not.toBe(name));
-    // черновик сброшен: поле показывает значение модели (схема в тесте статична)
+    // the draft is dropped, and the field shows the value of the model: the schema of this test never changes
     expect(name.value).toBe('Chat Server');
     expect(onUpdateNode.mock.calls.length).toBe(calls);
   });

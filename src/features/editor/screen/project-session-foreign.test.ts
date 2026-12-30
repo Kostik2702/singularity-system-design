@@ -1,4 +1,4 @@
-// SSD-799, G-19: half of a reversal does not lock the user in a window whose folder holds another project.
+// The folder holds another project: half of a reversal must not lock the user in the window.
 import { describe, expect, it, vi } from 'vitest';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createProject, createSchema } from '@/storage/projects';

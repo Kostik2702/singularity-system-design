@@ -36,7 +36,6 @@ import { noticeText } from './errors';
 import { createProjectSession } from './project-session';
 import { useSessionCommands } from './use-session-commands';
 
-// SSD-732: the button "Reverse" of the inspector and its handler, state by state (3.5, "Разворот связи").
 const probe: { store: EditorStore | null } = { store: null };
 
 vi.mock('@/canvas', async (importOriginal) => {
@@ -100,7 +99,7 @@ function isContractsPath(path: string) {
 
 type Edges = Record<string, ContractsFile['edges'][string]>;
 
-/** e1 a -> b with a contract (index 1), e2 a -> b with no contracts, e3 a -> a (a loop), e4 b -> a of the same type as e1. */
+/** e1 a -> b with a contract, e2 a -> b with no contracts, e3 a loop on a, e4 b -> a of the same type as e1. */
 const EDGES: SchemaEdge[] = [
   { id: 'e1', type: 'http', from: { node: 'a' }, to: { node: 'b' }, contractCount: 1 },
   { id: 'e2', type: 'async', from: { node: 'a' }, to: { node: 'b' } },
@@ -273,7 +272,7 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
     expect(openedSession.reads()).toBe(1);
     expect(ends(store, 'e1')).toBe('b>a');
     expect(responseOf(store)).toEqual({ to: 'A' });
-    // a step of the contracts is in the history: the document is not released (FR-134)
+    // a step of the contracts in the history keeps the document from being released
     expect(store.getState().contracts.kind).toBe('ready');
     expect(report).not.toHaveBeenCalled();
   });
@@ -644,6 +643,16 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
   const pick = (id: string) => fireEvent.click(screen.getByTestId(`pick-${id}`));
   const text = (testId: string) => screen.getByTestId(testId).textContent;
   const button = () => screen.getByTestId('inspector-reverse');
+  const buttonState = () => ({
+    busy: button().getAttribute('aria-busy'),
+    disabled: button().getAttribute('aria-disabled'),
+    isNativeDisabled: button().hasAttribute('disabled'),
+  });
+  const readInspector = () => ({
+    from: text('inspector-from'),
+    to: text('inspector-to'),
+    entry: screen.getByTestId('contracts-entry').getAttribute('aria-label'),
+  });
   // The ends are swapped a moment before the screen is free again: till then a click or an undo does nothing.
   const idle = () => waitFor(() => expect(button().getAttribute('aria-busy')).toBeNull());
 
@@ -652,31 +661,47 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
     const held = world.storage.hold('readText', isContractsPath);
 
     pick('e1');
-    expect(text('inspector-from')).toBe('A');
-    expect(text('inspector-to')).toBe('B');
-    expect(screen.getByTestId('contracts-entry').getAttribute('aria-label')).toBe('Contracts (1)');
-    expect(button().textContent).toBe('⇄ Reverse');
-    expect(button().getAttribute('aria-busy')).toBeNull();
+    const busy = button().getAttribute('aria-busy');
+
+    expect({ ...readInspector(), button: button().textContent, busy }).toEqual({
+      from: 'A',
+      to: 'B',
+      entry: 'Contracts (1)',
+      button: '⇄ Reverse',
+      busy: null,
+    });
 
     fireEvent.click(button());
     await held.reached;
     await waitFor(() => expect(button().getAttribute('aria-busy')).toBe('true'));
-    expect(button().getAttribute('aria-disabled')).toBe('true');
-    expect(button().hasAttribute('disabled')).toBe(false);
-    expect(button().textContent).toBe('⇄ Reverse');
+    expect({ ...buttonState(), text: button().textContent }).toEqual({
+      busy: 'true',
+      disabled: 'true',
+      isNativeDisabled: false,
+      text: '⇄ Reverse',
+    });
     fireEvent.click(button());
     expect(text('inspector-from')).toBe('A');
 
     held.release();
     await waitFor(() => expect(text('inspector-from')).toBe('B'));
-    expect(text('inspector-to')).toBe('A');
     await idle();
-    expect(button().getAttribute('aria-disabled')).toBeNull();
-    expect(screen.getByTestId('contracts-entry').getAttribute('aria-label')).toBe('Contracts (1)');
-    expect(probe.store!.getState().selection).toEqual({ nodes: [], edges: ['e1'] });
-    expect(screen.queryByRole('alert')).toBeNull();
     // one click took one step: the ready document is reversed once
-    expect(probe.store!.getState().undoScope).toEqual({ kind: 'reversal', edges: ['e1'] });
+    expect({
+      ...readInspector(),
+      disabled: button().getAttribute('aria-disabled'),
+      selection: probe.store!.getState().selection,
+      alert: screen.queryByRole('alert'),
+      undoScope: probe.store!.getState().undoScope,
+    }).toEqual({
+      from: 'B',
+      to: 'A',
+      entry: 'Contracts (1)',
+      disabled: null,
+      selection: { nodes: [], edges: ['e1'] },
+      alert: null,
+      undoScope: { kind: 'reversal', edges: ['e1'] },
+    });
   });
 
   it('ready: the second click reverses back at once, with no waiting', async () => {
@@ -785,7 +810,6 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
     expect(bar.textContent).toContain('HTTP');
   });
 
-  // SSD-745: while a reversal waits for the contracts, the whole screen is busy with it
   describe('a reversal that waits for the contracts', () => {
     const status = () => screen.getByTestId('frame-status').textContent;
     const ctrlZ = () => fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true });
@@ -805,13 +829,12 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
       await held.reached;
       pick('e2');
       expect(text('inspector-from')).toBe('A');
-      expect(button().getAttribute('aria-busy')).toBe('true');
-      expect(button().getAttribute('aria-disabled')).toBe('true');
-      expect(button().hasAttribute('disabled')).toBe(false);
+      expect(buttonState()).toEqual({ busy: 'true', disabled: 'true', isNativeDisabled: false });
       fireEvent.click(button());
-      expect(text('inspector-from')).toBe('A');
-      expect(ends(probe.store!, 'e2')).toBe('a>b');
-      expect(probe.store!.getState().canUndo).toBe(false);
+      const { canUndo } = probe.store!.getState();
+      const clicked = { from: text('inspector-from'), e2: ends(probe.store!, 'e2'), canUndo };
+
+      expect(clicked).toEqual({ from: 'A', e2: 'a>b', canUndo: false });
 
       held.release();
       await waitFor(() => expect(ends(probe.store!, 'e1')).toBe('b>a'));
@@ -909,7 +932,6 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
   });
 });
 
-// SSD-744 (tester): blocked codes the coder did not cover, and the bars word for word from the Russian locale.
 describe('SSD-744 acc: the refusals of the reversal', () => {
   it.each([
     ['conflict', { code: 'conflict', path: '/p/other.contracts.json', ownerId: 's2' }],

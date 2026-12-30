@@ -13,7 +13,6 @@ import { AppContextProvider } from '@/features/app-context';
 import { fakeAppContext } from '@/features/app-context/test-support';
 import { EditorScreen } from './editor-screen';
 
-// SSD-770: the wait of a reversal reaches the undo and redo buttons of both views.
 const probe: { store: EditorStore | null; hold: ((next: boolean) => void) | null } = {
   store: null,
   hold: null,

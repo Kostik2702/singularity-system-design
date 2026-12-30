@@ -30,6 +30,31 @@ function addedAt(command: ReturnType<typeof addNodeCommand>) {
 }
 
 // The grid step is 12, the node is 184 x 64, the note 184 x 88.
+interface Corner {
+  x: number;
+  y: number;
+}
+
+interface StampCheck {
+  height: number;
+  stamp: SheetRect;
+}
+
+function isOnStamp(corner: Corner, { height, stamp }: StampCheck) {
+  const isAcross = corner.x < stamp.right && corner.x + NODE_WIDTH > stamp.left;
+  const isDown = corner.y < stamp.bottom && corner.y + height > stamp.top;
+
+  return isAcross && isDown;
+}
+
+function areOverlapping(left: Corner, right: Corner) {
+  const isAcross = left.x < right.x + NODE_WIDTH && left.x + NODE_WIDTH > right.x;
+  const isDown =
+    left.y < right.y + nodeHeight('service') && left.y + nodeHeight('service') > right.y;
+
+  return isAcross && isDown;
+}
+
 describe('addNodeCommand', () => {
   const center = { x: 500, y: 500 };
 
@@ -169,12 +194,9 @@ describe('addNodeCommand', () => {
       return { view, stamp, mid, cornerAt };
     };
 
-    const enter = (
-      times: number,
-      env: ReturnType<typeof setup>,
-      typeKey = 'service',
-      schema = emptySchema(),
-    ) => {
+    const enter = (times: number, env: ReturnType<typeof setup>) => {
+      const typeKey = 'service';
+      const schema = emptySchema();
       const corners: { x: number; y: number }[] = [];
 
       for (let i = 0; i < times; i++) {
@@ -209,11 +231,7 @@ describe('addNodeCommand', () => {
           expect(corner.y).toBeGreaterThanOrEqual(env.view.top);
           expect(corner.x + NODE_WIDTH).toBeLessThanOrEqual(env.view.right);
           expect(corner.y + height).toBeLessThanOrEqual(env.view.bottom);
-          const onStamp =
-            corner.x < env.stamp.right &&
-            corner.x + NODE_WIDTH > env.stamp.left &&
-            corner.y < env.stamp.bottom &&
-            corner.y + height > env.stamp.top;
+          const onStamp = isOnStamp(corner, { height, stamp: env.stamp });
 
           expect(onStamp).toBe(false);
         }
@@ -256,12 +274,6 @@ describe('addNodeCommand', () => {
       },
     );
 
-    const overlap = (left: { x: number; y: number }, right: { x: number; y: number }) =>
-      left.x < right.x + NODE_WIDTH &&
-      left.x + NODE_WIDTH > right.x &&
-      left.y < right.y + nodeHeight('service') &&
-      left.y + nodeHeight('service') > right.y;
-
     it('at 200 % (a small view) six Enter give six different places, inside the view and off the stamp', () => {
       const env = setup(1280, 720, 2);
       const corners = enter(6, env);
@@ -273,11 +285,7 @@ describe('addNodeCommand', () => {
         expect(corner.y).toBeGreaterThanOrEqual(env.view.top);
         expect(corner.x + NODE_WIDTH).toBeLessThanOrEqual(env.view.right);
         expect(corner.y + nodeHeight('service')).toBeLessThanOrEqual(env.view.bottom);
-        const onStamp =
-          corner.x < env.stamp.right &&
-          corner.x + NODE_WIDTH > env.stamp.left &&
-          corner.y < env.stamp.bottom &&
-          corner.y + nodeHeight('service') > env.stamp.top;
+        const onStamp = isOnStamp(corner, { height: nodeHeight('service'), stamp: env.stamp });
 
         expect(onStamp).toBe(false);
       }
@@ -291,7 +299,7 @@ describe('addNodeCommand', () => {
         throw new Error('no 20th corner');
       }
 
-      expect(corners.slice(0, 19).some((corner) => overlap(last, corner))).toBe(false);
+      expect(corners.slice(0, 19).some((corner) => areOverlapping(last, corner))).toBe(false);
     });
 
     it('with no free cell in the rows, falls back to the diagonal: never a pile on one point', () => {
@@ -368,14 +376,14 @@ describe('sixty Enter in a row at the limit of the sheet, with the stamp', () =>
   });
 
   it.each([
-    ['rows inside the sheet', 0, 0, 30],
-    ['beyond the top left', -14000, -14000, 0],
-    ['beyond the top right', 12000, -14000, 0],
-    ['beyond the bottom left', -14000, 12000, 0],
-    ['beyond the bottom right', 12000, 12000, 0],
-    ['the top left corner of the sheet in sight', -8250, -8200, 20],
-    ['the bottom right corner of the sheet in sight', 7600, 7600, 6],
-  ])('%s: no two on one point, all inside the limit', (_name, left, top, seen) => {
+    ['rows inside the sheet', { left: 0, top: 0, seen: 30 }],
+    ['beyond the top left', { left: -14000, top: -14000, seen: 0 }],
+    ['beyond the top right', { left: 12000, top: -14000, seen: 0 }],
+    ['beyond the bottom left', { left: -14000, top: 12000, seen: 0 }],
+    ['beyond the bottom right', { left: 12000, top: 12000, seen: 0 }],
+    ['the top left corner of the sheet in sight', { left: -8250, top: -8200, seen: 20 }],
+    ['the bottom right corner of the sheet in sight', { left: 7600, top: 7600, seen: 6 }],
+  ])('%s: no two on one point, all inside the limit', (_name, { left, top, seen }) => {
     const view = viewAt(left, top);
     const stamp = {
       left: view.right - 336,
@@ -411,11 +419,7 @@ describe('sixty Enter in a row at the limit of the sheet, with the stamp', () =>
     for (const place of places.slice(0, seen)) {
       expect(place.x >= view.left && place.x + NODE_WIDTH <= view.right).toBe(true);
       expect(place.y >= view.top && place.y + height <= view.bottom).toBe(true);
-      const onStamp =
-        place.x < stamp.right &&
-        place.x + NODE_WIDTH > stamp.left &&
-        place.y < stamp.bottom &&
-        place.y + height > stamp.top;
+      const onStamp = isOnStamp(place, { height, stamp });
 
       expect(onStamp).toBe(false);
     }

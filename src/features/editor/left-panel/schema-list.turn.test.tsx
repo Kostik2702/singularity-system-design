@@ -8,7 +8,13 @@ import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createProjectSession } from '@/features/editor/screen/project-session';
 import { SchemaList } from './schema-list';
 
-// SSD-949: what the list begins calls off "to the projects"; the end of a deletion leaves the focus where it went.
+function ignore() {}
+
+function accept() {
+  return true;
+}
+
+// The end of a deletion leaves the focus where it went meanwhile.
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
@@ -36,9 +42,9 @@ function draw(onDelete: (id: string) => Promise<boolean> | boolean = () => true)
     <SchemaList
       schemas={entries}
       activeId="a"
-      onSelect={() => {}}
-      onCreate={() => true}
-      onRename={() => true}
+      onSelect={ignore}
+      onCreate={accept}
+      onRename={accept}
       onDelete={onDelete}
     />,
   );

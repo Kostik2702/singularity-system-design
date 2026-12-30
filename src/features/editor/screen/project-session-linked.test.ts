@@ -65,8 +65,8 @@ async function setup({ autosave = false } = {}) {
 }
 
 /**
- * An edit, and then the flag the writer raises when the contracts file of a linked step is on disk and the
- * schema file is not (С-27). Set after the edit, because every dispatch recomputes it from the history.
+ * An edit, and then the flag the writer raises when the contracts file of a linked step is on disk and the schema file
+ * is not. Set after the edit, because every dispatch recomputes it from the history.
  */
 function editHalfSaved(session: ProjectSession) {
   const { store } = opened(session);

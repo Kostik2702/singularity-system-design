@@ -10,6 +10,12 @@ import { Select } from '@/ui/components/select';
 import { createProjectSession } from '@/features/editor/screen/project-session';
 import { SchemaList } from './schema-list';
 
+function ignore() {}
+
+function accept() {
+  return true;
+}
+
 const SCHEMAS = [
   { id: 'sch_a', name: 'Alpha', file: 'schemas/a.json', updatedAt: '2020-01-02T12:00:00.000Z' },
 ];
@@ -48,10 +54,10 @@ function show() {
       <SchemaList
         schemas={SCHEMAS}
         activeId="sch_a"
-        onSelect={() => {}}
+        onSelect={ignore}
         onCreate={onCreate}
         onRename={onRename}
-        onDelete={() => true}
+        onDelete={accept}
       />
       <Select label="Kind" options={[{ value: 'a', label: 'One' }]} />
       <Dialog open={open} title="Close?" actions={<button type="button">Stay</button>} />
@@ -197,10 +203,10 @@ describe('the second "+" at the close of the window (SSD-905)', () => {
       <SchemaList
         schemas={SCHEMAS}
         activeId="sch_a"
-        onSelect={() => {}}
+        onSelect={ignore}
         onCreate={onCreate}
-        onRename={() => true}
-        onDelete={() => true}
+        onRename={accept}
+        onDelete={accept}
         holdOpen={holdOpen}
       />,
     );

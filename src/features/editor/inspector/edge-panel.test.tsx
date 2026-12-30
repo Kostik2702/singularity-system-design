@@ -251,7 +251,6 @@ describe('EdgePanel: the button "Reverse"', () => {
   });
 });
 
-// SSD-744 (tester): the loop does nothing on Space and Enter either; a usual edge does on Space (control).
 describe('SSD-744 acc: keys on a button that cannot act', () => {
   const nodes = [
     { id: 'n1', type: 'client', name: 'A' },

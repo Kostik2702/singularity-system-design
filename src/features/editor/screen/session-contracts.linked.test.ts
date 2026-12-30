@@ -9,8 +9,6 @@ import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createProjectSession } from './project-session';
 
-// `withContracts`: the loader of a command from the schema view (SSD-730, 3.5 "Загрузчик из вида схемы", 7.6).
-
 afterEach(() => vi.restoreAllMocks());
 
 function now() {

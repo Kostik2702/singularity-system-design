@@ -5,8 +5,7 @@ import type {
 } from '@/common/types/features/editor/session-contracts';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 
-// NFR-07: the code of the contracts part of a session comes with the first call that needs it. The factory of
-// the mock runs when the module is evaluated for the first time (a counter of the loads of the chunk).
+// The factory of a mock runs when its module is first evaluated, so it counts the loads of the chunk.
 const fake = vi.hoisted(() => ({
   loads: 0,
   failNext: false,

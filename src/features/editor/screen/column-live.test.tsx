@@ -11,8 +11,6 @@ import { AppContextProvider } from '@/features/app-context';
 import { fakeAppContext } from '@/features/app-context/test-support';
 import { EditorScreen } from './editor-screen';
 
-// SSD-924: the left column and the wish to export outlive a change of the schema.
-
 vi.mock('@/canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/canvas')>();
 
@@ -125,7 +123,7 @@ describe('the focus after a schema is chosen (SSD-924, G-2)', () => {
     await waitFor(() => expect(active()).toBe('Beta'));
     await tick();
     expect(document.activeElement).toBe(rowButton('Beta'));
-    // the list keeps its scroll (FR-8)
+    // the list keeps its scroll
     expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
   });
 

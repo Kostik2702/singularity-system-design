@@ -154,16 +154,18 @@ describe('Inspector: прочие свойства узла', () => {
   it('правка названия не теряет незнакомые данные ни в схеме, ни в блоке', async () => {
     const spy = vi.fn();
 
+    function handleUpdateNode(id: string, patch: Parameters<typeof updateNode>[2]) {
+      const next = structuredClone(base);
+
+      updateNode(next, id, patch);
+      spy(next.nodes[0]);
+    }
+
     render(
       <Inspector
         schema={base}
         selection={selectNode('n1')}
-        onUpdateNode={(id, patch) => {
-          const next = structuredClone(base);
-
-          updateNode(next, id, patch);
-          spy(next.nodes[0]);
-        }}
+        onUpdateNode={handleUpdateNode}
         onUpdateEdge={vi.fn()}
         onDelete={vi.fn()}
         onSelect={vi.fn()}
@@ -186,7 +188,7 @@ describe('Inspector: прочие свойства узла', () => {
 });
 
 describe('Inspector: прочие свойства связи', () => {
-  // У типов связей в реестре нет полей, поэтому все props связи - «прочие».
+  // The registry gives edge types no fields, so every prop of an edge is an other property.
   it('показывает props и незнакомый ключ связи; известные ключи связи не попадают', () => {
     render(<Harness selection={edge('e1')} />);
     const element = block()!;

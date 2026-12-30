@@ -17,6 +17,8 @@ import { AppContextProvider } from '@/features/app-context';
 import { fakeAppContext, fakeUpdateSettings } from '@/features/app-context/test-support';
 import { EditorScreen } from './editor-screen';
 
+function ignore() {}
+
 // jsdom has no layout engine for React Flow; the stub draws one button per node and selects on click,
 // which is all the screen needs from the sheet.
 const probe: { props: CanvasProps; crashWhenNodes?: boolean } = { props: {} };
@@ -161,7 +163,14 @@ function Host({
   );
 }
 
-async function open(names: string[] = ['Alpha', 'Beta'], autosave = true) {
+interface OpenOptions {
+  isAutosaveOn?: boolean;
+}
+
+async function open(
+  names: string[] = ['Alpha', 'Beta'],
+  { isAutosaveOn = true }: OpenOptions = {},
+) {
   const storage = newStorage();
   const project = await makeProject(storage, names);
   const onBack = vi.fn();
@@ -171,7 +180,7 @@ async function open(names: string[] = ['Alpha', 'Beta'], autosave = true) {
     <Host
       storage={storage}
       project={project}
-      autosave={autosave}
+      autosave={isAutosaveOn}
       onBack={onBack}
       onSettings={onSettings}
     />,
@@ -220,7 +229,6 @@ function answer(user: ReturnType<typeof userEvent.setup>, which: 'save' | 'disca
   return user.click(screen.getByTestId(`leave-${which}`));
 }
 
-/** Enter on a palette item adds a node of that type. */
 async function addNode(user: ReturnType<typeof userEvent.setup>, type = 'service') {
   const palette = screen
     .getAllByTestId('palette-item')
@@ -233,13 +241,7 @@ async function addNode(user: ReturnType<typeof userEvent.setup>, type = 'service
 describe('EditorScreen: the project is read from the disk at every mount', () => {
   async function mount(storage: TestStorage, hint: Project) {
     render(
-      <Host
-        storage={storage}
-        project={hint}
-        autosave={true}
-        onBack={() => {}}
-        onSettings={() => {}}
-      />,
+      <Host storage={storage} project={hint} autosave={true} onBack={ignore} onSettings={ignore} />,
     );
   }
 
@@ -329,8 +331,8 @@ describe('EditorScreen: the project is read from the disk at every mount', () =>
           storage={storage}
           project={project}
           autosave={true}
-          onBack={() => {}}
-          onSettings={() => {}}
+          onBack={ignore}
+          onSettings={ignore}
         />
       </StrictMode>,
     );
@@ -352,7 +354,7 @@ describe('EditorScreen: the project is read from the disk at every mount', () =>
         project={stale}
         autosave={true}
         onBack={onBack}
-        onSettings={() => {}}
+        onSettings={ignore}
       />,
     );
     await screen.findByRole('alert');
@@ -430,8 +432,8 @@ describe('EditorScreen: the frame without a sheet (UX-07)', () => {
         storage={storage}
         project={project}
         autosave={true}
-        onBack={() => {}}
-        onSettings={() => {}}
+        onBack={ignore}
+        onSettings={ignore}
       />,
     );
     await waitFor(() =>
@@ -469,7 +471,7 @@ describe('EditorScreen: assembly', () => {
   });
 
   it('shows an added node in the counter and the dirty state', async () => {
-    const { user } = await open(['Alpha'], false);
+    const { user } = await open(['Alpha'], { isAutosaveOn: false });
 
     await addNode(user);
     expect(nodeCount()).toBe('1 node');
@@ -479,7 +481,7 @@ describe('EditorScreen: assembly', () => {
 
 describe('EditorScreen: switching schemas (decision 1)', () => {
   it('flushes the old schema before it reads the next one', async () => {
-    const { storage, project, user } = await open(['Alpha', 'Beta'], true);
+    const { storage, project, user } = await open(['Alpha', 'Beta'], { isAutosaveOn: true });
 
     await addNode(user);
     storage.log.length = 0;
@@ -494,7 +496,7 @@ describe('EditorScreen: switching schemas (decision 1)', () => {
   });
 
   it('does not lose unsaved changes with autosave off', async () => {
-    const { storage, user } = await open(['Alpha', 'Beta'], false);
+    const { storage, user } = await open(['Alpha', 'Beta'], { isAutosaveOn: false });
 
     await addNode(user);
     // nothing was written yet: the switch itself has to do it
@@ -511,7 +513,7 @@ describe('EditorScreen: switching schemas (decision 1)', () => {
   });
 
   it('stays on the current schema and says so when the write fails', async () => {
-    const { storage, user } = await open(['Alpha', 'Beta'], false);
+    const { storage, user } = await open(['Alpha', 'Beta'], { isAutosaveOn: false });
 
     await addNode(user);
     failSchemaWrites(storage);
@@ -526,7 +528,7 @@ describe('EditorScreen: switching schemas (decision 1)', () => {
   });
 
   it('gives every schema its own history', async () => {
-    const { user } = await open(['Alpha', 'Beta'], true);
+    const { user } = await open(['Alpha', 'Beta'], { isAutosaveOn: true });
 
     await addNode(user);
     expect(screen.getByTestId('btn-undo').getAttribute('aria-disabled')).toBeNull();
@@ -542,7 +544,7 @@ describe('EditorScreen: switching schemas (decision 1)', () => {
 
 describe('EditorScreen: leaving (decision 2)', () => {
   it('saves before it goes back to the projects', async () => {
-    const { storage, project, user, onBack } = await open(['Alpha'], false);
+    const { storage, project, user, onBack } = await open(['Alpha'], { isAutosaveOn: false });
 
     await addNode(user);
     await user.click(screen.getByRole('button', { name: /Chat/ }));
@@ -552,7 +554,7 @@ describe('EditorScreen: leaving (decision 2)', () => {
   });
 
   it('stays and reports when saving fails', async () => {
-    const { storage, user, onBack } = await open(['Alpha'], false);
+    const { storage, user, onBack } = await open(['Alpha'], { isAutosaveOn: false });
 
     await addNode(user);
     failSchemaWrites(storage);
@@ -564,20 +566,20 @@ describe('EditorScreen: leaving (decision 2)', () => {
   });
 
   it('goes back at once when nothing is unsaved', async () => {
-    const { user, onBack } = await open(['Alpha'], false);
+    const { user, onBack } = await open(['Alpha'], { isAutosaveOn: false });
 
     await user.click(screen.getByRole('button', { name: /Chat/ }));
     await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
   });
 });
 
-// SSD-351: the same three answers as when the window closes, before a schema with changes that would be lost is left.
+// The same three answers as at the close of the window: changes that would be lost are asked about.
 describe('EditorScreen: the question before the schema is left', () => {
   const writesOf = (storage: TestStorage) =>
     storage.log.filter((call) => call.op === 'writeText').length;
 
   it('autosave off, an edit, "to the projects": a dialog with three buttons, nothing written, nothing left', async () => {
-    const { storage, user, onBack } = await open(['Alpha'], false);
+    const { storage, user, onBack } = await open(['Alpha'], { isAutosaveOn: false });
 
     await addNode(user);
     await user.click(screen.getByRole('button', { name: /Chat/ }));
@@ -598,7 +600,7 @@ describe('EditorScreen: the question before the schema is left', () => {
   });
 
   it('"Cancel", also Esc: the screen and the edit stay, nothing is written', async () => {
-    const { storage, user, onBack } = await open(['Alpha'], false);
+    const { storage, user, onBack } = await open(['Alpha'], { isAutosaveOn: false });
 
     await addNode(user);
     await user.click(screen.getByRole('button', { name: /Chat/ }));
@@ -618,7 +620,7 @@ describe('EditorScreen: the question before the schema is left', () => {
   });
 
   it('"Don’t save": leaves, and the disk never gets the edit (also after the screen is gone)', async () => {
-    const { storage, project, user, onBack } = await open(['Alpha'], false);
+    const { storage, project, user, onBack } = await open(['Alpha'], { isAutosaveOn: false });
 
     await addNode(user);
     await user.click(screen.getByRole('button', { name: /Chat/ }));
@@ -632,7 +634,7 @@ describe('EditorScreen: the question before the schema is left', () => {
   });
 
   it('a switch and a new schema ask the same way; "Don’t save" opens the other one without writing', async () => {
-    const { storage, user } = await open(['Alpha', 'Beta'], false);
+    const { storage, user } = await open(['Alpha', 'Beta'], { isAutosaveOn: false });
 
     await addNode(user);
     await user.click(within(item('Beta')).getByRole('button', { name: 'Beta' }));
@@ -650,7 +652,7 @@ describe('EditorScreen: the question before the schema is left', () => {
   });
 
   it('autosave on, the write failed: the dialog carries the error; "Don’t save" leaves without a retry', async () => {
-    const { storage, user, onBack } = await open(['Alpha'], true);
+    const { storage, user, onBack } = await open(['Alpha'], { isAutosaveOn: true });
 
     await addNode(user);
     failSchemaWrites(storage);
@@ -673,7 +675,7 @@ describe('EditorScreen: the question before the schema is left', () => {
   });
 
   it('autosave on, the write works: no question, it saves and leaves', async () => {
-    const { user, onBack } = await open(['Alpha'], true);
+    const { user, onBack } = await open(['Alpha'], { isAutosaveOn: true });
 
     await addNode(user);
     await user.click(screen.getByRole('button', { name: /Chat/ }));
@@ -682,7 +684,7 @@ describe('EditorScreen: the question before the schema is left', () => {
   });
 
   it('a window close while the question is open closes the question and leaves the guard to ask', async () => {
-    const { user, onBack } = await open(['Alpha'], false);
+    const { user, onBack } = await open(['Alpha'], { isAutosaveOn: false });
 
     await addNode(user);
     await user.click(screen.getByRole('button', { name: /Chat/ }));
@@ -730,7 +732,7 @@ describe('EditorScreen: the screen goes away with unsaved changes', () => {
     storage.log.filter((call) => call.op === 'writeText' && isSchemaFile(call.path));
 
   it('writes them with autosave on', async () => {
-    const { storage, project, user } = await open(['Alpha'], true);
+    const { storage, project, user } = await open(['Alpha'], { isAutosaveOn: true });
 
     await addNode(user);
     cleanup(); // well before the autosave timer
@@ -739,7 +741,7 @@ describe('EditorScreen: the screen goes away with unsaved changes', () => {
   });
 
   it('writes nothing with autosave off', async () => {
-    const { storage, project } = await open(['Alpha'], false);
+    const { storage, project } = await open(['Alpha'], { isAutosaveOn: false });
 
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
@@ -775,8 +777,8 @@ describe('EditorScreen: the screen goes away with unsaved changes', () => {
           storage={storage}
           project={project}
           autosave={true}
-          onBack={() => {}}
-          onSettings={() => {}}
+          onBack={ignore}
+          onSettings={ignore}
         />
       </Boundary>,
     );
@@ -817,12 +819,12 @@ describe('EditorScreen: the screen goes away while a write is running', () => {
   }
 
   it('edit A, write A running, edit B, unmount: both are on the disk (autosave on)', async () => {
-    const { storage, project, user } = await open(['Alpha'], true);
+    const { storage, project, user } = await open(['Alpha'], { isAutosaveOn: true });
     const held = storage.hold('writeText', isSchemaFile);
 
     await addNode(user);
     await startHeldWrite(held);
-    await addNode(user); // while the write of the first edit runs
+    await addNode(user);
     cleanup();
     held.release();
     await waitFor(async () => expect(await nodesOnDisk(storage, project)).toBe(2));
@@ -833,7 +835,7 @@ describe('EditorScreen: the screen goes away while a write is running', () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      const { storage, project, user } = await open(['Alpha'], true);
+      const { storage, project, user } = await open(['Alpha'], { isAutosaveOn: true });
 
       await addNode(user);
       failSchemaWrites(storage);
@@ -851,7 +853,7 @@ describe('EditorScreen: the screen goes away while a write is running', () => {
   });
 
   it('autosave off: as before, a running write ends and nothing more is written', async () => {
-    const { storage, project, user } = await open(['Alpha'], false);
+    const { storage, project, user } = await open(['Alpha'], { isAutosaveOn: false });
     const held = storage.hold('writeText', isSchemaFile);
 
     await addNode(user);
@@ -870,7 +872,7 @@ describe('EditorScreen: the screen goes away while a write is running', () => {
 
 describe('EditorScreen: unsaved work for the close guard of the window', () => {
   it('registers one stable object that sees the unsaved changes and writes them', async () => {
-    const { storage, project, user } = await open(['Alpha'], false);
+    const { storage, project, user } = await open(['Alpha'], { isAutosaveOn: false });
     const work = registry.work!;
 
     expect(work).not.toBeNull();
@@ -878,9 +880,9 @@ describe('EditorScreen: unsaved work for the close guard of the window', () => {
     await addNode(user);
     expect(work.hasUnsavedChanges()).toBe(true);
     storage.log.length = 0;
-    await work.flush(); // autosave off: flush alone does not write
+    await work.flush();
     expect(work.hasUnsavedChanges()).toBe(true);
-    expect(await nodesInSchemaFile(storage, project, 'alpha')).toBe(0); // flush wrote nothing
+    expect(await nodesInSchemaFile(storage, project, 'alpha')).toBe(0);
     await work.save();
     expect(work.hasUnsavedChanges()).toBe(false);
     expect(await nodesInSchemaFile(storage, project, 'alpha')).toBe(1);
@@ -888,7 +890,7 @@ describe('EditorScreen: unsaved work for the close guard of the window', () => {
   });
 
   it('reports the error of a failed write', async () => {
-    const { storage, user } = await open(['Alpha'], false);
+    const { storage, user } = await open(['Alpha'], { isAutosaveOn: false });
 
     await addNode(user);
     failSchemaWrites(storage);
@@ -898,7 +900,7 @@ describe('EditorScreen: unsaved work for the close guard of the window', () => {
   });
 
   it('after a switch of the schema the same object answers for the new schema', async () => {
-    const { storage, project, user } = await open(['Alpha', 'Beta'], false);
+    const { storage, project, user } = await open(['Alpha', 'Beta'], { isAutosaveOn: false });
     const work = registry.work!;
 
     await user.click(within(item('Beta')).getByRole('button', { name: 'Beta' }));
@@ -915,7 +917,7 @@ describe('EditorScreen: unsaved work for the close guard of the window', () => {
   });
 
   it('with autosave on, flush waits for the write', async () => {
-    const { storage, project, user } = await open(['Alpha'], true);
+    const { storage, project, user } = await open(['Alpha'], { isAutosaveOn: true });
 
     await addNode(user);
     storage.log.length = 0;
@@ -925,7 +927,7 @@ describe('EditorScreen: unsaved work for the close guard of the window', () => {
   });
 
   it('takes the registration back when the screen goes away', async () => {
-    await open(['Alpha'], true);
+    await open(['Alpha'], { isAutosaveOn: true });
     expect(registry.work).not.toBeNull();
     cleanup();
     expect(registry.work).toBeNull();
@@ -939,7 +941,7 @@ describe('EditorScreen: creating, renaming, deleting', () => {
   }
 
   it('opens the next schema when the active one is deleted', async () => {
-    const { user } = await open(['Alpha', 'Beta', 'Gamma'], true);
+    const { user } = await open(['Alpha', 'Beta', 'Gamma'], { isAutosaveOn: true });
 
     await user.click(within(item('Beta')).getByRole('button', { name: 'Beta' }));
     await waitFor(() => expect(activeName()).toBe('Beta'));
@@ -950,7 +952,7 @@ describe('EditorScreen: creating, renaming, deleting', () => {
   });
 
   it('opens the previous schema when the last one is deleted', async () => {
-    const { user } = await open(['Alpha', 'Beta'], true);
+    const { user } = await open(['Alpha', 'Beta'], { isAutosaveOn: true });
 
     await user.click(within(item('Beta')).getByRole('button', { name: 'Beta' }));
     await waitFor(() => expect(activeName()).toBe('Beta'));
@@ -960,7 +962,7 @@ describe('EditorScreen: creating, renaming, deleting', () => {
   });
 
   it('keeps the open schema when another one is deleted', async () => {
-    const { user } = await open(['Alpha', 'Beta'], true);
+    const { user } = await open(['Alpha', 'Beta'], { isAutosaveOn: true });
 
     await remove(user, 'Beta');
     await waitFor(() => expect(screen.getAllByTestId('schema-item')).toHaveLength(1));
@@ -968,7 +970,7 @@ describe('EditorScreen: creating, renaming, deleting', () => {
   });
 
   it('invites to create a first schema when the last one is deleted, and opens it', async () => {
-    const { user } = await open(['Alpha'], true);
+    const { user } = await open(['Alpha'], { isAutosaveOn: true });
 
     await remove(user, 'Alpha');
     const create = await screen.findByTestId('create-first-schema');
@@ -988,7 +990,7 @@ describe('EditorScreen: creating, renaming, deleting', () => {
   });
 
   it('creates a schema from the list and opens it', async () => {
-    const { user } = await open(['Alpha'], true);
+    const { user } = await open(['Alpha'], { isAutosaveOn: true });
 
     await user.click(screen.getByTestId('create-schema'));
     await user.keyboard('Beta{Enter}');
@@ -997,7 +999,7 @@ describe('EditorScreen: creating, renaming, deleting', () => {
   });
 
   it('saves the open schema before it creates a new one (autosave off)', async () => {
-    const { storage, user } = await open(['Alpha'], false);
+    const { storage, user } = await open(['Alpha'], { isAutosaveOn: false });
 
     await addNode(user);
     await user.click(screen.getByTestId('create-schema'));
@@ -1011,7 +1013,7 @@ describe('EditorScreen: creating, renaming, deleting', () => {
   });
 
   it('creates nothing and stays when the open schema cannot be saved first', async () => {
-    const { storage, user } = await open(['Alpha'], false);
+    const { storage, user } = await open(['Alpha'], { isAutosaveOn: false });
 
     await addNode(user);
     failSchemaWrites(storage);
@@ -1030,7 +1032,7 @@ describe('EditorScreen: creating, renaming, deleting', () => {
   });
 
   it('shows the new name and a new date in the stamp after a rename', async () => {
-    const { user } = await open(['Alpha', 'Beta'], true);
+    const { user } = await open(['Alpha', 'Beta'], { isAutosaveOn: true });
 
     expect(screen.getByTestId('title-block-schema').textContent).toBe('Alpha');
     expect(screen.getByTestId('title-block-modified').textContent).toBe('January 2, 2020');
@@ -1047,7 +1049,7 @@ describe('EditorScreen: creating, renaming, deleting', () => {
   });
 
   it('does not take the old name back when an unsaved schema is saved after a rename', async () => {
-    const { storage, user } = await open(['Alpha'], false);
+    const { storage, user } = await open(['Alpha'], { isAutosaveOn: false });
 
     await addNode(user);
     await user.click(within(item('Alpha')).getByRole('button', { name: 'Rename' }));
@@ -1178,7 +1180,7 @@ describe('EditorScreen: messages', () => {
   });
 
   it('tells the user when the write of the schema fails', async () => {
-    const { storage, user } = await open(['Alpha'], false);
+    const { storage, user } = await open(['Alpha'], { isAutosaveOn: false });
 
     await addNode(user);
     failSchemaWrites(storage);
@@ -1202,7 +1204,7 @@ describe('EditorScreen: messages', () => {
 
 describe('EditorScreen: autosave switch', () => {
   it('writes at once after it is switched on, not when an old timer fires', async () => {
-    const { storage, project, user, onSettings } = await open(['Alpha'], false);
+    const { storage, project, user, onSettings } = await open(['Alpha'], { isAutosaveOn: false });
 
     await addNode(user);
     storage.log.length = 0;
@@ -1226,21 +1228,26 @@ describe('EditorScreen: shortcuts (decision 5)', () => {
   const key = (init: KeyboardEventInit, target: Element = document.body) =>
     fireEvent.keyDown(target, init);
 
+  function pressOnPage(init: KeyboardEventInit) {
+    const isDefaultKept = key(init);
+
+    return { isDefaultKept, nodes: nodeCount() };
+  }
+
   it('undo, redo and save work with the focus outside a field', async () => {
-    const { storage, project, user } = await open(['Alpha'], false);
+    const { storage, project, user } = await open(['Alpha'], { isAutosaveOn: false });
 
     await addNode(user);
     (document.activeElement as HTMLElement).blur();
     expect(nodeCount()).toBe('1 node');
 
-    expect(key({ key: 'z', ctrlKey: true })).toBe(false);
-    expect(nodeCount()).toBe('0 nodes');
-    expect(key({ key: 'z', metaKey: true, shiftKey: true })).toBe(false);
-    expect(nodeCount()).toBe('1 node');
-    expect(key({ key: 'z', ctrlKey: true })).toBe(false);
-    expect(nodeCount()).toBe('0 nodes');
-    expect(key({ key: 'Z', ctrlKey: true, shiftKey: true })).toBe(false);
-    expect(nodeCount()).toBe('1 node');
+    const undone = { isDefaultKept: false, nodes: '0 nodes' };
+    const redone = { isDefaultKept: false, nodes: '1 node' };
+
+    expect(pressOnPage({ key: 'z', ctrlKey: true })).toEqual(undone);
+    expect(pressOnPage({ key: 'z', metaKey: true, shiftKey: true })).toEqual(redone);
+    expect(pressOnPage({ key: 'z', ctrlKey: true })).toEqual(undone);
+    expect(pressOnPage({ key: 'Z', ctrlKey: true, shiftKey: true })).toEqual(redone);
 
     storage.log.length = 0;
     expect(key({ key: 's', ctrlKey: true })).toBe(false);
@@ -1251,7 +1258,7 @@ describe('EditorScreen: shortcuts (decision 5)', () => {
   });
 
   it('leaves undo and redo to the field, but still saves, while the focus is in a field', async () => {
-    const { storage, project, user } = await open(['Alpha'], false);
+    const { storage, project, user } = await open(['Alpha'], { isAutosaveOn: false });
 
     await addNode(user);
     await user.click(screen.getByTestId('canvas-node'));
@@ -1277,7 +1284,7 @@ describe('EditorScreen: shortcuts (decision 5)', () => {
   });
 
   it('saves the text typed into the properties field right before Ctrl+S', async () => {
-    const { storage, user } = await open(['Alpha'], false);
+    const { storage, user } = await open(['Alpha'], { isAutosaveOn: false });
 
     await addNode(user);
     await user.click(screen.getByTestId('canvas-node'));
