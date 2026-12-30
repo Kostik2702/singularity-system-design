@@ -150,7 +150,9 @@ export interface EditorState {
   knownEdges: () => ReadonlySet<string>;
   /** Ids absent from the schema are dropped. */
   select: (selection: EditorSelection) => void;
-  /** unloaded | blocked → loading; returns the token of this load. In another phase nothing changes (the current token). */
+  /**
+   * unloaded | blocked → loading; returns the token of this load. In another phase nothing changes (the current token).
+   */
   beginContractsLoad: () => number;
   /**
    * loading → unloaded and the token grows, so the late result of this load is skipped; in another phase

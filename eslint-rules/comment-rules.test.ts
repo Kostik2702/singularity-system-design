@@ -45,9 +45,25 @@ run(
   ['// по-русски', '/** Тело окна. */', '// the letter ё'],
 );
 
+/** A line of exactly `width` characters: the head, a run of short words, the tail. */
+function lineOf(width: number, head: string, tail = '') {
+  return head + 'ab '.repeat(width).slice(0, width - head.length - tail.length - 1) + 'z' + tail;
+}
+
+const link = `https://example.com/${'a'.repeat(180)}`;
+
 run(
   'max-comment-lines',
   [
+    lineOf(120, '// '),
+    lineOf(120, '/** ', ' */'),
+    lineOf(120, 'f(); // '),
+    `// ${link}`,
+    `// see ${link}`,
+    `// ${'c'.repeat(118)}`,
+    `  // ${'c'.repeat(116)}`,
+    `/**\n * ${link}\n */`,
+    `const value = '${'ab '.repeat(70)}';`,
     '// one\n// two\n// three',
     '/**\n * one\n * two\n * three\n */',
     '// one\n// two\n// three\n\n// four',
@@ -67,5 +83,13 @@ run(
     '/**\n * one\n * two\n * three\n * four\n */',
     '/** one\n * two\n * three\n * four */',
     '/*\n one\n\n three\n four\n*/',
+    lineOf(121, '// '),
+    lineOf(121, '/** ', ' */'),
+    lineOf(121, 'f(); // '),
+    lineOf(121, '  // '),
+    `// short\n${lineOf(121, '// ')}`,
+    `/**\n${lineOf(121, ' * ')}\n */`,
+    `${lineOf(130, '// ')} ${link}`,
+    `// ${'ab '.repeat(30)}${'c'.repeat(40)}`,
   ],
 );

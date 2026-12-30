@@ -100,7 +100,8 @@ function shouldStayAfterDeletion(
     return false;
   }
 
-  // Does not say whose it is: the name decides, unless the other file shows that the name lies (the two moved together).
+  // Does not say whose it is: the name decides, unless the other file shows that the name lies (the two moved
+  // together).
   return other !== null && isLive(other);
 }
 

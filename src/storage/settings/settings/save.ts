@@ -9,7 +9,9 @@ function isSameValue(left: unknown, right: unknown): boolean {
   return JSON.stringify(left) === JSON.stringify(right);
 }
 
-/** Puts back, into what is about to be written, the file values this build did not use and the user has not replaced. */
+/**
+ * Puts back, into what is about to be written, the file values this build did not use and the user has not replaced.
+ */
 function overlay(settings: Settings, note: SettingsLoadNote): Settings {
   const out: Settings = { ...settings };
 

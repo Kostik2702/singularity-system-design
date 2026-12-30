@@ -16,7 +16,10 @@ export function blankSchema(overrides: Partial<SchemaFile> = {}): SchemaFile {
   };
 }
 
-/** Nodes `a` (client), `b` (service, with a description and props) and `c` (db); edges a→b, b→c (named, with a bend), a→c. */
+/**
+ * Nodes `a` (client), `b` (service, with a description and props) and `c` (db); edges a→b, b→c (named, with a bend),
+ * a→c.
+ */
 export function abcSchema(): SchemaFile {
   return blankSchema({
     nodes: [

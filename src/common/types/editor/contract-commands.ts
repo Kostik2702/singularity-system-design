@@ -131,7 +131,9 @@ export interface NewContractPart {
   id: string;
 }
 
-/** The body of the contract commands: the chunk of the contracts registers it (`src/editor/core/contract-commands.ts`). */
+/**
+ * The body of the contract commands: the chunk of the contracts registers it (`src/editor/core/contract-commands.ts`).
+ */
 export type ContractApplier = (
   draft: ContractsFile,
   graph: SchemaGraph,

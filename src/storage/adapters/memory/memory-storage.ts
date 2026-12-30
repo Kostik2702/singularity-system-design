@@ -195,7 +195,10 @@ export class MemoryStorage implements StorageAdapter {
     return joinPath(...parts);
   }
 
-  /** Waits for the changes of this path called before now; with none pending it awaits nothing itself (the read still takes its own microtasks). */
+  /**
+   * Waits for the changes of this path called before now; with none pending it awaits nothing itself (the read still
+   * takes its own microtasks).
+   */
   private async afterChanges(path: string): Promise<void> {
     const pending = this.ordered.settled(pathKey(path));
 

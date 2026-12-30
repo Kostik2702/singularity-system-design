@@ -14,7 +14,8 @@ import { contractsFileOf, isReservedContractsName } from './contracts-sweep';
 import { attempt, fail, fromFormat, ok } from './result';
 import { writesInProgress } from './write-queue';
 
-// the naming of the file lives in `./contracts-sweep` (first load); this module comes with the first entry into the view
+// the naming of the file lives in `./contracts-sweep` (first load); this module comes with the first entry into the
+// view
 export { contractsFileOf, isReservedContractsName };
 export { saveContracts } from './contracts-save';
 export { setAsideContracts } from './contracts-set-aside';

@@ -12,7 +12,9 @@ import { useEdgePath } from './use-edge-path';
 import { useLabelSize } from './use-label-size';
 import { useParallelLane } from './use-parallel-lane';
 
-/** An edge between two nodes: automatic, through the bends of the layout, or in a lane. See docs/code/canvas-lines.md. */
+/**
+ * An edge between two nodes: automatic, through the bends of the layout, or in a lane. See docs/code/canvas-lines.md.
+ */
 export function FlowEdge(props: EdgeProps<SchemaFlowEdge>) {
   const { id, data, selected = false, markerStart, markerEnd, style, interactionWidth } = props;
   const canShowHandles = useContext(HandlesContext);

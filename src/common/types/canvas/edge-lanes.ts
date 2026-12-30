@@ -7,7 +7,10 @@ import type { Point } from './point';
 export interface EdgeLane {
   index: number;
   count: number;
-  /** The edge runs from the node with the larger id to the one with the smaller: its right hand is the other side of the lanes. */
+  /**
+   * The edge runs from the node with the larger id to the one with the smaller: its right hand is the other side of the
+   * lanes.
+   */
   isReversed: boolean;
 }
 

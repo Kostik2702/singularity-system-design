@@ -72,7 +72,9 @@ export interface PartsWriter extends Writer {
    * holds another project: then `lastError`. Else `lastError`. Null without an error.
    */
   readonly failure: SaveFailure | null;
-  /** Some part is unsaved: dirty in the store, or stale on disk. A contracts document that is not `ready` is not a part. */
+  /**
+   * Some part is unsaved: dirty in the store, or stale on disk. A contracts document that is not `ready` is not a part.
+   */
   readonly hasUnsavedChanges: boolean;
   /** No unsaved changes of the contracts and no write of them is running. */
   readonly hasSettledContracts: boolean;

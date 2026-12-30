@@ -79,7 +79,10 @@ export interface ProjectError {
   ownerId?: string;
   /** For `contracts_path_conflict`: 'contracts' when the owner's own contracts file is this one. */
   clash?: typeof DOC_PART.contracts;
-  /** For `contracts_path_conflict` with `clash: 'contracts'`: the schema file of that entry, as `project.json` writes it. */
+  /**
+   * For `contracts_path_conflict` with `clash: 'contracts'`: the schema file of that entry, as `project.json` writes
+   * it.
+   */
   ownerFile?: string;
 }
 

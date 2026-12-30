@@ -7,7 +7,9 @@ export interface AddNodeArgs {
   position: Pick<Position, 'x' | 'y'>;
 }
 
-/** Absent key = leave as is. `description: ''` (after trim) removes the description. `props` replaces the whole object. */
+/**
+ * Absent key = leave as is. `description: ''` (after trim) removes the description. `props` replaces the whole object.
+ */
 export interface NodePatch {
   name?: string;
   description?: string;

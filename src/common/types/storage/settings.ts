@@ -65,7 +65,10 @@ export interface HeldSettingsValue {
 export interface SettingsReadState {
   settings: Settings;
   warnings: SettingsWarning[];
-  /** ok: the file was understood (maybe per key); missing: not_found; unreadable: any other read error; broken: not usable content. */
+  /**
+   * ok: the file was understood (maybe per key); missing: not_found; unreadable: any other read error; broken: not
+   * usable content.
+   */
   status: ValueOf<typeof SETTINGS_READ_STATUS>;
   note?: SettingsLoadNote;
 }

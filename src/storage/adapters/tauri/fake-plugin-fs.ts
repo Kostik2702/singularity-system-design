@@ -291,7 +291,9 @@ function removeTree(path: string): void {
   }
 }
 
-/** `misspells` of remove_entry.rs: `emptyOnly` in another spelling (ASCII case, `_` and `-` ignored), not the exact one. */
+/**
+ * `misspells` of remove_entry.rs: `emptyOnly` in another spelling (ASCII case, `_` and `-` ignored), not the exact one.
+ */
 function isMisspellingEmptyOnly(keyName: string): boolean {
   const plain = (text: string) =>
     text.replace(/[_-]/g, '').replace(/[A-Z]/g, (character) => character.toLowerCase());

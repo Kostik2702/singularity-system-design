@@ -33,7 +33,8 @@ export async function createProject(
     root,
     uniqueName(slugify(title, 'project'), '', lowerNames(siblings.value)),
   );
-  // Only a folder this call brings into being may be removed on failure, so ask before mkdir (which is a no-op on an existing one).
+  // Only a folder this call brings into being may be removed on failure, so ask before mkdir (which is a no-op on an
+  // existing one).
   const absent = await attempt(dir, async () => !(await adapter.exists(dir)));
 
   if (!absent.ok) {

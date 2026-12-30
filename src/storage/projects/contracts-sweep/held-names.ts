@@ -79,7 +79,9 @@ function ownPart(id: string): string {
   return slugify(id, 'schema').slice(0, OWN_PART_LIMIT_CHARS).replace(/-$/, '');
 }
 
-/** Whether `file` is named by the id of its schema (`fileByOwnId`): the name alone says nothing about what lies there. */
+/**
+ * Whether `file` is named by the id of its schema (`fileByOwnId`): the name alone says nothing about what lies there.
+ */
 export function isNamedByOwnId({ id, file }: Pick<ProjectSchemaEntry, 'id' | 'file'>): boolean {
   return new RegExp(`-${ownPart(id)}(-\\d+)?$`, 'i').test(stemOf(file));
 }

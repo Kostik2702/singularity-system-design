@@ -24,7 +24,9 @@ function defaults(warnings: SettingsWarning[] = []): LoadedSettings {
   return { settings: { ...DEFAULT_SETTINGS }, warnings };
 }
 
-/** Per-key check of the known keys: a bad value is replaced by the default and parked in `note` until the user sets it. */
+/**
+ * Per-key check of the known keys: a bad value is replaced by the default and parked in `note` until the user sets it.
+ */
 function validateKnownKeys(
   record: Record<string, unknown>,
   note: SettingsLoadNote,

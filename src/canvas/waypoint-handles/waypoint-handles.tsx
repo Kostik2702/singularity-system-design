@@ -44,7 +44,8 @@ export function WaypointHandles(props: WaypointHandlesProps) {
           onLostPointerCapture={(event) => handleLostCapture(context, event)}
           onKeyDown={(event) => handleKeyDown(context, event, index)}
           onDoubleClick={(event) => handleDoubleClick(context, event, index)}
-          // a click on the handle is not a click on the edge: with the multi-select key it would take the edge off the selection
+          // a click on the handle is not a click on the edge: with the multi-select key it would take the edge off the
+          // selection
           onClick={handleClick}
         >
           <circle r={HANDLE_SIZE} fill="transparent" />
