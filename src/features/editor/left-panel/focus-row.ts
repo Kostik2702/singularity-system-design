@@ -1,4 +1,5 @@
 import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
+import { DOM_SELECTOR } from '@/common/constants/shared/dom-selector';
 
 /** By closeness: the following rows first, then the previous ones. */
 export function neighbours(rows: readonly ProjectSchemaEntry[], id: string): string[] {
@@ -35,7 +36,7 @@ export function focusRow(ids: readonly string[]) {
     .find(Boolean);
   const target =
     row?.querySelector<HTMLElement>('button') ??
-    document.querySelector<HTMLElement>('[data-testid="create-schema"]');
+    document.querySelector<HTMLElement>(DOM_SELECTOR.newSchemaButton);
 
   target?.focus();
 }

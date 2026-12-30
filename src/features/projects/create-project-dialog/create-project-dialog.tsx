@@ -51,15 +51,15 @@ export function CreateProjectDialog({
   const isDuplicate =
     canCreate && existingNames.some((existing) => nameKey(existing) === nameKey(name));
 
-  const close = () => {
+  function close() {
     returnFocusTo(opener);
     setOpener(null);
     setName('');
     setCreateError(null);
     setNameMissing(false);
-  };
+  }
 
-  const submit = async () => {
+  async function submit() {
     if (!canCreate) {
       setNameMissing(true);
 
@@ -89,7 +89,7 @@ export function CreateProjectDialog({
 
     close();
     onCreated(result.value);
-  };
+  }
 
   function handleOpenChange(open: boolean) {
     if (!open) {

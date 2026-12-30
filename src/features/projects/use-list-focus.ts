@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import type { ProjectListState } from '@/common/types/features/projects/project-list';
 import { LOAD_STATUS } from '@/common/constants/features/load-status';
+import { DOM_SELECTOR } from '@/common/constants/shared/dom-selector';
 
 /**
  * Once per visit, a focus that is nowhere goes to the first row you can open, else a create button,
@@ -30,7 +31,7 @@ export function useListFocus(
       focusFirst(mainRef.current);
     };
 
-    if (document.querySelector('[role="dialog"]') === null) {
+    if (document.querySelector(DOM_SELECTOR.dialog) === null) {
       place();
 
       return;

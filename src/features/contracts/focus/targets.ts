@@ -2,6 +2,7 @@ import type { EdgeContractRef } from '@/common/types/model/contracts/contract';
 import type { FocusTarget } from '@/common/types/features/contracts/focus';
 import type { ContractListRow } from '@/common/types/features/contracts/rows';
 import { FOCUS_TARGET } from '@/common/constants/features/focus-target';
+import { DOM_SELECTOR } from '@/common/constants/shared/dom-selector';
 import { rowsOf } from './list-places';
 
 const FILTER_FIELD = '[data-focus="filter"]';
@@ -59,7 +60,7 @@ export function findTarget(root: HTMLElement, target: FocusTarget): HTMLElement 
   }
 
   if (target.kind === FOCUS_TARGET.first) {
-    return queryOne(root, '[data-row-key]') ?? emptyListTarget(root);
+    return queryOne(root, DOM_SELECTOR.contractRow) ?? emptyListTarget(root);
   }
 
   // A contract of an unknown form has no edit mode and no field: the heading takes the focus.

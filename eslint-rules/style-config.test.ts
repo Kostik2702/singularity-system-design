@@ -137,6 +137,7 @@ const PROBES: Probe[] = [
   ['local/function-declaration', CODE, ['const f = () => 1;', 'function f() {}']],
   ['local/no-ticket-in-comment', CODE, ['// SSD-1', '// why']],
   ['local/no-russian-comment', CODE, ['// почему', '// why']],
+  ['local/block-comment-shape', CODE, ['/** a\n * b */', '/**\n * a\n * b\n */']],
   ['local/max-comment-lines', CODE, ['// a\n// b\n// c\n// d', '// a\n// b\n// c']],
   ['@typescript-eslint/no-non-null-assertion', CODE, ['find()!.id;', 'find()?.id;']],
   ['local/max-test-lines', TEST, [`it('a', () => {\n${'f();\n'.repeat(41)}});`, "it('a', f);"]],

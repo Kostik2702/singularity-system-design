@@ -27,16 +27,16 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
   const shownLanguage = shownLanguageOf(settings.language, i18n.resolvedLanguage);
 
   // the context has applied the value already: a failed write is told, not rolled back
-  const apply = async (patch: Partial<Settings>, failure: SettingsError) => {
+  async function apply(patch: Partial<Settings>, failure: SettingsError) {
     setError(null);
     const result = await updateSettings(patch);
 
     if (!result.ok) {
       setError(failure);
     }
-  };
+  }
 
-  const changeFolder = async () => {
+  async function changeFolder() {
     setError(null);
 
     const isFolderFailed = await pickFolder();
@@ -44,7 +44,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
     if (isFolderFailed) {
       setError('common.changeFolderFailed');
     }
-  };
+  }
 
   function handleOpenChange(isNextOpen: boolean) {
     if (!isNextOpen) {

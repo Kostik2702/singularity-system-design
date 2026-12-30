@@ -1,5 +1,6 @@
 import type { PointerEvent } from 'react';
 import { DOM_EVENT } from '@/common/constants/shared/dom-event';
+import { DOM_SELECTOR } from '@/common/constants/shared/dom-selector';
 import { POINTER_TYPE } from '@/common/constants/shared/pointer-type';
 import type { Point } from '@/common/types/canvas/point';
 import type {
@@ -38,7 +39,7 @@ export function handlePointerDown(
   endDrag(context);
   context.drag.current = startedDrag(context.waypoints, event, index);
   const handle = event.currentTarget;
-  const sheet = handle.closest('.react-flow');
+  const sheet = handle.closest(DOM_SELECTOR.sheet);
 
   context.sheetWatch.current?.remove();
   context.sheetWatch.current = watchPress(context, sheet, event);

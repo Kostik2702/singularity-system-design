@@ -183,8 +183,10 @@ function hasSameSources(
   return cache.nodes === schema.nodes && cache.edges === schema.edges && cache.phase === phase;
 }
 
-/** `getSnapshot` has to return the same object until the slice really changes:
- *  a diagram edit that leaves the slice alone, or a store flag, must not redraw the view. */
+/**
+ * `getSnapshot` has to return the same object until the slice really changes:
+ * a diagram edit that leaves the slice alone, or a store flag, must not redraw the view.
+ */
 export function createContractsSliceSnapshot(
   store: EditorStore,
   selection: ContractSelection,

@@ -1,6 +1,7 @@
 import type { ContractListEditing } from '@/common/types/features/contracts/contract-list';
 import type { ContractListModel } from '@/common/types/features/contracts/rows';
 import { KEYBOARD_KEY } from '@/common/constants/shared/keyboard-key';
+import { DOM_SELECTOR } from '@/common/constants/shared/dom-selector';
 
 function moveFocus(event: React.KeyboardEvent<HTMLElement>): void {
   if (event.key !== KEYBOARD_KEY.arrowUp && event.key !== KEYBOARD_KEY.arrowDown) {
@@ -9,11 +10,11 @@ function moveFocus(event: React.KeyboardEvent<HTMLElement>): void {
 
   const target = event.target as HTMLElement;
 
-  if (!target.matches('[data-row-key]')) {
+  if (!target.matches(DOM_SELECTOR.contractRow)) {
     return;
   }
 
-  const rows = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-row-key]')];
+  const rows = [...event.currentTarget.querySelectorAll<HTMLElement>(DOM_SELECTOR.contractRow)];
   const next = rows[rows.indexOf(target) + (event.key === KEYBOARD_KEY.arrowDown ? 1 : -1)];
 
   if (next === undefined) {
@@ -41,7 +42,7 @@ export function handleListKeyDown(
 
   const target = event.target as HTMLElement;
 
-  if (!target.matches('[data-row-key]')) {
+  if (!target.matches(DOM_SELECTOR.contractRow)) {
     return;
   }
 

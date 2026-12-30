@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { LAZY_PHASE } from '@/common/constants/features/lazy-phase';
+import { DOM_SELECTOR } from '@/common/constants/shared/dom-selector';
 import { useTranslation } from '@/i18n';
 import type {
   LazyWindowAnswer,
@@ -17,7 +18,7 @@ const loaded = new WeakMap<() => Promise<unknown>, unknown>();
 
 /** A window other than the layer and the window of the refusal, which holds `retry`, is open. */
 function isOtherWindow(layer: Element | null, retry: Element | null) {
-  return [...document.querySelectorAll('[role="dialog"]')].some(
+  return [...document.querySelectorAll(DOM_SELECTOR.dialog)].some(
     (element) => element !== layer && !element.contains(retry),
   );
 }

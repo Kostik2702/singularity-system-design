@@ -1,11 +1,12 @@
 import { screenOf } from '@/features/editor/left-panel';
+import { DOM_SELECTOR } from '@/common/constants/shared/dom-selector';
 
 /** Where the focus goes from a closed bar: the first of these on the screen. */
 const AFTER_BAR = [
   '[data-testid="schema-item"][data-active="true"] button',
   '[data-testid="contracts-view"] [data-focus="back"]',
   '[data-testid="schema-item"] button',
-  '[data-testid="create-schema"]',
+  DOM_SELECTOR.newSchemaButton,
 ];
 
 export function focusAfterBar() {

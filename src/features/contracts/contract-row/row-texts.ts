@@ -14,8 +14,10 @@ export function sidesText(sides: EdgeEndNames): string {
   return `${sides.from} → ${sides.to}`;
 }
 
-/** The accessible name of the row has to start with its visible text (WCAG 2.5.3),
- *  so this follows the screen order and is built from the data that draws the row. */
+/**
+ * The accessible name of the row has to start with its visible text (WCAG 2.5.3),
+ * so this follows the screen order and is built from the data that draws the row.
+ */
 export function rowVisibleParts(row: ContractListRow, edge: SliceEdge, t: Translate): string[] {
   const parts = [rowTitle(row, t)];
 

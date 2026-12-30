@@ -2,11 +2,12 @@ import type {
   ContractListPlace,
   ContractListPlaces,
 } from '@/common/types/features/contracts/focus';
+import { DOM_SELECTOR } from '@/common/constants/shared/dom-selector';
 
 const EDGE_SLACK_PX = 0.5;
 
 export function rowsOf(root: HTMLElement): HTMLElement[] {
-  return [...root.querySelectorAll<HTMLElement>('[data-row-key]')];
+  return [...root.querySelectorAll<HTMLElement>(DOM_SELECTOR.contractRow)];
 }
 
 // The list item, not its button: its size is known while `content-visibility` skips the content.

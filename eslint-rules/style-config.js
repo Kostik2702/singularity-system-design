@@ -177,6 +177,7 @@ const EVERY_FILE = {
     'local/no-ticket-in-comment': 'error',
     'local/no-russian-comment': 'error',
     'local/max-comment-lines': 'error',
+    'local/block-comment-shape': 'error',
     '@typescript-eslint/no-non-null-assertion': 'error',
     eqeqeq: ['error', 'always'],
     'no-negated-condition': 'error',

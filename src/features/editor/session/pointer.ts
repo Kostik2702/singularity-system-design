@@ -1,5 +1,6 @@
 import type { ReleaseWait } from '@/common/types/features/editor/release-wait';
 import { DOM_EVENT } from '@/common/constants/shared/dom-event';
+import { DOM_SELECTOR } from '@/common/constants/shared/dom-selector';
 
 /** A release that never comes must not hold the screen. */
 const POINTER_WAIT_MS = 1000;
@@ -58,7 +59,7 @@ export function hasPressedSince(presses: number): boolean {
 
 /** What it drags or connects is not in the document yet. */
 export function isHeldOnSheet(): boolean {
-  return pointer.isPressed && Boolean(pointer.target?.closest?.('.react-flow'));
+  return pointer.isPressed && Boolean(pointer.target?.closest?.(DOM_SELECTOR.sheet));
 }
 
 export function isHeldOnHeader(): boolean {

@@ -14,6 +14,7 @@ import { createEditorStore, EditorProvider } from '@/editor';
 import { exportElementToPng, exportElementToSvg } from '@/export/image';
 import { i18n, I18nextProvider } from '@/i18n';
 import { STAMP_INSET, STAMP_WIDTH, TitleBlock } from '@/features/sheet-stamp';
+import { DOM_SELECTOR } from '@/common/constants/shared/dom-selector';
 
 // Space around the nodes, in px of the picture (multiples of the 4 px design step).
 const MARGIN = 48;
@@ -80,7 +81,7 @@ export function denseFrame(content: SheetRect, stampRow: number): SheetFrame {
 
 /** The box of the nodes, lines and names of a drawn sheet, in px of the sheet; null when nothing is drawn. */
 function drawnBox(sheet: HTMLElement): SheetRect | null {
-  const pane = sheet.querySelector('.react-flow');
+  const pane = sheet.querySelector(DOM_SELECTOR.sheet);
   const mark = sheet.querySelector('[data-canvas-viewport]');
 
   if (pane === null || mark === null) {

@@ -86,8 +86,10 @@ function barNotice(
       )}
     >
       {iconName ? <Icon name={iconName} size="xs" className={iconClass} /> : null}
-      {/* In forced colours red and yellow look the same, so the red bar always gets its own mark:
-          `info` upside down reads as "!" in a circle. */}
+      {/*
+        In forced colours red and yellow look the same, so the red bar always gets its own mark:
+        `info` upside down reads as "!" in a circle.
+      */}
       {hasFailed ? (
         <Icon name="info" size="xs" className="hidden rotate-180 forced-colors:block" />
       ) : null}

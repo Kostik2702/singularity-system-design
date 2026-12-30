@@ -73,9 +73,13 @@ function textOf(group) {
   return group.map((comment) => comment.value).join('\n');
 }
 
+/** What stands before `*\/` on the last line, and after the opening mark on the first one. */
+function isMark(line) {
+  return line.replaceAll('*', '').trim() === '';
+}
+
 function countLines(group) {
   const lines = textOf(group).split('\n');
-  const isMark = (line) => line.replaceAll('*', '').trim() === '';
   const isBlock = group[0].type === 'Block';
   const start = isBlock && isMark(lines[0]) ? 1 : 0;
   const end = isBlock && isMark(lines.at(-1)) ? lines.length - 1 : lines.length;
@@ -118,7 +122,63 @@ function commentRule(message, isBroken) {
   };
 }
 
+/** The same comment with the opening and the closing mark on lines of their own. */
+function reshape(value, indent) {
+  const lines = value.split('\n');
+  const isDoc = value.startsWith('*');
+
+  if (!isMark(lines[0])) {
+    const text = lines[0].slice(isDoc ? 1 : 0).trim();
+
+    lines[0] = `${isDoc ? '*' : ''}\n${indent}${isDoc ? ' * ' : '  '}${text}`;
+  }
+
+  if (!isMark(lines.at(-1))) {
+    lines[lines.length - 1] = `${lines.at(-1).trimEnd()}\n${indent}${isDoc ? ' ' : ''}`;
+  }
+
+  return `/*${lines.join('\n')}*/`;
+}
+
+/** A switch for a tool may not survive a new first line. */
+function isShapeBroken(comment) {
+  if (comment.type !== 'Block' || !comment.value.includes('\n') || DIRECTIVE.test(comment.value)) {
+    return false;
+  }
+
+  const lines = comment.value.split('\n');
+
+  return !isMark(lines[0]) || !isMark(lines.at(-1));
+}
+
+const blockCommentShape = {
+  meta: {
+    type: 'layout',
+    fixable: 'whitespace',
+    schema: [],
+    messages: { found: 'Open and close a comment of several lines on lines of their own.' },
+  },
+  create(context) {
+    return {
+      Program() {
+        const { sourceCode } = context;
+
+        for (const comment of sourceCode.getAllComments().filter(isShapeBroken)) {
+          const [indent] = sourceCode.lines[comment.loc.start.line - 1].match(/^\s*/u);
+
+          context.report({
+            loc: comment.loc,
+            messageId: 'found',
+            fix: (fixer) => fixer.replaceTextRange(comment.range, reshape(comment.value, indent)),
+          });
+        }
+      },
+    };
+  },
+};
+
 export default {
+  'block-comment-shape': blockCommentShape,
   'no-ticket-in-comment': commentRule(
     'No task or requirement number in a comment: give the reason itself.',
     (group) => REFERENCE.test(textOf(group)),

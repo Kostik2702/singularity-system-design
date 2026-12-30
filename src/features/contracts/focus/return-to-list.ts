@@ -98,8 +98,10 @@ function canSettleMore({ frames, still }: ReturnScroll): boolean {
   return frames < SETTLE_FRAMES && still < STILL_FRAMES;
 }
 
-/** Rows get their real height only after the scroll, and WebKit does not anchor it,
- *  so the scroll is corrected frame by frame until the reader takes over. */
+/**
+ * Rows get their real height only after the scroll, and WebKit does not anchor it,
+ * so the scroll is corrected frame by frame until the reader takes over.
+ */
 function keepPlace(scroll: ReturnScroll): () => void {
   function stop(): void {
     cancelAnimationFrame(scroll.frame);

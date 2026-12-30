@@ -11,8 +11,10 @@ import type {
 import type { Translate } from '@/common/types/features/contracts/translate';
 import { DETAIL_ITEM_KIND } from '@/common/constants/features/detail-item-kind';
 
-/** Copy buttons with the same name get " (1)", " (2)" in the order shown,
- *  so that a screen reader tells them apart. */
+/**
+ * Copy buttons with the same name get " (1)", " (2)" in the order shown,
+ * so that a screen reader tells them apart.
+ */
 export function copyLabels(
   sections: readonly DetailSection[],
   raw: string | null,

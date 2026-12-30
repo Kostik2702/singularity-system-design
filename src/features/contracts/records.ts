@@ -46,8 +46,10 @@ export function isDuplicateIdRead(read: ContractRead): boolean {
   return !read.isKnown && read.reason === CONTRACT_READ_ERROR.duplicateId;
 }
 
-/** "edge/id", or "edge#index" for a row without its own unique id, so two keys never collide.
- *  See docs/code/contracts-view.md */
+/**
+ * "edge/id", or "edge#index" for a row without its own unique id, so two keys never collide.
+ * See docs/code/contracts-view.md
+ */
 export function rowKeyOf(edgeId: string, read: ContractRead, index: number): string {
   return hasOwnId(read) && !isDuplicateIdRead(read)
     ? `${edgeId}/${contractIdOf(read, index)}`

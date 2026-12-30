@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { isOverlayOpen } from '@/canvas';
 import type { ShortcutAction, ZoomAction } from '@/common/types/features/editor/shortcuts';
 import { SHORTCUT_ACTION } from '@/common/constants/features/shortcut-action';
+import { DOM_SELECTOR } from '@/common/constants/shared/dom-selector';
 import { DOM_EVENT } from '@/common/constants/shared/dom-event';
 
 /** In such a field the system owns the keys: its own undo, redo and text selection. */
@@ -14,7 +15,7 @@ function isEditable(target: EventTarget | null): boolean {
     return true;
   }
 
-  const editable = target.closest('[contenteditable]');
+  const editable = target.closest(DOM_SELECTOR.editable);
 
   return editable !== null && editable.getAttribute('contenteditable') !== 'false';
 }

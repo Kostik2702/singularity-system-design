@@ -23,8 +23,10 @@ export function useStepsHeard(
   }, [said, announceQuietly]);
 }
 
-/** "Undo" shows only while the named step is the last one; a dismissed announcement does not
- *  come back with a redo. Subscribes by hand, so that nothing redraws before that. */
+/**
+ * "Undo" shows only while the named step is the last one; a dismissed announcement does not
+ * come back with a redo. Subscribes by hand, so that nothing redraws before that.
+ */
 export function useStandingAction(
   store: EditorStore,
   action: AnnouncementAction | undefined,
@@ -49,8 +51,10 @@ export function useStandingAction(
   }, [store, action, dismiss]);
 }
 
-/** The button reports the lost focus, and `refocus` runs after that same commit,
- *  when the list already shows the result of the action. */
+/**
+ * The button reports the lost focus, and `refocus` runs after that same commit,
+ * when the list already shows the result of the action.
+ */
 export function useLostFocus(
   refocus: (lost: AnnouncementAction) => void,
 ): (lost: AnnouncementAction) => void {

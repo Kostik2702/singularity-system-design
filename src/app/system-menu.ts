@@ -1,6 +1,7 @@
 import type { ValueOf } from '@/common/types/shared/value-of';
 import type { Point } from '@/common/types/canvas/point';
 import { TEXT_FIELD_STATE } from '@/common/constants/app/text-field-state';
+import { DOM_SELECTOR } from '@/common/constants/shared/dom-selector';
 import { DOM_EVENT } from '@/common/constants/shared/dom-event';
 
 // The system menu of the built app holds "Reload", which starts the page over and drops unsaved
@@ -27,7 +28,7 @@ export function textFieldAt(target: EventTarget | null): ValueOf<typeof TEXT_FIE
       : TEXT_FIELD_STATE.editable;
   }
 
-  const editable = target.closest('[contenteditable]');
+  const editable = target.closest(DOM_SELECTOR.editable);
 
   return editable && editable.getAttribute('contenteditable') !== 'false'
     ? TEXT_FIELD_STATE.editable

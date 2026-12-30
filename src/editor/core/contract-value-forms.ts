@@ -1,6 +1,7 @@
 import type { ContractValueCheck, ContractValueKind } from '@/common/types/editor/contract-values';
 import type { ContractPath } from '@/common/types/model/contracts/contract-path';
 import { CONTRACT_VALUE_KIND } from '@/common/constants/editor/contract-value-kind';
+import { EDGE_END } from '@/common/constants/model/edge-end';
 import { EDGE_TYPE } from '@/common/constants/model/edge-type';
 import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
 import { isPassing, isPlainObject } from './contract-value-json';
@@ -74,14 +75,14 @@ function listOf(item: ContractValueCheck): ContractValueCheck {
  * A key the shape does not name is let through: the objects of the format are loose, so the keys of
  * a newer version survive.
  */
-function shape(
-  keys: Record<string, ContractValueCheck>,
-  optional: readonly string[] = [],
+function shape<Key extends string>(
+  keys: Record<Key, ContractValueCheck>,
+  optional: readonly NoInfer<Key>[] = [],
 ): ContractValueCheck {
   return (value) =>
     isPlainObject(value) &&
-    Object.entries(keys).every(([key, check]) =>
-      value[key] === undefined ? optional.includes(key) : check(value[key]),
+    Object.entries<ContractValueCheck>(keys).every(([key, check]) =>
+      value[key] === undefined ? optional.some((name) => name === key) : check(value[key]),
     );
 }
 
@@ -92,7 +93,7 @@ const FIELD = shape(
 const FIELDS = listOf(FIELD);
 
 function buildGrpcPartCheck(keys: Record<string, ContractValueCheck>) {
-  return shape({ ...keys, fields: FIELDS, example: isText }, [
+  return shape<string>({ ...keys, fields: FIELDS, example: isText }, [
     ...Object.keys(keys),
     'fields',
     'example',
@@ -143,7 +144,7 @@ const CONTENT: ReadonlyMap<string, ContractValueCheck> = new Map<string, Contrac
     ),
   ],
   ['errors', listOf(CODE_ITEM)],
-  ['responsibility', shape({ from: isText, to: isText }, ['from', 'to'])],
+  ['responsibility', shape({ from: isText, to: isText }, [EDGE_END.from, EDGE_END.to])],
   [
     'message',
     shape({ name: isText, direction: isDirection, fields: FIELDS, example: isText }, [

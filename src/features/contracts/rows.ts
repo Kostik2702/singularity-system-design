@@ -134,8 +134,10 @@ export function buildListModel(slice: ContractsSlice): ContractListModel | null 
   };
 }
 
-/** Only the open row is described: each key press in a large contract would otherwise
- *  describe hundreds. A chain is read only, so it may build the whole list. */
+/**
+ * Only the open row is described: each key press in a large contract would otherwise
+ * describe hundreds. A chain is read only, so it may build the whole list.
+ */
 export function buildDetailModel(
   slice: ContractsSlice,
   rowKey: string,
@@ -161,18 +163,17 @@ export function buildDetailModel(
   }
 
   const entries = edgeEntries(slice, first);
-  const keyOf = (entry: EdgeContractRecord) => entry.key;
   const shown =
     first.queueEnd === null
       ? entries
       : GROUPS.flatMap((key) =>
           entries.filter((entry) => (entry.role ?? QUEUE_GROUP.other) === key),
         );
-  const hit = entries.find((entry) => keyOf(entry) === rowKey);
+  const hit = entries.find((entry) => entry.key === rowKey);
 
   return {
     kind: first.queueEnd === null ? CONTRACT_LIST_KIND.edge : CONTRACT_LIST_KIND.queue,
-    keys: shown.map(keyOf),
+    keys: shown.map((entry) => entry.key),
     row: hit === undefined ? undefined : edgeRow(first, hit),
   };
 }

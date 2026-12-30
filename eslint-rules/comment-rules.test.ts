@@ -96,3 +96,38 @@ run(
     `// ${'ab '.repeat(30)}${'c'.repeat(40)}`,
   ],
 );
+
+ruleTester.run('block-comment-shape', rules['block-comment-shape'] as Rule.RuleModule, {
+  valid: [
+    '/**\n * one\n * two\n */',
+    '/*\n one\n two\n*/',
+    '/** one line */',
+    'f(/* one */ 1); /* two */',
+    "const text = '/* one\\n two */';",
+    'const text = `/* one\n two */`;',
+    '// @vitest-environment node',
+    '/* eslint-disable no-console,\n   no-alert */',
+  ],
+  invalid: [
+    {
+      code: '/** one\n * two */',
+      output: '/**\n * one\n * two\n */',
+      errors: found,
+    },
+    {
+      code: '  /** one\n   * two\n   */\n  f();',
+      output: '  /**\n   * one\n   * two\n   */\n  f();',
+      errors: found,
+    },
+    {
+      code: '/**\n * one\n * two */',
+      output: '/**\n * one\n * two\n */',
+      errors: found,
+    },
+    {
+      code: '/* one\n two */',
+      output: '/*\n  one\n two\n*/',
+      errors: found,
+    },
+  ],
+});
